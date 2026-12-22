@@ -104,8 +104,9 @@ internal fun RouteBubblesEffect(
     val place = rememberUpdatedState {
         val st = style
         // No picker open on a fresh style: add nothing, so the plain map is unchanged.
-        if (st != null && !(bubbles.isEmpty() && st.getSource(RouteBubblesLayer.SRC) == null)) runCatching {
-            RouteBubblesLayer.apply(context, map, st, bubbles, picked, others, dark, insets)
+        if (st != null) runCatching {
+            if (bubbles.isEmpty()) RouteBubblesLayer.clear(st, RouteBubblesLayer.PICKER)
+            else RouteBubblesLayer.apply(context, map, st, bubbles, picked, others, dark, insets)
         }
         Unit
     }
@@ -154,6 +155,9 @@ internal object RouteBubblesLayer {
     private var imagesOn: Style? = null
     private val images = LinkedHashSet<String>()
 
+    /** A bubble with its place. */
+    class Placed(val bubble: RouteBubble, val face: Face, val at: LatLng, val corner: TailCorner)
+
     fun apply(
         context: Context, map: MapLibreMap?, style: Style, bubbles: List<RouteBubble>,
         picked: List<LatLng>, others: List<Pair<Int, List<LatLng>>>, dark: Boolean, insets: BubbleInsets,
@@ -161,13 +165,28 @@ internal object RouteBubblesLayer {
         val d = context.resources.displayMetrics.density
         val drawn = bubbles.map { it to Face(it, d) }
         val placed = place(map, drawn, picked, others, insets, d)
+        draw(style, drawn.mapIndexed { i, (b, face) -> Placed(b, face, placed[i].first, placed[i].second) }, dark, PICKER)
+    }
+
+    /** Who drew what is on the layer: the picker or the drive. Each clears only its own. */
+    const val PICKER = "picker"
+    private var drawnBy: String? = null
+
+    fun clear(style: Style, by: String) {
+        if (drawnBy == by && style.getSource(SRC) != null) draw(style, emptyList(), false, by)
+    }
+
+    fun draw(style: Style, placed: List<Placed>, dark: Boolean, by: String) {
+        drawnBy = by
         if (imagesOn !== style) { imagesOn = style; images.clear() }
         val used = LinkedHashSet<String>()
-        val features = drawn.mapIndexed { i, (b, face) ->
-            val (at, corner) = placed[i]
+        val features = placed.map { p ->
+            val b = p.bubble
+            val at = p.at
+            val corner = p.corner
             val id = "vela-rb-" + listOf(b.label, b.sub, b.selected, b.leaf, b.walk, dark, corner.ordinal).hashCode()
             used += id
-            if (id !in images || style.getImage(id) == null) style.addImage(id, face.draw(corner, dark))
+            if (id !in images || style.getImage(id) == null) style.addImage(id, p.face.draw(corner, dark))
             Feature.fromGeometry(Point.fromLngLat(at.lng, at.lat)).apply {
                 addStringProperty(IMAGE_PROP, id)
                 addStringProperty(CORNER_PROP, corner.name)
@@ -243,7 +262,7 @@ internal object RouteBubblesLayer {
     }
 
     /** One bubble's words, measured once for its size and drawn for the corner it gets. */
-    private class Face(private val b: RouteBubble, private val d: Float) {
+    internal class Face(private val b: RouteBubble, private val d: Float) {
         private val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         private val time = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = bold; textSize = TEXT_DP * d }
         private val second = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = SUB_DP * d }

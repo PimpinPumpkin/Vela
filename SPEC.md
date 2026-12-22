@@ -1864,8 +1864,8 @@ order:
   being driven (4.6, Rechecks and faster routes), is a route from the car, so its live and
   typical times are the trip's ahead. Its ratio and added seconds are kept
   (`NavSession.State.tripAhead`, for the line they were read against, by identity) and graded for
-  `TripTraffic.FRESH_MS` (180 s) after they came. The re-checks come every 120 s spread by a
-  quarter, 150 s apart at most, so on a steady cadence the next figure lands before the last
+  `TripTraffic.FRESH_MS` (180 s) after they came. The re-checks come every 60 s, or 120 s with
+  "Use less data", spread by a quarter, 150 s apart at most, so on a steady cadence the next figure lands before the last
   ages out, with 30 s for its fetch; past that a re-check failed or was skipped (off route, an
   offer on screen, re-checks off, the last 1.5 km) and the figure is for road the car may have
   passed (3 minutes is 5.4 km at 30 m/s).
@@ -4169,10 +4169,51 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 - A reroute that could not include the remaining stops is still adopted. The stops stay in the
   plan and the voice says so.
 
+#### Other routes
+
+The other ways to the destination stay on the map while driving or walking (`LiveAlternates`,
+pure; `NavSession.State.alternates`): up to `MAX` (2), each as the picker's lighter line with a
+bubble that says how much longer or shorter it takes. A tap on either takes it.
+
+- **Which.** From the picker's list when the drive starts (`start(offered = )`), then from every
+  re-check's reply, so none is asked for on their own account. One qualifies when it ends within
+  `REACH_TOLERANCE_M` of the destination, passes every stop left and leaves the driven line by more
+  than `splitM` (150 m driving, 40 m on foot, where the next street over is another way). From a
+  re-check it also has to start where the car is, not turn it round, and carry live traffic when
+  the driven route does. The candidate of a faster-route offer is left out while its card is up. A
+  reply with fewer routes does not take one off that is still ahead.
+- **How long.** One goes once the car is `PAST_M` (20 m) past its split (`forkOf`: the last point
+  within 30 m of the driven line before it stays apart for 300 m) and `OFF_M` (25 m) off its line.
+  Lines are measured, not vertices. A reroute and an edit of the stops clear them; a heal measures
+  them again against the new line. With "Live traffic re-checks while navigating" off only the
+  picker's stay, until they are passed.
+- **The time** is kept as the difference to the driven route from the moment both were asked for
+  (`Other.moreS`), which holds for as long as they share the road. The bubble says whole minutes,
+  cut, and "About the same time" under one.
+- **Taking one** (`acceptAlternate`): one of Google's is named first, as in the picker; the drive
+  goes on from where the car is on it, with the reroute chime and the next step said. The route
+  left leads the others, told against the new one, so a tap goes back.
+- **Cadence.** While a mode keeps other routes the re-checks come every `ALT_RECHECK_INTERVAL_MS`
+  (60 s, each wait +/-25%) and right after a turn, at least 20 s after the last (dials
+  `altRecheckSec`, `altTurnRecheck`), in place of every 120 s: about 60 requests an hour where it
+  was 30, and some more in a town with many turns. With "Use less data" it stays at 120 s. A walk
+  asks down to 100 m from its end, for its other ways alone.
+- **The bubble** (`DriveAlternatesEffect`) stands about 120 m along its line past the split, over the
+  side the route leaves by. It is placed every second, every 250 ms while the camera turns or
+  travels, wholly between the turn card and the bottom bar and 6 dp clear of the turn's bubble, the
+  street names, the arrow, the speed box and the buttons (`seatDriveBubble`), and keeps its place
+  while that holds. With no such place it gives way and comes back once one has lasted a second and
+  it has been gone for three (`DriveBubbleState`); its line stays, and stays tappable. Not in the
+  picture-in-picture window.
+- On foot the lines are gray dots (`vela-walk-alternates`), as the walk's own is blue ones. None for
+  a bike ride, a GPX ride or transit.
+- `LiveAlternatesTest`, `LiveAlternatesPickTest`, `LiveAlternatesDriveTest`, `DriveBubbleSeatTest`.
+
 #### Rechecks and faster routes
 
 ```
 RECHECK_INTERVAL_MS          120_000   each wait drawn +/-25% (Jitter), redrawn per recheck
+ALT_RECHECK_INTERVAL_MS       60_000   the same while other routes stay on the map
 DEGRADED_RECHECK_INTERVAL_MS  20_000   while the route is degraded, same spread
 DEGRADED_FAST_TRIES                6   then back to the normal interval
 CRAWL_RECHECK_INTERVAL_MS     45_000   while the car crawls (NavSession.crawling), same spread
@@ -4202,9 +4243,11 @@ TrafficHold.MISSES                 2   re-checks in a row that leave a shown str
 TrafficHold.CRAWL_M              300   ahead of a crawling car its misses do not count
 ```
 
-`RecheckDials` reads ten of these from calibration's `tuning` (11.5), so the cadence can
+`RecheckDials` reads these from calibration's `tuning` (11.5), so the cadence can
 change without a release, each clamped so a bad push can neither stop the re-checks nor flood
-Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
+Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `altRecheckSec`
+(`ALT_RECHECK_INTERVAL_MS`, 60 to 600, never over `recheckSec`), `altTurnRecheck` (a switch),
+`crawlRecheckSec`
 (`CRAWL_RECHECK_INTERVAL_MS`, 20 to 120, never over `recheckSec`), `crawlTries`
 (`CRAWL_FAST_TRIES`, 0 to 10, 0 turns the crawl watch off), `crawlResetSec` (`CRAWL_RESET_MS`,
 30 to 600), `crawlFraction` (`CRAWL_FRACTION`, 0.1 to 0.8), `crawlMinPaceMps`
@@ -12757,6 +12800,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `againstPassSkip` | 1 | switch | remote+adb | `NavEngine.kt` | when progress lands on the pass back by the against-pass rule's jump, the steps it went past are skipped with nothing said and guidance goes on with the step ahead (4.6, Progress and off route); 0 leaves the steps within 75 m behind the landing point to be said |
 | `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
 | `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
+| `altRecheckSec` | 60 (`ALT_RECHECK_INTERVAL_MS`) | 60 to 600, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while a drive or a walk keeps its other routes on the map (4.6, Other routes); 600 leaves `recheckSec` |
+| `altTurnRecheck` | 1 | switch | remote+adb | `RecheckDials.kt` | a re-check right after a turn, 20 s after the last at the soonest, for the other routes (4.6, Other routes); 0 keeps to the clock |
 | `ambientBothSettleMs` | 1500 | 300 to 5000 | remote+adb | `MapAskDials.kt` | the same wait in Both mode |
 | `ambientCapMax` | 140 | 20 to 300, not under `ambientCapMin` | remote+adb | `MapViewModel.kt` | nearby places on screen from z17.5 in (5.4) |
 | `ambientCapMin` | 45 | 10 to 200 | remote+adb | `MapViewModel.kt` | nearby places on screen at z14 and out; the cap ramps to `ambientCapMax` by z17.5 |

@@ -3849,8 +3849,8 @@ private fun MapSurface(
             listOfNotNull(state.directionsOrigin?.location ?: state.myLocation) +
                 state.directionsWaypoints.map { it.location } + listOfNotNull(state.selected?.location)
         } else emptyList(),
-        // Grayed, tappable alternates (Google-style) — only off-nav, with a chooser up.
-        alternates = if (state.navigating) emptyList() else run {
+        // Grayed, tappable alternates (Google-style): the picker's, and in a drive the ways still open.
+        alternates = if (state.navigating) app.vela.ui.map.driveAlternateLines() else run {
             val activeIdx = state.routes.indexOf(state.activeRoute)
             state.routes.mapIndexedNotNull { i, r ->
                 if (i != activeIdx && r.polyline.size >= 2) i to r.polyline else null

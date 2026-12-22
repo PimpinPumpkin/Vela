@@ -286,6 +286,11 @@ internal class NavController(
                 val toStop = ns.nextStop
                 app.vela.ui.nav.NavLegFigures.leg.value =
                     if (ns.navigating && toStop != null) app.vela.ui.nav.NavLegFigures.Leg(toStop, ns.nav.remainingDistance, ns.nav.remainingDuration) else null
+                val others = ns.alternates.takeIf { ns.navigating && !ns.arrived }.orEmpty()
+                if (DriveAlternates.shown.value.let { (it?.others ?: emptyList()) != others || it != null && it.driven !== nsRoute?.polyline }) {
+                    DriveAlternates.shown.value = if (others.isEmpty() || nsRoute == null) null
+                    else DriveAlternates.Shown(nsRoute.polyline, others, _state.value.travelMode == TravelMode.WALK)
+                }
                 // Speak an approach warning for a camera coming up (issue #229). Cheap per tick:
                 // a scan of a short list; the projection was done once when the route landed.
                 if (ns.navigating) { maybeWarnCamera(ns); maybeWarnFlock(ns); maybeWarnSpeeding(); maybeWarnBridge(ns); maybeWarnLimitDrop(ns) }
@@ -544,7 +549,7 @@ internal class NavController(
                 // stops (2026-09-14): a demo used to start the session without them, so per-stop
                 // cues and the mid-drive stops editor (#402) had nothing to work with.
                 val demoStops = navStopsFor(route, _state.value.directionsWaypoints)
-                navSession.start(route, dest, label, engine, demoStops, _state.value.travelMode)
+                navSession.start(route, dest, label, engine, demoStops, _state.value.travelMode, offered = _state.value.routes)
                 replayOwnsNav = true
                 // Demo mode presents as REAL nav, so the ongoing turn notification is part of
                 // what's being demoed (and how it gets verified without a drive).
@@ -729,7 +734,7 @@ internal class NavController(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,
             addressAt = s.selected?.takeIf { it.location == dest }?.addressAt,
-            originAccuracyM = host.routeOriginAccuracyM,
+            originAccuracyM = host.routeOriginAccuracyM, offered = s.routes,
         )
         if (!navSession.state.value.navigating) phoneStartPending = false // nothing started for the observer to take
         navSession.plannedWayName = route.savedName // a saved route: leaving it is said once (NavSession.reroute)
@@ -1270,6 +1275,8 @@ internal class NavController(
 
     /** User dismissed the resume prompt - forget it. */
     fun dismissResume() = clearPersistedNav()
+
+    init { DriveAlternates.take = { navSession.acceptAlternate(it) } }
 
     fun acceptFasterRoute(byTimer: Boolean = false) =
         navSession.acceptFasterRoute(if (byTimer) app.vela.core.nav.NavSession.FasterBy.COUNTDOWN else app.vela.core.nav.NavSession.FasterBy.TAP)

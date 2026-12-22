@@ -2163,6 +2163,7 @@ fun VelaMapView(
         mapRef, styleRef, if (navMode) emptyList() else routeBubbles, routePolyline, alternates, darkTheme,
         BubbleInsets(cameraLeftInsetPx, cameraTopInsetPx, mapButtonsPx, cameraBottomInsetPx),
     )
+    DriveAlternatesEffect(mapRef, styleRef, navMode, myLocation, darkTheme, ::navBubbleBoxes)
     // The open places source is on but its lookup (the manifest, on a cold start) has not answered:
     // keep OSM's business icons down meanwhile, or they flash up and vanish again when the source
     // lands (user 2026-09-17). A lookup that answers with nothing hands them back.
@@ -4711,6 +4712,7 @@ fun VelaMapView(
                     } ?: feats
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
+                    if (navModeHolder.value && tapDriveAlternate(map, RectF(p.x - r, p.y - r, p.x + r, p.y + r))) return@handleTap true
                     val altHit = map.queryRenderedFeatures(
                         RectF(p.x - r, p.y - r, p.x + r, p.y + r), RouteBubblesLayer.LAYER, ALT_ROUTE_LAYER,
                     ).firstOrNull { it.hasProperty(ALT_INDEX_PROP) }
@@ -7793,6 +7795,29 @@ private const val NAV_TURN_BUBBLE_L_IMG = "vela-nav-turn-bubble-l" // tail at it
 private const val NAV_TURN_TAIL_DP = 9f
 private const val NAV_TURN_SRC = "vela-nav-turn-src"
 private const val NAV_TURN_LAYER = MapLayerOrder.NAV_TURN
+
+/** The turn's bubble and the street names on the screen now, as boxes nothing else may cover: a
+ *  rendered query on their layers and the width of their words. */
+private fun navBubbleBoxes(map: MapLibreMap, d: Float): List<PxBox> {
+    val style = map.style ?: return emptyList()
+    val layers = listOf(NAV_TURN_LAYER, NAV_TURN_CARD_LAYER, NAV_ROADLABEL_LAYER, NAV_ROADLABEL_MINOR_LAYER).filter { style.getLayer(it) != null }
+    if (layers.isEmpty()) return emptyList()
+    val ink = Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = NAV_TURN_TEXT_DP * d }
+    return map.queryRenderedFeatures(RectF(0f, 0f, map.width, map.height), *layers.toTypedArray()).mapNotNull { f ->
+        val at = f.geometry() as? Point ?: return@mapNotNull null
+        val name = sequenceOf("name", "name:latin", "name:en").firstOrNull { !f.getStringProperty(it).isNullOrBlank() }?.let(f::getStringProperty) ?: return@mapNotNull null
+        val s = map.projection.toScreenLocation(MLLatLng(at.latitude(), at.longitude()))
+        val card = f.hasProperty(NAV_TURN_CARD_PROP)
+        val k = if (card) TURN_CARD_SCALE else 1f
+        val w = (minOf(ink.measureText(name), NAV_TURN_TEXT_DP * NAV_TURN_MAX_EM * d) + (if (card) 48f else 24f) * d) * k
+        val h = (if (card) 60f else 40f) * d * k
+        when (f.getStringProperty("side")) {
+            TurnCallout.RIGHT -> PxBox(s.x - 12f * d, s.y - h, s.x + w, s.y)
+            TurnCallout.LEFT -> PxBox(s.x - w, s.y - h, s.x + 12f * d, s.y)
+            else -> PxBox(s.x - w / 2f, s.y - h, s.x + w / 2f, s.y)
+        }
+    }
+}
 /** How far the turn bubble moves off a corner with a light, stop sign or camera on it, dp. */
 private const val NAV_TURN_NUDGE_DP = 32.0
 private const val NAV_TURN_CARD_LAYER = MapLayerOrder.NAV_TURN_CARD
@@ -11554,6 +11579,8 @@ private fun applyData(
             style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             hideRouteDots(style)
             style.routeSet(ROUTE_LAYER, PropertyFactory.visibility(Property.VISIBLE))
+            // A drive's other routes (DriveAlternates).
+            for (id in arrayOf(ALT_ROUTE_LAYER, ALT_ROUTE_EDGE_LAYER)) style.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
         }
     }
     lastRouteMode = routeMode

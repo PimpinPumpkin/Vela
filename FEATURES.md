@@ -265,6 +265,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the GPS is weak.
 - "Record a location test" in Diagnostics saves every location fix, step and dot position for
   1, 5 or 15 minutes into a new trip, for sharing when the dot misbehaves.
+- The other routes stay on the map during a drive or a walk, with how much longer or shorter each
+  takes. Tap one to take it, and tap the one you left to go back.
 - A faster route is offered when traffic changes. "Take faster routes automatically" accepts an
   unanswered offer.
 - "Only when it saves at least" (Any, 3, 5 or 10 minutes) limits that to offers that save that

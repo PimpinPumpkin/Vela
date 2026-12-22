@@ -383,7 +383,7 @@
     <string name="settings_place_names_most">Most</string>
     <string name="settings_place_names_hint">More and Most show the names and icons of shops, schools and other places when zoomed further out. A busy area gets crowded, and the map can move less smoothly there.</string>
     <string name="settings_live_rechecks">Live traffic re-checks while navigating</string>
-    <string name="settings_live_rechecks_hint">Every couple of minutes during a drive, Vela asks Google for fresh traffic from your current position. That powers faster-route offers and the live arrival time, but it also tells Google where along the route you are. Off: your route still recalculates when you leave it.</string>
+    <string name="settings_live_rechecks_hint">About every minute during a drive, and after a turn, Vela asks Google for fresh traffic from your current position. That powers faster-route offers, the other routes on the map and the live arrival time, but it also tells Google where along the route you are. Off: your route still recalculates when you leave it.</string>
     <string name="nav_edit_route">Edit route</string>
     <string name="nav_edit_route_hint">Add a stop along the way</string>
     <string name="nav_bar_to_stop">To %1$s</string>
@@ -1725,6 +1725,9 @@
     <string name="settings_engine_hybrid">Hybrid</string>
     <string name="settings_engine_electric">Electric</string>
     <string name="settings_engine_type_hint">Decides which route gets the leaf in driving directions. The estimate is made on your phone and nothing is sent.</string>
+    <!-- On another route's bubble during a drive, against the route being driven. -->
+    <string name="route_other_slower">%1$d min slower</string>
+    <string name="route_other_faster">%1$d min faster</string>
     <string name="mapvm_start_from_here">Starting from where you are</string>
     <string name="place_busy_not">Not busy</string>
     <string name="place_busy_not_too">Not too busy</string>
