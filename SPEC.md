@@ -12578,6 +12578,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.
+- `tuningCanary`: the same kind of map, read only by canary builds (version name ending in
+  `-canary`), where its value wins over `tuning`. Older builds skip the field.
 - `notices`: `id`, `level`, `title`, `body`, `url`, and `text`, the other languages:
   `{"de": {"title": "...", "body": "...", "url": "..."}, "pt-BR": {...}}`. `title`, `body` and `url`
   are English. The app shows the entry for the language its screens are in
@@ -12756,8 +12758,9 @@ copy is where the bundle goes. The browser identity for the project's own reques
 
 ### 11.5 Tuning dials
 
-`Calibration.tune(key, compiledDefault)` reads a dial: the phone's adb override first, then the
-bundle's `tuning`, then the compiled default. A value that is not a finite number is skipped.
+`Calibration.tune(key, compiledDefault)` reads a dial: the phone's adb override first, then in a
+canary build the bundle's `tuningCanary` (`TuneOverride.canaryBuild`, set by `AppTune.install`
+from the version name), then the bundle's `tuning`, then the compiled default. A value that is not a finite number is skipped.
 The override is `adb shell setprop debug.vela.tune.<key> <n>`. `AppTune.install` hands its
 reader to `:core` as `TuneOverride.reader` before `VelaApp` injects anything, so a dial read in
 `:core` (`RecheckDials`, the nearby-places fan-out) takes the override too. App code reads

@@ -319,6 +319,8 @@ signed file the app fetches at launch (SPEC 11).
 - Before pushing a change, run the health probe against it:
   `./gradlew :core:testDebugUnitTest --tests '*GoogleHealthProbeTest' -DvelaLive=true`.
 - Read the live file before saying a dial is off. Compiled defaults and fleet values differ.
+- `tuningCanary` sets a dial for canary builds alone (version name ending in `-canary`). Try a
+  new rule there before it goes in `tuning`.
 - A dial that opens the app up for inspection (WebView inspector, network log, reply dumps)
   reads `AppTune.localOn`, which only adb can set.
 - A new dial is read through `Calibration.tune` or `AppTune` with its key as a literal, is

@@ -237,7 +237,9 @@ signs and verifies its own output) and commit both files to main. A new field ne
 `tuning` is a flat name-to-number map read through `Calibration.tune(key, default)`. A missing
 key means the compiled default, so adding a dial needs no schema change. `tune` reads
 `adb shell setprop debug.vela.tune.<key> <n>` first, then the bundle, then the default, so any
-dial can be tried on one phone without a push. Dials that open the app up for inspection read
+dial can be tried on one phone without a push. A second map, `tuningCanary`, is read only by
+canary builds and wins over `tuning` there, so a dial can be turned on for canary alone before
+the fleet gets it. Dials that open the app up for inspection read
 the adb property alone, so a bundle cannot turn them on. A push is undone only by a newer one,
 so a dial that sizes or times something is held to a safe range where it is read.
 
