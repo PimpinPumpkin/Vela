@@ -1,5 +1,7 @@
 package app.vela.ui.place
 
+import app.vela.core.phototext.LanguageHint
+import app.vela.core.phototext.OfflinePhotoPolicy
 import app.vela.core.config.CalibrationStore
 import app.vela.core.net.GoogleUsage
 import app.vela.core.placedata.BingTranslator
@@ -136,7 +138,11 @@ internal object PageTranslation {
     /** Bing answers a batch in about a second; a slower one goes to Google, so the first screen does not wait. */
     private const val BING_TIMEOUT_MS = 2500L
 
-    /** Bing's web translator, then Google's public one (never with "Use Vela without Google"). */
+    /** Set once by the application. */
+    @Volatile var appContext: android.content.Context? = null
+
+    /** Bing's web translator, then Google's public one (never with "Use Vela without Google"), then a language that was
+     *  downloaded for photos, which needs no connection. */
     fun engine(http: OkHttpClient, log: (String) -> Unit): PageEngine {
         val to = AppLocale.effective().language
         val bing = BingTranslator(http)
@@ -144,7 +150,19 @@ internal object PageTranslation {
         if (!GoogleFree.on.value) {
             list += LineEngine("google", 3500, 80) { text -> withContext(Dispatchers.IO) { google(http, text, to) } }
         }
+        appContext?.let { app ->
+            if (to == "en" && OfflinePhotoAddon.installedTranslators(app).isNotEmpty()) list += LineEngine("phone", 2000, 40) { onPhone(app, it) }
+        }
         return PageEngine(list, log = log)
+    }
+
+    private suspend fun onPhone(context: android.content.Context, text: String): String? {
+        val lines = text.split('\n')
+        val pack = OfflinePhotoPolicy.packFor(
+            OfflinePhotoPolicy.photoScript(lines), "en", OfflinePhotoAddon.installedTranslators(context), LanguageHint(null, emptyList(), lines),
+        ) ?: return null
+        val out = OfflineTranslatorWeb.translate(context, pack, lines)
+        return out.takeIf { it.size == lines.size }?.joinToString("\n")
     }
 
     private fun google(http: OkHttpClient, text: String, to: String): String? {

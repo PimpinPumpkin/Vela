@@ -1179,6 +1179,13 @@ the page fills it after load, and a small stub sits beside it.
     the whole of it on a tap (`PhotoOverlayFit`, `PhotoTranslateLayout`).
   - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
     of memory. Log tag `VelaPhotoTranslate`.
+- A Menu tab, an About tab or a list of updates in another language than the app's has a Translate row on top
+  (`TextTranslation`). A menu translates by itself when it is opened, unless Settings > Places > "Translate menus by
+  themselves" is off (`auto_translate_menus`, on by default) or "Use less data" is on; the other two wait for a tap.
+  "Show original" puts the text back. The lines go out in batches to the engines of the Order page
+  (`PageTranslation.engine`): Bing, then Google's public translator (never with "Use Vela without Google"), then, for
+  an English reader, a language downloaded for photos. That third engine serves the Order page too. Answers are kept
+  in the cache folder (`TranslatedLines`, 2,000 lines, filed under a hash). Prices and links are not sent.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

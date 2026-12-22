@@ -102,3 +102,34 @@ class PhotoTextStore(private val file: File, private val max: Int = 200) {
     private fun key(url: String, target: String, explicit: String): String =
         MessageDigest.getInstance("SHA-256").digest("$url\n$target\n$explicit".toByteArray()).take(16).joinToString("") { "%02x".format(it) }
 }
+
+/** Translated lines of text, kept like [PhotoTextStore]: one file under the cache folder, each line filed under a hash of it and the language. */
+class TranslatedLines(private val file: File, private val max: Int = 2_000) {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = MapSerializer(String.serializer(), String.serializer())
+    private var rows: LinkedHashMap<String, String>? = null
+
+    /** Off the main thread, as [putAll]: the first call reads the file. */
+    @Synchronized fun get(line: String, to: String): String? = load()[key(line, to)]
+
+    @Synchronized fun putAll(lines: List<Pair<String, String>>, to: String) {
+        if (lines.isEmpty()) return
+        val m = load()
+        for ((line, value) in lines) m[key(line, to)] = value
+        while (m.size > max) m.remove(m.keys.first())
+        runCatching {
+            file.parentFile?.mkdirs()
+            val part = File(file.path + ".part")
+            part.writeText(json.encodeToString(serializer, m))
+            if (!part.renameTo(file)) { file.delete(); part.renameTo(file) }
+        }
+    }
+
+    private fun load(): LinkedHashMap<String, String> = rows ?: LinkedHashMap<String, String>(16, 0.75f, true).also { m ->
+        if (file.isFile) runCatching { m.putAll(json.decodeFromString(serializer, file.readText())) }.onFailure { file.delete() }
+        rows = m
+    }
+
+    private fun key(line: String, to: String): String =
+        MessageDigest.getInstance("SHA-256").digest("$to\n${line.trim()}".toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+}

@@ -188,6 +188,11 @@ internal fun MenuTab(
     // The listing's own text menu comes with the place; else one request, made only because this tab is open.
     LaunchedEffect(fid, place.menu.isEmpty()) { if (place.menu.isEmpty()) PhotoTabs.ensureText(fid) }
     val sections = place.menu.ifEmpty { entry.text.orEmpty() }.ifEmpty { extra?.sections.orEmpty() }
+    val menuTexts = remember(dishes, sections) {
+        dishes.map { it.name } + sections.flatMap { s -> listOf(s.title) + s.items.flatMap { listOfNotNull(it.name, it.description) } }
+    }
+    val tt = rememberTextTranslation(place.id, menuTexts, menu = true)
+    val shownSections = tt.menu(sections)
     val sectionAt = remember(sections) { sections.map { BringIntoViewRequester() } }
     var allDishes by remember(place.id) { mutableStateOf(false) }
     // The chips also pin under the stuck tab row ([SectionPin]): same labels, same order; "View menu" opens the menu, the rest scroll.
@@ -195,7 +200,7 @@ internal fun MenuTab(
     val viewLabel = stringResource(R.string.place_view_menu)
     val hiLabel = stringResource(R.string.place_menu_highlights)
     val hasView = photos.isNotEmpty() || menuUrl != null
-    val labels = buildList { if (hasView) add(viewLabel); if (dishes.isNotEmpty()) add(hiLabel); sections.forEach { add(it.title) } }
+    val labels = buildList { if (hasView) add(viewLabel); if (dishes.isNotEmpty()) add(hiLabel); shownSections.forEach { add(it.title) } }
     val hiIndex = if (hasView) 1 else 0
     val sectionBase = labels.size - sections.size
     androidx.compose.runtime.SideEffect {
@@ -224,7 +229,7 @@ internal fun MenuTab(
                 if (menuUrl != null) openLink(context, menuUrl) else onOpenPhoto(photos, 0)
             }
             if (dishes.isNotEmpty()) Chip(1, stringResource(R.string.place_menu_highlights)) { scope.launch { highlightsAt.bringIntoView() } }
-            sections.forEachIndexed { i, s -> Chip(2 + i, s.title) { scope.launch { sectionAt[i].bringIntoView() } } }
+            shownSections.forEachIndexed { i, s -> Chip(2 + i, s.title) { scope.launch { sectionAt[i].bringIntoView() } } }
         }
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -232,6 +237,7 @@ internal fun MenuTab(
                 modifier = Modifier.weight(1f),
             )
         }
+        TextTranslateRow(tt, dim)
         if (photos.isNotEmpty()) {
             val rowState = rememberScrollState()
             Row(
@@ -267,7 +273,7 @@ internal fun MenuTab(
             dishes.take(menuDishesShown(dishes.size, allDishes)).chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     pair.forEach { d ->
-                        MenuTile(d.photoUrl, Modifier.weight(1f).aspectRatio(0.8f), corner = 14.dp, badge = popular, label = d.name) {
+                        MenuTile(d.photoUrl, Modifier.weight(1f).aspectRatio(0.8f), corner = 14.dp, badge = popular, label = tt.show(d.name)) {
                             onOpenPhoto(dishes.map { it.photoUrl }, dishes.indexOf(d))
                         }
                     }
@@ -288,7 +294,7 @@ internal fun MenuTab(
         }
         if (sections.isNotEmpty()) {
             Box(Modifier.pageBleed(16.dp).fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFF1F3F4)))
-            MenuSectionsBlock(sections, sectionAt, ink, dim, dark, place.id, pin, sectionBase)
+            MenuSectionsBlock(shownSections, sectionAt, ink, dim, dark, place.id, pin, sectionBase)
             Spacer(Modifier.height(16.dp))
         } else if (entry.textLoading || PhotoTabs.extraLoading(place)) {
             Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {

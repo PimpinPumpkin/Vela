@@ -574,6 +574,12 @@
     <string name="place_photo_no_text">No text found in this photo</string>
     <string name="place_photo_translate_failed">Could not translate this photo</string>
     <string name="place_photo_already_yours">This photo is already in your language</string>
+    <string name="text_translate">Translate</string>
+    <string name="text_translate_original">Show original</string>
+    <string name="text_translate_failed">Could not translate</string>
+    <string name="text_translate_retry">Try again</string>
+    <string name="settings_auto_translate_menus">Translate menus by themselves</string>
+    <string name="settings_auto_translate_menus_hint">A menu in another language shows in yours when you open it. Its text goes to Bing\'s translator, or to Google\'s when Bing does not answer. Off, you tap Translate.</string>
     <string name="offline_photo_label">Translated on this phone</string>
     <string name="offline_photo_needs_reader">Vela translates photos on the phone. That needs a one-time download.</string>
     <string name="offline_photo_needs_pack">This photo needs a download: %1$s.</string> <!-- format: a language pack, "German to English" -->
