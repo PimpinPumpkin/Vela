@@ -220,7 +220,7 @@ style layers, so they move with the map in the same frame:
   triangle head, under the light and stop sign glyphs, as on the phone, so the sign at a turn
   shows on top of its arrow. Settings > Navigation "Turn arrows on the route" turns them off here too.
 - During a drive, the driven road's number along the route, one a mile apart, as the phone draws
-  it. The basemap's own road numbers are off in a drive: every numbered road in view carried them,
+  it, in the shape of the road's sign. The basemap's own road numbers are off in a drive here: every numbered road in view carried them,
   the other carriageway's too, and the tilted map packed them together toward the horizon. With
   no route they show, twice as far apart as the style has them. With the basemap's numbers on, a
   drive on I-80 at the Davis fixture showed the Interstate's number five times on one 720 by 825
