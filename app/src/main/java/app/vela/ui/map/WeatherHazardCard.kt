@@ -116,7 +116,8 @@ internal fun BoxScope.WeatherHazardHost(state: MapUiState, searchOpen: Boolean, 
     NavWeatherNotice(if (state.navigating) state.activeRoute else null)
     val sel = if (WeatherHazards.on.value) HazardFeed.selected.value else null
     val up = !searchOpen && hazardHostAllowed(state) && !PipMode.active.value
-    if (up && sel == null) HazardPeekCard()
+    WeatherSheetHost(up && sel == null, onRecenter)
+    if (up && sel == null && !app.vela.data.MapWeather.sheetOpen.value) HazardPeekCard()
     if (!up || sel == null) {
         // Its route picker is gone (closed, or the drive started): the page goes with it.
         if (sel?.fromRoute == true) androidx.compose.runtime.LaunchedEffect(Unit) { HazardFeed.dismiss() }

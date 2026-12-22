@@ -304,6 +304,10 @@ class CalibrationStore @Inject constructor(
                     val raw = (v as? JsonPrimitive)?.content?.trim() ?: return@mapNotNull null
                     (if (raw.isEmpty()) "" else serviceUrl(raw))?.let { id to it }
                 }?.toMap() ?: d.weatherWarningServers,
+                mapWeatherServers = (o["mapWeatherServers"] as? JsonObject)?.mapNotNull { (id, v) ->
+                    val raw = (v as? JsonPrimitive)?.content?.trim() ?: return@mapNotNull null
+                    (if (raw.isEmpty()) "" else serviceUrl(raw))?.let { id to it }
+                }?.toMap() ?: d.mapWeatherServers,
             )
         }.getOrNull()
 

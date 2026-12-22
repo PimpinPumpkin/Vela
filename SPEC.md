@@ -5908,6 +5908,25 @@ On screen. Settings > Map "Weather and hazard alerts" and the layers panel's "We
 - Drive: "<warning> may affect your route" on a black sheet over the trip bar for 9.7 s or until Dismiss, once per drive. The
   arrow and the speed box stand above it.
 
+### 4.9c Weather on the map
+
+Settings > Map "Weather on the map" (`MapWeather`, `map_weather_on`, on by default) shows a card under the category chips of the
+browse map in portrait: an icon and the temperature, the local air quality index with its color, and with weather warnings on
+(4.9b) the rain or snow now. Nothing shows until there is a reading, in driving mode, or in landscape, where the chips stand beside
+the search bar.
+
+- Data is Open-Meteo's, no key: `api.open-meteo.com/v1/forecast` and `air-quality-api.open-meteo.com/v1/air-quality`, for the map's
+  center rounded to two decimals (about 1 km), never the phone's position. Asked when the map settles, at most every 20 minutes for
+  one area and at once 8 km away from it, and every 20 minutes while the map is in the foreground. Not offline and not with "Use less
+  data" on. A failure waits 30 seconds, doubled up to 10 minutes; past 8 km the old area's numbers go.
+- `WeatherPolicy.modelForLocation` picks the forecast model by region, and Open-Meteo's own pick answers where that model has no
+  data. `SkyPolicy` turns the weather code and cloud cover into one of eight icons, which `WeatherGlyph` draws.
+- `AirQuality` gives the index people read locally: US AQI in North America and the UK, the European, French, German, Spanish and
+  Dutch scales, and those of Australia, Japan, Korea, Taiwan and Singapore. New Zealand and Hong Kong show none.
+- A tap opens the page (`WeatherSheet`): the town, the temperature and what it feels like, the day's high and low, the next 12
+  hours in the place's own time, and the air quality. The town's name comes from Nominatim for the same rounded point, asked only
+  while the page is open and in the one line all lookups wait in (`NominatimGate.APP`).
+
 ### 4.10 Trips, replay and demo mode
 
 - The trip format is `core/replay/TripLog`: a `META` header, then route blocks and
@@ -12540,7 +12559,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   8, Stops and boards). An agency in the bundle replaces that agency's compiled lines; the other
   agencies keep theirs. A value that is not a color is skipped.
 - `weatherWarningServers`: replacement servers for the weather warnings (4.9b) by host, such as
-  `api.weather.gov`. An empty address switches one off; one that is not a plain https server is dropped.
+  `api.weather.gov`. An empty address switches one off; one that is not a plain https server is dropped. `mapWeatherServers` does the same for the weather on
+  the map (4.9c).
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.

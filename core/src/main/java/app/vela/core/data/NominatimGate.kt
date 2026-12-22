@@ -30,4 +30,9 @@ class NominatimGate(
         }
         return lookup()
     }
+
+    companion object {
+        /** The one line every lookup of the app waits in. */
+        val APP = NominatimGate()
+    }
 }

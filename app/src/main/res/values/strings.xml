@@ -1858,4 +1858,30 @@
     <string name="settings_weather_hazards">Weather and hazard alerts</string>
     <string name="settings_weather_hazards_hint">Shows active severe weather and disaster alerts (storms, floods, wildfires and earthquakes) from the US National Weather Service, Environment Canada, the UN global disaster alerts and NASA, and adds the rain or snow amount from Open-Meteo to the weather card. Nothing is sent while this is off, the alert lists carry no location, and a tapped alert area sends that spot to the National Weather Service.</string>
     <string name="map_layers_weather_warnings">Weather warnings</string>
+    <!-- Weather on the map (SPEC 4.9c) -->
+    <string name="settings_map_weather">Weather on the map</string>
+    <string name="settings_map_weather_hint">The temperature and air quality under the category chips, from Open-Meteo. Open-Meteo gets the map\'s center rounded to about a kilometer.</string>
+    <string name="weather_precip_dry">Dry</string>
+    <string name="weather_precip_rain">Rain %1$s</string>
+    <string name="weather_precip_snow">Snow %1$s</string>
+    <string name="weather_sheet_air_quality">Air quality</string>
+    <string name="weather_sheet_aq_about">About air quality, Open-Meteo</string>
+    <string name="weather_sheet_aq_line">%1$s · %2$d AQI</string>
+    <string name="weather_sheet_close">Close weather</string>
+    <string name="weather_sheet_condition_feels">%1$s · Feels like: %2$s°</string>
+    <string name="weather_sheet_high_low">H: %1$s° L: %2$s°</string>
+    <string name="weather_sheet_loading">Loading the forecast</string>
+    <string name="weather_sheet_now">Now</string>
+    <string name="weather_sheet_title_fallback">Weather</string>
+    <string name="weather_sheet_unavailable">The forecast is not available right now.</string>
+    <string name="weather_sky_clear">Sunny</string>
+    <string name="weather_sky_clear_night">Clear</string>
+    <string name="weather_sky_cloudy">Cloudy</string>
+    <string name="weather_sky_drizzle">Drizzle</string>
+    <string name="weather_sky_fog">Fog</string>
+    <string name="weather_sky_partly">Mostly sunny</string>
+    <string name="weather_sky_partly_night">Partly cloudy</string>
+    <string name="weather_sky_rain">Rain</string>
+    <string name="weather_sky_snow">Snow</string>
+    <string name="weather_sky_thunder">Thunderstorms</string>
 </resources>

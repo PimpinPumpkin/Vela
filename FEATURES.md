@@ -5,6 +5,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## The map
 
+- The temperature and air quality of the place on screen, on a small card under the category chips. A tap opens the next 12 hours.
+  Can be switched off.
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,

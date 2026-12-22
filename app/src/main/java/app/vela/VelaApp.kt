@@ -189,6 +189,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.SpeedDisplay.init(this) // speed + limit badge on/off, phone and car (issue #625)
         app.vela.ui.Topography.init(this)
         app.vela.ui.Flock.init(this) // load the persisted surveillance-camera toggle (else it read false every launch)
+        app.vela.data.MapWeather.init(this) // the weather card under the category chips, on by default
         app.vela.ui.WeatherHazards.init(this) // weather warnings on the map and on routes, off by default
         app.vela.data.HazardFeed.init(this)
         app.vela.ui.SpeedCams.init(this) // same init-or-it-reads-false trap as Flock
