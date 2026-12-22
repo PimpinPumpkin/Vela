@@ -64,6 +64,9 @@ internal object GoogleAreasPlan {
 
     /** What a view wants. [must] decides whether to ask Google; everything else only rides along in the same request. */
     class Plan(val must: Level, val far: Level?, val close: Level?, val next: List<GTileKey>) {
+        /** The next finer tiles under the view, which carry the small place dots (GPlaces.dots); none where Google shows no dot. */
+        val dots: List<GTileKey> get() = if (must.z !in 16..18) emptyList() else next.ifEmpty { close?.view.orEmpty() }
+
         /** The tiles of one request, the needed ones first. */
         fun ask(have: (GTileKey) -> Boolean): List<GTileKey> {
             val other = if (must === far) close else far

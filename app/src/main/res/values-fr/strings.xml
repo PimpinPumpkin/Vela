@@ -758,7 +758,6 @@
     <string name="settings_places_source_more">En savoir plus</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_source_more_title">D\'où viennent les données de lieux de Vela</string>
-    <string name="settings_places_source_more_body">Les données de lieux de Vela proviennent d\'Overture Maps, un jeu de données ouvert de commerces maintenu par Meta, Microsoft et d\'autres. Vela les sert depuis son propre dépôt GitHub : rien de ce que vous regardez ne part chez Meta ou Google.\n\nElles se chargent au fil de la consultation et se téléchargent avec une région pour l\'usage hors ligne. Là où Vela n\'a pas encore de données pour une zone, la carte se rabat sur Google.\n\nLa recherche, les fiches de lieux, les horaires, les avis et les photos viennent toujours de Google, quelle que soit l\'option choisie.</string>
     <string name="settings_show_civic">Parcs, écoles et lieux publics</string>
     <string name="settings_show_civic_hint">Le niveau d\'icônes non commerciales. Désactivé n\'affiche que les commerces.</string>
     <string name="settings_show_transit_stops">Arrêts de transport</string>

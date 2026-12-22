@@ -103,6 +103,12 @@ older one, such as a drive ended before the car parked, a new fix decides. The r
 
 ## Where the data comes from
 
+**From Google's map tiles, by default.** With "Detailed map from Google" on, the places and names come
+out of the same vector tiles that draw the ground (chapter 7, SPEC 6.6): which place shows at which
+zoom, its kind, its name and its id, for no request of their own. A tap opens the page by the id. Vela's
+own places leave only inside the rectangle those tiles cover, and draw again offline, under Low
+data, without Google, and wherever a tile is missing. The rest of this chapter is about them.
+
 **Overture Maps Places** is the base: an open business dataset from Meta, Microsoft and others,
 read from its public S3 bucket at bake time, newest release unless one is pinned. Its rows come
 mostly from Meta and Bing, so a business with no Facebook page and no Bing entry is absent,

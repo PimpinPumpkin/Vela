@@ -769,7 +769,6 @@
     <string name="settings_places_lookup">Buscar en Google los lugares que tocas</string>
     <string name="settings_places_lookup_hint">Al tocar un lugar se obtienen su horario, sus reseñas y sus fotos de Google, y Vela recuerda la coincidencia para que el siguiente toque sea instantáneo. Desactivado = un lugar que toques muestra solo lo que tienen los datos de Vela (nombre, tipo, dirección, teléfono, sitio web) y nada de ese toque llega a Google. La búsqueda y las indicaciones siguen usando Google.</string>
     <string name="settings_places_source_more_title">De dónde vienen los datos de lugares de Vela</string>
-    <string name="settings_places_source_more_body">Los datos de lugares de Vela son de Overture Maps, un conjunto de datos abierto de negocios mantenido por Meta, Microsoft y otros. Vela los sirve desde su propio repositorio de GitHub, así que nada sobre dónde miras llega a Meta ni a Google.\n\nSe cargan a medida que exploras y se descargan junto con una región para usarlos sin conexión. Donde Vela aún no tiene datos de una zona, el mapa recurre a Google.\n\nLa búsqueda, los detalles de los lugares, el horario, las reseñas y las fotos siempre vienen de Google, elijas la opción que elijas.</string>
     <string name="settings_show_civic">Parques, escuelas y lugares públicos</string>
     <string name="settings_show_civic_hint">La capa de iconos de lugares que no son negocios. Desactivado = solo negocios.</string>
     <string name="settings_show_transit_stops">Paradas de transporte</string>

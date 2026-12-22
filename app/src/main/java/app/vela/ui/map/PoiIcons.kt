@@ -77,12 +77,28 @@ object PoiIcons {
         PlacePins.images(tf, metrics.density, dark, imagery = satellite).forEach { (key, bmp) ->
             if (style.getImage(key) == null) style.addImage(key, bmp.apply { density = metrics.densityDpi })
         }
+        StationBadges.addTo(style, tf, metrics.density, metrics.densityDpi, night = dark && !satellite)
         // The transit stop badges for a station: a rounded square, so it reads apart from the round
         // bus badge, with the subway or the railway glyph (both stand on rails). Replaces the
         // bus-look stand-ins the stop layer adds under these names.
         style.addImage(STOP_METRO_IMG, stopBadge(tf, 0xe533))
         style.addImage(STOP_TRAIN_IMG, stopBadge(tf, 0xe534))
     }
+
+    /** The style image of the pin of a place off Google's tiles, made now if this style has none yet; the plain pin for a look nobody knows. */
+    fun tilePin(context: Context, style: Style, look: String, dark: Boolean): String {
+        val key = "vela-poi-$look"
+        if (style.getImage(key) != null) return key
+        val metrics = context.resources.displayMetrics
+        val night = dark && !satellite
+        val cached = tilePins.get("$look|$night|${metrics.densityDpi}") ?: run {
+            val tf = typeface(context) ?: return "vela-poi-default"
+            (PlacePins.tilePin(tf, look, metrics.density, night) ?: return "vela-poi-default").also { it.density = metrics.densityDpi; tilePins.put("$look|$night|${metrics.densityDpi}", it) }
+        }
+        style.addImage(key, cached)
+        return key
+    }
+    private val tilePins = android.util.LruCache<String, Bitmap>(48)
 
     const val STOP_METRO_IMG = "vela-transit-stop-metro"
     const val STOP_TRAIN_IMG = "vela-transit-stop-train"

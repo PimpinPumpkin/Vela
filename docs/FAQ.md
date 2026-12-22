@@ -6,7 +6,9 @@ show, when the data is rebuilt, how a route is put together.
 
 ## Are the shops and restaurants on the map Google's?
 
-Not by default. Settings > Places > "Place icons on the map" has three choices:
+By default the pins and names come with Google's map tiles, which also draw the ground
+(Settings > Map > "Detailed map from Google"). With that switch off, offline, or where no tile came,
+Settings > Places > "Place icons on the map" decides, with three choices:
 
 - **Vela data** (the default): the businesses on the map come from open data baked into
   Vela's own map files, plus the shops mapped in OpenStreetMap. No place is asked from Google

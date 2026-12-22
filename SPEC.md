@@ -59,7 +59,8 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | --- | --- | --- | --- |
 | Basemap | OpenFreeMap Liberty vector tiles, or a downloaded PMTiles region | No | With a downloaded region |
 | Land, water and building shapes under Vela's roads | Google's vector tiles (3.9, 6.5), on by default | Yes, one request for each new area | Areas seen in the last 30 days, else the basemap's own |
-| Place icons while browsing | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
+| Place icons while browsing, "Detailed map from Google" on | The places and names of Google's vector tiles (6.6) | Yes, in the ground's own request | No, Vela data draws |
+| Place icons while browsing, "Detailed map from Google" off | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
 | Opening a place | Google listing, correlated to the tapped feature | Yes, unless the lookup toggle is off | Tile data, or a saved copy |
 | Search | Google autocomplete per typing pause (`suggest`), Google `search?tbm=map` on submit, Photon beside them for house-number text; offline, the place packs and the downloaded places archives (`PlacesArchiveSearch`, ranked with the packs in `OfflineRank`) | Yes | Region packs, places archives |
 | Reviews, photos, popular times, About | Photos: one `hspqX` request. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
@@ -192,6 +193,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
                   PoiIcons, AmbientStability, FollowEstimator, RoadShields, MapFonts,
                   StyleLayers, MapDpadController
   ui/map/         GoogleAreas, GoogleAreasPlan, AreaInk   Google's ground under Vela's roads (6.5)
+                  GooglePlaces, GooglePlaceLayers, StationBadges, PoiGlyphs   its places and names (6.6)
   ui/place/       PlaceSheet (DirectionsPanel), GoogleChooser, RouteTopCard, StopsEditor,
                   PlaceOrigin, StreetViewScreen
   ui/nav/         NavOverlays (ManeuverBanner, NavControls), StepsSheet, RouteBarStrip,
@@ -286,6 +288,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Driving line, traffic, alternates | `GET /maps/preview/directions?authuser=0&hl=en&gl=us&pb=<DirectionsPb>` (4.1) |
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
+| A place off the map's tiles | `GET /maps/preview/place?authuser=0&hl=en&gl=us&pb=<placeByIdPb>` (`placeByIdUrl`): the place by its id (`PlaceById`), its record at `[6]` read by the search parser (6.6) |
 | Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
 | Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews` and the `qv9Egd` feed behind `nativeReviewFeed`, both off (3.7) |
 | Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, off (3.7); the details page as last resort |
@@ -1214,7 +1217,7 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
 
 `core/gtiles` reads the plain vector tiles Google's own web map draws from: ground, water,
 buildings, streets and their painted arrows, places and names. The map draws the ground, the water
-and the building shapes (6.5).
+and the building shapes (6.5), and the places and names (6.6).
 
 - **Request** (`GTileRequest`, `mapTilesUrl`). One GET names any number of tiles of any zooms, a
   language and a country, in a base64 protobuf. 100 tiles came back in one reply and 196 were
@@ -8679,6 +8682,52 @@ and water stay on, because taps ask for them. Dial `googleGroundCover` 0 draws e
 2025 a flat pan ran at 120 frames a second with it and 114 without at zoom 17, 118 and 113 at zoom
 18 (3 takes each, hardly more than their spread).
 
+### 6.6 Google's places and names
+
+`ui/map/GooglePlaces` (the switch of 6.5, and the dial `googleTilePlaces`) takes the places and names out
+of the tiles 6.5 fetches and keeps. The tile level of the view decides which place shows, the tile's rank
+the placement order, the tile's lines the label: the app's language, then the place's own script at
+0.9 of the size.
+
+- **Cost.** None of its own. `maybeLoadAmbientPois` hands the view to the tiles first and runs the
+  nearby searches or the open places only when they cannot help. `GoogleAreas` says so (`report(null)`) offline, after
+  a refusal, over satellite imagery, on another look than Vela's, and for a tile that is missing or not understood.
+  Low data, "Use Vela without Google", "Show places" off and "Look up tapped places on Google" off
+  never wait for tiles. It goes over the pick in "Place icons on the map", which draws again wherever
+  no tile lies.
+- **Kinds** (`GPlaces.lookOf`). The style sheet of Google's web map names an icon for each of 102 type
+  numbers. The table was checked against the names of 180 type chains in 1,676 tiles of 63 places on
+  all continents. An unknown number wears its family's plain pin and is logged once (`VelaAreas`).
+- **Pins** (`PlacePins`, `PoiGlyphs`). The signs are vector paths drawn for Vela after the look of the pins
+  on Google's map, one color a family by day and by night. No picture or font of Google's is used. The
+  open data's places wear the same signs; fire stations, police, post offices, cash machines,
+  cemeteries, libraries, stadiums, event venues, aquariums, zoos, airports and ferry terminals got a
+  look of their own. A pin of the rarer kinds is drawn when a map first needs it.
+- **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the type of the
+  basemap's own names; parks and plazas; stations, piers, cable cars and airport terminals with a badge
+  (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. Water and island names
+  carry only a letter style number, which can move with the format; then the basemap's stay. Bus stops,
+  countries, states, rivers, street names and house numbers stay Vela's.
+- **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
+  basemap's points, stations and parking lots are filtered out with `within`; their sources hold
+  nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by
+  `minzoom` (`OFF_ZOOM`), which lays nothing out; transparent names would keep their room. The rectangle
+  stays while it holds the screen. Outside it, and while a tile is missing, everything stays. A
+  station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures. In
+  a drive, on a route and with a result list up there is no rectangle.
+- **Dots** (`GPlaces.dots`). In Google's app the small dots are mostly the places its next zoom adds. So the
+  finer tiles under the view (tile zoom 17 to 19) give, per tile of the view, the places with a dot
+  look and a score from 280, the best known first, `28 / their number` of them. They come with the
+  view's request; when only they are missing (more than a third) one more request follows after the
+  pins stand.
+- **Tap** (`openTilePlace`). The page opens by the tile's id: `placeDetails` asks `placeByIdUrl` once and falls
+  back to the name only without an answer. The title becomes the name in the app's language, and
+  the name in the place's own script stands on a line under it (`Place.nativeName`, any place that
+  has one). Waters and islands have no id and open like any map label.
+- **Drawing.** A place's sort key has three steps, and the points lie in tiles of zoom 15, because every key
+  and every tile is a draw call of its own. The upload goes out in two pieces between frames.
+- While the map follows a moving car the places read last stay; past their rectangle Vela's own show.
+
 ---
 
 ## 7. Offline data
@@ -12623,7 +12672,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Other Google addresses: `reviewFeedEndpoint`, `searchReviewsUrl` (`{HL} {REQPLD}`),
   `searchReviewsPayload` (`{FID} {TOKEN}`), `searchPopularTimesUrl` (`{QUERY} {HL} {GL}`),
   `streetViewSearchUrl`, `streetViewPanoUrl` (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`),
-  `streetViewThumbUrl` (`{PANOID} {YAW}`), `mapTilesUrl` (`{BPB}`, 3.9), `trafficTileUrl` and
+  `streetViewThumbUrl` (`{PANOID} {YAW}`), `mapTilesUrl` (`{BPB}`, 3.9), `placeByIdUrl` with `placeByIdPb`
+  (`{FID} {SPAN} {LNG} {LAT}`, 6.6), `trafficTileUrl` and
   `satelliteTileUrl` (`{z} {x} {y}`, filled by MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
   `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
@@ -12945,6 +12995,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `googleTileFormat` | 807 (`GTileRequest.BUILT_IN`) | only a higher one counts | remote+adb | `GTileSource.kt` | the format number Google's vector tiles are asked with until the Maps page names a newer one (3.9) |
+| `googleTilePlaces` | 1 | switch | remote+adb | `GooglePlaces.kt` | places and names off Google's tiles (6.6); 0 leaves the place icons to "Place icons on the map" |
 | `googleTiles` | 1 | switch | remote+adb | `GTileSource.kt` | asks Google for vector tiles; 0 asks for none, and kept ones go on being drawn (3.9) |
 | `googleTilesPerAsk` | 96 (`GTileRequest.MAX_TILES`) | 1 to 96 | remote+adb | `GTileSource.kt` | tiles in one request at most (3.9) |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |

@@ -319,7 +319,6 @@
     <string name="settings_directions_language">Limba indicațiilor de orientare</string>
     <string name="settings_directions_same_as_app">La fel ca limba aplicației</string>
     <string name="settings_directions_language_hint">Indicațiile de orientare vocale sunt afișate și rostite. Alege o voce potrivită din biblioteca de voci.</string>
-    <string name="settings_places_source_more_body">Datele despre locațiile Vela provin de la Overture Maps, un set de date deschis al organizațiilor, gestionat de Meta, Microsoft și alții. Vela le oferă din propriul depozit GitHub, așa că nimic despre locul căutat nu ajunge la Meta sau Google.\n\nSe încarcă pe măsură ce navighezi și se descarcă împreună cu regiunea pentru utilizare off-line. În cazul în care Vela nu are încă date pentru o anumită zonă, harta revine la Google.\n\nCăutarea, informațiile despre locații, orele de lucru, recenziile și fotografiile provin întotdeauna de la Google, indiferent de opțiunea aleasă.</string>
     <string name="settings_show_civic">Parcuri, școli și locuri publice</string>
     <string name="settings_show_civic_hint">Strat de locuri necomerciale. Dezactivat = se afișează doar companiile.</string>
     <string name="settings_show_transit_stops">Stații de transport</string>

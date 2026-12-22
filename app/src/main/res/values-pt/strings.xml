@@ -842,7 +842,6 @@
     <string name="settings_places_source_more">Saber mais</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_source_more_title">De onde vêm os dados de locais da Vela</string>
-    <string name="settings_places_source_more_body">Os dados de locais da Vela são do Overture Maps, um conjunto de dados aberto de estabelecimentos mantido pela Meta, pela Microsoft e por outros. A Vela serve-os a partir do seu próprio repositório no GitHub, por isso nada sobre onde olha chega à Meta ou à Google.\n\nChegam à medida que explora e são transferidos com uma região para uso offline. Onde a Vela ainda não tem dados para uma área, o mapa recorre à Google.\n\nA pesquisa, os detalhes dos locais, os horários, as avaliações e as fotos vêm sempre da Google, seja qual for a opção que escolher.</string>
     <string name="settings_show_civic">Parques, escolas e locais públicos</string>
     <string name="settings_show_civic_hint">O nível de ícones que não são estabelecimentos. Desligado mostra apenas estabelecimentos.</string>
     <string name="settings_show_transit_stops">Paragens de transportes</string>

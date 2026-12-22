@@ -820,7 +820,6 @@
     <string name="settings_places_source_more">了解详情</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_source_more_title">Vela 的地点数据来自哪里</string>
-    <string name="settings_places_source_more_body">Vela 的地点数据来自 Overture Maps，这是一个由 Meta、Microsoft 等共同维护的开放商家数据集。Vela 通过自己的 GitHub 仓库提供该数据，因此您查看了哪里不会被 Meta 或 Google 获知。\n\n数据会随浏览逐步加载，也可随区域一起下载供离线使用。对于 Vela 尚无数据的区域，地图会回退到 Google。\n\n无论选择哪一项，搜索、地点详情、营业时间、评价和照片始终来自 Google。</string>
     <string name="settings_show_civic">公园、学校和公共场所</string>
     <string name="settings_show_civic_hint">非商家类的地点图标。关闭后仅显示商家。</string>
     <string name="settings_show_transit_stops">公交站点</string>

@@ -758,7 +758,6 @@
     <string name="settings_places_lookup">Angetippte Orte bei Google nachschlagen</string>
     <string name="settings_places_lookup_hint">Beim Antippen eines Ortes werden Öffnungszeiten, Rezensionen und Fotos von Google geladen, und Vela merkt sich die Zuordnung, sodass das nächste Antippen sofort geht. Aus = ein angetippter Ort zeigt nur das, was Velas Daten hergeben (Name, Art, Adresse, Telefon, Website), und nichts über das Antippen erreicht Google. Suche und Routen nutzen weiterhin Google.</string>
     <string name="settings_places_source_more_title">Woher Velas Ortsdaten stammen</string>
-    <string name="settings_places_source_more_body">Velas Ortsdaten sind Overture Maps, ein offener Datensatz von Geschäften, der von Meta, Microsoft und anderen gepflegt wird. Vela liefert ihn aus seinem eigenen GitHub-Repository aus, sodass nichts darüber, wo Sie hinschauen, an Meta oder Google geht.\n\nSie werden beim Stöbern nachgeladen und lassen sich mit einer Region für die Offline-Nutzung herunterladen. Wo Vela für ein Gebiet noch keine Daten hat, greift die Karte auf Google zurück.\n\nSuche, Ortsdetails, Öffnungszeiten, Rezensionen und Fotos kommen immer von Google, egal welche Option Sie wählen.</string>
     <string name="settings_show_civic">Parks, Schulen und öffentliche Einrichtungen</string>
     <string name="settings_show_civic_hint">Die Ebene der Ortssymbole ohne Geschäfte. Aus = nur Geschäfte.</string>
     <string name="settings_show_transit_stops">ÖPNV-Haltestellen</string>

@@ -253,6 +253,8 @@ class CalibrationStore @Inject constructor(
                 trafficTileUrl = template("trafficTileUrl", d.trafficTileUrl),
                 satelliteTileUrl = template("satelliteTileUrl", d.satelliteTileUrl),
                 mapTilesUrl = template("mapTilesUrl", d.mapTilesUrl),
+                placeByIdUrl = str("placeByIdUrl", d.placeByIdUrl),
+                placeByIdPb = template("placeByIdPb", d.placeByIdPb),
                 transitPageUrl = template("transitPageUrl", d.transitPageUrl),
                 placePageUrl = template("placePageUrl", d.placePageUrl),
                 cidPageUrl = template("cidPageUrl", d.cidPageUrl),

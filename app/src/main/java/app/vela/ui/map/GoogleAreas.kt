@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.vela.core.gtiles.GAreaJson
 import app.vela.core.gtiles.GTileDecoder
 import app.vela.core.gtiles.GTileKey
+import app.vela.core.model.LatLng
 import app.vela.core.net.NetHealth
 import app.vela.ui.AppTune
 import app.vela.ui.GoogleMapDetail
@@ -68,7 +69,7 @@ internal fun GoogleAreasEffect(map: MapLibreMap?, style: Style?, dark: Boolean, 
 
 /**
  * Google's AREAS under Vela's own roads (SPEC 6.5): land, water, green, shop streets, campus, airport and building outlines from the vector tiles Google's
- * web map draws from. Roads, rails, paint and street names stay Vela's.
+ * web map draws from. Roads, rails, paint and street names stay Vela's. The places and names of the same tiles go to [GooglePlaces].
  *
  * It covers, it never hides: each delivered tile brings its own square of ground color, so the map's own ground shows wherever no tile lies, and a missing
  * tile, a refusal or an offline phone costs nothing but the difference. Two levels, one source each: `far` (tiles to zoom 16) above the basemap's
@@ -194,8 +195,13 @@ internal object GoogleAreas {
         val map = mapRef?.get() ?: return
         val style = map.style?.takeIf { it.isFullyLoaded && it === styleRef?.get() } ?: return
         // Only the look Vela paints has its ground; a satellite picture lies over it all.
-        if (!GoogleMapDetail.active || style.getLayer(MapGround.FAR_LAYER) == null) { drop(style); return }
-        if (style.getLayer(MapLayerOrder.SATELLITE) != null || finger) return // a finger's move ends in an idle of its own
+        val areas = GoogleMapDetail.active && style.getLayer(MapGround.FAR_LAYER) != null
+        if (!areas) drop(style)
+        val picture = style.getLayer(MapLayerOrder.SATELLITE) != null
+        // Offline Vela's own places draw: they carry address and hours, a tile only the name.
+        val names = areas && !picture && !drive && GooglePlaces.wanted(map.cameraPosition.zoom) && online()
+        if (!names) GooglePlaces.report(null)
+        if (!areas || picture || finger) return // a finger's move ends in an idle of its own
         val cam = map.cameraPosition
         val now = System.currentTimeMillis()
         if (cam == seen) { movingSince = 0L; cover() }
@@ -205,14 +211,20 @@ internal object GoogleAreas {
         }
         val moving = drive || movingSince != 0L
         val plan = GoogleAreasPlan.plan(cam.zoom, view(map, cam) ?: return, moving) ?: return
-        if ((if (plan.must === plan.close) close else far).holds(plan.must)) return
+        // Following the car the places stay as they are read; past their rectangle Vela's own show.
+        val read = names && !moving
+        if (names && moving && GooglePlaces.latest?.holds(LatLng(cam.target?.latitude ?: 0.0, cam.target?.longitude ?: 0.0), cam.zoom) != true) GooglePlaces.report(null)
+        val named = !read || GooglePlaces.has(plan.must, plan.dots)
+        if (read && named) GooglePlaces.report(GooglePlaces.latest)
+        if (named && (if (plan.must === plan.close) close else far).holds(plan.must)) return
         if (job?.isActive == true) { again = true; return }
         val ask = online() && GoogleMapDetail.source.mayAsk(moving)
         val locale = app.vela.ui.AppLocale.effective()
         val country = locale.country
         val lang = if (country.isNotEmpty() && locale.language in setOf("zh", "pt")) "${locale.language}-$country" else locale.language
         job = scope.launch {
-            runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }) }.onFailure { Log.w(TAG, "pass failed: $it") }
+            runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }, !named) }
+                .onFailure { Log.w(TAG, "pass failed: $it"); if (!named) withContext(Dispatchers.Main) { GooglePlaces.report(null) } }
             withContext(Dispatchers.Main) {
                 val wait = GoogleMapDetail.source.wait()
                 if (again) { again = false; main.post { soon() } }
@@ -237,20 +249,28 @@ internal object GoogleAreas {
 
     // ---- fetch, keep, build (worker) -----------------------------------------------------------------------------------------------
 
-    private suspend fun work(style: Style, plan: GoogleAreasPlan.Plan, ask: Boolean, lang: String, country: String) {
+    private suspend fun work(style: Style, plan: GoogleAreasPlan.Plan, ask: Boolean, lang: String, country: String, names: Boolean) {
+        fun lacks(k: GTileKey) = tiles.lacks(lang, k)
+        fun places() { val found = GooglePlaces.read(tiles, plan.must, plan.dots, lang); main.post { GooglePlaces.report(found) } }
+        var late = false // the view is there, the finer tiles with its dots are not: the pins do not wait for them
         val tid = android.os.Process.myTid()
         val prio = android.os.Process.getThreadPriority(tid)
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         val ready = try {
-            if (ask && plan.must.view.any { tiles.lacks(lang, it) }) {
-                val t0 = SystemClock.elapsedRealtime()
-                val keys = plan.ask { !tiles.lacks(lang, it) }
-                val came = tiles.fetch(keys, lang, country)
-                Log.i(TAG, "asked ${keys.size} tiles z${keys.first().z}: ${if (came) "answered" else "nothing"}, ${SystemClock.elapsedRealtime() - t0} ms")
-            }
+            if (ask && plan.must.view.any(::lacks)) fetch(plan.ask { !lacks(it) }, lang, country)
+            else late = names && ask && plan.dots.count(::lacks) * 3 > plan.dots.size
+            if (names) places()
             listOf(far to plan.far, close to plan.close).mapNotNull { (side, level) -> level?.let { build(side, it, lang) } }
         } finally { android.os.Process.setThreadPriority(tid, prio) }
         for (up in ready) { withContext(Dispatchers.Main) { upload(style, up) }; delay(250) }
+        if (late) { fetch(plan.ask { !lacks(it) }, lang, country); places() }
+    }
+
+    private fun fetch(keys: List<GTileKey>, lang: String, country: String) {
+        if (keys.isEmpty()) return
+        val t0 = SystemClock.elapsedRealtime()
+        val came = tiles.fetch(keys, lang, country)
+        Log.i(TAG, "asked ${keys.size} tiles z${keys.first().z}: ${if (came) "answered" else "nothing"}, ${SystemClock.elapsedRealtime() - t0} ms")
     }
 
     private class Up(val side: Side, val level: GoogleAreasPlan.Level, val tiles: Set<GTileKey>, val kinds: Set<String>, val json: String)

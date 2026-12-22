@@ -172,6 +172,8 @@ object MapLayerOrder {
         Group("cameras", 150, CAMERA_BADGES + setOf("vela-flock-dir")),
         Group("transit line labels", 155, setOf("vela-transit-labels")),
         Group("ambient places", 160, setOf(AMBIENT)),
+        // Towns, waters, stations and car parks off Google's tiles, on and beside its pins.
+        Group("Google's names", 160, prefixes = listOf("vela-gname-")),
         Group("open places", 165, prefixes = listOf("vela-places-")),
         Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),

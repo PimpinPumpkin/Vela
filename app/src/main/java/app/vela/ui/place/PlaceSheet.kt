@@ -907,6 +907,10 @@ fun PlaceSheet(
                     ),
                 )
             }
+            // The name in the place's own script, on a line of its own.
+            if (!resolving) place.nativeName?.takeIf { it.isNotBlank() && !it.equals(place.name, ignoreCase = true) }?.let {
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
             // The rating row is the other thing that lands late above the action pills, and it is
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here

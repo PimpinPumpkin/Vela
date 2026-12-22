@@ -329,7 +329,6 @@
     <string name="settings_places_lookup">ค้นหาสถานที่ที่แตะใน Google</string>
     <string name="settings_places_lookup_hint">การแตะสถานที่จะดึงเวลาทำการ รีวิว และรูปภาพจาก Google และ Vela จะจำการจับคู่ไว้เพื่อให้แตะครั้งต่อไปแสดงได้ทันที ปิด = สถานที่ที่แตะจะแสดงเฉพาะข้อมูลที่ Vela มี (ชื่อ ประเภท ที่อยู่ โทรศัพท์ เว็บไซต์) และไม่มีข้อมูลการแตะใดไปถึง Google การค้นหาและเส้นทางยังใช้ Google</string>
     <string name="settings_places_source_more_title">ข้อมูลสถานที่ของ Vela มาจากไหน</string>
-    <string name="settings_places_source_more_body">ข้อมูลสถานที่ของ Vela มาจาก Overture Maps ชุดข้อมูลร้านค้าแบบเปิดที่ดูแลโดย Meta, Microsoft และอื่นๆ ร่วมกับ AllThePlaces ที่รวบรวมร้านเครือข่ายจากระบบค้นหาสาขาของร้านเอง โดยมี OpenStreetMap ช่วยแก้ไขตำแหน่งจริงของแต่ละร้าน Vela รวมทั้งสามแหล่งเป็นไทล์แผนที่และให้บริการจากที่เก็บ GitHub ของตัวเอง จึงไม่มีข้อมูลว่าคุณดูที่ไหนส่งไปยัง Meta หรือ Google\n\nข้อมูลจะโหลดเข้ามาขณะคุณดูแผนที่ และดาวน์โหลดไปพร้อมภูมิภาคเพื่อใช้แบบออฟไลน์ ในพื้นที่ที่ Vela ยังไม่มีข้อมูล แผนที่จะใช้ข้อมูลจาก Google แทน\n\nการค้นหา รายละเอียดสถานที่ เวลาทำการ รีวิว และรูปภาพมาจาก Google เสมอ ไม่ว่าคุณจะเลือกตัวเลือกใด</string>
     <string name="settings_show_civic">สวนสาธารณะ โรงเรียน และสถานที่ราชการ</string>
     <string name="settings_show_civic_hint">ไอคอนสถานที่กลุ่มที่ไม่ใช่ร้านค้า ปิดเพื่อแสดงเฉพาะร้านค้า</string>
     <string name="settings_show_transit_stops">ป้ายและสถานีขนส่งสาธารณะ</string>

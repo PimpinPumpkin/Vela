@@ -350,7 +350,6 @@
     <string name="settings_places_lookup">البحث عن الأماكن المضغوطة في Google</string>
     <string name="settings_places_lookup_hint">الضغط على مكان يجلب ساعاته ومراجعاته وصوره من Google، ويتذكّر Vela المطابقة لتكون الضغطة التالية فورية. إيقاف = يعرض المكان المضغوط ما لدى بيانات Vela فقط (الاسم والنوع والعنوان والهاتف والموقع) ولا يصل أي شيء عن الضغطة إلى Google. ما زال البحث والاتجاهات يستخدمان Google.</string>
     <string name="settings_places_source_more_title">مصدر بيانات الأماكن في Vela</string>
-    <string name="settings_places_source_more_body">بيانات الأماكن في Vela هي Overture Maps، وهي مجموعة بيانات مفتوحة للأنشطة التجارية تشارك في صيانتها Meta وMicrosoft وجهات أخرى، إضافة إلى AllThePlaces الذي يجمع السلاسل التجارية من محدّدات مواقع متاجرها، مع تصحيح OpenStreetMap لموضع كل متجر فعلياً. يدمج Vela المصادر الثلاثة في بلاط الخريطة ويقدّمها من مستودعه على GitHub، فلا يصل شيء مما تتصفحه إلى Meta أو Google.\n\nتُبثّ البيانات أثناء التصفح وتُنزَّل مع المنطقة للاستخدام دون اتصال. وحيث لا تتوفر لدى Vela بيانات لمنطقة ما، تعود الخريطة إلى Google.\n\nيأتي البحث وتفاصيل الأماكن والساعات والمراجعات والصور دائماً من Google، أياً كان الخيار الذي تختاره.</string>
     <string name="settings_show_civic">الحدائق والمدارس والأماكن العامة</string>
     <string name="settings_show_civic_hint">الطبقة غير التجارية من أيقونات الأماكن. إيقافه يعرض الأنشطة التجارية فقط.</string>
     <string name="settings_show_transit_stops">محطات النقل العام</string>

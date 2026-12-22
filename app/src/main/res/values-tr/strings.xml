@@ -330,7 +330,6 @@
     <string name="settings_places_lookup">Dokunulan yerleri Google\'da ara</string>
     <string name="settings_places_lookup_hint">Bir yere dokununca saatleri, yorumları ve fotoğrafları Google\'dan getirilir. Vela eşleşmeyi hatırladığı için sonraki dokunuşta hemen açılır. Kapalıysa yalnızca Vela verilerindeki ad, tür, adres, telefon ve web sitesi gösterilir; dokunuş Google\'a iletilmez. Arama ve yol tarifi Google\'ı kullanmaya devam eder.</string>
     <string name="settings_places_source_more_title">Vela\'nın yer verilerinin kaynağı</string>
-    <string name="settings_places_source_more_body">Vela\'nın yer verileri, Meta, Microsoft ve diğer kuruluşların sürdürdüğü açık işletme veri kümesi Overture Maps ile zincirlerin kendi mağaza bulucularından veri toplayan AllThePlaces\'ten gelir. OpenStreetMap ise her dükkânın konumunu düzeltir. Vela bu üç kaynağı harita parçalarına dönüştürüp kendi GitHub deposundan sunar; baktığınız yerler Meta\'ya veya Google\'a gönderilmez.\n\nVeriler siz gezinirken alınır ve çevrimdışı kullanım için bölgeyle birlikte indirilir. Vela\'nın henüz veri sağlamadığı alanlarda harita Google\'a döner.\n\nHangi seçeneği seçerseniz seçin arama, yer ayrıntıları, saatler, yorumlar ve fotoğraflar daima Google\'dan gelir.</string>
     <string name="settings_show_civic">Parklar, okullar ve kamusal yerler</string>
     <string name="settings_show_civic_hint">İşletme olmayan yerlerin simgeleri. Kapalıysa yalnızca işletmeler gösterilir.</string>
     <string name="settings_show_transit_stops">Toplu taşıma durakları</string>

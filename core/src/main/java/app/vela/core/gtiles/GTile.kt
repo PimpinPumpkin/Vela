@@ -25,7 +25,7 @@ class GText(val text: String, val style: Int)
  * A name on the map: a place, an area, a street, a stop. [main] and [second] are its two text blocks (a place has its icon in the first and its name,
  * one piece a line, in the second). It stands at [at] or runs along [path]. [placeId] is Google's feature id (`0x..:0x..`), [hidden] the name of a
  * place whose text Google leaves out, [plain] the drawn text in its own spelling and one line. A higher [rank] is placed first. [style]: how well known
- * it is, 512 to a zoom level.
+ * it is, 512 to a zoom level. [GPlaces] reads them.
  */
 class GName(
     val type: IntArray, val style: Int, val rank: Int, val main: List<GText>, val second: List<GText>,

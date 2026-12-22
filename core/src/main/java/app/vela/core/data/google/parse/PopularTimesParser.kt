@@ -27,6 +27,12 @@ object PopularTimesParser {
         paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS,
     ): PlaceDetails? {
         val root = runCatching { GoogleResponse.parse(body) }.getOrNull() ?: return null
+        return parse(root, featureId, paths)
+    }
+
+    /** [parse] for a reply already read (a place asked by its id arrives in another frame, see PlaceById). [bare]: the place's name alone is an answer too, as a
+     *  town has little more. */
+    fun parse(root: kotlinx.serialization.json.JsonElement, featureId: String?, paths: Map<String, List<Int>>, bare: Boolean = false): PlaceDetails? {
         // Thread the LIVE calibrated paths through so a remote paths fix reaches the WebView
         // details/popular-times path too (it used to pin DEFAULT_PATHS — audit 2026-07-06).
         val places = runCatching { SearchParser.parse("", root, paths = paths).places }.getOrDefault(emptyList())
@@ -76,9 +82,12 @@ object PopularTimesParser {
             svPanoId = matched?.svPanoId,
             svYawDeg = matched?.svYawDeg,
             category = matched?.category,
+            name = matched?.name,
+            nativeName = matched?.nativeName,
+            placeType = matched?.placeType,
             temporarilyClosed = matched?.temporarilyClosed == true,
         )
-        return if (details.isEmpty) null else details
+        return if (details.isEmpty && !(bare && details.name != null)) null else details
     }
 
     private fun hasDetail(p: app.vela.core.model.Place): Boolean =

@@ -543,6 +543,8 @@ data class MapMarker(
     val areaZoom: Double? = null,
     /** Google's language-independent type (`Place.placeType`), which picks the icon first. */
     val placeType: String? = null,
+    /** How Google's own map draws it, for a place off its tiles ([GooglePlaces]). */
+    val google: app.vela.core.model.MapLabel? = null,
 )
 
 /** What the results fit keys on: the markers without their fuel prices, which can land after
@@ -573,6 +575,7 @@ private var lastAppliedTransitStops: List<app.vela.core.data.transit.Transitous.
 
 /** One saved place drawn on the browse map (issue #171): its list's icon key + color. */
 data class SavedPin(val lat: Double, val lng: Double, val icon: String, val color: Long, val iconUrl: String? = null, val name: String = "")
+private var lastStationRevision = 0 // GooglePlaceLayers.revision the station filters were made for
 private var lastTransitBusHidden: Boolean? = null // gate the poi_transit filter flip
 private var origPoiTransitFilter: Expression? = null // basemap filter to restore when coverage goes
 private var lastOsmPoiVis: String? = null // identity-gate the basemap-POI visibility flips
@@ -776,7 +779,7 @@ private fun applyOpenPlacesHidden(style: Style) {
     val open = openPlaceExclude
     val civic: Expression? = if (!placesHideCivic) null
     else Expression.not(Expression.`in`(Expression.coalesce(Expression.get("group"), Expression.literal("")), Expression.literal(MapViewModel.CIVIC_GROUPS.toTypedArray<Any>())))
-    val idFilter: Expression? = listOfNotNull(byId, open, civic).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
+    val idFilter: Expression? = listOfNotNull(byId, open, civic, GooglePlaceLayers.exclude).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     val fuel = Expression.eq(Expression.get("group"), Expression.literal("fuel"))
     val modeFilter = when {
         // In nav the same block budget is too generous: at speed every icon is placement work on a
@@ -851,6 +854,9 @@ private val lastEnsureKey = intArrayOf(-1)
 // camera-idle, where placement is invisible.
 private val flightDepth = intArrayOf(0)
 private val ambientRedoHandler = android.os.Handler(android.os.Looper.getMainLooper())
+private val ambientSteps = ArrayList<Runnable>(2) // the pending pieces of an upload of Google's tile places
+/** As high as any place's, so every name rule of the ambient layer lets it through. */
+private const val TILE_NAME_PROMINENCE = 10.0
 private val ambientRedo = arrayOfNulls<Runnable>(1) // the pending Both-mode twin pass (early)
 private val ambientRedo2 = arrayOfNulls<Runnable>(1) // ... and the late one
 // Uptime of the last camera-move frame. The Both-mode twin pass is a full-screen rendered query
@@ -2698,7 +2704,7 @@ fun VelaMapView(
         lastOsmPoiVis = null; lastOsmParkVis = null; lastPreviewTransitHidden = null
         // Rebuilt mid-drive (a new region in view): keep the drive-nav fuel-only rule on the new layers.
         // The open place's own icon stays out on them as well.
-        if (placesNavFuelOnly || placesNavDriveSet || placesPreviewHidden || openPlaceExclude != null) applyOpenPlacesHidden(style)
+        if (placesNavFuelOnly || placesNavDriveSet || placesPreviewHidden || openPlaceExclude != null || GooglePlaceLayers.exclude != null) applyOpenPlacesHidden(style)
     }
 
     // The posted limit under the car from the streamed speed-limit archive (~2.5 s) while driving
@@ -7000,7 +7006,8 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // In Midtown on the 4a (Both mode, same scrub): maxzoom 12 -> 22 fps one zoom step in and
         // 30 fps at the browse zoom; 18 -> 43 and 51. Hiding the layer entirely gave 51 and 60, so
         // this layer was the single biggest cost there. Sparse point sources keep 12.
-        style.addSource(GeoJsonSource(AMBIENT_SRC, GeoJsonOptions().withMaxZoom(18)))
+        // The places off Google's tiles reach half a screen past the view and no further: coarser tiles are fewer draw calls for them.
+        style.addSource(GeoJsonSource(AMBIENT_SRC, GeoJsonOptions().withMaxZoom(if (app.vela.ui.GoogleMapDetail.active) GooglePlaceLayers.POINT_TILES else 18)))
         style.addLayerBelow(
             SymbolLayer(AMBIENT_LAYER, AMBIENT_SRC).withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
@@ -7015,9 +7022,8 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 // first, so Google's extras for the shops the open layer thinned were losing the
                 // collision to the open icons and labels beside them and never appeared (device,
                 // 2026-09-15). Google's own map shows every pin at these zooms.
-                PropertyFactory.iconAllowOverlap(
-                    Expression.step(Expression.zoom(), Expression.literal(false), Expression.stop(17f, Expression.literal(true))),
-                ),
+                // Google's places off its tiles always collide (GooglePlaceLayers).
+                PropertyFactory.iconAllowOverlap(GooglePlaceLayers.PIN_OVERLAP),
                 PropertyFactory.iconIgnorePlacement(false),
                 PropertyFactory.iconPadding(1.5f),
                 PropertyFactory.symbolSortKey(Expression.get("sort")),
@@ -7051,7 +7057,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 // of the icons that DO render find a clear side (user 2026-07-10).
                 PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS),
                 PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
-                PropertyFactory.textMaxWidth(7f),
+                PropertyFactory.textMaxWidth(Expression.switchCase(Expression.has("label"), Expression.literal(12f), Expression.literal(7f))),
                 PropertyFactory.textOptional(true),
                 PropertyFactory.textAllowOverlap(false),
                 PropertyFactory.textColor("#3C4043"),
@@ -7074,6 +7080,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             ),
             MapLayerOrder.ambientDots(StyleStack(style)),
         )
+        GooglePlaceLayers.add(style, AMBIENT_LAYER)
     }
     // Traffic controls (OSM `highway=traffic_signals`/`stop`): non-interactive icons drawn at high zoom
     // BENEATH the POI dots + pins. Two images keyed by the feature "icon" prop; collision (allowOverlap
@@ -7589,6 +7596,7 @@ internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean, namedOnl
         if (hi != null) parts += Expression.lt(Expression.get("rank"), Expression.literal(hi))
         if (osmHideBusiness) parts += Expression.not(Expression.`in`(Expression.get("class"), Expression.literal(OSM_BUSINESS_CLASSES)))
         if (osmPoiExclude.isNotEmpty()) parts += Expression.not(Expression.`in`(Expression.get("name"), Expression.literal(osmPoiExclude.toTypedArray<Any>())))
+        GooglePlaceLayers.exclude?.let { parts += it } // Google's places draw inside their tiles' rectangle
         if (namedOnly) parts += named
         (style.getLayer(id) as? SymbolLayer)?.setFilter(Expression.all(*parts.toTypedArray()))
     }
@@ -9711,10 +9719,13 @@ private const val ROAD_NAME_SPACING_CLOSE_PX = 300.0
 /** The Google ambient layer's names by zoom x prominence, every step moved out by [sooner] zooms
  *  (Settings > Places > Place names). */
 private fun ambientLabelField(sooner: Int): Expression {
+    // A place off Google's tiles has its text broken into lines (`label`) and the same in the place's script (`loc`), a size smaller.
+    val shown = Expression.format(
+        Expression.formatEntry(Expression.string(Expression.coalesce(Expression.get("label"), Expression.get("name")))),
+        Expression.formatEntry(Expression.string(Expression.coalesce(Expression.get("loc"), Expression.literal(""))), Expression.FormatOption.formatFontScale(0.9)),
+    )
     fun from(prom: Double) = Expression.switchCase(
-        Expression.gte(Expression.get("prominence"), Expression.literal(prom)),
-        Expression.get("name"),
-        Expression.literal(""),
+        Expression.gte(Expression.get("prominence"), Expression.literal(prom)), shown, Expression.format(Expression.formatEntry("")),
     )
     return Expression.step(
         Expression.zoom(),
@@ -9725,7 +9736,7 @@ private fun ambientLabelField(sooner: Int): Expression {
         // z16.5+ (street level): any real business; 0-review junk stays a bare dot
         Expression.stop(16.5f - sooner, from(3.0)),
         // z17.5+ (single-lot zoom): everything visible gets its name
-        Expression.stop(17.5f - sooner, Expression.get("name")),
+        Expression.stop(17.5f - sooner, shown),
     )
 }
 
@@ -9973,6 +9984,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
         PropertyFactory.textColor(if (dark || amoled) "#E8EAED" else "#3C4043"),
         PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
     )
+    GooglePlaceLayers.paint(style, dark || amoled, amoled)
 }
 
 /** A creek's or river's name along its line breaks the line under it: an opaque halo wider than a
@@ -11635,9 +11647,18 @@ private fun applyData(
             // still opens the right place.
             val ambientFc = FeatureCollection.fromFeatures(
                 ambientPois.mapIndexedNotNull { i, m ->
+                    val g = m.google
+                    val dotOnly = g?.kind == GooglePlaces.DOT // no pin and no text: only the dot layer finds something in it
+                    if (g != null && !dotOnly && !GooglePlaceLayers.isPin(g)) return@mapIndexedNotNull null // a town, a station: GooglePlaceLayers draws it
                     Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
                         addStringProperty("name", m.name)
-                        addStringProperty("icon", "vela-poi-" + PoiIcons.lookFor(m.name, m.category, m.placeType))
+                        addStringProperty("icon", if (dotOnly) "" else if (g != null) PoiIcons.tilePin(context, style, g.look, dark) else "vela-poi-" + PoiIcons.lookFor(m.name, m.category, m.placeType))
+                        if (g != null) {
+                            addStringProperty("label", if (dotOnly) "" else g.text)
+                            if (g.local.isNotEmpty() && !dotOnly) addStringProperty("loc", (if (g.text.isEmpty()) "" else "\n") + g.local)
+                            addStringProperty("gink", PlacePins.ink(g.look, dark))
+                            addStringProperty("gdot", PlacePins.tileDot(g.look))
+                        }
                         m.houseNumber?.let { addStringProperty("hn", it) } // the fuel-lot rule's tie-break
                         addNumberProperty(AMBIENT_INDEX_PROP, i)
                         // Collision priority must be STABLE across the streamed partial paints: it used
@@ -11647,15 +11668,38 @@ private fun applyData(
                         // load (user 2026-07-14). Prominence is a property of the PLACE (identical in
                         // every upload), so priorities hold still while the set grows; the index only
                         // breaks ties between equally prominent places. Lower sort key places first.
-                        addNumberProperty("sort", (10.0 - m.prominence) * 1000.0 + i)
+                        addNumberProperty("sort", if (g != null) GooglePlaceLayers.sortBand(m.prominence) else (10.0 - m.prominence) * 1000.0 + i)
                         // Prominence drives data-driven icon/text size on the layer (anchors read bigger).
-                        addNumberProperty("prominence", m.prominence)
+                        // Google wrote the name of a tile place at this zoom already: no rule on prominence holds it back.
+                        addNumberProperty("prominence", if (g != null) TILE_NAME_PROMINENCE else m.prominence)
                     }
                 },
             )
             style.getSourceAs<GeoJsonSource>(AMBIENT_SRC)?.setGeoJson(ambientFc)
         }
-        uploadAmbient()
+        /** Names, room and filters: the half of Google's tiles, whose filter changes lay tiles out again. */
+        fun roomForGoogle() {
+            if (GooglePlaceLayers.upload(style, AMBIENT_LAYER, ambientPois, AMBIENT_INDEX_PROP, dark)) {
+                applyOpenPlacesHidden(style)
+                applyPoiTierFilters(style, lastPoiFuelOnly ?: false)
+                applyStationFilters(style, transitStops)
+            }
+        }
+        val google = ambientPois.any { it.google != null }
+        val wasGoogle = lastAppliedAmbient?.any { it.google != null } == true
+        ambientSteps.forEach { ambientRedoHandler.removeCallbacks(it) }
+        ambientSteps.clear()
+        if (!google && !wasGoogle) { uploadAmbient(); roomForGoogle() } else {
+            // Up to 380 places with their names: in two pieces between frames, not in the frame of the tap or zoom step that asked. The room comes back a moment
+            // after the places go, so a search closed at once, or the next answer, lays nothing out twice.
+            fun step(waitMs: Long, work: () -> Unit) {
+                val run = Runnable { if (lastAppliedAmbient === ambientPois && style.isFullyLoaded) runCatching(work) }
+                ambientSteps += run
+                ambientRedoHandler.postDelayed(run, waitMs)
+            }
+            step(0L) { uploadAmbient() }
+            step(if (google) 20L else 400L) { roomForGoogle() }
+        }
         lastAppliedAmbient = ambientPois
         // Both mode, second pass: Google's answer can land while the open places tiles for the
         // new zoom are still loading (a search fly-in, a fast zoom), and then both the drawn and
@@ -11665,7 +11709,7 @@ private fun applyData(
         // identical collection is cheap next to the fan-out that produced it.
         ambientRedo[0]?.let { ambientRedoHandler.removeCallbacks(it) }
         ambientRedo2[0]?.let { ambientRedoHandler.removeCallbacks(it) }
-        if (style.sources.any { it.id.startsWith("vela-places-src-") }) {
+        if (!google && style.sources.any { it.id.startsWith("vela-places-src-") }) {
             val pois = ambientPois
             fun pass() { if (lastAppliedAmbient === pois && style.isFullyLoaded && flightDepth[0] == 0) hideOpenTwins(map, style, pois, ambientClosedNow) { id -> openPlaceClosedCb(id) } }
             // Still moving, or nothing of the map can be seen (MapHidden) or was a moment ago, when
@@ -11844,36 +11888,7 @@ private fun applyData(
     // "bus" in poi_transit) so the same stop can't draw twice at slightly different corners;
     // rail/airport stay basemap. Original filter captured once per style load and restored when
     // coverage goes (offline in an uncached area).
-    val hideOsmBus = transitStops.isNotEmpty()
-    if (hideOsmBus != lastTransitBusHidden) {
-        runCatching {
-            (style.getLayer("poi_transit") as? SymbolLayer)?.let { poi ->
-                if (origPoiTransitFilter == null) origPoiTransitFilter = poi.filter
-                val orig = origPoiTransitFilter
-                val noBus = Expression.neq(Expression.get("class"), Expression.literal("bus"))
-                poi.setFilter(
-                    when {
-                        hideOsmBus && orig != null -> Expression.all(orig, noBus)
-                        hideOsmBus -> noBus
-                        else -> orig ?: Expression.literal(true)
-                    },
-                )
-            }
-        }
-        lastTransitBusHidden = hideOsmBus
-    }
-    // The basemap's stations step aside where the stop layer has stations of its own, and follow
-    // the stop settings (Settings > Map) the way the stop layer does.
-    val stationsKey = listOf(
-        transitStops.any { stopKind(it.modes) != "bus" },
-        app.vela.ui.MapPoiPrefs.showTransit.value,
-        app.vela.ui.TransitLayer.stopMetro.value,
-        app.vela.ui.TransitLayer.stopTrain.value,
-    )
-    if (stationsKey != lastOsmStationsKey) {
-        runCatching { (style.getLayer(OSM_STATIONS_LAYER) as? SymbolLayer)?.setFilter(osmStationsFilter(stationsKey[0])) }
-        lastOsmStationsKey = stationsKey
-    }
+    applyStationFilters(style, transitStops)
 
     // The location source: in browse mode applyData owns it (set it from the fix here);
     // in NAV the per-frame motion-model ticker owns it (smooth glide), so don't fight it —
@@ -12476,6 +12491,39 @@ private fun osmStationTextField(): Expression {
         label,
     )
     return Expression.step(Expression.zoom(), Expression.literal(""), Expression.stop(14f, name))
+}
+
+/** Which of the basemap's bus stops and stations draw: none that Vela's stop layer or Google's tiles draw too. */
+private fun applyStationFilters(style: Style, transitStops: List<app.vela.core.data.transit.Transitous.MapStop>) {
+    val hideOsmBus = transitStops.isNotEmpty()
+    // Google's stations stand inside its tiles' rectangle; its bus stops are not drawn, so the basemap's stay.
+    val railOutside = GooglePlaceLayers.exclude?.let { Expression.any(it, Expression.eq(Expression.get("class"), Expression.literal("bus"))) }
+    if (hideOsmBus != lastTransitBusHidden || GooglePlaceLayers.revision != lastStationRevision) {
+        runCatching {
+            (style.getLayer("poi_transit") as? SymbolLayer)?.let { poi ->
+                if (origPoiTransitFilter == null) origPoiTransitFilter = poi.filter
+                val orig = origPoiTransitFilter
+                val noBus = Expression.neq(Expression.get("class"), Expression.literal("bus"))
+                val parts = listOfNotNull(orig, noBus.takeIf { hideOsmBus }, railOutside)
+                poi.setFilter(if (parts.isEmpty()) Expression.literal(true) else if (parts.size == 1) parts[0] else Expression.all(*parts.toTypedArray()))
+            }
+        }
+        lastTransitBusHidden = hideOsmBus
+    }
+    // The basemap's stations step aside where the stop layer has stations of its own, and follow
+    // the stop settings (Settings > Map) the way the stop layer does.
+    val stationsKey = listOf(
+        transitStops.any { stopKind(it.modes) != "bus" },
+        app.vela.ui.MapPoiPrefs.showTransit.value,
+        app.vela.ui.TransitLayer.stopMetro.value,
+        app.vela.ui.TransitLayer.stopTrain.value,
+    )
+    if (stationsKey != lastOsmStationsKey || GooglePlaceLayers.revision != lastStationRevision) {
+        runCatching { (style.getLayer(OSM_STATIONS_LAYER) as? SymbolLayer)?.setFilter(
+            osmStationsFilter(stationsKey[0]).let { f -> GooglePlaceLayers.exclude?.let { Expression.all(f, it) } ?: f }) }
+        lastOsmStationsKey = stationsKey
+    }
+    lastStationRevision = GooglePlaceLayers.revision
 }
 
 internal fun stopKind(modes: List<String>): String {

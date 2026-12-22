@@ -15,14 +15,16 @@ import org.maplibre.android.style.layers.Property
  * sits, and which places get a pin first. A look is finer than the group the place logic works with (`PoiIcons.groupFor`): a
  * bank and a church are both "civic" there and two pins here. The style images are `vela-poi-<look>` and `vela-dot-<look>`.
  *
- * Glyphs are letters of the bundled Material Icons font (Apache 2.0), except the hospital's H, the two crosses and the plain
- * disc, which are drawn here.
+ * The signs are Vela's own vector drawings ([PoiGlyphs]), else letters of the bundled Material Icons font (Apache 2.0).
  */
 internal object PlacePins {
     private const val LETTER_H = 0x48
     private const val DISC = 0x25CF
+    /** Keys of [PoiGlyphs]: a church's cross, a practice's house with a cross, the Om sign, the manji of a Buddhist temple. */
     private const val CROSS_LATIN = 0x271D
-    private const val CROSS_EVEN = 0x2B
+    private const val DOCTOR = 41
+    private const val OM = 0x950
+    private const val MANJI = 18
     private const val PLANE = 0xe539
 
     /** [fill] and [ink] (the label): by day, then by night. By night fills are pastel with a dark glyph, so a pin stands out from a
@@ -38,6 +40,14 @@ internal object PlacePins {
     private val PURPLE = Ink("#B56AFF", "#D998F7", "#8242D3", "#C493DB")
     private val SLATE = Ink("#78909C", "#9CBBC9", "#546E7A", "#859CA8")
     private val RIDE = Ink("#1A73E8", "#9CBBC9", "#1967D2", "#859CA8")
+    /** The police and the post: a darker slate by night, in a black ring. */
+    private val OFFICE = Ink("#78909C", "#859CA8", "#546E7A", "#859CA8")
+    private val AIR = Ink("#1A73E8", "#93B6FF", "#1967D2", "#93B6FF")
+    private val TRANSIT = Ink("#4A6276", "#C8C8C8", "#3B5162", "#C8C8C8")
+    private val MILITARY = Ink("#7B9EB0", "#516974", "#546E7A", "#859CA8")
+    /** The grounds of an airport or a campus, a name without a pin. */
+    private val GROUNDS = Ink("#749DB3", "#9AA0A6", "#487585", "#BDC1C6")
+    private val ZONE = Ink("#7EA5E1", "#185ABC", "#185ABC", "#AECBFA")
     private val BIKE = Ink("#007B8B", "#8CC9D1", "#007B8B", "#7DB7BF")
 
     /** A pin look. [kind]: the group the place logic calls it. [names]: the categories that wear it, lower case (Google's words and
@@ -70,7 +80,8 @@ internal object PlacePins {
             "sake bar", "hotel bar", "hookah bar"), listOf("bar", "pub", "beer")),
         Look("cart", 0xe8cc, SHOP, true, "shop", setOf("grocery store", "supermarket", "grocery", "asian grocery store"), listOf("grocery", "supermarket")),
         Look("storefront", 0xe8d1, SHOP, true, "shop", setOf("convenience store"), listOf("convenience")),
-        Look("bank", 0xe227, MONEY, true, "civic", setOf("bank", "atm", "atms", "credit union", "bank credit union", "banks"), listOf("bank", "atm")),
+        Look("bank", 0xe227, MONEY, true, "civic", setOf("bank", "credit union", "bank credit union", "banks"), listOf("bank")),
+        Look("atm", 0xe53e, MONEY, true, "civic", setOf("atm", "atms"), listOf("atm")),
         Look("ev", 0xea0b, Ink("#C1E7CF", "#C1E7CF", "#19865F", "#82B891"), true, "fuel",
             setOf("electric vehicle charging station", "ev charging station", "charging station"), listOf("charging_station")),
         Look("film", 0xe54d, PURPLE, true, "culture", setOf("movie theater", "cinema", "film theater"), listOf("cinema")),
@@ -80,9 +91,9 @@ internal object PlacePins {
             "contemporary art museum", "modern art museum"), listOf("museum")),
         Look("art", 0xe40a, PURPLE, true, "culture", setOf("art gallery"), listOf("art_gallery", "gallery")),
         Look("golf", 0xeb45, GREEN, true, "sport", setOf("golf course", "golf club", "public golf course"), listOf("golf")),
-        // The red H is a hospital's alone. A drugstore is a shop, a practice has the even cross.
+        // The red H is a hospital's alone. A drugstore is a shop, a practice has a house with a cross.
         Look("pharmacy", 0xf1cc, SHOP, false, "health", setOf("pharmacy", "drugstore"), listOf("pharmacy")),
-        Look("doctor", CROSS_EVEN, RED, false, "health", setOf("doctor", "dentist", "general dentistry", "cosmetic dentist", "pediatric dentist", "orthodontist",
+        Look("doctor", DOCTOR, RED, false, "health", setOf("doctor", "dentist", "general dentistry", "cosmetic dentist", "pediatric dentist", "orthodontist",
             "dental clinic", "medical clinic", "medical center", "health and medical", "diagnostic services", "physical therapy", "physical therapist", "chiropractor",
             "optometrist", "eye care clinic", "walk in clinic", "walk-in clinic", "urgent care center", "public health clinic", "womens health clinic",
             "internal medicine", "medical service organizations", "medical spa", "dialysis clinic", "clinical laboratories", "veterinarian"),
@@ -91,21 +102,57 @@ internal object PlacePins {
             "evangelical church", "baptist church", "anglican church", "episcopal church")),
         Look("mosque", 0xeab2, SLATE, false, "civic", setOf("mosque")),
         Look("synagogue", 0xeab0, SLATE, false, "civic", setOf("synagogue")),
-        Look("buddhist", 0xeab3, SLATE, false, "civic", setOf("buddhist temple")),
-        Look("hindu", 0xeaaf, SLATE, false, "civic", setOf("hindu temple")),
+        Look("buddhist", MANJI, SLATE, false, "civic", setOf("buddhist temple")),
+        Look("hindu", OM, SLATE, false, "civic", setOf("hindu temple")),
+        // A fire station is a red public building, never a cross.
+        Look("emergency", 0xe84f, RED, false, "civic", setOf("fire station", "fire department"), listOf("fire_station")),
+        Look("police", 0xef56, OFFICE, false, "civic", setOf("police station", "police department"), listOf("police")),
+        Look("post", 0xe158, OFFICE, false, "civic", setOf("post office"), listOf("post")),
+        Look("cemetery", 9, SLATE, false, "civic", setOf("cemetery", "cemeteries"), listOf("cemetery")),
+        Look("library", 0xea19, SLATE, false, "edu", setOf("library", "public library"), listOf("library")),
+        Look("stadium", 0xeb90, GREEN, true, "sport", setOf("stadium", "stadium arena", "arena", "baseball stadium", "soccer stadium"), listOf("stadium")),
+        Look("venue", 0xea68, PURPLE, true, "default", setOf("event venue", "venue and event space", "convention center", "conference center")),
+        Look("aquarium", 0xf1ea, PURPLE, true, "culture", setOf("aquarium"), listOf("aquarium")),
+        Look("zoo", 0xe91d, GREEN, true, "culture", setOf("zoo"), listOf("zoo")),
+        Look("airport", PLANE, AIR, false, "transit", setOf("airport", "international airport", "domestic airport")),
+        Look("ferry", 50, TRANSIT, false, "transit", setOf("ferry terminal", "ferry service"), listOf("ferry_terminal")),
     )
-    private val BY_KEY = LOOKS.associateBy { it.key }
+
+    private val FAMILY_DOTS = setOf("park", "culture", "food", "shop", "bank", "lodging")
+    /** The looks only a place off Google's tiles has (`GPlaces.lookOf`), by family: name and sign. A pin is drawn when a map first needs it ([tilePin]). */
+    private val TILE_LOOKS: List<Look> = listOf(
+        "park" to "mountain 0xe3f7 beach 0xeb3e camping 1 garden 0xe3e3 boating 0xe532 fishing 0xead7 hiking 0xe50a hotspring 2 green 0x25cf",
+        "health" to "fire 3 chemist 0xe550 hospitaljp 42 hospitalcn 0x2b hospitalil 46 red 0x25cf",
+        "culture" to "casino 0xeb40 fair 0xea52 castle 4 gate 0xeab3 relic 5 street 6 monument 7 museumjp 45 purple 0x25cf",
+        "food" to "bakery 0xea53 dessert 0xea69 wine 0xf1e8",
+        "shop" to "beauty 0xe14e bikeshop 0xe52f tee 8 device 0xe1b1",
+        "bank" to "salon 0xe14e cash 0xe57d bankjp 44 euro 0xea15 pound 0xeaf1 yen 0xeafb won 0x20a9 rental 0xea55 restroom 0xe63d deal 0xe54e money 0x25cf",
+        "lodging" to "resort 0xeb3e",
+        "civic" to "gravejp 10 bridge 11 star 0xe838 ring 12 rings 13 lighthouse 14 homes 0xea09 crossing 6 schooljp 0x6587 temple 0xeab2 dharma 15 jain 0xe764 shinto 16 sikh 17",
+        "office" to "policejp 0x2297 postjp 0x3012", "military" to "military 0x25cf", "grounds" to "grounds 0x25cf", "zone" to "zone 0x25cf",
+    ).flatMap { (family, list) ->
+        val ink = when (family) { "park" -> GREEN; "health" -> RED; "culture" -> PURPLE; "food" -> FOOD; "shop" -> SHOP; "bank" -> MONEY; "lodging" -> BED; "civic" -> SLATE; "office" -> OFFICE; "military" -> MILITARY; "grounds" -> GROUNDS; else -> ZONE }
+        val kind = when (family) { "bank" -> "shop"; "office" -> "civic"; "military", "grounds", "zone" -> "default"; else -> family }
+        list.split(' ').chunked(2).map { (look, sign) -> Look(look, Integer.decode(sign), ink, family in FAMILY_DOTS, kind) }
+    }
+    private val TILE_DOTS: Map<Ink, String> = mapOf(GREEN to "park", PURPLE to "culture", FOOD to "food", SHOP to "shop", MONEY to "bank", BED to "lodging")
+    private val BY_KEY = (TILE_LOOKS + LOOKS).associateBy { it.key }
     private val BY_NAME = buildMap { LOOKS.forEach { l -> l.names.forEach { put(it, l.key) } } }
 
     /** Google's language-independent type (`Place.placeType`) for the looks that are not a group: its category words come in the
      *  phone's language. */
     private val BY_TYPE = mapOf(
         "COFFEE" to "cafe", "CAFE" to "cafe", "TEA" to "cafe", "BAR" to "bar", "BEER" to "bar", "BREWERY" to "bar", "GROCERY" to "cart",
-        "CONVENIENCE_STORE" to "storefront", "BANKING" to "bank", "CASH_MACHINE" to "bank", "MOVIE_THEATER" to "film", "PERFORMING_ARTS" to "theater",
+        "CONVENIENCE_STORE" to "storefront", "BANKING" to "bank", "CASH_MACHINE" to "atm", "MOVIE_THEATER" to "film", "PERFORMING_ARTS" to "theater",
         "MUSEUM" to "museum", "PHARMACY" to "pharmacy", "DENTIST" to "doctor", "DOCTOR" to "doctor", "CHURCH" to "church",
     ).mapKeys { "SearchResult.TYPE_" + it.key }
 
     val keys: List<String> get() = LOOKS.map { it.key }
+    /** Whether [look] has a pin: every look of `GPlaces` does (test). */
+    fun has(look: String): Boolean = look in BY_KEY
+    fun signOf(look: String): Int = BY_KEY.getValue(look).glyph
+    /** The dot image of a tile place without room for its pin, in its family's color; "" for the kinds that leave none. */
+    fun tileDot(look: String): String = BY_KEY[look]?.takeIf { it.dot }?.let { l -> "vela-dot-" + if (l in TILE_LOOKS) TILE_DOTS.getValue(l.ink) else l.key }.orEmpty()
     fun hasDot(look: String): Boolean = BY_KEY[look]?.dot == true
     /** The group behind a look: "cafe" is food, "bank" civic. */
     fun kindOf(look: String): String = BY_KEY[look]?.kind ?: look
@@ -143,13 +190,16 @@ internal object PlacePins {
         return sb.append(",[\"to-string\",[\"get\",\"icon\"]]]").toString()
     }
 
-    /** The dot's image by the place's own look; no image for the looks that leave none. */
-    fun dotImage(): Expression = Expression.raw(dotImageJson())
+    /** The dot's image by the place's own look; no image for the looks that leave none. A place off Google's tiles names its own (`gdot`). */
+    fun dotImage(): Expression = Expression.raw("[\"case\",[\"has\",\"gdot\"],[\"get\",\"gdot\"],${dotImageJson()}]")
     fun dotImageJson(): String = LOOKS.filter { it.dot }.joinToString(",", "[\"match\",${imageJson()},", ",\"\"]") { "\"vela-poi-${it.key}\",\"vela-dot-${it.key}\"" }
 
     /** The label's color by the place's look. */
-    fun labelInk(dark: Boolean): Expression =
-        Expression.raw(LOOKS.joinToString(",", "[\"match\",${imageJson()},", ",\"${ink("default", dark)}\"]") { "\"vela-poi-${it.key}\",\"${ink(it.key, dark)}\"" })
+    fun labelInk(dark: Boolean): Expression = Expression.raw(
+        // `gink`: a place off Google's tiles brings its own.
+        "[\"case\",[\"has\",\"gink\"],[\"string\",[\"get\",\"gink\"]]," +
+            LOOKS.joinToString(",", "[\"match\",${imageJson()},", ",\"${ink("default", dark)}\"]") { "\"vela-poi-${it.key}\",\"${ink(it.key, dark)}\"" } + "]",
+    )
 
     // The drawing. Units are 1 / 1.74 dp: a pin is 32 dp wide with its shadow, 25 dp across the ring. One size at every zoom and
     // for every place: size says nothing a reader can use, and big pins took their neighbors' room.
@@ -159,6 +209,8 @@ internal object PlacePins {
     private const val CENTER_Y = 31f
     private const val RING_R = 21.5f
     private const val FILL_R = 17.5f
+    /** Units to a dp of [PoiGlyphs]' grid, whose disc is 20 dp. */
+    private const val SIGN_DP = 1.75f
     private const val RING_DARK = "#6D7B98"
     private const val GLYPH_DARK = "#191A1C"
 
@@ -166,14 +218,21 @@ internal object PlacePins {
     fun images(tf: Typeface, density: Float, dark: Boolean, imagery: Boolean = false): Map<String, Bitmap> = buildMap {
         val night = dark && !imagery
         for (l in LOOKS) {
-            val fill = if (night) l.ink.fillDark else l.ink.fill
-            val glyph = if (l.key == "ev" && !night) "#218C80" else if (night) GLYPH_DARK else "#FFFFFF"
-            put("vela-poi-${l.key}", pin(tf, l.glyph, fill, if (night) RING_DARK else "#FFFFFF", glyph, density * UNIT))
-            if (l.dot) put("vela-dot-${l.key}", dot(fill, density * UNIT))
+            put("vela-poi-${l.key}", pin(tf, l, night, density))
+            if (l.dot) put("vela-dot-${l.key}", dot(if (night) l.ink.fillDark else l.ink.fill, density * UNIT))
         }
         put(AIRPORT, pin(tf, PLANE, if (night) "#93B6FF" else "#1A73E8", if (night) RING_DARK else "#FFFFFF", if (night) GLYPH_DARK else "#FFFFFF", density * UNIT))
     }
     const val AIRPORT = "vela-airport"
+
+    /** The pin of a look that only Google's tiles have, or null when every map has it already ([images]). */
+    fun tilePin(tf: Typeface, look: String, density: Float, night: Boolean): Bitmap? = BY_KEY[look]?.takeIf { it in TILE_LOOKS }?.let { pin(tf, it, night, density) }
+
+    private fun pin(tf: Typeface, l: Look, night: Boolean, density: Float): Bitmap {
+        val glyph = if (l.key == "ev" && !night) "#218C80" else if (night) GLYPH_DARK else "#FFFFFF"
+        val ring = if (!night) "#FFFFFF" else if (l.ink === OFFICE) GLYPH_DARK else RING_DARK
+        return pin(tf, l.glyph, if (night) l.ink.fillDark else l.ink.fill, ring, glyph, density * UNIT)
+    }
 
     /** A disc of the look's color in a ring that runs into a short tail. The tail's tip is the bottom edge of the bitmap, so the
      *  layers anchor it at the bottom and the tip stands on the place. */
@@ -206,17 +265,14 @@ internal object PlacePins {
         c.drawPath(body, paint(ring))
         c.drawCircle(cx, CENTER_Y, FILL_R, paint(fill))
         val ink = paint(glyphHex)
-        when (glyph) {
-            DISC -> c.drawCircle(cx, CENTER_Y, 7f, ink)
-            CROSS_LATIN -> { c.drawRect(cx - 1.8f, CENTER_Y - 9f, cx + 1.8f, CENTER_Y + 9f, ink); c.drawRect(cx - 6f, CENTER_Y - 5.4f, cx + 6f, CENTER_Y - 1.8f, ink) }
-            CROSS_EVEN -> { c.drawRect(cx - 2.8f, CENTER_Y - 9f, cx + 2.8f, CENTER_Y + 9f, ink); c.drawRect(cx - 9f, CENTER_Y - 2.8f, cx + 9f, CENTER_Y + 2.8f, ink) }
-            else -> {
-                ink.typeface = if (glyph == LETTER_H) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else tf
-                ink.textSize = if (glyph == LETTER_H) 25f else 22.5f
-                ink.textAlign = Paint.Align.CENTER
-                val fm = ink.fontMetrics
-                c.drawText(String(Character.toChars(glyph)), cx, CENTER_Y - (fm.ascent + fm.descent) / 2f, ink)
-            }
+        if (glyph == DISC) c.drawCircle(cx, CENTER_Y, 7f, ink)
+        else if (!PoiGlyphs.draw(c, glyph, cx, CENTER_Y, SIGN_DP, ink.color)) {
+            val letter = glyph !in 0xe000..0xf8ff // a sign of the phone's own font: the Japanese post's and police's
+            ink.typeface = if (letter) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else tf
+            ink.textSize = if (letter) 25f else 22.5f
+            ink.textAlign = Paint.Align.CENTER
+            val fm = ink.fontMetrics
+            c.drawText(String(Character.toChars(glyph)), cx, CENTER_Y - (fm.ascent + fm.descent) / 2f, ink)
         }
         return bmp
     }

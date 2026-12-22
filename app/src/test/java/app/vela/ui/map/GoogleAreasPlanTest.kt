@@ -45,6 +45,12 @@ class GoogleAreasPlanTest {
         assertTrue(street.far!!.wide.containsAll(GoogleAreasPlan.cover(view(14.01), 15)))
     }
 
+    @Test fun `the dots come from the next finer tiles, where Google shows dots`() {
+        assertEquals(listOf(null, 17, 18, 19, null), listOf(13.5, 15.1, 16.0, 17.2, 18.0).map { plan(it).dots.firstOrNull()?.z })
+        assertTrue(plan(17.0, moving = true).dots.isEmpty())
+        for (z in listOf(15.1, 16.0, 17.2)) assertEquals(GoogleAreasPlan.cover(view(z), plan(z).must.z + 1), plan(z).dots)
+    }
+
     @Test fun `a drive asks for coarse ground only`() {
         val p = plan(17.0, moving = true)
         assertEquals(15, p.must.z); assertNull(p.close); assertTrue(p.next.isEmpty()); assertTrue(p.ask { false }.size <= 12)
