@@ -4737,7 +4737,9 @@ class MapViewModel @Inject constructor(
      *  "December 2022" label). The new pano carries its own neighbors + history, so you keep
      *  walking. Face the way you walked (the link's bearing) so it reads as moving forward. */
     fun moveStreetView(link: app.vela.core.model.StreetViewLink) =
-        loadStreetView(faceHeading = link.bearingDeg, panoIdHint = link.panoId, nearLocation = LatLng(link.lat, link.lng)) { dataSource.streetViewByPano(link.panoId) }
+        loadStreetView(faceHeading = link.bearingDeg, panoIdHint = link.panoId, nearLocation = LatLng(link.lat, link.lng)) {
+            if (app.vela.core.data.BingStreetside.isBing(link.panoId)) null else dataSource.streetViewByPano(link.panoId)
+        }
 
     /** Tap on the mini-map while Street View is open: jump the viewer to the nearest pano at the
      *  tapped point (pegman-drop), looking toward what was tapped. */
@@ -4772,6 +4774,8 @@ class MapViewModel @Inject constructor(
             // deciding "offline" up front and skipping the request showed "no imagery" on streets
             // that have it whenever the phone's offline guess was wrong.
             val fetched = runCatching { fetch() }.getOrNull()
+                ?: nearLocation?.takeIf { app.vela.ui.BingStreetPref.on.value && isOnline() }
+                    ?.let { at -> app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
             val cachedMeta = if (fetched != null) null else withContext(Dispatchers.IO) {
                 val dir = svCacheDir()
                 panoIdHint?.let { app.vela.core.data.StreetViewCache.loadMeta(dir, it) }
@@ -4809,9 +4813,14 @@ class MapViewModel @Inject constructor(
             }
             // A two-tile picture first, so the next spot shows at once and sharpens when the full
             // level lands (32 tiles on a modern pano); the walk can go on from the preview.
-            val full = if (fetched != null) async { runCatching { app.vela.streetview.StreetViewTiles.load(dataSource, pano) }.getOrNull() } else null
+            suspend fun picture(quick: Boolean) = runCatching {
+                if (app.vela.core.data.BingStreetside.isBing(pano.panoId)) app.vela.streetview.BingPicture.load(http, pano.panoId, quick)
+                else if (quick) app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W)
+                else app.vela.streetview.StreetViewTiles.load(dataSource, pano)
+            }.getOrNull()
+            val full = if (fetched != null) async { picture(quick = false) } else null
             if (full != null) launch {
-                val quick = runCatching { app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W) }.getOrNull()
+                val quick = picture(quick = true)
                 if (quick == null || full.isCompleted) { quick?.recycle(); return@launch }
                 _state.update { it.copy(streetViewBitmap = quick, streetViewLoading = false) }
             }

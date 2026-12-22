@@ -186,6 +186,24 @@ object DetailsRetry {
     private const val KEY = "details_retry"
 }
 
+/** Settings > Privacy "Street pictures from Bing" (SPEC 10.7, pref `bing_street`, on). On, Street
+ *  View shows Bing's picture where Google has none, or with Google off. */
+object BingStreetPref {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "bing_street"
+}
+
 /** Settings > Search "Find other locations automatically" (discussion #656), default ON (the
  *  owner's call: the other locations are what a name search is for). Off, a name search that
  *  lands on one place offers them on a tap instead of asking Google with every such search. Mirrored into `:core` [app.vela.core.data.OtherLocations]. */
