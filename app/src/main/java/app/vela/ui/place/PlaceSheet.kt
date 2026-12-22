@@ -4149,6 +4149,7 @@ private fun PlaceTabs(
                         )
                         AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim)
                     }
+                    GuideAwardRow(place, isAppInDarkTheme())
                     overviewTail()
                 }
                 "Reviews" -> {
