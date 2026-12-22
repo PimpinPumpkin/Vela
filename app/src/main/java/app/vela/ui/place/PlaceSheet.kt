@@ -4806,6 +4806,9 @@ private fun SharePill(place: Place) {
             // degoogled-friendly way to send a pin.
             if (located) item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\n${app.vela.core.data.MapLinkParser.geoShareLink(lat, lng, place.name)}") }
             if (located) item(stringResource(R.string.place_share_coordinates)) { share("$lat, $lng") }
+            if (located) item(stringResource(R.string.place_share_plus_code)) {
+                share("${place.name}\n${PlusCodeLabel.label(lat, lng, place.address)}\nhttps://plus.codes/${PlusCodeLabel.fullCode(lat, lng)}")
+            }
             shareAddressText(place)?.let { text ->
                 item(stringResource(R.string.place_share_address)) { share(text) }
             }

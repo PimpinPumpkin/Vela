@@ -3910,7 +3910,8 @@ class MapViewModel @Inject constructor(
     fun openSharedText(raw: String) {
         if (raw.isNotBlank()) launchLink = true // read once, by openStartView
         val token = raw.trim().split(Regex("\\s+")).firstOrNull {
-            MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true)
+            MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true) ||
+                it.contains("plus.codes/", ignoreCase = true)
         }
         when {
             token != null && MapLinkParser.isShareLink(token) -> {

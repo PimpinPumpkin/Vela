@@ -1,5 +1,6 @@
 package app.vela.core.data
 
+import app.vela.core.location.PlusCode
 import app.vela.core.model.TravelMode
 import java.net.URLDecoder
 
@@ -127,17 +128,20 @@ object MapLinkParser {
     fun myMapId(raw: String): String? = MY_MAP.find(raw.trim())?.groupValues?.get(1)
 
     /** A whole Google Maps web address typed or pasted where a search goes: one token, on a
-     *  Google host, with a maps path. Short share links are [isShareLink]'s. */
+     *  Google host, with a maps path, or a plus.codes address. Short share links are [isShareLink]'s. */
     fun isMapsUrl(raw: String): Boolean {
         val t = raw.trim()
         if (t.any { it.isWhitespace() }) return false
         return MAPS_URL.containsMatchIn(t)
     }
 
-    private val MAPS_URL = Regex("""^(?:https?://)?(?:(?:www\.|maps\.)?google\.[a-z.]{2,6}/maps[/?]|maps\.google\.[a-z.]{2,6}/)""", RegexOption.IGNORE_CASE)
+    private val MAPS_URL = Regex("""^(?:https?://)?(?:(?:www\.|maps\.)?google\.[a-z.]{2,6}/maps[/?]|maps\.google\.[a-z.]{2,6}/|plus\.codes/)""", RegexOption.IGNORE_CASE)
 
     fun parse(raw: String): MapLink? {
+        // A plus.codes address with no code behind it, or a text that only mentions the site, is read as before.
+        val plus = if (raw.contains("plus.codes/", ignoreCase = true)) parsePlusCodeLink(raw) else null
         val link = when {
+            plus != null -> plus
             raw.startsWith("google.navigation:", ignoreCase = true) -> parseNavigation(raw)
             raw.startsWith("geo:", ignoreCase = true) -> parseGeo(raw)
             "/maps" in raw || "maps.google" in raw || "maps.app.goo.gl" in raw -> parseStreetView(raw) ?: parseDirections(raw) ?: parseMaps(raw)
@@ -291,6 +295,51 @@ object MapLinkParser {
 
     private val HERE = setOf("current location", "my location", "your location", "current+location")
 
+    /** `https://plus.codes/84CWG7V5+XR`: a whole code is its point, a short one is looked up like a typed one. */
+    private fun parsePlusCodeLink(raw: String): MapLink? {
+        // Index into [raw] itself: lowercase() can change the length (a Turkish capital I with a dot), shifting a lowercased index.
+        val idx = raw.indexOf("plus.codes/", ignoreCase = true)
+        if (idx == -1) return null
+        val after = raw.substring(idx + "plus.codes/".length)
+        if (after.isEmpty()) return null
+        val seg = after.split(Regex("""[\s?#&/]""")).firstOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+        return plusCodeFromSegment(seg, null, null, null, fromPlusCodes = true)
+    }
+
+    /** The point (or, on plus.codes, the short code to search) of a link part that is a plus code; null when it is not one.
+     *  In a Google link a short code is counted from the link's own coordinate, and without one stays text. */
+    private fun plusCodeFromSegment(seg: String, zoom: Double?, refLat: Double? = null, refLng: Double? = null, fromPlusCodes: Boolean = false): MapLink? {
+        // On plus.codes a "+" is the code's own; in a Google link it is an encoded space.
+        PlusCode.find(decode(if (fromPlusCodes) seg.replace("+", "%2B") else seg))?.let { found ->
+            if (PlusCode.isFull(found.code)) {
+                val area = PlusCode.decode(found.code) ?: return@let
+                return MapLink(lat = area.centerLat, lng = area.centerLon, zoom = zoom)
+            }
+            if (PlusCode.isShort(found.code)) {
+                if (!fromPlusCodes) {
+                    if (refLat != null && refLng != null) {
+                        val full = runCatching { PlusCode.recoverNearest(found.code, refLat, refLng) }.getOrNull() ?: return@let
+                        val area = runCatching { PlusCode.decode(full) }.getOrNull() ?: return@let
+                        return MapLink(lat = area.centerLat, lng = area.centerLon, zoom = zoom)
+                    }
+                    return@let
+                }
+                val rest = found.rest.replace('+', ' ').trim(' ', ',', '\t', '\n', '\r')
+                val q = if (rest.isBlank()) found.code else found.code + " " + rest
+                return MapLink(query = q)
+            }
+        }
+        if (!fromPlusCodes) {
+            // A literal "+" is a form-encoded space, which broke the code above; a FULL code with its own "+"
+            // ("/place/849VCWC8+R9") is still unambiguous, so read it that way (a short one is not: "2345+GH+Main" is an address).
+            val literal = decode(seg.replace("+", "%2B"))
+            PlusCode.find(literal)?.takeIf { PlusCode.isFull(it.code) }?.let { found ->
+                PlusCode.decode(found.code)?.let { return MapLink(lat = it.centerLat, lng = it.centerLon, zoom = zoom) }
+            }
+        }
+        return null
+    }
+
     private fun parseGeo(raw: String): MapLink {
         val body = raw.substring(4) // after "geo:"
         // Decoded: a link built with a space after the comma carries it as %20.
@@ -374,6 +423,7 @@ object MapLinkParser {
         val place = Regex("""/place/([^/@?]+)""").find(raw)?.groupValues?.get(1)
         val search = Regex("""/search/([^/@?]+)""").find(raw)?.groupValues?.get(1)
         val q = queryParam(raw, "q") ?: queryParam(raw, "query")
+        listOfNotNull(place, search, q).firstNotNullOfOrNull { plusCodeFromSegment(it, zoom, lat, lng) }?.let { return it }
         val query = (place ?: search ?: q)?.let { decode(it.replace('+', ' ')) }?.takeIf { it.isNotBlank() }
         val featureId = FEATURE_ID.find(raw)?.groupValues?.get(1)
         // A query that's really coordinates → treat as a point.

@@ -78,7 +78,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's full page.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
-- Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
+- Share sends a Google Maps link, a geo: pin, coordinates, the plus code or the address, or opens
+  another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
   the search box, or tap it in any app. Every place shows at once while it is looked up, and the
@@ -110,7 +111,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
 - A plus code in the search box drops a pin on its spot: a full code, a short code counted from the map or
-  from you, or a short code with a town after it ("G7V5+XR Davis").
+  from you, or a short code with a town after it ("G7V5+XR Davis"). A plus.codes link opens the same way.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before

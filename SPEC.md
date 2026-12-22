@@ -7098,6 +7098,10 @@ when the feature ids match. Two requests at most.
   first hit (`searchPlusCodeNearTown`); if no town is found the whole entry is searched as text
   (`runSearch(plusCode = false)`). A phone number, a count such as 55+ or a word with a plus is not a code
   (`PlusCode.find` wants at least four digits before the plus and two after).
+- A `plus.codes` link opens the same way, tapped (the manifest lists the host), shared or pasted: a whole
+  code is its point, a short one is searched like a typed one (`MapLinkParser.parsePlusCodeLink`). A plus code
+  as the place or the query of a Google Maps link opens at its point too, a short one counted from the link's
+  own coordinate. Share > "Plus code" sends the name, the code as the row shows it and its `plus.codes` link.
 
 #### Without Google
 
@@ -7270,7 +7274,7 @@ when the feature ids match. Two requests at most.
   name is taken only when it agrees with the saved one.
 - Android offers Vela a Google Maps web link (`http` or `https`) through two `VIEW` and
   `BROWSABLE` filters on `MainActivity`: `www.google.com`, `google.com` and `goo.gl` under
-  `/maps`, and `maps.google.com` and `maps.app.goo.gl` whole. Android matches every host in a filter
+  `/maps`, and `maps.google.com`, `maps.app.goo.gl` and `plus.codes` whole. Android matches every host in a filter
   against every path in it, so the two kinds stay in separate filters. Vela cannot verify
   Google's hosts (`autoVerify="false"`), so on Android 12 and up a link opens in Vela only once
   its host is added on Vela's Open by default page. Android gives a host to one app. Google's
