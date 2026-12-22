@@ -4708,6 +4708,10 @@ class MapViewModel @Inject constructor(
     private var streetViewJob: kotlinx.coroutines.Job? = null
     private val bingAhead by lazy { app.vela.streetview.BingPicture.ahead(viewModelScope, http) }
 
+    /** Bing's small picture of a place, for the window above its card. */
+    suspend fun bingPlacePicture(at: LatLng): android.graphics.Bitmap? =
+        if (isOnline()) app.vela.streetview.BingPicture.place(http, at) else null
+
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
      *  viewer. Two-stage state so the viewer can show a spinner while tiles load. */

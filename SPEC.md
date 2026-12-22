@@ -12407,9 +12407,10 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   credit. `sidePanelWidth()` already holds the display cutout and a start-side navigation bar
   (`landscapeColumn`), so the window does not pad them again. It shows there only while the map
   strip beside the panel is at least `SV_THUMB_LAND_ROOM` (192 dp): 12 dp, the window, 12 dp and
-  the map buttons' 72. It is one `/v1/thumbnail` request with the reply's pano id and yaw. It
-  follows the photo settings, and it is not drawn with Google off, offline, when the picture
-  fails to load, or while the place sheet itself is off screen (`SheetEdge.shown`, set by the
+  the map buttons' 72. Google's picture is one `/v1/thumbnail` request with the reply's pano id and
+  yaw, asked only where Bing has no picture (below, "Where Google has none"). It follows the photo
+  settings, and it is not drawn offline, with Google off and Bing's street pictures off, or while
+  the place sheet itself is off screen (`SheetEdge.shown`, set by the
   sheet's own position reports and cleared when it leaves: the search page keeps the place
   selected).
 - The pano comes from the place's first search reply, else from its details reply
@@ -12464,7 +12465,13 @@ nothing. No key and no cookie is sent.
   2 MB are kept, the ones behind going first, so a step is a picture swap with no request. The
   sharp picture starts 700 ms after a step, so walking on never pays for it, and if it fails the
   small one stays. Closing the viewer or a memory warning frees them.
-- The picture above the place card stays Google's alone.
+- The window above the place card (`StreetViewThumb`, `core/data/BingPlaceShot`) asks Bing before
+  Google, so a place Bing covers sends Google no Street View request: the nearest picture within
+  60 m, its 512 px faces (24 tiles), a 90 degree cut of 256 by 153 px at the horizon toward the
+  place (the way the car drove within 3 m of it). With none, or on a low data connection, Google's
+  thumbnail is used as before. With Google off the window is Bing's picture or the 360 button. It
+  follows the photo settings. 48 answers are kept, a miss for one minute. A tap opens the viewer as
+  the card's button does, so it can show Google's picture where the window showed Bing's.
 - `bingStreetOff` stops the requests for everyone.
 
 ### 10.8 Content gating

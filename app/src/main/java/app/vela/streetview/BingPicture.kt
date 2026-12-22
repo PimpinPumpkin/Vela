@@ -2,9 +2,13 @@ package app.vela.streetview
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
+import android.util.LruCache
 import app.vela.core.data.BingAhead
 import app.vela.core.data.BingCubeBlend
+import app.vela.core.data.BingPlaceShot
 import app.vela.core.data.BingStreetside
+import app.vela.core.model.LatLng
 import app.vela.ui.MemoryPressure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +30,26 @@ object BingPicture {
         val out = Bitmap.createBitmap(w, w / 2, Bitmap.Config.ARGB_8888)
         BingStreetside.toEquirect(faces, w) { y, row -> out.setPixels(row, 0, w, 0, y, w, 1) }
         out
+    }
+
+    /** A place's answer, kept so a dragged sheet does not ask again. A miss is asked again after a minute. */
+    private class Shot(val picture: Bitmap?, val at: Long = SystemClock.elapsedRealtime())
+
+    private val places = LruCache<LatLng, Shot>(48) // 156 KB a picture, 7 MB at most
+
+    init {
+        MemoryPressure.register { if (MemoryPressure.isSevere(it)) places.evictAll() }
+    }
+
+    /** The small picture above the place card, or null where Bing has none close by. */
+    suspend fun place(http: OkHttpClient, at: LatLng): Bitmap? {
+        places.get(at)?.let { if (it.picture != null || SystemClock.elapsedRealtime() - it.at < 60_000) return it.picture }
+        val picture = withContext(Dispatchers.Default) {
+            BingPlaceShot.picture(http, at, ::pixels)
+                ?.let { Bitmap.createBitmap(it, BingPlaceShot.WIDTH, BingPlaceShot.HEIGHT, Bitmap.Config.ARGB_8888) }
+        }
+        places.put(at, Shot(picture))
+        return picture
     }
 
     /** The quick pictures of the way ahead, kept for the next steps. */
