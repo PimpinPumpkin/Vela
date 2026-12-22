@@ -170,7 +170,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   location/       LocationProvider (AOSP), HeadingProvider, MotionProvider, SpeedKalman,
                   AlongRouteFilter, DemoTrace
   hazard/         WorldAlertFeeds, WorldAlertParser, NwsAlertsParser, EcccAlertsParser, HazardPolicy, HazardText
-                  (weather warnings, 4.9b; read by data/HazardClient; nothing calls them yet)
+                  (weather warnings, 4.9b; read by data/HazardClient for the app's HazardFeed)
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
                   AheadAlerts, LimitDrops, ExitLabel
@@ -5858,8 +5858,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 
 ### 4.9b Weather warnings
 
-`core/hazard` and `core/data/HazardClient` read official weather warnings around the world, all without a key. Nothing
-in the app asks for them yet.
+`core/hazard` and `core/data/HazardClient` read official weather warnings around the world, all without a key. The app shows
+them on the map, on a planned route and at the start of a drive (end of this section).
 
 - United States. `fetchNwsList` asks the National Weather Service (`api.weather.gov/alerts/active`) for warnings of
   CAP severity Moderate or worse. Many name zones and carry no outline; `fetchNwsZoneBatch` reads those from the map
@@ -5885,6 +5885,28 @@ in the app asks for them yet.
   the antimeridian are one shape.
 - `HazardBadge` names the map badge of a warning, `HazardTones` the chip colors for severity, urgency and certainty, and
   `HazardCacheCodec` writes a list to disk and back. `HazardText` lays the text out and leaves the issuer's words alone.
+
+On screen. Settings > Map "Weather and hazard alerts" and the layers panel's "Weather warnings" are one switch (`WeatherHazards`,
+`weather_hazards_on`), off by default. Off means no request; turning it off also deletes the kept lists.
+
+- `HazardFeed` asks the National Weather Service only where the view, the fix or a route touches the US, and a national feed only
+  where one of them meets its box. The US list is read at most every 5 minutes, the others every 10 to 30, while the map is in the
+  foreground, and never offline or with "Use less data" on. A failed read keeps the last list and backs off up to 15 minutes. The
+  lists are kept in `hazard_cache.json` and US zone outlines in `nws_zones.json` (2,500 zones, 7 days).
+- `HazardSurfaces` is one table of what is shown where. Winter, wind, tornado, hurricane, tsunami, heat, wildfire and storm
+  warnings at Severe or worse get the route card and the drive's notice; the same except wind, and floods, get a map marker.
+  Advisories, watches, fog and frost get neither.
+- Map (`WeatherHazardLayer`): a marker with the warning's name and area from zoom 9.9, one per warning and spot. Its label gives
+  way to other labels. The opened warning draws its outline under the route and the map flies to it. None is drawn on a drive.
+- A card stands over the browse map only while a warning covers the user's position and the map shows it. Nothing opens by itself.
+- The page (`WeatherHazardCard`), from a marker, the card or the route card: name, area, when it was posted, "Recommended actions"
+  and "Info & updates" in full with their source, the weather service's safety page for a US warning, the original text of a
+  translated one, and the other warnings over the spot.
+- Route (`RouteHazardAlert`): the worst warning the selected route crosses stands on a card above its time in both pickers. Lists
+  and outlines in memory answer at once; what is missing is fetched and the card follows. A route of 200 km or more also gets a
+  yellow marker in the middle of the stretch.
+- Drive: "<warning> may affect your route" on a black sheet over the trip bar for 9.7 s or until Dismiss, once per drive. The
+  arrow and the speed box stand above it.
 
 ### 4.10 Trips, replay and demo mode
 

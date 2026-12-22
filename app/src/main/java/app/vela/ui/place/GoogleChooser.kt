@@ -294,6 +294,10 @@ fun GoogleStyleDirectionsPanel(
             Column(
                 if (compact) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier,
             ) {
+                // A weather warning the route crosses; a tap folds the sheet and opens its page.
+                app.vela.ui.map.rememberRouteAlertTitle(route)?.let {
+                    app.vela.ui.map.RouteAlertCard(it, dark, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) { collapsed.value = true }
+                }
                 Column(Modifier.padding(start = 20.dp, end = 16.dp, top = if (compact) 6.dp else 12.dp)) {
                     // Bike tab: the "Bike share" chip and its trips above the summary, in sight
                     // without opening the options (SPEC 8, Bike share in directions).

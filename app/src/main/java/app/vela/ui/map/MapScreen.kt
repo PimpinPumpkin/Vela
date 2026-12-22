@@ -315,6 +315,7 @@ private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
         modifier = Modifier
             .align(Alignment.BottomStart)
             .navigationBarsPadding()
+            .liftAbovePeekCard()
             .padding(start = start, bottom = bottom + speedBoxLift(movingFree))
             .alpha(shown)
             .dpadHighlight(RoundedCornerShape(6.dp))
@@ -678,7 +679,7 @@ fun MapScreen(
     }
     val navBarClearance = with(LocalDensity.current) {
         // bar height + its 16dp bottom padding + a 16dp gap — reproduces the old 132dp at default font scale
-        if (navBarHeightPx > 0) navBarHeightPx.toDp() + 32.dp else 132.dp
+        if (navBarHeightPx > 0) maxOf(navBarHeightPx, navAlertSheetPx.intValue).toDp() + 32.dp else 132.dp
     }
     val focusManager = LocalFocusManager.current
 
@@ -1347,7 +1348,7 @@ fun MapScreen(
         NavigationChromeTransition(state) { state ->
         if (state.navigating) {
             NavTurnBanner(state, vm, landscapeChrome, sidePanelWidthDp) { navBannerBottomPx = it }
-        } else if (state.pickOnMap == null && state.transitNav == null && !state.areaPicking) {
+        } else if (state.pickOnMap == null && state.transitNav == null && !state.areaPicking && !hazardSheetOpen(state)) {
             // (Hidden during transit step-by-step guidance too — its bottom pane owns the screen
             // with the map above it, and a floating search bar over the guided map read as
             // browse-mode clutter once the pane stopped being full-screen, issue #232.)
@@ -2277,7 +2278,7 @@ fun MapScreen(
         // user an explicit way out (its tap stops the replay and resumes live GPS). A DEMO drive
         // (Settings → Simulate driving) is meant to look like real nav — its own "End" button stops
         // it (stopNav cancels the demo), so don't show the replay pill over the nav chrome.
-        MapFloaters(state, vm, sheetEdge)
+        MapFloaters(state, vm, sheetEdge, searchOpen, onRecenter)
         // Search along the route: Google's page (the whole screen in portrait, the left column
         // over a dimmed map in landscape). Drawn last, so it covers the banner, bar and buttons.
         if (state.navigating && navSearchOpen && state.results.isEmpty()) {
@@ -2420,7 +2421,7 @@ fun MapScreen(
             // Not over the route chooser either (issue #405): the endpoints card owns that corner
             // and a map-style button beside a route list is noise.
             // Not in driving mode either (issue #727): the mode's X is the way back to this button.
-            if (app.vela.ui.LayersButton.on.value && !searchOpen && !state.directionsOpen && !state.areaPicking &&
+            if (app.vela.ui.LayersButton.on.value && !searchOpen && !hazardSheetOpen(state) && !state.directionsOpen && !state.areaPicking &&
                 !state.navigating && !state.replaying && !app.vela.ui.DrivingMode.on.value &&
                 (!resultsShown || landscapeChrome) &&
                 clearOfPlaceSheet
@@ -2761,18 +2762,18 @@ internal fun mapButtonColor(dark: Boolean) =
  *  light theme), the container's own ink with wallpaper colors. [accent] is for a button that
  *  carries state, like a saved parking spot. */
 @Composable
-private fun mapButtonInk(dark: Boolean, accent: Color? = null) =
+internal fun mapButtonInk(dark: Boolean, accent: Color? = null) =
     if (app.vela.ui.theme.wallpaperColorsInUse()) MaterialTheme.colorScheme.onPrimaryContainer
     else accent ?: if (dark) Color.White else Color(0xFF3C4043)
 
 /** The locate button's shape (issue #797), read where `CircleShape` was: a getter for a getter, so
  *  `MapScreen` grows no bytecode (see the size notes). */
-private val mapButtonShape: androidx.compose.ui.graphics.Shape get() = app.vela.ui.MapButtonShape.shape()
+internal val mapButtonShape: androidx.compose.ui.graphics.Shape get() = app.vela.ui.MapButtonShape.shape()
 
 /** The locate button's face: the glyph inside the ring (drawn here, since the button's own
  *  modifier chain ends in its position). */
 @Composable
-private fun LocateGlyph(dark: Boolean) {
+internal fun LocateGlyph(dark: Boolean) {
     val ring = mapButtonRing(dark)
     Box(
         Modifier.size(56.dp).then(if (ring != null) Modifier.border(ring, mapButtonShape) else Modifier),

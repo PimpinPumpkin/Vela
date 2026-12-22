@@ -81,6 +81,16 @@ object HazardText {
         return cleaned
     }
 
+    private val CANADA_COLOR = Regex("(?i)red|orange|yellow")
+
+    /** The title every surface shows: [cleanTitle], and for a coloured Canadian warning Google's "Orange warning - winter storm". */
+    fun title(h: Hazard): String {
+        val t = cleanTitle(h.title) ?: h.title
+        val color = h.magnitudeText?.takeIf { CANADA_COLOR.matches(it) } ?: return t
+        val event = t.removeSuffix(" Warning").takeIf { it != t } ?: return t
+        return color.lowercase(java.util.Locale.ROOT).replaceFirstChar { it.titlecase(java.util.Locale.ROOT) } + " warning - " + event.lowercase(java.util.Locale.ROOT)
+    }
+
     private val TITLE_ACRONYMS = setOf("UV", "NWS", "TS", "US", "UK", "EU")
 
     private fun clean(raw: String): String {

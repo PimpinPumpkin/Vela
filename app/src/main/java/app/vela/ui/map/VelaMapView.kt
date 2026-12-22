@@ -1196,6 +1196,7 @@ fun VelaMapView(
             cutFade.animateTo(0f, androidx.compose.animation.core.tween(CUT_FADE_MS))
         }
     }
+    val navSheetEase = remember { doubleArrayOf(0.0) } // bottom padding under the drive-start weather sheet, a height fraction
     val navPadEase = remember { doubleArrayOf(0.0) } // puck-low top padding as a height fraction, eased on (re)attach
     val wasNavRef = remember { booleanArrayOf(false) } // a drive actually ran - gates the one-shot camera teardown
     val onCompassTapHolder = rememberUpdatedState(onCompassTap)
@@ -2091,6 +2092,8 @@ fun VelaMapView(
         // -1 is the Google imagery fallback where Esri tops out; without Google, no deep layer.
         runCatching { ensureSatelliteDeep(style, satelliteOn, SatDeep.forStyle(satDeep, app.vela.ui.GoogleFree.on.value)) }
     }
+
+    WeatherHazardEffects(mapRef, styleRef, darkTheme, navMode)
 
     // Transit itinerary preview (issue #233): draw/clear the expanded chooser row's legs.
     val transitShapesVersion = TransitShapes.version.intValue
@@ -4154,8 +4157,12 @@ fun VelaMapView(
                     if (navStartTilting[0] && kotlin.math.abs(tiltTgt - navTiltEase[0]) < 0.5) navStartTilting[0] = false
                     navPadEase[0] += (navPad - navPadEase[0]) * kPos
                     if (kotlin.math.abs(navPad - navPadEase[0]) < 0.002) navPadEase[0] = navPad // terminate exactly
+                    // The drive-start weather sheet covers the bottom: the arrow stands above it.
+                    val sheetPad = navSheetPadBottom(navPadEase[0], navAlertSheetCoverPx.intValue, cam.height.toDouble(), density.density)
+                    navSheetEase[0] += (sheetPad - navSheetEase[0]) * kPos
+                    if (kotlin.math.abs(sheetPad - navSheetEase[0]) < 0.002) navSheetEase[0] = sheetPad
                     navPuck.framer.easeSlide(dtEase.toDouble())
-                    val camNow = doubleArrayOf(camState[0], camState[1], camState[2], camState[3], navTiltEase[0], navPadEase[0], leftInsetHolder.value.toDouble(), navPuck.framer.slideX, navPuck.framer.slideY)
+                    val camNow = doubleArrayOf(camState[0], camState[1], camState[2], camState[3], navTiltEase[0], navPadEase[0] - navSheetEase[0], leftInsetHolder.value.toDouble(), navPuck.framer.slideX, navPuck.framer.slideY)
                     val camTol = doubleArrayOf(1e-7, 1e-7, 0.01, 0.0005, 0.01, 0.0005, 0.5, 0.5, 0.5)
                     val camSettled = camNow.indices.all { k -> kotlin.math.abs(camNow[k] - lastCamWrite[k]).let { d -> !d.isNaN() && d < camTol[k] } }
                     if (camSettled) idleFrames++ else { idleFrames = 0; camNow.copyInto(lastCamWrite) }
@@ -4180,7 +4187,7 @@ fun VelaMapView(
                                 // (NavFramer.padLeft and the rest); with none they are these two and zero.
                                 .padding(
                                     navPuck.framer.padLeft(leftInsetHolder.value.toDouble()), navPuck.framer.padTop(cam.height * navPadEase[0]),
-                                    navPuck.framer.padRight(leftInsetHolder.value.toDouble()), navPuck.framer.padBottom(cam.height * navPadEase[0]),
+                                    navPuck.framer.padRight(leftInsetHolder.value.toDouble()), navPuck.framer.padBottom(cam.height * navPadEase[0]) + cam.height * navSheetEase[0],
                                 )
                                 .build(),
                         ),
@@ -4704,6 +4711,8 @@ fun VelaMapView(
                     // Generous hit radius (~16dp) so taps near a POI icon register —
                     // a tight box made the bigger markers feel un-tappable.
                     val r = density.density * 24f
+                    // A weather warning's marker, before a place or the location dot beside it.
+                    if (!navModeHolder.value && tapWeatherHazard(map, p, r)) return@handleTap true
                     val feats = map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r))
                     // NEAREST-TO-FINGER, in screen pixels. queryRenderedFeatures returns render-stack
                     // order, and every pick here used to take firstOrNull - so with the generous 48dp

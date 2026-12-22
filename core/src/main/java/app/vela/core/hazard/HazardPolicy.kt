@@ -42,13 +42,30 @@ object HazardPolicy {
     /**
      * WHAT SHOWS: every NWS product at CAP Moderate or worse (yellow, orange, red),
      * the one rule the national feeds use ([WorldAlertRules.isShown]); minor advisories (small craft, beach
-     * hazards), statements, outlooks and end notices stay out. Until then NWS showed flood warnings only, as
-     * Google Maps does.
+     * hazards), statements, outlooks and end notices stay out.
      */
     fun isShown(hazard: Hazard): Boolean = when (hazard.source) {
         HazardSource.NWS, HazardSource.CAP -> WorldAlertRules.isShown(hazard)
         else -> false
     }
+
+    /** The alert a route warns of: the worst one of a route kind ([HazardSurfaces.onRoute]) it crosses, one in force now before one that starts later. */
+    fun routeAlert(alerts: List<Hazard>, route: List<LatLng>, nowMs: Long): Hazard? {
+        if (route.size < 2) return null
+        return sortWorstFirst(alerts.filter { HazardSurfaces.onRoute(it) && !isExpired(it, nowMs) }, route.first())
+            .sortedBy { (it.startsMs ?: 0L) > nowMs }
+            .firstOrNull { routeCrosses(it, route) }
+    }
+
+    /** The middle of the part of [route] inside [h], for the far route's marker; null when no vertex lies inside. */
+    fun middleOnRoute(h: Hazard, route: List<LatLng>): LatLng? =
+        route.filterIndexed { i, p -> i % (route.size / 600 + 1) == 0 && coversPoint(h, p.lat, p.lng) }.let { it.getOrNull(it.size / 2) }
+
+    private val HIGHWAY = Regex("\\b[A-Z]{1,3}-\\d|\\b(Hwy|Highway|Trans-Canada)\\b")
+
+    /** The second line for a snow or ice warning on a road that is already the major one: the side roads are worse. */
+    fun detourIsWorse(h: Hazard, roadSummary: String?): Boolean =
+        h.kind == HazardKind.WINTER && roadSummary != null && HIGHWAY.containsMatchIn(roadSummary)
 
     /** Sources a pass fetches: only NWS, and only where NWS covers the view. */
     fun sourcesToFetch(inUs: Boolean): List<HazardSource> =
@@ -67,7 +84,7 @@ object HazardPolicy {
 
     /**
      * The area line of the alert sheet: the first area of `areaDesc` without its state and without
-     * "County" ("Alamosa, CO; Rio Grande, CO" gives "Alamosa"), as Google's sheet writes it. A
+     * "County" ("Alamosa, CO; Rio Grande, CO" gives "Alamosa"). A
      * forecast zone name that is not a "name, ST" pair is kept as it is.
      */
     fun areaName(areaDesc: String?): String? {
@@ -521,7 +538,7 @@ object HazardPolicy {
 
     /**
      * [h] with its area text cut to the one zone the card is about. NWS lists the zone names of `areaDesc` and the zone ids in
-     * the same order (all 321 multi-zone alerts live on 2026-12-22), so a 21-zone advisory over Davis read as its first
+     * the same order, so a 21-zone advisory over Davis read as its first
      * zone, a county 250 km north. The zone is the one over [here] (when in [view]), else over the view's middle, else the
      * first one in view; [zoneOutline] gives a zone's cached outline. Unchanged when the two lists do not pair up.
      */
@@ -595,6 +612,23 @@ object HazardPolicy {
     const val MAP_AREA_MAX_CHARS = 30
 
     /**
+     * Where [h]'s marker stands beside the [taken] worse ones: not on ground one of them covers, but on a further zone of
+     * its own when there is one. Null = all of it lies under worse alerts, which speak for the area (a
+     * Blizzard Warning alone, no High Wind Warning beside it).
+     */
+    private fun markerPoint(h: Hazard, taken: List<Pair<Hazard, List<Box>>>): LatLng? {
+        // The boxes first: this runs on the main thread over a whole country's warnings.
+        fun free(p: LatLng) = taken.none { (w, boxes) ->
+            boxes.any { p.lat in it.south..it.north && (p.lng in it.west..it.east || p.lng + 360.0 in it.west..it.east) } && coversPoint(w, p.lat, p.lng)
+        }
+        val main = h.representativePoint() ?: return null
+        val sharesZone = taken.any { (w, _) -> w.zoneIds.any(h.zoneIds::contains) }
+        if (!sharesZone && free(main)) return main
+        return h.polygons.sortedByDescending { it.firstOrNull()?.size ?: 0 }
+            .firstNotNullOfOrNull { p -> largestRingCentroid(listOf(p))?.takeIf { free(it) && coversPoint(h, it.lat, it.lng) } }
+    }
+
+    /**
      * The markers the map draws for a list of alerts, in the list's order (worst first). National feeds send one
      * alert per zone, so one coastal warning arrives as several alerts whose markers land on the same shore:
      * alerts with the same title within [BADGE_MERGE_M] become one marker, which keeps the first (worst, nearest)
@@ -603,8 +637,9 @@ object HazardPolicy {
      */
     fun mapBadges(hazards: List<Hazard>): List<MapBadge> {
         val out = ArrayList<MapBadge>(hazards.size)
+        val taken = ArrayList<Pair<Hazard, List<Box>>>(hazards.size)
         for (h in hazards) {
-            val pt = h.representativePoint() ?: continue
+            val pt = markerPoint(h, taken) ?: continue
             val key = h.title.trim().lowercase(java.util.Locale.ROOT)
             val at = out.indexOfFirst {
                 it.hazard.title.trim().lowercase(java.util.Locale.ROOT) == key && it.point.distanceTo(pt) < BADGE_MERGE_M
@@ -619,6 +654,7 @@ object HazardPolicy {
                 minZoom = max(minZoom, zoomForSpacing(b.point.distanceTo(pt), pt.lat))
             }
             out.add(MapBadge(h, pt, mapAreaLabel(h.areaDesc), 1, minZoom))
+            taken.add(h to ringBoxes(h))
         }
         return out
     }
