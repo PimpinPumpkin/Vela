@@ -141,6 +141,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
   way" under half a minute), least detour first.
+- What a place page lacks (a rating, hours, photos, a phone number) can come from other
+  sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
+  Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a

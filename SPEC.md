@@ -7802,6 +7802,47 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.15 Other sites for what a place page lacks
+
+When Google has had its turn and the open place still lacks a rating, hours, photos or a phone
+number, other sites are asked for it (`core/source`, `OtherSites`). When its reviews are on the
+screen, theirs are added below, each site under its name.
+
+| Site (`PlaceReader`) | Asked for | Has | Request |
+| --- | --- | --- | --- |
+| Wanderlog | any place, when Google gave no review count; not with "Use Vela without Google" | Google's own rating, hours, phone, photos and eight newest reviews | `wanderlog.com/api/placesAPI`, by Google's place id (worked out from the feature id) or by name |
+| Yandex Maps | any place | rating, reviews, photos, hours, phone | the JSON in `yandex.com/maps` search and place pages |
+| Tripadvisor | a place with a Tripadvisor link | rating, count, the openings of the newest reviews | the box it makes for other websites (`WidgetEmbed-...`) |
+| KAYAK | hotels | rating, reviews, photos, phone (not its price, which is for no night and no room it names) | its hotel search and page, schema.org and the page's JSON |
+| Trip.com | sights | rating, reviews, photos, phone | three JSON posts |
+| Komoot | peaks, lakes, trails and the like | tips and photos | `api.komoot.de` |
+| Fresha | a salon with a Fresha link | rating, reviews, hours, phone | the salon's page, schema.org |
+| Naver Map, KakaoMap | places in South Korea | rating, reviews, photos, hours, phone | their search and place replies |
+
+- **Only the same place counts** (`SourceMatch`). Google's id settles it both ways where a site has it;
+  else the name and the spot within 75 m, or the name and the street or phone. A sight, a mall or a hotel
+  may be 250 m apart. The place's own kind and town may stand in one name only ("India Gate Indian
+  Restaurant - Istanbul"). Any doubt is no match.
+- **At most two sites** for the details and two for the reviews, in the order of `order.<need>`, each at
+  most three requests of 4 s. Never for a pin, an address, a street, a stop or a closed place,
+  in a drive, or with "Use less data". Settings > Places > "Other sites" has a switch for each (`source_<site>`, on).
+- **A refusal is never read or gone around.** A sign-in, a human check, a 403 or a 429 is no data. The site
+  is then left alone for an hour, the next time a day (`SourceHealth`, kept across restarts). Three
+  failures in a row pause it for ten minutes first, then an hour, then a day. No keys, no accounts, no cookies.
+- **Nothing passes for Google's.** The answers live beside the place, not in it (`OtherSiteInfo`), so no
+  cache or saved place holds them, and a value of Google's that comes later wins. A line under the rating
+  names the site for each field. Two readings of one number that disagree are no number.
+- **Nothing jumps.** The rating's line and the photo strip keep their room from the first frame while a
+  site that can fill them is being asked (`PlaceSources.likely`), eight seconds at most, and nothing is
+  added while the page is scrolled.
+- The log has a line per question, tag `VelaSource`: the site, the kind of place, what came, the time and
+  the requests, and who was left out and why. Never a name, an address or a position.
+- Answers are kept six days in the app's files (`place_sources`, 400 at most) and are deleted with the
+  history. The addresses, field paths and markers are data (`SourceDefaults`), and the signed
+  calibration's `sources` can replace them one by one or switch a site off (`"off": "1"`), but cannot send
+  a reader to another host.
+- `PlaceSourcesTest`: recorded replies of all nine, then cut, renamed, refused and offline ones.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

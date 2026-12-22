@@ -126,6 +126,9 @@ data class Calibration(
     // call site, so an old bundle can never break a new app (and vice versa). SPEC 11.5 lists
     // every dial; `TuningDialsTest` keeps that table and the code in step.
     val tuning: Map<String, Double> = emptyMap(),
+    // The other place sites (SPEC 5.15): per site the addresses, field paths and markers that differ from
+    // [app.vela.core.source.SourceDefaults], and "off": "1" to switch one off for everybody.
+    val sources: Map<String, Map<String, String>> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly
     // the kind of thing that should be a config edit, not an app release (the transit gate had no
