@@ -60,6 +60,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.vela.R
+import androidx.compose.foundation.shape.CircleShape
+import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.SymOutlined
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Job
@@ -398,7 +400,7 @@ private fun ViewerChromeLayer(
             ViewerCreditPill(
                 caption,
                 Modifier.align(Alignment.BottomCenter).padding(bottom = if (translate.shown(page) != null) 100.dp else 64.dp, start = 24.dp, end = 72.dp)
-                    .clickable { PhotoCurrency.openSetting(context) },
+                    .dpadHighlight(CircleShape).clickable { PhotoCurrency.openSetting(context) },
             )
         }
         OfflineAddonPrompt(onDismiss, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
