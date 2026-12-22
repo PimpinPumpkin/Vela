@@ -227,6 +227,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   from the turn so the map can stay closer. Off by default. On the car screen too, heading-up.
   "Zoom out as far as" sets how far out it may go: a town, a region or far. "Turn toward the
   next turn", off by default, turns the map toward a far turn off to the side instead.
+- Turns whose lanes the open routers do not know show a lane row all the same, from OpenStreetMap's tags
+  or from the arrows painted on the street in Google's map. What only the painted arrows or a lane
+  count say is drawn and not spoken.
 - Spoken directions with street names and lanes. "Say street names" off shortens them.
 - Two turns a block apart are said together: "Turn right onto Elm Street, then turn left onto Oak
   Avenue". When there is little time before the second turn, the street names are left out so

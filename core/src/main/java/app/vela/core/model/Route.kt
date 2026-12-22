@@ -56,6 +56,8 @@ data class Maneuver(
     // The compass letter ("N") Google's own step signs [ref] with here ("Turn right onto CA-1 N"),
     // which the map data does not carry (HybridRoute.headRefs). Null when no Google step says.
     val refHeading: String? = null,
+    // Where [lanes] came from when not from the router (LaneSources).
+    val laneSource: LaneSource? = null,
 ) {
     /** [ref] as the turn card's shield reads it: with [refHeading] after it ("CA 1 N"). */
     val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }
@@ -160,6 +162,10 @@ data class RoundaboutGeometry(val exitAngleDeg: Double, val clockwise: Boolean)
  *  after this maneuver ([app.vela.core.data.RouteGeometry.lanesToNextFork]), so [valid] is false.
  *  The pass reads it to start again from the router's own flags. */
 data class Lane(val indications: List<String>, val valid: Boolean, val awayFromNext: Boolean = false)
+
+/** Where a turn's lanes came from when the open router had none ([app.vela.core.nav.LaneSources]): OpenStreetMap's turn lanes, its lane count alone, or the arrows in
+ *  Google's street tiles. The last two are drawn and never spoken. */
+enum class LaneSource { OSM_TAGS, OSM_COUNT, GOOGLE_PAINT }
 
 /** Which side of the roadway the lanes to use are on (for spoken/written lane guidance). */
 enum class LaneSide { LEFT, RIGHT, CENTER }

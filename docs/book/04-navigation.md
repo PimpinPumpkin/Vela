@@ -182,6 +182,10 @@ walker stands by then: its first fix passes the corners already behind without a
 
 ### Lanes, signs and forks
 
+- A turn the router has no lanes for can still get a row (`LaneSources`): from OpenStreetMap's turn lanes, else
+  from the arrows painted in Google's street tiles, else from the lane count for a turn to the curb.
+  The last two are drawn and never spoken, since they do not know a shared lane. SPEC 4.6 has the
+  rules and how often they agreed with the tags.
 - The first prompt for a step leads with lane guidance when the step has lanes. A left turn
   across a divided road takes its lanes from the far carriageway, where the router marks which
   lanes turn; at the near one it counts every lane. A junction just past the turn, on the road

@@ -174,7 +174,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
   net/            GoogleTransport (the Cronet hook, AgedSession)
   location/       LocationProvider (AOSP), HeadingProvider, MotionProvider, SpeedKalman,
                   AlongRouteFilter, DemoTrace
-  nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
+  nav/            LaneSources, LaneCorridor, LanePaint   lanes the open router lacks (4.6)
+                  NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
                   AheadAlerts, LimitDrops, ExitLabel
   voice/          VoiceGuide, NeuralSynth, SpokenScript, SpeechText
@@ -3408,6 +3409,29 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   on from the step's `bearing_before`. A junction on the road the step turns onto is past the
   turn, and its lanes are the next junction's (`DividedRoadLanesTest`). The second carriageway
   was 9 m on where Google said "use the left two lanes to turn left".
+- A plain turn (left, right, sharp) the open router gives no lanes gets them from three sources, in this
+  order (`LaneSources`, `Maneuver.laneSource`, dial `laneRows`). In a drive only, off the critical path
+  (`NavSession.followLanes`); the row comes in on the route being driven when it is known.
+  1. OpenStreetMap's `turn:lanes` on the way that ends at the junction (`OSM_TAGS`). Spoken like the router's.
+  2. The arrows painted in Google's street tiles (3.9, zoom 17; `LanePaint`, `GOOGLE_PAINT`): an arrow in every lane that
+     only turns left or only turns right, and the street's surface with its bike, parking and buffer
+     strips. The lanes with the turn's arrow are lit, or the curb lane when the turn goes there and it
+     carries no arrow; the room beside the arrow, 3.1 m a lane, says how many more lanes there are. A
+     larger count in OpenStreetMap wins. Where the road ends at the junction more than one lane without
+     an arrow gives no row.
+  3. OpenStreetMap's lane count alone (`OSM_COUNT`), for a turn to the curb side off a road that goes on: the
+     curb lane goes straight or turns, the others go straight.
+  Rows 2 and 3 are drawn and never spoken. In central Davis 57 street ends have a painted turn lane and
+  OpenStreetMap tags 13 of them. Against OpenStreetMap's own turn lanes at 72 turns of Davis and San
+  Francisco that both know, the picture gave the same row at 59, lit one lane of two at 8 (the second is a shared
+  lane, which has no arrow), and another number of lanes at 5. In central London none of 596 street
+  ends has an arrow.
+- The streets for it come from one Overpass request a drive (`LaneCorridor`): the ways within 45 m of a
+  point 40 m before each such turn, 30 turns at most, 300 KB and 25 s, asked again as the drive
+  reaches the next 30 or when a reroute leaves the line for over 30% of its length. No such turn, no
+  request. A failure is tried again after 5, 15, 30 and 60 s. Not under Low data. The street tiles come out of those kept for
+  the ground (6.5) or with its next request; when none is due, in one request of their own. The side
+  traffic keeps is a roundabout's of the route, else that of the phone's region (`RegionRules.keepsLeft`).
 - An exit, fork or keep followed by a fork or keep to the same side, under `EXIT_COMPLEX_GAP_M`
   (500 m) on, keeps only the lanes that lead to that fork's lanes
   (`RouteGeometry.lanesToNextFork`, the last pass on the open router's steps and the hybrid's, and
@@ -13013,6 +13037,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
 | `keepUpdatingNoticeFrom` | 20822 (2027-01-04) | 20454 to 22279 (2026-01-01 to 2030-12-31) | remote+adb | `KeepUpdating.kt` | the first day, in days since 1970-01-01 on the phone's calendar, that the "Keep Vela updating" notice shows while `keepUpdatingNotice` is unset (15, Keep Vela updating) |
 | `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test, and Settings > About's row as on a phone that checks (15, Keep Vela updating) |
+| `laneRows` | 1 | switch | remote+adb | `LaneCorridor.kt` | turns without lanes get them from OpenStreetMap and from the arrows in Google's street tiles (4.6, Guidance); 0 asks for nothing |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |

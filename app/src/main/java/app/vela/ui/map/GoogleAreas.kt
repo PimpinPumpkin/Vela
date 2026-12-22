@@ -29,6 +29,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -137,6 +139,10 @@ internal object GoogleAreas {
     private var job: Job? = null
     @Volatile private var again = false
     private val tiles get() = GoogleMapDetail.source
+    /** Street tiles before the turns of the drive that are not on the phone yet ([LaneTiles]). */
+    @Volatile private var turns: List<GTileKey> = emptyList()
+    /** Counts up when an answer to [turns] is in. */
+    val turnsCame = MutableStateFlow(0)
 
     // ---- called by the map ------------------------------------------------------------------------------------------------------
 
@@ -172,6 +178,21 @@ internal object GoogleAreas {
 
     /** The switch, "Use Vela without Google" or the network changed. */
     fun refresh() { main.post { soon() } }
+
+    /** The drive wants the street tiles of these turns for its lane rows: they go with its next request, or in one of their own. Worker. */
+    fun wantTurns(keys: List<GTileKey>) {
+        val lang = language()
+        turns = if (GoogleMapDetail.active) keys.filter { tiles.lacks(lang, it) } else emptyList()
+        if (turns.isNotEmpty()) refresh()
+    }
+
+    /** A kept street tile. Worker. */
+    fun turnTile(k: GTileKey): ByteArray? = if (GoogleMapDetail.active) tiles.tile(language(), k) else null
+
+    private fun language(): String {
+        val locale = app.vela.ui.AppLocale.effective()
+        return if (locale.country.isNotEmpty() && locale.language in setOf("zh", "pt")) "${locale.language}-${locale.country}" else locale.language
+    }
 
     // ---- when -------------------------------------------------------------------------------------------------------------------
 
@@ -216,12 +237,12 @@ internal object GoogleAreas {
         if (names && moving && GooglePlaces.latest?.holds(LatLng(cam.target?.latitude ?: 0.0, cam.target?.longitude ?: 0.0), cam.zoom) != true) GooglePlaces.report(null)
         val named = !read || GooglePlaces.has(plan.must, plan.dots)
         if (read && named) GooglePlaces.report(GooglePlaces.latest)
-        if (named && (if (plan.must === plan.close) close else far).holds(plan.must)) return
+        val turning = drive && turns.isNotEmpty()
+        if (!turning && named && (if (plan.must === plan.close) close else far).holds(plan.must)) return
         if (job?.isActive == true) { again = true; return }
-        val ask = online() && GoogleMapDetail.source.mayAsk(moving)
-        val locale = app.vela.ui.AppLocale.effective()
-        val country = locale.country
-        val lang = if (country.isNotEmpty() && locale.language in setOf("zh", "pt")) "${locale.language}-$country" else locale.language
+        val ask = online() && GoogleMapDetail.source.mayAsk(moving && !turning)
+        val lang = language()
+        val country = app.vela.ui.AppLocale.effective().country
         job = scope.launch {
             runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }, !named) }
                 .onFailure { Log.w(TAG, "pass failed: $it"); if (!named) withContext(Dispatchers.Main) { GooglePlaces.report(null) } }
@@ -257,8 +278,12 @@ internal object GoogleAreas {
         val prio = android.os.Process.getThreadPriority(tid)
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         val ready = try {
-            if (ask && plan.must.view.any(::lacks)) fetch(plan.ask { !lacks(it) }, lang, country)
+            val before = if (ask) turns else emptyList()
+            val ahead = before.filter(::lacks)
+            val view = ask && plan.must.view.any(::lacks)
+            if (view || ahead.isNotEmpty()) fetch((if (view) plan.must.view.filter(::lacks) + ahead + plan.ask { !lacks(it) } else ahead).distinct(), lang, country)
             else late = names && ask && plan.dots.count(::lacks) * 3 > plan.dots.size
+            if (before.isNotEmpty()) { if (turns === before) turns = before.filter(::lacks); turnsCame.update { it + 1 } }
             if (names) places()
             listOf(far to plan.far, close to plan.close).mapNotNull { (side, level) -> level?.let { build(side, it, lang) } }
         } finally { android.os.Process.setThreadPriority(tid, prio) }
