@@ -85,6 +85,10 @@ data class Calibration(
     val photoTabsProto: String = DEFAULT_PHOTO_TABS_PROTO,
     // The same URL with this proto gives the place's menu as text.
     val placeMenuProto: String = DEFAULT_PLACE_MENU_PROTO,
+    // Google's public text translator, for the Order and Reserve pages (SPEC 7): {TO} the language.
+    val translateUrl: String = DEFAULT_TRANSLATE_URL,
+    // Bing's, without its host, which is compiled in: {IG} {IID} from the translator's own page.
+    val bingTranslatePath: String = app.vela.core.placedata.BingTranslator.DEFAULT_PATH,
     val homeWarmUrl: String = DEFAULT_HOME_WARM,
     val photoWarmUrl: String = DEFAULT_PHOTO_WARM,
     // A shared My Maps map ({MID}, URL-encoded): its KML and the viewer page that names its icons.
@@ -239,7 +243,7 @@ data class Calibration(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
             streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
-            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint, searchPhotosUrl, photoTabsUrl,
+            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint, searchPhotosUrl, photoTabsUrl, translateUrl,
         )
 
     // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
@@ -331,6 +335,7 @@ data class Calibration(
             "[null,[[[\"{FID}\"]],[[32]],[\"local-photo-browser\"],[null,null,[[\"en\"],[\"US\"]]]]]"
         const val DEFAULT_PHOTO_TABS_PROTO =
             "[null,[[[\"{FID}\"]],[[21],[35],[4]],[\"local-photo-browser\"],[null,null,[[\"en\"],[\"US\"]]]]]"
+        const val DEFAULT_TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={TO}&dt=t"
         const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
 
         /** The placeholders the code fills in each URL or pb template. A pushed template missing one
@@ -354,6 +359,7 @@ data class Calibration(
             "photoTabsUrl" to listOf("{REQPLD}"),
             "photoTabsProto" to listOf("{FID}"),
             "placeMenuProto" to listOf("{FID}"),
+            "translateUrl" to listOf("{TO}"),
         )
 
         // By-panoid metadata (photometa/v1). `!3m3!1m2!1e2!2s{PANOID}` selects the pano.
@@ -484,6 +490,9 @@ data class Calibration(
             // Action link (Google's "Book online" / "Reserve a table" / "Order online"
             // button): the primary action node at [1][75][0][0][5] — label [0], URL [1][2][0].
             // The label adapts per business type (booking salon, reservations restaurant, …).
+            // Every action button of the place, "actions" [1][75][0]: type [0], partners [2], label [5][0],
+            // link [5][1][2][0], short label [5][10].
+            "actions" to listOf(1, 75, 0),
             "actionLabel" to listOf(1, 75, 0, 0, 5, 0),
             "actionUrl" to listOf(1, 75, 0, 0, 5, 1, 2, 0),
             "phone" to listOf(1, 178, 0, 0),

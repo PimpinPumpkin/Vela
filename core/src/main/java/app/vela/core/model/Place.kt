@@ -36,6 +36,8 @@ data class Place(
     val website: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
+    /** Every button Google lists for the place (Reserve, Order, Book), in its order. */
+    val actions: List<PlaceAction> = emptyList(),
     val openNow: Boolean? = null,
     val statusText: String? = null, // Google's own status, e.g. "Open · Closes 9 PM"
     val permanentlyClosed: Boolean = false, // dead POI — still searchable, hidden from the map
@@ -210,12 +212,13 @@ data class PlaceDetails(
     val temporarilyClosed: Boolean = false,
     val menu: List<MenuSection> = emptyList(),
     val menuHighlights: List<MenuHighlight> = emptyList(),
+    val actions: List<PlaceAction> = emptyList(),
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed && menu.isEmpty() && menuHighlights.isEmpty()
+        category == null && !temporarilyClosed && menu.isEmpty() && menuHighlights.isEmpty() && actions.isEmpty()
 }
 
 /** One item of a menu: its name, the listing's description and the price as written. */
@@ -229,6 +232,19 @@ data class MenuSection(val title: String, val items: List<MenuItem>)
 /** A dish Google marks popular, with one photo of it. */
 @Serializable
 data class MenuHighlight(val name: String, val photoUrl: String? = null)
+
+/** One of Google's buttons for a place: [kind] is Google's type (1 reserve a table, 4 order online),
+ *  [label] its text, [shortLabel] the short form ("Reserve"), [url] the link behind it. */
+@Serializable
+data class PlaceAction(
+    val kind: Int,
+    val label: String,
+    val shortLabel: String? = null,
+    val url: String,
+    /** The partner by name ("OpenTable") and its own page, when Google names one. */
+    val provider: String? = null,
+    val directUrl: String? = null,
+)
 
 /** One business post: its text, when it was posted, an optional link and photo. */
 @Serializable

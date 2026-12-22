@@ -260,6 +260,9 @@ class CalibrationStore @Inject constructor(
                 photoTabsUrl = template("photoTabsUrl", d.photoTabsUrl),
                 photoTabsProto = template("photoTabsProto", d.photoTabsProto),
                 placeMenuProto = template("placeMenuProto", d.placeMenuProto),
+                translateUrl = template("translateUrl", d.translateUrl),
+                bingTranslatePath = str("bingTranslatePath", d.bingTranslatePath)
+                    .takeIf(app.vela.core.placedata.BingTranslator::usablePath) ?: d.bingTranslatePath,
                 homeWarmUrl = str("homeWarmUrl", d.homeWarmUrl),
                 photoWarmUrl = str("photoWarmUrl", d.photoWarmUrl),
                 myMapsKmlUrl = template("myMapsKmlUrl", d.myMapsKmlUrl),
@@ -332,6 +335,7 @@ class CalibrationStore @Inject constructor(
         /** The hosts the compiled request URLs name, and `google.com`. Matched exactly. */
         internal val ALLOWED_HOSTS = setOf(
             "www.google.com", "google.com", "maps.googleapis.com", "streetviewpixels-pa.googleapis.com", "mt1.google.com",
+            "translate.googleapis.com",
         )
 
         // EC P-256 public key (SPKI, base64) — the private half lives only in

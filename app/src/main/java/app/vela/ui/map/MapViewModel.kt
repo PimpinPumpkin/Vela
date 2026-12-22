@@ -5147,6 +5147,7 @@ class MapViewModel @Inject constructor(
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
                     menu = sel.menu.ifEmpty { d.menu },
                     menuHighlights = sel.menuHighlights.ifEmpty { d.menuHighlights },
+                    actions = sel.actions.ifEmpty { d.actions },
                 ),
             )
         }

@@ -79,6 +79,7 @@ object PopularTimesParser {
             temporarilyClosed = matched?.temporarilyClosed == true,
             menu = matched?.menu.orEmpty(),
             menuHighlights = matched?.menuHighlights.orEmpty(),
+            actions = matched?.actions.orEmpty(),
         )
         return if (details.isEmpty) null else details
     }
