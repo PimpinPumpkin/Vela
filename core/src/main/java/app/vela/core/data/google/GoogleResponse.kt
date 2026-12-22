@@ -34,10 +34,11 @@ object GoogleResponse {
 
     /**
      * [parse] for a caller that reads only the index paths in [keep]. A long reply is built from those
-     * alone; a shorter one, or one [PrunedJson] does not accept, is parsed whole as ever.
+     * alone; a shorter one, or one [PrunedJson] does not accept, is parsed whole as ever. [pruned]:
+     * this one is read that way whatever its length.
      */
-    fun parse(body: String, keep: List<List<Int>>): JsonElement {
-        if (body.length < BIG_BODY) return parse(body)
+    fun parse(body: String, keep: List<List<Int>>, pruned: Boolean = false): JsonElement {
+        if (body.length < BIG_BODY && !pruned) return parse(body)
         // The guard is stepped over: cutting it off would copy the whole text.
         var from = GUARDS.firstOrNull { body.startsWith(it) }?.length ?: 0
         while (from < body.length && (body[from] == '\n' || body[from] == '\r')) from++

@@ -64,6 +64,12 @@ object DirectionsParser {
     fun keepPaths(paths: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<List<Int>> =
         listOf(paths["routes"] ?: listOf(0, 1), paths["geometries"] ?: listOf(0, 7))
 
+    /** The parts a reader of the time alone needs: the summaries of the first four routes. */
+    fun summaryPaths(paths: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<List<Int>> {
+        val routes = paths["routes"] ?: listOf(0, 1)
+        return (0 until 4).map { routes + it + (paths["summary"] ?: listOf(0)) }
+    }
+
     fun parse(root: JsonElement, paths: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<Route> {
         val P = paths
         val routes = root.atPath(P, "routes", 0, 1).arr()
