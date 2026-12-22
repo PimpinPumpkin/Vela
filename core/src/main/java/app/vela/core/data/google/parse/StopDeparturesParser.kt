@@ -69,11 +69,11 @@ object StopDeparturesParser {
                 for ((headsign, node) in directionsOf(entry)) {
                     val deps = collectDepartures(node)
                     if (deps.isEmpty()) continue
-                    val badge = findBadge(entry) ?: findBadge(node)
+                    val badge = entryPill(entry) ?: findBadge(entry) ?: findBadge(node)
                     val label = badge?.first ?: routeLabel(node, headsign)
                     val key = (label ?: "?") + "|" + (headsign ?: "")
                     val line = merged.getOrPut(key) {
-                        MutableLine(label, mode, headsign, badge?.second, headwayOf(node))
+                        MutableLine(label, mode, headsign, badge?.second, headwayOf(node), badge?.third)
                     }
                     line.add(deps)
                 }
@@ -87,7 +87,16 @@ object StopDeparturesParser {
             .sortedBy { it.upcoming.firstOrNull()?.epochSec ?: Long.MAX_VALUE }
             .take(MAX_LINES)
         if (lines.isEmpty()) throw CalibrationNeededException("stop departures: 0 lines after grouping")
-        return StopDepartures(stationName = transit.at(idx("name", 0)).str()?.takeIf { it.isNotBlank() }, lines = lines)
+        return StopDepartures(stationName = transit.at(idx("name", 0)).str()?.takeIf { it.isNotBlank() }, lines = lines, zoneId = firstTupleZone(transit))
+    }
+
+    /** The IANA zone the first departure time tuple carries (the stop's own zone). */
+    private fun firstTupleZone(node: JsonElement?, depth: Int = 0): String? {
+        if (node == null || depth > 12) return null
+        val a = node as? JsonArray ?: return null
+        if (isTimeTuple(a)) return a.at(1).str()
+        for (c in a) firstTupleZone(c, depth + 1)?.let { return it }
+        return null
     }
 
     /** Accumulates all departures seen for one (route, direction) across the flat entry list. */
@@ -97,11 +106,13 @@ object StopDeparturesParser {
         val headsign: String?,
         val colorHex: String?,
         val headway: String?,
+        val textColorHex: String? = null,
     ) {
         private val deps = ArrayList<StopDeparture>()
         private val seen = HashSet<String>()
         fun add(more: List<StopDeparture>) {
-            for (d in more) if (d.clockText != null && seen.add(d.clockText)) deps.add(d)
+            // Keyed on the minute, not the printed clock: the 1:15 of tomorrow is another run than today's.
+            for (d in more) if (d.clockText != null && seen.add("${d.clockText}@${(d.epochSec ?: 0L) / 60}")) deps.add(d)
         }
         fun build() = StopDepartureLine(
             label = label,
@@ -110,6 +121,8 @@ object StopDeparturesParser {
             colorHex = colorHex,
             headwayText = headway,
             upcoming = deps.sortedBy { it.epochSec ?: Long.MAX_VALUE }.take(MAX_TIMES),
+            // The pill's own text color rides with its fill (a white "300B" pill has blue text).
+            textColorHex = textColorHex,
         )
     }
 
@@ -122,6 +135,17 @@ object StopDeparturesParser {
         }
         return listOf(firstHeadsign(entry) to entry)
     }
+
+    /** The entry's own badge list `[5]` holds `[5, ["<label>", 1, "#fill", "#text"?]]` (next to a `[4, ..]` icon). Read at its
+     *  place, any name Google prints passes ("Amtrak Thruway Connecting Service", "Chūō-Sōbu Line(Local)"), which
+     *  the shape search below turns down for its length or brackets and so left the pill showing the destination. */
+    private fun entryPill(entry: JsonElement): Triple<String, String?, String?>? =
+        entry.at(5).arr()?.firstNotNullOfOrNull { b ->
+            if (b.at(0).long() != 5L) return@firstNotNullOfOrNull null
+            val label = b.at(1, 0).str()?.trim()?.takeIf { it.length in 1..60 } ?: return@firstNotNullOfOrNull null
+            val fill = b.at(1, 2).str()?.takeIf { it.startsWith("#") } ?: return@firstNotNullOfOrNull null
+            Triple(label, fill, b.at(1, 3).str()?.takeIf { it.startsWith("#") })
+        }
 
     /** The route badge Google draws as a colored pill: `["<label>", <int>, "#fill", "#text"]` — the
      *  same shape as the itinerary line pills. First one found in the entry wins (its route). */
@@ -194,31 +218,122 @@ object StopDeparturesParser {
     // the Unicode space variants explicitly so the parser behaves identically in unit tests and on device.
     private val TIME = Regex("""^\d{1,2}:\d{2}[\s\u00A0\u202F]?[AP]M$""", RegexOption.IGNORE_CASE)
 
-    /** All upcoming departures in a direction, in document order, de-duplicated by clock text.
-     *  Real-time when Google's live epoch [0] differs from the timetable epoch [4]. */
+    /** All upcoming departures in a direction, in document order, de-duplicated by clock text and minute.
+     *  Real-time when Google's live epoch [0] differs from the timetable epoch [4]. A departure
+     *  record may also carry per-departure attribute pairs (`[[["accessibility"],1]]`,
+     *  `[["crowdedness"],4,null,[[[["least"]]]]]`, live-seen 2026-07-12 fixture) - read off the
+     *  record holding the time tuple, but ONLY when that record holds exactly one tuple, so one
+     *  run's wheelchair/crowding flags can never leak onto a sibling departure. */
     private fun collectDepartures(dir: JsonElement): List<StopDeparture> {
         val out = ArrayList<StopDeparture>()
         val seen = HashSet<String>()
-        fun walk(n: JsonElement?, depth: Int) {
+        fun walk(n: JsonElement?, parent: JsonElement?, depth: Int) {
             if (n == null || depth > 9 || out.size >= MAX_TIMES * 2) return
             val a = n as? JsonArray ?: return
+            // A departure RECORD starts with its live tuple: `[[live, tz, "3:58 PM", off, x], null, null, null,
+            // <state>, null, [timetable tuple] | null, "<token>", "<platform>", ...]`. <state> 1 = Google has a
+            // live fix (the tuple stays equal to the timetable when the run is exactly on time, which the old
+            // rt != sched rule read as scheduled-only); 0 / null = timetable only. The timetable tuple is the SAME
+            // run, so it must not become a second row (it did: Brighton at 9 and 10 min).
+            val head = a.at(0) as? JsonArray
+            if (head != null && isTimeTuple(head)) {
+                val clock = head.at(2).str()
+                if (clock != null && seen.add("$clock@${(head.at(0).long() ?: 0L) / 60}")) {
+                    val rt = head.at(0).long()
+                    val timetable = (a.at(6) as? JsonArray)?.takeIf { isTimeTuple(it) }?.at(0)?.long()
+                        ?: head.at(4).long() ?: rt
+                    val state = a.at(4).long()
+                    val live = state == 1L || (rt != null && timetable != null && rt != timetable)
+                    val attrs = findDepartureAttrs(a, 0)
+                    out.add(StopDeparture(
+                        clockText = app.vela.core.data.ClockFormat.show(clock) ?: clock,
+                        epochSec = timetable ?: rt,
+                        realtime = live,
+                        delayMin = if (live && rt != null && timetable != null) Math.round((rt - timetable) / 60.0).toInt() else null,
+                        wheelchairAccessible = attrs?.first,
+                        crowding = attrs?.second,
+                    ))
+                }
+                return
+            }
             if (isTimeTuple(a)) {
                 val clock = a.at(2).str()
-                if (clock != null && seen.add(clock)) {
+                if (clock != null && seen.add("$clock@${(a.at(0).long() ?: 0L) / 60}")) {
                     val rt = a.at(0).long()
                     val sched = a.at(4).long()
+                    val attrs = singleDepartureAttrs(parent)
                     out.add(StopDeparture(
                         clockText = app.vela.core.data.ClockFormat.show(clock) ?: clock,
                         epochSec = sched ?: rt,
                         realtime = rt != null && sched != null && rt != sched,
+                        delayMin = if (rt != null && sched != null && rt != sched) Math.round((rt - sched) / 60.0).toInt() else null,
+                        wheelchairAccessible = attrs?.first,
+                        crowding = attrs?.second,
                     ))
                 }
                 return // don't descend into a matched tuple
             }
-            a.forEach { walk(it, depth + 1) }
+            a.forEach { walk(it, a, depth + 1) }
         }
-        walk(dir, 0)
+        walk(dir, null, 0)
         return out
+    }
+
+    /** The (accessible, crowding) pair for the departure record holding one time tuple, or null
+     *  when the record holds anything but exactly one tuple (shared container - unattributable). */
+    private fun singleDepartureAttrs(record: JsonElement?): Pair<Boolean?, String?>? {
+        if (record == null || countTimeTuples(record, 0) != 1) return null
+        return findDepartureAttrs(record, 0)
+    }
+
+    private fun countTimeTuples(node: JsonElement?, depth: Int): Int {
+        if (node == null || depth > 6) return 0
+        val a = node as? JsonArray ?: return 0
+        if (isTimeTuple(a)) return 1
+        var n = 0
+        for (c in a) { n += countTimeTuples(c, depth + 1); if (n > 1) return n }
+        return n
+    }
+
+    /** Scans a single-tuple departure record for `[<key>, <value>, ...]` attribute pairs whose key
+     *  is `["accessibility"]` (value 1 = step-free, 0 = not) or `["crowdedness"]` ( qualifier word
+     *  like "least" nested after the numeric value). First pair of each kind wins. */
+    private fun findDepartureAttrs(node: JsonElement?, depth: Int): Pair<Boolean?, String?>? {
+        if (node == null || depth > 6) return null
+        val a = node as? JsonArray ?: return null
+        var access: Boolean? = null
+        var crowd: String? = null
+        fun scan(n: JsonElement?, d: Int) {
+            if (n == null || d > 6) return
+            val arr = n as? JsonArray ?: return
+            val key = arr.at(0).let { it as? JsonArray }?.at(0)?.str()
+            if ((key == "accessibility" || key == "crowdedness") && arr.size >= 2) {
+                if (key == "accessibility" && access == null) {
+                    access = when (arr.at(1).long()) { 1L -> true; 0L -> false; else -> null }
+                } else if (key == "crowdedness" && crowd == null) {
+                    crowd = firstShortWord(arr, 1)
+                }
+            }
+            arr.forEach { scan(it, d + 1) }
+        }
+        scan(a, depth)
+        return if (access == null && crowd == null) null else Pair(access, crowd)
+    }
+
+    /** First short lettered word in the pair past the numeric value (the level qualifier). */
+    private fun firstShortWord(pair: JsonArray, from: Int): String? {
+        var found: String? = null
+        fun walk(n: JsonElement?, depth: Int) {
+            if (n == null || found != null || depth > 4) return
+            when (n) {
+                is JsonArray -> n.forEach { walk(it, depth + 1) }
+                else -> n.str()?.trim()?.lowercase()?.let {
+                    if (found == null && it.length in 3..16 && it.all { c -> c.isLetter() }) found = it
+                }
+            }
+        }
+        for (i in from + 1 until pair.size) walk(pair[i], 0)
+        return found
     }
 
     /** The running frequency pair `[<headwaySec>, "20 min"]`. Language-robust: the label's

@@ -157,7 +157,8 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 - **Popular times and missing details:** only when the search reply and a plain follow-up
   request both came back without them.
 - **Transit directions**, and a run's stop list when the open transit data has none.
-- **Departure boards** where Transitous has no coverage for the stop.
+- **Departure boards** where Transitous has no board for the stop, or one without line colors or with few
+  live times. A stop opened from its own map icon is first looked up by its name at its place.
 - **A shared place link that names only Google's place id** (`maps?cid=`), opened in Vela: the
   page says where the place is.
 
