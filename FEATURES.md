@@ -38,7 +38,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
   stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
   you zoom in; with Google off, Esri's last level is enlarged instead.
-- "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
+- "Highlight transit lines" draws subway and tram lines, and trains with close stops, in their own
+  colors, one stroke a line, side by side on a shared track. Other trains get color where no metro runs. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
 - "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap
   one for its free docks. The counts come from Transitous and refresh every minute.

@@ -79,6 +79,9 @@ object OpenServiceDials {
      *  (`Transitous.pickPieces`). 0 draws every pattern's piece. */
     fun transitLinePieces(c: Calibration = source()): Boolean = c.dial("transitLinePieces", 1.0) >= 0.5
 
+    /** `transitLineMerge`: the rail lines are drawn by the rules of [app.vela.core.data.transit.LineStrokes]. */
+    fun transitLineMerge(c: Calibration = source()): Boolean = c.dial("transitLineMerge", 1.0) >= 0.5
+
     /** `transitLineDetour`: a piece far longer than its stops' distance is cut down to the stretch
      *  between them, or drawn straight (metro) or left out (trains). 0 draws it as sent. */
     fun transitLineDetour(c: Calibration = source()): Boolean = c.dial("transitLineDetour", 1.0) >= 0.5
