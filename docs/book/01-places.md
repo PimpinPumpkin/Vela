@@ -56,6 +56,10 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+The page of a beach, a lake or a marina shows the water temperature, the wind and the UV index. The sea's figures come
+from a model for a cell of water near the place, and the row says how far offshore that is; a lake's from whoever
+measures it in that part of the world. [SPEC 5.11](../../SPEC.md#511-water-wind-and-uv-at-a-beach) names them.
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

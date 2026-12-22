@@ -15,7 +15,7 @@ import app.vela.ui.settings.ToggleRow
 
 /**
  * Places sub-screen (was Place pages; 2026-09-17 settings reshuffle): where the map's places come
- * from, what the map draws for them, and the five place-page content toggles.
+ * from, what the map draws for them, and the place-page content toggles.
  */
 @Composable
 internal fun PlacesSettingsScreen(onBack: () -> Unit) {
@@ -28,6 +28,13 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         SettingsGroup(title = stringResource(R.string.settings_place_pages)) {
         ReviewAndPhotoRows()
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_sea),
+            checked = app.vela.ui.SeaPref.on.value,
+            onCheckedChange = { app.vela.ui.SeaPref.set(context, it) },
+            hint = stringResource(R.string.settings_sea_hint),
+        )
         GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_hide_adult),
