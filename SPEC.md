@@ -58,6 +58,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Capability | Source | Reaches Google | Works offline |
 | --- | --- | --- | --- |
 | Basemap | OpenFreeMap Liberty vector tiles, or a downloaded PMTiles region | No | With a downloaded region |
+| Land, water and building shapes under Vela's roads | Google's vector tiles (3.9, 6.5), on by default | Yes, one request for each new area | Areas seen in the last 30 days, else the basemap's own |
 | Place icons while browsing | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
 | Opening a place | Google listing, correlated to the tapped feature | Yes, unless the lookup toggle is off | Tile data, or a saved copy |
 | Search | Google autocomplete per typing pause (`suggest`), Google `search?tbm=map` on submit, Photon beside them for house-number text; offline, the place packs and the downloaded places archives (`PlacesArchiveSearch`, ranked with the packs in `OfflineRank`) | Yes | Region packs, places archives |
@@ -115,6 +116,7 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   Google alternates, no abbreviated fallback. Transit directions come from Transitous' planner.
 - A point's address (a dropped pin, a tapped house number or building) comes from the phone's
   earlier answers, the downloaded address packs or Nominatim (3.1, Reverse geocoding).
+- No vector tile is asked for and kept ones are not drawn (3.9, 6.5).
 - In `:app`, `HiddenWebView.request` returns null, the traffic raster is not added, the
   satellite Google fallback draws no deep layer, the tap lookup is skipped, and the Street View
   pill and the full-screen reviews page are hidden.
@@ -189,6 +191,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   ui/map/         MapScreen, VelaMapView, MapViewModel, NavController, SearchGates, HouseNumberPin,
                   PoiIcons, AmbientStability, FollowEstimator, RoadShields, MapFonts,
                   StyleLayers, MapDpadController
+  ui/map/         GoogleAreas, GoogleAreasPlan, AreaInk   Google's ground under Vela's roads (6.5)
   ui/place/       PlaceSheet (DirectionsPanel), GoogleChooser, RouteTopCard, StopsEditor,
                   PlaceOrigin, StreetViewScreen
   ui/nav/         NavOverlays (ManeuverBanner, NavControls), StepsSheet, RouteBarStrip,
@@ -1210,8 +1213,8 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
 ### 3.9 Google's vector tiles
 
 `core/gtiles` reads the plain vector tiles Google's own web map draws from: ground, water,
-buildings, streets and their painted arrows, places and names. Nothing draws them yet, so
-nothing is asked for.
+buildings, streets and their painted arrows, places and names. The map draws the ground, the water
+and the building shapes (6.5).
 
 - **Request** (`GTileRequest`, `mapTilesUrl`). One GET names any number of tiles of any zooms, a
   language and a country, in a base64 protobuf. 100 tiles came back in one reply and 196 were
@@ -1244,8 +1247,8 @@ nothing is asked for.
   asking for an hour, and nothing is tried another way. 410 reads the Maps page once for the new
   number; without one asking stops for 6 hours. A lost or unreadable answer waits 15 seconds, then
   30, then half an hour. The times outlive a restart.
-- **The switch** is `ui/GoogleMapDetail` (pref `google_map_detail`, on by default). It gets its row
-  in Settings with the first thing the tiles draw.
+- **The switch** is "Detailed map from Google" (`ui/GoogleMapDetail`, pref `google_map_detail`, on by
+  default), in Settings > Map and in the list of what Google is used for under Settings > Privacy.
 
 The tests write their own tiles (`TileWriter`). No tile of Google's is in the repository.
 
@@ -8607,6 +8610,50 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
 
 Gate state is composable-scoped, because `getMapAsync` can register listeners twice.
 
+### 6.5 Google's ground under Vela's roads
+
+`ui/map/GoogleAreas` ("Detailed map from Google", 3.9) draws the areas of Google's vector tiles
+under Vela's own roads from zoom 9: woods and fields, dry ground, built-up ground, shop streets,
+campus, hospital, airport ground and runways, parks, sports ground, parking lots, paved squares,
+water and brooks, and from zoom 16 the building outlines, shops apart from homes. Roads, rails and
+street names stay OpenStreetMap's. Station and underground levels are left out, because they lie
+across whole streets. Only the Vela look has it, and not under satellite imagery.
+
+**It covers, it never hides.** Every delivered tile brings its own square in the land color, painted
+under its areas, so the basemap's ground shows exactly where no tile lies and nothing is drawn
+twice. A tile counts as understood only when it holds Google's own ground type (all 636 tiles
+looked at do); any other is thrown away, so a renumbering of the types cannot lay bare land over the
+map. An unknown type is left out. A level is uploaded when every tile of the view is there. Zoomed out
+past the point where it fills the screen it fades over 0.2 zoom levels, so its border is not seen.
+
+**Layers.** Two GeoJSON sources, `vela-garea-far-src` (tiles to zoom 16, maxzoom 14) and
+`vela-garea-close-src` (17 to 19, with the buildings, maxzoom 16), each with one layer a group, made
+when the group first has data: `base`, `wild`, `town`, `block`, `green`, `field`, `stream` and `wet`
+under the first tunnel or road, `house` and `edge` over the tunnels and under the first road
+(`MapLayerOrder.googleGround`). One polygon is one feature, because MapLibre fills a feature even-odd.
+The basemap draws its flat footprints over the roads; 1.2 s after a close level is up they move under
+it, where they go on answering taps and show wherever no Google tile lies. The raised 3D buildings
+are not touched.
+
+**Colors** (`AreaInk`) are the map's own (`LightGround`, `DarkGround`, `DriveColors`), so a tile and the
+ground beside it agree. The kinds the map has no layer for were read off Google's map under the same
+shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, dry ground `#f5f0e5` and
+`#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
+`#313e6e`. Classic, Black and Contrast by night use their own four colors.
+
+**Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
+brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
+It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
+something for 5 s, only tiles of zoom 15 or less are asked for, one screen further each way, at most
+one request in 20 s (3.9).
+
+**What nobody can see is not drawn.** At rest from zoom 15, flat and not in a drive, the layers under a
+level that fills the screen are switched off by `minzoom`, which lays out no tile again. They come back
+on the camera step before the level's border or another whole zoom reaches the screen. Buildings
+and water stay on, because taps ask for them. Dial `googleGroundCover` 0 draws everything. On a Moto g
+2025 a flat pan ran at 120 frames a second with it and 114 without at zoom 17, 118 and 113 at zoom
+18 (3 takes each, hardly more than their spread).
+
 ---
 
 ## 7. Offline data
@@ -12861,6 +12908,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |
+| `googleGroundCover` | 1 | switch | remote+adb | `GoogleAreas.kt` | at rest the layers under Google's ground are switched off while it fills the screen (6.5); 0 draws them all |
 | `googleKeepFill` | 1 | switch | remote+adb | `NamingDials.kt` | such a keep that the built hybrid route still has no step for goes in as a keep step at Google's point, with the open router's lanes at that junction (4.2, Stretches); 0 sends the route out as it was stitched |
 | `googleKeepFillAheadM` | 150 (`GoogleKeepFill.AHEAD_M`) | 0 to 400 | remote+adb | `NamingDials.kt` | meters past Google's point that a name change is the keep's road, and a straight-on step is moved back to the point to become the keep |
 | `googleKeepFillLaneM` | 200 (`GoogleKeepFill.LANE_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters along the line from Google's point that the open router's junction may be for its lanes to be the keep's |

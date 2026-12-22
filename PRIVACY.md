@@ -11,7 +11,12 @@ logged-out browser's. They are not tied to an account.
   same as NewPipe's for YouTube. It is not a claim of zero Google contact.
 - **There is no Vela server.** No backend, no account, no analytics, no crash reporting, no ad
   SDK. Nothing you do is sent to the project.
-- **Browsing the map does not reach Google, by default.** The businesses you pan past are
+- **Browsing the map asks Google for one thing by default: the shapes of its ground.** Land, parks,
+  water and buildings come from Google's map, one request for each new area you look at. The request
+  carries no cookie, account or key, and an area is not asked for again for 30 days. Google sees your
+  IP address and which squares of the map you look at. Settings > Map > "Detailed map from Google"
+  turns it off.
+- **The places on the map are not Google's, by default.** The businesses you pan past are
   Vela data: Overture Maps and AllThePlaces, positioned with OpenStreetMap, built in Vela's
   repository and streamed from its releases, or read from a downloaded region. Settings >
   Places > "Place icons on the map" is set to **Vela data** out of the box. **Both** adds one
@@ -52,6 +57,7 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (hidden pages) | the features only a browser engine gets, listed under "The hidden pages" | your IP, the page's address (the place, or a transit trip's endpoints), the Google session cookie, and whatever Google's own page script collects |
 | **google.com / googleapis.com** (Street View) | opening Street View, walking between panoramas, going back in time; with photos loading by themselves, the Street View picture above a Google listing's place card | your IP, the place's coordinate or a panorama id, then image tile coordinates. For the picture above the card, the panorama Google's reply named, or, when it named none, the listing's coordinate to find the nearest one |
 | **google.com/maps/vt** (traffic layer) | "Live traffic overlay" on (Settings > Map, off by default) | your IP, the tile coordinates in view |
+| **google.com/maps/vt/proto** (land, water and buildings) | looking at a part of the map the phone has not kept in the last 30 days, with "Detailed map from Google" on (Settings > Map, on by default); in a drive at most one request every 20 seconds; never offline, under Low data or with "Use Vela without Google" | your IP, the squares of the map on and just around the screen, the app's language and the country of the phone's language setting. No cookie, and not your position as such |
 | **mt1.google.com** (satellite close-ups) | satellite view, zoomed in past the deepest level Esri has for the view (often 17 to 19 outside towns), unless Google is off | your IP, tile coordinates |
 | **maps.app.goo.gl**, **goo.gl**, **g.co** | opening a shared short Google Maps link | your IP and that link. No cookies |
 | **OpenFreeMap** | viewing the map; planning a drive or a reroute, to read its street names; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for street names, the street tiles the route crosses (48 at most), unless a downloaded region holds them; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
@@ -181,7 +187,8 @@ directions, or a board outside Transitous's coverage, no hidden page loads.
 **You can see the numbers.** Settings > Privacy > "Requests to Google" counts every request
 Vela sends to Google, today and over the last week, by purpose, including what the hidden pages
 load. It is counted on your phone and sent nowhere. The only Google traffic it cannot see is
-map tiles the map draws itself (the traffic layer and some satellite imagery).
+map tiles the map draws itself (the traffic layer and some satellite imagery). The requests for
+land and buildings are counted, as "Map detail".
 
 ## What stays on your phone
 

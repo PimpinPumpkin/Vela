@@ -8,7 +8,7 @@ import okhttp3.OkHttpClient
 
 /**
  * "Detailed map from Google" (pref `google_map_detail`, on by default): what Vela draws from Google's vector tiles (SPEC 3.9), and the one place its tiles
- * come from. "Use Vela without Google" goes over it. The row in Settings comes with the first thing it draws; until then nothing asks for a tile.
+ * come from. "Use Vela without Google" goes over it.
  */
 object GoogleMapDetail {
     val on = mutableStateOf(true)

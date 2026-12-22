@@ -534,8 +534,13 @@ Google's web map draws from plain vector tiles: ground, water, buildings, street
 names. `core/gtiles` can ask for them, many in one request, read them and keep them on the phone
 for 30 days. The request carries no cookie, key or account. It needs a format number that Google
 retires every two or three weeks, and the Maps page Vela opens at every start names today's. When
-Google refuses, asking stops for an hour. Nothing on the map uses these tiles yet, so nothing is
-asked for. The details are in SPEC 3.9.
+Google refuses, asking stops for an hour. The details are in SPEC 3.9.
+
+The map draws the ground from them ("Detailed map from Google", on by default): land, parks, water,
+airports, parking lots and building outlines, in Vela's own colors, under Vela's own roads. After
+the map comes to rest one request brings the tiles the view lacks and what the next pan needs, 96 at
+most. Every tile covers its own square and nothing else, so where none lies, offline, or after a
+refusal, OpenStreetMap's ground shows as before. SPEC 6.5 has the layers and colors.
 
 ### The request counter
 

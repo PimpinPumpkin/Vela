@@ -323,7 +323,6 @@
     <string name="settings_places_source_open">Δεδομένα Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Και τα δύο</string>
-    <string name="settings_places_source_open_hint">Τα εικονίδια προέρχονται από τα δεδομένα του Vela. Η μετακίνηση στον χάρτη δεν επικοινωνεί ποτέ με την Google και λειτουργεί εκτός σύνδεσης.</string>
     <string name="settings_places_source_google_hint">Τα εικονίδια προέρχονται από την Google. Κάθε μετακίνηση στον χάρτη στέλνει τη θέση του χάρτη σας στην Google και τα εικονίδια δεν εμφανίζονται εκτός σύνδεσης.</string>
     <string name="settings_places_source_both_hint">Τα εικονίδια του Vela, μαζί με τυχόν επιπλέον εικονίδια της Google μόλις σταματήσετε να μετακινείτε τον χάρτη.</string>
     <string name="settings_places_source_note">Η αναζήτηση ή το πάτημα σε μια τοποθεσία εξακολουθεί να ζητά από την Google ωράρια, αξιολογήσεις και φωτογραφίες, όποια επιλογή κι αν κάνετε.</string>
@@ -745,7 +744,6 @@
     <string name="welcome_google_intro">Μπορείτε να το αλλάξετε αργότερα στις Ρυθμίσεις ή να απενεργοποιήσετε μόνο ορισμένες λειτουργίες.</string>
     <string name="welcome_google_on_title">Χρησιμοποιήστε την Google;</string>
     <string name="welcome_google_on_gives">Αξιολογήσεις, φωτογραφίες, ζωντανή κυκλοφορία και Street View.</string>
-    <string name="welcome_google_on_sends">Οι αναζητήσεις και οι διαδρομές αποστέλλονται στην Google, χωρίς λογαριασμό.</string>
     <string name="welcome_google_off_title">Χωρίς Google</string>
     <string name="welcome_google_off_gives">Ανοιχτά δεδομένα μόνο. Όχι σχόλια, φωτογραφίες ή ζωντανή κυκλοφορία.</string>
     <string name="welcome_google_off_sends">Τίποτα δεν αποστέλλεται στην Google.</string>

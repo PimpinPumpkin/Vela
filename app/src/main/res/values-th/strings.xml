@@ -321,7 +321,6 @@
     <string name="settings_places_source_open">ข้อมูล Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">ทั้งสองแหล่ง</string>
-    <string name="settings_places_source_open_hint">ไอคอนมาจากข้อมูลของ Vela เอง การเลื่อนแผนที่จะไม่ติดต่อ Google และใช้งานแบบออฟไลน์ได้</string>
     <string name="settings_places_source_google_hint">ไอคอนมาจาก Google ทุกครั้งที่เลื่อนแผนที่จะส่งตำแหน่งแผนที่ของคุณไปยัง Google และจะไม่แสดงอะไรเมื่อออฟไลน์</string>
     <string name="settings_places_source_both_hint">ไอคอนของ Vela รวมกับสถานที่เพิ่มเติมจาก Google เมื่อคุณหยุดเลื่อนแผนที่</string>
     <string name="settings_places_source_note">ไม่ว่าจะเลือกแบบใด การค้นหาหรือการแตะสถานที่จะยังขอเวลาทำการ รีวิว และรูปภาพจาก Google</string>
@@ -757,7 +756,6 @@
     <string name="welcome_google_intro">คุณเปลี่ยนได้ภายหลังในการตั้งค่า หรือปิดเฉพาะบางส่วนก็ได้</string>
     <string name="welcome_google_on_title">ใช้ Google</string>
     <string name="welcome_google_on_gives">รีวิว รูปภาพ การจราจรสด และ Street View</string>
-    <string name="welcome_google_on_sends">การค้นหาและเส้นทางจะส่งไปยัง Google โดยไม่ใช้บัญชี</string>
     <string name="welcome_google_off_title">ไม่ใช้ Google</string>
     <string name="welcome_google_off_gives">ใช้ข้อมูลแบบเปิดเท่านั้น ไม่มีรีวิว รูปภาพ หรือการจราจรสด</string>
     <string name="welcome_google_off_sends">ไม่มีข้อมูลใดส่งไปยัง Google</string>

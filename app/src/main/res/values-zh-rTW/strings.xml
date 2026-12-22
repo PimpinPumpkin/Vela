@@ -810,7 +810,6 @@
     <string name="settings_places_source_open">Vela 資料</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">兩者都用</string>
-    <string name="settings_places_source_open_hint">圖示來自 Vela 自己的資料。平移地圖時不會向 Google 發出請求，離線也能用。</string>
     <string name="settings_places_source_google_hint">圖示來自 Google。每次平移都會把你查看的地圖位置傳給 Google，離線時不會顯示任何地點。</string>
     <string name="settings_places_source_both_hint">顯示 Vela 的圖示，停止平移後再補上 Google 額外提供的地點。</string>
     <string name="settings_places_source_more">瞭解詳情</string>
