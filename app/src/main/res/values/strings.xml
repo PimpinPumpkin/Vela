@@ -1138,6 +1138,17 @@
     <string name="list_edit">Edit list</string>
     <string name="list_new_title">New list</string>
     <string name="list_edit_title">Edit list</string>
+    <plurals name="list_place_count"> <!-- format -->
+        <item quantity="one">%1$d place</item>
+        <item quantity="other">%1$d places</item>
+    </plurals>
+    <string name="list_favorites">Favorites</string>
+    <string name="list_want_to_go">Want to go</string>
+    <string name="list_travel_plans">Travel plans</string>
+    <string name="list_starred">Starred places</string>
+    <string name="list_new">New list</string>
+    <string name="place_save_done">Done</string>
+    <string name="place_save_note">Add a note</string>
     <string name="list_name_label">List name</string>
     <string name="list_show_on_map">Show on map</string>
     <string name="list_hidden_on_map">Hidden on map</string>

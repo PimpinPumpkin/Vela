@@ -213,6 +213,9 @@ object OtherLocationsAuto {
  *  PlaceSheet callback, since MapScreen cannot take another argument (the method size limit). */
 object SavedActions {
     @Volatile var rename: ((place: app.vela.core.model.Place, name: String) -> Unit)? = null
+
+    /** How many places are starred. */
+    @Volatile var starredCount: () -> Int = { 0 }
 }
 
 /** The route pickers' "Avoid cameras" chip flips [FlockRouteAlert] itself and asks for the routes
