@@ -2730,9 +2730,11 @@ fun VelaMapView(
         while (true) {
             val fix = latestFix.value
             val uris = latestMs.value
+            val course = myBearingHolder.value?.toDouble()
+            val speed = mySpeedHolder.value?.toDouble() ?: 0.0
             if (fix != null && uris.isNotEmpty()) {
                 val kmh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, fix.lat, fix.lng) }.getOrNull()
+                    runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, fix.lat, fix.lng, course, speed) }.getOrNull()
                 }
                 onRoadLimitKmh(kmh, fix)
             }
