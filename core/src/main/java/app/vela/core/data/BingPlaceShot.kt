@@ -22,6 +22,20 @@ object BingPlaceShot {
     /** Closer than this, "toward the place" means nothing and the cut looks the way the car drove. */
     private const val MIN_AIM_M = 3.0
 
+    /** The reply's types and category words for somewhere with no one spot to stand: a country down to a neighborhood. */
+    private val AREAS = setOf(
+        "continent", "country", "state", "us_state", "province", "region", "county", "locality", "postal_town",
+        "city", "town", "village", "hamlet", "municipality", "colloquial_city", "colloquial_area",
+        "neighborhood", "sublocality", "sublocality1", "sublocality_level_1",
+    )
+
+    /** Whether a place is an area, which gets no picture: one street of a city is not the city. */
+    fun isArea(placeType: String?, category: String?): Boolean = listOfNotNull(placeType, category).any {
+        val word = it.trim().lowercase().replace(' ', '_').replace('-', '_')
+        word in AREAS || word.startsWith("administrative_area") || word.endsWith("_province") ||
+            word.endsWith("_prefecture") || word.endsWith("_administrative_region")
+    }
+
     /** The [WIDTH] by [HEIGHT] picture of [place] as ARGB pixels, or null with none near or a failed request. */
     suspend fun picture(http: OkHttpClient, place: LatLng, decode: (ByteArray) -> IntArray?): IntArray? {
         val pano = BingStreetside.pano(http, place) ?: return null

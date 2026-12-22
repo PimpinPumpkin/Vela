@@ -10,6 +10,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -41,6 +42,17 @@ class BingPlaceShotTest {
     @Test fun aPlaceFarFromEveryPictureGetsNoneAndNoTiles() = runBlocking {
         assertNull(BingPlaceShot.picture(http, LatLng(38.5460, -121.7380)) { IntArray(tile) })
         assertTrue(sent.all { "MetaData" in it })
+    }
+
+    @Test fun aCityOrAStateIsNoPlaceToPicture() {
+        for (type in listOf("locality", "us_state", "administrative_area_level_1", "Neighborhood", "ca_province")) {
+            assertTrue(type, BingPlaceShot.isArea(type, null))
+        }
+        assertTrue(BingPlaceShot.isArea(null, "City"))
+        assertFalse(BingPlaceShot.isArea("establishment", "Coffee shop"))
+        assertFalse(BingPlaceShot.isArea("street_address", null))
+        assertFalse(BingPlaceShot.isArea(null, "Town hall"))
+        assertFalse(BingPlaceShot.isArea(null, null))
     }
 
     @Test fun theCutLooksTheWayItIsAsked() {

@@ -95,7 +95,8 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     // Landscape: only while the strip beside the panel holds the window clear of the map buttons.
     if (landscape && cfg.screenWidthDp.dp - panel < SV_THUMB_LAND_ROOM) return
     // Asked only while the window shows, and not on a low data connection.
-    val askBing = pictures && app.vela.ui.BingStreetPref.on.value && !app.vela.core.data.LowDataMode.enabled
+    val askBing = pictures && app.vela.ui.BingStreetPref.on.value && !app.vela.core.data.LowDataMode.enabled &&
+        !app.vela.core.data.BingPlaceShot.isArea(place.placeType, place.category)
     val answer by androidx.compose.runtime.produceState<BingAnswer?>(null, place.location, askBing) {
         value = null
         if (askBing) value = BingAnswer(vm.bingPlacePicture(place.location))
