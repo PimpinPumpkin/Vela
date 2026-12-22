@@ -6906,6 +6906,12 @@ when the feature ids match. Two requests at most.
 - A search from a close zoom holds its view: no fit under `HOLD_VIEW_SPAN_M` (2.5 km) with at
   least `HOLD_VIEW_HITS_NAME` (1, a name: `SearchKind.isName`) or `HOLD_VIEW_HITS_KIND` (3)
   results in the visible strip.
+- A wider search keeps its view too, where fitting its cluster would zoom out (`frameNearResults`,
+  `ResultFrame`): the view's middle moves into the strip above the list, 3 % of the map's height higher
+  for the pins' heads, and the zoom gives way only until that many results stand in the strip. With too
+  few in the view, or a name whose first result is outside it, the three nearest and all within twice
+  their distance are fitted. The move takes 240 ms; "Search this area" and a search in a drive keep the
+  old middle and 700 ms.
 - Opening a place flies to it at `browseZoom` (15.5, a dial) or the current zoom, whichever is
   closer; it never zooms out. A link's own zoom (`geo:...?z=`, `/@...,15z`) wins. An area result
   frames by its kind, opened or leading a results list (`Place.areaZoom`, carried on
@@ -6932,13 +6938,36 @@ when the feature ids match. Two requests at most.
   (`holdMarkerFit`), so closing never frames the whole cluster again.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
-- Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three
-  photos from the search reply, and buttons that act without opening the place (Directions,
-  Call, Website, Share, Menu). Share sends the name, the address and the link, one to a line
-  (`sharePlaceText`). The name and address are the text the sheet's Share > Address sends
-  (`shareAddressText`), and the link is the sheet's Copy link (`sharePlaceUrl`). The address shows
-  only when the name repeats, the place is unrated, or there is no photo strip. No extra request
-  is made per result. A closed place reads in plain red on dark surfaces (`themedStatusColor`).
+- The results sheet (`ui/map/ResultsList.kt`) opens with its top a quarter down the screen, goes up to
+  the status bar, and down to its title and chips. The header is the search's text (a category's own name
+  for its chip) or the list's name, and an X that leaves the search. The rows run under the navigation
+  bar. The list keeps its place while a place opened from it is up (`ResultsScroll`), and every new
+  search opens it at the first size again (`MapUiState.resultsEpoch`).
+- A search shows the sheet at once, lower, with a spinner (`resultsLoadingShown`), so the tap has an
+  answer on the screen. Not while picking an end or a stop, Home or Work, during a drive, for "navigate
+  to" or a pasted link, or offline. Leaving it cancels the search.
+- The filters (`ResultFilters`) are a row of chips, first in the list so it scrolls away: sort, Open
+  now, Cuisine (a food search with two or more kinds, taken from the results' categories), Price (not
+  for parks and gas), Top rated (4.0), 200+ reviews and Wheelchair accessible. The tune icon opens all
+  of them as a full sheet that waits for Apply; sort, Cuisine and Price have a panel of their own
+  (`ResultFilterHost`, mounted in `VelaRoot`). The price is a range per person in the results' own
+  currency (`PriceFilter`): the slider's steps grow by tens for yen or pesos, and a row with only $
+  signs counts as 1 to 10, 10 to 25, 25 to 50 or more. Filters stay while a place is open and reset
+  with a new search. A custom map shows its layers chip alone.
+- A result card shows the name, "4.5 star (606) · $10-20 · Cafe", the open-or-closed line with the
+  distance and the detour, up to six photos that scroll sideways, a quoted review (else the service
+  ticks), and buttons that act without opening the place (Departures for a stop, Directions, Menu, Call,
+  Website, Share). Share sends the name, the address and the link, one to a line (`sharePlaceText`). The
+  name and address are the text the sheet's Share > Address sends (`shareAddressText`), and the link is
+  the sheet's Copy link (`sharePlaceUrl`). The street shows only when the name repeats, there is no
+  photo strip, or it is a gas station. A closed place reads in plain red on dark surfaces
+  (`themedStatusColor`). Results from the phone alone are plain rows with a cloud mark.
+- The search reply has one photo per result. A card that comes on the screen asks for its place's first
+  photo page, the request the place's own page makes, through the same cache (`ResultPhotos`): two at a
+  time, not for cards out of sight, not with photos off or on tap, in low data mode or without Google.
+  The dial `resultPhotoStrip` at 0 keeps the one photo.
+- A search that found nothing opens the search page on its text and says so there (`NoResultPage`,
+  `noResultFor`), with voice search and a web search. "Search this area" keeps the short notice.
 - A result card and the place sheet show the distance from the user while the fix is live
   (`ShownDistance`, `!myLocationStale`), however far the view is from the user. Every result list
   a search publishes (online, offline, Google off, "More results", other branches, the "Open now"
@@ -12935,6 +12964,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `renameSlightMaxDeg` | 45 | 10 to 59 | remote+adb | `RouteGeometry.kt` | the most that slight bend may turn and still be a rename (4.2) |
 | `renameSlightQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | the map matcher's slight bend onto a road of another name, with no road going on ahead, is a silent rename (4.2); 0 says "Turn slight left onto" |
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
+| `resultPhotoStrip` | 1 | switch | remote+adb | `ResultPhotos.kt` | a result card on the screen loads its place's first photo page for its strip (5.6); 0 shows the search reply's one photo |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
 | `roadHeading` | 0 | switch | remote+adb | `RoadHeadingDials.kt` | with no route, the direction of the road the fix snaps onto turns the view and the arrow on the phone and the car screen in place of the GPS course (4.7, Free-drive follow, Road heading; 10.6) |

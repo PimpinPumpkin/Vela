@@ -272,6 +272,8 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         // window (not a child Dialog) — genuinely full-screen and rotation-safe. Last child = top
         // z-order, above the map + sheet + settings.
         PlaceOverlays()
+        // The results list's filter panels, over the search bar and the map's buttons.
+        if (!showSettings) app.vela.ui.search.ResultFilterHost()
         // The glance screen of a turn wake (Settings > Navigation), over everything.
         app.vela.ui.nav.TurnGlance(vm)
     }

@@ -422,10 +422,10 @@ fun MapScreen(
             dirPanelTopPx > 0 -> (windowHeightPx - dirPanelTopPx).coerceIn(0, (windowHeightPx * 0.72f).toInt())
             else -> (screenHeightPx * (if (dirMinimized) 0.14f else 0.58f)).toInt()
         }
-        // Results bottom sheet at peek covers ~the bottom half: frame the result pins
-        // in the visible top half, not behind the sheet.
+        // The results sheet at its first detent covers three quarters of the screen: frame the
+        // result pins in the strip above it, not behind the sheet.
         state.results.isNotEmpty() && state.selected == null && !state.resultsCollapsed &&
-            !state.navigating -> if (landscapeChrome) 0 else (screenHeightPx * 0.50f).toInt()
+            !state.navigating -> if (landscapeChrome) 0 else (screenHeightPx * (1f - RESULTS_SHEET_TOP)).toInt()
         else -> 0
     }
     val cameraLeftInset = if (!landscapeChrome) 0 else when {
@@ -503,9 +503,9 @@ fun MapScreen(
     // A search producing results, or any place selection, ends the entry page in BOTH input
     // modes (under touch clearFocus already did; under D-pad clearFocus leaves focus in the
     // tree, so close it here). Pick-mode keeps the overlay up (handled via searchOpen below).
-    LaunchedEffect(state.results.size, state.selected, state.pickingOrigin, state.pickingDest, state.pickingStop) {
+    LaunchedEffect(state.results.size, state.resultsLoadingShown, state.selected, state.pickingOrigin, state.pickingDest, state.pickingStop) {
         if (!state.pickingOrigin && !state.pickingDest && !state.pickingStop &&
-            (state.results.isNotEmpty() || state.selected != null)
+            (state.results.isNotEmpty() || state.resultsLoadingShown || state.selected != null)
         ) {
             searchExpanded = false
         }
@@ -602,7 +602,7 @@ fun MapScreen(
     // The results sheet minimized to its short bottom bar — the chrome shows again then, but
     // lifted above the bar so the FAB / scale bar / Search this area never sit on top of it.
     val resultsMinimized = gates.resultsMinimized
-    val chromeLift = if (resultsMinimized) 76.dp else 0.dp
+    val chromeLift = if (resultsMinimized) RESULTS_CHROME_DP.dp else 0.dp
     val metersPerPixelState = remember { mutableStateOf(0.0) }
     // Building-overlay debug badge: the last state VelaMapView's idle gate reported
     // ("none" / "hidden" / "drawing"). Only surfaced when the developer toggle is on.
@@ -695,7 +695,7 @@ fun MapScreen(
         enabled = mapEngaged || searchOpen || state.showSteps || state.navigating || state.transitNav != null || state.areaPicking ||
             state.directionsOpen || state.activeRoute != null || state.routes.isNotEmpty() ||
             state.selected != null || state.drawing != null ||
-            state.results.isNotEmpty(),
+            state.results.isNotEmpty() || state.resultsLoadingShown,
     ) {
         when {
             state.areaPicking -> vm.cancelAreaPick()
@@ -1449,6 +1449,7 @@ fun MapScreen(
                         searching = state.searching,
                         onQueryChange = vm::onQueryChange,
                         fillTick = state.queryEdits,
+                        focusAsk = state.noResultFor,
                         onSearch = {
                             focusManager.clearFocus()
                             vm.search()
@@ -1525,13 +1526,13 @@ fun MapScreen(
                         (searchOpen || searchPage.listUp) && (
                             searchFocused || state.results.isEmpty() ||
                                 ((state.pickingOrigin || state.pickingDest || state.pickingStop) && state.query.isBlank())
-                            ) -> SearchEntryHost(state, vm, focusManager, searchPage, onOpenSettings)
+                            ) -> SearchEntryHost(state, vm, focusManager, searchPage, onOpenSettings, onMic)
 
                         // Results now live in a BOTTOM sheet (rendered with the other bottom
                         // surfaces below, Google-style); the top bar keeps only the category
                         // chips, and only on the bare map (in landscape they already rendered
                         // beside the bar above).
-                        !landscapeOneLine && state.selected == null && state.results.isEmpty() -> CategoryChips(
+                        !landscapeOneLine && state.selected == null && state.results.isEmpty() && !state.resultsLoadingShown -> CategoryChips(
                             onPick = vm::quickSearch,
                             modifier = Modifier.padding(top = 8.dp),
                         )
@@ -1681,21 +1682,14 @@ fun MapScreen(
         NavCorner(state, navAway, movingFree, postedLimitKmh, landscapeChrome, navBarClearance, chromeLift, onRecenter = { vm.recenterNav(); navRecenterTick++ })
 
         if (!state.navigating && state.showSearchThisArea && state.selected == null && !searchOpen && !resultsShown) {
-            ElevatedButton(
-                onClick = vm::searchThisArea,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    // Landscape with the results panel on the left: centered in the map beside it
-                    // (the start padding shifts the center), low, since nothing is under it there.
-                    .padding(
-                        start = if (landscapeChrome && state.results.isNotEmpty()) sidePanelWidthDp else 0.dp,
-                        bottom = if (landscapeChrome && state.results.isNotEmpty()) 24.dp else 24.dp + chromeLift,
-                    ),
-            ) {
-                Icon(Sym.Refresh, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.mapscreen_search_this_area))
-            }
+            UnderBarChip(
+                stringResource(R.string.mapscreen_search_this_area), vm::searchThisArea,
+                // Under the search bar, and under an imported list's Save offer; beside the side panel in landscape.
+                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(
+                    start = if (landscapeChrome && state.results.isNotEmpty()) sidePanelWidthDp else 0.dp,
+                    top = if (state.pendingImport != null) 128.dp else 68.dp,
+                ),
+            )
         }
 
         // Resume-navigation prompt (ResumeNavCard): a drive was cut off by a process kill.
@@ -2140,7 +2134,6 @@ fun MapScreen(
                 onExpandedChange = { resultsExpanded = it },
                 onShownChange = { filteredResultIds = it },
                 minimizeTick = resultsPanTick,
-                sheetMenuAsk = sheetMenuAsk,
                 onMenuAsk = { sheetMenuAsk = it },
                 // Landscape: left side panel like the place sheet (see its modifier note).
                 modifier = Modifier
@@ -2802,888 +2795,6 @@ internal fun mapButtonRing(dark: Boolean): BorderStroke? =
 private const val SEARCH_FIT_LEAD = 12
 
 private fun Place.ownPin() = pinColor != null || pinIconUrl != null || id.startsWith(MapViewModel.ROUTE_ROW_ID)
-
-@Composable
-private fun SearchResults(
-    results: List<Place>,
-    collapsed: Boolean,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onPick: (Place) -> Unit,
-    onMinimize: () -> Unit,
-    onExpand: () -> Unit,
-    onClose: () -> Unit,
-    listName: String? = null, // set when the results ARE an open list — shown as the sheet title
-    query: String = "", // the search text — leads the minimized bar so it says WHAT the results are
-    minimizeTick: Int = 0, // bumped when the user grabs the map — glide down, THEN flip collapsed
-    onShownChange: (Set<String>?) -> Unit = {}, // filtered-surviving ids (null = no filter active)
-    moreAvailable: Boolean = false, // a "More results" row at the end of the list (next pages of the same search)
-    loadingMore: Boolean = false,
-    moreBranches: Boolean = false, // the row reads "Show other locations" (a name search that landed on one place)
-    mapLayers: MapLayers? = null, // an open custom map's layers, to show and hide (issue #669)
-    bulk: ListBulk? = null, // an open list: its places can be selected, then removed or moved
-    openNowStart: Boolean = false, // the "Open now on by default" setting asked this search with Open now (#1027)
-    onMore: () -> Unit = {},
-    onActionDirections: (Place) -> Unit = {},
-    onActionCall: (Place) -> Unit = {},
-    onActionShare: (Place) -> Unit = {},
-    onActionMenu: (Place) -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    // A BOTTOM sheet, Google-style, sharing the place sheet's detent grammar:
-    // MINIMIZED (a short "N results" bar, = the VM's resultsCollapsed so back agrees)
-    // ↔ PEEK (~0.42) ↔ EXPANDED (~0.82, hoisted to MapScreen so BACK steps it first).
-    // Drag the handle (or the list at its top) DOWN to shrink a detent, UP to grow
-    // one; tap the handle to step up. The X exits the search entirely (results + query),
-    // same as backing all the way out.
-    // The Open now chip. A search the "Open now on by default" setting asked with Open now opens
-    // with it on (#1027); tapped off, the view model drops that mark, so it stays off.
-    var openOnly by remember(openNowStart) { mutableStateOf(openNowStart) }
-    // The places picked in an open list (long press a card, or the header's select button); null
-    // while not selecting. Forgotten when another list or a search takes the sheet.
-    var picked by remember(listName, bulk != null) { mutableStateOf<Set<String>?>(null) }
-    // 0 = off; else the max price level to show (1=$ … 4=$$$$). Tapping the chip cycles.
-    var priceMax by remember { mutableStateOf(0) }
-    val screenH = LocalConfiguration.current.screenHeightDp
-    // The list height is a hand-driven Animatable, the place sheet's physics: drags move it 1:1
-    // with the finger, releases ride the throw's own decay to the nearest size (0 = the minimized
-    // bar, peek, expanded), and the detent just stops the coast. Minimizing animates the list to
-    // ZERO first and only then flips the collapsed state, so the bar swap happens invisibly.
-    val peekL = screenH * 0.42f
-    // Landscape (side-panel layout): expanded caps below the search bar - the full-width bar
-    // deliberately stays in landscape, so the panel must stop under it, not slide beneath it.
-    val resultsLandscape = LocalConfiguration.current.screenWidthDp > screenH
-    val expL = if (resultsLandscape) minOf(screenH * 0.82f, maxOf(screenH - 104f, screenH * 0.55f)) else screenH * 0.82f
-    val listH = remember { Animatable(if (collapsed) 0f else if (expanded) expL else peekL) }
-    val resultsSettleSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
-    // Dropping to the bar GLIDES on a soft spring — at the settle stiffness the pan-triggered
-    // drop read as an abrupt blink (user 2026-07-10). Growing keeps the quicker settle so taps
-    // feel responsive.
-    val resultsGlideSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 140f) }
-    val resultsDecay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
-    // expL/peekL in the keys via screenH: rotation kept the other orientation's height (same
-    // stale-geometry trap the place sheet had - user 2026-07-23), so re-snap on a geometry change.
-    LaunchedEffect(collapsed, expanded, screenH) {
-        val target = if (collapsed) 0f else if (expanded) expL else peekL
-        if (listH.targetValue != target) listH.animateTo(target, if (target == 0f) resultsGlideSpec else resultsSettleSpec)
-    }
-    // Map grabbed: glide the OPEN list down to zero and only then flip collapsed — the same
-    // order the drag path uses. Flipping first unmounts the list mid-drop (the visible "pop").
-    // seenTick consumes the mount-time value so a REMOUNT (returning from a place sheet) can't
-    // replay a stale pan as a fresh minimize (same guard as the place sheet).
-    var seenTick by remember { mutableStateOf(minimizeTick) }
-    LaunchedEffect(minimizeTick) {
-        if (minimizeTick == seenTick || collapsed) return@LaunchedEffect
-        seenTick = minimizeTick
-        listH.animateTo(0f, resultsGlideSpec)
-        onMinimize()
-    }
-    val listState = rememberLazyListState()
-    val minimize = rememberUpdatedState(onMinimize)
-    val expand = rememberUpdatedState(onExpand)
-    val isCollapsed = rememberUpdatedState(collapsed)
-    val isExpanded = rememberUpdatedState(expanded)
-    val setExpanded = rememberUpdatedState(onExpandedChange)
-    val density = LocalDensity.current
-    val sheetScope = rememberCoroutineScope()
-    fun dragListBy(dyPx: Float) {
-        val dyDp = with(density) { dyPx.toDp().value }
-        sheetScope.launch { listH.snapTo((listH.value - dyDp).coerceIn(0f, expL)) }
-    }
-    fun settleList(velocityPxPerSec: Float) {
-        val vDp = with(density) { velocityPxPerSec.toDp().value }
-        val naturalEnd = resultsDecay.calculateTargetValue(listH.value, -vDp)
-        // Flick = commit at least one detent in the flick's direction (the place sheet's
-        // grammar; the pure projection made short flicks feel dead - user 2026-07-11).
-        val detents = listOf(0f, peekL, expL)
-        val target = when {
-            vDp < -app.vela.ui.place.FLING_COMMIT_DPS -> {
-                val up = detents.filter { it > listH.value + 1f }
-                maxOf(up.minOrNull() ?: expL, up.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: expL)
-            }
-            vDp > app.vela.ui.place.FLING_COMMIT_DPS -> {
-                val down = detents.filter { it < listH.value - 1f }
-                minOf(down.maxOrNull() ?: 0f, down.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: 0f)
-            }
-            else -> detents.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: peekL
-        }
-        sheetScope.launch {
-            // States first for peek/expanded so everything keyed on them stays honest; the
-            // MINIMIZED flip waits until the list has ridden down to zero (see above).
-            if (target != 0f) {
-                if (isCollapsed.value) expand.value()
-                setExpanded.value(target == expL)
-            }
-            val towardTarget = (naturalEnd - listH.value) * (target - listH.value) > 0f
-            if (towardTarget && kotlin.math.abs(naturalEnd - listH.value) >= kotlin.math.abs(target - listH.value)) {
-                try {
-                    listH.updateBounds(lowerBound = minOf(listH.value, target), upperBound = maxOf(listH.value, target))
-                    listH.animateDecay(-vDp, resultsDecay)
-                } finally {
-                    listH.updateBounds(lowerBound = null, upperBound = null)
-                }
-                if (kotlin.math.abs(listH.value - target) > 0.5f) listH.animateTo(target, resultsSettleSpec)
-            } else {
-                listH.animateTo(target, resultsSettleSpec, initialVelocity = -vDp)
-            }
-            if (target == 0f && !isCollapsed.value) minimize.value()
-        }
-    }
-    val dismissConn = remember {
-        object : NestedScrollConnection {
-            private var draggingSheet = false
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-                if (available.y > 0f && atTop && listH.value > 0f) {
-                    draggingSheet = true
-                    dragListBy(available.y)
-                    return available
-                }
-                if (available.y < 0f && listH.value < expL) {
-                    draggingSheet = true
-                    dragListBy(available.y)
-                    return available
-                }
-                return Offset.Zero
-            }
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (draggingSheet) {
-                    draggingSheet = false
-                    settleList(available.y)
-                    return available
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-    // Sort: 0 = relevance (Google's order), 1 = rating, 2 = distance. Picked from a menu — a
-    // cycling chip hid what the options even were (user 2026-07-10, same for price + rating).
-    var sortMode by remember { mutableStateOf(0) }
-    var sortMenu by remember { mutableStateOf(false) }
-    var priceMenu by remember { mutableStateOf(false) }
-    var ratingMenu by remember { mutableStateOf(false) }
-    // Rating floor: 0 = off, else 3.5 / 4.0 / 4.5 (Google's tiers).
-    var minRating by remember { mutableStateOf(0.0) }
-    // Wheelchair accessible only — the one attribute the keyless search response carries
-    // per result (see Place.wheelchairAccessible); the rest of Google's attribute filters
-    // would need a details fetch per place.
-    var accessibleOnly by remember { mutableStateOf(false) }
-    // Google-style filters: currently open, 4.0★+, and price (≤ the chosen level).
-    // "Open now" falls back to the WEEKLY HOURS when Google sent no live status (openNow == null) —
-    // the multi-result response often omits the status string, and dropping those places made the
-    // filter read as broken ("open places disappear"); the place sheet already computes the same
-    // fallback. A place with no status AND no parseable hours still drops (can't confirm open).
-    // With Settings > Search "Include places opening soon" on, a place that opens within the
-    // window passes too (`OpenSoon`, #1027).
-    val nowForHours = remember(openOnly, results) { java.time.LocalDateTime.now() }
-    val soonMin = app.vela.ui.OpenNowDefault.soonMinutes()
-    // Names that occur more than once (a chain's branches): those cards keep their address.
-    val repeatedNames = remember(results) { results.groupingBy { it.name.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys }
-    val shown = results
-        .let { list ->
-            if (!openOnly) list else list.filter { p -> app.vela.core.search.OpenSoon.keeps(p, nowForHours, soonMin) }
-        }
-        .let { list -> if (minRating > 0.0) list.filter { (it.rating ?: 0.0) >= minRating } else list }
-        .let { list -> if (priceMax > 0) list.filter { (it.priceLevel ?: Int.MAX_VALUE) <= priceMax } else list }
-        .let { list -> if (accessibleOnly) list.filter { it.wheelchairAccessible } else list }
-        .let { list ->
-            when (sortMode) {
-                1 -> list.sortedByDescending { it.rating ?: -1.0 }
-                2 -> list.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
-                else -> list
-            }
-        }
-    // Tell the map which pins survived (sort doesn't change membership, so it isn't a key).
-    LaunchedEffect(openOnly, soonMin, minRating, priceMax, accessibleOnly, results) {
-        onShownChange(
-            if (!openOnly && minRating == 0.0 && priceMax == 0 && !accessibleOnly) null
-            else shown.mapTo(HashSet()) { it.id },
-        )
-    }
-    // Same fixed sheet gray as the place sheet, not the wallpaper-tinted Material card.
-    val dark = isAppInDarkTheme()
-    Box(modifier) {
-    Card(
-        // statusBarsPadding caps the sheet's growth below the status bar, so the handle pill
-        // never slides under the clock / camera cutout when expanded (user 2026-07-09).
-        Modifier.statusBarsPadding().padding(top = 8.dp).coversMap().fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark), contentColor = SheetPalette.ink(dark)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-    ) {
-        Column(Modifier.navigationBarsPadding()) {
-            // Handle, the place sheet's exact grammar for a bottom sheet: TAP steps one
-            // detent UP (minimized→peek, peek↔expanded). Drag UP grows a detent, drag
-            // DOWN shrinks one (expanded→peek→minimized). No hide button; the minimized
-            // bar IS the collapsed state.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .pointerInput(collapsed, expanded) {
-                        detectTapGestures(onTap = {
-                            if (collapsed) onExpand() else onExpandedChange(!expanded)
-                        })
-                    }
-                    .pointerInput(Unit) {
-                        // Same physics as the place sheet (the shared sheetDragGestures grammar).
-                        sheetDragGestures(
-                            dragBy = { dy ->
-                                if (isCollapsed.value && dy < 0f) expand.value() // list mounts at 0 and grows with the finger
-                                dragListBy(dy)
-                            },
-                            settle = { settleList(it) },
-                        )
-                    },
-            ) {
-                // The handle pill is a real focus stop under D-pad: OK steps the sheet up a
-                // detent (the tap grammar), BACK steps it down as always - the tap/drag gestures
-                // on the Column above have no key path of their own (docs/dpad.md).
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 2.dp)
-                        .dpadHighlight(RoundedCornerShape(6.dp))
-                        .onKeyEvent { ev ->
-                            if ((ev.key == Key.DirectionCenter || ev.key == Key.Enter) && ev.type == KeyEventType.KeyUp) {
-                                if (collapsed) onExpand() else onExpandedChange(!expanded)
-                                true
-                            } else {
-                                false
-                            }
-                        }
-                        .focusable(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(width = 36.dp, height = 4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(SheetPalette.dim(dark).copy(alpha = 0.4f)),
-                    )
-                }
-                val pickedNow = picked
-                if (bulk != null && pickedNow != null) BulkBar(
-                    selection = pickedNow,
-                    all = shown.map { it.id }.toSet(),
-                    bulk = bulk,
-                    ink = SheetPalette.ink(dark),
-                    onChange = { picked = it },
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
-                ) else Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The bar says WHAT you're looking at, not just how many: the list name or
-                    // the search text leads in full ink with the count on its own line UNDER it —
-                    // the inline "title · count" floated awkwardly against the right-side buttons
-                    // (user 2026-07-10); stacked left-aligned lines read like a proper header.
-                    val barTitle = listName ?: query.trim().ifBlank { null }
-                    Column(Modifier.weight(1f)) {
-                        if (barTitle != null) {
-                            Text(
-                                barTitle,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SheetPalette.ink(dark),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            androidx.compose.ui.res.pluralStringResource(R.plurals.mapscreen_results_count, shown.size, shown.size),
-                            style = if (barTitle != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                            color = SheetPalette.dim(dark),
-                            maxLines = 1,
-                        )
-                    }
-                    // Circled like the place-sheet header (one control language). The chevron
-                    // STAYS: it's the discoverable expand affordance AND the D-pad path (the
-                    // handle's tap detector isn't focusable) — removing it would orphan keypad
-                    // users (user 2026-07-11).
-                    if (bulk != null && shown.isNotEmpty()) {
-                        // The key path to selecting (a long press on a card is the touch one).
-                        app.vela.ui.place.HeaderCircleButton(
-                            SymOutlined.CheckCircle,
-                            stringResource(R.string.bulk_select),
-                            tint = SheetPalette.ink(dark),
-                            bg = SheetPalette.dim(dark),
-                        ) { picked = emptySet() }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    app.vela.ui.place.HeaderCircleButton(
-                        if (!collapsed && expanded) Sym.KeyboardArrowDown else Sym.KeyboardArrowUp,
-                        if (!collapsed && expanded) stringResource(R.string.mapscreen_shrink_list) else stringResource(R.string.mapscreen_expand_list),
-                        tint = SheetPalette.ink(dark),
-                        bg = SheetPalette.dim(dark),
-                    ) { if (collapsed) onExpand() else onExpandedChange(!expanded) }
-                    Spacer(Modifier.width(8.dp))
-                    app.vela.ui.place.HeaderCircleButton(
-                        Sym.Close,
-                        stringResource(R.string.mapscreen_close_results),
-                        tint = SheetPalette.ink(dark),
-                        bg = SheetPalette.dim(dark),
-                    ) { onClose() }
-                    Spacer(Modifier.width(8.dp))
-                }
-                // The chips (and the divider under them) FOLD with the sheet height over
-                // its last 140dp of travel (SheetFold, the place sheet's minimize primitive):
-                // by the time only the bar remains they are zero-height, so the collapsed
-                // flip removes nothing visible - they used to pop out at the flip while the
-                // sheet itself had already stopped moving (user 2026-07-11).
-                val chipsFraction: () -> Float = { (listH.value / 140f).coerceIn(0f, 1f) }
-                app.vela.ui.SheetFold(composed = !collapsed, fraction = chipsFraction) {
-                // Filter chips on their own horizontally-scrollable row, so a third (or
-                // future) chip never crowds the header or clips on a narrow screen. Filled pills
-                // (a subtle tint when off, solid teal when on) so they read modern on the sheet —
-                // the default outlined M3 chip looked "old" against the filled category chips
-                // (user 2026-07-08). No border; a check icon marks an active toggle.
-                // OPAQUE container colors: these are ELEVATED chips, and a translucent container
-                // let the elevation SHADOW show through the pill — invisible on the dark sheet but
-                // a muddy near-black blob on the light one (user report 2026-07-08). The solids are
-                // the translucent values composited over each sheet color.
-                val chipColors = FilterChipDefaults.elevatedFilterChipColors(
-                    containerColor = if (dark) Color(0xFF333539) else Color(0xFFF1F3F4),
-                    labelColor = SheetPalette.ink(dark),
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                )
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (mapLayers != null) Box {
-                        var layerMenu by remember { mutableStateOf(false) }
-                        ElevatedFilterChip(
-                            selected = mapLayers.hidden.isNotEmpty(),
-                            onClick = { layerMenu = true },
-                            label = { Text(stringResource(R.string.mapscreen_layers_chip)) },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            colors = chipColors,
-                            border = null,
-                            trailingIcon = { Icon(Sym.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        )
-                        VelaMenu(expanded = layerMenu, onDismissRequest = { layerMenu = false }) {
-                            mapLayers.names.forEach { name ->
-                                item((if (name in mapLayers.hidden) "\u2610  " else "\u2611  ") + name) { mapLayers.onToggle(name); layerMenu = false }
-                            }
-                        }
-                    }
-                    // A custom map's markers are not business listings: no hours, rating or price to filter by.
-                    if (!results.any { it.pinColor != null || it.pinIconUrl != null || it.mapLayer != null }) {
-                    ElevatedFilterChip(
-                        selected = openOnly,
-                        onClick = { openOnly = !openOnly; app.vela.ui.SearchActions.openNow?.invoke(openOnly) },
-                        label = { Text(stringResource(R.string.mapscreen_filter_open_now)) },
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        colors = chipColors,
-                        border = null,
-                        leadingIcon = if (openOnly) {
-                            { Icon(Sym.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                    )
-                    // Sort: a menu (Relevance / Rating / Distance). LEFT of the filters like
-                    // Google's results header (user 2026-07-13).
-                    Box {
-                        ElevatedFilterChip(
-                            selected = sortMode > 0,
-                            onClick = { sortMenu = true },
-                            label = {
-                                Text(
-                                    when (sortMode) {
-                                        1 -> stringResource(R.string.mapscreen_sort_rating)
-                                        2 -> stringResource(R.string.mapscreen_sort_distance)
-                                        else -> stringResource(R.string.mapscreen_sort)
-                                    },
-                                )
-                            },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            colors = chipColors,
-                            border = null,
-                            trailingIcon = { Icon(Sym.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        )
-                        VelaMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                            item(stringResource(R.string.mapscreen_sort_relevance)) { sortMode = 0; sortMenu = false }
-                            item(stringResource(R.string.mapscreen_sort_rating_item)) { sortMode = 1; sortMenu = false }
-                            item(stringResource(R.string.mapscreen_sort_distance_item)) { sortMode = 2; sortMenu = false }
-                        }
-                    }
-                    // Rating floor: a MENU of Google's tiers (3.5+/4.0+/4.5+) — the old fixed
-                    // 4.0★ toggle couldn't say what it did or offer another bar.
-                    Box {
-                        ElevatedFilterChip(
-                            selected = minRating > 0.0,
-                            onClick = { ratingMenu = true },
-                            label = { Text(if (minRating > 0.0) String.format(Locale.US, "%.1f+ ★", minRating) else stringResource(R.string.mapscreen_filter_rating)) },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            colors = chipColors,
-                            border = null,
-                            trailingIcon = { Icon(Sym.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        )
-                        VelaMenu(expanded = ratingMenu, onDismissRequest = { ratingMenu = false }) {
-                            item(stringResource(R.string.mapscreen_filter_any_rating)) { minRating = 0.0; ratingMenu = false }
-                            item("3.5+ ★") { minRating = 3.5; ratingMenu = false }
-                            item("4.0+ ★") { minRating = 4.0; ratingMenu = false }
-                            item("4.5+ ★") { minRating = 4.5; ratingMenu = false }
-                        }
-                    }
-                    // Price ceiling: a menu of the four levels instead of blind cycling.
-                    Box {
-                        ElevatedFilterChip(
-                            selected = priceMax > 0,
-                            onClick = { priceMenu = true },
-                            label = { Text(if (priceMax == 0) stringResource(R.string.mapscreen_filter_price) else "≤ " + "$".repeat(priceMax)) },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            colors = chipColors,
-                            border = null,
-                            trailingIcon = { Icon(Sym.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        )
-                        VelaMenu(expanded = priceMenu, onDismissRequest = { priceMenu = false }) {
-                            item(stringResource(R.string.mapscreen_filter_any_price)) { priceMax = 0; priceMenu = false }
-                            (1..4).forEach { lvl ->
-                                item("$".repeat(lvl)) { priceMax = lvl; priceMenu = false }
-                            }
-                        }
-                    }
-                    // Wheelchair accessible — the one attribute filter the keyless response supports.
-                    ElevatedFilterChip(
-                        selected = accessibleOnly,
-                        onClick = { accessibleOnly = !accessibleOnly },
-                        label = { Text(stringResource(R.string.mapscreen_filter_accessible)) },
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        colors = chipColors,
-                        border = null,
-                        leadingIcon = if (accessibleOnly) {
-                            { Icon(Sym.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                    )
-                    } // not a custom map
-                }
-                Divider()
-                } // SheetFold - chips
-            }
-            if (!collapsed) {
-            LazyColumn(
-                Modifier
-                    .nestedScroll(dismissConn)
-                    .layout { measurable, constraints ->
-                        // Layout-phase read: animation frames re-layout the list, never recompose it.
-                        val maxHPx = listH.value.dp.roundToPx().coerceAtLeast(0)
-                        val pl = measurable.measure(constraints.copy(maxHeight = minOf(constraints.maxHeight, maxHPx)))
-                        layout(pl.width, pl.height) { pl.place(0, 0) }
-                    },
-                state = listState,
-            ) {
-                items(shown) { place ->
-                    if (place === shown.firstOrNull()) Spacer(Modifier.fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFE8EAED)))
-                    ResultPlaceCard(
-                        place = place,
-                        dark = dark,
-                        showAddress = place.rating == null || place.name.trim().lowercase() in repeatedNames,
-                        selected = picked?.contains(place.id),
-                        onLongPress = if (bulk == null) null else { { picked = (picked ?: emptySet()) + place.id } },
-                        onPick = {
-                            val now = picked
-                            if (now == null) onPick(place) else picked = if (place.id in now) now - place.id else now + place.id
-                        },
-                        onActionDirections = { onActionDirections(place) },
-                        onActionCall = { onActionCall(place) },
-                        onActionShare = { onActionShare(place) },
-                        onActionMenu = { onActionMenu(place) },
-                    )
-                    // A band in the color behind the sheet between cards, as on Google's list.
-                    Spacer(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(if (dark) Color.Black else Color(0xFFE8EAED)),
-                    )
-                }
-                // Next pages of the same search, on demand (the first fetch is three pages).
-                if (moreAvailable) item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        else TextButton(
-                            onClick = onMore,
-                            modifier = Modifier.dpadHighlight(CircleShape),
-                        ) { Text(stringResource(if (moreBranches) R.string.mapscreen_other_locations else R.string.mapscreen_more_results)) }
-                    }
-                }
-        }
-            } // if (!collapsed) — list
-        }
-    }
-    } // Box overlay for the list FAB
-} // SearchResults end
-
-/** One Google-style result card: photo strip, text block, action pills. Split out of
- *  SearchResults: the list body overflowed the 64KB per-method bytecode limit. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun ResultPlaceCard(
-    place: Place,
-    dark: Boolean,
-    showAddress: Boolean,
-    selected: Boolean? = null, // null outside a selection; else whether this card is picked
-    onLongPress: (() -> Unit)? = null,
-    onPick: () -> Unit,
-    onActionDirections: () -> Unit,
-    onActionCall: () -> Unit,
-    onActionShare: () -> Unit,
-    onActionMenu: () -> Unit,
-) {
-    // Gallery is display-sized only: the w320-h220 search payloads decode at list
-    // size (400px wide cells) instead of full-res, which was the scroll jank.
-    // The strip loads from Google's image host, so it follows the photo settings like the sheet's
-    // gallery does: nothing with photos off, on-tap only, or Google off.
-    val photosOk = app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value && !app.vela.ui.GoogleFree.on.value
-    val gallery = remember(place.id, place.photoUrls, photosOk) { if (photosOk) place.photoUrls.take(3) else emptyList() }
-    // Google-style result card: photo strip FIRST (full-bleed), then the text
-    // block, then the action pills. Cards breathe with a plain gap, no bars.
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(if (selected == true) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) else Modifier)
-            .dpadHighlight(RoundedCornerShape(6.dp))
-            .combinedClickable(onClick = { onPick() }, onLongClick = onLongPress),
-    ) {
-        // Photo strip with GROUPED outer corners (16dp outside, square
-        // where images touch), full-bleed above the text, Google-style.
-        // Any photo at all shows: a single photo fills the strip.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 14.dp),
-        ) {
-        // Bigger, more legible rows (the address/category line read too
-        // small before): name at titleMedium, the secondary lines bumped
-        // from bodySmall→bodyMedium with a touch more breathing room.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected != null) Icon(
-                if (selected) Sym.CheckCircle else SymOutlined.RadioButtonUnchecked,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else SheetPalette.dim(dark),
-                modifier = Modifier.padding(end = 10.dp).size(22.dp),
-            )
-            // A custom map's marker leads with its own icon, or a dot in its color.
-            if (place.pinIconUrl != null) {
-                coil.compose.AsyncImage(model = place.pinIconUrl, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(26.dp))
-            } else if (place.pinColor != null) {
-                Box(Modifier.padding(end = 10.dp).size(14.dp).background(Color(place.pinColor!!), androidx.compose.foundation.shape.CircleShape))
-            } else if (place.id.startsWith(MapViewModel.ROUTE_ROW_ID)) {
-                Icon(Sym.Directions, contentDescription = null, tint = SheetPalette.dim(dark), modifier = Modifier.padding(end = 10.dp).size(22.dp))
-            }
-            Text(place.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, color = SheetPalette.ink(dark))
-        }
-        place.rating?.let { r ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 3.dp),
-            ) {
-                Text(
-                    String.format(Locale.US, "%.1f", r),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = SheetPalette.ink(dark),
-                )
-                // One line, as on Google's cards: the number, one star, the count, then distance,
-                // price and kind, cut with an ellipsis when the card is narrow.
-                Icon(Sym.Star, contentDescription = null, tint = app.vela.ui.StarGold, modifier = Modifier.padding(horizontal = 2.dp).size(15.dp))
-                val detour = place.detourSeconds?.let { if (it < 30) stringResource(R.string.place_on_the_way) else "+" + formatDuration(it.toDouble()) }
-                val rest = listOfNotNull(
-                    place.reviewCount?.let { "($it)" },
-                    place.distanceMeters?.let { formatDistance(it) },
-                    detour,
-                    place.priceText,
-                    place.category,
-                ).joinToString(" · ")
-                if (rest.isNotEmpty()) {
-                    Text(
-                        rest, style = MaterialTheme.typography.bodyMedium, color = SheetPalette.dim(dark),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        // An unrated row (an address, a place from the downloaded data) keeps its own line.
-        val detour = place.detourSeconds?.let { if (it < 30) stringResource(R.string.place_on_the_way) else "+" + formatDuration(it.toDouble()) }
-        val sub = if (place.rating != null) "" else listOfNotNull(
-            place.distanceMeters?.let { formatDistance(it) },
-            detour,
-            place.priceText,
-            place.category,
-        ).joinToString(" · ")
-        if (sub.isNotEmpty()) {
-            Text(
-                sub,
-                style = MaterialTheme.typography.bodyMedium,
-                color = SheetPalette.dim(dark),
-                modifier = Modifier.padding(top = 1.dp),
-            )
-        }
-        // Full address (city/state/zip) to disambiguate similar names
-        // and identical-looking residential addresses. A rated business whose name is the
-        // only one of its kind in the list goes without, as on Google's cards, but only when
-        // the card has its photos to tell it by (they can be turned off).
-        place.address?.takeIf { showAddress || gallery.isEmpty() }?.let { addr ->
-            Text(
-                addr,
-                style = MaterialTheme.typography.bodyMedium,
-                color = SheetPalette.dim(dark),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 1.dp),
-            )
-        }
-        // Gas stations: the live price on its own line under the address, bold with a
-        // pump glyph in the title ink so it pops out of the row (user 2026-07-10).
-        place.fuelPrice?.let { fp ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Icon(
-                    Sym.LocalGasStation,
-                    contentDescription = null,
-                    tint = SheetPalette.ink(dark),
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    fp,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = SheetPalette.ink(dark),
-                    modifier = Modifier.padding(start = 5.dp),
-                )
-            }
-        }
-        if (place.permanentlyClosed) {
-            Text(
-                stringResource(R.string.mapscreen_permanently_closed),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = SheetPalette.TrafficRed,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        } else (app.vela.ui.DemoClock.status(place)?.first ?: place.statusText)?.let { status ->
-            app.vela.ui.StatusText(
-                status,
-                openNow = app.vela.ui.DemoClock.status(place)?.second ?: place.openNow,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                dim = SheetPalette.dim(dark),
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        }
-                    // The owner's note on a saved place - the whole point of putting it in a
-        // list ("this restaurant's fish is better than its chicken"), so the list
-        // view must show it, not just the place sheet.
-        place.savedNote?.let { note ->
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top) {
-                Icon(
-                    Sym.FormatQuote,
-                    contentDescription = null,
-                    tint = SheetPalette.dim(dark),
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    note,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = SheetPalette.ink(dark),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-                    // Google-style service checks ("✓ Dine-in · ✓ Takeout · ✓ Delivery")
-                    // under the hours, from the About fetch.
-                    val checks = remember(place.id, place.about) { app.vela.ui.place.attributeHighlights(place.about).take(3) }
-                    if (checks.isNotEmpty()) {
-                        // One line, cut with an ellipsis: three long ones ran off the card.
-                        Text(
-                            checks.distinct().joinToString("  ·  ") { "\u2713 $it" },
-                            style = MaterialTheme.typography.bodyMedium, color = SheetPalette.dim(dark),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-        // The photos come after the facts, as on Google's cards: name, rating and hours lead.
-        if (gallery.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                gallery.forEachIndexed { i, url ->
-                    val corners = when {
-                        gallery.size == 1 -> RoundedCornerShape(16.dp)
-                        i == 0 -> RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-                        i == gallery.lastIndex -> RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
-                        else -> RoundedCornerShape(0.dp)
-                    }
-                    coil.compose.AsyncImage(
-                        model = url.atWidth(400),
-                        contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(96.dp)
-                            .clip(corners)
-                            .background(SheetPalette.dim(dark).copy(alpha = 0.2f)),
-                    )
-                }
-            }
-        }
-        // Per-row action buttons, all filled: they act on the ROW's place directly, without opening it.
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 14.dp, bottom = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // A business that hides its address has no point to give directions to.
-            if (!app.vela.core.search.UnlocatedPlaces.has(place)) {
-                ResultActionButton(
-                    icon = Sym.Directions,
-                    label = stringResource(R.string.place_directions),
-                    primary = true,
-                    onClick = { onActionDirections() },
-                )
-            }
-            if (!place.phone.isNullOrBlank()) {
-                ResultActionButton(
-                    icon = Sym.Call,
-                    label = stringResource(R.string.place_call),
-                    primary = false,
-                    onClick = { onActionCall() },
-                )
-            }
-            place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { site ->
-                val ctx = LocalContext.current
-                ResultActionButton(
-                    icon = Sym.Language,
-                    label = stringResource(R.string.place_website),
-                    primary = false,
-                    onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(site))) } },
-                )
-            }
-            ResultActionButton(
-                icon = Sym.Share,
-                label = stringResource(R.string.place_share),
-                primary = false,
-                iconOnly = true, // four labeled pills ran off the card
-                onClick = { onActionShare() },
-            )
-            // Menu opens the sheet straight onto its Menu tab (Google's
-            // row-level Menu button). Only when menu photos exist.
-            if (app.vela.ui.place.hasMenuPhotos(place)) {
-                ResultActionButton(
-                    icon = Sym.List,
-                    label = stringResource(R.string.place_tab_menu),
-                    primary = false,
-                    onClick = { onActionMenu() },
-                )
-            }
-        }
-        } // text column (16dp inset)
-        } // card column
-}
-
-/** Results bottom sheet call, split out of MapScreen: the call-site lambdas overflowed
- *  the 64KB per-method bytecode limit on the giant MapScreen composable. */
-@Composable
-private fun ResultsSheet(
-    state: MapUiState,
-    vm: MapViewModel,
-    focusManager: androidx.compose.ui.focus.FocusManager,
-    context: android.content.Context,
-    resultsExpanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onShownChange: (Set<String>?) -> Unit,
-    minimizeTick: Int,
-    sheetMenuAsk: String?,
-    onMenuAsk: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-              SearchResults(
-                results = state.results,
-                onShownChange = onShownChange,
-                collapsed = state.resultsCollapsed,
-                expanded = resultsExpanded,
-                onExpandedChange = onExpandedChange,
-                onPick = {
-                    focusManager.clearFocus()
-                    onMenuAsk(null)
-                    vm.selectPlace(it)
-                },
-                onMinimize = vm::collapseResults,
-                onExpand = vm::expandResults,
-                onClose = vm::clearSearch,
-                listName = state.openListId?.let { id -> state.lists.firstOrNull { it.id == id }?.name },
-                query = state.query,
-                minimizeTick = minimizeTick,
-                moreAvailable = state.resultsMoreQuery != null && state.resultsMoreQuery == state.query && state.openListId == null && state.pendingImport == null,
-                loadingMore = state.resultsLoadingMore,
-                moreBranches = state.resultsBranches,
-                mapLayers = mapLayersOf(state, vm),
-                bulk = listBulkOf(state, vm),
-                openNowStart = state.openNowAuto != null && state.openNowAuto == state.query.trim() && state.openListId == null && state.pendingImport == null,
-                onMore = vm::loadMoreResults,
-                onActionDirections = { p ->
-                    focusManager.clearFocus()
-                    vm.directionsTo(p)
-                },
-                onActionCall = { p ->
-                    p.phone?.let { ph ->
-                        val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
-                    }
-                },
-                onActionShare = { p -> app.vela.ui.place.sharePlace(context, p) },
-                onActionMenu = { p ->
-                    focusManager.clearFocus()
-                    onMenuAsk(p.id)
-                    vm.selectPlace(p)
-                },
-                modifier = modifier,
-              )
-}
-
-/** Google result-card action: Directions is the filled primary pill (#A8C7FA bg,
- *  #062E6F ink); Call/Share are transparent outlined pills (#5F6368 hairline, #A8C7FA ink). */
-@Composable
-private fun ResultActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    primary: Boolean,
-    iconOnly: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val pill = androidx.compose.foundation.shape.CircleShape
-    // Every button is filled, as on Google's cards: the first in the accent, the rest in its tint.
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (primary) scheme.onPrimary else scheme.onSecondaryContainer
-    Row(
-        Modifier
-            .clip(pill)
-            .background(if (primary) scheme.primary else scheme.secondaryContainer)
-            .dpadHighlight(pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = if (iconOnly) 10.dp else 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = if (iconOnly) label else null, tint = ink, modifier = Modifier.size(18.dp))
-        if (!iconOnly) {
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
-        }
-    }
-}
 
 /** The map itself. Split out of MapScreen on 2026-09-18 for the same reason as the blocks
  *  below it: the VelaMapView call ran ~220 lines of named arguments, several of them inline
@@ -4532,6 +3643,7 @@ private fun SearchEntryHost(
     focusManager: androidx.compose.ui.focus.FocusManager,
     page: SearchPage,
     onOpenSettings: () -> Unit,
+    onMic: (() -> Unit)?,
 ) {
     if (!page.panel) CoversWholeMap() // docs/dpad.md, map keys
     val openedOn = remember { state.selected?.id }
@@ -4561,6 +3673,8 @@ private fun SearchEntryHost(
         typedRows = typed.shown,
         typedText = typed.query,
         openedText = openedText,
+        noResult = state.noResultFor != null && state.noResultFor == typed.query.trim(),
+        onMic = onMic,
         savedRoutes = state.savedRoutes.filter { it.pinned },
         onPickSavedRoute = { close(); vm.openSavedRoute(it) },
         suggestions = typed.suggestions,
@@ -4842,6 +3956,9 @@ private fun SearchEntryContent(
     /** The box's text, and the text it held as the page opened (a finished search's). */
     typedText: String,
     openedText: String,
+    /** The search for that text found nothing. */
+    noResult: Boolean,
+    onMic: (() -> Unit)?,
     suggestions: List<Place>,
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
@@ -4977,6 +4094,10 @@ private fun SearchEntryContent(
                 Divider()
             }
         }
+        return
+    }
+    if (noResult) {
+        NoResultPage(typedText.trim(), onMic)
         return
     }
     if (assigning == null && !pickingOrigin && !pickingDest && !pickingStop && nothingSuggested(typedText, openedText)) {
@@ -7207,7 +6328,7 @@ private fun saveListLabel(count: Int): String =
 /** The bulk actions for the list the results sheet is showing, or null when it is not showing
  *  one of your lists (a search, an import not yet saved). */
 @Composable
-private fun listBulkOf(state: MapUiState, vm: MapViewModel): ListBulk? {
+internal fun listBulkOf(state: MapUiState, vm: MapViewModel): ListBulk? {
     val listId = state.openListId ?: return null
     if (state.pendingImport != null) return null
     return remember(listId, state.lists) {
@@ -7224,7 +6345,7 @@ private fun listBulkOf(state: MapUiState, vm: MapViewModel): ListBulk? {
 }
 
 /** Non-null when the open list is a saved custom map with two or more layers. */
-private fun mapLayersOf(state: MapUiState, vm: MapViewModel): MapLayers? {
+internal fun mapLayersOf(state: MapUiState, vm: MapViewModel): MapLayers? {
     // A custom map still being looked at (not saved yet): the same chip over the import itself.
     state.pendingImport?.let { imp ->
         val names = (imp.places.mapNotNull { it.mapLayer } + imp.shapes.mapNotNull { it.layer }).distinct()

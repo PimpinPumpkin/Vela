@@ -16,6 +16,12 @@ results" row can extend the list, and a typed house address resolves to that hou
 search itself only knew businesses. Pan the map while results show and "Search this area"
 appears.
 
+The list opens with a spinner before the answer is there. Its first row holds the filters: sort, Open
+now, Cuisine, Price and more, each a chip, and all of them on one page behind the tune icon. The search
+reply carries one photo per place, so a card on the screen loads its place's first photo page for a
+strip of up to six; opening that place then costs nothing more. When nothing is found, the search page
+stays open on your words and offers voice or web search.
+
 Each result is a card: the name, one line of facts (rating, count, distance, price, kind), the
 open or closed line, up to three amenity ticks, up to three photos, and buttons that act without
 opening the place (Directions, Call, Website, Share, and Menu when there are menu photos). All

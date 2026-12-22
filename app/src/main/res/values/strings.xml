@@ -722,6 +722,20 @@
     <string name="search_explore_doctor">Doctor near me</string>
     <string name="search_explore_activities">Activities near me</string>
     <string name="search_for_query">Search for %1$s</string> <!-- format: the typed text, already in quotes -->
+    <string name="filters_any">Any</string>
+    <string name="filters_apply">Apply</string>
+    <string name="filters_cuisine">Cuisine</string>
+    <string name="filters_price_person">Price per person</string>
+    <string name="filters_reviews_count">Number of reviews</string>
+    <string name="filters_reviews_at_least">%1$d+ reviews</string> <!-- format -->
+    <string name="filters_sort_by">Sort by</string>
+    <string name="filters_top_rated">Top rated</string>
+    <string name="mapscreen_filters_cd">Filters</string>
+    <string name="no_results_title">No results found</string>
+    <string name="no_results_body">Try searching for something else or in a different area</string>
+    <string name="no_results_speak">Try speaking</string>
+    <string name="no_results_web">Google Search</string>
+    <string name="results_offline">Offline. These results are from this phone.</string>
     <string name="mapscreen_filter_open_now">Open now</string>
     <!-- Not shown. Added to a search sent to Google when "Open now" is on, to ask for places open now. Use the words Google Maps understands in your language, lower case. -->
     <string name="search_open_now_phrase">open now</string>

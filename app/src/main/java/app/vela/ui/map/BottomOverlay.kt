@@ -29,7 +29,7 @@ internal enum class BottomOverlay(val slide: Boolean = true) {
             state.directionsOpen && !state.navigating && !searchOpen && state.pickOnMap == null -> CLASSIC_DIRECTIONS
             state.selected != null && !searchOpen && state.pickOnMap == null && state.streetView == null && !state.streetViewLoading -> PLACE
             state.drawing != null || (state.pendingImport != null && state.results.isEmpty() && !searchOpen) -> SHAPES
-            state.results.isNotEmpty() && (!searchOpen || pickingResults) && state.pickOnMap == null && state.streetView == null && !state.streetViewLoading -> RESULTS
+            (state.results.isNotEmpty() || state.resultsLoadingShown) && (!searchOpen || pickingResults) && state.pickOnMap == null && state.streetView == null && !state.streetViewLoading -> RESULTS
             else -> NONE
         }
     }

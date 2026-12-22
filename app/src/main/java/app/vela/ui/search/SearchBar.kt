@@ -86,6 +86,8 @@ fun SearchBar(
     onQueryChange: (String) -> Unit,
     /** Bumped whenever [query] was set from outside the keyboard (fill-in arrow, voice): the cursor moves to the end. */
     fillTick: Int = 0,
+    /** A new value puts the cursor in the field: a search found nothing and its text wants changing. */
+    focusAsk: String? = null,
     onSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onClear: () -> Unit = {},
@@ -117,6 +119,12 @@ fun SearchBar(
     // the field first, as a D-pad OK does, and it cannot take focus until then.
     val armFirst = dpadMode || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P
     val fieldFocus = remember { FocusRequester() }
+    // A new ask while the bar is up; one that was there as it came up was answered before.
+    val asked = remember { arrayOf(focusAsk) }
+    LaunchedEffect(focusAsk) {
+        if (focusAsk != null && focusAsk != asked[0]) runCatching { fieldFocus.requestFocus() }
+        asked[0] = focusAsk
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val inputMode = LocalInputModeManager.current
