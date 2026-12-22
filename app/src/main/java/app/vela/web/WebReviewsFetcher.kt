@@ -37,6 +37,7 @@ class WebReviewsFetcher @Inject constructor(
     private val partial = ConcurrentHashMap<String, (List<Review>) -> Unit>()
     private val caps = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val hists = ConcurrentHashMap<String, (List<Int>) -> Unit>()
+    private val featureOf = ConcurrentHashMap<String, String>()
     // Request ids whose scraper is already in the page: the settle timer and the load cap race
     // to inject it, and only the first may.
     private val injected = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -68,12 +69,26 @@ class WebReviewsFetcher @Inject constructor(
         // The accumulated reviews SO FAR, sent whenever the count grows: the sheet streams them
         // into the list under the progress bar instead of making the user stare at a bar for 30 s.
         // Same JavaBridge thread; parse failures are dropped (the final onResult is authoritative).
+        // Whether request [id] still has a waiter: false once the sheet closed, the place changed or
+        // the fetch timed out, so the page's poll loop stops instead of ticking on for nobody.
+        @JavascriptInterface
+        fun alive(id: String): Boolean = isPending(id)
+
         // The star breakdown ([5-star..1-star] counts), read off the same page in passing.
         @JavascriptInterface
         fun onHistogram(id: String, json: String) {
             val cb = hists[id] ?: return
             runCatching { org.json.JSONArray(json).let { a -> List(a.length()) { a.getInt(it) } } }.getOrNull()
                 ?.takeIf { it.size == 5 && it.sum() > 0 }?.let(cb)
+        }
+
+        // The topic chips ("wait time ×139") of the Reviews tab, kept for the tab's chip row.
+        @JavascriptInterface
+        fun onChips(id: String, json: String) {
+            val fid = featureOf[id] ?: return
+            val list = runCatching { org.json.JSONArray(json).let { a -> List(a.length()) { a.getString(it) } } }.getOrNull()
+                ?.filter { it.isNotBlank() }?.take(24)?.takeIf { it.isNotEmpty() } ?: return
+            main.post { app.vela.ui.place.ReviewTopicsSink.offer(fid, list) }
         }
 
         @JavascriptInterface
@@ -107,6 +122,7 @@ class WebReviewsFetcher @Inject constructor(
                     partial[id] = onPartial
                     caps[id] = cap
                     hists[id] = onHistogram
+                    featureOf[id] = featureId
                     // Blank the PREVIOUS place's DOM before navigating: a slow load could otherwise
                     // let the MAX_LOAD cap inject the scraper into the old page and return the
                     // previous place's reviews for THIS featureId (empty > wrong).
@@ -122,6 +138,7 @@ class WebReviewsFetcher @Inject constructor(
                 partial.remove(reqId)
                 caps.remove(reqId)
                 hists.remove(reqId)
+                featureOf.remove(reqId)
                 injected.remove(reqId)
             }
             val parsed = if (raw.isNullOrEmpty()) emptyList() else runCatching { ReviewsWebParser.parse(raw) }.getOrDefault(emptyList())
@@ -210,6 +227,8 @@ class WebReviewsFetcher @Inject constructor(
     // language Google renames the tab in is a config edit (2026-09-13).
     private fun reviewPatternJs(): String =
         jsString(calibration.current().reviewWords?.get("review") ?: app.vela.core.data.ReviewWords.REVIEW_PATTERN)
+    private fun allPatternJs(): String =
+        jsString(calibration.current().reviewWords?.get("all") ?: app.vela.core.data.ReviewWords.ALL_PATTERN)
     private fun morePatternJs(): String =
         jsString(calibration.current().reviewWords?.get("more") ?: app.vela.core.data.ReviewWords.MORE_PATTERN)
     private fun selectorsJs(): String {
@@ -309,7 +328,12 @@ class WebReviewsFetcher @Inject constructor(
                     if(mm) addPhoto(mm[1]);
                   });
                   [].slice.call(c.querySelectorAll('img')).forEach(function(im){ addPhoto(im.src||''); });
-                  return { rid:rid, r:num(star&&star.getAttribute('aria-label')), a:author.slice(0,80), d:date, t:text, av:avatar, p:photos.slice(0,10) };
+                  // A review Google translated: the card carries a switch ("Translated by Google . See original (Japanese)"),
+                  // aria-checked true while the translation shows. sw 1 = translation shows, 2 = original shows, 0 = no switch
+                  // (Google's own markup hook, the same in every UI language; a card without a review id is not tracked).
+                  var swEl=rid?c.querySelector('button[role="switch"][jsaction*="showReviewInOriginal"]'):null, sw=0, lg='';
+                  if(swEl){ sw=(swEl.getAttribute('aria-checked')==='true')?1:2; var lm=(swEl.textContent||'').match(/\(([^)]{2,40})\)/); if(lm) lg=lm[1].trim(); }
+                  return { rid:rid, r:num(star&&star.getAttribute('aria-label')), a:author.slice(0,80), d:date, t:text, av:avatar, p:photos.slice(0,10), sw:sw, lg:lg };
                   // Require an AUTHOR (rid stays the de-dup key): the parser drops author-less entries
                   // anyway, so letting them through only wastes CAP slots on cards we can't render.
                 }).filter(function(x){ return x.a; });
@@ -325,7 +349,9 @@ class WebReviewsFetcher @Inject constructor(
               function key(x){ return x.rid || ((x.a||'')+'|'+(x.d||'')+'|'+((x.t||'').slice(0,48))); }
               // The accumulated reviews so far, capped - used for both the partial streams and the
               // final result, so a partial is always a prefix-consistent snapshot of the final list.
-              function snap(){ var o=[]; for(var k in acc) o.push(acc[k]); return o.slice(0,CAP); }
+              // A card seen only in its original so far goes out with that text as the body, as a COPY: snap() also runs for
+              // progress updates, and moving the fields in place made a later, longer original look like a second text.
+              function snap(){ var o=[]; for(var k in acc){ var e=acc[k]; o.push((e.sw && !e.t) ? Object.assign({}, e, {t:e.ot, ot:''}) : e); } return o.slice(0,CAP); }
               // Scroll each tall left-column panel down by ~80% of a viewport (windows overlap so no
               // card is skipped past). Returns true if anything actually moved (false ⇒ at the bottom).
               function scrollStep(){
@@ -377,9 +403,55 @@ class WebReviewsFetcher @Inject constructor(
                 });
                 if(c['5']!==undefined && c['1']!==undefined){ histSent=true; try{ VelaBridge.onHistogram(ID, JSON.stringify([c['5']||0,c['4']||0,c['3']||0,c['2']||0,c['1']||0])); }catch(e){} }
               }
+              // The topic chips row of the Reviews tab, anchored by its "All" chip like the panel's own reader:
+              // sent once as "label ×count" texts; the sheet shows them over the tab's list.
+              var ALL_WORD=new RegExp(${allPatternJs()},'i'), chipsSent=false;
+              function chips(){ if(chipsSent) return;
+                var all=[].slice.call(document.querySelectorAll('[role="main"] button')).filter(function(b){ return ALL_WORD.test((b.textContent||'').trim()); })[0];
+                if(!all) return;
+                var row=all.parentElement;
+                for(var i=0;i<4 && row;i++){ if(row.querySelectorAll('button').length>=2) break; row=row.parentElement; }
+                if(!row) return;
+                var out=[];
+                [].slice.call(row.querySelectorAll('button')).forEach(function(b){
+                  var t=(b.textContent||'').trim(); if(!t || t.length>32 || ALL_WORD.test(t)) return;
+                  var m=t.match(/^(.*?)\s*(\d+)${'$'}/);
+                  out.push(m && m[1] ? (m[1].trim()+' ×'+m[2]) : t);
+                });
+                if(out.length){ chipsSent=true; try{ VelaBridge.onChips(ID, JSON.stringify(out)); }catch(e){} }
+              }
+              // A translated card keeps BOTH texts: t = Google's translation (what shows first), ot = the writer's own words,
+              // each side the longest capture seen (a truncated first capture is replaced once More has expanded it).
+              function mergeTr(k,x){
+                var cur=acc[k];
+                if(!cur){ cur={rid:x.rid,r:x.r,a:x.a,d:x.d,t:'',ot:'',lg:'',av:x.av,p:x.p,sw:1}; acc[k]=cur; accN++; }
+                // The switch names the SOURCE language only while the translation shows ("See original (Japanese)");
+                // once flipped it reads "See translation (English)", which must not overwrite it.
+                if(x.sw===1 && x.lg) cur.lg=x.lg;
+                var side=(x.sw===1)?'t':'ot';
+                if((x.t||'').length>(cur[side]||'').length) cur[side]=x.t;
+                if(x.p && x.p.length>(cur.p||[]).length) cur.p=x.p;
+              }
+              // Once a translated card's translation is fully read (expanded and unchanged since the last tick), press its switch ONCE
+              // so the page shows the original; the next ticks read it. This page is hidden, so it is never switched back.
+              var flipped={}, stab={};
+              function flipPass(){
+                [].slice.call(document.querySelectorAll(SEL.card)).forEach(function(c){
+                  var idEl=c.querySelector(SEL.id); var rid=idEl?(idEl.getAttribute('data-review-id')||idEl.getAttribute('data-id')||''):'';
+                  var cur=rid&&acc[rid]; if(!cur||!cur.sw||flipped[rid]) return;
+                  var sw=c.querySelector('button[role="switch"][jsaction*="showReviewInOriginal"]');
+                  if(!sw||sw.getAttribute('aria-checked')!=='true') return;
+                  var n=(cur.t||'').length, prev=stab[rid]; stab[rid]=n;
+                  if(!n||prev!==n||c.querySelector(SEL.moreToggle+'[aria-expanded="false"]')) return;
+                  flipped[rid]=1; try{ sw.click(); }catch(e){}
+                });
+              }
               function tick(){
+                // Nobody is waiting any more (sheet closed, other place, timed out): stop polling.
+                var live=true; try{ live=VelaBridge.alive(ID); }catch(e){}
+                if(!live) return;
                 tries++;
-                hist();
+                hist(); chips();
                 // Let the SPA hydrate a beat before clicking the Reviews tab - clicking a not-yet-live
                 // tab on tick 1 can silently no-op, and then the list only renders much later.
                 if(tries>=2) openFull();
@@ -391,7 +463,8 @@ class WebReviewsFetcher @Inject constructor(
                 // text for a known key REPLACES the stored entry (the "…"-truncated first capture
                 // otherwise won forever; the ellipsis was in our data, not the UI).
                 var revs=extract();
-                for(var i=0;i<revs.length;i++){ var k=key(revs[i]); if(k.length>2){ if(!acc[k]){ acc[k]=revs[i]; accN++; } else if((revs[i].t||'').length>(acc[k].t||'').length){ acc[k]=revs[i]; } } }
+                for(var i=0;i<revs.length;i++){ var k=key(revs[i]); if(k.length>2){ if(revs[i].sw){ mergeTr(k,revs[i]); } else if(!acc[k]){ acc[k]=revs[i]; accN++; } else if((revs[i].t||'').length>(acc[k].t||'').length){ acc[k]=revs[i]; } } }
+                flipPass();
                 // Stream progress whenever the count grows: the running count (drives the "N of ~M"
                 // bar) AND the accumulated reviews themselves, so the sheet fills in under the bar
                 // while the scrape grinds instead of making the user stare at a bar for 30 s.
@@ -424,7 +497,7 @@ class WebReviewsFetcher @Inject constructor(
                 if(opened && openedBy==='tab' && !allClicked && tries>=openedAt+10 && accN<=12){
                   allClicked=true;
                   var abs=[].slice.call(document.querySelectorAll('button'));
-                  for(var i=0;i<abs.length;i++){ var al=((abs[i].getAttribute('aria-label')||abs[i].textContent)||''); if(REVIEW_WORD.test(al)&&MORE_WORD.test(al)){ try{ abs[i].click(); }catch(e){} openedAt=tries; break; } }
+                  for(var i=0;i<abs.length;i++){ var al=((abs[i].getAttribute('aria-label')||abs[i].textContent)||''); if(REVIEW_WORD.test(al)&&MORE_WORD.test(al)){ try{ abs[i].click(); }catch(e){} openedAt=tries; noGrow=0; break; } }
                 }
                 // Button-path no-op retry: the click was fired blind (no aria-selected to confirm)
                 // and nothing has rendered since - re-arm openFull once. Tab clicks self-retry.
@@ -445,7 +518,11 @@ class WebReviewsFetcher @Inject constructor(
                 var idle = opened ? (atBottom>=13 && noGrow>=18) : (atBottom>=9 && noGrow>=9);
                 // Done: cap hit, OR settled at the bottom with no new reviews, OR provably empty,
                 // OR ran long.
-                if( accN>=CAP || (settled && idle) || emptyDone || tries>130 ){
+                // Stalled: the list is open, cards rendered, and nothing new for STALL_TICKS ticks. Atbottom
+                // is not required: a page that keeps reporting a scroll move (a limited view of 5 cards)
+                // never reached `idle` and polled to the hard stop.
+                var stalled = opened && everCards && accN>0 && noGrow>=${app.vela.core.data.ReviewPoll.STALL_TICKS};
+                if( accN>=CAP || (settled && idle) || stalled || emptyDone || tries>130 ){
                   try{ VelaBridge.onResult(ID, JSON.stringify(snap())); }catch(e){ try{ VelaBridge.onResult(ID,'[]'); }catch(e2){} }
                   return;
                 }

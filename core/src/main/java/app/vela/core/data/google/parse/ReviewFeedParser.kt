@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 /** One page of Google's review feed. [end] = Google says there is nothing after this page
  *  (payload[5] = true). The empty answer carries it too, and so does the LIMITED view: a place with
@@ -20,7 +21,8 @@ data class ReviewFeed(val reviews: List<Review>, val end: Boolean, val nextToken
  * Payload (captured 2026-09-23): [1] the next page token (assumed, see below), [2] the reviews,
  * [5] true when no page follows.
  * Each review: [0][0] id, [0][1][4][5][0] author, [0][1][4][5][1] avatar, [0][1][6] "7 months ago",
- * [0][2][0][0] stars, [0][2][15][0][0] text, [0][2][2][k][1][6][0] the review's photos.
+ * [0][2][0][0] stars, [0][2][15][0][0] text, [0][2][2][k][1][6][0] the review's photos,
+ * [0][1][4][5][10][0] the reviewer's line ("Local Guide · 502 reviews"), [0][1][4][5][8][0] Local Guide flag.
  * An empty payload (`[null,null,null,null,null,true]`) is what a request WITHOUT the
  * `x-maps-diversion-context-bin` header gets.
  */
@@ -47,13 +49,27 @@ object ReviewFeedParser {
             val photos = (r.at(2, 2) as? JsonArray)?.mapNotNull { p ->
                 (p as? JsonArray)?.at(1, 6, 0).str()?.takeIf { it.startsWith("http") }
             }.orEmpty()
+            // A review in another language: [2][14] = [from, to, "Japanese", "English", true] and [2][15] holds the writer's text first, the translation second.
+            val translated = (r.at(2, 14, 4) as? JsonPrimitive)?.booleanOrNull == true
+            val own = r.at(2, 15, 0, 0).str()?.takeIf { it.isNotBlank() }
+            val english = if (translated) r.at(2, 15, 1, 0).str()?.takeIf { it.isNotBlank() && it != own } else null
             Review(
                 author = author,
                 authorPhoto = who.at(1).str(),
                 rating = stars,
                 relativeTime = r.at(1, 6).str(),
-                text = r.at(2, 15, 0, 0).str()?.takeIf { it.isNotBlank() },
+                text = english ?: own,
+                originalText = if (english != null && own != null) own else null,
+                originalLanguage = if (english != null && own != null) r.at(2, 14, 2).str()?.takeIf { it.isNotBlank() } else null,
                 photos = photos,
+                // [2][6] = the guided answers, shaped as the Search reply's.
+                visitDetails = SearchReviewParser.visitDetails(r.at(2, 6)),
+                // who[10][0] is the reviewer's line as Google words it (localized), who[8][0] the Local Guide flag.
+                reviewerLine = who.at(10, 0).str()?.takeIf { it.isNotBlank() },
+                localGuide = (who.at(8, 0) as? JsonPrimitive)?.booleanOrNull == true,
+                id = r.at(0).str()?.takeIf { it.isNotBlank() },
+                // [1][2] written, [1][3] last edited, in microseconds: the moment the Search reply gives in milliseconds.
+                postedAt = ((r.at(1, 3) ?: r.at(1, 2)) as? JsonPrimitive)?.longOrNull?.div(1_000)?.takeIf { it > 0 },
             )
         }
         return ReviewFeed(reviews, end, token)

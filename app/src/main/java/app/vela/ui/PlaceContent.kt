@@ -251,6 +251,17 @@ object SavedActions {
     @Volatile var rename: ((place: app.vela.core.model.Place, name: String) -> Unit)? = null
 }
 
+/** What the review cards ask of the view model, and what it says back: a holder for the same reason. */
+object ReviewActions {
+    /** The next reviews of other sites (SPEC 5.10). */
+    @Volatile var moreSiteReviews: (() -> Unit)? = null
+    /** The id of the open place while another site has more reviews to give. */
+    val siteReviewsMore = mutableStateOf<String?>(null)
+    val siteReviewsLoading = mutableStateOf(false)
+    /** The Overview's review cards are on the screen. */
+    @Volatile var overviewSeen: (() -> Unit)? = null
+}
+
 /** The route pickers' "Avoid cameras" chip flips [FlockRouteAlert] itself and asks for the routes
  *  again through here; a holder so MapScreen takes no new callback (it is at the method limit). */
 object RouteActions {

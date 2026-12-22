@@ -69,8 +69,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
-- Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
-  Google's full page.
+- Reviews with reviewers' photos, a star breakdown and the owner's replies. Search them, filter by
+  stars or by what they talk about, and sort by newest, highest or lowest. The original of a
+  translated review is one tap away. "All reviews" opens Google's full page.
+- The Overview quotes two reviews and shows the first two.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
@@ -89,8 +91,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   UK station's last report is.
 - "Fill missing details from Bing" (on by default) adds the hours, phone, website, address or
   rating a place page lacks, with or without Google, and the page names the source.
-- "Reviews from other sites" (on by default) shows the newest few Yelp or Tripadvisor reviews under
-  Google's, each with a link to the whole review.
+- "Reviews from other sites" (on by default) lists Yelp, Tripadvisor and hotel site reviews
+  with Google's, up to 15 per site, each with a link to the whole review.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos

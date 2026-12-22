@@ -36,6 +36,8 @@ data class BingDetails(
     val ratingFrom: String? = null,
     /** The newest few reviews on the card, from the site each one names. */
     val reviews: List<SiteReview> = emptyList(),
+    /** The way to more of them, when the card has it. */
+    val pages: BingSiteReviews.Pages? = null,
 )
 
 /**
@@ -82,6 +84,9 @@ object BingPlaces {
 
     @Volatile private var quietUntil = Long.MIN_VALUE
 
+    /** One page of [BingSiteReviews]: the body, or null when Bing refused, is paused or switched off. */
+    suspend fun reviewPage(http: OkHttpClient, path: String): String? = ask(http, "https://$HOST$path")
+
     internal fun resetPause() { quietUntil = Long.MIN_VALUE }
 
     /** What is worth asking for: any of the fields people open a place for. */
@@ -92,11 +97,15 @@ object BingPlaces {
     /** Bing's listing of [place], or null: switched off, pausing, no answer, or no listing that is
      *  surely the same place. */
     suspend fun fetch(http: OkHttpClient, place: Place): BingDetails? = withContext(Dispatchers.IO) {
+        ask(http, requestUrl(source(), place))?.let { best(place, parse(it)) }
+    }
+
+    private suspend fun ask(http: OkHttpClient, url: String): String? = withContext(Dispatchers.IO) {
         val c = source()
         if (c.tune("bingPlacesOff", 0.0) >= 0.5 || clock() < quietUntil) return@withContext null
         // No cookie goes out or is kept, so Bing cannot tie two places to one phone by one.
         val client = http.newBuilder().cookieJar(CookieJar.NO_COOKIES).callTimeout(8, TimeUnit.SECONDS).build()
-        val req = Request.Builder().url(requestUrl(c, place)).header("User-Agent", c.userAgent)
+        val req = Request.Builder().url(url).header("User-Agent", c.userAgent)
             .header("Accept-Language", "en-US,en;q=0.9").header("Referer", "https://$HOST/maps").build()
         runCatching {
             client.newCall(req).execute().use { r ->
@@ -104,7 +113,7 @@ object BingPlaces {
                 val body = r.body?.takeIf { r.isSuccessful } ?: return@use null
                 val src = body.source()
                 src.request(MAX_BYTES + 1)
-                if (src.buffer.size > MAX_BYTES) null else best(place, parse(src.readUtf8()))
+                if (src.buffer.size > MAX_BYTES) null else src.readUtf8().takeIf { it.isNotBlank() }
             }
         }.getOrNull()
     }
@@ -162,6 +171,7 @@ object BingPlaces {
         fun coord(k: String) = (point?.get(k) as? JsonPrimitive)?.doubleOrNull
         val lat = coord("latitude"); val lng = coord("longitude")
         val rating = (e["ratingValue"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0.0 && it <= 5.0 }
+        val reviews = card?.let { c -> runCatching { cardReviews(c) }.getOrNull() }.orEmpty()
         return BingDetails(
             name = name,
             location = if (lat != null && lng != null) LatLng(lat, lng) else null,
@@ -173,14 +183,22 @@ object BingPlaces {
             rating = rating,
             ratingCount = rating?.let { count(text("ratingCount")) },
             ratingFrom = rating?.let { text("ratingSourceName") },
-            reviews = card?.let { c -> runCatching { cardReviews(c) }.getOrNull() }.orEmpty(),
+            reviews = reviews,
+            pages = card?.let { c -> runCatching { BingSiteReviews.plan(c, reviews, System.currentTimeMillis()) }.getOrNull() },
         )
     }
 
     /** The card's reviews, three at most in the replies seen, each cut at about 200 characters by
      *  Bing. Its stars are out of ten. One without text, stars, a site or a link is left out. */
-    internal fun cardReviews(card: String): List<SiteReview> {
-        val root = REVIEWS.find(card)?.let { json.parseToJsonElement(unescape(it.groupValues[1])) } as? JsonObject ?: return emptyList()
+    internal fun cardReviews(card: String): List<SiteReview> = reviewData(card)?.let(::reviewsOf).orEmpty()
+
+    /** The reviews data in a card, in the page piece of a site's first request, or alone as JSON. */
+    internal fun reviewData(body: String): JsonObject? = runCatching {
+        val raw = if (body.trimStart().startsWith("{")) body else REVIEWS.find(body)?.let { unescape(it.groupValues[1]) }
+        raw?.let { json.parseToJsonElement(it) as? JsonObject }
+    }.getOrNull()
+
+    internal fun reviewsOf(root: JsonObject): List<SiteReview> {
         fun JsonObject.at(k: String) = this[k] as? JsonObject
         fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
         val site = root.at("Provider")?.text("Name")

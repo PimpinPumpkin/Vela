@@ -5109,6 +5109,7 @@ class MapViewModel @Inject constructor(
                     rating = sel.rating ?: d.rating,
                     reviewCount = sel.reviewCount ?: d.reviewCount,
                     ratingHistogram = sel.ratingHistogram ?: d.ratingHistogram,
+                    reviewTopics = sel.reviewTopics.ifEmpty { d.reviewTopics },
                     hours = if (d.hours.size > sel.hours.size) d.hours else sel.hours,
                     // Google's address wins when it has a house number and the one showing has
                     // not: the on-device fill (backfillOfflineAddress) can land first with the
@@ -5447,7 +5448,7 @@ class MapViewModel @Inject constructor(
             _state.update {
                 if (it.selected?.featureId != fid) it.copy(reviewsMoreLoading = false)
                 else it.copy(
-                    reviews = (it.reviews + page?.reviews.orEmpty()).distinctBy { r -> r.author to r.text },
+                    reviews = (it.reviews + page?.reviews.orEmpty()).distinctBy { r -> r.id ?: (r.author to r.text) },
                     reviewsNextToken = if (page == null) it.reviewsNextToken else page.nextToken,
                     reviewsMoreLoading = false,
                 )
@@ -5591,6 +5592,9 @@ class MapViewModel @Inject constructor(
     }
 
     private var siteReviewsAskedFor: String? = null
+    private var siteReviewsJob: Job? = null
+    /** Each place's reviews on other sites as far as they were asked for, in this session. */
+    private val sitePages = lru<app.vela.core.data.BingSiteReviews.Pages>()
 
     /** The open place's reviews on other sites (SPEC 5.10), with their switch on: once per opening,
      *  when its reviews come into view. The answer its missing details came with is used again. */
@@ -5599,14 +5603,55 @@ class MapViewModel @Inject constructor(
         if (siteReviewsAskedFor == p.id || !app.vela.ui.BingReviewsPref.on.value || !app.vela.ui.ShowReviews.on.value) return
         if (_state.value.lowData || offlineNow() || !p.isListing() || p.id.startsWith("pin:") || p.category?.let { isTransitCategory(it) } == true) return
         siteReviewsAskedFor = p.id
-        viewModelScope.launch {
+        siteReviewsJob?.cancel()
+        siteReviewsJob = viewModelScope.launch {
+            val kept = placeCacheGet(sitePages, p.id, PlaceCacheDials.reviewsMs())
+            if (kept != null) { showSiteReviews(p.id, kept); return@launch }
             val b = bingAnswers[p.id] ?: app.vela.core.data.BingPlaces.fetch(http, p)?.also { bingAnswers[p.id] = it }
-            if (b == null || b.reviews.isEmpty()) return@launch
-            _state.update { st ->
-                val sel = st.selected
-                if (sel?.id != p.id) st else st.copy(selected = sel.copy(siteReviews = b.reviews))
-            }
+            val pages = b?.pages
+            if (pages != null) { showSiteReviews(p.id, pages); nextSiteReviews(p) }
+            else if (b != null && b.reviews.isNotEmpty()) setSiteReviews(p.id, b.reviews)
         }
+    }
+
+    /** The end of the review list is on the screen. */
+    private fun moreSiteReviews() {
+        val p = _state.value.selected ?: return
+        if (siteReviewsJob?.isActive == true || _state.value.lowData || offlineNow()) return
+        siteReviewsJob = viewModelScope.launch { nextSiteReviews(p) }
+    }
+
+    /** Two requests more (`BingSiteReviews.next`), kept for the next opening. */
+    private suspend fun nextSiteReviews(p: Place) {
+        val pages = placeCacheGet(sitePages, p.id, PlaceCacheDials.reviewsMs())?.takeIf { it.hasMore } ?: return
+        app.vela.ui.ReviewActions.siteReviewsLoading.value = true
+        try {
+            val more = app.vela.core.data.BingSiteReviews.next(
+                pages, get = { app.vela.core.data.BingPlaces.reviewPage(http, it) }, card = { app.vela.core.data.BingPlaces.fetch(http, p) },
+            )
+            showSiteReviews(p.id, more)
+        } finally {
+            app.vela.ui.ReviewActions.siteReviewsLoading.value = false
+        }
+    }
+
+    private fun showSiteReviews(placeId: String, pages: app.vela.core.data.BingSiteReviews.Pages) {
+        placeCachePut(sitePages, placeId, pages)
+        if (_state.value.selected?.id == placeId) app.vela.ui.ReviewActions.siteReviewsMore.value = placeId.takeIf { pages.hasMore }
+        setSiteReviews(placeId, pages.reviews)
+    }
+
+    private fun setSiteReviews(placeId: String, reviews: List<app.vela.core.model.SiteReview>) = _state.update { st ->
+        val sel = st.selected
+        if (sel?.id != placeId) st else st.copy(selected = sel.copy(siteReviews = reviews))
+    }
+
+    /** The Overview's review cards came into view: the one-request feed fills them when it is on. The
+     *  hidden page (about 137 requests) is for the Reviews tab alone. */
+    private fun overviewReviewsSeen() {
+        val p = reviewsPendingFor ?: return
+        if (_state.value.navigating || app.vela.ui.ReviewsOnTap.on.value || lightReviews != LightReviews.NONE) return
+        if (reviewFeedOn() && p.reviewFeedEligible()) fetchReviewsLight(p)
     }
 
     private fun startPendingReviews() {
@@ -7147,6 +7192,7 @@ class MapViewModel @Inject constructor(
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }
+    init { app.vela.ui.ReviewActions.moreSiteReviews = ::moreSiteReviews; app.vela.ui.ReviewActions.overviewSeen = ::overviewReviewsSeen }
     init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
         // The camera chip's ask for this trip ends with the directions.
         viewModelScope.launch {

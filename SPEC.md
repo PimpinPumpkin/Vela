@@ -401,6 +401,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `address` | `[1][39]` | fallback: `addressComponents` `[1][2]` joined |
 | `rating`, `reviewCount` | `[1][4][7]`, `[1][4][8]` | |
 | `ratingHistogram` | `[1][175][3]` | review counts by stars, 1-star first; five counts or none (`SearchParser.histogramOf`). Fills the star bars from the first reply, before any page loads |
+| `reviewTopics` | `[1][153][0]` | what the reviews talk about, most mentioned first: the label at `[1]`, the number of reviews at `[3][4]` (`SearchParser.reviewTopicsOf`, at most 10). The chips over the reviews |
 | `lat`, `lng` | `[1][9][2]`, `[1][9][3]` | |
 | `category` | `[1][13][0]` | |
 | `website` | `[1][7][0]` | |
@@ -1014,7 +1015,14 @@ Rules for a fetcher:
   preview cards render just before the tab click blanks the panel. It stops at 130 ticks
   regardless.
 - The star histogram comes from the same page (`onHistogram`, rows parsed by
-  `ReviewWords.HISTOGRAM_ROW`).
+  `ReviewWords.HISTOGRAM_ROW`), and so do its topic chips (`onChips`, found by the "All" chip), which
+  the Reviews tab uses when the search reply named no topics (`ReviewTopicsSink`, 50 places, never
+  saved).
+- A review Google translated is read in both languages: once its translation is whole, the script
+  presses the card's own switch once and reads the original.
+- An open list that has reviews and brings no new one for 40 ticks is done (`ReviewPoll.STALL_TICKS`):
+  a limited view of five reviews never reports its end. The script also stops when nobody waits for
+  its answer any more (`alive`).
 
 #### All-reviews page
 
@@ -1113,8 +1121,32 @@ the page fills it after load, and a small stub sits beside it.
   after `PopularTimesHint.MISSES_OFF` (3) details answers in a row came back with no chart; a
   chart turns it back on (`popular_times_misses`, issue #904). This keeps a sheet from holding
   an empty block through a 10 to 20 second fetch that brings no chart.
-- Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
-  (relevance, highest, lowest) and filtered locally.
+- Reviews tab (`ui/place/ReviewsTabUi.kt`): the rating with its star bars, "Rate and review" (a star
+  opens the place on Google in the browser; not without Google and not with "Hide website & external
+  links"), the filter bar, the sort row, the reviews, and the button to the all-reviews page last.
+  - The bar has the search, the star filter and the topics. Once it has scrolled under the sheet's
+    pinned tab row a copy with the sort in it is pinned there (`ReviewBarPin`). Back closes an open
+    search field and clears its text.
+  - The list is Google's reviews and other sites' (5.10) in one (`ReviewOrder`, `:core`). As it opens:
+    Google's first reviews, then each site's, then the later pages of Google's, which are put below
+    so nothing moves under the finger. A review whose first 80 letters another site has too is shown
+    once, as Google's. The search, the stars and the topic filter the whole list, and Newest,
+    Highest and Lowest sort it across the sites. Newest (`ReviewAge`) goes by the time in the
+    reply: a Search review's `[2][2]` (milliseconds) or a Maps feed one's `[1][3]`, else `[1][2]`
+    (last edited, written; microseconds). A review of another site goes by its date, and one from the
+    hidden page, which has only the written age, by that, read in the app's 17 languages ("vor 2
+    Wochen", "Edited 3 months ago"). One without any goes last.
+  - The end of the list, once it is on the screen, asks for Google's next page (one request), and
+    after the last one for the other sites' next reviews. Not while a search text is typed.
+  - A card shows the author with Google's line about them or "on Yelp", the stars, the age (marked
+    when Google calls the review recent), the visit's answers ("Dine in | Dinner | $20-30"), the text
+    cut to 3 lines, a switch between Google's translation and the original, the photos (up to four,
+    then "+N") and the owner's reply. Another site's date is written as an age in the phone's
+    language. Its menu shares or copies the review.
+  - 5 cards are composed with the tab, 3 more per frame.
+- Overview: the rating, up to 6 topics, two quotes cut from the loaded reviews that name one
+  (`ReviewSnippets`), and the first two reviews. When they come into view with nothing loaded the
+  one-request feed is asked, if a feed is on (`overviewReviewsSeen`); the hidden page never.
 - Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers
   a Menu chip (`loadPhotoCategories`, the full walk, once per place).
 - Business posts from `paths.updates` land in `Place.updates` with no extra request. Overview
@@ -1130,7 +1162,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Load reviews only when I tap | `ReviewsOnTap`, `reviews_on_tap`, off | a Show reviews button replaces the scroll trigger (`reviewsAwaitingTapFor`, `loadReviewsNow`); the rating card's Show reviews on the overview counts as that tap and opens the tab loading (issue #845); overrides `FullPlaceLoad` for reviews |
 | Places > Load photos only when I tap | `PhotosOnTap`, `photos_on_tap`, off | the photo request waits for a Show photos button (`photosAwaitingTapFor`, `loadPhotosNow`) |
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
-| Privacy > Reviews from other sites | `BingReviewsPref`, `bing_reviews`, on | the Reviews tab ends with the few reviews Bing Maps lists from Yelp or Tripadvisor (5.10) |
+| Privacy > Reviews from other sites | `BingReviewsPref`, `bing_reviews`, on | the Reviews tab also lists the reviews Bing Maps has from Yelp, Tripadvisor and hotel sites (5.10) |
 | Privacy > Fill missing details from Bing | `BingDetailsPref`, `bing_details`, on | hours, phone, website, address and rating the place has none of come from Bing Maps (5.9) |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
@@ -7832,18 +7864,26 @@ website or address, asks Bing Maps for them (`MapViewModel.fillFromBing`, `core/
 ### 5.10 Reviews from other sites
 
 With Settings > Privacy > "Reviews from other sites" on (`BingReviewsPref`, pref `bing_reviews`, on
-by default), a place's Reviews tab ends with the few newest reviews Bing Maps lists for it, which are
-Yelp's or Tripadvisor's (`MapViewModel.loadSiteReviews`, `BingPlaces.cardReviews`).
+by default), a place's Reviews tab also holds the newest reviews Bing Maps has for it, which are
+Yelp's, Tripadvisor's or a hotel site's (`MapViewModel.loadSiteReviews`, `BingPlaces.cardReviews`,
+`BingSiteReviews`).
 
 - When. Once per opening, when the reviews come into view, or on "Show reviews" with "Load reviews
   only when I tap" on. With "Show reviews" off, offline, in low data mode or during a drive nothing
   is asked.
-- The request, the match, the pause and the off dial are those of 5.9, and one answer serves both. It
-  is the place card alone: three reviews at most, each cut at about 200 characters by Bing. No page
-  of more reviews is asked for.
-- Shown under Google's list and never mixed into it, so the sort, the search and the rating above
-  are Google's. Each site has its own heading, and each review a link to the whole one, which "Hide
-  website & external links" takes away. One without text, stars, a named site or a link is left
+- The first request, the match, the pause and the off dial are those of 5.9, and one answer serves
+  both. That card carries three reviews of one site.
+- More of them come from the module the card names (`bingReviewsPath`, no cookie): the newest three
+  per star rating, so up to 15 per site, and the place's second site (Tripadvisor beside Yelp). How
+  many each rating adds follows the site's own counts (its share of 15, at most 3, at most 1 under
+  10 percent), so the reviews keep the site's mix. Without counts a site rated 4 or better adds one
+  each for 1 and 2 stars. Hotel sites answer by stars only when they give counts.
+- Two requests go out with the tab (`BATCH`), 750 ms apart, and two more each time the end of the
+  list is on the screen, at most 18 per place with the card (`MAX_REQUESTS`). Two in a row without an
+  answer end it, and one site's failure does not end the other's. An id older than 4 minutes is
+  renewed by asking the card again. What came is kept with the other place caches (`reviewsCacheSec`).
+- Each text is cut at about 200 characters by Bing, and each review links to the whole one, which
+  "Hide website & external links" takes away. One without text, stars, a named site or a link is left
   out, and an http link (Tripadvisor's) is opened as https.
 - `Place.siteReviews` is never saved.
 
@@ -12565,6 +12605,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `{QUERY}`, `{LAT}` and `{LNG}`, and `{N}`, `{S}`, `{E}`, `{W}` where it has a box. The host is
   compiled in. One that misses the first three, does not start with `/`, or is longer than 1,000
   characters is dropped and the compiled path stands.
+- `bingReviewsPath`: one page of a site's reviews on Bing (5.10), with `{ID}`, `{SITE}` and `{STARS}`,
+  under the same rules.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
