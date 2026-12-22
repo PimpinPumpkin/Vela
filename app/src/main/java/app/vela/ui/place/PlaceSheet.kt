@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -1016,10 +1018,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {

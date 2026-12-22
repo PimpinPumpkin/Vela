@@ -5,6 +5,7 @@ import app.vela.core.data.google.parse.SearchParser
 import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
 import app.vela.core.util.OpeningHours
+import app.vela.core.util.PlaceZones
 import java.time.LocalDateTime
 
 /**
@@ -20,6 +21,9 @@ import java.time.LocalDateTime
  * A status with a word after its time names another day ("Opens 7 AM Tue") and does not pass. A
  * place with neither a status nor hours is left out, as is a closed one whose status names a
  * later opening than its hours do.
+ *
+ * The time passed in is the phone's; hours and status are the place's, so each place is judged on its
+ * own clock where a reply described its zone ([PlaceZones.localClock]).
  */
 object OpenSoon {
     /** Whether the Open now filter keeps [p] at [now], counting a place that opens within
@@ -29,11 +33,12 @@ object OpenSoon {
 
     /** Open at [now]: the status text, else the weekly hours. */
     fun isOpen(p: Place, now: LocalDateTime): Boolean =
-        p.openNow ?: (OpeningHours.statusAt(p.hours, now)?.open == true)
+        p.openNow ?: (OpeningHours.statusAt(p.hours, PlaceZones.localClock(p, now))?.open == true)
 
-    /** Closed at [now] and opening within [windowMin] minutes. */
-    fun opensWithin(p: Place, now: LocalDateTime, windowMin: Int): Boolean {
+    /** Closed at [phoneNow] and opening within [windowMin] minutes. */
+    fun opensWithin(p: Place, phoneNow: LocalDateTime, windowMin: Int): Boolean {
         if (windowMin <= 0 || p.openNow == true || p.permanentlyClosed || p.temporarilyClosed) return false
+        val now = PlaceZones.localClock(p, phoneNow)
         val nowMin = now.hour * 60 + now.minute
         val said = ClosingTime.openingMinuteOfDay(p.statusText, p.openNow)
         // "Opens 7 AM Tue": another day, whatever the hours say about today.
