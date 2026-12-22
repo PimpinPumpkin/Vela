@@ -673,6 +673,8 @@
     <string name="place_busyness_right_now">%1$s right now</string> <!-- format -->
     <string name="place_hours">Hours</string>
     <string name="place_departments">Departments</string>
+    <string name="place_holiday_hours">Holiday hours</string>
+    <string name="place_hours_might_differ">Hours might differ</string>
     <string name="place_collapse_hours">Collapse hours</string>
     <string name="place_expand_hours">Expand hours</string>
 

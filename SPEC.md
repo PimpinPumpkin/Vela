@@ -524,6 +524,12 @@ Happy hours, Brunch, Breakfast, Lunch, Dinner, Senior hours, Access, Online serv
 a status; a set whose status says Closed and ends in a weekday is left out. The status is
 Google's own text. Opening the card shows every department as before.
 
+The row of the hours card says the live status ("Closed · Opens 11 AM"), and today's hours when Google
+sent none. In the open card a holiday sits under its day's name ("(Christmas Eve)") and not in the times.
+Under the times it says "Holiday hours" when they differ from every regular day or read Closed, else
+"Hours might differ": a holiday beside the regular times is only Google's warning (`HolidayHoursRow`).
+Every clock time in the week shows its minutes, so the column lines up.
+
 ### 3.4 Directions response
 
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
