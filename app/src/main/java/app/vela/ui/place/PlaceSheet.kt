@@ -4115,8 +4115,11 @@ private fun PlaceTabs(
     }
     // Overview opens first; reviews load only once their tab is opened. Keyed by name, so a tab
     // that arrives late never swaps the open one.
+    val showtimes = showtimesUpcomingForSheet(ShowtimesHolder.current.value, place)
+    var showtimesDay by remember(place.id) { mutableStateOf(0) } // kept across a change of tab
     val tabs = buildList {
         add("Overview")
+        if (!resolving && showtimes != null) add("Showtimes")
         if (!resolving && hasReviews) add("Reviews")
         // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
         // row never re-spaces itself when the photos land.
@@ -4140,6 +4143,7 @@ private fun PlaceTabs(
             when (tabs[selected]) {
                 "Overview" -> {
                     overview()
+                    showtimes?.let { OverviewShowtimes(it, ink, dim, zoneId = app.vela.core.util.PlaceZones.zoneFor(place)?.id, onOpenTab = { onSelect("Showtimes") }) }
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).
@@ -4205,6 +4209,7 @@ private fun PlaceTabs(
                         FullScreenReviews(fid, place, ink, dim) { showFullPanel = false }
                     }
                 }
+                "Showtimes" -> showtimes?.let { ShowtimesTab(it, showtimesDay, { d -> showtimesDay = d }, ink, dim) }
                 "Photos" -> {
                     var photoStart by remember(place.id) { mutableStateOf<Int?>(null) }
                     PhotosTab(place, dim, photosLoading, morePhotos, onMorePhotos, onPhotoCategories) { i -> photoStart = i }
@@ -5077,6 +5082,7 @@ private fun PlaceTabRow(
                 "Photos" -> stringResource(R.string.place_tab_photos)
                 "Updates" -> stringResource(R.string.place_updates)
                 "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
+                "Showtimes" -> stringResource(R.string.showtimes_tab)
                 else -> key
             }
             Tab(selected = i == selected, onClick = { onSelect(key) }, text = { Text(label, maxLines = 1, softWrap = false) })

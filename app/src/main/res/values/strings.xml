@@ -621,6 +621,12 @@
     <string name="place_sort_reviews">Sort reviews</string>
     <string name="place_tab_reviews">Reviews</string>
     <string name="place_tab_menu">Menu</string>
+    <string name="showtimes_tab">Showtimes</string>
+    <string name="showtimes_overview_head">Showtimes · %1$s</string> <!-- format: a day, "Today, Nov 30" -->
+    <string name="showtimes_more_dates">More dates and showtimes</string>
+    <string name="showtimes_today">Today, %1$s</string> <!-- format: a date, "Nov 30" -->
+    <string name="showtimes_tomorrow">Tomorrow, %1$s</string> <!-- format: a date, "Dec 1" -->
+    <string name="showtimes_zone">All times are in %1$s</string> <!-- format: a time zone, "PST" -->
     <string name="place_tab_about">About</string>
     <string name="place_sort_relevant">Most relevant</string>
     <string name="place_sort_newest">Newest</string>

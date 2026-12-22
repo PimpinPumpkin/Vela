@@ -170,7 +170,8 @@ is at the moment. A remote setting, off, takes reviews from Search too, 20 at a 
 same things as the Maps pages: the place's name and address or Google's id for it, and the session
 cookie. Popular times are kept on the phone for 7 days (15 minutes with a live value, 1 day for a
 place with none) and deleted by Android's Clear cache, "Clear history" and "Clear map cache".
-"Use less data" leaves the live value out.
+"Use less data" leaves the live value out. A movie theater's showtimes come from one more such page, for
+the theater's name and, when that is not enough, its city.
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but
 like any browser visit to Google it can set cookies or fingerprint the browser. The page's

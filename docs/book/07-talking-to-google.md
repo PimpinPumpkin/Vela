@@ -317,6 +317,7 @@ back over a JavaScript bridge.
 | Reviews | a place's first reviews, read off its place page | when the Reviews tab scrolls into view, outside a drive. With a review feed on, only when the feed came back empty or limited |
 | Photos | the gallery walked tab by tab, the only source of photo categories | on the Menu chip, and on "More photos" when the photo request will not page |
 | Details | the details search run from inside a Google page | only when every plain try came back stripped |
+| Showtimes | Google Search's result page for "<theater> showtimes" (`searchPopularTimesUrl`), read in the same hidden page | a movie theater is opened |
 | Popular times from Search | Google Search's result page for the place (`searchPopularTimesUrl`) | with `searchPopularTimes` on, when a listing's details came back without a week, and once in 15 minutes for an open place without a live value; not for bare addresses, areas or dropped pins |
 | Transit directions | itineraries. A plain request with the transit flag was answered with a driving reply | on every transit directions request ([chapter 9](09-transit.md)) |
 | Stop board | a stop's departures, embedded in its place page | when the open transit data has no board for the stop ([chapter 9](09-transit.md)) |

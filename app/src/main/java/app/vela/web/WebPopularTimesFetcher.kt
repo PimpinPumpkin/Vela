@@ -12,6 +12,8 @@ import app.vela.core.data.google.parse.SearchPopularTimesParser
 import app.vela.core.model.Place
 import app.vela.core.model.PlaceDetails
 import app.vela.core.placedata.PopularTimesCache
+import app.vela.core.showtimes.ShowtimesDiag
+import app.vela.core.showtimes.ShowtimesScript
 import app.vela.ui.AppTune
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
@@ -177,6 +179,11 @@ class WebPopularTimesFetcher @Inject constructor(
     }
 
     override fun onPageFinished(view: WebView, url: String?, requestId: String) {
+        // The showtimes page: the page can load itself again after its check, so every finished load looks for the panel.
+        if (requestId.isNotEmpty() && requestId == showNavId) {
+            view.evaluateJavascript(JsNames.of(ShowtimesScript.renderLive(jsStr(requestId))), null)
+            return
+        }
         val w = warm ?: return
         if (w.isCompleted) return
         warmFinishes++
@@ -303,6 +310,58 @@ class WebPopularTimesFetcher @Inject constructor(
         Log.i(TAG, "popular: nav bytes=${reply?.length ?: -1} ms=${System.currentTimeMillis() - t0}")
         return reply?.takeIf { it.isNotEmpty() }
     }
+
+    /** The classic showtimes panel's compact JSON for a theater ([ShowtimesScript]), or null when
+     *  the page carries no panel. Same session, warm-up and desktop user agent as the
+     *  popular-times page (the WebView identity is desktop: [WebViewIdentity]); the walk runs
+     *  inside the page on the fetched text, so only kilobytes cross the bridge. The caller
+     *  ([app.vela.data.ShowtimesRepository]) parses, verifies and caches the answer. */
+    suspend fun fetchShowtimesJson(place: Place, query: String): String? {
+        if (place.name.isBlank()) return null
+        val hl = WebReviewsFetcher.reviewsHl()
+        val gl = DiagRegion.of(context).lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
+        val url = calibration.current().searchPopularTimes(enc("$query showtimes"), enc(hl), gl)
+        val raw = session {
+            // 1. Same-origin fetch of the Search page (and of the shell's `&sei=` continuation).
+            val first = request(TOTAL_TIMEOUT_MS) { id ->
+                ensureWarm()
+                evaluate(ShowtimesScript.render(jsStr(url), jsStr(id)))
+            }
+            if (first != null) logShowtimesFetch("fetch", first)
+            if (ShowtimesDiag.hasPanel(first)) return@session first
+            // 2. A real navigation: the page's own script answers the shell, then the panel is read
+            //    from the live DOM (desktop user agent, JavaScript on).
+            val live = try {
+                request(NAV_TIMEOUT_MS) { id ->
+                    ensureWarm()
+                    showNavId = id
+                    load(url, id)
+                }
+            } finally {
+                showNavId = null
+                // The view is no longer a google.com document, so the next fetch warms again.
+                withContext(NonCancellable + Dispatchers.Main) { webView?.let { runCatching { it.stopLoading(); it.loadUrl("about:blank") } }; warm = null }
+            }
+            logShowtimesFetch("live", live)
+            if (ShowtimesDiag.hasPanel(live)) live else first ?: live
+        }
+        return raw?.takeIf { it.isNotBlank() && it.trim() != "null" }
+    }
+
+    /** One line per attempt: bytes, whether the first HTML was the widget-less shell, and the markers
+     *  ([ShowtimesDiag]); no page text, no personal data. */
+    private fun logShowtimesFetch(kind: String, body: String?) {
+        runCatching {
+            if (body == null) { Log.i("VelaShowtimes", "$kind bytes=0 shell=false none"); return }
+            val bytes = Regex("\"bytes\"\\s*:\\s*(\\d+)").find(body)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: body.length
+            val shell = Regex("\"shell\"\\s*:\\s*(true|false)").find(body)?.groupValues?.getOrNull(1) ?: "false"
+            val panel = ShowtimesDiag.hasPanel(body)
+            Log.i("VelaShowtimes", "$kind bytes=$bytes shell=$shell panel=$panel " + ShowtimesDiag.describe(body))
+        }
+    }
+
+    /** The request id of a showtimes page navigation in flight: its finished loads run the live-page script. */
+    @Volatile private var showNavId: String? = null
 
     override fun onReaped() {
         warm = null

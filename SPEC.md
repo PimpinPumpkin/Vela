@@ -1149,6 +1149,16 @@ the page fills it after load, and a small stub sits beside it.
   after `PopularTimesHint.MISSES_OFF` (3) details answers in a row came back with no chart; a
   chart turns it back on (`popular_times_misses`, issue #904). This keeps a sheet from holding
   an empty block through a 10 to 20 second fetch that brings no chart.
+- A movie theater has a Showtimes tab, right after Overview, and a short block on Overview with the first two
+  films of the day. The tab has a day menu, then each film with one row of times per format (Standard, IMAX,
+  Dolby Cinema, ...). Times that have passed are left out. They come from the showtimes panel of Google
+  Search's page for the theater's name, up to seven days, read in the hidden popular times page
+  (`WebPopularTimesFetcher.fetchShowtimesJson`, `ShowtimesScript`): a `fetch` first, then one navigation when
+  Google answers with a page that needs its script. The city is added to a short name, and to any name that
+  finds no panel. A panel of another theater is not used (`ShowtimesPolicy.nameMatches`). One look per
+  theater opened, kept 30 minutes in memory (`ShowtimesRepository`); not with "Use less data" and not during
+  a drive. The panel writes a time as the theater's wall clock, so "now" is compared on the theater's own
+  clock and the page names its zone.
 - The popular times card (`PopularTimesUi.kt`) shows one day at a time, Sunday first, from the day
   menu or by a swipe. "Now" is the place's own clock, and before 4 a.m. it is still the day before,
   as in Google's data. The axis runs over the hours that have a bar on some day of the week. The line
