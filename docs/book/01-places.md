@@ -56,6 +56,14 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+### Live numbers
+
+Some cards have a number that is only true now: the wait at a theme park's rides, the free spaces in a
+car park, the price at a gas station in Portugal. They come from feeds that are published for others to
+use, and each asks to be named, so its name stands under the numbers and is a link. They are asked when
+you open the card, and a number that is too old is not shown. Each feed has a switch in Settings >
+Places > "Live numbers" (SPEC 5.14).
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

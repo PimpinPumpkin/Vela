@@ -43,14 +43,19 @@ import app.vela.R
 import app.vela.core.data.NearbyParking
 import app.vela.core.data.ParkingKind
 import app.vela.core.data.ParkingLot
+import app.vela.core.feed.ParkingSpaces
+import app.vela.core.feed.SpaceCount
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import app.vela.ui.FeedSwitches
 import app.vela.ui.SheetPalette
 import app.vela.ui.dpadHighlight
 import app.vela.ui.formatDistance
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 import app.vela.ui.theme.isAppInDarkTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The "Parking nearby" list: the point it is open for, or null. The parking button's menu and a
  *  car park's own page open it, [ParkingNearbyHost] draws it over the map screen. */
@@ -102,6 +107,9 @@ internal fun ParkingNearbyHost(load: suspend (LatLng) -> List<ParkingLot>?, onPi
     ParkingNearbyList(at, load, onPick) { ParkingNearby.at.value = null }
 }
 
+/** How long the rows wait for the counts of free spaces. */
+private const val COUNTS_MS = 2_500L
+
 /** What came back; [lots] is null when the request failed. */
 private class Answer(val lots: List<ParkingLot>?)
 
@@ -116,7 +124,13 @@ private fun ParkingNearbyList(at: LatLng, load: suspend (LatLng) -> List<Parking
     val answer by produceState(NearbyParking.peek(at)?.let(::Answer), at) {
         if (value == null) value = Answer(load(at))
     }
-    val lots = answer?.lots.orEmpty()
+    // Free spaces, where a city or a state counts them. The rows wait for them a moment, so that no row grows under a finger; a late count still comes.
+    val counts by produceState<List<SpaceCount>?>(null, at) {
+        val late = launch { delay(COUNTS_MS); if (value == null) value = emptyList() }
+        value = FeedSwitches.feeds?.let { ParkingSpaces(it).around(at) }.orEmpty()
+        late.cancel()
+    }
+    val lots = remember(answer, counts) { counts?.let { ParkingSpaces.join(answer?.lots.orEmpty(), it, at) }.orEmpty() }
     val category = stringResource(R.string.cat_parking)
     val closeFocus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
@@ -137,7 +151,7 @@ private fun ParkingNearbyList(at: LatLng, load: suspend (LatLng) -> List<Parking
                 Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
                     if (lots.isEmpty()) {
                         val note = when {
-                            answer == null -> R.string.parking_nearby_loading
+                            answer == null || counts == null -> R.string.parking_nearby_loading
                             answer?.lots == null -> R.string.parking_nearby_failed
                             else -> R.string.parking_nearby_none
                         }
@@ -146,28 +160,31 @@ private fun ParkingNearbyList(at: LatLng, load: suspend (LatLng) -> List<Parking
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         )
                     }
-                    lots.forEachIndexed { i, lot ->
+                    lots.forEachIndexed { i, row ->
+                        val lot = row.lot
                         val name = lot.name ?: stringResource(kindName(lot.kind))
-                        LotRow(lot, name, ink, dim, dark) {
+                        LotRow(lot, row.now, name, ink, dim, dark) {
                             onDismiss()
                             onPick(ParkingNearby.placeOf(lot, name, category))
                         }
                         if (i < lots.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = line)
                     }
                 }
+                val credits = lots.mapNotNull { it.now?.feed }
+                if (credits.isNotEmpty()) FeedCredits(credits, dim, Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
             }
         }
     }
 }
 
 @Composable
-private fun LotRow(lot: ParkingLot, name: String, ink: Color, dim: Color, dark: Boolean, onClick: () -> Unit) {
+private fun LotRow(lot: ParkingLot, now: SpaceCount?, name: String, ink: Color, dim: Color, dark: Boolean, onClick: () -> Unit) {
     // The kind is said once: a car park with no name is named by it already.
     val about = listOfNotNull(
+        formatDistance(lot.distanceMeters),
         lot.kind.takeIf { lot.name != null && it != ParkingKind.OTHER }?.let { stringResource(kindName(it)) },
         lot.capacity?.let { pluralStringResource(R.plurals.parking_nearby_spaces, it, it) },
         lot.fee?.let { stringResource(if (it) R.string.parking_nearby_paid else R.string.parking_nearby_free) },
-        formatDistance(lot.distanceMeters),
     ).joinToString(" \u00B7 ") { app.vela.ui.nav.bidiIsolate(it) }
     Row(
         Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
@@ -176,7 +193,14 @@ private fun LotRow(lot: ParkingLot, name: String, ink: Color, dim: Color, dark: 
     ) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(about, style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(about, style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val live = listOfNotNull(
+                now?.free?.let { pluralStringResource(R.plurals.parking_nearby_free_now, it, it) },
+                now?.hourly?.let { stringResource(R.string.parking_nearby_hourly, it) },
+            )
+            if (live.isNotEmpty()) {
+                Text(live.joinToString(" \u00B7 "), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
         Spacer(Modifier.width(10.dp))
         Row(
