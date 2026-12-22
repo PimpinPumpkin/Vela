@@ -35,6 +35,8 @@ logged-out browser's. They are not tied to an account.
 - **A few open services** get small, specific requests (map tiles, routing, address lookups,
   transit boards, terrain). The table lists them.
 - **Your places, history and settings stay on the phone.** There is no cloud sync.
+- **"Save trip"** asks the services below what opening the place, its routes, its departures and Street View would ask, all at once, and
+  OpenFreeMap for the map along the way. The copy stays on the phone.
 
 ## What each service receives
 

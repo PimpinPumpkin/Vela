@@ -74,7 +74,9 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     val place = state.selected ?: return
     if (place.id.startsWith("shape:")) return // a drawn line or area has no one place to stand
     if (state.navigating || state.directionsOpen || state.transitNav != null || state.streetView != null || state.streetViewLoading) return
-    if (app.vela.ui.GoogleFree.on.value || state.offline) return
+    // Offline only the picture a saved trip to this place holds.
+    val kept = remember(state.offline, place.id, state.savedTrips) { if (state.offline) vm.savedTrips.picture(place.location) else null }
+    if (app.vela.ui.GoogleFree.on.value || (state.offline && kept == null)) return
     val pano = place.svPanoId?.takeIf { app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value }
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
@@ -119,9 +121,9 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
         val tile = if (material) MaterialTheme.colorScheme.secondaryContainer else Color(0xFF3C4043)
         val tileInk = if (material) MaterialTheme.colorScheme.onSecondaryContainer else Color.White
         Box(Modifier.clip(shape).background(tile)) {
-            if (url != null && !failed) {
+            if ((kept != null || url != null) && !failed) {
                 coil.compose.AsyncImage(
-                    model = url,
+                    model = kept ?: url,
                     contentDescription = label,
                     contentScale = ContentScale.Crop,
                     onError = { failed = true },

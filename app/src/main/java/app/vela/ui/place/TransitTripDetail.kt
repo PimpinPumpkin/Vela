@@ -204,10 +204,16 @@ private fun OnBoardBlock(level: TransitCrowding, dark: Boolean, ink: Color) {
 internal fun barDuration(label: String): String =
     label.replace(Regex("""(\d+)h"""), "$1 hr").replace(Regex("""(\d+)m"""), "$1 min").replace(Regex("""(\d+)d"""), "$1 d")
 
-/** The bottom of the trip's page: Start (the guided trip), Share, and the trip's length and arrival. */
+/** What the Save trip pill shows: a running save wins over an older saved copy, a failed one is [IDLE] again. */
+enum class SaveTripPill { IDLE, SAVING, SAVED }
+
+internal fun saveTripPill(tripSaved: Boolean, saving: Boolean): SaveTripPill =
+    if (saving) SaveTripPill.SAVING else if (tripSaved) SaveTripPill.SAVED else SaveTripPill.IDLE
+
+/** The bottom of the trip's page: Start (the guided trip), Share, Save trip, and the trip's length and arrival. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TransitTripBar(t: TransitItinerary, dest: String, dark: Boolean, ink: Color, dim: Color, onStart: () -> Unit) {
+internal fun TransitTripBar(t: TransitItinerary, dest: String, dark: Boolean, ink: Color, dim: Color, save: SaveTripPill = SaveTripPill.IDLE, onSaveTrip: (() -> Unit)? = null, onStart: () -> Unit) {
     val context = LocalContext.current
     // A flow row, so a pill is never cut: when they do not fit on one line, the length drops to a line of its own.
     FlowRow(
@@ -219,6 +225,13 @@ internal fun TransitTripBar(t: TransitItinerary, dest: String, dark: Boolean, in
         BarPill(Sym.Share, stringResource(R.string.place_share), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, {
             shareText(context, tripShareText(t, dest, Clock24.on.value))
         }, Modifier.align(Alignment.CenterVertically))
+        if (onSaveTrip != null) BarPill(
+            if (save == SaveTripPill.SAVED) Sym.Bookmark else Sym.BookmarkBorder,
+            stringResource(when (save) { SaveTripPill.SAVING -> R.string.trip_status_running; SaveTripPill.SAVED -> R.string.place_saved; else -> R.string.trip_save }),
+            MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
+            { if (save != SaveTripPill.SAVING) onSaveTrip() },
+            Modifier.align(Alignment.CenterVertically),
+        )
         Column(Modifier.weight(1f).align(Alignment.CenterVertically), horizontalAlignment = Alignment.End) {
             tripDurationLabel(t.durationText)?.let { Text(barDuration(it), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ink) }
             val arrive = feedClock(t.arrivalEpochSec, t.arrivalText, Clock24.on.value, zone = arrivalZone(t))

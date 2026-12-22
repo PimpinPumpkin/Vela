@@ -212,6 +212,8 @@ object OtherLocationsAuto {
 /** The sheet's "Rename" for a saved place, set by the view model: a holder instead of one more
  *  PlaceSheet callback, since MapScreen cannot take another argument (the method size limit). */
 object SavedActions {
+    /** "Save trip" on a place or a transit trip: keeps the way there for offline (SPEC 5.14). */
+    @Volatile var saveTrip: ((app.vela.core.model.Place) -> Unit)? = null
     @Volatile var rename: ((place: app.vela.core.model.Place, name: String) -> Unit)? = null
 }
 

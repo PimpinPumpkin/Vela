@@ -2583,9 +2583,7 @@ fun MapScreen(
                     }
                     // The "download this area" tile save: the ONE progress surface for it (its
                     // per-tick status flashes are gone - they stacked a second banner, 2026-07-23).
-                    state.areaDownloadPct?.let { pct ->
-                        RegionDownloadCard(name = "", places = false, pct = pct, area = true, onCancel = { vm.cancelAreaDownload() })
-                    }
+                    SavingCards(state, vm)
                 }
                 if (bareMap) {
                     // A newer release on GitHub (self-updater; the check is a Settings toggle).
@@ -4127,6 +4125,11 @@ private fun BoxScope.ClassicDirectionsHost(
         onSearchAlongRoute = vm::searchAlongRoute,
         onWalkDirections = vm::walkDirections,
         onStartTransit = vm::startTransitNav,
+        onSaveTrip = vm.savedTrips::saveFromChooser,
+        saveTrip = app.vela.ui.place.saveTripPill(
+            tripSaved = state.savedTrips.any { it.complete && it.destName == state.selected?.name },
+            saving = state.tripSave?.let { !it.done && it.name == state.selected?.name } == true,
+        ),
         resumeTrip = state.transitResumeTrip,
         onResumeConsumed = vm::consumeTransitResume,
         originName = if (state.directionsReversed) state.selected?.name else state.directionsOrigin?.name,
@@ -4861,6 +4864,7 @@ private fun SearchEntryContent(
                     icon = when (s.kind) {
                         app.vela.ui.map.LocalSuggestion.Kind.RECENT_QUERY -> Sym.History
                         app.vela.ui.map.LocalSuggestion.Kind.RECENT_PLACE -> Sym.Place
+                        app.vela.ui.map.LocalSuggestion.Kind.TRIP_PLACE -> Sym.CloudDownload
                         app.vela.ui.map.LocalSuggestion.Kind.SAVED_PLACE -> Sym.Bookmark
                         app.vela.ui.map.LocalSuggestion.Kind.CONTACT -> Sym.Person
                     },
@@ -5769,6 +5773,15 @@ private fun VoiceDownloadCard(installing: Boolean, pct: Float, onCancel: (() -> 
 /** Progress card for a region (state/country) offline download — the routing graph, then the
  *  region's place pack. Mirrors [VoiceDownloadCard] so a Settings-started download stays visible
  *  on the map. */
+/** The map area being saved, and the trip being saved piece by piece (SPEC 5.14). */
+@Composable
+private fun SavingCards(state: MapUiState, vm: MapViewModel) {
+    state.areaDownloadPct?.let { pct ->
+        RegionDownloadCard(name = "", places = false, pct = pct, area = true, onCancel = { vm.cancelAreaDownload() })
+    }
+    state.tripSave?.let { TripSaveCard(it, onCancel = vm.savedTrips::cancel, onDismiss = vm.savedTrips::dismiss) }
+}
+
 @Composable
 private fun RegionDownloadCard(name: String, places: Boolean, pct: Int, area: Boolean = false, stage: Int = 0, fileStep: Int? = null, onCancel: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Card(
