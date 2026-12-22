@@ -410,7 +410,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
-| `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
+| `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link, opened as a Custom Tab over the app (`ui/InAppBrowser`): an `ACTION_VIEW` with a null session extra and no library, which a browser without Custom Tabs opens as a plain link. Its selector admits browsers only, so a `google.com/maps/reserve` page does not come back to Vela on a phone where Vela opens Google Maps links |
 | `featureId` | `[1][10]` | `0xHIGH:0xLOW` |
 | `placeId` | `[1][78]` | |
 | `photos` | `[1][72][0]` | FIFE URL at `[i][6][0]`, resized with `=w500-h350`. Landmark extras at `[1][204][0][i][1][2][0][0]` (compiled) |

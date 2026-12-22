@@ -1093,7 +1093,7 @@ fun PlaceSheet(
                 // Google's own action (Order online / Reserve a table / Book online) when parsed.
                 if (!place.actionLabel.isNullOrBlank() && place.actionUrl != null && !app.vela.ui.HideExternalLinks.on.value) {
                     ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
+                        place.actionUrl?.let { app.vela.ui.InAppBrowser.open(context, it) }
                     }
                 }
                 place.phone?.let { ph ->
@@ -1343,7 +1343,7 @@ fun PlaceSheet(
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
                         .dpadHighlight(RoundedCornerShape(12.dp))
                         .clickable {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
+                            place.actionUrl?.let { app.vela.ui.InAppBrowser.open(context, it) }
                         }
                         .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
