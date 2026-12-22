@@ -659,6 +659,8 @@ class MapViewModel @Inject constructor(
     private val ukFuel = UkFuelPrices(appContext, viewModelScope, _state, http)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
     private val bikeShare = BikeShareStations(appContext, viewModelScope, _state, http)
+    // The transit agencies' service alerts on the map, with the transit lines (SPEC 8).
+    private val transitAlertSigns = TransitAlertSigns(viewModelScope, _state)
     // Bike-share trips beside the bike routes while the Bike tab's chip is on (SPEC 8).
     private val bikeShareTrips = BikeShareTripSearch(http)
     private var bikeShareJob: Job? = null
@@ -1062,6 +1064,7 @@ class MapViewModel @Inject constructor(
         ukFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
+        transitAlertSigns.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { app.vela.ui.TransitLayer.on.value }.collect {
@@ -10348,6 +10351,7 @@ class MapViewModel @Inject constructor(
         refreshTransitStops(south, west, north, east, zoom) // + canonical GTFS stop icons at street zoom
         refreshTransitLines(south, west, north, east, zoom) // + rail lines in their own colors, when that layer is on
         bikeShare.onViewport(south, west, north, east, zoom) // + bike-share stations, when that layer is on
+        transitAlertSigns.onViewport(south, west, north, east, zoom) // + service alerts, with the transit lines
         refreshImageryYear(south, west, north, east) // + the capture year for the satellite attribution
         refreshSatDeep(south, west, north, east, zoom) // + deep-zoom imagery availability (issue #244)
         // Half-diagonal of the visible box — used to hand the map only the POIs near the view (the

@@ -17,6 +17,8 @@ class GtfsIndex(val agencies: List<Agency>, val routes: List<Route>, val stops: 
     private val routeIds = routes.mapTo(HashSet()) { it.id }
 
     fun hasRoute(id: String) = id in routeIds
+    private val stopById by lazy { stops.associateBy { it.id } }
+    fun stop(id: String): Stop? = stopById[id]
     fun agencyName(id: String?): String? = agencies.firstOrNull { it.id == id }?.name ?: agencies.singleOrNull()?.name.takeIf { id.isNullOrEmpty() }
 
     /** The routes a board's line label means: short name equal, long name equal, or a label that starts or ends with the short name ("201 Larkspur"). */

@@ -38,6 +38,9 @@ import app.vela.ui.HideExternalLinks
 import app.vela.ui.StopAlertsPref
 import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
+import app.vela.core.model.LatLng
+import app.vela.core.model.TransitItinerary
+import app.vela.core.model.TransitStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,13 +54,37 @@ internal object StopAlertSource {
 
     fun useClient(http: OkHttpClient) { alerts = StopAlerts(http) }
 
-    suspend fun of(place: Place, labels: List<String>): List<ServiceAlerts.Alert> {
-        val from = alerts ?: return emptyList()
-        return one.withLock {
-            withContext(Dispatchers.IO) {
-                from.at(place.location.lat, place.location.lng, place.name, labels, AppLocale.effective().language, GoogleFree.on.value)
-            }
+    /** Whether anything may be asked for now. */
+    fun allowed(): Boolean = StopAlertsPref.on.value && !LowDataMode.enabled
+
+    suspend fun of(place: Place, labels: List<String>): List<ServiceAlerts.Alert> =
+        ask { at(place.location.lat, place.location.lng, place.name, labels, lang(), GoogleFree.on.value) }.orEmpty()
+
+    /** The alerts on a run's whole line, looked at from the stop it is boarded at. */
+    suspend fun ofLine(step: TransitStep): List<ServiceAlerts.Alert> {
+        val at = (step.boardStop ?: step.alightStop)?.location ?: return emptyList()
+        val label = step.line?.name?.trim()?.ifEmpty { null } ?: return emptyList()
+        return ask { line(at.lat, at.lng, label, lang(), GoogleFree.on.value) }.orEmpty()
+    }
+
+    /** The alerts on a planned trip while it runs: its lines where they are boarded and left. */
+    suspend fun ofTrip(trip: TransitItinerary): List<ServiceAlerts.Alert> = trip.steps.filter { it.rental == null }.flatMap { step ->
+        val label = step.line?.name?.trim()?.ifEmpty { null } ?: return@flatMap emptyList()
+        listOf(step.boardStop to trip.departureEpochSec, step.alightStop to trip.arrivalEpochSec).flatMap { (stop, sec) ->
+            val at = stop?.location ?: return@flatMap emptyList()
+            ask { if (sec != null) at(at.lat, at.lng, stop.name, listOf(label), lang(), GoogleFree.on.value, sec) else at(at.lat, at.lng, stop.name, listOf(label), lang(), GoogleFree.on.value) }.orEmpty()
         }
+    }.distinctBy { it.header to it.body }
+
+    /** The signs for a map view, or null when nothing could be asked. */
+    suspend fun onMap(south: Double, west: Double, north: Double, east: Double, lines: Map<String, LatLng>): List<StopAlerts.OnMap>? =
+        ask { onMap(south, west, north, east, lines, lang(), GoogleFree.on.value) }
+
+    private fun lang() = AppLocale.effective().language
+
+    private suspend fun <T> ask(what: StopAlerts.() -> T): T? {
+        val from = alerts?.takeIf { allowed() } ?: return null
+        return one.withLock { withContext(Dispatchers.IO) { from.what() } }
     }
 }
 
@@ -71,8 +98,38 @@ internal fun StopAlertCards(place: Place, board: StopDepartures?, ink: Color, di
     val labels = lineLabels(board)
     var alerts by remember(place.id) { mutableStateOf(emptyList<ServiceAlerts.Alert>()) }
     LaunchedEffect(place.id, labels) { alerts = StopAlertSource.of(place, labels) }
+    AlertList(alerts, place.id, ink, dim)
+}
+
+/** The alerts on the whole line of an opened run, under its header. */
+@Composable
+internal fun LineAlertCards(step: TransitStep?, ink: Color, dim: Color) {
+    if (step == null || !StopAlertSource.allowed()) return
+    var alerts by remember(step) { mutableStateOf(emptyList<ServiceAlerts.Alert>()) }
+    LaunchedEffect(step) { alerts = StopAlertSource.ofLine(step) }
+    Column(Modifier.padding(horizontal = 16.dp)) { AlertList(alerts, step, ink, dim) }
+}
+
+/** The alerts on a planned trip that Google's own list ([TransitItinerary.alerts]) does not have. [full] shows each as a card, else the first as one line. */
+@Composable
+internal fun TripAlerts(trip: TransitItinerary, full: Boolean, ink: Color, dim: Color) {
+    if (!StopAlertSource.allowed() || trip.steps.none { it.line != null }) return
+    var alerts by remember(trip) { mutableStateOf(emptyList<ServiceAlerts.Alert>()) }
+    LaunchedEffect(trip) { alerts = StopAlertSource.ofTrip(trip) }
+    val own = alerts.filter { a -> trip.alerts.none { it.trim().equals(a.header.trim(), ignoreCase = true) } }
+    if (full) { AlertList(own, trip, ink, dim); return }
+    val first = own.firstOrNull() ?: return
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Sym.Warning, contentDescription = stringResource(R.string.stop_alert_cd), tint = AMBER, modifier = Modifier.size(18.dp))
+        Text(first.header, style = MaterialTheme.typography.bodyMedium, color = AMBER, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** [SHOWN] alerts and "N more". */
+@Composable
+internal fun AlertList(alerts: List<ServiceAlerts.Alert>, key: Any, ink: Color, dim: Color) {
     if (alerts.isEmpty()) return
-    var all by remember(place.id) { mutableStateOf(false) }
+    var all by remember(key) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         (if (all) alerts else alerts.take(SHOWN)).forEach { AlertCard(it, ink, dim) }
         if (!all && alerts.size > SHOWN) {

@@ -9929,11 +9929,17 @@ OpenStreetMap's own station objects decide.
 
 #### Service alerts
 
-- With "Service alerts on stop pages" on (Settings > Places, `StopAlertsPref`, key `stop_service_alerts_on`,
-  off by default), a stop page shows its transit agencies' alerts above the departures
-  (`ui/place/StopAlertCards`): three, then "N more alerts", each opening to the longer text and the agency's
-  own page. Nothing is asked with "Use less data" (`LowDataMode`), and nothing before the board is in, since
-  the board names the lines.
+- With "Transit service alerts" on (Settings > Places, `StopAlertsPref`, key `stop_service_alerts_on`, on by
+  default), a stop page shows its transit agencies' alerts above the departures (`ui/place/StopAlertCards`):
+  three, then "N more alerts", each opening to the longer text and the agency's own page. An opened run shows its
+  line's alerts, at whichever stop (`StopAlerts.line`). A planned trip shows the ones on its lines at the stops where
+  they are boarded and left, judged at the trip's own times, the first of them as one line on the closed card; one
+  that Google's reply lists already is not repeated.
+- While the transit lines are shown, from zoom 12 and not in a drive, the map has an amber sign on each stop an alert
+  names and on each drawn line one names (`TransitAlertSigns`, `StopAlerts.onMap`, at most 300 signs and three
+  feeds a view). An alert for a whole agency has no sign. A tap opens the alerts. 
+- Nothing is asked with "Use less data" (`LowDataMode`), and a stop page asks nothing before its board is in,
+  since the board names the lines.
 - `alert_feeds.json` lists 386 GTFS-Realtime alert feeds that need no key, from the Mobility Database
   (Apache 2.0) and Transitous' feed list (CC0), each with the box its schedule covers. `AlertFeeds.at` takes
   the ones whose box holds the stop, the smallest first, at most three. `scripts/check-alert-feeds.py` asks

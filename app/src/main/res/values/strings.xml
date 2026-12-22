@@ -189,8 +189,10 @@
     <string name="settings_show_reviews_hint">Off = place pages show no reviews, and Vela never fetches them.</string>
     <string name="settings_load_photos">Load photos</string>
     <string name="settings_load_photos_hint">Off = place pages show no photos, and nothing gets downloaded for them. Saves data.</string>
-    <string name="settings_stop_alerts">Service alerts on stop pages</string>
-    <string name="settings_stop_alerts_hint">A stop page shows what its transit agencies say about closures, detours and delays there, where an agency publishes a feed. Opening a stop then asks those agencies. Off by default.</string>
+    <string name="settings_stop_alerts">Transit service alerts</string>
+    <string name="settings_stop_alerts_hint">Shows what the transit agencies say about closures, detours and delays: on stops, lines and trips, and as signs on the map while the transit lines are shown. Opening one of these asks the agencies of the area, where they publish a feed.</string>
+    <string name="transit_alert_off">Turn service alerts off</string>
+    <string name="transit_alert_line">Line %1$s</string>
     <string name="stop_alert_cd">Service alert</string>
     <string name="stop_alert_page">Agency page</string>
     <plurals name="stop_alerts_more">

@@ -4,14 +4,14 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 
 /**
- * Whether a stop page asks the stop's transit agencies for their service alerts (SPEC 8, Service alerts). Same
- * reactive-holder shape as [BikeShareLayer]. OFF by default: the agencies are other servers, so a rider opts in.
+ * Whether stops, lines, trips and the transit map show the agencies' service alerts (SPEC 8, Service alerts). Same
+ * reactive-holder shape as [BikeShareLayer]. ON by default.
  */
 object StopAlertsPref {
-    val on = mutableStateOf(false)
+    val on = mutableStateOf(true)
 
     fun init(context: Context) {
-        on.value = prefs(context).getBoolean(KEY, false)
+        on.value = prefs(context).getBoolean(KEY, true)
     }
 
     fun set(context: Context, value: Boolean) {

@@ -4,6 +4,7 @@ import app.vela.core.VelaConfig
 import app.vela.core.config.CalibrationStore
 import app.vela.core.data.transit.ServiceAlerts.Alert
 import app.vela.core.data.transit.ServiceAlerts.Selector
+import app.vela.core.model.LatLng
 import app.vela.core.net.GoogleUsage
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -20,18 +21,32 @@ internal object AlertMatcher {
     class Stop(val stopIds: Set<String>, val lines: List<Line>)
     class Line(val routeIds: Set<String>, val names: Set<String>, val types: Set<Int>, val agencies: Set<String>)
 
-    fun stopOf(index: GtfsIndex, stopIds: Set<String>, labels: List<String>): Stop {
+    fun stopOf(index: GtfsIndex, stopIds: Set<String>, labels: List<String>): Stop = Stop(stopIds, labels.ifEmpty { listOf("") }.map { lineOf(index, it) })
+
+    fun lineOf(index: GtfsIndex, label: String): Line {
         val only = index.agencies.singleOrNull()
-        return Stop(stopIds, labels.ifEmpty { listOf("") }.map { label ->
-            val routes = index.routesNamed(label)
-            val agencies = routes.flatMap { listOfNotNull(it.agencyId, index.agencyName(it.agencyId)) } + listOfNotNull(only?.id, only?.name)
-            Line(
-                routes.mapTo(HashSet()) { it.id },
-                (routes.map { it.shortName } + label).map(GtfsIndex::norm).filter { it.isNotEmpty() }.toSet(),
-                routes.mapNotNull { it.type }.toSet(),
-                agencies.map(GtfsIndex::norm).toSet(),
-            )
-        })
+        val routes = index.routesNamed(label)
+        val agencies = routes.flatMap { listOfNotNull(it.agencyId, index.agencyName(it.agencyId)) } + listOfNotNull(only?.id, only?.name)
+        return Line(
+            routes.mapTo(HashSet()) { it.id },
+            (routes.map { it.shortName } + label).map(GtfsIndex::norm).filter { it.isNotEmpty() }.toSet(),
+            routes.mapNotNull { it.type }.toSet(),
+            agencies.map(GtfsIndex::norm).toSet(),
+        )
+    }
+
+    /** The alerts in force at [nowSec] on a whole line, at any of its stops. With [named] only those that name the line itself and no stop. */
+    fun ofLine(alerts: List<Alert>, line: Line, index: GtfsIndex, nowSec: Long, named: Boolean = false): List<Alert> {
+        val anywhere = Stop(emptySet(), listOf(line))
+        return alerts.filter { it.activeAt(nowSec) }
+            .mapNotNull { a ->
+                a.selectors.mapNotNull { s ->
+                    if (named && (s.routeId == null || s.stopId != null)) null
+                    else if (s.stopId != null && s.routeId == null) null
+                    else reach(s.copy(stopId = null), anywhere, line, index)
+                }.minOrNull()?.let { a to it }
+            }
+            .sortedBy { it.second }.map { it.first }.distinctBy { it.header to it.body }
     }
 
     /** How close an alert is to the stop: 0 names the stop, 1 its line, 2 the whole agency; null when [sel] is about something else. */
@@ -52,7 +67,7 @@ internal object AlertMatcher {
 }
 
 /**
- * The service alerts of a stop page (SPEC 8, Service alerts): the alert feeds whose service area holds the stop ([AlertFeeds]), and
+ * The service alerts of a stop, a line, a trip and a map view (SPEC 8, Service alerts): the alert feeds whose service area holds the stop ([AlertFeeds]), and
  * for a feed with an alert in force its schedule's small tables, which turn the page's lines and place into the feed's own ids. A feed
  * whose schedule does not know the stop gives nothing, so agencies whose areas overlap never lend each other alerts.
  *
@@ -77,16 +92,50 @@ class StopAlerts(
     private val schedules = HashMap<String, Kept<GtfsIndex>>()
 
     /** The alerts for the stop called [name] at [lat], [lng] where the lines [labels] call, texts in [language]. [googleOff] leaves out schedules kept on Google's storage, and with them their feeds. */
-    fun at(lat: Double, lng: Double, name: String?, labels: List<String>, language: String, googleOff: Boolean): List<Alert> {
-        val now = clock() / 1000
-        return AlertFeeds.at(lat, lng, feeds, moved()).filter { it.scheduleUrl.isNotEmpty() && !(googleOff && onGoogle(it.scheduleUrl)) }.take(MAX_FEEDS).flatMap { f ->
-            val inForce = kept(alerts, f.url + "|" + language, TTL_MS) { ServiceAlerts.parse(feedBytes(f.url), language) }.orEmpty().filter { it.activeAt(now) }
-            if (inForce.isEmpty()) return@flatMap emptyList()
-            val index = kept(schedules, f.scheduleUrl, DAY_MS) { schedule(f.scheduleUrl) } ?: return@flatMap emptyList()
+    fun at(lat: Double, lng: Double, name: String?, labels: List<String>, language: String, googleOff: Boolean, atSec: Long = clock() / 1000): List<Alert> =
+        ready(AlertFeeds.at(lat, lng, feeds, moved()), language, googleOff, atSec).flatMap { (inForce, index) ->
             val ids = index.stopsAt(name, lat, lng)
-            if (ids.isEmpty()) emptyList() else AlertMatcher.match(inForce, AlertMatcher.stopOf(index, ids, labels), index, now)
+            if (ids.isEmpty()) emptyList() else AlertMatcher.match(inForce, AlertMatcher.stopOf(index, ids, labels), index, atSec)
         }
+
+    /** The alerts on the line [label] anywhere along it, looked at from a stop of it at [lat], [lng]. */
+    fun line(lat: Double, lng: Double, label: String, language: String, googleOff: Boolean, atSec: Long = clock() / 1000): List<Alert> =
+        ready(AlertFeeds.at(lat, lng, feeds, moved()), language, googleOff, atSec).flatMap { (inForce, index) ->
+            if (index.routesNamed(label).isEmpty()) emptyList() else AlertMatcher.ofLine(inForce, AlertMatcher.lineOf(index, label), index, atSec)
+        }.distinctBy { it.header to it.body }
+
+    /** A sign for the map: the stop or the line ([line]) called [title], where it stands and its alerts. */
+    data class OnMap(val id: String, val title: String, val line: Boolean, val lat: Double, val lng: Double, val alerts: List<Alert>)
+
+    /** The alerts that name a stop in the view, and those that name a whole line of [lines] (its label and where its sign goes). Nothing for a view over a degree wide. */
+    fun onMap(south: Double, west: Double, north: Double, east: Double, lines: Map<String, LatLng>, language: String, googleOff: Boolean): List<OnMap> {
+        if (north - south > MAX_VIEW_DEG || east - west > MAX_VIEW_DEG) return emptyList()
+        val now = clock() / 1000
+        val out = LinkedHashMap<String, OnMap>()
+        fun add(id: String, title: String, line: Boolean, lat: Double, lng: Double, a: Alert) {
+            val was = out[id]
+            out[id] = was?.copy(alerts = (was.alerts + a).distinctBy { it.header to it.body }) ?: OnMap(id, title, line, lat, lng, listOf(a))
+        }
+        for ((inForce, index) in ready(AlertFeeds.meeting(south, west, north, east, feeds, moved()), language, googleOff, now)) {
+            for (a in inForce) for (sel in a.selectors) {
+                val st = sel.stopId?.takeIf { sel.tripId == null }?.let(index::stop) ?: continue
+                if (st.lat in south..north && st.lng in west..east && out.size < MAX_SIGNS) add("s|" + st.id, st.name, false, st.lat, st.lng, a)
+            }
+            for ((label, at) in lines) {
+                if (index.routesNamed(label).isEmpty()) continue
+                AlertMatcher.ofLine(inForce, AlertMatcher.lineOf(index, label), index, now, named = true).forEach { add("l|$label", label, true, at.lat, at.lng, it) }
+            }
+        }
+        return out.values.toList()
     }
+
+    /** The first [MAX_FEEDS] of [of] with an alert in force at [atSec], each with its schedule. */
+    private fun ready(of: List<AlertFeeds.Feed>, language: String, googleOff: Boolean, atSec: Long): List<Pair<List<Alert>, GtfsIndex>> =
+        of.filter { it.scheduleUrl.isNotEmpty() && !(googleOff && onGoogle(it.scheduleUrl)) }.take(MAX_FEEDS).mapNotNull { f ->
+            val inForce = kept(alerts, f.url + "|" + language, TTL_MS) { ServiceAlerts.parse(feedBytes(f.url), language) }.orEmpty().filter { it.activeAt(atSec) }
+            if (inForce.isEmpty()) return@mapNotNull null
+            inForce to (kept(schedules, f.scheduleUrl, DAY_MS) { schedule(f.scheduleUrl) } ?: return@mapNotNull null)
+        }
 
     private fun <T : Any> kept(map: HashMap<String, Kept<T>>, key: String, ttlMs: Long, load: () -> T): T? {
         synchronized(map) { map[key] }?.let { if (clock() - it.at < (if (it.value != null) ttlMs else RETRY_MS)) return it.value }
@@ -104,6 +153,8 @@ class StopAlerts(
         const val DAY_MS = 24 * 3_600_000L
         /** The most feeds asked for one stop, the smallest service areas first. */
         const val MAX_FEEDS = 3
+        private const val MAX_VIEW_DEG = 1.0
+        private const val MAX_SIGNS = 300
 
         internal fun onGoogle(url: String): Boolean = url.toHttpUrlOrNull()?.let { GoogleUsage.isGoogle(it.host) } == true
     }

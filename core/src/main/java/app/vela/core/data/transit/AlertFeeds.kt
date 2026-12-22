@@ -22,6 +22,7 @@ object AlertFeeds {
         val south: Double, val west: Double, val north: Double, val east: Double,
     ) {
         fun contains(lat: Double, lng: Double) = lat in south..north && lng in west..east
+        fun meets(s: Double, w: Double, n: Double, e: Double) = s <= north && n >= south && w <= east && e >= west
     }
 
     private const val RESOURCE = "/app/vela/core/data/transit/alert_feeds.json"
@@ -46,6 +47,12 @@ object AlertFeeds {
     /** The feeds whose box holds the point, the smallest first (a city's before a whole country's), with the remote settings'
      *  addresses ([moved], by feed id, SPEC 11) put in; an empty address leaves the feed out. */
     fun at(lat: Double, lng: Double, feeds: List<Feed> = shipped, moved: Map<String, String> = emptyMap()): List<Feed> =
-        feeds.filter { it.contains(lat, lng) }.sortedBy { (it.north - it.south) * (it.east - it.west) }
-            .mapNotNull { f -> moved[f.id]?.let { if (it.isEmpty()) null else f.copy(url = it) } ?: f.takeIf { f.id !in moved } }
+        smallestFirst(feeds.filter { it.contains(lat, lng) }, moved)
+
+    /** The same for the feeds whose box meets a map view. */
+    fun meeting(south: Double, west: Double, north: Double, east: Double, feeds: List<Feed> = shipped, moved: Map<String, String> = emptyMap()): List<Feed> =
+        smallestFirst(feeds.filter { it.meets(south, west, north, east) }, moved)
+
+    private fun smallestFirst(feeds: List<Feed>, moved: Map<String, String>) = feeds.sortedBy { (it.north - it.south) * (it.east - it.west) }
+        .mapNotNull { f -> moved[f.id]?.let { if (it.isEmpty()) null else f.copy(url = it) } ?: f.takeIf { f.id !in moved } }
 }

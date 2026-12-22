@@ -48,6 +48,39 @@ class StopAlertsTest {
         assertEquals(listOf("line here", "line", "agency"), s.elm5())
     }
 
+    @Test fun aLineHasItsAlertsAtEveryStopAndNoOtherStopsOnes() {
+        val s = alerts(
+            alert("agency", AlertBytes.sel(agency = "Davis Transit")),
+            alert("line", AlertBytes.sel(route = "22")),
+            alert("line at 8th", AlertBytes.sel(route = "22", stop = "102")),
+            alert("8th only", AlertBytes.sel(stop = "102")),
+            alert("other line", AlertBytes.sel(route = "23-1")),
+        )
+        assertEquals(listOf("line", "line at 8th", "agency"), s.line(38.54, -121.74, "22", "en", false).map { it.header })
+        assertTrue(s.line(38.54, -121.74, "99", "en", false).isEmpty())
+    }
+
+    @Test fun theMapGetsASignForAStopAndForANamedLine() {
+        val s = alerts(
+            alert("agency", AlertBytes.sel(agency = "Davis Transit")),
+            alert("line", AlertBytes.sel(route = "22")),
+            alert("5th", AlertBytes.sel(stop = "101")),
+            alert("5th too", AlertBytes.sel(route = "22", stop = "101")),
+            alert("8th", AlertBytes.sel(stop = "102")),
+        )
+        val at = app.vela.core.model.LatLng(38.543, -121.74)
+        fun signs(north: Double) = s.onMap(38.53, -121.75, north, -121.73, mapOf("22" to at, "77" to at), "en", false).map { Triple(it.title, it.line, it.alerts.map { a -> a.header }) }
+        assertEquals(listOf(Triple("Elm St @ 5th St", false, listOf("5th", "5th too")), Triple("22", true, listOf("line"))), signs(38.545))
+        assertEquals(3, signs(38.55).size)
+        assertTrue("a view over a degree wide", signs(39.6).isEmpty())
+    }
+
+    @Test fun aTripIsJudgedAtItsOwnTime() {
+        val later = clock / 1000 + 7200
+        val s = StopAlerts(listOf(feed("a")), { clock }, { emptyMap() }, { AlertBytes.feed(0L, alert("line", AlertBytes.sel(route = "22"))) }, { index })
+        assertEquals(listOf("line"), s.at(38.54001, -121.74001, "Elm St at 5th St", listOf("22"), "en", false, later).map { it.header })
+    }
+
     @Test fun aStopTheScheduleDoesNotKnowGetsNothing() {
         assertTrue(alerts(alert("agency", AlertBytes.sel(agency = "Davis Transit"))).at(38.58, -121.75, "Elsewhere", listOf("22"), "en", false).isEmpty())
     }
