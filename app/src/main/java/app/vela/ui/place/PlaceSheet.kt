@@ -1217,6 +1217,7 @@ fun PlaceSheet(
             }
                 },
             ) {
+            StopAlertCards(place, stopDepartures, ink, dim)
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }

@@ -189,6 +189,14 @@
     <string name="settings_show_reviews_hint">Off = place pages show no reviews, and Vela never fetches them.</string>
     <string name="settings_load_photos">Load photos</string>
     <string name="settings_load_photos_hint">Off = place pages show no photos, and nothing gets downloaded for them. Saves data.</string>
+    <string name="settings_stop_alerts">Service alerts on stop pages</string>
+    <string name="settings_stop_alerts_hint">A stop page shows what its transit agencies say about closures, detours and delays there, where an agency publishes a feed. Opening a stop then asks those agencies. Off by default.</string>
+    <string name="stop_alert_cd">Service alert</string>
+    <string name="stop_alert_page">Agency page</string>
+    <plurals name="stop_alerts_more">
+        <item quantity="one">%d more alert</item>
+        <item quantity="other">%d more alerts</item>
+    </plurals>
     <string name="settings_hide_adult">Hide adult categories</string>
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>
