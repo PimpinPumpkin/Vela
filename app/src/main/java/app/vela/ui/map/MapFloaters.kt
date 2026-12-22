@@ -50,6 +50,7 @@ import app.vela.ui.nav.DrivingChrome
  *  MapScreen, which has no room for more (see the size notes there). */
 @Composable
 internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: SheetEdge) {
+    PublishFerryLegs(state.activeRoute)
     // Driving mode's bar and buttons (issue #727); it draws only while the gates let it.
     DrivingChrome(state, vm)
     if (state.replaying && !state.demoDriving) ReplayControls(state, vm)

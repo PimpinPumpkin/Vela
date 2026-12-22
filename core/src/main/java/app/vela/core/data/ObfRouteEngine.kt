@@ -488,6 +488,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                             durationSeconds = 0.0,
                             road = s.road,
                             ref = s.ref,
+                            ferry = boards,
                         ),
                     )
                 }

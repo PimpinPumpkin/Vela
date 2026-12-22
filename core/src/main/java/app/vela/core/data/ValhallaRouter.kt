@@ -911,6 +911,7 @@ object ValhallaRouter {
                     durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                     road = road,
                     roundabout = geoms.getOrNull(i),
+                    ferry = type == "ferry",
                 )
                 if (road != null) {
                     prevRoad = road
