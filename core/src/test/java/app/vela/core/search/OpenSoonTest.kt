@@ -3,15 +3,33 @@ package app.vela.core.search
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import app.vela.core.util.OsmHours
+import app.vela.core.util.PlaceZones
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** The Open now filter with "Include places opening soon" (#1027). The status and hours shapes are
  *  Google's, as the Davis search replies carried them (2026-12), in English and French. */
 class OpenSoonTest {
+    // A zone another test learned for Davis would move these clocks.
+    @Before @After fun noZones() = PlaceZones.clear()
+
+    /** 11 PM on the phone is 8 AM the next day in Tokyo: a place that opens at 7 there is open. */
+    @Test fun aPlaceIsJudgedOnItsOwnClock() {
+        val zone = ZoneId.systemDefault()
+        val tokyoEight = LocalDateTime.of(2026, 12, 10, 8, 0).atZone(ZoneId.of("Asia/Tokyo")).toInstant().atZone(zone).toLocalDateTime()
+        val shop = Place("t", "A cafe", LatLng(35.6812, 139.7671), featureId = "0x1:0xa", hours = sevenToSeven)
+        PlaceZones.learn("0x1:0xa", 35.6812, 139.7671, "Asia/Tokyo")
+        assertTrue(OpenSoon.keeps(shop, tokyoEight, 0))
+        assertFalse(OpenSoon.keeps(shop, tokyoEight.minusHours(2), 0))
+        assertTrue(OpenSoon.keeps(shop, tokyoEight.minusMinutes(80), 30))
+    }
+
     private fun place(status: String?, open: Boolean?, hours: List<String>, temp: Boolean = false, perm: Boolean = false) =
         Place("p", "A cafe", LatLng(38.5449, -121.7405), statusText = status, openNow = open, hours = hours,
             temporarilyClosed = temp, permanentlyClosed = perm)
