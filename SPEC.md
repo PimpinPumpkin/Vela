@@ -522,6 +522,13 @@ instant in a repeated hour and the instant after the jump in a skipped one. The 
 2,000 feature ids and 300 location samples (one per 0.05 degree cell and zone) and is never
 written to disk.
 
+Hours are judged on that clock: the place sheet's "Open · Closes 9 PM" from the weekly hours, the Open
+now filter and "Include places opening soon" (`PlaceZones.localClock`), and the warning that a place
+closes before you arrive. For a place no reply has described, the sheet uses the one zone of the
+country it lies in (`SingleZoneCountry`: 150 countries and territories with a single clock, placed by
+the Natural Earth outlines of `SafetyCountryOutlines`), else the phone's clock. A country with several
+zones is not in that table.
+
 ### 3.3 Hours node
 
 Each entry of `[1][203][0]` is `[name, dow (1 = Mon .. 7 = Sun), [Y,M,D], ranges, flag, flag,
@@ -2764,9 +2771,9 @@ During a drive:
   the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
   and then the trip's end as destinations in order of arrival.
 - The arrival clock (`formatArrivalClock`, `core/util/ArrivalClock`) is read in the destination's own
-  time zone, as Google's does. `NavController.launchNav` sets `ArrivalClock.destination` from
-  `PlaceZones` (the picked place when it is within 1 km of the destination, else the nearest
-  described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
+  time zone, as Google's does. `NavController` sets `ArrivalClock.destination` at a start and at a
+  demo drive (`ArrivalClock.zoneForDestination`) from `PlaceZones` (the picked place when it is within
+  1 km of the destination, else the nearest described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
   from the phone's offset now, the time carries a suffix: the platform's short zone name ("PST",
   "EDT") where the locale has one, else "GMT+9", "GMT+5:30", "GMT-3". The phone's offset is read
   at the call, the destination's at the arrival instant, so a daylight change on the way moves the

@@ -1,5 +1,7 @@
 package app.vela.core.util
 
+import app.vela.core.model.LatLng
+import app.vela.core.model.distanceTo
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -16,6 +18,17 @@ typealias ShortName = (id: String, epochMs: Long, locale: Locale) -> String?
  * London in winter).
  */
 object ArrivalClock {
+    /** Within this distance of the route's end the selected place IS the destination (its own zone applies). */
+    const val SELECTED_IS_DESTINATION_M = 1_000.0
+
+    /**
+     * The zone a drive's arrival clock reads in, the one rule every way of starting navigation (a real Start and the
+     * demo / simulated drive) uses: the selected place's own zone when it is the destination, else the nearest
+     * described place's. Null when nothing is known (the phone's clock stands in).
+     */
+    fun zoneForDestination(selectedFeatureId: String?, selectedAt: LatLng?, dest: LatLng): PlaceZone? =
+        PlaceZones.zoneFor(selectedFeatureId?.takeIf { selectedAt != null && selectedAt.distanceTo(dest) < SELECTED_IS_DESTINATION_M }, dest.lat, dest.lng)
+
     class Result(val clock: String, val suffix: String?) {
         val text: String get() = if (suffix == null) clock else "$clock $suffix"
     }

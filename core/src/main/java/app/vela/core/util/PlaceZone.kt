@@ -133,9 +133,16 @@ object PlaceZones {
     /** The wall clock at the place at [nowMs], or null when its zone is unknown (the caller keeps the phone's clock). */
     fun localDateTime(p: Place, nowMs: Long = System.currentTimeMillis()): LocalDateTime? = zoneFor(p)?.localDateTime(nowMs)
 
-    /** The wall clock at the place at [nowMs]; the phone's clock when its zone is unknown. */
+    /** The zone learned for the place, else the one clock of the single-zone country it lies in ([SingleZoneCountry]); null when neither is known. */
+    fun knownZoneFor(p: Place): PlaceZone? = zoneFor(p) ?: SingleZoneCountry.zoneFor(p.location.lat, p.location.lng)
+
+    /** [now] on the phone's wall clock as the place's own wall clock, when a reply described its zone; [now] itself otherwise. */
+    fun localClock(p: Place, now: LocalDateTime): LocalDateTime =
+        zoneFor(p)?.localDateTime(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()) ?: now
+
+    /** The wall clock at the place at [nowMs]: its learned zone, else its country's single zone, last the phone's clock. */
     fun localNow(p: Place, nowMs: Long = System.currentTimeMillis()): LocalDateTime =
-        localDateTime(p, nowMs) ?: LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault())
+        knownZoneFor(p)?.localDateTime(nowMs) ?: LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault())
 
     private fun nearest(lat: Double, lng: Double): String? {
         var best: String? = null

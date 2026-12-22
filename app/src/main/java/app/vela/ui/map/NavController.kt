@@ -492,8 +492,12 @@ internal class NavController(
      *  arrival [etaSec] from now, or before it; null otherwise or when its hours are unknown. */
     private fun closingMessage(p: Place, etaSec: Double): String? {
         val closing = app.vela.core.data.ClosingTime.closingMinuteOfDay(p.statusText, p.openNow) ?: return null
-        val cal = java.util.Calendar.getInstance()
-        val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        // The closing is a time on the place's own clock, so "now" is read there too: the place's zone, else the
+        // destination's, else the phone's.
+        val here = app.vela.core.util.PlaceZones.localDateTime(p)
+            ?: app.vela.core.util.ArrivalClock.destination?.localDateTime(System.currentTimeMillis())
+            ?: java.time.LocalDateTime.now()
+        val nowMin = here.hour * 60 + here.minute
         // A closing that reads EARLIER than now is past midnight ("Closes 1 AM" seen at 11 PM).
         val closeAbs = if (closing < nowMin) closing + 24 * 60 else closing
         val arriveMin = nowMin + (etaSec / 60.0).toInt()
@@ -529,6 +533,7 @@ internal class NavController(
         beginDriveTrace(route)
         replayJob?.cancel()
         if (replayOwnsNav) { navSession.stop(); replayOwnsNav = false; host.destination = null }
+        setArrivalZone(dest)
         host.pauseLiveLocation() // live GPS (and its stale timer) pause while the trace owns the puck
         val resumeLoc = _state.value.myLocation
         _state.update { it.copy(replaying = true, demoDriving = true, navCameraDetached = false) }
@@ -705,13 +710,17 @@ internal class NavController(
         }
     }
 
+    /** The arrival clock reads in the destination's zone: the picked place's own, else the nearest described place's.
+     *  A real start and a demo drive both set it. */
+    private fun setArrivalZone(dest: LatLng) {
+        val sel = _state.value.selected
+        app.vela.core.util.ArrivalClock.destination = app.vela.core.util.ArrivalClock.zoneForDestination(sel?.featureId, sel?.location, dest)
+    }
+
     private fun launchNav(route: app.vela.core.model.Route) {
         val dest = host.destination ?: route.polyline.lastOrNull() ?: return
         host.endLocationTest() // before the drive's trip starts, so it is the drive's own
-        // The arrival clock reads in the destination's zone: the picked place's own zone, else the nearest described place's.
-        app.vela.core.util.ArrivalClock.destination = app.vela.core.util.PlaceZones.zoneFor(
-            _state.value.selected?.takeIf { it.location.distanceTo(dest) < 1_000.0 }?.featureId, dest.lat, dest.lng,
-        )
+        setArrivalZone(dest)
         host.startLocation() // make sure live fixes are flowing - they drive the nav loop
         // Stops are stored in travel order (swapDirections reverses the list itself) → per-stop arrival
         // cues + reroute-through-remaining.
