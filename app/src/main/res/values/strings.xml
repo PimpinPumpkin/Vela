@@ -1725,6 +1725,21 @@
     <string name="settings_engine_hybrid">Hybrid</string>
     <string name="settings_engine_electric">Electric</string>
     <string name="settings_engine_type_hint">Decides which route gets the leaf in driving directions. The estimate is made on your phone and nothing is sent.</string>
+    <!-- The drive's sheet: another way to go, with its badge; remarks on the route; the time by departure. -->
+    <string name="route_also_consider">Also consider</string>
+    <string name="route_also_faster">Faster</string>
+    <string name="route_also_short_walk">Short walk</string>
+    <string name="route_also_no_transfers">No transfers</string>
+    <plurals name="route_notices">
+        <item quantity="one">%1$d notice about this route</item>
+        <item quantity="other">%1$d notices about this route</item>
+    </plurals>
+    <plurals name="route_level_crossings">
+        <item quantity="one">%1$d railroad crossing on the way</item>
+        <item quantity="other">%1$d railroad crossings on the way</item>
+    </plurals>
+    <string name="route_departures_title">Drive time by departure</string>
+    <string name="route_departures_now">Now</string>
     <string name="mapvm_start_from_here">Starting from where you are</string>
     <string name="place_busy_not">Not busy</string>
     <string name="place_busy_not_too">Not too busy</string>

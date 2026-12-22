@@ -5894,6 +5894,39 @@ while directions are open, and keeps the last 24 by the route's line. Drives und
 - Log, tag `VelaRouteExtras`: length, lights, stop signs and note per route, no coordinates.
   `RouteExtrasTest`, `RouteFuelTest`, `DriveExtrasTest`.
 
+### 4.9b The drive's sheet: another way to go, notices, the destination, time by departure
+
+The Google-style picker (`GoogleStyleDirectionsPanel`) is one list. Folded it holds the summary: the
+time, the reasons for the route (4.9a), how many notices it has, the way to the other routes and
+"Also consider". Pulled up, the notices come first, then the departure time and what to avoid, the
+destination, the drive time by departure, places along the way and the steps.
+
+- **Also consider** (`AlsoConsider`, pure; `AlsoConsiderCard`): at most one other way, public
+  transport or a walk, with its time, its lines and one badge; a tap opens that tab. Only with both
+  ends in the same one of 70 cities, listed in the code by their center and a reach of 15 to 35 km,
+  and not for a trip with stops or in landscape. Public transport when it takes less than 1.5 times
+  the drive and less than the walk; next to a walk of 20 minutes or less only when it also beats the
+  car. Else a walk of 20 minutes or less. In six of the cities only the walk. A bike is never
+  suggested. The badge is "Faster" (no slower than the car), else "Short walk" (10 minutes or less)
+  or "No transfers" (one ride). The times are the mode tabs' own (`ModeTimes`), so it asks nothing.
+  The limits were fitted to 210 observed car trips in 108 places. The city list is only what was
+  seen there, so a city that is missing may not have been tried; one is one entry to add.
+- **Notices** (`Route.notes`, `RouteNotices`): Google's remarks on the route as it words them, such
+  as a ferry, a border or another time zone, without the toll one, which stands in the summary; and
+  the railroad crossings on the way, from the road file (4.9a).
+- **The destination** (`DestinationCard`): its name and Google's picture of it from the street, the
+  one on its own page, under the same photo settings. A tap opens Street View there. No picture, no
+  card.
+- **Drive time by departure** (`DepartureTimes`, `DepartureChart`): six half hours, the one before
+  now to two hours ahead. The one we are in is the route's own time in traffic; each of the others is
+  one Google request that names the departure (`DirectionsPb.withDeparture`, the wall clock at the
+  start as `!19m2!2e2!3j`), of whose routes the one closest in length counts. A half hour already
+  past is asked for tomorrow. So opening the sheet asks Google five times, once per route in 20
+  minutes. The chart draws only when all have answered. None for a trip with stops or an avoid, one
+  that starts over 100 km from the phone (the hours are the phone's), one of 500 km or more, with
+  "Use less data", without Google, or with live traffic only on a tap. Dial `departureChart`.
+- `AlsoConsiderTest`, `DepartureTimesTest`, `DirectionsPbTest`, `RouteNotesTest`.
+
 ### 4.10 Trips, replay and demo mode
 
 - The trip format is `core/replay/TripLog`: a `META` header, then route blocks and
@@ -12783,6 +12816,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `degradedTries` | 6 | 0 to 10, 0 turns the fast heal off | remote+adb | `RecheckDials.kt` | fast-heal re-checks per degraded route, then the normal interval |
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
 | `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
+| `departureChart` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | the five Google requests behind the route sheet's drive time by departure (4.9b); 0 asks none and the chart is gone |
 | `departureTwins` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a run two transit feeds list is one row on a station's board (8, Stops and boards); 0 lists each feed's copy |
 | `detailsCacheSec` | 900 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's details (popular times) are reused |
 | `devCommands` | 0 | switch | adb-only | `DevCommands.kt` | lets the adb developer commands answer and act (14.2, Developer commands) |

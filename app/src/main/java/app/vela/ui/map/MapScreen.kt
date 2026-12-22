@@ -1994,6 +1994,9 @@ fun MapScreen(
                         if (r == null || state.directionsWaypoints.isEmpty()) emptyList()
                         else app.vela.core.nav.RouteStops.legStarts(r, state.directionsWaypoints.map { it.location to it.name })
                     },
+                    dest = if (state.directionsReversed) state.directionsOrigin else state.selected,
+                    me = state.myLocation,
+                    onStreetView = vm::openStreetView,
                     minimizeTick = dirPanTick,
                     onCollapsedChange = { dirMinimized = it },
                     // LANDSCAPE gets the cap too (user 2026-09-17: the panel grew over the

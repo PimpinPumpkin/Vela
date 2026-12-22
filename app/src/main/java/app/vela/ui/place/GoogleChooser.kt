@@ -131,6 +131,11 @@ fun GoogleStyleDirectionsPanel(
     compact: Boolean = false,
     modifier: Modifier = Modifier,
     onShowTraffic: (() -> Unit)? = null,
+    /** The place the trip ends at and where the phone is, for the destination's picture and the
+     *  hours of the traffic chart. */
+    dest: app.vela.core.model.Place? = null,
+    me: app.vela.core.model.LatLng? = null,
+    onStreetView: (app.vela.core.model.Place) -> Unit = {},
 ) {
     val dark = isAppInDarkTheme()
     val ink = SheetPalette.ink(dark)
@@ -348,6 +353,7 @@ fun GoogleStyleDirectionsPanel(
                         )
                         val idx = routes.indexOf(route).coerceAtLeast(0)
                         RouteDetailRows(extras, idx, expanded = !collapsed.value, dark = dark, ink = ink, dim = dim)
+                        if (collapsed.value) RouteNotices(route, extras.info(idx), expanded = false, ink = ink, dim = dim)
                         val cams = flockOnRoute.getOrElse(idx) { 0 }
                         if (cams > 0) {
                             Text(androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_on_route, cams, cams), style = MaterialTheme.typography.bodyMedium, color = SheetPalette.TrafficAmber)
@@ -387,6 +393,7 @@ fun GoogleStyleDirectionsPanel(
                         if (onShowTraffic != null && routes.isNotEmpty()) {
                             TrafficOnTapRow(onShowTraffic, ink, Modifier.padding(top = 2.dp))
                         }
+                        if (!compact && currentMode == TravelMode.DRIVE && legStarts.isEmpty()) AlsoConsiderCard(route, dark, ink, dim, onModeSelected, Modifier.padding(top = 8.dp, end = 4.dp))
                     }
                 }
                 // The alternates pane, over the body: every route with its time, how much longer it is,
@@ -487,6 +494,10 @@ fun GoogleStyleDirectionsPanel(
                             },
                     ) {
                         Column(Modifier.nestedScroll(conn).verticalScroll(bodyScroll).padding(top = 12.dp)) {
+                            RouteNotices(
+                                route, extras.info(routes.indexOf(route)), expanded = true, ink = ink, dim = dim,
+                                modifier = Modifier.padding(start = 20.dp, end = 16.dp, bottom = 14.dp),
+                            )
                             Box(Modifier.padding(horizontal = 16.dp)) {
                                 DepartTimeChooser(route, dim, isTransit = false, onTimeSelected = onTimeSelected)
                             }
@@ -506,6 +517,13 @@ fun GoogleStyleDirectionsPanel(
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.place_avoid_not_honored), style = MaterialTheme.typography.bodyMedium, color = ink)
                                     }
+                                }
+                            }
+                            if (currentMode == TravelMode.DRIVE) {
+                                dest?.let { DestinationCard(it, dark, ink, onOpen = { onStreetView(it) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
+                                // Another trip than the plain one the chart asks about has none.
+                                if (legStarts.isEmpty() && !avoidTolls && !avoidHighways && !avoidFerries) {
+                                    DepartureChart(route, me, dark, ink, dim, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
                                 }
                             }
                             Text(

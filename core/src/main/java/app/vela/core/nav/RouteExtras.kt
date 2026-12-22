@@ -20,6 +20,9 @@ object RouteExtras {
     /** The stop signs of a route, the same way. */
     fun stopsAlong(poly: List<LatLng>, onRoute: List<TrafficControl>): DoubleArray = along(poly, onRoute, TrafficControl.Kind.STOP)
 
+    /** The railway level crossings of a route, the same way: the tracks of one line are one crossing. */
+    fun crossingsAlong(poly: List<LatLng>, onRoute: List<TrafficControl>): DoubleArray = along(poly, onRoute, TrafficControl.Kind.RAIL_CROSSING)
+
     /** [onRoute] are the raw nodes the route goes through (`RouteProjection.signalIsOnRoute`,
      *  `stopIsOnRoute`). Sorted along the route first, so the answer does not depend on the order
      *  the data came in. */

@@ -24,7 +24,7 @@ import okhttp3.OkHttpClient
 /** What the chooser shows beside one route: where its traffic lights stand (meters along the line)
  *  and how many stop signs it passes, null with no road data, and its surface note, null when the
  *  road is fine or the check did not answer. */
-class RouteExtrasInfo(val lightsAlongM: DoubleArray?, val stops: Int?, val note: RouteExtras.SurfaceNote?) {
+class RouteExtrasInfo(val lightsAlongM: DoubleArray?, val stops: Int?, val note: RouteExtras.SurfaceNote?, val crossings: Int = 0) {
     val lights: Int? get() = lightsAlongM?.size
 }
 
@@ -80,7 +80,7 @@ object RouteExtrasShown {
         byRoute.value = HashMap(out)
         if (!LowDataMode.enabled) {
             val notes = coroutineScope { todo.map { r -> async(Dispatchers.IO) { key(r) to surface(http, r) } }.awaitAll() }
-            for ((k, note) in notes) out[k]?.let { out[k] = RouteExtrasInfo(it.lightsAlongM, it.stops, note) }
+            for ((k, note) in notes) out[k]?.let { out[k] = RouteExtrasInfo(it.lightsAlongM, it.stops, note, it.crossings) }
             byRoute.value = HashMap(out)
         }
         synchronized(cache) { for (r in todo) out[key(r)]?.takeIf { it.lightsAlongM != null }?.let { cache[key(r)] = it } }
@@ -98,7 +98,7 @@ object RouteExtrasShown {
             runCatching { OverpassTrafficSignals.fetchControlsAlongCorridor(http, r.polyline) }.getOrNull()
         }
         val on = near?.let { controlsOnRoute(r, it) } ?: return@withContext RouteExtrasInfo(null, null, null)
-        RouteExtrasInfo(RouteExtras.lightsAlong(r.polyline, on), RouteExtras.stopsAlong(r.polyline, on).size, null)
+        RouteExtrasInfo(RouteExtras.lightsAlong(r.polyline, on), RouteExtras.stopsAlong(r.polyline, on).size, null, RouteExtras.crossingsAlong(r.polyline, on).size)
     }
 
     private fun surface(http: OkHttpClient, r: Route): RouteExtras.SurfaceNote? {

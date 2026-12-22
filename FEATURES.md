@@ -163,6 +163,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
   least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the
   lights still ahead.
+- A drive's sheet shows how long the drive takes if you leave at other times, a picture of the
+  destination, and remarks such as a ferry, a border, another time zone or railroad crossings.
+- "Also consider" suggests public transport or a short walk instead of a drive inside large cities,
+  when it takes about as long.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the

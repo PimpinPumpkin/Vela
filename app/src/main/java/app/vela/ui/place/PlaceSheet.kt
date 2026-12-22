@@ -3492,7 +3492,7 @@ private fun BikeShareTripSummary(t: TransitItinerary, dim: Color) {
  *  system to the bike-share teal. A color that would melt into the sheet (a white line on the
  *  light sheet) keeps its fill and gets a thin outline ([BadgeContrast]). */
 @Composable
-private fun LinePill(line: TransitLine) {
+internal fun LinePill(line: TransitLine) {
     val fallback = if (line.mode == TransitMode.BIKE_SHARE) bikeShareTeal() else MaterialTheme.colorScheme.primary
     val bg = parseHexColor(line.colorHex) ?: fallback
     val fg = parseHexColor(line.textColorHex) ?: if (bg.luminance() > 0.5f) Color(0xFF202124) else Color.White

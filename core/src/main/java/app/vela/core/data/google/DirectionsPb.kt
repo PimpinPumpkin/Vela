@@ -94,6 +94,21 @@ object DirectionsPb {
      *  existing `!7b` child is rewritten in place; otherwise `!7b1` is inserted and the outer count
      *  grows by one. */
     /** Whether [withAvoid] can place the flags in [template] at all. */
+    /** The two places [withDeparture] needs in a request: the outer option block and the route
+     *  options group. */
+    private val OUTER_6M = Regex("""!6m(\d+)(?=!1m5!18b1)""")
+    private const val ROUTE_OPTIONS = "!17m1!3e1!20m5"
+
+    /** [pb] asked for a drive that leaves at [localEpochSec], the wall clock at the start read as if
+     *  it were UTC (the rule of a transit departure): Google then answers with the time it expects
+     *  for that hour. Null when the request has no place for it (a changed template). */
+    fun withDeparture(pb: String, localEpochSec: Long): String? {
+        val m = OUTER_6M.find(pb) ?: return null
+        if (ROUTE_OPTIONS !in pb) return null
+        return pb.replaceRange(m.range, "!6m${m.groupValues[1].toInt() + 3}")
+            .replaceFirst(ROUTE_OPTIONS, "!17m1!3e1!19m2!2e2!3j$localEpochSec!20m5")
+    }
+
     fun avoidSupported(template: String): Boolean = AVOID_BLOCK.containsMatchIn(template)
 
     /** STOPS. The template's origin and destination are two identical top-level waypoint groups,
