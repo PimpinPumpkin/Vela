@@ -12546,6 +12546,31 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   opens the viewer through `openStreetView`, the card button's lookup; nothing is requested
   before the tap. Not for a drawn shape, and not with Google off or offline.
 
+#### Where Google has none
+
+With Settings > Privacy > "Street pictures from Bing" on (`BingStreetPref`, pref `bing_street`, on
+by default), a spot Google answers no pano for, or any spot with Google off, is asked of Bing
+Streetside (`core/data/BingStreetside`, `streetview/BingPicture`). Google is always asked first when
+it is on. No key and no cookie is sent.
+
+- The list. One request to `tiles.virtualearth.net` (`bingStreetListPath`) names the pictures in a
+  box of 40 m to each side, then of 200 m when that has none, at most 300 rows. A reply is cut at
+  its limit in no order, so in a town the wide box alone can miss the nearest picture. The nearest
+  one is taken.
+- The picture. Six cube faces from `t0.ssl.ak.tiles.virtualearth.net` (`bingStreetTilePath`) in
+  256 px tiles: 6 tiles for the quick first picture, 96 for the sharp one (faces of 1,024 px). A
+  tile's key is the picture's number in base 4 on 16 digits, the face (`01`, `02`, `03`, `10`
+  clockwise from the way the car drove, `11` up, `12` down) and one digit per level. The cube is
+  turned into the flat picture the viewer takes, 4,096 by 2,048 px, the drive's direction in the
+  middle (`toEquirect`). One missing tile gives no picture.
+- The pano is a `StreetViewPano` whose id starts with `bing:`, so it is never asked of Google. Its
+  arrows are the pictures before and after it on the drive and across a junction, as far as the box
+  holds them. It has no older captures. The credit reads "© Microsoft".
+- Not evened out: the faces are separate exposures, so their edges can show in the sky, and what is
+  under the car is black.
+- The picture above the place card stays Google's alone.
+- `bingStreetOff` stops the requests for everyone.
+
 ### 10.8 Content gating
 
 `ShowReviews` and `LoadPhotos` (`ui/PlaceContent.kt`) gate the fetch as well as the render, so
@@ -12554,8 +12579,8 @@ the `search` and `nearbyPlaces` seam on category only, never name, with multilin
 lists. It also drops the bars chip from the quick categories, which the filter would empty.
 `HideExternalLinks` hides the website pill and row, the OpenStreetMap link on the source line and
 the book/order action. The Street View pill opens the in-app viewer, so that switch leaves it
-alone. It is hidden only when Google is off. A new review, photo or external-link surface goes
-behind the matching holder.
+alone. It is hidden only when Google is off and "Street pictures from Bing" (10.7) is off too. A
+new review, photo or external-link surface goes behind the matching holder.
 
 ---
 
@@ -12634,6 +12659,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingStreetListPath` and `bingStreetTilePath`: the paths of Bing Streetside's picture list and
+  tiles (10.7). The hosts are compiled in. One that misses a placeholder, does not start with `/`,
+  or is longer than 1,000 characters is dropped and the compiled path stands.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12837,6 +12865,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bingStreetOff` | 0 | switch | remote+adb | `BingStreetside.kt` | no request to Bing for street pictures (10.7) |
 | `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to, of Re-center with nothing open, and of a fly to a place with its sheet up |
 | `browseZoomFocus` | 16.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of Re-center with a sheet or side panel up |
 | `browseZoomWide` | 14.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of a fly to a target with no sheet up |

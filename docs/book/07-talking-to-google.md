@@ -568,7 +568,8 @@ page shorter. With it on:
 - No hidden page loads: no photos, reviews, popular times, Google transit directions or
   stop-board fallback. The All reviews page is not offered, and a link with only a place id
   (`?cid=`) cannot find its place.
-- Street View answers "no coverage" and its button is hidden.
+- Street View answers "no coverage" and its button is hidden, unless "Street pictures from Bing" is
+  on: then the button opens Bing's picture ([SPEC 10.7](../../SPEC.md#107-street-view)).
 - The traffic overlay is off, and satellite stops falling back to Google's imagery for the
   close zooms: where Esri's imagery ends early (often z17 or z18 outside towns), its last level
   is stretched instead.
