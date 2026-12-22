@@ -294,7 +294,8 @@ private val PLAIN_TURNS = setOf(
 )
 
 /** One ferry crossing of a route: [step] sits [startMeters] along the line and the crossing is [lengthMeters] long. */
-data class FerrySpan(val startMeters: Double, val lengthMeters: Double, val step: Maneuver)
+@kotlinx.serialization.Serializable
+data class FerrySpan(val startMeters: Double, val lengthMeters: Double, @kotlinx.serialization.Contextual val step: Maneuver)
 
 /** [Route.tolls]: the fastest route differs from the one Google gives with tolls avoided, so it
  *  probably uses a toll road ([MAY_HAVE_TOLLS]); the avoiding route has none ([NO_TOLLS]). */
