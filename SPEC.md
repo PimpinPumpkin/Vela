@@ -283,7 +283,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
 | Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
 | Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews` and the `qv9Egd` feed behind `nativeReviewFeed`, both off (3.7) |
-| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, off (3.7); the details page as last resort |
+| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`, `searchPopularTimes`, on; 3.7); the details page as last resort |
 | Shared list | `/maps/preview/entitylist/getlist`, the request built from the list id in the share link, or lifted from the share page for a link without one (3.5) |
 | My Maps | `GET /maps/d/kml?mid=<id>&forcekml=1` (`myMapsKmlUrl`), then the viewer page (`myMapsViewerUrl`) (5.6) |
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
@@ -893,7 +893,7 @@ requests per load, measured on a Pixel 9.
 | Photos | one `hspqX` request for 50 (`MapDataSource.placePhotoPage`, `PHOTO_COUNT`), each photo dated | retried while empty. After the last empty answer the sheet keeps the search's hero photo and "More photos" walks the page |
 | More photos | the next `hspqX` page, one request each | one retry, then the full page walk, which also brings the photo categories |
 | Reviews | `requestReviews` arms the load and `ensureReviews` starts it when the Reviews tab's area is on screen, never during a drive. With `searchReviews` or `nativeReviewFeed` on, one feed request (`MapDataSource.reviewFeed`); else the page scrape, capped at `FIRST_REVIEWS` (10) | the page scrape when the feed came back empty or limited, or when "More reviews" got an empty page from the `qv9Egd` feed (`ReviewLoadPolicy`), with up to 2 more scrapes when fewer than min(4, review count) came back. A scraped list is kept per place for `REVIEWS_CACHE_MS` and shown again on reopen. While Google's search is held after a refusal (`SearchRefusal`, 5.2) a tab with the feed on waits instead of scraping |
-| Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing (with `searchPopularTimes` on, only while stripped). With `searchPopularTimes` on and a reply that brought a count without popular times, `WebPopularTimesFetcher.fetch(p, popularOnly = true)` reads the week from Google Search's result page; details still missing their week then are not cached. The details page only when no try returned popular times or a count. Neither page during a drive or with the route chooser up |
+| Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing (with `searchPopularTimes` on, only while stripped). With `searchPopularTimes` on and a reply that brought a count without popular times, `WebPopularTimesFetcher.fetch(p, popularOnly = true)` reads the week from Google Search's result page; details still missing their week then are not cached. An open place whose week carries no fresh live bar asks the same page once in 15 minutes (`liveBarWanted`), also when nothing else is missing. The details page only when no try returned popular times or a count. Neither page during a drive or with the route chooser up |
 
 - A one-request load gets `placeTries()` tries (dial `placeTries`, default 3, range 1 to 5).
   The wait before retry n is `placeRetryMs` (2500) plus `placeRetryStepMs` (1000) per later
@@ -915,7 +915,7 @@ requests per load, measured on a Pixel 9.
   86,400 s.
 - Kill switches in `tuning` (1 = the one-request path, 0 = the page path): `nativePlacePhotos`
   (default 1), `nativeDetails` (default 1), `nativeReviewFeed` (default 0), `searchReviews`
-  (default 0), `searchPopularTimes` (default 0).
+  (default 0), `searchPopularTimes` (default 1).
 - With `imagesOnScreen` 1 (default 0), below-the-fold place-sheet images (menu tiles, review
   avatars and photos, the Photos tab grid, Updates thumbnails) render through
   `OnScreenAsyncImage` (`OnScreenRule`): each slot stays idle until its bounds come within
@@ -1086,12 +1086,26 @@ results stream whenever the set grows. Per-photo dates are read from the page's
 `WebPopularTimesFetcher` needs a specific query, name plus address. A bare-name search returns
 a 20-result list without `[84]`; name plus address resolves to one focused result that has it.
 
-With `searchPopularTimes` on (default 0), the fetcher reads the week from Google Search's result
+With `searchPopularTimes` on (default 1), the fetcher reads the week from Google Search's result
 page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
 
-- The week is the array that starts `[[1,[[[` (Monday with hours) or `[[1,[null,1]],[2,[[[`
-  (Monday closed), Monday to Sunday hour buckets. Hours 24 to 27 are after midnight and map to 0
-  to 3. `SearchPopularTimesParser.hasWeek` is the same test on raw text.
+- The week is the array that starts `[[1,[[[` (Monday with hours), `[[1,[null,1]]` or `[[1,[]`
+  (Monday closed) or `[[7,[[[` (Sunday first), seven days of hour buckets. Hours 24 to 27 are after
+  midnight and map to 0 to 3. A page that has the drawn chart (`data-md="123"`) and no array gives
+  the one day it shows (`parseDomFallback`). `SearchPopularTimesParser.hasWeek` is the same test on
+  raw text.
+- How busy the place is right now is the seventh slot of the current hour, `[percent, "Busier than
+  usual"]`, or the "Live:" label and bar of the drawn chart (`extractDomLive`). `LiveBusyness` keeps
+  the hour, the percent, Google's words and the time it was read, and is drawn for 15 minutes. The
+  page also says how long people stay ("People typically spend 30 min to 2.5 hr here"), read only
+  from an English page.
+- `PopularLiveMerge` decides when a live bar is asked for: the place is open now, the shown week has
+  no fresh one, and the last ask is 15 minutes old. Not with "Use less data" and not during a drive.
+  Only the live value is taken; the hours already on the page stay.
+- The page is asked for by name and address. When it is not about the place, it is asked once more by
+  name and city (`searchWithRetry`), then the Maps search runs in the same view. A page counts as
+  about the place when it holds the feature id, the id without leading zeros, or the decimal customer
+  id (`featureIdTokens`).
 - `PageResourceRules.popularPageWanted` skips bare street addresses, category-less areas and
   dropped pins before the WebView boots.
 - With session cookies already set it warms on a blank `https://www.google.com/` document instead
@@ -1105,7 +1119,7 @@ page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
   async widgets and suggestions. Google's pings follow the telemetry setting like every hidden
   page.
 - Results are cached per feature id in `PopularTimesCache` (`cacheDir/popularcache`, up to 400
-  files): 7 days for a week, 1 day for a place with none, never for a failed fetch.
+  files): 7 days for a week, 15 minutes for one with a live value, 1 day for a place with none, never for a failed fetch.
   `popularCacheSkip` (adb-only) bypasses the cache.
 
 #### Transit directions
@@ -1135,6 +1149,13 @@ the page fills it after load, and a small stub sits beside it.
   after `PopularTimesHint.MISSES_OFF` (3) details answers in a row came back with no chart; a
   chart turns it back on (`popular_times_misses`, issue #904). This keeps a sheet from holding
   an empty block through a 10 to 20 second fetch that brings no chart.
+- The popular times card (`PopularTimesUi.kt`) shows one day at a time, Sunday first, from the day
+  menu or by a swipe. "Now" is the place's own clock, and before 4 a.m. it is still the day before,
+  as in Google's data. The axis runs over the hours that have a bar on some day of the week. The line
+  over the chart reads the current hour, or the bar that was tapped (left and right on a keypad); the
+  same bar again clears it. With a fresh live value today's chart draws that bar over the usual one
+  and the line reads "Live 4 p.m." and Google's words. Below are a dot per day and the time people
+  usually spend. A day without bars reads "Closed today" or "Closed on Mondays".
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
 - Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers
@@ -12949,7 +12970,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
-| `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
+| `searchPopularTimes` | 1 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times and its live value from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |
 | `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
@@ -13208,7 +13229,7 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   "Clear history", "Clear map cache" and "Delete all offline data". The cache folder is not
   backed up.
 - Popular times (`cache/popularcache`, `core/placedata/PopularTimesCache`: up to 400 JSON files,
-  7 days for histograms and 1 day for places without one, 3.7) live in the cache folder too, so
+  7 days for histograms, 15 minutes for one with a live value and 1 day for places without one, 3.7) live in the cache folder too, so
   Android's Clear cache, "Clear history", "Clear map cache" and "Delete all offline data" empty
   them, and they are not backed up.
 

@@ -256,7 +256,7 @@ the file that reads it. The ones on the Google path:
 | `nativeReviewFeed` | 0 | 1 asks Maps' review feed (`qv9Egd`) when the Reviews tab opens |
 | `photoDatesRpc` | 1 | 0 stops the one gallery request a full photo walk sends for the photos' dates |
 | `searchReviews` | 0 | 1 asks Google Search's 20-per-page review feed when the Reviews tab opens |
-| `searchPopularTimes` | 0 | 1 reads a missing week of popular times from Google Search's result page |
+| `searchPopularTimes` | 1 | 1 reads a missing week of popular times, and how busy the place is right now, from Google Search's result page |
 | `popularBlankWarm`, `popularPageLean`, `popularNav` | 1 each | with `searchPopularTimes` on: a blank `google.com` warm, no images, fonts or media in that view, and one navigation after a script-required shell |
 | `imagesOnScreen` | 0 | 1 holds below-the-fold place-sheet images until their slot comes within 320 dp of the window |
 | `placeTries`, `placeRetryMs`, `placeRetryStepMs` | 3, 2500, 1000 | the per-place retry schedule |
@@ -317,7 +317,7 @@ back over a JavaScript bridge.
 | Reviews | a place's first reviews, read off its place page | when the Reviews tab scrolls into view, outside a drive. With a review feed on, only when the feed came back empty or limited |
 | Photos | the gallery walked tab by tab, the only source of photo categories | on the Menu chip, and on "More photos" when the photo request will not page |
 | Details | the details search run from inside a Google page | only when every plain try came back stripped |
-| Popular times from Search | Google Search's result page for the place (`searchPopularTimesUrl`) | with `searchPopularTimes` on, when a listing's details came back without a week; not for bare addresses, areas or dropped pins |
+| Popular times from Search | Google Search's result page for the place (`searchPopularTimesUrl`) | with `searchPopularTimes` on, when a listing's details came back without a week, and once in 15 minutes for an open place without a live value; not for bare addresses, areas or dropped pins |
 | Transit directions | itineraries. A plain request with the transit flag was answered with a driving reply | on every transit directions request ([chapter 9](09-transit.md)) |
 | Stop board | a stop's departures, embedded in its place page | when the open transit data has no board for the stop ([chapter 9](09-transit.md)) |
 | Place link | the place a link with only a place id (`?cid=`) names, such as Vela's own place shares. Google's page rewrites its address to the place's own link | when such a link opens, for up to 10 s |
@@ -488,6 +488,8 @@ week is the usual answer. With `searchPopularTimes` on, such a reply is final fo
 the week is read from Google Search's result page for the place instead
 (`WebPopularTimesFetcher.fetch(p, popularOnly = true)`, `SearchPopularTimesParser`). That view
 skips images, fonts and media, and the answer is kept for 7 days (1 day for a place with none).
+The same page says how busy the place is right now. That value is good for 15 minutes, so an open
+place whose week has none asks the page once in 15 minutes (`PopularLiveMerge`).
 Details still missing their week are not cached, so the next open asks again.
 
 Place-sheet images reuse Coil's disk cache across opens (`CronetTransport` stamps
@@ -516,8 +518,8 @@ The switches that put a piece back on its page:
 
 - By calibration push: `nativePlacePhotos` 0 reads the first photos from the page walk,
   stopped at `FIRST_PHOTOS = 6`, and `nativeDetails` 0 goes straight to the details page.
-  `nativeReviewFeed`, `searchReviews`, `searchPopularTimes` and `imagesOnScreen` work the other
-  way: 1 turns each on.
+  `nativeReviewFeed`, `searchReviews` and `imagesOnScreen` work the other way: 1
+  turns each on. `searchPopularTimes` 0 leaves the week to the Maps details.
 - Per phone: Settings > Performance > "Load all photos and reviews" walks the whole gallery and
   reads up to 50 reviews on every tap.
 
@@ -658,8 +660,8 @@ Each of these was probed and found closed.
 
 - The old reviews RPC, `listentitiesreviews`, returns 404. Its endpoint and template are still
   in the bundle and `reviews()` still exists, but nothing calls it.
-- Live busyness. The "busier than usual" reading is absent from every anonymous reply. The
-  chart's "right now" line is the typical week read at the current hour.
+- Maps' own replies never carry the "busier than usual" reading for a signed-out session. The Search
+  page does, for some places and only while they are open; the others show the typical week.
 - Live traffic incidents. Google draws them from binary vector tiles, and Waze's feed is behind
   reCAPTCHA. Congestion coloring on the route is what covers slow traffic.
 - Street View's old GET lookup, `GeoPhotoService.SingleImageSearch`, answers that it was
