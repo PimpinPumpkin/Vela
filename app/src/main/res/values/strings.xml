@@ -1396,7 +1396,7 @@
     <string name="map_layers_satellite">Satellite</string>
     <string name="map_layers_traffic">Traffic</string>
     <string name="settings_incidents_auto">Closures with traffic and on your route</string>
-    <string name="settings_incidents_auto_hint">Shows the same signs whenever the traffic layer is on, marks the ones on the route you are about to drive, and lists them under the routes. Asks the agencies along the way.</string>
+    <string name="settings_incidents_auto_hint">Shows the same signs whenever the traffic layer is on, marks the ones on the route you are about to drive, lists them under the routes, and shows the next one ahead on a card during the drive. Asks the agencies along the way.</string>
     <string name="incident_on_route">On your route</string>
     <plurals name="incident_on_route_places">
         <item quantity="one">On your route, %d place</item>

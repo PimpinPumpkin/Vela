@@ -5905,6 +5905,14 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   room. A tap competes by distance with places and stops and opens `RoadIncidentDialog`: the kind, the road,
   the feed's own text, the planned end when the feed gives one, and the feed. A Castle Rock 511 site lists
   points only, so its text is fetched on the tap (`IncidentFetch.detail`).
+- During a drive the next incident ahead on the route shows on a card under the turn card (`DriveIncidentCard`, from
+  `MapFloaters`): the sign, the kind and the road, how far ahead it starts (from 50 m) and the feed's words. `IncidentAhead`
+  (`:core`) places each incident on the line by its ends and its point (100 m, else by its point alone), and one is next until
+  its far end is behind. Each shows once, for 12 s with the clock on its X; the X, a swipe up or the clock's end puts it away
+  for the drive. The clock waits while the card has focus or no room (it reaches no lower than 60% of the screen). It gives way
+  to the heads-up card and the faster-route offer, which use the same place, and to lists, places, the steps and Street View. A
+  sign tapped in a drive opens on this card, with no clock, in place of the dialog. Nothing new is asked: it reads what the
+  route's own look brought (`road_incidents_auto`).
 - CityAlert (`IncidentFeeds.cityAlertUrl`, `IncidentParsers.cityAlert`) republishes official 511 items worldwide, so it is
   not in the catalog and the map does not ask it. News and police rows are
   dropped, and `IncidentMath.credit` names it.

@@ -28,6 +28,10 @@ import kotlinx.coroutines.launch
 internal object RoadIncidentsShown {
     val list = mutableStateOf<List<RoadIncident>>(emptyList())
     val opened = mutableStateOf<RoadIncident?>(null)
+
+    /** A drive is on: an opened sign shows on the drive's card ([DriveIncidentCard]), not as a dialog. */
+    val inDrive = mutableStateOf(false)
+
     /** The ones on the route shown, worst first, and the line they were found on. */
     val route = mutableStateOf<Pair<List<LatLng>, List<RoadIncident>>?>(null)
 

@@ -889,7 +889,8 @@ many. A tap shows the agency's own words, until when, and which feed said it.
 
 The signs also come with the traffic overlay, though they ask nothing of Google and work without it. A drive
 you plan is looked at once along its whole line: what lies on it is marked at every zoom and listed under the
-routes. It does not change the route. Google's line already goes around the closures Google knows. [SPEC 4.9a](../../SPEC.md#49a-road-incident-feeds) lists the feeds and the zooms.
+routes. During the drive the next one ahead shows once on a card under the turn card, with how far ahead it is, and a
+sign you tap opens on that card. It does not change the route. Google's line already goes around the closures Google knows. [SPEC 4.9a](../../SPEC.md#49a-road-incident-feeds) lists the feeds and the zooms.
 
 ### Checking the steps
 

@@ -129,7 +129,7 @@ internal fun RoadIncidentEffect(style: Style?) {
         snapshotFlow { RoadIncidentsShown.list.value to RoadIncidentsShown.route.value?.second.orEmpty() }
             .collect { (view, route) -> runCatching { RoadIncidentMapLayer.apply(style, view, route) } }
     }
-    RoadIncidentsShown.opened.value?.let { RoadIncidentDialog(it) { RoadIncidentsShown.opened.value = null } }
+    if (!RoadIncidentsShown.inDrive.value) RoadIncidentsShown.opened.value?.let { RoadIncidentDialog(it) { RoadIncidentsShown.opened.value = null } }
 }
 
 /** The words for a sign's kind. */
@@ -142,14 +142,21 @@ internal fun incidentLabel(kind: IncidentKind): Int = when (kind) {
     IncidentKind.HAZARD -> R.string.incident_hazard
 }
 
-/** What a tapped sign says: the kind, the road, the feed's own text, the planned end and who published it. */
+/** What the feed says about [incident], fetched now when its list did not bring the text. */
 @Composable
-private fun RoadIncidentDialog(incident: RoadIncident, onClose: () -> Unit) {
-    val context = LocalContext.current
+internal fun rememberIncidentDetail(incident: RoadIncident): String {
     var detail by remember(incident.id) { mutableStateOf(incident.detail.trim()) }
     LaunchedEffect(incident.id) {
         if (detail.isEmpty()) detail = runCatching { RoadIncidentsShown.detail?.invoke(incident) }.getOrNull().orEmpty()
     }
+    return detail
+}
+
+/** What a tapped sign says: the kind, the road, the feed's own text, the planned end and who published it. */
+@Composable
+private fun RoadIncidentDialog(incident: RoadIncident, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val detail = rememberIncidentDetail(incident)
     VelaDialog(
         onDismissRequest = onClose,
         title = stringResource(incidentLabel(incident.kind)),

@@ -40,6 +40,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   you zoom in; with Google off, Esri's last level is enlarged instead.
 - "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
+- A drive shows the next closure, crash or roadworks ahead on your route on a card under the turn card,
+  with how far away it is.
 - "Closures" in Layers shows road closures, lane closures, crashes and roadworks from the public feeds
   of road agencies, in parts of the United States, Canada, Europe, Australia, New Zealand and Asia. Tap a
   sign for what the agency says and until when. It works with Google off. The traffic layer
