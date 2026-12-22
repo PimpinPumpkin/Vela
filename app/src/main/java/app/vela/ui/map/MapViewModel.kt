@@ -4831,6 +4831,17 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** Indoor maps (SPEC 6.4a): the venue under the camera and the floor showing, one request per venue, kept 30 days. */
+    val indoor: IndoorController by lazy {
+        IndoorController(
+            app.vela.core.indoor.IndoorRepository(
+                java.io.File(appContext.cacheDir, "indoor"), app.vela.core.indoor.OkHttpIndoorFetcher(http),
+                isOnline = { app.vela.ui.IndoorPlans.on.value && !offlineNow() },
+            ),
+            viewModelScope,
+        )
+    }
+
     private fun svCacheDir(): java.io.File = java.io.File(appContext.filesDir, "svcache")
 
     /** The stitched picture kept from an earlier visit, or null. */

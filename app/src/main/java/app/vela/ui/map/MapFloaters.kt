@@ -49,7 +49,19 @@ import app.vela.ui.nav.DrivingChrome
 /** Small things that float over the map and decide for themselves when to show. One call from
  *  MapScreen, which has no room for more (see the size notes there). */
 @Composable
-internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: SheetEdge) {
+internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: SheetEdge, searchOpen: Boolean) {
+    val screen = LocalConfiguration.current
+    if (app.vela.ui.IndoorPlans.on.value) IndoorFloorSelector(
+        vm.indoor,
+        allowed = indoorPickerVisible(
+            searchOpen = searchOpen, fullSheetUp = false, // a sheet with no room over it hides the pill by its measured edge
+            landscape = screen.screenWidthDp > screen.screenHeightDp, placeSelected = state.selected != null, resultsUp = state.results.isNotEmpty(),
+            directionsOpen = state.directionsOpen, showSteps = state.showSteps, navigating = state.navigating, transitNav = state.transitNav != null,
+            arrived = state.arrived, pickOnMap = state.pickOnMap != null, areaPicking = state.areaPicking, streetView = state.streetView != null || state.streetViewLoading,
+        ),
+        resultsUp = state.results.isNotEmpty() && state.selected == null && !searchOpen,
+        sheet = sheet,
+    )
     // Driving mode's bar and buttons (issue #727); it draws only while the gates let it.
     DrivingChrome(state, vm)
     if (state.replaying && !state.demoDriving) ReplayControls(state, vm)

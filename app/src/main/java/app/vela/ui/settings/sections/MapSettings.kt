@@ -122,6 +122,13 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
         )
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_indoor_plans),
+            checked = app.vela.ui.IndoorPlans.on.value,
+            onCheckedChange = { app.vela.ui.IndoorPlans.set(context, it) },
+            hint = stringResource(R.string.settings_indoor_plans_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_building_overlay),
             checked = app.vela.ui.BuildingOverlay.on.value,
             onCheckedChange = { app.vela.ui.BuildingOverlay.set(context, it) },
