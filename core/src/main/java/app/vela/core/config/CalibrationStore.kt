@@ -259,6 +259,7 @@ class CalibrationStore @Inject constructor(
                 searchPhotosProto = template("searchPhotosProto", d.searchPhotosProto),
                 photoTabsUrl = template("photoTabsUrl", d.photoTabsUrl),
                 photoTabsProto = template("photoTabsProto", d.photoTabsProto),
+                placeMenuProto = template("placeMenuProto", d.placeMenuProto),
                 homeWarmUrl = str("homeWarmUrl", d.homeWarmUrl),
                 photoWarmUrl = str("photoWarmUrl", d.photoWarmUrl),
                 myMapsKmlUrl = template("myMapsKmlUrl", d.myMapsKmlUrl),

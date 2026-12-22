@@ -4,9 +4,11 @@ import app.vela.core.model.DayBusyness
 import app.vela.core.model.HourBusyness
 import app.vela.core.model.LiveBusyness
 import app.vela.core.model.PopularTimes
+import app.vela.core.model.PriceBucket
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 
 /**
@@ -40,7 +42,7 @@ object SearchPopularTimesParser {
             val arr = runCatching { json.parseToJsonElement(page.substring(i, end + 1)) as? JsonArray }.getOrNull() ?: continue
             week(arr, nowMs)?.let { w ->
                 val withLive = if (w.live != null) w else extractDomLive(page, nowMs)?.let { w.copy(live = it) } ?: w
-                return withLive.copy(timeSpent = timeSpent(page))
+                return withLive.copy(timeSpent = timeSpent(page)).withPrice(page)
             }
         }
         return parseDomFallback(page, nowMs)
@@ -86,7 +88,7 @@ object SearchPopularTimesParser {
         }.distinctBy { it.hour }
         if (bars.isEmpty() || bars.all { it.occupancy == 0 }) return null
         val live = extractDomLive(block, nowMs)
-        return PopularTimes(listOf(DayBusyness(activeDow, bars)), timeSpent = timeSpent(page), live = live)
+        return PopularTimes(listOf(DayBusyness(activeDow, bars)), timeSpent = timeSpent(page), live = live).withPrice(page)
     }
 
     // "People typically spend 30 min to 2.5 hr here", the range possibly wrapped in bold tags (plain or JSON-escaped as u003c).
@@ -96,6 +98,44 @@ object SearchPopularTimesParser {
     internal fun timeSpent(page: String): String? = SPEND.find(page)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
         // The sentence is English, but a region that writes decimals with a comma gives "1,5-3 hours".
         ?.replace(Regex("""(\d),(\d)"""), "$1.$2")
+
+    private fun PopularTimes.withPrice(page: String): PopularTimes {
+        val price = price(page) ?: return this
+        return copy(priceRange = price.first, priceReports = price.second, priceBuckets = priceBuckets(page))
+    }
+
+    // The page's own data row `["$20–60","$20 to $60",559,[["E:USD_20_TO_30",..` (range, spoken range, people who
+    // reported it, price buckets), else the "Price per person:" block's text (plain or `\x3c`-escaped markup).
+    private val PRICE_ROW = Regex("""\["((?:[^"\\]|\\u[0-9a-fA-F]{4}){2,24})","[^"\\]{2,40}",(\d{1,7}),\[\["E:[A-Z]{3}_""")
+    private val PRICE_TEXT = Regex("""Price per person:(?:</span>|\\x3c/span>|\\u003c/span\\u003e)\s*(?:<span>|\\x3cspan>|\\u003cspan\\u003e)?\s*((?:[^<\\"]|\\u[0-9a-fA-F]{4}){2,24}?)\s*(?:<|\\x3c|\\u003c)""")
+    private val REPORTED = Regex("""Reported by ([0-9][0-9,]{0,8}) people""")
+    private val U_ESC = Regex("""\\u([0-9a-fA-F]{4})""")
+
+    /** The "Price per person" range of the place the page is about ("$20–60") and the number of people who reported it, or null. */
+    internal fun price(page: String): Pair<String, Int?>? {
+        val row = PRICE_ROW.find(page)
+        val text = if (row != null) row.groupValues[1] else PRICE_TEXT.find(page)?.groupValues?.get(1)
+        val range = text?.let { t -> U_ESC.replace(t) { it.groupValues[1].toInt(16).toChar().toString() }.trim() }
+            ?.takeIf { it.any(Char::isDigit) && it.length <= 24 } ?: return null
+        val reports = row?.groupValues?.get(2)?.toIntOrNull()
+            ?: REPORTED.find(page)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
+        return range to reports
+    }
+
+    /** The price histogram that follows the price row, `[["E:USD_20_TO_30","$20–30","$20 to $30",27.2],..]`: the short label as written and the percent of reports. */
+    internal fun priceBuckets(page: String): List<PriceBucket> {
+        val row = PRICE_ROW.find(page) ?: return emptyList()
+        val start = row.range.last - 8 // the row regex ends on `[["E:XXX_` (9 chars); the list opens at its first bracket
+        if (start < 0 || page[start] != '[') return emptyList()
+        val end = matchBracket(page, start) ?: return emptyList()
+        val arr = runCatching { json.parseToJsonElement(page.substring(start, end + 1)) as? JsonArray }.getOrNull() ?: return emptyList()
+        return arr.mapNotNull { b ->
+            val e = b as? JsonArray ?: return@mapNotNull null
+            val label = (e.getOrNull(1) as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() && it.length <= 30 } ?: return@mapNotNull null
+            val pct = (e.getOrNull(3) as? JsonPrimitive)?.floatOrNull?.takeIf { it in 0f..100f } ?: return@mapNotNull null
+            PriceBucket(label, pct)
+        }.take(8)
+    }
 
     private fun week(arr: JsonArray, nowMs: Long): PopularTimes? {
         var live: LiveBusyness? = null

@@ -234,12 +234,12 @@ internal fun PhotosTab(
 }
 
 /** Draws a row out to the page's edges, past the page's own side padding [h]. */
-private fun Modifier.pageBleed(h: Dp): Modifier = layout { m, c ->
+internal fun Modifier.pageBleed(h: Dp): Modifier = layout { m, c ->
     val px = h.roundToPx()
     val placeable = m.measure(c.copy(minWidth = c.minWidth + 2 * px, maxWidth = c.maxWidth + 2 * px))
     layout(placeable.width - 2 * px, placeable.height) { placeable.place(-px, 0) }
 }
 
-private fun openLink(context: Context, url: String) {
+internal fun openLink(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }

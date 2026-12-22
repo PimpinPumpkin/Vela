@@ -83,6 +83,8 @@ data class Calibration(
     val searchPhotosProto: String = DEFAULT_SEARCH_PHOTOS_PROTO,
     val photoTabsUrl: String = DEFAULT_PHOTO_TABS_URL,
     val photoTabsProto: String = DEFAULT_PHOTO_TABS_PROTO,
+    // The same URL with this proto gives the place's menu as text.
+    val placeMenuProto: String = DEFAULT_PLACE_MENU_PROTO,
     val homeWarmUrl: String = DEFAULT_HOME_WARM,
     val photoWarmUrl: String = DEFAULT_PHOTO_WARM,
     // A shared My Maps map ({MID}, URL-encoded): its KML and the viewer page that names its icons.
@@ -325,6 +327,8 @@ data class Calibration(
             "[\"{FID}\",null,{TOKEN},\"{FILTER}\",null,null,null,null,null,null,\"LU_PHOTO_GALLERY\",null,null,0]"
         const val DEFAULT_PHOTO_TABS_URL =
             "https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetPlaceAttributeServiceBoqProxy?msc=gwsrpc&hl=en&gl=us&reqpld={REQPLD}"
+        const val DEFAULT_PLACE_MENU_PROTO =
+            "[null,[[[\"{FID}\"]],[[32]],[\"local-photo-browser\"],[null,null,[[\"en\"],[\"US\"]]]]]"
         const val DEFAULT_PHOTO_TABS_PROTO =
             "[null,[[[\"{FID}\"]],[[21],[35],[4]],[\"local-photo-browser\"],[null,null,[[\"en\"],[\"US\"]]]]]"
         const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
@@ -349,6 +353,7 @@ data class Calibration(
             "searchPhotosProto" to listOf("{FID}", "{TOKEN}", "{FILTER}"),
             "photoTabsUrl" to listOf("{REQPLD}"),
             "photoTabsProto" to listOf("{FID}"),
+            "placeMenuProto" to listOf("{FID}"),
         )
 
         // By-panoid metadata (photometa/v1). `!3m3!1m2!1e2!2s{PANOID}` selects the pano.
@@ -472,6 +477,10 @@ data class Calibration(
             // The place's country as two letters ("US"); absent on a business that hides its address.
             "region" to listOf(1, 243),
             "website" to listOf(1, 7, 0),
+            // The listing's text menus ([sections] at [1] of each) and the dishes marked popular
+            // (name [4], photo [6][0][6][0]).
+            "menus" to listOf(1, 125, 0),
+            "menuHighlights" to listOf(1, 120, 4, 0, 1),
             // Action link (Google's "Book online" / "Reserve a table" / "Order online"
             // button): the primary action node at [1][75][0][0][5] — label [0], URL [1][2][0].
             // The label adapts per business type (booking salon, reservations restaurant, …).

@@ -412,6 +412,8 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
+| `menus` | `[1][125][0]` | the listing's text menus: sections `[1]`, title `[0][0]`, items `[1][0]` with name, description and price |
+| `menuHighlights` | `[1][120][4][0][1]` | the dishes marked popular: name `[4]`, photo `[6][0][6][0]` |
 | `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
 | `featureId` | `[1][10]` | `0xHIGH:0xLOW` |
 | `placeId` | `[1][78]` | |
@@ -1166,6 +1168,25 @@ the page fills it after load, and a small stub sits beside it.
   picked one's photos in two columns, 20 more each time the end scrolls in. Without tabs from Google the
   gallery's own categories stand in, with Latest first when the photos are dated (`PhotoGroups`), and a
   food place walks the page for them once (`loadPhotoCategories`). "Add a photo" opens Google's page.
+- Menu tab (`MenuTab.kt`), right after Overview: chips (View menu, Highlights, each section), the photos of
+  Google's Menu tab in a row, 20 more as it scrolls, the popular dishes as tiles, then the menu as text by
+  section with its prices, a long section folded after 8 items. While the page scrolls the chips stay under
+  the tab row and mark the section on screen (`SectionPin`). The text is the listing's own menu
+  (`paths.menus`, `paths.menuHighlights`, which only the details reply has, so a food place without a menu
+  asks for its details), else one request when the tab opens (`placeMenu`, `placeMenuProto`, none with "Use
+  less data"). The tab is there when a food place has any of these (`menuPlaceServesFood`,
+  `menuTabHasContent`): a grocery store needs Google's own Menu tab, and a gas station's or a pharmacy's
+  photos are no menu. When Google's photo tabs fail, the page walk's menu photos stand in.
+- Overview shows the menu too, after popular times (`OverviewMenu`): the first menu photo, up to eight
+  dishes, "See the menu", and what people pay per person with the number of answers and, on a tap, how
+  they split. That price comes from the Search page read for popular times.
+- With "Use Vela without Google" the menu comes from Wolt or from the restaurant's own website
+  (`MenuSources`): Wolt's feed of the area (one request per 2 km, kept 12 hours, not on a phone with
+  little memory) is matched by name within 150 m and gives the whole menu with prices; else one request to
+  the website finds its menu page or PDF, and the tab links to it. Not with "Use less data", and no link
+  with "Hide website & external links".
+- A results row's Menu button shows for every food place (`menuButtonShown`), without Google only when the
+  area's feed has the place, and opens the page on its Menu tab.
 - The photo viewer (`PhotoViewer.kt`): a tap changes to the next photo at once, a swipe follows the
   finger, a pinch zooms about the fingers up to 5 times and the pan stays inside the photo, a tap on a
   zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. Behind the photo is
@@ -12537,7 +12558,7 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
   MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
-  `myMapsViewerUrl` (`{MID}`), `photoTabsUrl` (`{REQPLD}`), `photoTabsProto` (`{FID}`),
+  `myMapsViewerUrl` (`{MID}`), `photoTabsUrl` (`{REQPLD}`), `photoTabsProto` and `placeMenuProto` (`{FID}`),
   `searchPhotosProto` (`{FID} {TOKEN} {FILTER}`). `searchPhotosUrl` has none. A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `revealPaths` (`line1`, `line2`,
@@ -12988,7 +13009,6 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
 | `searchPhotos` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | 1 reads a place's photos and photo tabs from Google Search's photo browser (3.7); 0 leaves Maps' own pager |
-| `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchPopularTimes` | 1 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times and its live value from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |

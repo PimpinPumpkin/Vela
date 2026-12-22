@@ -3,6 +3,7 @@ package app.vela.core.data.google
 import app.vela.core.data.MapDataSource
 import app.vela.core.data.google.parse.PhotoChip
 import app.vela.core.data.google.parse.PhotoPage
+import app.vela.core.model.MenuSection
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -19,6 +20,7 @@ class PhotoTabRepository(
     private val lock = Mutex()
     private val chipsCache = lru<String, List<PhotoChip>>()
     private val pageCache = lru<String, PhotoPage>()
+    private val menuCache = lru<String, List<MenuSection>>()
     private val failedAt = HashMap<String, Long>()
 
     /** Number of requests made so far (for tests and the diagnostics line). */
@@ -32,6 +34,16 @@ class PhotoTabRepository(
         requests++
         val r = runCatching { source.photoChips(featureId) }.getOrNull()
         if (r == null) markFailed("c:$featureId") else chipsCache[featureId] = r
+        r
+    }
+
+    /** The place's menu as text, one request per place (no menu is an answer and is kept); null on failure. */
+    suspend fun textMenu(featureId: String): List<MenuSection>? = lock.withLock {
+        menuCache[featureId]?.let { return it }
+        if (recentlyFailed("m:$featureId")) return null
+        requests++
+        val r = runCatching { source.placeMenu(featureId) }.getOrNull()
+        if (r == null) markFailed("m:$featureId") else menuCache[featureId] = r
         r
     }
 

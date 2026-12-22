@@ -73,6 +73,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's full page.
 - Photos by tab and by dish (Latest, Menu, Food and drink), to the end of the gallery, in a viewer to
   tap, swipe and zoom through, with who took a photo and when. Save one to the phone or share it.
+- A restaurant's menu as text by section with prices, its menu photos and popular dishes, and what people
+  pay per person.
 - Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
   people usually stay.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.

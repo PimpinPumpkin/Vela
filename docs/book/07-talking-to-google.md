@@ -462,6 +462,10 @@ to the end of the gallery, where Maps' own pager gives a signed-out session 10. 
 The browser's tabs and dishes (`photoChips`) are asked for when the Photos tab opens, and each tab pages
 the same way. The Maps pager below is asked when Search gives nothing.
 
+A restaurant's menu as text is one more request of the same kind (`placeMenu`), made when its Menu tab opens
+and the listing itself carried no menu. What people pay per person is on the Search page read for popular
+times, so it costs nothing extra.
+
 For photos, `placePhotoPage` sends one request to the gallery RPC (`hspqX`) for 50 photos, each
 with its date. "More photos" asks for the next page, one request per page, and walks the photo
 page when a page comes back empty twice. If the first request stays empty after every try, the

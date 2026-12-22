@@ -630,6 +630,20 @@
     <string name="place_sort_reviews">Sort reviews</string>
     <string name="place_tab_reviews">Reviews</string>
     <string name="place_tab_menu">Menu</string>
+    <string name="place_menu_highlights">Highlights</string>
+    <string name="place_menu_popular">Popular</string>
+    <string name="place_menu_show_more">Show more</string>
+    <string name="place_menu_show_less">Show less</string>
+    <string name="place_see_the_menu">See the menu</string>
+    <string name="place_view_menu">View menu</string>
+    <string name="place_menu_link">Menu link</string>
+    <string name="place_menu_from">Menu from %1$s</string>
+    <string name="place_menu_price_per_person">%1$s per person</string> <!-- format -->
+    <plurals name="place_menu_price_reports">
+        <item quantity="one">%1$d person reported</item>
+        <item quantity="other">%1$d people reported</item>
+    </plurals>
+    <string name="place_no_menu">No menu found for this place</string>
     <string name="place_tab_about">About</string>
     <string name="place_sort_relevant">Most relevant</string>
     <string name="place_sort_newest">Newest</string>

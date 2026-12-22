@@ -181,6 +181,7 @@ class UrlCalibrationTest {
             "searchPopularTimesUrl" to d.searchPopularTimesUrl,
             "revealPb" to d.revealPb, "searchPhotosProto" to d.searchPhotosProto,
             "photoTabsUrl" to d.photoTabsUrl, "photoTabsProto" to d.photoTabsProto,
+            "placeMenuProto" to d.placeMenuProto,
         )
         assertEquals(Calibration.TEMPLATE_PLACEHOLDERS.keys, byKey.keys)
         for ((k, needs) in Calibration.TEMPLATE_PLACEHOLDERS) for (p in needs) assertTrue("$k lacks $p", p in byKey.getValue(k))

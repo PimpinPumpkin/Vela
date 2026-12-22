@@ -929,6 +929,24 @@ class GoogleMapsDataSource @Inject constructor(
         }
     }
 
+    override suspend fun placeMenu(featureId: String): List<app.vela.core.model.MenuSection>? = io {
+        val cal = calibration.current()
+        if (app.vela.core.data.NoGoogle.enabled || app.vela.core.data.LowDataMode.enabled || !featureId.contains(":") || SearchRefusal.held()) return@io null
+        session.ensure()
+        try {
+            val url = cal.photoTabsUrl.localized().replace("{REQPLD}", cal.placeMenuProto.localizedProto().replace("{FID}", featureId).enc())
+            app.vela.core.data.google.parse.PlaceMenuParser.parse(getSearch(url, kind = "menu")).also {
+                android.util.Log.i("VelaPlaceLoad", "place menu: ${it.size} section(s), ${it.sumOf { s -> s.items.size }} item(s)")
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is GoogleRefusedException) SearchRefusal.refused()
+            diag.record("menu", "place menu failed: ${e.javaClass.simpleName} ${e.message}")
+            null
+        }
+    }
+
     override suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
         // batchexecute `hspqX` (/MapsPhotoService.ListEntityPhotos) — a keyless POST

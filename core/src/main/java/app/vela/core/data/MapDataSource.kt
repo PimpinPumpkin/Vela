@@ -150,6 +150,9 @@ interface MapDataSource {
     /** The photo browser's tabs and dishes with a thumbnail each; null on failure, an empty list = none. */
     suspend fun photoChips(featureId: String): List<app.vela.core.data.google.parse.PhotoChip>? = null
 
+    /** The place's menu as text; null on failure, an empty list = Google has none. */
+    suspend fun placeMenu(featureId: String): List<app.vela.core.model.MenuSection>? = null
+
     suspend fun directions(
         origin: LatLng,
         destination: LatLng,

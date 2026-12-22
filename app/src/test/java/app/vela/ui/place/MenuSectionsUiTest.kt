@@ -1,0 +1,31 @@
+package app.vela.ui.place
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MenuSectionsUiTest {
+    @Test fun `a section of eight or fewer shows every item`() {
+        assertEquals(8, menuItemsShown(8, false))
+        assertEquals(3, menuItemsShown(3, false))
+        assertEquals(0, menuItemsShown(0, false))
+    }
+
+    @Test fun `a longer section folds to eight until it is expanded`() {
+        assertEquals(8, menuItemsShown(9, false))
+        assertEquals(8, menuItemsShown(92, false))
+        assertEquals(92, menuItemsShown(92, true))
+    }
+
+    @Test fun `the highlights grid shows four dishes until it is expanded`() {
+        assertEquals(4, menuDishesShown(10, false))
+        assertEquals(10, menuDishesShown(10, true))
+        assertEquals(3, menuDishesShown(3, false))
+    }
+
+    @Test fun `the menu link shows the site without scheme or www`() {
+        assertEquals("example.com", menuLinkHost("https://www.example.com/menu/all-day?x=1"))
+        assertEquals("shop.example.org", menuLinkHost("http://shop.example.org/m"))
+        assertNull(menuLinkHost("not a url"))
+    }
+}

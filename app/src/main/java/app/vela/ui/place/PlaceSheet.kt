@@ -539,6 +539,7 @@ fun PlaceSheet(
     var placeTab by remember(place.id, initialTab) { mutableStateOf(initialTab) }
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
     var tabRowY by remember(place.id) { mutableStateOf(Float.MAX_VALUE) }
+    val sectionPin = remember(place.id, placeTab) { SectionPin() }
     var bodyY by remember { mutableStateOf(0f) }
     val tabScope = rememberCoroutineScope()
     // Landing minimized rescrolls the body to its top. The fold clamps most of a scrolled
@@ -1173,6 +1174,7 @@ fun PlaceSheet(
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
             // places, so the unconditional position is safe.
+            androidx.compose.runtime.CompositionLocalProvider(LocalSectionPin provides sectionPin) {
             PlaceTabs(
                 place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim,
                 onNeedReviews = onNeedReviews, onPanelOverscroll = onPanelOverscroll, onPanelOverscrollEnd = onPanelOverscrollEnd,
@@ -1423,21 +1425,31 @@ fun PlaceSheet(
             }
             }
             }
+            }
             // Pinned copy of the tab row once the in-flow one scrolls under the top edge.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabKeys.size > 1 && tabRowY < bodyY,
-                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
-                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
-            ) {
-                PlaceTabRow(
-                    tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
-                    onSelect = { k ->
-                        placeTab = k
-                        val delta = tabRowY - bodyY
-                        tabScope.launch { bodyScroll.scrollBy(delta) }
-                    },
-                    modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
-                )
+            Column {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabKeys.size > 1 && tabRowY < bodyY,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+                ) {
+                    PlaceTabRow(
+                        tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
+                        onSelect = { k ->
+                            placeTab = k
+                            val delta = tabRowY - bodyY
+                            tabScope.launch { bodyScroll.scrollBy(delta) }
+                        },
+                        modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
+                    )
+                }
+                // The open tab's own sections (the menu's) stay under it.
+                if (sectionPin.chips.isNotEmpty() && extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabRowY < bodyY) {
+                    PinnedSectionChips(
+                        sectionPin, ink, Modifier.background(if (dark) SheetDark else SheetLight),
+                        onScroll = { by -> tabScope.launch { bodyScroll.animateScrollBy(by) } },
+                    )
+                }
             }
             }
         }
@@ -3670,7 +3682,8 @@ private val MENU_TAB_WORDS = listOf("menu", "menú", "menù", "speisekarte", "ca
 
 /** Whether the place has menu-tagged photos (drives the results' Menu button). */
 internal fun hasMenuPhotos(place: Place): Boolean =
-    place.photoCategories.any { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
+    menuPlaceServesFood(place.category, place.placeType, PhotoTabs.entry(place.featureId).chips) &&
+        (place.photoCategories.any { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } } || PhotoTabs.extra(place) != null)
 
 /** Canonical share URL for a place: the cid deep link when it has a feature id, else a query. */
 internal fun sharePlaceUrl(place: Place): String {
@@ -3714,7 +3727,7 @@ internal fun sharePlace(context: Context, place: Place) = shareText(context, sha
  *  gallery scrape had one — a menu shot's age says whether the prices still hold
  *  (user 2026-07-11); the full-screen viewer shows the same date in its caption. */
 @Composable
-private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (Int) -> Unit) {
+private fun MenuPhotosGrid(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         menuIndices.chunked(2).forEach { rowIdx ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -3955,15 +3968,24 @@ private fun PlaceTabs(
     }
     // Overview opens first; reviews load only once their tab is opened. Keyed by name, so a tab
     // that arrives late never swaps the open one.
+    // Menu: the listing's text menu, Google's menu photos and dishes ([PhotoTabs]: one request for the photo
+    // tabs, one page of menu photos), or a menu from outside Google. Only a place that serves food.
+    val menuEntry = PhotoTabs.entry(place.featureId)
+    val menuServes = menuPlaceServesFood(place.category, place.placeType, menuEntry.chips)
+    LaunchedEffect(place.id) { PhotoTabs.ensureExtra(place) }
+    val hasTextMenu = menuServes && (place.menu.isNotEmpty() || PhotoTabs.extra(place) != null)
+    val hasMenuPhotos = menuServes && app.vela.ui.LoadPhotos.on.value &&
+        (menuIndices.isNotEmpty() || (PhotoTabs.allowed() && menuTabHasContent(place, menuEntry)))
+    val menuComing = photosLoading || menuEntry.chipsLoading || menuEntry.menu.loading || PhotoTabs.extraPending(place)
     val tabs = buildList {
         add("Overview")
+        if (!resolving && menuTabVisible(hasTextMenu, hasMenuPhotos, selectedKey == "Menu", menuComing)) add("Menu")
         if (!resolving && hasReviews) add("Reviews")
         // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
         // row never re-spaces itself when the photos land.
         val photoWorthy = place.photoUrls.isNotEmpty() || place.rating != null || place.reviewCount != null
         if (!resolving && !photosHeld && app.vela.ui.LoadPhotos.on.value && photoWorthy) add("Photos")
         if (!resolving && place.updates.size > 1) add("Updates")
-        if (!resolving && menuIndices.isNotEmpty() && app.vela.ui.LoadPhotos.on.value) add("Menu")
     }
     androidx.compose.runtime.SideEffect { onTabs(tabs) }
     val selected = tabs.indexOf(selectedKey).takeIf { it >= 0 } ?: 0
@@ -3980,6 +4002,7 @@ private fun PlaceTabs(
             when (tabs[selected]) {
                 "Overview" -> {
                     overview()
+                    OverviewMenu(place, ink, dim) { onSelect("Menu") }
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).
@@ -4053,9 +4076,13 @@ private fun PlaceTabs(
                     }
                 }
                 "Updates" -> UpdatesSection(place.updates, ink, dim, title = false)
-                "Menu" -> {
+                "Menu" -> if (place.menu.isNotEmpty() || menuIndices.isEmpty() || menuTabHasContent(place, menuEntry)) {
+                    var open by remember(place.id) { mutableStateOf<Pair<List<String>, Int>?>(null) }
+                    MenuTab(place, ink, dim) { urls, i -> open = urls to i }
+                    open?.let { (urls, start) -> PhotoGallery(urls, urls.map { null }, start) { open = null } }
+                } else { // the page walk's menu photos, only when Google's photo tabs gave none
                     var menuStart by remember(place.id) { mutableStateOf<Int?>(null) }
-                    MenuTab(place, menuIndices, dim) { i -> menuStart = i }
+                    MenuPhotosGrid(place, menuIndices, dim) { i -> menuStart = i }
                     menuStart?.let { start ->
                         PhotoGallery(
                             place.photoUrls,

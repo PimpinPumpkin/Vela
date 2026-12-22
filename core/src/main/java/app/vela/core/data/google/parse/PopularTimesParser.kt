@@ -77,6 +77,8 @@ object PopularTimesParser {
             svYawDeg = matched?.svYawDeg,
             category = matched?.category,
             temporarilyClosed = matched?.temporarilyClosed == true,
+            menu = matched?.menu.orEmpty(),
+            menuHighlights = matched?.menuHighlights.orEmpty(),
         )
         return if (details.isEmpty) null else details
     }
