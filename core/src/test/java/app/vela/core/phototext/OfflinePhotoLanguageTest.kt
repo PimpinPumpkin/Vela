@@ -176,10 +176,10 @@ class OfflinePhotoLanguageTest {
     @Test fun theNoticeNamesTheBestLanguageThatIsNotInstalled() {
         val reader = catalog.reader!!.id
         fun notice(installed: Set<String>, hint: LanguageHint, script: OfflineScript = OfflineScript.LATIN) =
-            PhotoNotices.choose(true, false, false, false, catalog, installed, script, "en", hint)
+            PhotoNotices.missing(catalog, installed, script, "en", hint)
         // Nothing for Latin installed: the Lithuanian text names the Lithuanian pack, the Polish country the Polish one.
         val byText = notice(setOf(reader), LanguageHint(null, emptyList(), lithuanian))!!
-        assertEquals(PhotoNoticeAction.GET_PACK, byText.action); assertEquals("mt-lt-en", byText.packId)
+        assertEquals("mt-lt-en", byText.packId)
         val byCountry = notice(setOf(reader), LanguageHint(null, OfflineCountryLanguages.of("PL"), listOf("Pizza")))!!
         assertEquals("mt-pl-en", byCountry.packId)
         val chosen = notice(setOf(reader), LanguageHint("hu", OfflineCountryLanguages.of("PL"), lithuanian))!!
@@ -188,7 +188,7 @@ class OfflinePhotoLanguageTest {
         assertNull(notice(setOf(reader, "mt-de-en"), LanguageHint(null, emptyList(), lithuanian)))
         // A script the reader cannot read has no pack at all: no action, the covered names are listed.
         val other = notice(setOf(reader), LanguageHint.NONE, OfflineScript.OTHER)!!
-        assertEquals(PhotoNoticeAction.NONE, other.action)
+        assertNull(other.packId)
         assertTrue(other.covers.isNotEmpty())
     }
 
