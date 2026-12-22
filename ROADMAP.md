@@ -405,6 +405,19 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   Turning them on is `searchReviews` 1 and `searchPopularTimes` 1 in `calibration.json` (a signed
   push).
 
+- A slow reroute bridged back onto the route the car left (SPEC 4.6, Rerouting; dial
+  `bridgeReroute`, off, with `bridgeMaxSpeedMs`, `bridgeRejoinM`, `bridgeWaitMs`,
+  `bridgeLongerPct` and `bridgeLongerM`). Under 8 m/s the open router is asked alone, and when its
+  route runs back onto the old route within 300 m of travel, the drive takes it to there and the
+  old route on, with no Google request. Unit tests, a session test with a stand-in router, the
+  recorded reroutes' open-router answers through the rule (`RouteBridgeStudyTest`: 9 of 28 slow
+  reroutes bridge, 8 of them onto the roads Google's full reroute took), and a mock wrong turn on
+  the Davis fixture on an emulator, driven to the arrival on the bridged route. Waits on:
+  - A drive with it on (`setprop debug.vela.tune.bridgeReroute 1`): a slow wrong turn, the bridge
+    note in the trip, the turn onto the old road said, the step list read by hand, and the re-check
+    after it.
+  - The decision to turn it on, which also adds its FEATURES line.
+
 ### Built, not yet checked on a drive
 
 Each of these passed its unit tests and has not been seen or heard on a phone where it matters.

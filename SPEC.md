@@ -4040,6 +4040,54 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   `REJOIN_MAX_LONGER` (1.15) plus `REJOIN_SLACK_M` (800 m). The joined route is offline and
   trafficless, so it is a stand-in (`RouteHeal.standIn`). OsmAnd's recalculation does the same
   with its previous route (`recalculateDistanceHelp`, 10 km).
+- Bridge back onto the route it left (`RouteBridge`, dial `bridgeReroute`, off by default): an
+  urgent driving reroute from a car under `MAX_SPEED_MPS` (8 m/s, dial `bridgeMaxSpeedMs`), with
+  no avoid on and not for a skipped stop, first asks the open router alone
+  (`MapDataSource.openRoutes`: one try, no Google request, no on-device route) with the reroute's
+  heading, toward the next stop or the destination, and waits `WAIT_MS` (3 s, dial
+  `bridgeWaitMs`) for it. Its best route bridges when a point of its first `REJOIN_M` (300 m,
+  dial `bridgeRejoinM`) of travel lies within `ON_M` (15 m) of the old route's line, goes within
+  `JOIN_DEG` (45 degrees) of that line's way, and stays on it going its way for `RUN_M` (100 m,
+  the old line advancing as far within `RUN_SLACK_M`, 15 m), sampled every `STEP_M` (5 m). That
+  point on the old line lies from `BEHIND_M` (25 m) behind where the engine last placed the car
+  (`NavState.traveledM`) to `SKIP_FACTOR` (2) times `bridgeRejoinM` past it: no bridge sends the
+  car back, or skips a piece of the old route its router may have taken for a reason
+  (`RouteBridge.join`). The route driven (`RouteBridge.stitch`) is the open route's steps placed
+  before the join (or within `JOIN_SLACK_M`, 10 m, past it), the last of them, the turn onto the
+  old line, taking the rest of the old step the join falls in, then the old route's steps from
+  the next one on as they were. The line is the open route's to the join, then the old line from
+  the join's point on it. The cut step's later name changes, the next step's lights and stop signs
+  still ahead, the congestion spans, limits, Google's points and the drawn line move by what the
+  bridge adds; the old route's source, flags and traffic ratio stay, and `Route.made` gets
+  `bridge=<bridge steps>`. A trip with stops keeps each later leg, and each stop left, hidden ones
+  included. It is refused, and the full reroute asked from the newest fix in what is left of the
+  deadline, when the open router gives nothing in time, its route turns the car round
+  (`startsAgainst` and `startsBehind` against the reroute's heading or, with none pinned under the
+  heading term's speed, against the car's course over the last `TRACK_COURSE_M` (15 m) of its
+  track, `RouteBridge.trackCourse`; and `goesBack`), it does not rejoin as above, a stop left lies
+  under `STOP_CLEAR_M` (20 m) past the join or has no mark on the bridged route, or the bridged
+  route to the next stop or the end runs longer than the open router's own by more than
+  `LONGER_PCT` (5 percent, dial `bridgeLongerPct`) plus `LONGER_M` (300 m, dial `bridgeLongerM`):
+  the old route's rest is then a detour from where the car is. A bridged route keeps the ETA
+  calibration (`etaScale`) and goes through the reroute's other rules (back on course, a first
+  turn out of reach). The trip notes `reroute: bridged back onto the route it left at 4.5 m/s,
+  240 m of the open router's route in 4 step(s), joining 100 m past where the car left it; 2 of its
+  3 steps kept, no Google request`, then `reroute adopted: bridge onto the route it left
+  (google_hybrid) in N ms`, or `reroute: no bridge (<why>), asking for a whole route`; the open
+  router's answer is a `route answers (bridge)` note and `RC` lines of stage `bridge`.
+  `RouteBridgeStudyTest` (`-DvelaDrives=<folder> -DvelaDrivesOut=<folder>`, both outside the
+  repository) puts every recorded reroute's open-router answer through the rule. Of 94 recorded
+  reroutes, 63 have that answer and 28 of those were under 8 m/s: 9 bridge, and on 8 of them the
+  route Google's full reroute gave lies on the bridged one past its first kilometer (91 to 100
+  percent); on the other Google took a way about 790 m longer than the bridged route and the open
+  router's own. Of the 19 refused, 9 do not rejoin within 300 m, 8 turn the car round, and 2 would
+  keep a route 851 m and 2,036 m longer than the open router's own. Faster reroutes rejoin 1 to
+  3 km on or never, so the full reroute stays the rule there. On the Davis fixture on an emulator,
+  a wrong left off 3rd Street onto E Street at 6.5 m/s (with `bridgeRejoinM` at 400: its blocks
+  are 146 m deep) bridged with 372 m of the open router's route round the block, joining 3rd
+  Street 94 m past where the car left it, and the drive went on to its arrival with no other
+  reroute; at 4.5 m/s the open router's answer turned the car back down E Street and the full
+  reroute was asked. `RouteBridgeTest`, `BridgeSessionTest`.
 - When the open router gives nothing, `RerouteFallback.pick` takes Google's route if it is
   already back, otherwise races Google against the on-device router inside the remaining budget.
   The route that leads is named from the tiles in what is left of the budget (`googleAlone`, 4.1);
@@ -5965,7 +6013,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - Each route fetch during a drive writes what the routers answered (`TripLines`): a
   `route answers (reroute|ladder|plan):` note with each router's count and time, how many of
   each turn the car round, the heading and how many of Google's were set aside, and an `RC` line
-  per route: `RC,<t>,<stage>,<source>,<flags>,<etaS>,<distanceM>,<encoded-polyline>`, source
+  per route: `RC,<t>,<stage>,<source>,<flags>,<etaS>,<distanceM>,<encoded-polyline>`. A bridge's
+  ask of the open router alone (4.6, Rerouting) is `route answers (bridge):` and stage `bridge`. Source
   `open`, `google`, `phone` or a fallback's, flags `back` (it turns the car round), `later` (it
   does so further on, not where the car is) and `aside`
   (a Google route set aside).
@@ -12716,6 +12765,12 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
+| `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
+| `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |
+| `bridgeRejoinM` | 300 (`RouteBridge.REJOIN_M`) | 50 to 1000 | remote+adb | `RouteBridge.kt` | the open router's route must run back onto the route the car left within this much travel; the join may lie up to twice this past where the car left it |
+| `bridgeReroute` | 0 | switch | remote+adb | `RouteBridge.kt` | a slow reroute whose open-router route soon runs back onto the route the car left drives that route to the join and the old route from there, with no Google request (4.6, Rerouting); 0 is the full reroute |
+| `bridgeWaitMs` | 3000 (`RouteBridge.WAIT_MS`) | 500 to 6000 | remote+adb | `RouteBridge.kt` | how long the bridge waits for the open router before the full reroute is asked |
 | `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to, of Re-center with nothing open, and of a fly to a place with its sheet up |
 | `browseZoomFocus` | 16.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of Re-center with a sheet or side panel up |
 | `browseZoomWide` | 14.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of a fly to a target with no sheet up |

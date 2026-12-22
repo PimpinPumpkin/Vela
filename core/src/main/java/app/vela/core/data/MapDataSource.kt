@@ -173,6 +173,18 @@ interface MapDataSource {
         turnRound: TurnRoundVerdict? = null,
     ): List<Route>
 
+    /** The open router's own routes from [origin] to [destination], best first, for a reroute's
+     *  bridge (`NavSession`, `app.vela.core.nav.RouteBridge`): no Google request and no on-device
+     *  route. Empty when the open router is off, answers nothing, or is not back within [timeoutMs].
+     *  Default: none. */
+    suspend fun openRoutes(
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode,
+        departBearingDeg: Double?,
+        timeoutMs: Long,
+    ): List<Route> = emptyList()
+
     /** The time the chooser's Drive tab would show for a trip (the fastest route's, in traffic
      *  when known), for a travel-mode chip: one Google request when Google answers, the whole
      *  route chain only when it does not. Null when nothing answered. Default: the whole chain. */

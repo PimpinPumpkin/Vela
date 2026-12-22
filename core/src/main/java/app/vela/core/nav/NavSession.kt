@@ -2121,6 +2121,11 @@ class NavSession @Inject constructor(
         if (!attempt.urgent) {
             note("reroute escalating to the full ladder after $rerouteFailStreak failed attempts")
         }
+        // A slow car whose open-router route runs back onto the route it left soon is bridged back
+        // onto it, with no Google request (RouteBridge, dial off by default). Not for a skipped
+        // stop: that reroute exists to leave the old route's stop behind.
+        val bridgeTry = attempt.urgent && mode == TravelMode.DRIVE && fromRoute != null && RouteBridge.on() &&
+            synchronized(stopLock) { skipHoldRoute == null || skipHoldRoute !== fromRoute }
         rerouteJob = scope.launch {
             // A reroute that doesn't actually reach the destination is a bad result — keep guiding on the
             // current route rather than swapping to a truncated/wrong one. (Guard unchanged: the route still
@@ -2148,12 +2153,21 @@ class NavSession @Inject constructor(
                 askReroute(from, dest, remainingStops, attempt.urgent, heading, budgetMs, verdict) {
                     attempt.timeoutMs - (SystemClock.elapsedRealtime() - now) - REROUTE_NAME_SLACK_MS
                 }
-            var verdict = app.vela.core.data.TurnRoundVerdict()
-            val fetch = ask(loc, course, attempt.budgetMs, verdict)
-            var landed = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { fetch.await() }
-            val timedOut = landed == null && !fetch.isCompleted
-            if (landed == null) fetch.cancel() // best effort; a wedged blocking read ignores this and is orphaned
             fun trustedNow() = lastTrustedFix?.takeIf { SystemClock.elapsedRealtime() - lastTrustedFixMs <= TRUSTED_FIX_MAX_AGE_MS }
+            // The bridge first; refused, the full reroute gets what is left of the deadline, from
+            // where the car is now.
+            val bridged = if (bridgeTry) bridgeFrom(fromRoute!!, loc, course, planStops, dest, attempt.timeoutMs - REROUTE_FINISH_RESERVE_MS) else null
+            if (gen != sessionGen) return@launch
+            val spentMs = if (bridgeTry) SystemClock.elapsedRealtime() - now else 0L
+            var verdict = app.vela.core.data.TurnRoundVerdict()
+            var landed: Route? = null
+            var timedOut = false
+            if (bridged == null) {
+                val fetch = ask(if (spentMs > 0L) trustedNow() ?: loc else loc, course, attempt.budgetMs - spentMs, verdict)
+                landed = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs - spentMs) { fetch.await() }
+                timedOut = landed == null && !fetch.isCompleted
+                if (landed == null) fetch.cancel() // best effort; a wedged blocking read ignores this and is orphaned
+            }
             // A ROUTE THAT TURNS A MOVING CAR ROUND WHERE IT IS IS ASKED AGAIN A MOMENT LATER
             // (OsmAnd does the same) when nothing that turns round less was offered: no route went
             // on or round a block, and from a few seconds further on one often does. Not shown or
@@ -2226,7 +2240,7 @@ class NavSession @Inject constructor(
                 )
                 return if (ok) joined else null
             }
-            val r = landed?.let { full -> rejoined(full) ?: full }
+            val r = bridged?.route ?: landed?.let { full -> rejoined(full) ?: full }
             val tookMs = SystemClock.elapsedRealtime() - now
             if (gen != sessionGen) return@launch // session ended / restarted while fetching — drop it
             // BACK ON COURSE: while we were fetching (~1-3 s), did the driver return to the ORIGINAL route?
@@ -2271,18 +2285,21 @@ class NavSession @Inject constructor(
             // OFFER we accept a route that couldn't include the stops (being guided beats staying
             // off-route), but we say so and KEEP the stops in the plan — their marks are null on this
             // route, and the next recheck routes through them again once the via routing recovers.
-            val marks = NavEngine.stopMarks(r, remainingStops.map { it.location })
+            // A bridge keeps the old route past the join, and with it every stop left, hidden ones
+            // included, at the marks it found.
+            val keptStops = if (bridged != null) planStops else remainingStops
+            val marks = bridged?.marks ?: NavEngine.stopMarks(r, remainingStops.map { it.location })
             synchronized(stopLock) {
-                stops = remainingStops
+                stops = keptStops
                 stopMarks = marks
                 passedStops = 0
                 planRoute = r
             }
-            if (remainingStops.isNotEmpty() && marks.any { it == null }) {
+            if (keptStops.isNotEmpty() && marks.any { it == null }) {
                 voice.speak(app.vela.core.i18n.NavStringsRegistry.current().stopsNotIncluded())
-                note("reroute missing ${marks.count { it == null }}/${remainingStops.size} stops")
+                note("reroute missing ${marks.count { it == null }}/${keptStops.size} stops")
             }
-            if (leftPlannedWay) {
+            if (leftPlannedWay && bridged == null) {
                 note("left the planned way: ${planStops.size - remainingStops.size} hidden point(s) dropped")
                 // Said once, and only for a saved route: a camera detour has no name to leave.
                 plannedWayName?.let { name ->
@@ -2292,7 +2309,7 @@ class NavSession @Inject constructor(
                 }
             }
             note(
-                "reroute adopted: ${r.source.name.lowercase()} in $tookMs ms" +
+                "reroute adopted: ${if (bridged != null) "bridge onto the route it left (${r.source.name.lowercase()})" else r.source.name.lowercase()} in $tookMs ms" +
                     (if (attempt.urgent) "" else " (full ladder)") +
                     (if (r.offline) ", offline" else "") +
                     (if (r.abbreviatedSteps) ", abbreviated steps" else "") +
@@ -2312,7 +2329,8 @@ class NavSession @Inject constructor(
             if (driveReplan) quietReplanned = true
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
-            etaScale = 1.0 // the fresh route carries fresh traffic
+            // The fresh route carries fresh traffic; a bridge keeps the old route's.
+            if (bridged == null) etaScale = 1.0
             // A first turn the car can no longer make (most often a parking lot's aisle a few
             // meters ahead): the route shows at once, as Google's does, with that turn unsaid, and
             // is asked again once the car is past it ([followLate]). Waiting for a better answer
@@ -2349,8 +2367,53 @@ class NavSession @Inject constructor(
             openQuietStart(r)
             // Planned from where the car is: a poor start's hold is over (PoorStart).
             poorStart = false
-            if (late) followLate(r, lateAhead!!, lateSpeed, gen, dest, remainingStops, course)
+            if (late) followLate(r, lateAhead!!, lateSpeed, gen, dest, keptStops, course)
         }
+    }
+
+    /**
+     * The bridge ([RouteBridge]) for a reroute from [loc] off [old], [course] its heading: the open
+     * router's routes alone toward the next stop or [dest], waited for up to the dial's wait and
+     * never past [leftMs], and its best one up to where it runs back onto [old], then [old] from
+     * there. Null, with a note saying why, when it does not apply: the full reroute follows.
+     */
+    private suspend fun bridgeFrom(old: Route, loc: LatLng, course: Double?, planStops: List<NavStop>, dest: LatLng, leftMs: Long): RouteBridge.Plan? {
+        fun no(why: String): RouteBridge.Plan? { note("reroute: no bridge ($why), asking for a whole route"); return null }
+        val speed = lastTrustedSpeedMps
+        val max = RouteBridge.maxSpeedMps()
+        if (speed >= max) return no("${String.format(java.util.Locale.US, "%.1f", speed)} m/s, not under ${String.format(java.util.Locale.US, "%.1f", max)}")
+        // The open router cannot avoid anything: the full reroute keeps to the avoid.
+        if (RoutingPrefs.avoidTollsNow || RoutingPrefs.avoidHighwaysNow || RoutingPrefs.avoidFerriesNow) return no("an avoid is on")
+        if (_state.value.route !== old) return no("the route changed")
+        val leftAtM = _state.value.nav.traveledM
+        val oldMarks = synchronized(stopLock) {
+            when {
+                planStops.isEmpty() -> emptyList()
+                planRoute === old -> stopMarks.drop(passedStops)
+                else -> null
+            }
+        } ?: return no("the stops have no marks on the route it left")
+        val wait = minOf(RouteBridge.waitMs(), leftMs).coerceAtLeast(0L)
+        val toward = planStops.firstOrNull()?.location ?: dest
+        val t0 = SystemClock.elapsedRealtime()
+        // Unstructured, so the wait can abandon a blocking read (the reroute's own rule).
+        val ask = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+            runCatching { dataSource.openRoutes(loc, toward, mode, course, wait) }.getOrNull().orEmpty()
+        }
+        val got = kotlinx.coroutines.withTimeoutOrNull(wait) { ask.await() } ?: run { ask.cancel(); emptyList() }
+        if (got.isEmpty()) return no("the open router gave nothing in ${SystemClock.elapsedRealtime() - t0} ms")
+        // Under the heading term's speed the reroute pins no heading; whether the open route turns
+        // the car round is judged against the way its own track runs.
+        val behind = trackTo(loc, course)
+        val p = RouteBridge.plan(
+            old, got.first(), leftAtM, course ?: RouteBridge.trackCourse(behind), behind,
+            planStops.map { it.location }, oldMarks, RouteBridge.rejoinM(), RouteBridge.longerPct(), RouteBridge.longerM(),
+        )
+        if (p.route == null) return no(p.why)
+        if (_state.value.route !== old) return no("the route changed")
+        if (!p.route.reaches(dest)) return no("the route it left does not reach the destination")
+        note(RouteBridge.noteFor(p, leftAtM, speed, old.maneuvers.size))
+        return p
     }
 
     /** One reroute fetch from [from] to [dest] through [stops]: the drivable route that reaches

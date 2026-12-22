@@ -703,6 +703,17 @@ least 3 s of the deadline remain: to the old route's first step 3 km past where 
 followed by the old route's steps from there, so Google's roads, names, lanes and exits stay.
 The way back is kept only when it is no more than 15% plus 800 m longer than the plain reroute.
 
+A bridge is built and switched off (dial `bridgeReroute`). With it on, a reroute from a car under
+8 m/s first asks the open router alone, with no Google request (`RouteBridge`). When that route
+runs back onto the route the car left within 300 m of travel, going its way and not behind where
+the car left it, the drive takes the open route only to that point and the old route from there,
+with Google's steps, names, lanes and traffic. The old step the join falls in is cut at the join:
+the open router's turn onto the old road takes the rest of it. A route that turns the car round
+(judged by the way the car's own track runs when it is too slow for a heading), joins later, skips
+a stop, or comes out more than 5% plus 300 m longer than the open router's own gets the full
+reroute instead. On the recorded drives, 9 of 28 slow reroutes bridge, and on 8 of those Google's
+full reroute took the same roads (SPEC 4.6, Rerouting).
+
 A route adopted with no traffic, with short steps, or with turns that went out without their
 street names is degraded. The recheck below replaces it once the sources recover.
 

@@ -1043,6 +1043,28 @@ class GoogleMapsDataSource @Inject constructor(
         }
     }
 
+    override suspend fun openRoutes(
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode,
+        departBearingDeg: Double?,
+        timeoutMs: Long,
+    ): List<Route> = io {
+        if (mode != TravelMode.DRIVE || app.vela.core.data.OpenServiceDials.openRouterOff()) return@io emptyList()
+        val budget = RouteBudget.of(timeoutMs)
+        val raw = RouteGeometry.route(
+            http, origin, destination, mode, tries = 1, departBearingDeg = departBearingDeg,
+            callTimeoutMs = timeoutMs, budget = budget,
+        )
+        val tookMs = budget.elapsedMs()
+        // Into the recorded drive as a reroute's answers are, stage `bridge`.
+        if (app.vela.core.diag.TripLines.sink != null) {
+            app.vela.core.diag.TripLines.add("K", "route answers (bridge): open router ${raw.size} in $tookMs ms, heading ${departBearingDeg?.toInt() ?: "none"}")
+            raw.forEach { app.vela.core.diag.TripLines.add("RC", app.vela.core.replay.TripLog.candidatePayload("bridge", "open", emptyList(), it)) }
+        }
+        raw.map { app.vela.core.nav.Heading.bareDeparture(onLine(it)) }
+    }
+
     /** The routers' answers for one fetch as trip lines ([app.vela.core.diag.TripLines]): a `K`
      *  summary and an `RC` line per route. [googleMs] is -1 when Google was not back in time.
      *  A route that turns the car round is flagged `back`, and `later` too when it does so
