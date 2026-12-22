@@ -142,6 +142,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A theme park shows the wait at its rides, from ThemeParks.wiki and Queue-Times.
 - "Parking nearby" shows how many spaces are free in many car parks in Germany, Hong Kong and Singapore.
 - Gas stations in Portugal show the prices they report to the state.
+- What a place page lacks (a rating, hours, photos, a phone number) can come from other
+  sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
+  Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a

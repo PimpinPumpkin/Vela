@@ -1403,6 +1403,33 @@
     <string name="settings_feed_city_hint">From the government\'s open data, asked when you open the parking list there. It does not learn the place.</string>
     <string name="settings_feed_dgeg">Fuel prices in Portugal</string>
     <string name="settings_feed_dgeg_hint">From the Direção-Geral de Energia e Geologia: one list for the whole country, once a day. It does not learn the place.</string>
+    <!-- Other sites that fill what a place page lacks. -->
+    <string name="source_field_rating">rating</string>
+    <string name="source_field_hours">hours</string>
+    <string name="source_field_phone">phone</string>
+    <string name="source_field_photos">photos</string>
+    <!-- "KAYAK: rating, photos" -->
+    <string name="source_credit">%1$s: %2$s</string>
+    <string name="source_reviews_on">On %1$s</string>
+    <string name="settings_other_sites">Other sites</string>
+    <string name="source_wanderlog" translatable="false">Wanderlog</string>
+    <string name="source_wanderlog_hint">Google\'s rating, hours, photos and newest reviews, read through Wanderlog. Off with \"Use Vela without Google\".</string>
+    <string name="source_yandex" translatable="false">Yandex Maps</string>
+    <string name="source_yandex_hint">Ratings, reviews, photos, hours and phone numbers.</string>
+    <string name="source_tripadvisor" translatable="false">Tripadvisor</string>
+    <string name="source_tripadvisor_hint">Rating and reviews of a place whose own links name its Tripadvisor page.</string>
+    <string name="source_kayak" translatable="false">KAYAK</string>
+    <string name="source_kayak_hint">Hotels: rating, reviews and photos.</string>
+    <string name="source_trip" translatable="false">Trip.com</string>
+    <string name="source_trip_hint">Sights: rating, reviews and photos.</string>
+    <string name="source_komoot" translatable="false">Komoot</string>
+    <string name="source_komoot_hint">Peaks, lakes and trails: hikers\' tips and photos.</string>
+    <string name="source_fresha" translatable="false">Fresha</string>
+    <string name="source_fresha_hint">Salons that take bookings there: rating, reviews and hours.</string>
+    <string name="source_naver" translatable="false">Naver Map</string>
+    <string name="source_naver_hint">South Korea: rating, phone and photo.</string>
+    <string name="source_kakao" translatable="false">KakaoMap</string>
+    <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">

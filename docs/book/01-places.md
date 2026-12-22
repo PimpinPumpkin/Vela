@@ -64,6 +64,16 @@ use, and each asks to be named, so its name stands under the numbers and is a li
 you open the card, and a number that is too old is not shown. Each feed has a switch in Settings >
 Places > "Live numbers" (SPEC 5.14).
 
+### What other sites add
+
+Sometimes Google's page of a place has no rating, no hours or no photos. Vela then asks other sites, two
+at most, and takes only what is missing. A small line says who gave what, as in "KAYAK: rating, photos".
+Their reviews stand below Google's, under each site's name.
+
+A site must have the very same place: the name, and the spot, the street or the phone. If it refuses, it
+is left alone for a while and never asked to make an exception. Each site has a switch in Settings >
+Places > "Other sites" (SPEC 5.15).
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the
