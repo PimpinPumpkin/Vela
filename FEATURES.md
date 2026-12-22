@@ -47,6 +47,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   lacks.
 - A blue dot with an arrowhead where the phone points, and a circle at the fix's true accuracy, which is
   wide when the location is approximate.
+- Tap the dot for "Your location": the address, the plus code and the accuracy, with buttons to save
+  parking, share or copy the spot, see places nearby, get directions and calibrate the compass.
 - When the phone runs hot during a drive, the map draws at 30 frames a second to leave room for
   the voice.
 - Driving with no route, the map turns heading-up and shows your speed and the limit. "Turn the

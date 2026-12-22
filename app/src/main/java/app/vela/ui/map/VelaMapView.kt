@@ -391,6 +391,8 @@ private const val ME_GLOW_LAYER = "vela-me-glow"
 private const val ME_LAYER = "vela-me"
 private const val ME_ARROW_LAYER = "vela-me-arrow"
 private const val ME_ARROW_IMG = "vela-arrow"
+/** What a tappable point without a name carries: result pin, saved pin, stop, Google place, bike station. */
+private val DOT_RIVAL_PROPS = listOf(MARKER_INDEX_PROP, SAVED_INDEX_PROP, TRANSIT_STOP_INDEX_PROP, AMBIENT_INDEX_PROP, BikeShareMapLayer.KEY_PROP)
 private const val NAV_PUCK_IMG = "vela-nav-puck"
 private const val PREVIEW_SRC = "vela-preview-src"
 private const val PREVIEW_LAYER = "vela-preview"
@@ -4871,6 +4873,23 @@ fun VelaMapView(
                         parkingTap.value()
                         return@handleTap true
                     }
+                    // POIs are named Points; some only carry name:latin/name:en, so
+                    // try those too: more icons become directly tappable that way.
+                    fun nameOf(f: Feature): String? = sequenceOf("name", "name:latin", "name:en")
+                        .firstOrNull { f.hasProperty(it) && !f.getStringProperty(it).isNullOrBlank() }
+                        ?.let { f.getStringProperty(it) }
+                    // The user's dot against whatever else the tap could open here (a place, a pin, a
+                    // stop): the one drawn nearer to the finger wins, and a tie goes to the other.
+                    // Alone, the dot is tested last, with a small margin (below).
+                    if (!navModeHolder.value) {
+                        fun around(d: Float) = RectF(p.x - d, p.y - d, p.x + d, p.y + d)
+                        fun opens(f: Feature) = f.geometry() is Point && (nameOf(f) != null || DOT_RIVAL_PROPS.any(f::hasProperty))
+                        val dotPx = if (feats.any(::opens)) drawnEdgePx(r) { d -> map.queryRenderedFeatures(around(d), ME_LAYER).isNotEmpty() } else null
+                        if (dotPx != null && dotPx < (drawnEdgePx(r) { d -> map.queryRenderedFeatures(around(d)).any(::opens) } ?: 0f)) {
+                            LocationDotTap.open.value = true
+                            return@handleTap true
+                        }
+                    }
                     // Our own search-result pins take priority over basemap POI labels.
                     val pin = feats.filter { it.hasProperty(MARKER_INDEX_PROP) }.minByOrNull(::screenDist2)
                     if (pin != null) {
@@ -4936,11 +4955,6 @@ fun VelaMapView(
                         selectAlt.value(altHit.getNumberProperty(ALT_INDEX_PROP).toInt())
                         return@handleTap true
                     }
-                    // POIs are named Points; some only carry name:latin/name:en, so
-                    // try those too — more icons become directly tappable that way.
-                    fun nameOf(f: Feature): String? = sequenceOf("name", "name:latin", "name:en")
-                        .firstOrNull { f.hasProperty(it) && !f.getStringProperty(it).isNullOrBlank() }
-                        ?.let { f.getStringProperty(it) }
                     val hit = bizPool
                         .filter {
                             it.geometry() is Point && nameOf(it) != null &&
@@ -5001,6 +5015,16 @@ fun VelaMapView(
                         val kind = hit.getStringProperty("subclass") ?: hit.getStringProperty("class")
                         poiTap.value(nameOf(hit)!!, LatLng(pt.latitude(), pt.longitude()), kind)
                         return@handleTap true
+                    }
+                    // The location dot opens the "Your location" sheet (beside a place the nearer one
+                    // won, above). The query meets the drawn circle, ring included, so the box is only
+                    // the touch margin.
+                    if (!navModeHolder.value) {
+                        val m = LocationDotTap.MARGIN_DP * density.density
+                        if (map.queryRenderedFeatures(RectF(p.x - m, p.y - m, p.x + m, p.y + m), ME_LAYER).isNotEmpty()) {
+                            LocationDotTap.open.value = true
+                            return@handleTap true
+                        }
                     }
                     val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
                     // A tapped HOUSE-NUMBER label — the basemap `vela-housenumber` (OSM addr:housenumber)

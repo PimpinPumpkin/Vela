@@ -5083,6 +5083,12 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   radius that changes by under 5% (at least half a meter) draws nothing. A wider one is the polygon of `ACCURACY_SRC`: a circle
   goes out of sight with the map tile its center is on. None in a drive.
 - The follow writes the dot's source only when the dot moves or turns, not when only the camera does.
+- A tap on the dot opens "Your location" (`YourLocationSheet`, from `MapFloaters`): the address nearby, the plus code, the
+  accuracy, Save or Update parking, Share location (address, plus code, a map link), See nearby places (restaurants around
+  you), Calibrate, Directions (picks a destination) and Copy. The address is asked on opening and again after 50 m, from a
+  downloaded region first. Calibrate shows the compass live beside a hint; it shares `CompassSensor` with heading follow
+  (`OwnerCount`), so closing the card does not stop the map's turning. With a place, a pin or a stop under the finger too,
+  the one drawn nearer wins and a tie goes to the other (`drawnEdgePx`). Alone, the dot has a margin of 8 dp. Not in a drive.
 - A turn by two fingers keeps the follow, at the new bearing (4.7, `browseUserTurn`), except at driving
   speed, in heading follow or with "Smooth zoom" off: there it releases the follow.
 

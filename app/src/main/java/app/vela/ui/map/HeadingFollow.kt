@@ -68,7 +68,12 @@ internal object CompassSensor {
     fun present(context: Context): Boolean =
         context.applicationContext.getSystemService<SensorManager>()?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null
 
+    /** The map's heading follow and the compass card share one listener. It goes when the last of them stops. */
+    private val owners = OwnerCount()
+
+    /** Each call needs one matching [stop]. */
     fun start(context: Context) {
+        owners.add()
         if (listener != null) return
         val sm = context.applicationContext.getSystemService<SensorManager>() ?: return
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return
@@ -104,6 +109,7 @@ internal object CompassSensor {
     }
 
     fun stop() {
+        if (!owners.remove()) return
         listener?.let { manager?.unregisterListener(it) }
         listener = null
         manager = null
@@ -173,4 +179,18 @@ internal object HeadingFollowMath {
     /** Whether the camera should be turning, with the hysteresis described above. */
     fun turning(errDeg: Double, wasTurning: Boolean): Boolean =
         kotlin.math.abs(errDeg) > (if (wasTurning) STOP_DEG else START_DEG)
+}
+
+/** How many callers hold a shared resource. Main thread only. */
+internal class OwnerCount {
+    var count = 0
+        private set
+
+    fun add() { count++ }
+
+    /** Drops one owner, never below zero. True when nobody holds it any more. */
+    fun remove(): Boolean {
+        if (count > 0) count--
+        return count == 0
+    }
 }

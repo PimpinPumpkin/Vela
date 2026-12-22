@@ -6876,6 +6876,22 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
     }
 
+    /** The address of the spot the phone is at, from a downloaded region first, or null. */
+    suspend fun addressOfMyLocation(): String? {
+        val here = _state.value.myLocation ?: return null
+        val local = runCatching { withContext(Dispatchers.IO) { addressStore.reverseGeocode(here) } }.getOrNull()
+        if (!local.isNullOrBlank()) return local
+        return runCatching { dataSource.reverseGeocode(here)?.address }.getOrNull()
+    }
+
+    /** "See nearby places": the restaurants around the phone. */
+    fun searchNearbyMe(query: String = "restaurants") {
+        val here = _state.value.myLocation ?: return
+        clearSelection()
+        _state.update { it.copy(query = query) }
+        runSearch(query, here)
+    }
+
     fun clearParkingSpot() {
         // Only the CURRENT spot clears — history stays (it's the safety net).
         parkingStore.clearCurrent()

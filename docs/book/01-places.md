@@ -508,6 +508,11 @@ its tip, about 40 px below the blob the finger aims at, while a dot sits on its 
 nothing at the pixel, a 48 dp box decides, so a lone dot stays tappable. Distance is measured
 on screen, in pixels from the finger.
 
+Your own location dot opens "Your location": the address, the plus code, the accuracy of the
+fix, and what you can do with the spot. Next to a place, a pin or a stop, whichever is drawn
+nearer to the finger opens, and on a tie the other thing does, since the dot is there again a
+moment later.
+
 With no place in the box, the next in order are a house-number label, which opens that house
 with its own number; an unnamed icon, which opens the address at the tap; a custom map's line or
 area, which opens its own sheet; and a building footprint, which opens the address at the tap.
