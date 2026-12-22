@@ -4,6 +4,7 @@ import app.vela.ui.place.isListing
 import app.vela.ui.place.LinkTrip
 import android.content.Context
 import app.vela.R
+import androidx.annotation.DoNotInline
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vela.core.config.CalibrationStore
@@ -3277,7 +3278,7 @@ class MapViewModel @Inject constructor(
             // A pasted Google Maps SHARE LINK: try the shared-list import (issue #1). The link
             // resolves keylessly to the list's places, each carrying the owner's note; they land
             // as results (title in the bar) and each is savable/openable like any search hit.
-            if (MapLinkParser.isShareLink(q)) {
+            @DoNotInline suspend fun openShareLink() {
                 // A short link says nothing until Google's shortener is asked where it points. A
                 // single place is then opened from the link itself (name + pin, read on the phone,
                 // searched like any deep link); only a shared LIST needs the Google import below.
@@ -3288,10 +3289,10 @@ class MapViewModel @Inject constructor(
                 // A Google My Maps custom map (issue #669): its pins become a list to look at and
                 // save, its lines and areas are drawn on the map. Google serves the map as KML.
                 MapLinkParser.myMapId(q)?.let { mid ->
-                    if (googleOff) { _state.update { it.copy(searching = false) }; toast(R.string.map_import_needs_google); return@launch }
+                    if (googleOff) { _state.update { it.copy(searching = false) }; toast(R.string.map_import_needs_google); return }
                     val map = withContext(Dispatchers.IO) { runCatching { dataSource.importMyMap(mid) }.getOrNull() }?.copy(sourceId = "mymap:$mid")
                     android.util.Log.i("VelaLink", "custom map: ${map?.places?.size ?: -1} pins, ${map?.shapes?.size ?: -1} shapes")
-                    if (map == null) { _state.update { it.copy(searching = false, status = appContext.getString(R.string.map_mymap_failed)) }; return@launch }
+                    if (map == null) { _state.update { it.copy(searching = false, status = appContext.getString(R.string.map_mymap_failed)) }; return }
                     _state.update {
                         it.copy(
                             results = map.places + routeRows(map.shapes), query = map.title, pendingImport = map, pendingHiddenLayers = emptySet(),
@@ -3300,12 +3301,12 @@ class MapViewModel @Inject constructor(
                             center = if (map.places.isEmpty()) map.shapes.firstOrNull()?.pts?.takeIf { p -> p.size >= 2 }?.let { p -> LatLng(p[0], p[1]) } ?: it.center else it.center,
                         )
                     }
-                    return@launch
+                    return
                 }
                 if (googleOff && app.vela.core.data.ShortLinks.isShortener(q) && !app.vela.ui.GoogleFree.resolveLinks.value) {
                     _state.update { it.copy(searching = false) }
                     toast(R.string.map_link_needs_google)
-                    return@launch
+                    return
                 }
                 val target = if (app.vela.core.data.ShortLinks.isShortener(q)) withContext(Dispatchers.IO) {
                     runCatching {
@@ -3318,12 +3319,12 @@ class MapViewModel @Inject constructor(
                 if (single != null) {
                     _state.update { it.copy(searching = false) }
                     openDeepLink(single)
-                    return@launch
+                    return
                 }
                 if (googleOff) {
                     _state.update { it.copy(searching = false) }
                     toast(if (target != null && app.vela.core.data.ShortLinks.isList(target)) R.string.map_import_needs_google else R.string.map_link_unreadable)
-                    return@launch
+                    return
                 }
                 // The resolved target, so the import can read the list id off it; the saved
                 // list keeps the link as typed.
@@ -3342,12 +3343,12 @@ class MapViewModel @Inject constructor(
                 } else {
                     _state.update { it.copy(searching = false, status = appContext.getString(R.string.map_import_failed)) }
                 }
-                return@launch
             }
+            if (MapLinkParser.isShareLink(q)) { openShareLink(); return@launch }
             // No connection → skip the Google scrape entirely (it would just hang to the socket timeout,
             // the "search does nothing offline" report) and search the on-device OSM index straight away.
             // Empty index = no area downloaded yet, so point the user at the download (issue #3).
-            if (!isOnline()) {
+            @DoNotInline suspend fun searchOffline() {
                 if (soonFor != null) _state.update { it.copy(openNowAuto = null) } // offline: no chip by default (SPEC 5.6)
                 val (offline, haveArea) = withContext(Dispatchers.IO) {
                     val rawPois = runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near)) }.getOrDefault(emptyList())
@@ -3393,8 +3394,8 @@ class MapViewModel @Inject constructor(
                             it.copy(results = emptyList(), status = appContext.getString(R.string.mapvm_offline_no_data), searching = false)
                     }
                 }
-                return@launch
             }
+            if (!isOnline()) { searchOffline(); return@launch }
             try {
                 // Widen the request to the REAL viewport: the pb template bakes a ~25 km span, so
                 // a zoomed-out search only ever covered a city-sized window however far you could
@@ -3449,7 +3450,7 @@ class MapViewModel @Inject constructor(
                 // name, ask once around YOU; a close name match there replaces the far results.
                 // Category words never trigger it ("coffee" over Tokyo means Tokyo's coffee).
                 val homeHits = if (refused || soonFor != null) emptyList() else homeNameHits(q, near, res.places)
-                if (homeHits.isNotEmpty()) {
+                @DoNotInline fun showHomeHits() {
                     android.util.Log.i("VelaSearch", "far view: ${homeHits.size} name match(es) near you replace ${res.places.size} far result(s)")
                     _state.update {
                         it.copy(
@@ -3462,8 +3463,8 @@ class MapViewModel @Inject constructor(
                         openDirectionsOnResult = false
                         homeHits.first().let { top -> selectPlace(top); routeToSelected() }
                     }
-                    return@launch
                 }
+                if (homeHits.isNotEmpty()) { showHomeHits(); return@launch }
                 // A business that hides its address (Place.locationHidden) is listed last for its
                 // phone, site and reviews, with no pin; never while picking a stop, an end or Home.
                 val unlocatedShown = _state.value.let { st ->
@@ -3554,7 +3555,9 @@ class MapViewModel @Inject constructor(
                         val frame = app.vela.core.search.OpenFarName.let { f -> f.frame(top, f.on(), cfg.screenWidthDp.toDouble(), cfg.screenHeightDp.toDouble()) }
                         if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top, frame = frame)
                     }
-                } else {
+                    return@launch
+                }
+                @DoNotInline suspend fun showNothingFound() {
                     // The Open now default found nothing open (#1027): the plain search instead, with
                     // the chip off, so the list is not empty with no chip to turn off.
                     val auto = _state.value.openNowAuto
@@ -3563,7 +3566,7 @@ class MapViewModel @Inject constructor(
                         _state.update { it.copy(openNowAuto = null) }
                         android.widget.Toast.makeText(appContext, R.string.search_open_now_none, android.widget.Toast.LENGTH_LONG).show()
                         runSearch(auto, near, remember = false, expand = expand)
-                        return@launch
+                        return
                     }
                     // Nothing to filter: the chip the opening-soon search kept on goes.
                     if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
@@ -3584,31 +3587,38 @@ class MapViewModel @Inject constructor(
                     }
                     if (refused && offline.isNotEmpty()) showStatus(appContext.getString(R.string.mapvm_google_refused_open))
                 }
+                showNothingFound()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer search — don't run the fallback/error update on a dead job
             } catch (e: CalibrationNeededException) {
                 if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
                 _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_needs_recalibration, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
             } catch (e: Exception) {
-                // The opening-soon search failed: what follows is not its answer, so its chip goes.
-                if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
-                // Network/Google failure → fall back to the offline OSM index (POIs + address geocode, same
-                // as the straight-offline branch so an address still resolves when the scrape times out).
-                val offline = offlineSearch(q, near)
-                if (offline.isNotEmpty()) {
-                    _state.update { it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false) }
-                } else if (isConnectivityError(e)) {
-                    // A dead connection: if there's a downloaded area the query just didn't match it, else
-                    // point the user at the offline download instead of a raw "Unable to resolve host".
-                    val haveArea = withContext(Dispatchers.IO) {
-                        runCatching { offlinePoiStore.count() > 0 || addressStore.count() > 0 || addressStore.streetCount() > 0 }.getOrDefault(false)
-                    }
-                    val msg = if (haveArea) appContext.getString(R.string.mapvm_offline_no_match, q) else appContext.getString(R.string.mapvm_offline_no_data)
-                    _state.update { it.copy(status = msg, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
-                } else {
-                    _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
-                }
+                showSearchFailed(q, near, soonFor != null, e)
             }
+        }
+    }
+
+    /** A search that failed: the places on the phone, else why there is nothing to show. */
+    @DoNotInline
+    private suspend fun showSearchFailed(q: String, near: LatLng?, openingSoon: Boolean, e: Exception) {
+        // The opening-soon search failed: what follows is not its answer, so its chip goes.
+        if (openingSoon) _state.update { it.copy(openNowAuto = null) }
+        // Network/Google failure → fall back to the offline OSM index (POIs + address geocode, same
+        // as the straight-offline branch so an address still resolves when the scrape times out).
+        val offline = offlineSearch(q, near)
+        if (offline.isNotEmpty()) {
+            _state.update { it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false) }
+        } else if (isConnectivityError(e)) {
+            // A dead connection: if there's a downloaded area the query just didn't match it, else
+            // point the user at the offline download instead of a raw "Unable to resolve host".
+            val haveArea = withContext(Dispatchers.IO) {
+                runCatching { offlinePoiStore.count() > 0 || addressStore.count() > 0 || addressStore.streetCount() > 0 }.getOrDefault(false)
+            }
+            val msg = if (haveArea) appContext.getString(R.string.mapvm_offline_no_match, q) else appContext.getString(R.string.mapvm_offline_no_data)
+            _state.update { it.copy(status = msg, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
+        } else {
+            _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
         }
     }
 
