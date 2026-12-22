@@ -533,7 +533,9 @@ still missing once Google has finished, one request per place with no key and no
 empty fields only, the page says "Some details from Bing", and a candidate counts only when its
 name agrees and it is within 75 m, or within 1 km at the same house number and street. After a
 refusal Vela leaves Bing alone for 30 minutes
-([SPEC 5.9](../../SPEC.md#59-missing-details-from-bing)).
+([SPEC 5.9](../../SPEC.md#59-missing-details-from-bing)). The same answer carries the newest few Yelp
+or Tripadvisor reviews, which "Reviews from other sites" shows under Google's
+([SPEC 5.10](../../SPEC.md#510-reviews-from-other-sites)).
 
 ### The request counter
 

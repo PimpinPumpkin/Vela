@@ -1130,6 +1130,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Load reviews only when I tap | `ReviewsOnTap`, `reviews_on_tap`, off | a Show reviews button replaces the scroll trigger (`reviewsAwaitingTapFor`, `loadReviewsNow`); the rating card's Show reviews on the overview counts as that tap and opens the tab loading (issue #845); overrides `FullPlaceLoad` for reviews |
 | Places > Load photos only when I tap | `PhotosOnTap`, `photos_on_tap`, off | the photo request waits for a Show photos button (`photosAwaitingTapFor`, `loadPhotosNow`) |
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
+| Privacy > Reviews from other sites | `BingReviewsPref`, `bing_reviews`, on | the Reviews tab ends with the few reviews Bing Maps lists from Yelp or Tripadvisor (5.10) |
 | Privacy > Fill missing details from Bing | `BingDetailsPref`, `bing_details`, on | hours, phone, website, address and rating the place has none of come from Bing Maps (5.9) |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
@@ -7827,6 +7828,24 @@ website or address, asks Bing Maps for them (`MapViewModel.fillFromBing`, `core/
   offline copy of the place.
 - A refusal (HTTP 403, 429 or 5xx) stops the requests for `bingPlacesPauseMin` minutes (30, 5 to
   1440). A network error or another status does not. `bingPlacesOff` stops them for everyone.
+
+### 5.10 Reviews from other sites
+
+With Settings > Privacy > "Reviews from other sites" on (`BingReviewsPref`, pref `bing_reviews`, on
+by default), a place's Reviews tab ends with the few newest reviews Bing Maps lists for it, which are
+Yelp's or Tripadvisor's (`MapViewModel.loadSiteReviews`, `BingPlaces.cardReviews`).
+
+- When. Once per opening, when the reviews come into view, or on "Show reviews" with "Load reviews
+  only when I tap" on. With "Show reviews" off, offline, in low data mode or during a drive nothing
+  is asked.
+- The request, the match, the pause and the off dial are those of 5.9, and one answer serves both. It
+  is the place card alone: three reviews at most, each cut at about 200 characters by Bing. No page
+  of more reviews is asked for.
+- Shown under Google's list and never mixed into it, so the sort, the search and the rating above
+  are Google's. Each site has its own heading, and each review a link to the whole one, which "Hide
+  website & external links" takes away. One without text, stars, a named site or a link is left
+  out, and an http link (Tripadvisor's) is opened as https.
+- `Place.siteReviews` is never saved.
 
 ---
 

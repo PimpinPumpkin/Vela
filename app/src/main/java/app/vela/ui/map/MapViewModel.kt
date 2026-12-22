@@ -5483,6 +5483,7 @@ class MapViewModel @Inject constructor(
         lightReviews = LightReviews.NONE
         lightLimited = false
         reviewsTabOpen = false
+        siteReviewsAskedFor = null
         if (ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.TAP, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = false) && !onTap) {
             placeLoadFull = true
             reviewsPendingFor = null; fetchReviews(p); return
@@ -5560,6 +5561,7 @@ class MapViewModel @Inject constructor(
     fun loadReviewsNow() {
         _state.update { it.copy(reviewsAwaitingTapFor = null, reviewsLoading = true) }
         reviewsTabOpen = true
+        loadSiteReviews()
         val p = _state.value.selected?.takeIf { sel ->
             reviewsPendingFor?.let { it.id == sel.id || it.featureId == sel.featureId } == true
         } ?: reviewsPendingFor
@@ -5584,7 +5586,27 @@ class MapViewModel @Inject constructor(
         if (_state.value.navigating) return
         if (app.vela.ui.ReviewsOnTap.on.value) return
         reviewsTabOpen = true
+        loadSiteReviews()
         startPendingReviews()
+    }
+
+    private var siteReviewsAskedFor: String? = null
+
+    /** The open place's reviews on other sites (SPEC 5.10), with their switch on: once per opening,
+     *  when its reviews come into view. The answer its missing details came with is used again. */
+    private fun loadSiteReviews() {
+        val p = _state.value.selected ?: return
+        if (siteReviewsAskedFor == p.id || !app.vela.ui.BingReviewsPref.on.value || !app.vela.ui.ShowReviews.on.value) return
+        if (_state.value.lowData || offlineNow() || !p.isListing() || p.id.startsWith("pin:") || p.category?.let { isTransitCategory(it) } == true) return
+        siteReviewsAskedFor = p.id
+        viewModelScope.launch {
+            val b = bingAnswers[p.id] ?: app.vela.core.data.BingPlaces.fetch(http, p)?.also { bingAnswers[p.id] = it }
+            if (b == null || b.reviews.isEmpty()) return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != p.id) st else st.copy(selected = sel.copy(siteReviews = b.reviews))
+            }
+        }
     }
 
     private fun startPendingReviews() {

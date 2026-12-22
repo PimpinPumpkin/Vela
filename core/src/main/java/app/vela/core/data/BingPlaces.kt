@@ -4,11 +4,13 @@ import app.vela.core.config.Calibration
 import app.vela.core.config.CalibrationStore
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import app.vela.core.model.SiteReview
 import app.vela.core.model.distanceTo
 import app.vela.core.util.PlaceNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -32,6 +34,8 @@ data class BingDetails(
     val ratingCount: Int? = null,
     /** The site the rating is from ("Yelp"). Bing has none of its own. */
     val ratingFrom: String? = null,
+    /** The newest few reviews on the card, from the site each one names. */
+    val reviews: List<SiteReview> = emptyList(),
 )
 
 /**
@@ -63,6 +67,7 @@ object BingPlaces {
     private const val CARD = "class=\"b_lcmgzentitycard\""
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val ENTITY = Regex("""data-entity="([^"]*)"""")
+    private val REVIEWS = Regex("""revData="([^"]*)"""")
     private val PHONE = Regex("""aria-label="Phone ([^"]+)"""")
     private val HOURS_ROW = Regex("""<tr>\s*<td>(?:<span[^>]*>)?([A-Za-z]+)(?:</span>)?</td>\s*<td>(.*?)</td>\s*</tr>""", RegexOption.DOT_MATCHES_ALL)
     private val HOURS_RANGE = Regex("""<div class="hrRange">(.*?)</div>""", RegexOption.DOT_MATCHES_ALL)
@@ -168,7 +173,32 @@ object BingPlaces {
             rating = rating,
             ratingCount = rating?.let { count(text("ratingCount")) },
             ratingFrom = rating?.let { text("ratingSourceName") },
+            reviews = card?.let { c -> runCatching { cardReviews(c) }.getOrNull() }.orEmpty(),
         )
+    }
+
+    /** The card's reviews, three at most in the replies seen, each cut at about 200 characters by
+     *  Bing. Its stars are out of ten. One without text, stars, a site or a link is left out. */
+    internal fun cardReviews(card: String): List<SiteReview> {
+        val root = REVIEWS.find(card)?.let { json.parseToJsonElement(unescape(it.groupValues[1])) } as? JsonObject ?: return emptyList()
+        fun JsonObject.at(k: String) = this[k] as? JsonObject
+        fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+        val site = root.at("Provider")?.text("Name")
+        return (root.at("Reviews")?.get("Values") as? JsonArray).orEmpty().mapNotNull { v ->
+            val o = v as? JsonObject ?: return@mapNotNull null
+            val r = o.at("Rating") ?: return@mapNotNull null
+            val ten = (r["ReviewRating"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+            SiteReview(
+                site = r.text("ProviderName") ?: site ?: return@mapNotNull null,
+                author = r.text("ReviewerName") ?: return@mapNotNull null,
+                stars = Math.round(ten / 2.0).toInt().takeIf { it in 1..5 } ?: return@mapNotNull null,
+                date = r.text("ReviewTimeStamp"),
+                text = o.text("Text") ?: return@mapNotNull null,
+                // Tripadvisor's links come as http.
+                url = o.at("FullReviewLink")?.text("Url")?.let { if (it.startsWith("http://")) "https://" + it.substring(7) else it }
+                    ?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null,
+            )
+        }
     }
 
     /** The card's hours table, which starts at today, as Monday-first day lines. Null unless it

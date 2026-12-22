@@ -4,6 +4,7 @@ import app.vela.core.config.Calibration
 import app.vela.core.config.CalibrationStore
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import app.vela.core.model.SiteReview
 import app.vela.core.util.OpeningHours
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -82,6 +83,35 @@ class BingPlacesTest {
         val all = BingPlaces.parse(page("list"))
         assertEquals(4, all.size)
         assertTrue(all.all { it.hours.isEmpty() || it.hours.size == 7 })
+    }
+
+    /** The card with a reviews block in Bing's shape; the people and texts are made up. */
+    private fun withReviews(vararg values: String) = page("one_place") + "<div revData=\"" +
+        """{"Provider":{"Name":"Yelp"},"Reviews":{"Values":[${values.joinToString(",")}]}}""".replace("\"", "&quot;") + "\"></div>"
+
+    private fun review(text: String = "Good bread.", ten: String = "9", by: String = "Test A.", url: String = "https://www.yelp.com/biz/x?hrid=1", site: String = "\"Tripadvisor\"") =
+        """{"Text":"$text","Rating":{"ReviewRating":$ten,"ProviderName":$site,"ReviewerName":"$by","ReviewTimeStamp":"Nov 9, 2026"},"FullReviewLink":{"Url":"$url"}}"""
+
+    @Test fun reviewsKeepTheirSiteStarsAndLink() {
+        val got = BingPlaces.parse(withReviews(review(), review(site = "null", ten = "2"))).single().reviews
+        assertEquals(SiteReview("Tripadvisor", "Test A.", 5, "Nov 9, 2026", "Good bread.", "https://www.yelp.com/biz/x?hrid=1"), got[0])
+        assertEquals("Yelp", got[1].site) // no site of its own: the block's
+        assertEquals(1, got[1].stars)
+    }
+
+    @Test fun aPlainLinkIsOpenedSecurely() {
+        val got = BingPlaces.parse(withReviews(review(url = "http://www.tripadvisor.com/r1"))).single().reviews.single()
+        assertEquals("https://www.tripadvisor.com/r1", got.url)
+    }
+
+    @Test fun aReviewMissingAPartIsLeftOut() {
+        val bad = arrayOf(review(text = " "), review(ten = "null"), review(ten = "0"), review(by = ""), review(url = "javascript:1"))
+        assertEquals(1, BingPlaces.parse(withReviews(*bad, review())).single().reviews.size)
+        assertTrue(BingPlaces.parse(page("one_place")).single().reviews.isEmpty())
+        // A block that cannot be read costs the reviews, not the place.
+        val broken = BingPlaces.parse(page("one_place") + "<div revData=\"{&quot;Reviews\"></div>").single()
+        assertEquals("Davis Food Co-op", broken.name)
+        assertTrue(broken.reviews.isEmpty())
     }
 
     @Test fun aWeekWithAMissingDayIsNoWeek() {
