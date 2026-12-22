@@ -2175,6 +2175,7 @@ fun VelaMapView(
     // tiles, so this is a cheap second cut on what the tile carries.
     // Route time bubbles (chooser experiment). Their own effect rather than applyData: they change
     // only when the route set or the selection does, never per recomposition.
+    BusinessBuildingsEffect(styleRef, mapRef, darkTheme, plain = navMode || satelliteOn || amoled)
     LaunchedEffect(routeBubbles, styleRef, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
         // Experiment off (or no chooser open) on a fresh style: add nothing, so the default map is unchanged.
