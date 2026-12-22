@@ -27,9 +27,21 @@ import app.vela.core.data.google.BrowserHeaders
  * is what lets a pushed `userAgent` reach the six WebViews and the OkHttp client together.
  */
 object WebViewIdentity {
+    /** The pages Vela reads: the calibrated desktop browser, which their readers are written for. */
     fun apply(settings: WebSettings) {
         val cal = CalibrationStore.latest
-        settings.userAgentString = cal.userAgent
+        apply(settings, BrowserHeaders.Identity(cal.userAgent, cal.secChUa, mobile = false, platform = "Windows"))
+    }
+
+    /** The page that starts a session ([SessionBootstrap]): the browser the plain requests say they are. */
+    fun applyNative(settings: WebSettings) {
+        val id = BrowserHeaders.native ?: return apply(settings)
+        apply(settings, id)
+    }
+
+    private fun apply(settings: WebSettings, id: BrowserHeaders.Identity) {
+        val cal = CalibrationStore.latest
+        settings.userAgentString = id.ua
         // The pages are Google's and nothing else: no reading the app's files or other apps'
         // content from page script (file access is on by default before Android 11), no location.
         settings.allowFileAccess = false
@@ -52,11 +64,12 @@ object WebViewIdentity {
         )
         if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             runCatching {
-                val major = BrowserHeaders.chromeMajor(cal.userAgent) ?: return
+                val major = BrowserHeaders.chromeMajor(id.ua) ?: return
                 // Real Chrome sends its real build here ("155.0.8059.12"), the GREASE brand keeps
-                // "<n>.0.0.0" (captured from Chrome 154, 2026-09-25).
-                val full = BrowserHeaders.fullVersionFor(cal.userAgent, cal.chromeFullVersion) ?: return
-                val brands = BrowserHeaders.brands(cal.secChUa).map { b ->
+                // "<n>.0.0.0" (captured from Chrome 154, 2026-09-25). As a phone, the WebView's own build is it.
+                val full = (if (id.mobile) webViewVersion()?.takeIf { it.startsWith("$major.") } else null)
+                    ?: BrowserHeaders.fullVersionFor(id.ua, cal.chromeFullVersion) ?: return
+                val brands = BrowserHeaders.brands(id.secChUa).map { b ->
                     UserAgentMetadata.BrandVersion.Builder()
                         .setBrand(b.name).setMajorVersion(b.major).setFullVersion(if (b.major == major) full else "${b.major}.0.0.0").build()
                 }
@@ -64,17 +77,26 @@ object WebViewIdentity {
                 val meta = UserAgentMetadata.Builder()
                     .setBrandVersionList(brands)
                     .setFullVersion(full)
-                    .setFormFactors(listOf("Desktop"))
-                    .setPlatform("Windows")
-                    .setPlatformVersion("15.0.0")
-                    .setArchitecture("x86")
-                    .setBitness(64)
-                    .setModel("")
-                    .setMobile(false)
+                    .setFormFactors(listOf(if (id.mobile) "Mobile" else "Desktop"))
+                    .setPlatform(id.platform)
+                    .setPlatformVersion(if (id.mobile) (android.os.Build.VERSION.RELEASE.split('.') + listOf("0", "0")).take(3).joinToString(".") else "15.0.0")
+                    .setArchitecture(if (id.mobile) "" else "x86")
+                    .setBitness(if (id.mobile) 0 else 64)
+                    .setModel(if (id.mobile) android.os.Build.MODEL.orEmpty() else "")
+                    .setMobile(id.mobile)
                     .setWow64(false)
                     .build()
                 WebSettingsCompat.setUserAgentMetadata(settings, meta)
             }
         }
     }
+
+    /** The installed WebView's full version ("157.0.8103.50"), or null. A package lookup, no
+     *  Chromium start. */
+    fun webViewVersion(): String? =
+        runCatching { android.webkit.WebView.getCurrentWebViewPackage()?.versionName }.getOrNull()
+            ?.takeIf { Regex("""\d+\.0\.\d+\.\d+""").matches(it) }
+
+    /** The installed WebView's Chrome major, or null. */
+    fun webViewMajor(): Int? = webViewVersion()?.substringBefore('.')?.toIntOrNull()
 }

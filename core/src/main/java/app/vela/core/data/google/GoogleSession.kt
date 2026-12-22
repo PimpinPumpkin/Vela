@@ -24,8 +24,8 @@ import javax.inject.Singleton
  * session starts ([SessionHeal.epoch]: Settings > Privacy "Start a new session now", or a 400).
  *
  * In consent-gated regions (much of the EU) a cookieless GET would redirect to a
- * consent wall; the shared cookie jar (CoreModule's InMemoryCookieJar) pre-seeds
- * SOCS + CONSENT so it does not. Posting the consent form is left for the case
+ * consent wall; the shared cookie jar (SessionCookieJar) pre-seeds SOCS so it does
+ * not. The jar is on disk, so this GET joins the session earlier launches used. Posting the consent form is left for the case
  * where reports show the wall persisting anyway.
  */
 @Singleton
@@ -61,11 +61,18 @@ class GoogleSession @Inject constructor(
             }
             warmedOn = epoch
         }
+        // One page load for a session that never ran Google's page script.
+        runCatching { pageBootstrap?.invoke() }
     }
 
     /** Empties the app's cookie jar, for a new session when the app has set no
      *  [SessionHeal.startNew]. */
     fun emptyJar() {
         (http.cookieJar as? ResettableCookieJar)?.reset()
+    }
+
+    companion object {
+        /** Set by the app (`web/SessionBootstrap`) and asked after every start page. Must not block. */
+        @Volatile var pageBootstrap: (() -> Unit)? = null
     }
 }

@@ -60,7 +60,7 @@ object SettingsBackup {
         // the location and driving simulators
         "sim_location", "demo_drive",
         // the Google session, which must not be the same on two phones
-        "google_session_started", "browser_viewport", "google_limited_session",
+        "google_session_started", "google_session_bootstrap_at", "google_session_bootstrap_loaded", "browser_viewport", "google_limited_session",
         "popular_blank_verdict", "popular_blank_checked_at", "popular_blank_session",
         // the sun position cached from the last fix, worked out again from the next one
         "theme_sun_lat", "theme_sun_lng", "theme_sun_at",
