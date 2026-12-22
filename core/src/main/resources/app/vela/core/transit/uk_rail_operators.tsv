@@ -1,0 +1,34 @@
+# Great Britain rail operator codes: the two letters that start a National Rail service id ("XR215100" is the Elizabeth line, service 215100).
+# Source (fetched 2026-12-02): agency.txt of https://github.com/planarnetwork/gb-transit/releases/latest/download/gtfs-national-rail-only.zip, the National Rail
+# timetable feed Transitous reads as gb-national-rail (data derived from Rail Delivery Group, see that project's licence note). Every row was checked against
+# an agency_id of that file; a code not in the file has no row (its badge shows the vehicle icon only).
+# Columns, one tab between: code, badge text (the feed's agency_name, shortened only where long), agency_name verbatim from the feed.
+AW	TfW	Transport for Wales
+CC	c2c	c2c
+CH	Chiltern	Chiltern Railways
+CS	Sleeper	Caledonian Sleeper
+EM	EMR	EMR
+GC	Grand Central	Grand Central
+GN	Gt Northern	Great Northern
+GR	LNER	LNER
+GW	GWR	GWR
+GX	Gatwick Exp	Gatwick Express
+HT	Hull Trains	Hull Trains
+HX	Heathrow Exp	Heathrow Express
+IL	Island Line	Island Line
+LD	Lumo	Lumo (East Coast)
+LE	Gt Anglia	Greater Anglia
+LF	Lumo	Lumo (West Coast)
+LM	West Mids	West Midlands Trains
+LO	Overground	London Overground
+ME	Merseyrail	Merseyrail
+NT	Northern	Northern
+SE	Southeastern	Southeastern
+SN	Southern	Southern
+SR	ScotRail	ScotRail
+SW	SWR	South Western Railway
+TL	Thameslink	Thameslink
+TP	TransPennine	TransPennine Express
+VT	Avanti	Avanti West Coast
+XC	CrossCountry	CrossCountry
+XR	Elizabeth	Elizabeth line

@@ -1,0 +1,160 @@
+transitous-London	LD100000		
+transitous-London	CS100401		
+transitous-London	CS100201		
+transitous-London	LE240900		
+transitous-London	LE239100		
+transitous-London	LE240500		
+transitous-London	EST 9106		EST 9106
+transitous-London	EST 9007		EST 9007
+transitous-London	EST 9009		EST 9009
+transitous-London	EST 9080		EST 9080
+transitous-London	LNER		LNER
+transitous-London	GWR		GWR
+transitous-Tokyo	156021		
+transitous-Tokyo	156621		
+transitous-Tokyo	160061		
+transitous-Tokyo	159001		
+transitous-Tokyo	6214831		
+transitous-Tokyo	6214811		
+transitous-Tokyo	やまびこ214号		やまびこ214号
+transitous-Tokyo	はやぶさ45号		はやぶさ45号
+transitous-Tokyo	こまち20号		こまち20号
+transitous-Tokyo	やまびこ67号		やまびこ67号
+transitous-Tokyo	はやぶさ20号		はやぶさ20号
+transitous-Tokyo	とき327号		とき327号
+transitous-Paris	TER 891004		TER
+transitous-Paris	TER 839402		TER
+transitous-Paris	TER 839401		TER
+transitous-Paris	TER 839404		TER
+transitous-Paris	TER 862408		TER
+transitous-Paris	TER 860508		TER
+transitous-Paris	ICE 9571		ICE 9571
+transitous-Paris	TGV INOUI 2404		TGV INOUI 2404
+transitous-Paris	TGV INOUI 2584		TGV INOUI 2584
+transitous-Paris	TGV INOUI 2801		TGV INOUI 2801
+transitous-Paris	TGV INOUI 2854		TGV INOUI 2854
+transitous-Paris	TGV INOUI 9530		TGV INOUI 9530
+transitous-Seattle	2 Line		2 Line
+transitous-Seattle	1 Line		1 Line
+transitous-Seattle	D Line		D Line
+transitous-Seattle	40		40
+transitous-Seattle	4		4
+transitous-Seattle	10		10
+transitous-Sydney	T9		T9
+transitous-Sydney	T4		T4
+transitous-Sydney	T1		T1
+transitous-Sydney	T8		T8
+transitous-Sydney	T3		T3
+transitous-Sydney	T2		T2
+transitous-Toronto	1		1
+transitous-Toronto	2		2
+transitous-Toronto	310		310
+transitous-Toronto	306		306
+transitous-Toronto	511		511
+transitous-Toronto	503		503
+transitous-Singapore	CC		CC
+transitous-Singapore	NE		NE
+transitous-Singapore	SW		SW
+transitous-Singapore	BP		BP
+transitous-Singapore	EW		EW
+transitous-Singapore	DT		DT
+transitous-Hong Kong	G5860		G5860
+transitous-Hong Kong	G922		G922
+transitous-Hong Kong	G927		G927
+transitous-Hong Kong	TKL		TKL
+transitous-Hong Kong	KTL		KTL
+transitous-Hong Kong	SIL		SIL
+transitous-Sao Paulo	FlixBus BRN0714		FlixBus BRN0714
+transitous-Sao Paulo	N603-11		N603-11
+transitous-Sao Paulo	414P-10		414P-10
+transitous-Sao Paulo	637A-10		637A-10
+transitous-Istanbul	81001		81001
+transitous-Istanbul	FlixBus KK1609A		FlixBus KK1609A
+transitous-Istanbul	FlixBus KK5503		FlixBus KK5503
+transitous-Istanbul	FlixBus KK5527		FlixBus KK5527
+transitous-Istanbul	FlixBus KK5544		FlixBus KK5544
+transitous-Istanbul	FlixBus KK0103C		FlixBus KK0103C
+transitous-Berlin	ICE 1503		ICE 1503
+transitous-Berlin	ICE 936		ICE 936
+transitous-Berlin	ICE 806		ICE 806
+transitous-Berlin	ICE 870		ICE 870
+transitous-Berlin	ICE 595		ICE 595
+transitous-Berlin	ICE 698		ICE 698
+transitous-Zurich	IC 60403		IC 60403
+transitous-Zurich	NJ 403		NJ 403
+transitous-Zurich	EC 97		EC 97
+transitous-Zurich	IC 1181		IC 1181
+transitous-Zurich	IC3		IC3
+transitous-Zurich	EC 13		EC 13
+mdb-1448-US	101	Mariner P&R - Aurora Village TC	101
+mdb-1448-US	102	Edmonds Station - Lynnwood City Center Station	102
+mdb-1448-US	103	Hardeson Road - Lynnwood City Center Station	103
+mdb-1448-US	117	Mukilteo Ferry - Lynnwood City Center Station	117
+mdb-1448-US	166	Edmonds Station - Silver Firs	166
+mdb-1448-US	201	Smokey Point TC - Lynnwood City Center Station	201
+mdb-1542-US	1		1
+mdb-1542-US	10		10
+mdb-1542-US	101		101
+mdb-1542-US	105		105
+mdb-1542-US	106		106
+mdb-1542-US	107		107
+mdb-1683-US	10		10
+mdb-1683-US	11		11
+mdb-1683-US	14		14
+mdb-1683-US	17		17
+mdb-1683-US	18		18
+mdb-1683-US	2		2
+mdb-1772-AU	H20	Glenelg Interchange to Paradise Interchange	H20
+mdb-1772-AU	141	Stonyfell to City	141
+mdb-1772-AU	142	Burnside to City	142
+mdb-1772-AU	100	Arndale Centre Interchange to Glen Osmond	100
+mdb-1772-AU	BTANIC	Botanic Gardens to Entertainment Centre	BTANIC
+mdb-1772-AU	254X	Port Adelaide Interchange to City	254X
+mdb-1968-PL	90	SKM Dworzec Gł. (Owocowa) - SKM Dworzec Gł. (Owocowa)	90
+mdb-1968-PL	75	Osiedle Zawadzkiego - SKM Dworzec Gł. (Kolumba)	75
+mdb-1968-PL	60	Stocznia Szczecińska - Cukrowa	60
+mdb-1968-PL	86	Zakłady Piekarnicze - Plac Rodła	86
+mdb-1968-PL	80	Zakłady Piekarnicze - Ludowa	80
+mdb-1968-PL	106	Głębokie - Police Rynek	106
+mdb-2335-PL	392	OWIŃSKA PKM - POTASZE JODŁOWA|POTASZE JODŁOWA - OWIŃSKA PKM	392
+mdb-2335-PL	394	KOZIEGŁOWY SZKOŁA - MIĘKOWO STOKROTKOWA|MIĘKOWO STOKROTKOWA - KOZIEGŁOWY SZKOŁA	394
+mdb-2335-PL	323	TUCZNO PĘTLA - RONDO ŚRÓDKA|RONDO ŚRÓDKA - TUCZNO PĘTLA	323
+mdb-2335-PL	320	KICIN PĘTLA - RONDO ŚRÓDKA|RONDO ŚRÓDKA - KICIN PĘTLA	320
+mdb-2335-PL	321	KICIN PĘTLA - WRZOSKA SZPITALE|WRZOSKA SZPITALE - KICIN PĘTLA	321
+mdb-2335-PL	312	RONDO ŚRÓDKA - PROMNICE KLONOWA|PROMNICE KLONOWA - RONDO ŚRÓDKA	312
+mdb-2342-MD	24	bd. Mircea cel Bătrân - str. Miorița	24
+mdb-2342-MD	10	bd. Moscova - str. Miorița	10
+mdb-2342-MD	5	Parcul de trol-ze nr. 2 - str. Bariera Sculeni	5
+mdb-2342-MD	17	Gara Auto Sud-Vest - Gara	17
+mdb-2342-MD	1	or. Durlești - str. Sarmizegetusa	1
+mdb-2342-MD	3	str. Alba-Iulia - str. Miorița	3
+mdb-2376-UA	Т08	пл. Соборна - вул. Вернадського	Т08
+mdb-2376-UA	Т06	Залізничний вокзал - вул. Миколайчука	Т06
+mdb-2376-UA	Т09	Залізничний вокзал - вул. Торф'яна	Т09
+mdb-2376-UA	Т03	пл. Соборна - Аквапарк	Т03
+mdb-2376-UA	Тр25	Автовокзал - вул. Шота Руставелі	Тр25
+mdb-2376-UA	Т04	Залізничний вокзал - вул. Вернадського	Т04
+mdb-2391-CZ	139	Želivského - Komořany - Sídliště Zbraslav	139
+mdb-2391-CZ	202	Poliklinika Mazurská - Čakovice	202
+mdb-2391-CZ	24	Vozovna Kobylisy - Spořilov	24
+mdb-2391-CZ	225	Velká Ohrada - Sídliště Na Dědině	225
+mdb-2391-CZ	201	Nádraží Holešovice - Černý Most	201
+mdb-2391-CZ	150	Želivského - Na Beránku	150
+mdb-2847-BG	1	Ж.К. ЛЕВСКИ Г - ж.к. Хаджи Димитър - Ж.К. ЛЕВСКИ Г	1
+mdb-2847-BG	72	ХОТЕЛ ПЛИСКА - Ж.К. ЗАПАДЕН ПАРК - ХОТЕЛ ПЛИСКА	72
+mdb-2847-BG	5	Пл. Руски паметник - УМБАЛ СВ. АННА-УХО - Пл. Руски паметник	5
+mdb-2847-BG	280	СТУДЕНТСКИ ГРАД - СУ СВ.КЛИМЕНТ ОХРИДСКИ - СТУДЕНТСКИ ГРАД	280
+mdb-2847-BG	111	БУЛ. НИКОЛА ПЕТКОВ - Ж.К. МЛАДОСТ-1 - БУЛ. НИКОЛА ПЕТКОВ	111
+mdb-2847-BG	88	ЗООПАРКА - Ж.К. ДРУЖБА-2 - ЗООПАРКА	88
+mdb-3063-US	43	Richmond-Cumberland to 50th-Parksde	43
+mdb-3063-US	L1 OWL	Midnight-5am Service (Bus) for L1	L1 OWL
+mdb-3063-US	G1	63rd-Girard to Richmond-Westmorelnd	G1
+mdb-3063-US	52	49th-Woodlnd to 54th-City/Parksd Lp	52
+mdb-3063-US	M1 Bus	M1 Shuttle Bus	M1 Bus
+mdb-3063-US	42	2nd-Spruce to 61st-Pine/Wycombe	42
+mdb-3424-IT	2	VENEZIA - Don Sturzo Vallon	2
+mdb-3424-IT	53E	Stazione Padova - VENEZIA	53E
+mdb-3424-IT	6E	Scorze' IV Novembre - VENEZIA	6E
+mdb-3424-IT	4DE	Noale - VENEZIA	4DE
+mdb-3424-IT	15	Aeroporto MARCO POLO - Stazione MESTRE FS C1	15
+mdb-3424-IT	7E	Mirano Matteotti - VENEZIA	7E
