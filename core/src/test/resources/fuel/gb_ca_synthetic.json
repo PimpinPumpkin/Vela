@@ -1,0 +1,62 @@
+{
+ "data": {
+  "locationBySearchTerm": {
+   "stations": {
+    "count": 1,
+    "results": [
+     {
+      "id": "90001",
+      "name": "Maple Fuel",
+      "priceUnit": "cents_per_liter",
+      "latitude": 45.0,
+      "longitude": -75.0,
+      "brands": [
+       {
+        "name": "Maple Fuel"
+       }
+      ],
+      "address": {
+       "line1": "100 Example St",
+       "locality": "Exampleton",
+       "region": "ON",
+       "postalCode": "K0A 1A0",
+       "country": "CA"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-28T03:37:39.097Z",
+         "price": 137.9,
+         "formattedPrice": "137.9\u00a2"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": "2026-11-27T21:36:37.537Z",
+         "price": 177.9,
+         "formattedPrice": "177.9\u00a2"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": null,
+        "cash": {
+         "postedTime": "2026-11-27T21:36:37.537Z",
+         "price": 0,
+         "formattedPrice": "0"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}
