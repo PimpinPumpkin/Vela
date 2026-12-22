@@ -14,11 +14,15 @@ import okhttp3.OkHttpClient
 
 /** A Bing Streetside picture as the one bitmap the sphere viewer textures (SPEC 10.7). */
 object BingPicture {
-    /** The quick first picture is 6 tiles, the sharp one 96. */
+    /** The sharp picture's width: half on a low-memory phone, as its faces are. */
+    fun sharpWidth() = if (MemoryPressure.lowRam) 2048 else 4096
+
+    /** The quick first picture is 6 tiles, the sharp one 96, or 24 on a low-memory phone. */
     suspend fun load(http: OkHttpClient, panoId: String, quick: Boolean): Bitmap? = withContext(Dispatchers.Default) {
-        val faces = BingStreetside.faces(http, panoId, if (quick) 0 else 2, ::pixels) ?: return@withContext null
+        val level = if (quick) 0 else if (MemoryPressure.lowRam) 1 else 2
+        val faces = BingStreetside.faces(http, panoId, level, ::pixels) ?: return@withContext null
         BingCubeBlend.equalize(faces) // no seams between the six exposures
-        val w = if (quick) StreetViewTiles.PREVIEW_W else 4096
+        val w = if (quick) StreetViewTiles.PREVIEW_W else sharpWidth()
         val out = Bitmap.createBitmap(w, w / 2, Bitmap.Config.ARGB_8888)
         BingStreetside.toEquirect(faces, w) { y, row -> out.setPixels(row, 0, w, 0, y, w, 1) }
         out

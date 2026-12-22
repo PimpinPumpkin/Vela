@@ -12550,8 +12550,9 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
 
 With Settings > Privacy > "Street pictures from Bing" on (`BingStreetPref`, pref `bing_street`, on
 by default), a spot Google answers no pano for, or any spot with Google off, is asked of Bing
-Streetside (`core/data/BingStreetside`, `streetview/BingPicture`). Google is always asked first when
-it is on. No key and no cookie is sent.
+Streetside (`core/data/BingStreetside`, `streetview/BingPicture`). Google is asked first when it is
+on, except in its limited view (`GoogleStanding`): then Bing is first and Google only where Bing has
+nothing. No key and no cookie is sent.
 
 - The list. One request to `tiles.virtualearth.net` (`bingStreetListPath`) names the pictures in a
   box of 40 m to each side, then of 200 m when that has none, at most 300 rows. A reply is cut at
@@ -12562,10 +12563,16 @@ it is on. No key and no cookie is sent.
   tile's key is the picture's number in base 4 on 16 digits, the face (`01`, `02`, `03`, `10`
   clockwise from the way the car drove, `11` up, `12` down) and one digit per level. The cube is
   turned into the flat picture the viewer takes, 4,096 by 2,048 px, the drive's direction in the
-  middle (`toEquirect`). One missing tile gives no picture.
-- The pano is a `StreetViewPano` whose id starts with `bing:`, so it is never asked of Google. Its
-  arrows are the pictures before and after it on the drive and across a junction, as far as the box
-  holds them. It has no older captures. The credit reads "© Microsoft".
+  middle (`toEquirect`). A low-memory phone takes the faces at 512 px (24 tiles) and makes 2,048 by
+  1,024 px. One missing tile gives no picture. A sharp picture kept from an earlier visit (10.7,
+  `StreetViewCache`) is used instead of the tiles.
+- The pano is a `StreetViewPano` whose id starts with `bing:`, so it is never asked of Google. It
+  has no older captures. The credit reads "© Microsoft".
+- Arrows (`core/data/BingWalk`) come from where every listed picture stands, not from the few the
+  list names as neighbors: forward and back are the nearest within 45 degrees of the way the car
+  drove and of the reverse, from the same drive (taken within 36 hours) when there is one; up to 2
+  side arms are at least 55 degrees off the street, within 25 m, one each side first and 45 degrees
+  apart. Nothing closer than 3.5 m or farther than 45 m gets an arrow.
 - Evened out (`core/data/BingCubeBlend`), on the faces before they are turned flat, because the six
   are separate exposures. One gain per face and color channel, clamped to e^0.3 either way, makes
   the average color agree along all 12 cube edges (least squares, 3 px strips). Then each side of an

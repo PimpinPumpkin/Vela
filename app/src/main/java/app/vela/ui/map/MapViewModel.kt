@@ -4785,9 +4785,13 @@ class MapViewModel @Inject constructor(
             // The network is always asked first. The saved copy is only for when it gives nothing:
             // deciding "offline" up front and skipping the request showed "no imagery" on streets
             // that have it whenever the phone's offline guess was wrong.
-            val fetched = runCatching { fetch() }.getOrNull()
-                ?: nearLocation?.takeIf { app.vela.ui.BingStreetPref.on.value && isOnline() }
-                    ?.let { at -> panoIdHint?.let(bingAhead::pano) ?: app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
+            suspend fun bingPano() = nearLocation?.takeIf { app.vela.ui.BingStreetPref.on.value && isOnline() }
+                ?.let { at -> panoIdHint?.let(bingAhead::pano) ?: app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
+            // In Google's limited view Bing is asked first, and Google only where Bing has nothing.
+            val bingFirst = app.vela.web.GoogleStanding.limited.value
+            val fetched = (if (bingFirst) bingPano() else null)
+                ?: runCatching { fetch() }.getOrNull()
+                ?: (if (bingFirst) null else bingPano())
             val cachedMeta = if (fetched != null) null else withContext(Dispatchers.IO) {
                 val dir = svCacheDir()
                 panoIdHint?.let { app.vela.core.data.StreetViewCache.loadMeta(dir, it) }
@@ -4828,9 +4832,12 @@ class MapViewModel @Inject constructor(
             }
             // A two-tile picture first, so the next spot shows at once and sharpens when the full
             // level lands (32 tiles on a modern pano); the walk can go on from the preview.
+            var fromDisk = false // a sharp picture kept from an earlier visit is not fetched or saved again
             suspend fun picture(quick: Boolean) = runCatching {
                 if (bing && quick) bingAhead.picture(pano.panoId)
-                else if (bing) app.vela.streetview.BingPicture.load(http, pano.panoId, quick = false)
+                else if (bing) savedStreetViewImage(pano.panoId)
+                    ?.takeIf { it.width == app.vela.streetview.BingPicture.sharpWidth() }?.also { fromDisk = true }
+                    ?: app.vela.streetview.BingPicture.load(http, pano.panoId, quick = false)
                 else if (quick) app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W)
                 else app.vela.streetview.StreetViewTiles.load(dataSource, pano)
             }.getOrNull()
@@ -4859,7 +4866,7 @@ class MapViewModel @Inject constructor(
                 flashStatus(appContext.getString(if (offlineNow()) R.string.street_view_offline else R.string.street_view_none))
                 return@launch
             }
-            if (live != null) saveStreetView(pano, live)
+            if (live != null && !fromDisk) saveStreetView(pano, live)
             // The preview goes once the GPU has surely copied it (the upload runs on the next GL
             // frame; recycling under it would crash).
             val preview = _state.value.streetViewBitmap?.takeIf { it !== bmp }
