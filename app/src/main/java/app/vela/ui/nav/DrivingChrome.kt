@@ -181,15 +181,15 @@ internal fun BoxScope.DrivingChrome(state: MapUiState, vm: MapViewModel) {
     // The right-edge column, where the drive keeps its buttons: locate, then the voice.
     val barClearance = with(density) { DrivingBar.heightPx.intValue.toDp() } + 16.dp
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = NavButtonLook.column(landscape),
         horizontalAlignment = Alignment.End,
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .navigationBarsPadding()
-            .padding(end = NAV_FAB_EDGE_DP, bottom = if (landscape) 16.dp else barClearance)
+            .padding(end = NavButtonLook.edge(landscape), bottom = if (landscape) 16.dp else barClearance)
             .popIn(),
     ) {
-        NavFab(onClick = locate, modifier = Modifier.dpadHighlight(CircleShape)) {
+        NavFab(onClick = locate) {
             Icon(Sym.MyLocation, contentDescription = stringResource(R.string.mapscreen_center_on_my_location))
         }
         NavVoiceButton(muted = state.voiceMuted, onVoice = vm::setVoiceMode)

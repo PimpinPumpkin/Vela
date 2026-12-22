@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
+import app.vela.ui.nav.NavButtonLook
 import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
@@ -734,7 +735,7 @@ internal class NavFramer {
             speedTopPx = 0.0, speedRightPx = 0.0, arrowHalfPx = 0.0,
         )
         val speedOn = app.vela.ui.SpeedDisplay.on.value && NavChromeEdges.speedTopPx > 0 && NavChromeEdges.speedRightPx > 0
-        // The drive's button column, measured by its top; the compass stands 56 + 10 dp over it.
+        // The drive's button column, measured by its top; the compass stands one button and one gap over it.
         val fabTop = navFabTopPx.intValue
         val pillW = NavChromeEdges.pillWidthPx
         roomUpdate(
@@ -742,7 +743,7 @@ internal class NavFramer {
             if (speedOn) NavChromeEdges.speedRightPx / d else 0f,
             if (speedOn) NavChromeEdges.speedTopPx / d else 0f,
             if (fabTop > 0) mapWidthPx / d - NAV_FAB_COLUMN_DP.value else 0f,
-            if (fabTop > 0) (fabTop / d - COMPASS_STEP_DP).coerceAtLeast(1f) else 0f,
+            if (fabTop > 0) (fabTop / d - NavButtonLook.SIZE_DP - NavButtonLook.gap(landscape = mapWidthPx > mapHeightPx).value).coerceAtLeast(1f) else 0f,
             NavFraming.ARROW_HALF_PX * app.vela.ui.PuckStyle.phoneScale() / d + NavFraming.MARGIN_DP.toFloat(),
             (belowPx / d + NavFraming.MARGIN_DP).toFloat(),
             if (mode == app.vela.ui.RoadLabel.PUCK && pillW > 0) pillW / 2.0 / d else 0.0,
@@ -898,9 +899,6 @@ internal class NavFramer {
     private companion object {
         /** The spring's rate: a critically damped step is 95 percent of the way at 4.744 / w. */
         const val SLIDE_OMEGA = 4.744 / NavFraming.SLIDE_EASE_S
-
-        /** The drive's compass stands this far over the button column's top (`compassTopPx`). */
-        const val COMPASS_STEP_DP = 66f
     }
 
     private fun differs(a: FloatArray, b: FloatArray): Boolean {

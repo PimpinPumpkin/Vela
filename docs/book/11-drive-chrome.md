@@ -6,7 +6,8 @@ This chapter covers what is drawn on and around the map during a drive. What the
 when it reroutes, is [chapter 4](04-navigation.md).
 
 - Around the map: a turn banner on top, a bottom bar with End, the trip figures and Pause, the
-  step list behind it, round buttons on the right edge, the compass, a speed box, the current
+  step list behind it, round buttons on the right edge (or square, Settings > Appearance), black on
+  a dark map and white on a light one, the compass, a speed box in the same colors, the current
   road's name, and an optional road-ahead bar on the left edge.
 - On the map: the route line, the arrow, white callouts for the cross streets ahead, a blue one
   on the street you turn onto, a green one with your exit number, the lights and stop signs
