@@ -4706,6 +4706,7 @@ class MapViewModel @Inject constructor(
     private var routeDetailJob: kotlinx.coroutines.Job? = null
 
     private var streetViewJob: kotlinx.coroutines.Job? = null
+    private val bingAhead by lazy { app.vela.streetview.BingPicture.ahead(viewModelScope, http) }
 
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
@@ -4775,7 +4776,7 @@ class MapViewModel @Inject constructor(
             // that have it whenever the phone's offline guess was wrong.
             val fetched = runCatching { fetch() }.getOrNull()
                 ?: nearLocation?.takeIf { app.vela.ui.BingStreetPref.on.value && isOnline() }
-                    ?.let { at -> app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
+                    ?.let { at -> panoIdHint?.let(bingAhead::pano) ?: app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
             val cachedMeta = if (fetched != null) null else withContext(Dispatchers.IO) {
                 val dir = svCacheDir()
                 panoIdHint?.let { app.vela.core.data.StreetViewCache.loadMeta(dir, it) }
@@ -4806,26 +4807,42 @@ class MapViewModel @Inject constructor(
             // initialFacingDeg carries the desired view; headingDeg must STAY the capture heading -
             // it's the texture's compass reference (overwriting it skewed the whole compass frame).
             val pano = if (facing != null) raw.copy(initialFacingDeg = facing) else raw
+            // Bing's pictures are built ahead of you: a ready one goes on screen with the step itself.
+            val bing = fetched != null && app.vela.core.data.BingStreetside.isBing(pano.panoId)
+            val ready = if (bing) bingAhead.ready(pano.panoId) else null
             _state.update {
-                it.copy(streetView = pano, streetViewBitmap = null,
+                it.copy(streetView = pano, streetViewBitmap = ready, streetViewLoading = ready == null,
                     streetViewShownYear = pano.captureYear, streetViewShownMonth = pano.captureMonth,
                     streetViewHistorical = false)
             }
             // A two-tile picture first, so the next spot shows at once and sharpens when the full
             // level lands (32 tiles on a modern pano); the walk can go on from the preview.
             suspend fun picture(quick: Boolean) = runCatching {
-                if (app.vela.core.data.BingStreetside.isBing(pano.panoId)) app.vela.streetview.BingPicture.load(http, pano.panoId, quick)
+                if (bing && quick) bingAhead.picture(pano.panoId)
+                else if (bing) app.vela.streetview.BingPicture.load(http, pano.panoId, quick = false)
                 else if (quick) app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W)
                 else app.vela.streetview.StreetViewTiles.load(dataSource, pano)
             }.getOrNull()
-            val full = if (fetched != null) async { picture(quick = false) } else null
+            val full = if (fetched != null) async {
+                // Bing's sharp picture is 96 tiles: only once you stand still, so a walk does not pay for it.
+                if (bing) kotlinx.coroutines.delay(700)
+                picture(quick = false)
+            } else null
             if (full != null) launch {
-                val quick = picture(quick = true)
+                val quick = ready ?: picture(quick = true)
+                // A step taken meanwhile has its own way ahead; picture() swallows the cancel.
+                ensureActive()
+                // The way ahead comes after the picture you are waiting for. A step says which way you
+                // face; a fresh open does not, so both ways are built.
+                if (bing) bingAhead.walk(pano, faceHeading?.takeIf { panoIdHint?.let(app.vela.core.data.BingStreetside::isBing) == true })
+                if (ready != null) return@launch
                 if (quick == null || full.isCompleted) { quick?.recycle(); return@launch }
                 _state.update { it.copy(streetViewBitmap = quick, streetViewLoading = false) }
             }
             val live = full?.await()
             val bmp = live ?: savedStreetViewImage(pano.panoId)
+            // A sharp picture that did not come leaves Bing's quick one on screen.
+            if (bmp == null && bing && _state.value.streetViewBitmap != null) return@launch
             if (bmp == null) {
                 _state.update { it.copy(streetViewLoading = false, streetView = null) }
                 flashStatus(appContext.getString(if (offlineNow()) R.string.street_view_offline else R.string.street_view_none))
@@ -4922,6 +4939,7 @@ class MapViewModel @Inject constructor(
 
     fun closeStreetView() {
         streetViewJob?.cancel()
+        bingAhead.release()
         _state.value.streetViewBitmap?.recycle()
         _state.update {
             it.copy(streetView = null, streetViewBitmap = null, streetViewLoading = false,
