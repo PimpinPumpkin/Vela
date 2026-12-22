@@ -1,6 +1,7 @@
 package app.vela.ui.map
 
 import app.vela.core.data.OfflineAddressStore
+import app.vela.core.data.PinTitle
 import app.vela.core.model.Place
 
 /**
@@ -27,8 +28,12 @@ internal object HouseNumberPin {
         }
         val base = geoAddress ?: geo.name
         if (!base.any { it.isLetter() }) return immediate.copy(address = number)
-        // Strip any house number the reverse-geocode led with, then prepend the tapped one.
-        val rest = base.replaceFirst(LEADING_NUMBER, "")
+        // Strip the house number the reverse geocode came with, then set the tapped one in the same
+        // place: in front, or behind the street where it is written there ("Unter den Linden 77").
+        val line = base.substringBefore(',').trim()
+        val behind = PinTitle.numberBehind(line)
+        val rest = if (behind) line.substringBeforeLast(' ').trim() + base.trim().removePrefix(line)
+        else base.replaceFirst(LEADING_NUMBER, "")
         // Street veto (issue #231): the tapped number is authoritative, but the
         // STREET came from the reverse geocode, which snaps to the nearest
         // addressable point - around a corner that is routinely a different road,
@@ -42,14 +47,15 @@ internal object HouseNumberPin {
         // number itself, its road is that address node's own street and wins; the
         // veto had been moving a side-street house onto the bigger road drawn
         // beside it.
-        val geoNumber = base.trim().takeWhile { !it.isWhitespace() }
+        val geoNumber = if (behind) line.substringAfterLast(' ') else base.trim().takeWhile { !it.isWhitespace() }
         val sameNumber = geoNumber.equals(number.trim(), ignoreCase = true)
         val fixed = if (
             !sameNumber &&
             !tileStreet.isNullOrBlank() &&
             OfflineAddressStore.normalizeStreet(street) != OfflineAddressStore.normalizeStreet(tileStreet)
         ) "$tileStreet$tail" else rest
-        val addr = "$number $fixed"
+        val road = fixed.substringBefore(',').trim()
+        val addr = if (behind) "$road $number" + fixed.trim().removePrefix(road) else "$number $fixed"
         return immediate.copy(name = addr.substringBefore(",").trim(), address = addr)
     }
 }
