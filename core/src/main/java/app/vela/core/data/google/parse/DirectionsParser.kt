@@ -60,6 +60,10 @@ object DirectionsParser {
         return n
     }
 
+    /** The parts of the reply [parse] reads, for [app.vela.core.data.google.GoogleResponse.parse]. */
+    fun keepPaths(paths: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<List<Int>> =
+        listOf(paths["routes"] ?: listOf(0, 1), paths["geometries"] ?: listOf(0, 7))
+
     fun parse(root: JsonElement, paths: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<Route> {
         val P = paths
         val routes = root.atPath(P, "routes", 0, 1).arr()
