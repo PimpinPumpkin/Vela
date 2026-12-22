@@ -7830,6 +7830,16 @@ prices under the Open Government Licence v3.0.
 - A visit can be renamed, matched to another place, moved in time or removed, and a move's mode corrected. A day, a range of
   days or everything can be deleted, and "Auto-delete" drops days older than 3, 18 or 36 months, at most once a day
   (`TimelineAutoDelete`). Deleting removes the recorded points too.
+- "Your visits and history" is the last row of a place's Overview (`YourVisitsRow`, `YourVisitsPage`), not on a dropped
+  pin or the parked car. Its page shows the place on a map, whether the timeline is on (a tap opens its setting), the
+  visits and the history of that place, all from the phone.
+  - A visit is the place's when it was matched to one of its ids, else when the stay's center is within 60 m
+    (`PlaceVisits.NEAR_M`), newest first, deleted ones left out. A tap moves the map to it.
+  - The history is the searches whose text is the place's name, and what was done with it: opened, directions, called,
+    shared, saved. `PlaceActivityStore` (`vela_place_activity`) keeps 300 of those, one entry for the same place and
+    kind within 30 minutes. An entry is the place's by id, or by the same name within 60 m. The page shows 40.
+  - "Delete" removes that place's history and those searches; its visits stay in the timeline. "Clear history" empties
+    the store. It is in no backup and in no diagnostics export.
 - A day exports as GPX or GeoJSON. `TimelineBackup` writes the whole timeline to a file the user picks, locked with a
   passphrase if one is given (AES-256-GCM), and restores it, keeping days that are already there.
 

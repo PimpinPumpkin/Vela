@@ -668,6 +668,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Its page shows a day on a map with its visits and trips, the trips away from home, a month's distances and times, and
   every place and city you have been to. Visits can be renamed, matched to a place, moved or removed, and old days can go
   by themselves. Days export as GPX or GeoJSON, and a backup file can be locked with a passphrase.
+- "Your visits and history" on a place's page shows when you were there and for how long, and when you opened, called,
+  shared, saved, searched or went to it. All of it is on the phone, and one button deletes the history of that place.
 
 ## Not in Vela
 
