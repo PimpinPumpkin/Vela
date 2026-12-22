@@ -33,6 +33,8 @@ data class Place(
     /** What kind of area this is, as Google types it ("locality", "country", "administrative_area_level_1"),
      *  or a business type; null when the reply names none ([app.vela.core.area.AreaClassifier]). */
     val areaType: String? = null,
+    /** The box the search reply frames the place with; null when it gives none. An area opens on it. */
+    val viewport: LatLngBounds? = null,
     /** The name in the place's own language ("Ísland" for Iceland), when it differs. */
     val nativeName: String? = null,
     /** The line under an area's name ("Bolivar, Colombia"), from the reply's own address parts. */

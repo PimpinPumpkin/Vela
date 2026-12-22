@@ -128,6 +128,13 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
             hint = stringResource(R.string.settings_building_overlay_hint),
         )
         GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_place_outline),
+            checked = app.vela.ui.PlaceOutline.on.value,
+            onCheckedChange = { app.vela.ui.PlaceOutline.set(context, it) },
+            hint = stringResource(R.string.settings_place_outline_hint),
+        )
+        GroupDivider()
         StartViewRows(homeSet)
         // Category shortcuts under the search bar (issue #654): the row, one button, or none.
         GroupDivider()

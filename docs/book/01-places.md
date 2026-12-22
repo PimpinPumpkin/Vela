@@ -63,6 +63,18 @@ folded and holds the climate and the crowds of each month; below it are hotels, 
 page comes from Wikipedia, Wikidata, NASA and Open-Meteo. [SPEC 5.13](../../SPEC.md#513-city-region-and-country-pages) says where
 each part comes from.
 
+### The open place on the map
+
+The place you open is marked on the map. A shop or a sight has its building filled in. A park, a
+neighborhood, a town, a region or a country has its border as a dotted line, cut at the coast, and
+the map shows it whole. A street has a blue line. Lakes, mountains, campuses and airports have no
+outline: their point would light up whichever building is nearest.
+
+Buildings, parks and streets come from the map's own tiles. A border the tiles do not have is asked
+of OpenStreetMap's servers, and for some towns of Who's On First. If the answer is not clearly the
+same place, nothing is drawn. "Outline the open place" in Settings > Map turns it off
+([SPEC 6.4](../../SPEC.md#the-open-place)).
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

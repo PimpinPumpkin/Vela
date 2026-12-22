@@ -124,6 +124,8 @@ data class MapUiState(
     val startHold: Boolean = false,
     // That view's zoom, for the map's creation only: cleared once the map has settled on it.
     val startZoom: Double? = null,
+    // The open area whose border is on the map (PlaceOutlineControl): it needs no pin.
+    val outlinedArea: String? = null,
     // The satellite imagery's capture year for the viewport (Esri metadata), shown in the attribution.
     val imageryYear: String? = null,
     // Deep satellite imagery for this area (issues #244, #1018): 0 = none known, 20..22 = Esri
@@ -568,6 +570,17 @@ class MapViewModel @Inject constructor(
                 runSearch(query, p.location)
             }
         },
+    ).also { it.start() }
+
+    /** The outline of the open place (SPEC 6.4, The open place). */
+    private val placeOutline = PlaceOutlineControl(
+        viewModelScope, state,
+        frame = { id, box, point, minZoom ->
+            val cfg = appContext.resources.configuration
+            app.vela.core.search.OpenFarName.frameBox(box, point, minZoom, cfg.screenWidthDp.toDouble(), cfg.screenHeightDp.toDouble())
+                ?.let { f -> _state.update { if (it.selected?.id == id) it.copy(center = f.center, centerZoom = f.zoom) else it } }
+        },
+        outlinedArea = { id -> _state.update { it.copy(outlinedArea = id) } },
     ).also { it.start() }
 
     private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
@@ -1605,7 +1618,7 @@ class MapViewModel @Inject constructor(
      *  lands after the user has started looking around used to yank the camera back and zoom in
      *  (issue #362, and the same complaint on the 4a; 2026-09-13). */
     @Volatile private var userPannedSinceLaunch = false
-    fun onUserPanned() { userPannedSinceLaunch = true }
+    fun onUserPanned() { userPannedSinceLaunch = true; placeOutline.pannedAtMs = android.os.SystemClock.uptimeMillis() }
 
     // --- where the map opens (app.vela.ui.StartView) -------------------------------------------
     private var startDecided = false
@@ -2031,6 +2044,7 @@ class MapViewModel @Inject constructor(
     fun clearRecents() {
         recentStore.clear()
         recentPlaceStore.clear()
+        viewModelScope.launch(Dispatchers.IO) { app.vela.core.data.footprint.AreaOutlineCache.clear() }
         _state.update { it.copy(recents = emptyList(), recentPlaces = emptyList()) }
     }
 
@@ -4255,6 +4269,7 @@ class MapViewModel @Inject constructor(
      *  aims the camera there in place of [p]'s point and `Place.areaZoom` (an area a search opens
      *  on its own, `OpenFarName.frame`). */
     fun selectPlace(p: Place, lookup: Boolean = true, frame: app.vela.core.search.OpenFarName.Frame? = null) {
+        val view = frame ?: appContext.resources.configuration.let { viewportFrame(p, it.screenWidthDp.toDouble(), it.screenHeightDp.toDouble()) }
         // A custom map's planned route, picked from the list: its line's own sheet.
         if (p.id.startsWith(ROUTE_ROW_ID)) {
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
@@ -4311,7 +4326,7 @@ class MapViewModel @Inject constructor(
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
                 // A business that hides its address leaves the map where it is: its point is a stand-in.
-                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = view?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = view?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                 placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place

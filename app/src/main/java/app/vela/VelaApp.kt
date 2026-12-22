@@ -277,6 +277,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.FasterRouteAuto.init(this)
         app.vela.ui.RegionUpdates.init(this)
         app.vela.ui.BuildingOverlay.init(this)
+        app.vela.ui.PlaceOutline.init(this)
+        app.vela.core.data.footprint.AreaOutlineCache.dir = java.io.File(cacheDir, "area-outlines")
         app.vela.ui.BuildingDebug.init(this)
         app.vela.ui.MapPoiPrefs.init(this)
         app.vela.offline.OfflineMaps.init(this)

@@ -237,7 +237,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
-  `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
+  `PipTurnCard`, `PlaceOutline`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RouteBarPref`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
@@ -8176,6 +8176,43 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
 - Overlay footprints (`vela-ovl-<i>`, minzoom 16) draw beneath `building`, so OSM wins wherever it
   has data. Their colors are in 6.2, their visibility in 6.4.
 
+#### The open place
+
+The place you open is marked on the map (`PlaceOutline`, pref `place_outline`, on; Settings > Map >
+"Outline the open place"). `PlaceFootprint` (core) finds the outline, `PlaceOutlineControl` keeps it
+on the open place, and `PlaceOutlineLayer` draws it (`vela-outline-*`), above the buildings and any
+imagery and under every label.
+
+- **What each kind gets** (`FootprintRules`, one table, by the category and the area type). A
+  business or a sight: its building, filled and edged; a hospital, a school or a police station with
+  the wings that join it. A park, a neighborhood, a town, a region or a country: a dotted border and
+  no fill, and the four kinds of area lose their pin while it is up. A street: a blue line. Water, a
+  mountain, a trail, a campus, an airport, a station, parking and a dropped pin: nothing.
+- **Where it comes from.** A building, a park and a street from the z14 basemap tiles, from a
+  downloaded region or the tile host: the building that holds the point or lies within 25 m, up to
+  400,000 m2, joined across tile edges. A park or a neighborhood the tiles do not name: Nominatim by
+  its name in a small box, then Overpass. A town, a region or a country: Nominatim by its name, and
+  Overpass when it has not answered in 2.5 s (5 s for a town). For a town whose search gives a point
+  only: Nominatim's boundary at that point, then the polygon in Who's On First that the town's
+  Wikidata item links (dial `outlineWikidata`). A result counts only with the place's name and a type
+  and level that fit, holding the point or near it. Any doubt is no outline.
+- **Land only.** Borders in OpenStreetMap reach out over the sea. A country is drawn from the bundled
+  Natural Earth coast when its border is 12 percent bigger than its land. A town, a region or a small
+  country is cut with the basemap's own ocean polygons (`LandClip`, at most 24 tiles); a cut that
+  fails twice is no outline. At most 4,000 vertices.
+- **Requests.** Nominatim only in the app's one line for it and a second apart. Borders are kept for
+  30 days in the cache folder (60 at most, `AreaOutlineCache`); clearing the history deletes them. With
+  "Use less data" only the tiles are read.
+- **The camera.** An area opens on the box its search reply gives (`Place.viewport`,
+  `OpenFarName.frameBox`), else by its kind (`areaZoom`). Without such a box the map moves to the
+  outline when it arrives, unless it was moved by hand since; with one only for a country or a region
+  whose land takes under half of it. The main body is framed: far islands and territories are drawn
+  and not framed (`AreaFitBounds`). A town is not framed farther out than 9.5, a neighborhood 11.5, a
+  street 10.5; then its point is the middle. A building never moves the map.
+- A route takes the outline off. A drive keeps the building it goes to.
+- Tests: `PlaceFootprintTest` and the others in `core/data/footprint` replay recorded Nominatim,
+  Overpass, Wikidata and tile replies; `PlaceOutlineControlTest`, `PlaceViewportTest`. Log: `VelaOutline`.
+
 #### House numbers
 
 - Two layers draw them: `vela-housenumber` (the basemap's `housenumber` source layer) and
@@ -12898,6 +12935,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `osmComplexM` | 160 (`OsmStations.COMPLEX_M`) | 0 to 400 | remote+adb | `OpenServiceDials.kt` | meters between the outlines of two OSM stations whose names say one station, for them to be one icon (8, Stations from OSM) |
 | `osmStations` | 0 | switch | remote+adb | `OpenServiceDials.kt`, `OsmStationFiles.kt` | station stops join the OSM station a downloaded station table places them in, one icon per OSM station complex under OSM's name (8, Stations from OSM); 0 groups by the feed rules alone and downloads no table |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
+| `outlineWikidata` | 1 | switch | remote+adb | `PlaceFootprint.kt` | a city's border through Wikidata and Who's On First when OpenStreetMap's search has none (6.4, The open place); 0 asks neither |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
