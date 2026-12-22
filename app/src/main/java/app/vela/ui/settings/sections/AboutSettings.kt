@@ -132,6 +132,9 @@ Onboarding.openDonate(context)
         ) {
             Text(stringResource(R.string.settings_map_data_overture_button))
         }
+        // The two detailed cars (SPEC 3.7, Settings): their license asks for the author, the license and what was changed.
+        Spacer(Modifier.height(4.dp))
+        Hint(stringResource(R.string.settings_map_data_cars))
         // UK fuel prices (SPEC 5.8): the Open Government Licence asks for its attribution line.
         Spacer(Modifier.height(4.dp))
         Hint(stringResource(R.string.settings_map_data_fuel_gb))

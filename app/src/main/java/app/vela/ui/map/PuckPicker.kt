@@ -38,6 +38,9 @@ import app.vela.R
 import app.vela.ui.PuckStyle
 import app.vela.ui.VelaDialog
 import app.vela.ui.dpadHighlight
+import app.vela.ui.map.car.CarModel
+import app.vela.ui.map.car.CarPaint
+import app.vela.ui.map.car.CarStill
 
 /**
  * The navigation icon picker that a tap on the arrow opens while navigating (SPEC 3.7, Settings): the icons
@@ -50,6 +53,8 @@ internal object PuckPicker {
     val SHAPES = listOf(
         PuckStyle.SHAPE_ARROW to R.string.settings_puck_shape_arrow,
         PuckStyle.SHAPE_CAR to R.string.settings_puck_shape_car,
+        PuckStyle.SHAPE_HATCHBACK to R.string.settings_puck_shape_hatchback,
+        PuckStyle.SHAPE_COUPE to R.string.settings_puck_shape_coupe,
         PuckStyle.SHAPE_UFO to R.string.settings_puck_shape_ufo,
         PuckStyle.SHAPE_SHIP to R.string.settings_puck_shape_ship,
         PuckStyle.SHAPE_DUCK to R.string.settings_puck_shape_duck,
@@ -60,10 +65,18 @@ internal object PuckPicker {
         "white" to R.string.settings_car_white, "green" to R.string.settings_car_green,
         "yellow" to R.string.settings_car_yellow,
     )
+
+    private val PEARL_COLORS = listOf(
+        "pearl" to R.string.settings_car_pearl, "brightpearl" to R.string.settings_car_bright_pearl, "gunmetal" to R.string.settings_car_gunmetal,
+    )
+
+    /** The colors to offer for an icon: the detailed cars have three metallic paints more. */
+    fun colors(shape: String) = if (PuckStyle.detailedCar(shape) != null) PEARL_COLORS + CAR_COLORS else CAR_COLORS
 }
 
-/** An icon as the drive shows it: the 3D model for the four alternatives, the flat arrow. */
-internal fun puckPreviewBitmap(shape: String, carColor: String, sizePx: Int): Bitmap {
+/** An icon as the drive shows it: the 3D model for the alternatives, the flat arrow. */
+internal fun puckPreviewBitmap(context: android.content.Context, shape: String, carColor: String, sizePx: Int): Bitmap {
+    PuckStyle.detailedCar(shape)?.let { CarModel.load(context, it) }?.let { return CarStill.bitmap(it, CarPaint.of(carColor), sizePx) }
     val mesh = PuckModels.forShape(shape, carColor)
     return if (mesh != null) puck3DPreviewBitmap(mesh, sizePx)
     else navPuckBitmap(scale = sizePx / 202f, shape = PuckStyle.SHAPE_ARROW)
@@ -88,7 +101,7 @@ internal fun PuckPickerDialog(onClose: () -> Unit) {
         onDismiss = cancel,
     ) {
         Column {
-            // Tiles 84 dp wide: three to a row on a phone, so the five sit three over two.
+            // Tiles 84 dp wide: three to a row on a phone.
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -103,7 +116,7 @@ internal fun PuckPickerDialog(onClose: () -> Unit) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PuckPicker.CAR_COLORS.forEach { (id, label) ->
+                    PuckPicker.colors(PuckStyle.shape.value).forEach { (id, label) ->
                         FilterChip(
                             selected = PuckStyle.carColor.value == id,
                             onClick = { PuckStyle.setCarColor(context, id) },
@@ -121,7 +134,8 @@ internal fun PuckPickerDialog(onClose: () -> Unit) {
 @Composable
 private fun PuckTile(shape: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val carColor = PuckStyle.carColor.value
-    val img = remember(shape, carColor) { puckPreviewBitmap(shape, carColor, 160).asImageBitmap() }
+    val context = LocalContext.current
+    val img = remember(shape, carColor) { puckPreviewBitmap(context, shape, carColor, 160).asImageBitmap() }
     val tileShape = RoundedCornerShape(16.dp)
     Column(
         Modifier
