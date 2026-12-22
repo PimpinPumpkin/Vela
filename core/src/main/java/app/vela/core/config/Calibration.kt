@@ -69,6 +69,9 @@ data class Calibration(
     // map) and the satellite close-ups past Esri's last level.
     val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
     val satelliteTileUrl: String = DEFAULT_SATELLITE_TILES,
+    // Google's plain vector tiles, many in one request ({BPB}, built by GTileRequest): land, water,
+    // buildings, places and names under and over Vela's own roads (SPEC 3.9).
+    val mapTilesUrl: String = DEFAULT_MAP_TILES,
     // Pages the hidden WebViews load. [transitPageUrl]: Google's transit directions ({ORIGIN} and
     // {DESTINATION} as "lat,lng", {DATA} the `!4m` block, {HL}). [placePageUrl]: a place's own page
     // ({CID} {HL}) for photos, reviews and departure boards. [cidPageUrl]: the page a `?cid=` link
@@ -230,7 +233,7 @@ data class Calibration(
         get() = listOf(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
-            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
+            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, mapTilesUrl, transitPageUrl, placePageUrl,
             cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
         )
 
@@ -307,6 +310,7 @@ data class Calibration(
             "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
                 "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
         const val DEFAULT_SATELLITE_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+        const val DEFAULT_MAP_TILES = "https://www.google.com/maps/vt/proto?bpb={BPB}&authuser=0"
         const val DEFAULT_TRANSIT_PAGE = "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}&gl=us"
         const val DEFAULT_PLACE_PAGE = "https://www.google.com/maps?cid={CID}&hl={HL}&gl=us"
         const val DEFAULT_CID_PAGE = "https://www.google.com/maps?cid={CID}&hl=en"
@@ -327,6 +331,7 @@ data class Calibration(
             "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
             "trafficTileUrl" to listOf("{z}", "{x}", "{y}"),
             "satelliteTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "mapTilesUrl" to listOf("{BPB}"),
             "transitPageUrl" to listOf("{ORIGIN}", "{DESTINATION}", "{DATA}", "{HL}"),
             "placePageUrl" to listOf("{CID}", "{HL}"),
             "cidPageUrl" to listOf("{CID}"),

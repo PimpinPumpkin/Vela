@@ -416,6 +416,7 @@
     <string name="google_usage_kind_pins">Addresses of dropped pins</string>
     <string name="google_usage_kind_session">Session start</string>
     <string name="google_usage_kind_lists">Shared lists</string>
+    <string name="google_usage_kind_map_detail">Map detail (land, buildings, places)</string>
     <string name="google_usage_kind_page">Google pages (%1$s)</string>
     <string name="google_usage_kind_other">Other</string>
     <string name="settings_block_google_telemetry_hint">Vela never lets Google\'s pages send their logging pings or ad requests. Turn this on to also answer the account bar\'s background calls on the phone.</string>

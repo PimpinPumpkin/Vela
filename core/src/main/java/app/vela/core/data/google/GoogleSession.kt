@@ -3,6 +3,7 @@ package app.vela.core.data.google
 import app.vela.core.config.CalibrationStore
 import app.vela.core.data.google.BrowserHeaders.browserHeaders
 import app.vela.core.di.ResettableCookieJar
+import app.vela.core.gtiles.GTileRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -57,7 +58,8 @@ class GoogleSession @Inject constructor(
                     .url(cal.sessionWarmUrl)
                     .browserHeaders(cal.userAgent, cal.secChUa)
                     .build()
-                http.newCall(req).execute().use { it.body?.string() }
+                // The page names the format number Google's map tiles are asked with today.
+                http.newCall(req).execute().use { r -> r.body?.string()?.let { GTileRequest.learn(it) } }
             }
             warmedOn = epoch
         }
