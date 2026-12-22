@@ -3949,6 +3949,7 @@ private fun PlaceTabs(
     val hasMenuPhotos = menuServes && app.vela.ui.LoadPhotos.on.value &&
         (menuIndices.isNotEmpty() || (PhotoTabs.allowed() && menuTabHasContent(place, menuEntry)))
     val menuComing = photosLoading || menuEntry.chipsLoading || menuEntry.menu.loading || PhotoTabs.extraPending(place)
+    androidx.compose.runtime.SideEffect { PhotoPlace.country = place.countryCode }
     val tabs = buildList {
         add("Overview")
         if (!resolving && menuTabVisible(hasTextMenu, hasMenuPhotos, selectedKey == "Menu", menuComing)) add("Menu")

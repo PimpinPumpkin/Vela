@@ -456,6 +456,8 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                 }
             }
         }
+        // The text reader and the language packs for photo translation, downloads like the rest of this page.
+        OfflinePhotoGroup(vm)
         Spacer(Modifier.height(24.dp))
     }
 }

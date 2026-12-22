@@ -1163,6 +1163,22 @@ the page fills it after load, and a small stub sits beside it.
   typed into a field. `PageEngine` sends batches of lines, three requests at once, to Bing's translator
   (`BingTranslator`: its page's token, 25 minutes) and, when that fails or takes over 2.5 s, to Google's
   (`translateUrl`; never with "Use Vela without Google"), at most 2,500 lines per page.
+- Translate in the photo viewer (`PhotoTranslateState`, `PhotoTranslateOverlay`) reads the text of a photo and
+  draws its translation over the original lines, in their place, size and colors. It happens on the phone
+  (`OfflinePhotoTranslate`): a text reader (PP-OCR through ONNX Runtime, `OfflineOcrEngine`) and Bergamot, the
+  translator Firefox uses, as its WebAssembly build in a hidden page that can load nothing but its own files
+  (`OfflineTranslatorWeb`). The photo is not sent anywhere. The reader and one pack per language are downloads
+  under Settings > Offline maps > Photo translation; the list is `offline-photo-packs.json`, and every file is checked
+  by size and SHA-256 before it is used. A press that lacks one says which, with a Get button.
+  - It stays on until pressed again or the viewer closes. A photo is read once it rests for 300 ms, and its
+    result is kept (`PhotoTextStore`, 200 photos, in the cache folder, filed under a hash).
+  - The script of the text picks the packs; among those of one script the user's pick on the language chip comes
+    first, then a clear score over the text, then the place's country (`OfflinePhotoPolicy.packFor`).
+  - Lines that wrap are translated as one (`OfflineParagraphs`). A line that already stands beside its English is
+    left alone (`PhotoBilingual`). A translation longer than its line goes over two, smaller, or ends in "..." with
+    the whole of it on a tap (`PhotoOverlayFit`, `PhotoTranslateLayout`).
+  - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
+    of memory. Log tag `VelaPhotoTranslate`.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

@@ -10152,6 +10152,38 @@ class MapViewModel @Inject constructor(
         if (app.vela.voice.AsrEngine.anyInstalled(appContext)) asrRecognizer.warmUp()
     }
 
+    // The text reader and the language packs of photo translation. Their progress is OfflinePhotoAddon.state's, not
+    // MapUiState's; the downloads run like every other engine's.
+    private val photoAddonCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun cancelPhotoAddonDownload() = photoAddonCancel.set(true)
+
+    fun downloadPhotoAddon(pack: app.vela.core.phototext.OfflineAddonPack) {
+        val addon = app.vela.ui.place.OfflinePhotoAddon
+        if (addon.state.value.downloadingId != null) return // one pack at a time
+        val mb = (pack.sizeBytes shr 20).toInt() + 1
+        if (appContext.filesDir.usableSpace < pack.sizeBytes * 13 / 10) {
+            showStatus(appContext.getString(R.string.mapvm_not_enough_space, pack.label, mb))
+            return
+        }
+        photoAddonCancel.set(false)
+        addon.markStart(pack.id)
+        downloadLaunch(pack.label) {
+            val ok = addon.download(appContext, pack) { !photoAddonCancel.get() }
+            addon.markDone()
+            when {
+                ok -> flashStatus(appContext.getString(R.string.offline_photo_ready))
+                !photoAddonCancel.get() -> showStatus(appContext.getString(R.string.offline_photo_failed))
+            }
+        }
+    }
+
+    /** Frees the loaded reader or translator before its files go. */
+    fun deletePhotoAddon(pack: app.vela.core.phototext.OfflineAddonPack) {
+        if (pack.isReader) app.vela.ui.place.OfflineOcrEngine.release() else app.vela.ui.place.OfflineTranslatorWeb.destroy()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.vela.ui.place.OfflinePhotoAddon.delete(appContext, pack) }
+    }
+
     fun voiceMicGranted(): Boolean = asrRecognizer.hasMicPermission()
 
     /** Record + transcribe on-device (tier-1); returns the heard text or null. Driven by the capture

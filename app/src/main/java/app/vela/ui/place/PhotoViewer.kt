@@ -128,6 +128,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
     val galleryFocus = remember { FocusRequester() }
     val keyScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val translate = rememberPhotoTranslate(pager.currentPage, pager.isScrollInProgress)
     LaunchedEffect(Unit) { runCatching { galleryFocus.requestFocus() } }
     Box(
         Modifier
@@ -330,15 +331,25 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                             alpha = (1f - dismiss.value / 1000f).coerceIn(0.4f, 1f)
                         },
                 )
+                PhotoTranslateOverlay(
+                    urls[page], active = translate.wants(page), isCurrent = page == pager.currentPage && !translate.answered(page),
+                    scale = { scale }, offset = { offset }, dismissY = { dismiss.value }, imageSize = imageSize,
+                    onResult = { translate.result(page, it) },
+                    onNoText = { translate.answer(context, page, pager.currentPage, R.string.place_photo_no_text) },
+                    onFailure = { translate.answer(context, page, pager.currentPage, R.string.place_photo_translate_failed) },
+                    onNeedsDownload = { translate.answer(context, page, pager.currentPage, null) }, // the message is OfflineAddonPrompt's
+                    onSameLanguage = { translate.answer(context, page, pager.currentPage, R.string.place_photo_already_yours) },
+                    explicitLang = translate.pickedLanguage, country = translate.country,
+                )
             }
         }
-        ViewerChromeLayer(urls, dates, pager.currentPage, onDismiss)
+        ViewerChromeLayer(urls, dates, pager.currentPage, onDismiss, translate) { translate.toggle(pager.currentPage, pager.isScrollInProgress) }
     }
 }
 
 /** The chrome over the pager: a top scrim, the menu and close (top right), share and save (right), the credit (bottom left). */
 @Composable
-private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: Int, onDismiss: () -> Unit) {
+private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: Int, onDismiss: () -> Unit, translate: PhotoTranslateState, onTranslate: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuOpen by remember { mutableStateOf(false) }
@@ -353,9 +364,24 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
             ViewerTopButtons(url, menuOpen, { menuOpen = it }, onDismiss, stringResource(R.string.place_close))
         }
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 16.dp)) {
+            TranslateToggleButton(translate.on, onTranslate)
             ViewerColumnButton(SymOutlined.Share, stringResource(R.string.place_share)) { sharePhotoUrl(context, url) }
             ViewerColumnButton(SymOutlined.Download, stringResource(R.string.place_save)) { scope.launch { savePhotoToPictures(context, url) } }
         }
+        translate.shown(page)?.let { text ->
+            androidx.compose.foundation.layout.Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp, end = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViewerCreditPill(stringResource(R.string.offline_photo_label))
+                OfflineLanguageChip(
+                    visible = text.sourceLanguage.isNotBlank(), langCode = text.sourceLanguage, script = translate.scriptOf(text),
+                    onPick = translate::pickLanguage, onGetMore = { onDismiss(); openOfflinePhotoSettings(context, null) },
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        OfflineAddonPrompt(onDismiss, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
         // The credit: "Name · age" where a review has the photo, else its date, or the source of a photo not from Google.
         // A FIXED bottom clearance, because on Android 15/16 the bottom nav strip can be undrawable.
         val credit = if (app.vela.ui.map.photoCredit(url) == null) app.vela.ui.map.PhotoCredits.of(url) else null

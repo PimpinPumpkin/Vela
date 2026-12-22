@@ -77,6 +77,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pay per person.
 - Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
   people usually stay.
+- Translate in the photo viewer puts a menu or a sign into your language, in place. It runs on the phone, with no
+  signal too, once the language is downloaded in Settings > Offline maps.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
   The Order or Reserve page opens inside Vela, a partner on it in a browser tab, and closing it is back
   at the place. A page in another language can be translated where it stands.
