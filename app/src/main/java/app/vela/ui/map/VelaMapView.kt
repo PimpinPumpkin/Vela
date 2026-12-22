@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
@@ -837,10 +838,70 @@ private const val TWIN_PASS_HIDDEN_POLL_MS = 250L
 /** Free-drive look-ahead (speed x 5 m) time constant: slow on purpose, see the free-drive ticker. */
 private const val FOLLOW_JUMP_M = 1000.0
 private const val FREE_LOOKAHEAD_TAU_S = 2.5f
+private const val FREE_LOOKAHEAD_MAX_M = 250.0
+/** Closer than this the locate button goes back to the standard zoom: at rooftop level the dot says nothing about where you are. */
+private const val LOCATE_KEEP_ZOOM_MAX = 19.0
+/** From here on a flight's landing view is not on the screen yet: its tiles load while the camera flies. */
+private const val FAR_FLIGHT_M = 1_200.0
 
 private fun flightCb() = object : org.maplibre.android.maps.MapLibreMap.CancelableCallback {
     override fun onFinish() { if (flightDepth[0] > 0) flightDepth[0]-- }
     override fun onCancel() { if (flightDepth[0] > 0) flightDepth[0]-- }
+}
+
+/** The [flyCamera] flight in the air: one at a time. */
+private val cameraFlight = arrayOfNulls<android.animation.ValueAnimator>(1)
+
+private fun endCameraFlight() { cameraFlight[0]?.cancel() }
+
+private fun poseOf(cp: CameraPosition) =
+    CameraFlight.Pose(cp.target?.latitude ?: 0.0, cp.target?.longitude ?: 0.0, cp.zoom, cp.tilt, cp.bearing)
+
+/**
+ * Flies the camera to [goal] by [plan], one `moveCamera` a frame on the wall clock: the system's animator scale does not shorten it,
+ * "Remove animations" lands it at once. [goal] may change on the way (a compass that starts to read); the flight then bends to it from
+ * where it is. A finger that moves the map ends it, and so does any other camera move. It counts as a flight ([flightDepth]).
+ */
+private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, goal: () -> CameraFlight.Pose, onEnd: () -> Unit) {
+    endCameraFlight()
+    map.cancelTransitions()
+    var from = poseOf(map.cameraPosition)
+    var aim = goal()
+    var written: CameraFlight.Pose? = null
+    var startMs = 0L
+    var last = 0.0
+    val dp = android.content.res.Resources.getSystem().displayMetrics.density
+    val floor = CameraFlight.floorZoom(aim.lat, (map.width / dp).toDouble(), (map.height / dp).toDouble())
+    val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
+    anim.duration = 60_000L // the clock below ends it
+    anim.addUpdateListener { a ->
+        val now = android.os.SystemClock.uptimeMillis()
+        if (startMs == 0L) startMs = now
+        if (written?.let { CameraFlight.movedAway(it, poseOf(map.cameraPosition)) } == true) { a.cancel(); return@addUpdateListener }
+        val f = if (!android.animation.ValueAnimator.areAnimatorsEnabled()) 1.0 else ((now - startMs).toDouble() / plan.ms).coerceIn(0.0, 1.0)
+        val next = goal()
+        if (next !== aim) {
+            from = CameraFlight.rebase(from, aim, next, plan.curve(last))
+            aim = next
+        }
+        last = f
+        map.moveCamera(CameraFlight.poseAt(from, aim, plan.curve(f), floor).let {
+            CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(MLLatLng(it.lat, it.lng)).zoom(it.zoom).tilt(it.tilt).bearing(it.bearing).build())
+        })
+        written = poseOf(map.cameraPosition) // read back: a bound MapLibre put on this write is not another move
+        if (f >= 1.0) a.cancel()
+    }
+    anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: android.animation.Animator) {
+            if (cameraFlight[0] !== anim) return
+            cameraFlight[0] = null
+            if (flightDepth[0] > 0) flightDepth[0]--
+            onEnd()
+        }
+    })
+    flightDepth[0]++
+    cameraFlight[0] = anim
+    anim.start()
 }
 
 // The painted-roads test dial's own client (Overpass or `debug.vela.paintUrl`, never Google). One
@@ -1388,6 +1449,7 @@ fun VelaMapView(
     // Settings > Map "Tilt with two fingers" applies at once, not at the next map start.
     val tiltGestures = app.vela.ui.MapTilt.on.value
     LaunchedEffect(tiltGestures, mapRef) { mapRef?.uiSettings?.isTiltGesturesEnabled = tiltGestures }
+    LaunchedEffect(northLock) { if (northLock) HeadingFollow.leave() }
     // "Keep north up" applies at once too. A following drive camera eases itself to north (the
     // ticker reads navNorthUpHolder); any other camera is turned back here.
     LaunchedEffect(northLock, mapRef) {
@@ -2096,6 +2158,7 @@ fun VelaMapView(
         onDispose {
             warmPending[0]?.let { warmHandler.removeCallbacks(it) }
             warmSnapshotter[0]?.cancel(); warmSnapshotter[0] = null
+            FlightTiles.cancel()
         }
     }
 
@@ -3091,9 +3154,45 @@ fun VelaMapView(
     // camera onto the live fix north-up (the user's own zoom, no tilt/rotation). Keyed on
     // driveFollowing so it only spins while the user is actually being followed; a pan drops the
     // flag and this relaunches into the reset branch, handing the source back to applyData.
+    // Heading follow (the locate button's second tap): it lives inside the follow, and its sensor runs only while the app is on screen.
+    val headingOn = HeadingFollow.on.value && driveFollowing && !navMode
+    val headingSensor = headingOn && app.vela.ui.AppVisibility.foreground.collectAsState().value
+    DisposableEffect(headingSensor) {
+        if (headingSensor) CompassSensor.start(context)
+        onDispose { if (headingSensor) CompassSensor.stop() }
+    }
+    val headingWas = remember { booleanArrayOf(false) } // what the camera last flew to
+    LaunchedEffect(headingOn, driveFollowing) {
+        if (headingOn == headingWas[0]) return@LaunchedEffect
+        headingWas[0] = headingOn
+        val m = mapRef
+        // Left with the follow itself, or at driving speed, where the road turns the map: nothing to fly to.
+        if (m == null || !driveFollowing || browseDrive[1] > 0.5) return@LaunchedEffect
+        val at = if (browseDot[0].isNaN()) myLocationHolder.value ?: return@LaunchedEffect else LatLng(browseDot[0], browseDot[1])
+        browseUserTurn[0] = Double.NaN
+        browseZoomGoal[0] = Double.NaN
+        browseCam[0] = Double.NaN // seeded again from where the flight ends
+        val cam = m.cameraPosition
+        val zoom = if (headingOn) HeadingFollowMath.enterZoom(cam.zoom, browseZoom()) else HeadingFollowMath.leaveZoom(cam.zoom, browseZoom())
+        val tilt = if (!browseUserTilt[0].isNaN()) browseUserTilt[0] else if (headingOn) HeadingFollowMath.TILT_DEG else 0.0
+        fun aimAt(bearing: Double) = CameraFlight.Pose(at.lat, at.lng, zoom, tilt, bearing)
+        var aim = aimAt(if (!headingOn) 0.0 else if (browseBeam[0].isNaN()) cam.bearing else browseBeam[0].toDouble())
+        val plan = if (headingOn) CameraFlight.HEADING_ENTER else CameraFlight.HEADING_LEAVE
+        // Close to the landing the aim holds, or a change of it would show as a step; the follow turns the rest.
+        val aimUntil = android.os.SystemClock.uptimeMillis() + plan.ms * 3 / 4
+        flyCamera(m, plan, goal = {
+            val az = CompassSensor.azimuth.toDouble()
+            if (headingOn && !az.isNaN() && android.os.SystemClock.uptimeMillis() < aimUntil &&
+                kotlin.math.abs(HeadingFollowMath.delta(aim.bearing, az)) > HeadingFollowMath.REAIM_DEG
+            ) aim = aimAt(az)
+            aim
+        }) { browseFlying[0] = false }
+        browseFlying[0] = true // after the call: the end of a flight in the air clears it
+    }
     LaunchedEffect(navMode, driveFollowing) {
         browseUserTurn[0] = Double.NaN
         if (navMode || !driveFollowing) {
+            HeadingFollow.leave()
             browseBeam[0] = Float.NaN   // applyData paints the raw fix again once we're not following
             browseCam[0] = Double.NaN
             browseDot[0] = Double.NaN; browseDot[2] = 0.0; browseDot[3] = 0.0
@@ -3122,8 +3221,9 @@ fun VelaMapView(
         // BROWSE_IDLE_TICK_MS between checks; the first frame that moves anything resets it.
         var idleFrames = 0
         var wasHidden = false
+        var headingTurning = false // heading follow: the map is turning toward the compass
         while (true) {
-            if (idleFrames > BROWSE_IDLE_FRAMES) kotlinx.coroutines.delay(BROWSE_IDLE_TICK_MS)
+            if (idleFrames > BROWSE_IDLE_FRAMES) kotlinx.coroutines.delay(if (HeadingFollow.on.value) HeadingFollowMath.IDLE_TICK_MS else BROWSE_IDLE_TICK_MS)
             val now = withFrameNanos { it }
             idleFrames++
             val dt = (if (lastNanos == 0L) 0.0 else ((now - lastNanos) / 1e9)).toFloat().coerceIn(0f, 0.1f)
@@ -3151,7 +3251,11 @@ fun VelaMapView(
             // the road heading on, the snapped road's direction stands in for the course.
             val course = myBearingHolder.value
             val drivenBrg = if (course != null && !snapUse[1].isNaN()) snapUse[1].toFloat() else course
-            val tgt = if (browseDrive[1] > 0.5) drivenBrg ?: compassHeadingHolder.value
+            // Following the heading, the beam and the map turn by the one sensor.
+            val headingAz = if (HeadingFollow.on.value && browseDrive[1] < 0.5) CompassSensor.azimuth else Float.NaN
+            if (HeadingFollow.on.value) CompassSensor.setLocation(loc.lat, loc.lng)
+            val tgt = if (!headingAz.isNaN()) headingAz
+            else if (browseDrive[1] > 0.5) drivenBrg ?: compassHeadingHolder.value
             else compassHeadingHolder.value ?: myBearingHolder.value
             if (tgt != null) browseBeam[0] = if (browseBeam[0].isNaN()) tgt else smoothBearing(browseBeam[0], tgt, dt, 0.15f)
             val beam = if (browseBeam[0].isNaN()) 0f else browseBeam[0]
@@ -3236,8 +3340,9 @@ fun VelaMapView(
                             CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), 15.5),
                             650,
                             object : MapLibreMap.CancelableCallback {
-                                override fun onFinish() { browseFlying[0] = false; if (flightDepth[0] > 0) flightDepth[0]-- }
-                                override fun onCancel() { browseFlying[0] = false; if (flightDepth[0] > 0) flightDepth[0]-- }
+                                // A locate tap may have started its own flight by the time this one reports its end.
+                                override fun onFinish() { browseFlying[0] = cameraFlight[0] != null; if (flightDepth[0] > 0) flightDepth[0]-- }
+                                override fun onCancel() { browseFlying[0] = cameraFlight[0] != null; if (flightDepth[0] > 0) flightDepth[0]-- }
                             },
                         )
                         continue
@@ -3246,6 +3351,13 @@ fun VelaMapView(
                         browseSeeking[0] = true
                         browseCam[0] = cp.target?.latitude ?: loc.lat
                         browseCam[1] = cp.target?.longitude ?: loc.lng
+                        // Heading-up the camera sits ahead of the dot. That part is look-ahead, not distance to the dot: counted as
+                        // distance, the map slid by it after every pinch and every locate flight.
+                        if (browseDrive[1] > 0.5 && !northLockHolder.value && app.vela.ui.TurnWithTravel.on.value && !navFreeHolder.value) {
+                            val crs = if (browseDrive[2].isNaN()) cp.bearing else browseDrive[2]
+                            browseDrive[3] = CameraFlight.lookAheadM(tgtLat, tgtLng, browseCam[0], browseCam[1], crs, FREE_LOOKAHEAD_MAX_M)
+                            CameraFlight.ahead(browseCam[0], browseCam[1], crs, -browseDrive[3]).let { browseCam[0] = it.lat; browseCam[1] = it.lng }
+                        }
                     }
                 }
                 // tau 0.22 s (was 0.16): a slightly longer time-constant keeps the camera CHASING
@@ -3286,8 +3398,17 @@ fun VelaMapView(
                 // preferring the GPS course), but the camera takes the north-up branch below.
                 val headingUp = browseDrive[1] > 0.5 && !northLockHolder.value && app.vela.ui.TurnWithTravel.on.value
                 val tiltGoal = if (!browseUserTilt[0].isNaN()) browseUserTilt[0]
-                    else if (headingUp) 55.0 else 0.0
-                if (headingUp) {
+                    else if (headingUp) 55.0 else if (HeadingFollow.on.value) HeadingFollowMath.TILT_DEG else 0.0
+                if (!headingUp && HeadingFollow.on.value) {
+                    // Heading follow. The bearing moves only while the error is worth an edge (HeadingFollowMath.turning), so a
+                    // phone lying still draws nothing; the tilt eases as the position does.
+                    val err = if (headingAz.isNaN()) 0.0 else HeadingFollowMath.delta(cp.bearing, headingAz.toDouble())
+                    headingTurning = HeadingFollowMath.turning(err, headingTurning)
+                    val kTurn = if (snapAtt) 1.0 else (1f - kotlin.math.exp(-dt / HeadingFollowMath.CAMERA_TAU_S)).toDouble()
+                    browseAtt[0] = if (headingTurning) cp.bearing + err * kTurn else cp.bearing
+                    browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * (if (snapAtt) 1.0 else k)
+                    attSettling = headingTurning || kotlin.math.abs(tiltGoal - cp.tilt) > 0.15
+                } else if (headingUp) {
                     // Heading-up, nav-style: ease the live camera toward the course (updated only
                     // while the course is trustworthy - above walking speed), tilt toward nav's 55,
                     // and aim the camera a speed-scaled distance AHEAD of the puck so the road
@@ -3311,7 +3432,7 @@ fun VelaMapView(
                     browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * (if (snapAtt) 1.0 else k)
                     val kLook = (1f - kotlin.math.exp(-dt / FREE_LOOKAHEAD_TAU_S)).toDouble()
                     // Drawn free, the drive's camera padding still frames the road ahead.
-                    val lookGoal = if (navFreeHolder.value) 0.0 else (browseDrive[0] * 5.0).coerceAtMost(250.0)
+                    val lookGoal = if (navFreeHolder.value) 0.0 else (browseDrive[0] * 5.0).coerceAtMost(FREE_LOOKAHEAD_MAX_M)
                     browseDrive[3] += (lookGoal - browseDrive[3]) * kLook
                     val lr = Math.toRadians(crs)
                     lookLat = camLat + browseDrive[3] * kotlin.math.cos(lr) / 111_320.0
@@ -4947,7 +5068,7 @@ fun VelaMapView(
                 map.addOnCameraMoveStartedListener { reason ->
                     gestureMove[0] = reason ==
                         MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE || zoomSettling[0]
-                    if (gestureMove[0]) MapPerf.gesture()
+                    if (gestureMove[0]) { MapPerf.gesture(); endCameraFlight() }
                     if (zoomSettling[0]) return@addOnCameraMoveStartedListener
                     // The user grabbing the map is a signal in its own right — MapScreen uses it
                     // to drop the results sheet down out of the way (Google's behavior).
@@ -4999,11 +5120,11 @@ fun VelaMapView(
                     override fun onMoveEnd(detector: MoveGestureDetector) { twoFingerMove[0] = 0f }
                 })
                 // Turning the map by hand: the browse follow goes on about the dot at the new bearing. Not
-                // while driving, where the map's turn is the follow's own, and not with "Smooth zoom"
+                // while driving or following the heading, where the map's turn is the follow's own, and not with "Smooth zoom"
                 // off, where the map turns about the fingers: there the follow lets go.
                 turnBegan[0] = {
                     if (!navModeHolder.value) {
-                        if (app.vela.ui.SmoothZoom.on.value && !browseDot[0].isNaN() && browseDrive[1] < 0.5) browseUserTurn[0] = Double.POSITIVE_INFINITY
+                        if (app.vela.ui.SmoothZoom.on.value && !browseDot[0].isNaN() && browseDrive[1] < 0.5 && !HeadingFollow.on.value) browseUserTurn[0] = Double.POSITIVE_INFINITY
                         else userPan.value()
                     }
                 }
@@ -5626,7 +5747,10 @@ fun VelaMapView(
                     }
                     findCompass(mapView)?.setOnClickListener {
                         browseUserTurn[0] = Double.NaN
-                        if (!onCompassTapHolder.value()) {
+                        if (HeadingFollow.on.value) { // its own flight goes back to north up and flat
+                            browseUserTilt[0] = Double.NaN
+                            HeadingFollow.leave()
+                        } else if (!onCompassTapHolder.value()) {
                             // North up and flat, and the kept tilt is let go (Google's compass does both).
                             browseUserTilt[0] = Double.NaN
                             map.uiSettings.setCompassFadeFacingNorth(true)
@@ -5640,11 +5764,11 @@ fun VelaMapView(
         }
         val map = mapRef ?: return@AndroidView
         // Keep the compass clear of the status bar (insets are ready post-layout). Its center sits
-        // MAP_BUTTON_CENTER_DP from the edge like the other map buttons (#778), in a drive too:
+        // on the line of the other map buttons (#778), BROWSE_BUTTON_CENTER_DP, MAP_BUTTON_CENTER_DP in a drive:
         // the compass view is 48 dp whatever image it shows (the 56 dp drive image is scaled into
         // it), so both margins are measured from the stock image, never from the drive's.
         if (compassStock[0] == null) compassStock[0] = map.uiSettings.compassImage
-        val browseRight = with(density) { MAP_BUTTON_CENTER_DP.roundToPx() } - (compassStock[0]?.intrinsicWidth ?: 0) / 2
+        val browseRight = with(density) { BROWSE_BUTTON_CENTER_DP.roundToPx() } - (compassStock[0]?.intrinsicWidth ?: 0) / 2
         val browseStep = if (compassBesideZoom) with(density) { COMPASS_BESIDE_ZOOM_DP.roundToPx() } else 0
         map.uiSettings.setCompassMargins(0, compassTopPx, (if (navMode) compassRightPx else browseRight.coerceAtLeast(0) + browseStep) + sideNavRightPx, 0)
         // In a drive the compass wears the nav buttons' dress; browsing keeps the map's own.
@@ -5671,7 +5795,7 @@ fun VelaMapView(
         // stationary route start is often still north-up, which faded it out right when the
         // user looked for it (user 2026-07-14; Google pins it during nav too). With "Keep north
         // up" the drive compass has nothing to switch, so it fades at north like the browse one.
-        map.uiSettings.setCompassFadeFacingNorth((!navMode || northLock) && browseUserTilt[0].isNaN())
+        map.uiSettings.setCompassFadeFacingNorth((!navMode || northLock) && browseUserTilt[0].isNaN() && !HeadingFollow.on.value)
 
         // Fraction of the route already driven (for the traversed-gray gradient) —
         // 0 unless we're navigating and on the line.
@@ -6194,18 +6318,28 @@ fun VelaMapView(
                         // ("browseZoom" / "browseZoomWide" / "browseZoomFocus").
                         else -> browseZoom()
                     }
-                    if (driveFollowing && !navMode) {
-                        // The free-drive ticker owns the camera and its per-frame moveCamera
-                        // CANCELS an animateCamera mid-flight - the zoom landed wherever the
-                        // animation was when interrupted, a different level every tap (user
-                        // 2026-07-15: "doesn't bring me back to the standard zoom consistently").
-                        // Hand the ticker a zoom GOAL instead; it eases position and zoom together.
-                        browseZoomGoal[0] = zoom
-                        browseUserTurn[0] = Double.NaN
-                    } else {
-                        flightDepth[0]++
-                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(t.lat, t.lng), zoom), 500, flightCb())
+                    // The standard zoom, or the one the map has when that is closer.
+                    val cp = map.cameraPosition
+                    val near = acc == null || acc <= 100f
+                    val to = if (near && cp.zoom <= LOCATE_KEEP_ZOOM_MAX) maxOf(cp.zoom, zoom) else zoom
+                    val fromM = cp.target?.let { LatLng(it.latitude, it.longitude).distanceTo(t) } ?: 0.0
+                    val plan = CameraFlight.locatePlan(fromM / CameraFlight.metersPerDp(minOf(cp.zoom, to), t.lat), to - cp.zoom)
+                    // Moving with no route, the follow holds its own heading-up pose: land in it, ahead of where the dot will be by
+                    // then. Otherwise the flight keeps the tilt and bearing the map has, and the follow levels it.
+                    val speed = (mySpeed ?: 0f).toDouble()
+                    val course = myBearing?.toDouble()?.takeIf {
+                        driveFollowing && !navMode && !navFreeHolder.value && speed > FREE_HEADING_UP_MPS && !northLock && app.vela.ui.TurnWithTravel.on.value
                     }
+                    val at = if (course == null) t else CameraFlight.ahead(t.lat, t.lng, course, speed * plan.ms / 1000.0 + (speed * 5.0).coerceAtMost(FREE_LOOKAHEAD_MAX_M))
+                    val goal = CameraFlight.Pose(at.lat, at.lng, to, if (course == null) cp.tilt else if (browseUserTilt[0].isNaN()) 55.0 else browseUserTilt[0], course ?: cp.bearing)
+                    browseZoomGoal[0] = Double.NaN
+                    browseUserTurn[0] = Double.NaN
+                    browseEngaged[0] = true
+                    browseCam[0] = Double.NaN // the follow seeds itself from where the flight ends
+                    if (course != null) { browseDrive[0] = speed; browseDrive[1] = 1.0; browseDrive[2] = course; browseDrive[4] = speed }
+                    if (fromM > FAR_FLIGHT_M) FlightTiles.load(context, map, goal.lat, goal.lng, goal.zoom)
+                    flyCamera(map, plan, goal = { goal }) { browseFlying[0] = false }
+                    browseFlying[0] = true // after the call: the end of a flight in the air clears it
                 }
             }
             // Previewing a step takes over the camera (and holds, suppressing
@@ -10860,13 +10994,15 @@ private const val PUCK_LEAVE_NOW_M = 12.0
 
 /** How far the center of every map button sits from the screen's end: a 56 dp button at 16 dp. */
 private val MAP_BUTTON_CENTER_DP = 44.dp
+/** The same line on the browse map, whose buttons are smaller: a 48 dp locate button 16 dp from the edge. */
+private val BROWSE_BUTTON_CENTER_DP = 40.dp
 /** MapScreen's zoom buttons: `chromeLift + 144.dp` over the bottom, 81 dp tall, and its
  *  `chromeLift` while results are minimized. Keep these in step with it. */
 private val ZOOM_PILL_BOTTOM_DP = 144.dp
 private val ZOOM_PILL_HEIGHT_DP = 81.dp
 private val RESULTS_BAR_LIFT_DP = 76.dp
 /** How far in the browse compass moves to stand beside the zoom buttons: their column (56 dp
- *  around the 44 dp center line) and a gap. */
+ *  around the 40 dp center line) and a gap. */
 private val COMPASS_BESIDE_ZOOM_DP = 64.dp
 
 /** Smallest absolute difference between two compass bearings (deg), 0..180. */

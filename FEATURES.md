@@ -58,6 +58,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Names in the app language where the data has them, or romanized. "Names on the map" can show
   the local script instead where there is no English name, local names only, or local and
   English together.
+- The locate button goes to you and follows. A second tap turns the map the way the phone faces, tilted, and a third
+  tap or the compass goes back to north up. The button shows which of the three it is in.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.

@@ -5053,8 +5053,24 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   the locate button. The compass, visible while a tilt is held, returns the map to north and
   flat and clears it, as does starting a drive. A tilt ending under `BROWSE_TILT_KEEP_MIN_DEG`
   (8) is a pinch's wobble and is dropped. The idle test compares against the active tilt target.
+- The locate button has three steps (`HeadingFollowMath.tap`). Not following, a tap flies to the dot and follows. Following, a tap
+  starts heading follow (`HeadingFollow.on`): zoom to 1.44 levels past the standard zoom, tilt 48 degrees, and the map turns with
+  the phone. A third tap or the compass goes back to north up and flat, and gives 0.36 of a level back. Heading follow ends with the
+  follow (a pan, a place, a route, a drive, driving mode) and with "Keep north up". With that setting on, or with no rotation sensor, every tap
+  centers. At driving speed the road turns the map, in heading follow too.
+- `CompassSensor` runs only in heading follow with the app on screen: the rotation vector at game rate, smoothed over 0.18 s
+  and corrected to true north. The camera turns once it is 0.6 degrees off and stops within 0.12, so a phone lying still draws nothing.
+- The flights are `CameraFlight` plans that `flyCamera` steps on the wall clock, one `moveCamera` a frame. To the dot: 890 ms for
+  326 dp of map, 1,720 ms for 1,971 dp, by the logarithm between and past them, at most 2,200 ms, and up to 2,140 ms when the zoom
+  changes by 5 levels. A long way lifts the camera on its way (0.39 of a level at 1,971 dp, one more per doubling). Heading follow
+  starts in 1,090 ms and ends in 420 ms. The tap keeps a zoom closer than the standard one, up to z19. Moving with no route, the
+  flight lands in the heading-up pose. A finger that moves the map, or any other camera move, ends a flight.
+  From 1,200 m away the landing view's tiles load during the flight (`FlightTiles`, an off-screen snapshot of the style's vector
+  sources, up to z14), except in low data mode.
+- The button's glyph is the location dot when the map is not on you, a compass when it is, and the compass on teal in heading
+  follow (`LocateMode`).
 - A turn by two fingers keeps the follow, at the new bearing (4.7, `browseUserTurn`), except at driving
-  speed or with "Smooth zoom" off: there it releases the follow.
+  speed, in heading follow or with "Smooth zoom" off: there it releases the follow.
 
 #### Driving mode
 
@@ -10891,9 +10907,9 @@ reuses it.
 - The locate, parking and layers buttons share `mapButtonColor`, `mapButtonInk` and
   `mapButtonRing`: a gray circle (`#3C4043`) with a white glyph and a faint ring in the dark
   themes, white with a gray ring in light, `primaryContainer` and no ring under wallpaper colors.
-  The locate glyph is blue. A saved parking spot tints the glyph, not the button. Their centers all sit 44 dp from the screen's end
-  (a 56 dp button at 16 dp; the 42 dp layers button at 23 dp, the 48 dp parking button at 20
-  dp, the compass at 44 dp less half the stock image), so the four line up when they stack
+  The locate glyph follows the button's state (Free-drive follow), its dot blue. A saved parking spot tints the glyph, not the button. Their centers all sit 40 dp from the screen's end
+  (`BROWSE_BUTTON_CENTER_DP`: the locate and parking buttons, 48 dp, at 16 dp; the 42 dp layers button at 19 dp, the 40 dp zoom
+  buttons at 20 dp, the compass at 40 dp less half the stock image), 16 dp apart from the bottom up, so they line up when they stack
   in landscape. The compass view is 48 dp whatever image it shows, so the drive compass, whose
   56 dp image is scaled into it, sits at 20 dp under the drive's column, on the same line.
 - Browsing with the zoom buttons shown ("Prefer buttons over swipes" or a D-pad), when the
