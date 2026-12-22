@@ -119,6 +119,8 @@
     <string name="settings_live_traffic_hint">Shades roads by congestion while browsing. Navigation already colors your route by traffic.</string>
     <string name="settings_transit_layer">Highlight transit lines</string>
     <string name="settings_transit_layer_hint">Draws train and subway lines on the map, each line in its own color where the open transit data has one.</string>
+    <string name="settings_stop_lines">Draw a stop\'s lines</string>
+    <string name="settings_stop_lines_hint">Opening a transit stop draws the lines that call there on the map, up to eight, each in its own color. The paths come from the open Transitous service, one request a line.</string>
     <string name="settings_bike_share_layer">Bike-share stations</string>
     <string name="settings_bike_share_layer_hint">Shows bike-share stations from street zoom with their free bikes, from the open Transitous service. Tap one for its free docks. The counts refresh every minute while Vela is open.</string>
     <string name="settings_transit_lines_metro">Subway, tram and light rail lines</string>
