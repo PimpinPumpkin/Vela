@@ -42,7 +42,7 @@ type, address, and often phone and hours).
 | Transit departures | Transitous, an open GTFS service; the stop's Google page where Transitous has no coverage | Only for that fallback | The last board seen at a stop, marked with its time |
 | Transit directions | Google; Transitous' own planner when Google is off, has nothing, or has only a walk | Yes, unless Google is off | No |
 | Satellite view (off by default) | Esri World Imagery; Google's imagery for close zoom where Esri's stops short, often at zoom 17 to 19 outside towns | Only those close-ups | No |
-| Traffic overlay (off by default) | Google's traffic tiles | Yes, while it is on | No |
+| Traffic overlay (off by default) | Google's traffic tiles; Bing's with Google off, unless you turn that off too | Yes, while it is on | No |
 | Street View | Google | Yes | No |
 
 There is no Vela server in that table, no account and no telemetry of Vela's own. The exact
@@ -53,7 +53,7 @@ requests are in [PRIVACY.md](../PRIVACY.md).
 Yes. The first run asks, and **Settings > Privacy > "Use Vela without Google"** is the same
 switch afterward. It turns off every request to a Google host: places on the map come from Vela's own data, search uses OpenStreetMap and the regions
 you have downloaded, routes come from the open routers, and nothing else asks Google (no
-Street View, no traffic overlay, no satellite close-ups, no reviews or photos). Download the region you live in under Settings > Offline
+Street View, no satellite close-ups, no reviews or photos; the traffic overlay asks Bing instead). Download the region you live in under Settings > Offline
 maps and the map, search, addresses, routing and navigation all work with no signal too.
 
 What you keep: the map, search by name and address, turn-by-turn navigation with voice, speed

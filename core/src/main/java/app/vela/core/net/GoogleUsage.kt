@@ -14,8 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * calls [record], whether Cronet or OkHttp carries it), tagged with its purpose by the caller
  * ([Kind]) or classified from the URL ([kindOf]); and every hidden Google page load (the app counts
  * those where they start, and every request such a page makes after it loads, as "page resources").
- * NOT counted: map tiles MapLibre fetches itself (the live-traffic layer, satellite imagery past
- * Esri's coverage).
+ * NOT counted: map tiles (the live-traffic layer, satellite imagery past Esri's coverage).
  */
 object GoogleUsage {
     /** OkHttp request tag naming the purpose of a Google request. */
