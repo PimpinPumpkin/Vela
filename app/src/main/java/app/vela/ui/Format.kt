@@ -78,7 +78,7 @@ object Units {
     /** Coarse country from coordinates for the units default only (borders are approximate:
      *  Detroit/Windsor, Maine/New Brunswick and other border towns can read as the neighbor;
      *  Mexico/Central America read metric). Covers the imperial defaults (US + Alaska/Hawaii,
-     *  UK, LR, MM) plus Canada; everything else returns null (= metric). */
+     *  UK, LR, MM) plus Canada and the Mexico north of 24 degrees; everything else returns null (= metric). */
     fun countryForLatLng(lat: Double, lng: Double): String? {
         if (inGreatBritain(lat, lng)) return "GB"
         if (lat in 18.0..23.0 && lng in -161.0..-154.0) return "US" // Hawaii
@@ -94,8 +94,10 @@ object Units {
         if (lat in 43.0..61.0 && lng in -66.5..-52.0) return "CA" // Atlantic Canada (mainland US ends at -67)
         if (lat in 24.0..50.0 && lng in -126.0..-66.0) {
             if (lng >= -67.0) return "CA" // Maritimes (Maine sits west of -67)
-            val border = if (lng < -95.0) 49.0 else 43.0 // 49th parallel west, Great Lakes east
-            return if (lat >= border) "CA" else "US"
+            if (inside(lat, lng, MEXICO_NORTH)) return "MX"
+            if (lat < 27.5 && lng > -79.6) return null // the Bahamas
+            // The 49th parallel to Lake of the Woods, then the line through the lakes and down the rivers.
+            return if (if (lng < -95.15) lat >= 49.0 else inside(lat, lng, CANADA_SOUTH)) "CA" else "US"
         }
         return null
     }
@@ -136,6 +138,22 @@ object Units {
         -7.535, 54.747, -7.549, 54.789, -7.484, 54.824, -7.444, 54.869, -7.447, 54.935,
         -7.392, 54.945, -7.407, 54.983, -7.391, 54.998, -7.406, 55.003, -7.358, 55.045,
         -7.288, 55.048, -6.978, 55.195, -6.822, 55.216, -6.719, 55.28,
+    )
+    /** Canada south of the 50th parallel and east of Lake of the Woods: the border from there to the
+     *  Atlantic, by the middle of the lakes and rivers, closed over the north. */
+    private val CANADA_SOUTH = doubleArrayOf(
+        -95.15, 49.38, -94.6, 48.72, -93.4, 48.6, -92.4, 48.25, -91.4, 48.07, -90.8, 48.24, -89.6, 48.0, -88.4, 48.3,
+        -84.9, 46.9, -84.35, 46.51, -84.1, 46.2, -83.6, 45.8, -82.5, 45.3, -82.42, 43.0, -82.5, 42.6, -83.05, 42.32,
+        -83.15, 42.05, -82.7, 41.68, -81.2, 42.2, -79.0, 42.83, -78.91, 42.92, -79.06, 43.09, -79.06, 43.26, -79.2, 43.45, -78.7, 43.63,
+        -76.8, 43.63, -76.3, 44.2, -75.3, 44.84, -74.7, 45.0, -71.5, 45.01, -71.4, 45.25, -70.9, 45.3, -70.3, 45.9,
+        -70.0, 46.7, -69.2, 47.45, -68.3, 47.35, -67.8, 47.07, -67.78, 45.7, -67.45, 45.3, -66.9, 44.8, -66.0, 44.8,
+        -66.0, 50.0, -95.15, 50.0,
+    )
+    /** Mexico north of 24 degrees: the land border from Tijuana to Matamoros, closed over the sea and the south. */
+    private val MEXICO_NORTH = doubleArrayOf(
+        -118.5, 32.4, -117.12, 32.53, -114.72, 32.72, -114.81, 32.5, -111.07, 31.33, -108.21, 31.33, -108.21, 31.78, -106.53, 31.78,
+        -104.9, 30.6, -104.4, 29.6, -103.1, 28.98, -102.4, 29.77, -101.4, 29.77, -100.51, 28.7, -100.3, 28.3, -99.5, 27.5,
+        -99.1, 26.4, -97.45, 25.86, -97.14, 25.95, -96.8, 25.9, -96.8, 23.9, -118.5, 23.9,
     )
     /** Alaska east of the Yukon: the panhandle between the Pacific and the British Columbia border. */
     private val ALASKA_PANHANDLE = doubleArrayOf(

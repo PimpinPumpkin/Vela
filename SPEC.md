@@ -246,8 +246,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
   country of the last fix (`Units.applyLocation`, from `MapViewModel`, from a demo or replayed drive's position in
   `NavController` and from the open route's midpoint in `GoogleChooser`), with the device locale only until the first fix. A pick in Settings sets `imperial_chosen`
   and always wins; a stored value from before that marker is kept as a pick only when it differs from the
-  locale's default. `countryForLatLng` is a coarse outline (GB, Ireland, Canada, the US and a few others), not a
-  geocoder; a border town can read as its neighbor.
+  locale's default. `countryForLatLng` is a coarse outline (GB, Ireland, Canada, the US, northern Mexico and a few
+  others), not a geocoder; a border town can read as its neighbor.
 - `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
   pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
