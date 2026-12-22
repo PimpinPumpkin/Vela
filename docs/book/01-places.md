@@ -56,6 +56,16 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+### What other sites add
+
+Sometimes Google's page of a place has no rating, no hours or no photos. Vela then asks other sites, two
+at most, and takes only what is missing. A small line says who gave what, as in "KAYAK: rating, photos".
+Their reviews stand below Google's, under each site's name.
+
+A site must have the very same place: the name, and the spot, the street or the phone. If it refuses, it
+is left alone for a while and never asked to make an exception. Each site has a switch in Settings >
+Places > "Other sites" (SPEC 5.15).
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

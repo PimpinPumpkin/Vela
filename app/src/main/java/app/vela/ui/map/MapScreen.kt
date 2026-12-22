@@ -2044,8 +2044,9 @@ fun MapScreen(
 
             // The place sheet yields while Street View is up - the pano takes the top half and the
             // bottom half must stay pure map (the pose cone), not a sheet.
-            BottomOverlay.PLACE -> PlaceSheet(
-                place = state.selected!!,
+            BottomOverlay.PLACE -> app.vela.data.OtherSiteInfo.filled(state.selected!!).let { shownPlace -> PlaceSheet(
+                place = shownPlace.place,
+                otherSites = shownPlace.credits,
                 resolving = state.tapResolvingFor != null && state.tapResolvingFor == state.selected?.id,
                 unlinked = state.tapUnlinkedFor != null && state.tapUnlinkedFor == state.selected?.id,
                 sheetKey = state.selected!!.id.let { id -> state.sheetAlias?.takeIf { it.first == id }?.second ?: id },
@@ -2109,7 +2110,7 @@ fun MapScreen(
                     .landscapeColumn(landscapeChrome, sidePanelWidthDp)
                     // Live top edge for the layers button's overlap gate (see placeSheetTopPx).
                     .then(sheetEdge.report),
-            )
+            ) }
 
             // Search results as a BOTTOM sheet, Google-style — same detent family as the place
             // sheet (minimized bar ↔ peek ↔ expanded). Reached only when nothing above matched,

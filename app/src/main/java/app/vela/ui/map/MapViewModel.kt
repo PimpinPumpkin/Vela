@@ -550,11 +550,14 @@ class MapViewModel @Inject constructor(
     private val http: okhttp3.OkHttpClient,
     private val selfUpdater: app.vela.update.SelfUpdater,
     private val asrRecognizer: app.vela.voice.AsrRecognizer,
+    private val otherSites: app.vela.data.OtherSites,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
+
+    init { otherSites.follow(viewModelScope, state) } // what Google lacks of the open place (SPEC 5.15)
 
     private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -2024,6 +2027,7 @@ class MapViewModel @Inject constructor(
      *  parking history and every recorded trip in one go. Saved places and lists are untouched. */
     fun clearAllHistory() {
         clearViewedPlaces()
+        viewModelScope.launch(Dispatchers.IO) { otherSites.clear() }
         clearRecents()
         clearParkingHistory()
         tripStore.list().forEach { runCatching { tripStore.delete(it.id) } }
