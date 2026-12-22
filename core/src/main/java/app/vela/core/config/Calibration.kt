@@ -206,6 +206,10 @@ data class Calibration(
     // Where a public open-data reader's compiled address moved to, from its start (SPEC 11,
     // Community services). An empty value stops that reader. Read by [OpenServiceDials.openDataUrl].
     val openDataUrls: Map<String, String> = emptyMap(),
+    // Replacements for the road incident feeds' addresses (`IncidentFeeds`, SPEC 4.9a), by feed id,
+    // so a feed that moves or must be left alone is a push, not a release. An empty list turns the
+    // feed off; a feed that is not named keeps its compiled addresses.
+    val roadIncidentFeeds: Map<String, List<String>> = emptyMap(),
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:

@@ -878,6 +878,19 @@ During a drive the app keeps one fix per 15 m in memory. On arrival, if the driv
 500 m long and left the planned route for a real stretch, the arrival card offers "Save the
 way you drove". A replayed trip never offers it.
 
+### Closures and roadworks on the map
+
+"Closures" in Layers marks closed roads, closed lanes, crashes, roadworks and other hazards while you
+browse. The signs come from road agencies that publish a feed anyone may read: work-zone files of US
+states, 511 sites of US states and Canadian provinces, and national or city feeds in Europe,
+Australia, New Zealand and Asia. Where no agency has one, nothing shows, which does not mean the
+roads are open. Closures and crashes show from a metro-area zoom, roadworks closer in, since there are
+many. A tap shows the agency's own words, until when, and which feed said it.
+
+The layer is separate from the traffic overlay: it asks nothing of Google and works without it. It
+does not change a route. Google's line already goes around the closures Google knows, and a drive
+hides the signs. [SPEC 4.9a](../../SPEC.md#49a-road-incident-feeds) lists the feeds and the zooms.
+
 ### Checking the steps
 
 A route can have the right number of steps and still say a turn in the wrong place, or name the
