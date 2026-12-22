@@ -68,6 +68,25 @@ object Units {
         if (imperial.value != want) imperial.value = want
     }
 
+    /** Which country's speed-limit sign is drawn: that of the last fix, "XX" where the outline names
+     *  none (the red ring), else the phone's region. */
+    val signRegion: String? get() = driven.value ?: region
+    private val driven = mutableStateOf<String?>(null)
+
+    /** The car or the phone is at [lat], [lng]. */
+    fun drivenAt(lat: Double, lng: Double) {
+        val c = signRegionAt(lat, lng)
+        if (driven.value != c) driven.value = c
+    }
+
+    /** [countryForLatLng], with the US islands whose signs are the mainland's. */
+    fun signRegionAt(lat: Double, lng: Double): String = countryForLatLng(lat, lng) ?: when {
+        lat in 17.6..18.6 && lng in -67.4..-64.5 -> "PR" // Puerto Rico and the US Virgin Islands
+        lat in 13.2..20.6 && lng in 144.6..146.1 -> "GU" // Guam and the Northern Marianas
+        lat in -14.6..-11.0 && lng in -171.2..-168.1 -> "AS" // American Samoa
+        else -> "XX"
+    }
+
     /** Same, from coordinates (the directions board's route midpoint). */
     fun applyLocation(context: Context, lat: Double, lng: Double) {
         val c = countryForLatLng(lat, lng)

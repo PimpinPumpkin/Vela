@@ -1406,6 +1406,7 @@ class MapViewModel @Inject constructor(
                 // US-locale phone in a French city reads metric). An explicit Settings > Units choice
                 // always wins; without one each fix moves the default. No fix yet: init's system-region default.
                 app.vela.ui.Units.applyLocation(appContext, here.lat, here.lng)
+                app.vela.ui.Units.drivenAt(here.lat, here.lng) // the speed limit's sign
                 restartStaleTimer()
                 // Advance transit step-by-step guidance when we reach the current leg's end (no-op off transit).
                 maybeAdvanceTransitNav(here)

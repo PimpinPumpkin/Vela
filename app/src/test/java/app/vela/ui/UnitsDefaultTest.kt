@@ -50,6 +50,24 @@ class UnitsDefaultTest {
             assertFalse("$p", Units.isImperialCountry(Units.countryForLatLng(p.first, p.second)))
     }
 
+    @Test fun `the limit sign is that of the country driven in`() {
+        fun sign(lat: Double, lng: Double, imperial: Boolean = false) =
+            app.vela.core.nav.RegionRules.speedSign(Units.signRegionAt(lat, lng), imperial)
+        val us = app.vela.core.nav.SpeedSign.US; val ca = app.vela.core.nav.SpeedSign.CANADA; val ring = app.vela.core.nav.SpeedSign.RING
+        assertEquals(us, sign(38.58, -121.49)) // Sacramento, in kilometers too
+        assertEquals(us, sign(18.40, -66.06)) // San Juan
+        assertEquals(us, sign(13.47, 144.75)) // Guam
+        assertEquals(ca, sign(43.65, -79.38, imperial = true)) // Toronto, in miles too
+        assertEquals(ring, sign(51.51, -0.13, imperial = true)) // London signs miles in a ring
+        assertEquals(ring, sign(48.86, 2.35, imperial = true)) // Paris, a country the outline does not name
+        assertEquals(ring, sign(35.68, 139.69)) // Tokyo
+        // North on I-5 from Seattle to Vancouver the sign changes once, at the border.
+        val way = (0..17).map { sign(47.6 + it * 0.1, -122.45) }
+        assertEquals(us, way.first())
+        assertEquals(ca, way.last())
+        assertEquals(1, way.zipWithNext().count { (a, b) -> a != b })
+    }
+
     @Test fun `uk liberia and myanmar read imperial`() {
         assertEquals("GB", Units.countryForLatLng(51.5, -0.1))
         assertTrue(Units.isImperialCountry("GB"))

@@ -276,8 +276,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   lane to one side.
 - "Route line thickness" draws the route line Thick or Extra thick at every zoom, on the phone and
   the car screen.
-- Your speed and the posted limit. The limit's sign is the "SPEED LIMIT" rectangle when the phone
-  is set to the US, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
+- Your speed and the posted limit. The limit's sign is the one of the country you drive in: the
+  "SPEED LIMIT" rectangle in the US, the "MAXIMUM" one in Canada, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
   hides them. "Show upcoming speed limit changes" shows the next limit on your route and how far
   ahead it starts (looking 100 m to 1 km ahead), on the phone and the car screen.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online

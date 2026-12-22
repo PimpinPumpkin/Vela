@@ -567,6 +567,7 @@ internal class NavController(
                         }
                         // A demo shows what the drive would, so its automatic units follow the driven position.
                         app.vela.ui.Units.applyLocation(appContext, here.lat, here.lng)
+                        app.vela.ui.Units.drivenAt(here.lat, here.lng)
                         navSession.onSimulatedFix(here, app.vela.ui.Units.imperial.value, loc.speed, loc.bearing, loc.accuracy)
                         recordDriveFix(here)
                         host.updateSpeedLimit(here)
@@ -1066,6 +1067,7 @@ internal class NavController(
                     }
                     // A replayed trip reads in its own country's units too; the next live fix moves them back.
                     app.vela.ui.Units.applyLocation(appContext, here.lat, here.lng)
+                    app.vela.ui.Units.drivenAt(here.lat, here.lng)
                     if (exact) {
                         byFix[fi]?.forEach { k ->
                             val inp = inputs[k]

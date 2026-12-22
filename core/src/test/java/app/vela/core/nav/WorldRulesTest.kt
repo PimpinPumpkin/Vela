@@ -86,6 +86,12 @@ class WorldRulesTest {
         assertFalse(RegionRules.rectangleSpeedSign("CA", imperial = false))
         // A region the phone does not give keeps the old rule: the rectangle with miles.
         assertTrue(RegionRules.rectangleSpeedSign(null, imperial = true))
+        // Canada signs a white rectangle of its own, the rest of the world the ring.
+        assertEquals(
+            listOf(SpeedSign.US, SpeedSign.US, SpeedSign.CANADA, SpeedSign.RING, SpeedSign.RING, SpeedSign.US, SpeedSign.RING),
+            listOf("US" to true, "PR" to false, "CA" to false, "GB" to true, "XX" to true, null to true, null to false)
+                .map { (region, imperial) -> RegionRules.speedSign(region, imperial) },
+        )
         assertFalse(RegionRules.rectangleSpeedSign(null, imperial = false))
         // Switched off, the units decide, as before.
         TuneOverride.reader = { k -> if (k == "speedSignByRegion") 0.0 else null }
