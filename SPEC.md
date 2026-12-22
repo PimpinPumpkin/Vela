@@ -9717,7 +9717,41 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 
 - Boards refresh every 30 s while the sheet is open, from the icon the board opened with
   (`Transitous.boardFor` on the same `MapStop`), so a refreshed board keeps every line it had.
-  Google-fallback boards are one-shot: a refresh there is a whole page load.
+  What Google gave is kept and merged into each refresh; Google is not asked again.
+- Two sources (`StopBoardMerge`, `:core`). The open feed's board is on the sheet first and its rows
+  stay what they are (run id, clock, platform). Google is asked once per opening, and only when that
+  board is empty, has a line without a color, or when fewer than 30 percent of its departures in the
+  next hour are live (`StopBoardPolicy`); not without Google, in low data mode or with the dial
+  `stopGoogleFill` at 0.
+  - A departure of Google's is a row of the open board when their lines match (label, line name or
+    the label's leading code, without case and accents) and their timetable times are within 2 minutes,
+    the best matching destination first, one to one. The row then takes the live mark, delay and
+    crowding it lacks. A run the two name differently ("Thruway 3" and "Amtrak Thruway Connecting
+    Service") matches when it leaves in the same minute for the same place by the same kind of vehicle
+    and the names share a word.
+  - A line of Google's with no match is added. Colors go to every line that has none.
+  - A matched line is printed as Google prints it: its route name where the two differ, and the
+    shorter destination ("Oakland" for "Oakland Jack London").
+  - With nothing from the open feed Google's board stands alone, at its live times.
+- Which Google listing is the stop (`StopBoardResolve`): a stop opened from its own icon has none, so
+  one search for its name at its point looks for it, and a second one for the bare name when a bus
+  stop's first finds nothing. It counts as the stop within 80 m, as a transit kind, with a word of the
+  name in common; a bus-only board takes a bus listing only. A bus stop Google splits into lettered
+  stands has its boards there, up to 4, read together. The listing is kept for 30 days
+  (`StopGoogleRefs`, `stop_google_refs.json`, 256 stops) and its board for 60 s.
+- Google's board comes from two plain requests, the stop's page and the place data the page names
+  (`MapDataSource.stopBoard`), and from the hidden page only when either is not what a browser gets.
+- What a row says. A feed that gives every run the stop's own name as its destination names none, and
+  the run's last stop is shown (Davis: every Capitol Corridor train read "Davis"). A long distance
+  train goes by its name, not its number. A metro or train line with a code and a name shows both
+  (`lineNameOf`), and "(Local) Tsudanuma" is a destination and a kind of service (`splitHeadsign`). A
+  copy of a line under a junk name whose departures are all on the named one is dropped
+  (`dropShadowLines`).
+- The sheet (`ui/place/StopBoardUi.kt`): a chip per line that shows that line alone, "Previous
+  departures" folded away, then all lines in one list by time, 80 rows, with the days parted in the
+  stop's own time zone. A departure within the hour reads in minutes, a later one by the clock. Under
+  it stand "On time", "Delayed 4 min" with the timetable time struck through, or "Scheduled" when no
+  source has a live word, and the platform, the kind of service and the crowding when one is known.
 - A board row's pill takes the feed's `routeColor` and `routeTextColor`. A line with no color
   takes one from `transitLineColors` (`LineColors.pick`), keyed by the reply's `agencyName`, then
   the route short or long name, or `*` for the agency's other lines. The value is `rrggbb` or
@@ -13110,6 +13144,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |
+| `stopGoogleFill` | 1 | switch | remote+adb | `MapViewModel.kt` | 1 lets a stop's board take what the open feed lacks from Google (8, Stops and boards); 0 leaves the open feed's board alone |
 | `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |
 | `stopNoRoadPastM` | 5 (`RouteGeometry.STOP_NO_ROAD_PAST_M`) | 0 to 5 | remote+adb | `RouteGeometry.kt` | meters past the corner a stop sign with no known road still makes the turn one at a stop sign (4.6, Guidance); 1.5 was the old limit |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |

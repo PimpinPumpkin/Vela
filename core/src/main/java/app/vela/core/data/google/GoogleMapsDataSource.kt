@@ -826,6 +826,26 @@ class GoogleMapsDataSource @Inject constructor(
         runCatching { ReviewsParser.parse(GoogleResponse.parse(get(url))) }.getOrDefault(emptyList())
     }
 
+    override suspend fun stopBoard(featureId: String): app.vela.core.model.StopDepartures? = io {
+        if (app.vela.core.data.NoGoogle.enabled) return@io null
+        val low = featureId.substringAfter(":", "").removePrefix("0x")
+        val cid = runCatching { java.math.BigInteger(low, 16).toString() }.getOrNull() ?: return@io null
+        runCatching {
+            val cal = calibration.current()
+            // The page in English and its times in 12 hour form, as the hidden page is asked.
+            val page = Request.Builder().url(cal.placePage(cid, "en"))
+                .tag(app.vela.core.net.GoogleUsage.Kind::class.java, app.vela.core.net.GoogleUsage.Kind("stop board"))
+                .browserHeaders(cal.userAgent, cal.secChUa, null).build()
+            val shell = http.newCall(page).execute().use { r -> if (r.isSuccessful) r.body?.string() else null } ?: return@runCatching null
+            val path = STOP_BOARD_DATA.find(shell)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return@runCatching null
+            val body = get("https://www.google.com$path", kind = "stop board").takeIf { it.startsWith(")]}'") } ?: return@runCatching null
+            app.vela.core.data.google.parse.StopDeparturesParser.parse(body) ?: app.vela.core.model.StopDepartures()
+        }.getOrNull()
+    }
+
+    /** Where a place's page names its data. */
+    private val STOP_BOARD_DATA = Regex("href=\"(/maps/preview/place\\?[^\"]*)\"")
+
     override suspend fun reviewFeed(featureId: String, hl: String?, pageToken: String): app.vela.core.data.google.parse.ReviewFeed? = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io null
         if (!featureId.contains(":")) return@io null

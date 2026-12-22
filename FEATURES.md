@@ -362,8 +362,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Start a trip for a leg-by-leg guide that speaks each leg and moves on at its end. It keeps going
   in a pocket, with the leg and the stops left in a notification and a heads-up at the stop before
   yours.
-- Tap a stop on the map for its departure board, with a countdown, a Live mark and each run's stop
-  list.
+- Tap a stop on the map for its departure board: all lines in one list by time, with minutes, delays,
+  platforms and each run's stop list. Filter it by line, or look back at what has left.
+- The board comes from open transit data at once, and Google fills what that lacks: missing lines, live
+  times, crowding and line colors.
 - A station served by several transit feeds, or listed one platform per direction, is one icon
   whose board has every line, and a train two feeds both list shows once. A bus or tram stop in
   the street beside it keeps its own icon and its own departures.
