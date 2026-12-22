@@ -30,7 +30,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
-  and Black looks, or satellite), the map details (traffic, transit lines, terrain, 3D buildings)
+  and Black looks, satellite or topographic), the map details (traffic, transit lines, terrain, 3D buildings)
   and where the place icons come from, the chosen ones ringed, with the Google-free switch under
   them. "Show layers button" hides it. It and the compass sit under the category chips, and move
   up under the search bar when the chips go. The live traffic overlay shows while browsing; during
@@ -38,6 +38,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
   stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
   you zoom in; with Google off, Esri's last level is enlarged instead.
+- Topographic view is OpenTopoMap's hiking map: contour lines, hill shading, trails and huts, in
+  place of the usual map and under your route and pins. It needs a signal.
 - "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
 - "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap

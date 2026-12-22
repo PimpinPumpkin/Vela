@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
@@ -69,6 +70,7 @@ import app.vela.ui.GoogleFree
 import app.vela.ui.MapLook
 import app.vela.ui.MapPoiPrefs
 import app.vela.ui.SatelliteLayer
+import app.vela.ui.TopoLayer
 import app.vela.ui.Topography
 import app.vela.ui.Traffic
 import app.vela.ui.TransitLayer
@@ -96,7 +98,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     var open by remember { mutableStateOf(false) }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
-    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    val anyLayerOn = SatelliteLayer.on.value || TopoLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
     val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
@@ -225,22 +227,24 @@ private class Tile(
     val picture: @Composable (on: Boolean) -> Unit,
 )
 
-/** The map type tiles: the five looks and satellite, one chosen. Picking a look while satellite is
- *  on turns satellite off, which is what choosing a map type means; the satellite tile itself
- *  toggles, so a second press returns to the look. [onSatellite] is the view model's
+/** The map type tiles: the five looks, satellite and the topographic map, one chosen. Picking a look while one of the last
+ *  two is on turns it off, which is what choosing a map type means; those two tiles toggle, so a
+ *  second press returns to the look. [onSatellite] is the view model's
  *  `onSatelliteToggled`. */
 @Composable
 private fun mapTypeTiles(firstTile: FocusRequester?, onSatellite: () -> Unit): List<Tile> {
     val ctx = LocalContext.current
     val satellite = SatelliteLayer.on.value
+    val topo = TopoLayer.shown(satellite)
     val look = MapLook.style.value
     return MapStyle.entries.mapIndexed { i, s ->
         Tile(
             label = stringResource(lookLabel(s)),
-            on = !satellite && look == s,
+            on = !satellite && !topo && look == s,
             focus = firstTile.takeIf { i == 0 },
             onClick = {
                 if (look != s) MapLook.set(ctx, s)
+                if (TopoLayer.on.value) TopoLayer.set(ctx, false)
                 if (satellite) {
                     SatelliteLayer.set(ctx, false)
                     onSatellite()
@@ -251,10 +255,21 @@ private fun mapTypeTiles(firstTile: FocusRequester?, onSatellite: () -> Unit): L
         label = stringResource(R.string.map_layers_satellite),
         on = satellite,
         onClick = {
+            if (TopoLayer.on.value) TopoLayer.set(ctx, false)
             SatelliteLayer.set(ctx, !satellite)
             onSatellite()
         },
-    ) { SatelliteSwatch() }
+    ) { SatelliteSwatch() } + Tile(
+        label = stringResource(R.string.map_layers_topo),
+        on = topo,
+        onClick = {
+            TopoLayer.set(ctx, !topo)
+            if (satellite) {
+                SatelliteLayer.set(ctx, false)
+                onSatellite()
+            }
+        },
+    ) { TopoSwatch() }
 }
 
 @Composable
@@ -292,7 +307,8 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 Tile(stringResource(R.string.map_layers_bike_share), BikeShareLayer.on.value, { BikeShareLayer.set(ctx, !BikeShareLayer.on.value) }) {
                     GlyphDisc(Sym.DirectionsBike, it)
                 },
-                Tile(stringResource(R.string.map_layers_terrain), Topography.on.value, { Topography.set(ctx, !Topography.on.value) }) {
+                // The topographic map has its own hill shading.
+                Tile(stringResource(R.string.map_layers_terrain), Topography.on.value, { Topography.set(ctx, !Topography.on.value) }, enabled = !TopoLayer.shown()) {
                     GlyphDisc(Sym.Terrain, it)
                 },
                 Tile(stringResource(R.string.settings_buildings_3d), Buildings3d.on.value, { Buildings3d.set(ctx, !Buildings3d.on.value) }) {
@@ -538,6 +554,23 @@ private fun DrawScope.road(from: Offset, to: Offset, width: Float, fill: Color, 
 }
 
 /** Imagery from above: dark green ground, a darker wood, a gray built-up block and pale roads. */
+/** The topographic map's swatch: contour rings round a hill, a wood, a trail. */
+@Composable
+private fun TopoSwatch() {
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val line = Stroke(1.dp.toPx())
+        drawRect(Color(0xFFF1EBD8))
+        drawOval(Color(0xFFC9DDB0), topLeft = Offset(-0.25f * w, 0.45f * h), size = Size(0.8f * w, 0.9f * h))
+        for (i in 0..3) drawOval(
+            Color(0xFFC08A55), topLeft = Offset((0.32f + 0.09f * i) * w, (0.02f + 0.1f * i) * h), size = Size((0.62f - 0.17f * i) * w, (0.8f - 0.2f * i) * h), style = line,
+        )
+        drawLine(Color(0xFFB03A2E), Offset(0f, 0.72f * h), Offset(0.55f * w, 0.42f * h), strokeWidth = 1.5f.dp.toPx())
+        drawLine(Color(0xFFB03A2E), Offset(0.55f * w, 0.42f * h), Offset(w, 0.86f * h), strokeWidth = 1.5f.dp.toPx())
+    }
+}
+
 @Composable
 private fun SatelliteSwatch() {
     Canvas(Modifier.fillMaxSize()) {

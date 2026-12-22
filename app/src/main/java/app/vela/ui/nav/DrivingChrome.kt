@@ -199,13 +199,14 @@ internal fun BoxScope.DrivingChrome(state: MapUiState, vm: MapViewModel) {
     // the ODbL wants it in every map state. Above the bar's middle: the speed box has the left
     // corner, and the two sat on each other there. It fades while the voice choices are slid out
     // across it (issue #840), as the drive's own credit does.
-    val osmUri = "https://www.openstreetmap.org/copyright"
+    val topo = app.vela.ui.TopoLayer.shown()
+    val osmUri = if (topo) "https://opentopomap.org/about" else "https://www.openstreetmap.org/copyright"
     val creditShown by androidx.compose.animation.core.animateFloatAsState(
         if (VoiceSlideOutOpen.value) 0f else 1f,
         label = "drivingCredit",
     )
     Text(
-        stringResource(R.string.map_osm_attribution),
+        stringResource(if (topo) R.string.map_topo_attribution else R.string.map_osm_attribution),
         style = MaterialTheme.typography.labelSmall,
         color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
         modifier = Modifier

@@ -148,6 +148,7 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
     ).filter { it.first }.map { stringResource(it.second) }
     val others = listOfNotNull(
         if (satellite) stringResource(R.string.map_layers_satellite)
+        else if (app.vela.ui.TopoLayer.shown()) stringResource(R.string.map_layers_topo)
         else if (look != app.vela.core.data.tiles.MapStyle.LIBERTY) stringResource(app.vela.ui.map.lookLabel(look)) else null,
         if (app.vela.ui.Traffic.on.value) stringResource(R.string.map_layers_traffic) else null,
         VOLUME_TIERS.firstOrNull { it.first == volume && volume != 1.0f }?.let { stringResource(it.second) },

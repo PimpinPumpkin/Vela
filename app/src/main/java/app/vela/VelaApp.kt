@@ -175,6 +175,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.BikeShareLayer.init(this) // bike-share stations, off by default (SPEC 8)
         app.vela.ui.BikeShareTrips.init(this) // bike-share trips in transit directions, off by default (SPEC 8)
         app.vela.ui.SatelliteLayer.init(this) // persisted satellite-imagery toggle
+        app.vela.ui.TopoLayer.init(this) // the Topographic map type
         app.vela.ui.LayersButton.init(this) // persisted show/hide of the map layers button
         app.vela.ui.MapTilt.init(this) // two-finger tilt on/off (issue #627)
         app.vela.ui.SmoothZoom.init(this) // Settings > Map "Smooth zoom"
