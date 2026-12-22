@@ -6512,6 +6512,7 @@ fun VelaMapView(
     val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key()) {
         PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
+    CyberFocusOverlay(Modifier.matchParentSize(), mapRef) // empty unless a bus or train is picked in the Cyber style (SPEC 8)
     if (puckOverlayOn.value && puckMesh != null) {
         // The car, UFO, ship and duck are 3D models drawn from the camera's own tilt and the
         // heading each frame (both read in the draw phase, so no recomposition per frame).

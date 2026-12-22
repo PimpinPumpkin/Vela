@@ -5,7 +5,7 @@ package app.vela.ui.map.transit3d
  * per frame once the arrays have grown). Instances are 16 floats:
  * x, y (local meters), heading (radians clockwise from north), scale,
  * body r, g, b, dim (0 or 1), accent r, g, b, lamp code of the front end,
- * lamp code of the rear end, focus (0 none, 1 picked), spare, spare.
+ * lamp code of the rear end, focus (0 none, 1 picked, 2 picked in Cyber), spare, spare.
  * Lamp codes: 0 off, 1 head lamps (white), 2 tail lamps (red).
  */
 internal class T3Frame {
@@ -20,8 +20,11 @@ internal class T3Frame {
     var shadowY = 0f
     var inst = Array(Transit3dPlace.MESHES) { FloatArray(16 * 8) }
     val count = IntArray(Transit3dPlace.MESHES)
-    /** Instances from here to [count] are drawn faded (not on the picked line). */
+    /** Seconds, for the band of light that climbs the picked vehicle in the Cyber style. */
+    var timeS = 0f
+    /** Instances from here to [count] are drawn faded (not on the picked line), or as dark ghosts ([cyberDim]). */
     val dimFrom = IntArray(Transit3dPlace.MESHES)
+    var cyberDim = false
 
     var halo = false
     var haloX = 0f

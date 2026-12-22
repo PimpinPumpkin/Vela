@@ -238,6 +238,7 @@ internal object VehicleFocus {
 
     private var paintedStyle: Style? = null
     private var paintedVid: String? = null
+    private var paintedCyber = false
     private var lastUpdateMs = 0L
     private var lastDistM = -1.0
     private var lastPassed = -1
@@ -248,18 +249,23 @@ internal object VehicleFocus {
     /** Removes the route layers and sources from [style]. */
     fun clear(style: Style?) {
         if (style != null) {
-            for (id in VehicleIds.FOCUS_LAYERS.asReversed()) runCatching { style.removeLayer(id) }
-            for (id in listOf(VehicleIds.FOCUS_LINE_SRC, VehicleIds.FOCUS_STOP_SRC)) style.emptyKeepingGeoJson(id) // kept: a removed source may still have a setGeoJson in flight
+            for (id in (VehicleIds.CYBER_LINE_LAYERS + VehicleIds.FOCUS_LAYERS + VehicleIds.CYBER_PACKET_LAYERS).asReversed()) runCatching { style.removeLayer(id) }
+            for (id in listOf(VehicleIds.FOCUS_LINE_SRC, VehicleIds.FOCUS_STOP_SRC, VehicleIds.CYBER_DIM_SRC, VehicleIds.CYBER_PACKET_SRC)) style.emptyKeepingGeoJson(id) // kept: a removed source may still have a setGeoJson in flight
         }
+        CyberFocus.reset()
         lat = Double.NaN; lng = Double.NaN
-        paintedStyle = null; paintedVid = null
+        paintedStyle = null; paintedVid = null; paintedCyber = false
         lastUpdateMs = 0L; lastDistM = -1.0; lastPassed = -1; hintM = null
     }
 
     /** Drops the loaded route (the pick ended). */
     fun reset() { _state.value = null }
 
-    private fun install(style: Style, route: Route, color: String) {
+    private fun install(style: Style, route: Route, color: String, cyber: Boolean) {
+        if (cyber) {
+            style.ensureEmptyGeoJson(VehicleIds.CYBER_DIM_SRC)
+            style.ensureEmptyGeoJson(VehicleIds.CYBER_PACKET_SRC)
+        }
         style.ensureEmptyGeoJson(VehicleIds.FOCUS_LINE_SRC)
         style.ensureEmptyGeoJson(VehicleIds.FOCUS_STOP_SRC)
         val below = VehicleIds.SHAPE_FILL
@@ -276,12 +282,14 @@ internal object VehicleFocus {
             l.setFilter(filter)
             style.addLayerBelow(l, below)
         }
-        addLine(VehicleIds.FOCUS_CASING, part("ahead"), lw(5f, 12f), 0.75f, true) // not under the trail: its white would show through the dimmed trail
-        // The traveled part is dimmed, trail included: the 250 m trail is brighter than the rest behind, but well under the way ahead
-        // (a solid trail over a faded line read as "not faded" at street zoom, where it fills the screen).
-        addLine(VehicleIds.FOCUS_BEHIND, part("behind"), lw(3.5f, 7f), 0.3f, false)
-        addLine(VehicleIds.FOCUS_AHEAD, part("ahead"), lw(4f, 9f), 0.95f, false)
-        addLine(VehicleIds.FOCUS_TRAIL, part("trail"), lw(4.5f, 9f), 0.5f, false)
+        if (cyber) CyberFocus.installLines(style, below) else {
+            addLine(VehicleIds.FOCUS_CASING, part("ahead"), lw(5f, 12f), 0.75f, true) // not under the trail: its white would show through the dimmed trail
+            // The traveled part is dimmed, trail included: the 250 m trail is brighter than the rest behind, but well under the way ahead
+            // (a solid trail over a faded line read as "not faded" at street zoom, where it fills the screen).
+            addLine(VehicleIds.FOCUS_BEHIND, part("behind"), lw(3.5f, 7f), 0.3f, false)
+            addLine(VehicleIds.FOCUS_AHEAD, part("ahead"), lw(4f, 9f), 0.95f, false)
+            addLine(VehicleIds.FOCUS_TRAIL, part("trail"), lw(4.5f, 9f), 0.5f, false)
+        }
         style.addLayerBelow(
             CircleLayer(VehicleIds.FOCUS_STOPS, VehicleIds.FOCUS_STOP_SRC).withProperties(
                 PropertyFactory.circleColor("#FFFFFF"),
@@ -298,8 +306,8 @@ internal object VehicleFocus {
             PropertyFactory.textField(g("name")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
             PropertyFactory.textSize(10.5f),
-            PropertyFactory.textColor("#202124"),
-            PropertyFactory.textHaloColor("#FFFFFF"),
+            PropertyFactory.textColor(if (cyber) "#BFF8FF" else "#202124"),
+            PropertyFactory.textHaloColor(if (cyber) "#02060B" else "#FFFFFF"),
             PropertyFactory.textHaloWidth(1.6f),
             PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
             PropertyFactory.textOffset(arrayOf(0f, 0.9f)),
@@ -308,7 +316,8 @@ internal object VehicleFocus {
         )
         names.minZoom = 14f
         style.addLayerBelow(names, below)
-        paintStops(style, route, color, 0)
+        if (cyber) CyberFocus.installPackets(style, color, below)
+        paintStops(style, route, if (cyber) CyberFocus.CYAN else color, 0)
     }
 
     private fun paintStops(style: Style, route: Route, color: String, passed: Int) {
@@ -345,13 +354,16 @@ internal object VehicleFocus {
         // While the 3D overlay draws the picked vehicle it writes its place itself, every display frame.
         if (!Transit3d.pickedDrawn) { lat = vLat; lng = vLng; headingDeg = hd }
         val route = st.route
-        if (paintedStyle !== style || paintedVid != route.vid || style.getSource(VehicleIds.FOCUS_LINE_SRC) == null) {
+        val cyber = FocusStylePref.cyber.value
+        if (paintedStyle !== style || paintedVid != route.vid || paintedCyber != cyber || style.getSource(VehicleIds.FOCUS_LINE_SRC) == null) {
             clear(style)
             lat = vLat; lng = vLng; headingDeg = hd
-            install(style, route, st.color)
-            paintedStyle = style; paintedVid = route.vid
+            install(style, route, st.color, cyber)
+            paintedStyle = style; paintedVid = route.vid; paintedCyber = cyber
+            if (cyber) CyberFocus.installed(nowMs)
             lastUpdateMs = 0L
         }
+        if (cyber) CyberFocus.frame(style, route, vLat, vLng, nowMs)
         if (lastUpdateMs != 0L && nowMs - lastUpdateMs < UPDATE_MS) return
         val proj = if (route.pts.size >= 2) VehicleTrack.projectOntoShape(vLat, vLng, route.pts, route.cumM, hintM) else null
         val onRoute = proj != null && proj.offM <= OFF_ROUTE_M
@@ -363,13 +375,14 @@ internal object VehicleFocus {
         val split = if (onRoute) splitAt(route.pts, route.cumM, route.totalM, dist)
         else Split(emptyList(), slice(route.pts, route.cumM, route.totalM, 0.0, route.totalM), emptyList())
         val color = st.color
-        val feats = listOfNotNull(
+        val feats = if (cyber) CyberFocus.lineFeatures(route, color, dist, onRoute) else listOfNotNull(
             line("behind", color, split.behind), line("ahead", color, split.ahead), line("trail", color, split.trail),
         )
         style.getSourceAs<GeoJsonSource>(VehicleIds.FOCUS_LINE_SRC)?.setGeoJson(FeatureCollection.fromFeatures(feats))
+        if (cyber) CyberFocus.updateDim(style, route, dist, onRoute)
         var passed = 0
         if (onRoute) { for (a in route.stopAlongM) if (a < dist - 10.0) passed++ }
-        if (passed != lastPassed) { lastPassed = passed; paintStops(style, route, color, passed) }
+        if (passed != lastPassed) { lastPassed = passed; paintStops(style, route, if (cyber) CyberFocus.CYAN else color, passed) }
         val heading = if (onRoute) headingAt(route.pts, route.cumM, route.totalM, dist) else hd
         val live = Live(
             vLat, vLng, heading, dist, onRoute, split.behind, split.ahead, split.trail,

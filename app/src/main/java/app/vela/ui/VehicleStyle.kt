@@ -27,3 +27,24 @@ object VehicleStyle {
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "live_vehicle_style_vehicles"
 }
+
+/**
+ * How a tapped vehicle is shown (the palette button on its card, and Settings > Map): the usual route, ring and card, or Cyber
+ * (CyberFocus*.kt): a dimmed map with a lit corridor, a neon route, brackets, light over the next stops, a black card and a camera that
+ * follows from behind. Off by default.
+ */
+object FocusStylePref {
+    val cyber = mutableStateOf(false)
+
+    fun init(context: Context) {
+        cyber.value = prefs(context).getBoolean(KEY, false)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        cyber.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "live_vehicle_focus_cyber"
+}

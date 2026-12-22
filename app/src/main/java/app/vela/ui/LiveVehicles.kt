@@ -390,7 +390,7 @@ object LiveVehicles {
         // (the camera's own moves are not gestures); Follow then eases back to the vehicle at the zoom the hand left.
         val gestureListener = MapLibreMap.OnCameraMoveStartedListener { reason ->
             if (FollowKeep.isUserPan(reason, MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE)) {
-                userGesture = true; followLat = Double.NaN
+                userGesture = true; preTilt = Double.NaN; followLat = Double.NaN
             }
         }
         val idleListener = MapLibreMap.OnCameraIdleListener {
@@ -1294,6 +1294,7 @@ object LiveVehicles {
         val cam = map.cameraPosition
         val zoom = cam.zoom
         surfaceRuleOn = placeOn && zoom >= SURFACE_RULE_MIN_ZOOM
+        restorePose(map, cam)
         if (idlePassSkip(cam, now, style, vstyle)) return
         idleOk = false
         tilted = VehicleShapes.tiltGate(tilted, cam.tilt)
@@ -1374,6 +1375,7 @@ object LiveVehicles {
                 val isSel = sel != null && vid == sel.id
                 if (isSel) {
                     selFound = true; selLat = lat; selLng = lng; selHd = hd
+                    notePickedSpeed(vid, if (track == null) Double.NaN else if (d >= track.totalM - 0.5) 0.0 else g.predSpeed, now)
                 }
                 val vl = nearLng(lng, b.midLng)
                 if (lat < b.s - padLat || lat > b.n + padLat || vl < b.w - padLng || vl > b.e + padLng) continue
@@ -1413,6 +1415,7 @@ object LiveVehicles {
                 val isSel = sel != null && look.vid == sel.id
                 if (isSel) {
                     selFound = true; selLat = lat; selLng = lng; selHd = hd
+                    notePickedSpeed(look.vid, (segDist(seg, nowS + 1.0) - segDist(seg, nowS - 1.0)) / 2.0, now)
                 }
                 val vl = nearLng(lng, b.midLng)
                 if (lat < b.s - padLat || lat > b.n + padLat || vl < b.w - padLng || vl > b.e + padLng) continue
@@ -1508,7 +1511,7 @@ object LiveVehicles {
         VehicleFocus.paint(style, sel, selLat, selLng, selHd, selFound, wallMs)
         StopCallouts.frame(style, now, density) // the open stop's bubbles: a source of their own, once a second
         // In the 3D band Follow moves the camera every frame ([followFrame]); a picked vehicle off screen is not in the overlay's list.
-        if (_following.value && selFound && (!t3d || selIdx < 0)) followStep(map, selLat, selLng, mpp)
+        if (_following.value && selFound && (!t3d || selIdx < 0)) followStep(map, selLat, selLng, selHd, mpp)
         if (t3d) Transit3d.kick()
         idleOk = t3d && sel == null && !force && !_following.value
         idleAtMs = now; idleStyle = vstyle
@@ -1851,8 +1854,8 @@ object LiveVehicles {
     }
 
     /** Follow, one display frame: the overlay calls this with the picked vehicle where it draws it this frame. */
-    internal fun followFrame(map: MapLibreMap, lat: Double, lng: Double, zoom: Double) {
-        if (_following.value) followStep(map, lat, lng, VehicleShapes.metersPerPixel(zoom, lat))
+    internal fun followFrame(map: MapLibreMap, lat: Double, lng: Double, hd: Double, zoom: Double) {
+        if (_following.value) followStep(map, lat, lng, hd, VehicleShapes.metersPerPixel(zoom, lat))
     }
 
     /** Picks vehicle [id], which the 3D overlay found under a finger. */
@@ -1905,6 +1908,31 @@ object LiveVehicles {
 
     private var followMs = 0L
 
+    /** The picked vehicle's speed in m/s as its motion model drives it, eased; NaN without a model. The Cyber card shows it. */
+    @Volatile var pickedSpeedMps = Double.NaN
+        private set
+    private var pickedSpeedMs = 0L
+    private var pickedSpeedId: String? = null
+
+    private fun notePickedSpeed(id: String, target: Double, now: Long) {
+        if (id != pickedSpeedId || target.isNaN()) { pickedSpeedId = id; pickedSpeedMps = target; pickedSpeedMs = now; return }
+        pickedSpeedMps = if (pickedSpeedMps.isNaN()) target else CyberGeo.smooth(pickedSpeedMps, target.coerceAtLeast(0.0), (now - pickedSpeedMs).toDouble(), 1_000.0)
+        pickedSpeedMs = now
+    }
+
+    private val chaseBuf = DoubleArray(2)
+    // The map's angle before a Cyber Follow took the camera, NaN when there is none to put back. A hand on the map forgets it.
+    private var preTilt = Double.NaN
+    private var preBearing = 0.0
+
+    /** Follow has ended: the map eases to the angle it had. */
+    private fun restorePose(map: MapLibreMap, pose: org.maplibre.android.camera.CameraPosition) {
+        if (preTilt.isNaN() || _following.value) return
+        val to = org.maplibre.android.camera.CameraPosition.Builder(pose).tilt(preTilt).bearing(preBearing).build()
+        preTilt = Double.NaN
+        map.easeCamera(CameraUpdateFactory.newCameraPosition(to), 800)
+    }
+
     /** Set when vehicle Follow takes the camera; the map view reads it once from its camera-move listener and treats it as a pan, which drops my-location follow (the free-drive ticker would pull the camera back to the user's fix). */
     @Volatile private var followStartPending = false
     internal fun takeFollowStart(): Boolean { val v = followStartPending; followStartPending = false; return v }
@@ -1915,10 +1943,15 @@ object LiveVehicles {
     /**
      * Follow: the middle of the map rides the picked vehicle. Anything else that moved the camera ends it; a gesture only pauses it.
      * [followLat] and [followLng] are where the camera was put, which is what the disturbance check compares against.
+     * In the Cyber style the camera tilts, turns to the vehicle's heading [hd] and looks a little ahead of it, each easing by its own time.
      */
-    private fun followStep(map: MapLibreMap, lat: Double, lng: Double, mpp: Double) {
+    private fun followStep(map: MapLibreMap, vLat: Double, vLng: Double, hd: Double, mpp: Double) {
         if (followPaused()) return
-        val cur = map.cameraPosition.target ?: return
+        val pose = map.cameraPosition
+        val cur = pose.target ?: return
+        val chase = CyberFocus.allowed() && !hd.isNaN()
+        var lat = vLat; var lng = vLng
+        if (chase) { CyberGeo.chaseCenter(vLat, vLng, hd, CyberGeo.CHASE_AHEAD_DP * mpp, chaseBuf); lat = chaseBuf[0]; lng = chaseBuf[1] }
         if (!followLat.isNaN() && VehicleFocus.followDisturbed(haversine(cur.latitude, cur.longitude, followLat, followLng), mpp)) {
             _following.value = false; followLat = Double.NaN; return
         }
@@ -1935,8 +1968,8 @@ object LiveVehicles {
             easeDurMs = VehicleMotion.followEaseMs(haversine(fromLat, fromLng, lat, wantLng))
         }
         val share = VehicleMotion.followShare((now - easeStartMs).toDouble(), easeDurMs)
-        var newLat = if (share < 1.0) easeFromLat + (lat - easeFromLat) * share else lat
-        var newLng = if (share < 1.0) easeFromLng + (wantLng - easeFromLng) * share else wantLng
+        var newLat = if (share < 1.0) easeFromLat + (lat - easeFromLat) * share else if (chase) CyberGeo.smooth(fromLat, lat, dt, CyberGeo.TAU_CENTER_MS) else lat
+        var newLng = if (share < 1.0) easeFromLng + (wantLng - easeFromLng) * share else if (chase) CyberGeo.smooth(fromLng, wantLng, dt, CyberGeo.TAU_CENTER_MS) else wantLng
         // A vehicle that jumps (a new block across town, a bad fix) is followed in a quick glide, never in one frame.
         val step = haversine(fromLat, fromLng, newLat, newLng)
         val capped = if (share >= 1.0) VehicleMotion.capStep(step, mpp * (dt / FRAME_MS).coerceIn(0.5, 4.0)) else step
@@ -1944,6 +1977,17 @@ object LiveVehicles {
             val k = capped / step
             newLat = fromLat + (newLat - fromLat) * k
             newLng = fromLng + (newLng - fromLng) * k
+        }
+        if (chase) {
+            // The angle the map had before, also when the style is switched during a Follow; it is put back at the end.
+            if (preTilt.isNaN() && Math.abs(pose.tilt - CyberGeo.CHASE_TILT_DEG) > 12.0) { preTilt = pose.tilt; preBearing = pose.bearing }
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(
+                org.maplibre.android.camera.CameraPosition.Builder(pose).target(org.maplibre.android.geometry.LatLng(newLat, newLng))
+                    .tilt(CyberGeo.smooth(pose.tilt, CyberGeo.CHASE_TILT_DEG, dt, CyberGeo.TAU_TILT_MS))
+                    .bearing(CyberGeo.smoothAngle(pose.bearing, hd, dt, CyberGeo.TAU_BEARING_MS)).build(),
+            ))
+            followLat = newLat; followLng = newLng
+            return
         }
         // A step under half a pixel redraws the whole map for nothing anyone can see.
         if (!followLat.isNaN() && share >= 1.0 && step < FOLLOW_MIN_PX * mpp) return

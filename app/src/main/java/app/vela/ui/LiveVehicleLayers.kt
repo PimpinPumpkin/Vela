@@ -39,11 +39,24 @@ internal object VehicleIds {
     const val FOCUS_TRAIL = "vela-live-focus-trail"
     const val FOCUS_STOPS = "vela-live-focus-stops"
     const val FOCUS_STOP_LABELS = "vela-live-focus-stop-labels"
+    // Cyber focus style (CyberFocusLayers.kt): the dim with its corridor cut out, the ghost route, the neon route, the light packets.
+    const val CYBER_DIM_SRC = "vela-live-cyber-dim-src"
+    const val CYBER_PACKET_SRC = "vela-live-cyber-packet-src"
+    const val CYBER_DIM = "vela-live-cyber-dim"
+    const val CYBER_GHOST = "vela-live-cyber-ghost"
+    const val CYBER_GLOW = "vela-live-cyber-glow"
+    const val CYBER_CORE = "vela-live-cyber-core"
+    const val CYBER_CENTER = "vela-live-cyber-center"
+    const val CYBER_PACKET_GLOW = "vela-live-cyber-packet-glow"
+    const val CYBER_PACKET_CORE = "vela-live-cyber-packet-core"
 
     /** Vehicle layers, bottom to top. */
     val VEHICLE_LAYERS = listOf(SHAPE_FILL, SHAPE_LINE, SHAPE_BODY, SHAPE_ROOF, DOT, SPRITE, HIT, HALO, LABEL, FOCUS_LABEL, ARROW)
     /** Focus route layers, bottom to top; all sit under [SHAPE_FILL]. */
     val FOCUS_LAYERS = listOf(FOCUS_CASING, FOCUS_BEHIND, FOCUS_AHEAD, FOCUS_TRAIL, FOCUS_STOPS, FOCUS_STOP_LABELS)
+    /** Cyber route layers (bottom to top), under [SHAPE_FILL] like the focus layers; [CYBER_PACKET_LAYERS] sit above the stops. */
+    val CYBER_LINE_LAYERS = listOf(CYBER_DIM, CYBER_GHOST, CYBER_GLOW, CYBER_CORE, CYBER_CENTER)
+    val CYBER_PACKET_LAYERS = listOf(CYBER_PACKET_GLOW, CYBER_PACKET_CORE)
     /** The layers a tap on a vehicle can hit. */
     val TAP_LAYERS = arrayOf(DOT, SPRITE, HIT, LABEL)
     const val HALO_RADIUS_DP = 26f

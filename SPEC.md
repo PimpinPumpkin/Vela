@@ -9990,6 +9990,17 @@ OpenStreetMap's own station objects decide.
   and the minutes until it is there. A departure counts when the board calls it live, its trip id is the vehicle's (or ends in it)
   and the vehicle is one the layer knows; the bubble goes 20 s after its time. Looked at once a second, and gone with
   the page. A board from the phone's memory (offline) has none.
+- **Cyber style** (`FocusStylePref`, key `live_vehicle_focus_cyber`, off; the palette button on the card and Settings > Map).
+  The map darkens by 55 percent outside a corridor of 120 m each side of the way ahead, up to 6 km (`CyberGeo.corridor`; where the
+  route folds so that none can be cut out, nothing dims). The way ahead is a neon line with 4 points of light running to
+  the next stop, the way behind a dashed ghost in three steps. On the ground (`CyberFocusOverlay`, `GroundCam`): brackets that
+  close on the vehicle in 0.6 s, two rings that leave it once, a grid in the corridor, a line that sweeps it every 2 s, and
+  at the next 3 stops a pillar of light, from flat to full height between 8 and 22 degrees of tilt, with a countdown in seconds. The
+  3D model has a cyan rim and a band of light that climbs it; the others are dark ghosts. The card is black and monospace and adds the
+  speed (the motion model's, eased).
+  Follow tilts to 55 degrees, turns to the vehicle's heading and aims 100 dp ahead of it, each eased (0.7, 0.65 and 0.35 s); when
+  it ends the map goes back to the angle it had, unless a hand has been on it since. A vehicle by its own GPS feed has no
+  stop times, so no pillars. Nothing of it runs without a pick, in the background or in picture-in-picture.
 - Drawing: GeoJSON text into reused buffers, only as often as a vehicle moves a visible part of a pixel.
 
 #### Bike-share stations

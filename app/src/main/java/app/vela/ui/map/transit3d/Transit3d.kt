@@ -9,6 +9,8 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import app.vela.ui.AppVisibility
+import app.vela.ui.CyberFocus
+import app.vela.ui.FocusStylePref
 import app.vela.ui.LiveVehicles
 import app.vela.ui.MemoryPressure
 import app.vela.ui.PipMode
@@ -356,7 +358,7 @@ internal object Transit3d {
             if (sel != null && f.look.vid == sel.id) picked = i
         }
         // 2. Follow moves the camera now, to where the vehicle is drawn this frame.
-        if (picked >= 0 && LiveVehicles.following.value && !fv[picked].lat.isNaN()) LiveVehicles.followFrame(m, fv[picked].lat, fv[picked].lng, before.zoom)
+        if (picked >= 0 && LiveVehicles.following.value && !fv[picked].lat.isNaN()) LiveVehicles.followFrame(m, fv[picked].lat, fv[picked].lng, fv[picked].hd, before.zoom)
         // 3. The camera.
         val cam = m.cameraPosition
         val tgt = cam.target ?: return 0L
@@ -380,6 +382,9 @@ internal object Transit3d {
             for (k in 0..2) f.eye[k] = eye[k].toFloat()
             f.night = dark
             f.density = density
+            f.timeS = (nowMs % 100_000L) / 1000f
+            val cyber = sel != null && FocusStylePref.cyber.value
+            f.cyberDim = cyber
             if (dark) { f.shadowX = 0.10f; f.shadowY = 0.16f } else { f.shadowX = 0.41f; f.shadowY = 0.53f }
             // 4. The cars, and the ring under the picked vehicle.
             placeCars(f, n0, picked, sel, mppPx, moveMpp, nowMs)
@@ -388,18 +393,20 @@ internal object Transit3d {
             System.arraycopy(proj, 0, hitProj, 0, 12)
             hitOk = true
             if (carN != lastCarN || picked != lastPicked) changed = true // a vehicle came, went or was picked
+            val glowing = cyber && picked >= 0 // the band of light on the picked one moves every frame
+            if (glowing) changed = true
             lastCarN = carN; lastPicked = picked
             if (carN == 0) { emptyN0 = n0; keepCamera(cam) } else emptyN0 = -1
             prune()
             if (!changed && !animating && !cleared) return restMs(n0, moveMpp)
             val riding = picked >= 0 && LiveVehicles.following.value
-            if (!cleared && lastDrawnNs != 0L && !riding) capWait(frameNs)?.let { return it }
+            if (!cleared && lastDrawnNs != 0L && !riding && !glowing) capWait(frameNs)?.let { return it }
             lastDrawnNs = frameNs
             cleared = false
             v.submit(f)
             handed = true
             for (i in 0 until n0) { val st = states[fv[i].look.vid] ?: continue; st.lastX = st.candX; st.lastY = st.candY; st.lastVis = st.candVis; st.lastHd = st.candHd }
-            if (camChanged || animating) return 0L
+            if (camChanged || animating || glowing) return 0L
             val rest = restMs(n0, moveMpp)
             return if (riding) rest else CapRule.restAfterDraw(CAP_HZ, (frameNs - lastCamMoveNs) / 1e6, rest, FRAME_EARLY_MS, REST_MIN_MS)
         } finally {
@@ -521,7 +528,7 @@ internal object Transit3d {
                 f.haloR = haloR2[0].toFloat(); f.haloRy = haloR2[1].toFloat()
                 f.haloHd = (if (Math.hypot(firstX - lastX, firstY - lastY) > 1.0) Math.atan2(firstX - lastX, firstY - lastY) else Math.toRadians(VehicleFocus.headingDeg)).toFloat()
                 f.haloPad = (10.0 * density * mppPx + 0.5).toFloat()
-                rgb(sel.color).copyInto(f.haloRgb)
+                rgb(if (FocusStylePref.cyber.value) CyberFocus.CYAN else sel.color).copyInto(f.haloRgb)
                 pickedDrawn = true
             }
         }
@@ -553,7 +560,7 @@ internal object Transit3d {
         d[o] = x.toFloat(); d[o + 1] = y.toFloat(); d[o + 2] = Math.toRadians(hdDeg).toFloat(); d[o + 3] = scale.toFloat()
         body.copyInto(d, o + 4); d[o + 7] = if (dim) 1f else 0f
         accent.copyInto(d, o + 8); d[o + 11] = (lamps and 3).toFloat()
-        d[o + 12] = (lamps shr 2).toFloat(); d[o + 13] = if (isPick) 1f else 0f; d[o + 14] = 0f; d[o + 15] = 0f
+        d[o + 12] = (lamps shr 2).toFloat(); d[o + 13] = if (!isPick) 0f else if (FocusStylePref.cyber.value) 2f else 1f; d[o + 14] = 0f; d[o + 15] = 0f
         carMesh[carN] = mesh; carDim[carN] = dim; carVeh[carN] = veh
         carN++
     }

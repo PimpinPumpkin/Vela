@@ -52,7 +52,7 @@ internal class Transit3dRenderer(private val meshes: Array<VehicleMesh?>) {
     private class VLoc(p: Int) {
         val mvp = loc(p, "uMvp"); val eye = loc(p, "uEye"); val base = loc(p, "uBase"); val matP = loc(p, "uMatP"); val sun = loc(p, "uSun")
         val sunK = loc(p, "uSunK"); val sky = loc(p, "uSky"); val gnd = loc(p, "uGnd"); val night = loc(p, "uNight")
-        val alpha = loc(p, "uAlpha"); val height = loc(p, "uHeight")
+        val time = loc(p, "uTime"); val ghost = loc(p, "uGhost"); val alpha = loc(p, "uAlpha"); val height = loc(p, "uHeight")
         val tex = loc(p, "uTex"); val paintLum = loc(p, "uPaintLum"); val lampBox = loc(p, "uLampBox")
     }
     private var plainLoc: VLoc? = null
@@ -198,6 +198,8 @@ internal class Transit3dRenderer(private val meshes: Array<VehicleMesh?>) {
             GLES30.glUniform3f(l.sky, 0.80f, 0.86f, 0.95f); GLES30.glUniform3f(l.gnd, 0.42f, 0.40f, 0.38f)
         }
         GLES30.glUniform1f(l.night, if (f.night) 1f else 0f)
+        GLES30.glUniform1f(l.time, f.timeS)
+        GLES30.glUniform1f(l.ghost, if (f.cyberDim) 1f else 0f)
         GLES30.glUniform1f(l.alpha, curAlpha)
         if (textured) { GLES30.glUniform1i(l.tex, 0) }
     }
@@ -313,7 +315,7 @@ internal class Transit3dRenderer(private val meshes: Array<VehicleMesh?>) {
                 GLES30.glEnable(GLES30.GL_BLEND)
                 GLES30.glDepthFunc(GLES30.GL_LEQUAL)
                 GLES30.glDepthMask(false)
-                curAlpha = 0.5f
+                curAlpha = if (f.cyberDim) 0.62f else 0.5f
                 useVehicles(f, false)
                 for (m in 0 until Transit3dPlace.MESHES) if (!drawsTextured(m)) drawMesh(m, f.dimFrom[m], f.count[m], false)
                 if (anyTex) { useVehicles(f, true); for (m in 0 until Transit3dPlace.MESHES) if (drawsTextured(m)) drawMesh(m, f.dimFrom[m], f.count[m], true) }
@@ -570,6 +572,8 @@ uniform float uSunK;
 uniform vec3 uSky;
 uniform vec3 uGnd;
 uniform float uNight;
+uniform highp float uTime;
+uniform float uGhost;
 uniform float uAlpha;
 uniform float uHeight;
 out vec4 o;
@@ -648,9 +652,16 @@ void main() {
     if (vMat == 9 && lamp > 1.5) col = mix(col, vec3(1.0, 0.08, 0.05), 0.3 + 0.7 * uNight);
     if (vMat == 10) col += vec3(1.0, 0.55, 0.05) * (0.10 + 0.7 * uNight);
     if (vMat == 3) col += vec3(1.0, 0.86, 0.62) * 0.55 * uNight;
+    if (vInst.z > 1.5) {
+        float rim = (1.0 - nv) * (1.0 - nv);
+        col += vec3(0.25, 0.9, 1.0) * rim * 0.9;
+        highp float band = fract(uTime * 0.5);
+        float zz = vZ / max(uHeight, 0.1);
+        col += vec3(0.4, 1.0, 1.0) * (1.0 - smoothstep(0.0, 0.07, abs(zz - float(band)))) * 0.8;
+    }
     if (vInst.w > 0.5) {
         float lum = dot(col, vec3(0.3, 0.59, 0.11));
-        col = mix(col, vec3(lum), 0.7);
+        col = uGhost > 0.5 ? mix(vec3(lum) * 0.35, vec3(0.05, 0.15, 0.2), 0.4) : mix(col, vec3(lum), 0.7);
     }
     o = vec4(clamp(col, 0.0, 1.0) * uAlpha, uAlpha);
 }

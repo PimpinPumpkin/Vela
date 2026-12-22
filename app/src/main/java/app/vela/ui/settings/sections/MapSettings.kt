@@ -68,6 +68,13 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
                 onCheckedChange = { app.vela.ui.VehicleStyle.set(context, it) },
                 hint = stringResource(R.string.settings_vehicle_style_hint),
             )
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_vehicle_focus_cyber),
+                checked = app.vela.ui.FocusStylePref.cyber.value,
+                onCheckedChange = { app.vela.ui.FocusStylePref.set(context, it) },
+                hint = stringResource(R.string.settings_vehicle_focus_cyber_hint),
+            )
         }
         GroupDivider()
         ToggleRow(

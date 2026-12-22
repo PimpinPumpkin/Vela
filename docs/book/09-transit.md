@@ -181,6 +181,9 @@ map and draws the vehicles there, working out the map's camera from where four p
 screen. The hard part is not the drawing but the resting: a bus moves less than a pixel in most frames, so a frame is
 drawn only when something would look different.
 
+The palette button on a vehicle's card is there for fun: the city goes dark except for the line's own corridor, the route turns to
+neon, and a pillar with a countdown stands on each next stop. Following then means riding behind the vehicle.
+
 ### Bike-share stations
 
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers

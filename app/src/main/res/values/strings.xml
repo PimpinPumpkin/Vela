@@ -1412,6 +1412,11 @@
     <string name="live_vehicle_follow">Follow</string>
     <string name="live_vehicle_following">Following</string>
     <string name="live_vehicle_follow_lost">This vehicle stopped reporting its position, so Follow ended.</string>
+    <string name="settings_vehicle_focus_cyber">Cyber style for the picked vehicle</string>
+    <string name="settings_vehicle_focus_cyber_hint">Dims the map around the line, draws the way ahead in neon, stands a light and a countdown on the next stops, and follows from behind with the map tilted. The palette button on the vehicle\'s card switches it too.</string>
+    <string name="live_vehicle_style_toggle">Switch between the normal and the Cyber style</string>
+    <string name="live_vehicle_cyber_next">next %1$s  %2$s</string>
+    <string name="live_vehicle_cyber_then">then %1$s</string>
     <string name="map_layers_moving_transit">Transit vehicles</string>
     <string name="map_layers_bike_share">Bike share</string>
     <string name="map_layers_terrain">Terrain</string>
