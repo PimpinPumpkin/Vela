@@ -257,6 +257,63 @@ class WebPopularTimesFetcher @Inject constructor(
         return reply?.takeIf { it.isNotEmpty() }
     }
 
+    /** Google Search's own month table for a city ("Davis weather by month"), or null when the page carries none and the
+     *  caller asks Open-Meteo instead. Same session and warm-up as the popular-times page. */
+    suspend fun fetchClimate(place: Place, currentMonth: Int): app.vela.core.area.ClimateTable? {
+        if (place.name.isBlank()) return null
+        if (app.vela.ui.GoogleFree.on.value) return null
+        val query = app.vela.core.area.ClimateQuery.text(place.name, place.address, place.location)
+        val hl = WebReviewsFetcher.reviewsHl()
+        val url = "https://www.google.com/search?q=${enc(query)}&hl=${enc(hl)}"
+        Log.i("VelaArea", "climate ask q=\"$query\" hl=$hl")
+        val reply = session {
+            request(TOTAL_TIMEOUT_MS) { id ->
+                ensureWarm()
+                evaluate(climateScriptOf(id, url))
+            }
+        }
+        val (diag, raw) = splitClimateDiag(reply)
+        Log.i("VelaArea", "climate page diag=${diag ?: "none"} bytes=${raw?.length ?: -1}")
+        if (raw.isNullOrEmpty()) { Log.i("VelaArea", "climate parse=null reason=no-page"); return null }
+        val table = runCatching { app.vela.core.area.SearchClimateParser.parse(raw, currentMonth) }.getOrNull()
+        Log.i("VelaArea", "climate parse=" + (table?.let { "rows=${it.rows.size}" }
+            ?: "null reason=${app.vela.core.area.SearchClimateParser.whyNot(raw)}"))
+        if (table != null || diag?.contains("\"shell\":true") != true) return table
+        return fetchClimateByNavigation(url, currentMonth)
+    }
+
+    /** The shell's script is a JavaScript check that a fetch cannot pass: only a page that runs it
+     *  is sent on to the full results page (a 94 KB shell first, then 495 KB with the table). So the hidden view loads the URL itself and reads the three month tables out of
+     *  the finished document, a few KB over the bridge instead of the 2 MB page. */
+    private suspend fun fetchClimateByNavigation(url: String, currentMonth: Int): app.vela.core.area.ClimateTable? {
+        val t0 = System.currentTimeMillis()
+        val reply = session {
+            try {
+                request(CLIMATE_NAV_TIMEOUT_MS) { id ->
+                    ensureWarm()
+                    load(url, id)
+                    while (isPending(id) && System.currentTimeMillis() - t0 < CLIMATE_NAV_TIMEOUT_MS - 2_000L) {
+                        kotlinx.coroutines.delay(700)
+                        evaluate(climateDomScriptOf(id, final = false))
+                    }
+                    if (isPending(id)) evaluate(climateDomScriptOf(id, final = true))
+                }
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main) {
+                    webView?.let { runCatching { it.stopLoading(); it.loadUrl("about:blank") } }
+                    warm = null
+                }
+            }
+        }
+        val (diag, raw) = splitClimateDiag(reply)
+        Log.i("VelaArea", "climate nav diag=${diag ?: "none"} bytes=${raw?.length ?: -1} ms=${System.currentTimeMillis() - t0}")
+        if (raw.isNullOrEmpty()) { Log.i("VelaArea", "climate nav parse=null reason=no-page"); return null }
+        val table = runCatching { app.vela.core.area.SearchClimateParser.parse(raw, currentMonth) }.getOrNull()
+        Log.i("VelaArea", "climate nav parse=" + (table?.let { "rows=${it.rows.size}" }
+            ?: "null reason=${app.vela.core.area.SearchClimateParser.whyNot(raw)}"))
+        return table
+    }
+
     override fun onReaped() {
         warm = null
     }
@@ -285,6 +342,7 @@ class WebPopularTimesFetcher @Inject constructor(
         const val TAG = "VelaWeb"
         const val TOTAL_TIMEOUT_MS = 22_000L
         const val NAV_TIMEOUT_MS = 24_000L
+        const val CLIMATE_NAV_TIMEOUT_MS = 20_000L
         const val SETTLE_MS = 1_200L
         const val MAX_WARM_MS = 9_000L
     }
@@ -307,6 +365,78 @@ internal fun popularDomScriptOf(id: String, fid: String, final: Boolean): String
             if (full || ($final && ready && about && h.length > 300000)) VelaBridge.onResult(${q(id)}, h.slice(0, 2000000));
             else if ($final) VelaBridge.onResult(${q(id)}, "");
           } catch (e) { if ($final) VelaBridge.onResult(${q(id)}, ""); }
+        })();
+    """.trimIndent()
+}
+
+/** The climate script's reply is one `VDIAG {json}` line, then the page: (diag, page). */
+internal fun splitClimateDiag(reply: String?): Pair<String?, String?> {
+    if (reply == null || !reply.startsWith("VDIAG ")) return null to reply
+    val nl = reply.indexOf('\n')
+    if (nl < 0) return reply.removePrefix("VDIAG ") to ""
+    return reply.substring(6, nl) to reply.substring(nl + 1)
+}
+
+/** Reads the month tables out of the loaded results page for request [id]: once the document holds
+ *  `["Temperatures"` and is past loading, the Temperatures, Rainfall and Snowfall arrays (20 KB from
+ *  each marker) go over the bridge behind a `VDIAG` line. [final] sends a diagnostic even without
+ *  the marker (the page's path, its size and the head of the document) so the log shows what loaded. */
+internal fun climateDomScriptOf(id: String, final: Boolean): String {
+    val idj = "\"" + id.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    return """
+        (function(){
+          try {
+            var h = document.documentElement ? document.documentElement.outerHTML : "";
+            var i = h.indexOf('["Temperatures"');
+            var ready = document.readyState !== "loading";
+            if (i < 0 || !ready) {
+              if ($final) VelaBridge.onResult($idj, "VDIAG " + JSON.stringify({nav:true, marker:i >= 0, ready:ready, bytes:h.length, path:location.pathname}) + "\n" + h.slice(0, 400000));
+              return;
+            }
+            var out = [];
+            ['["Temperatures"', '["Rainfall"', '["Snowfall"'].forEach(function(k){
+              var j = h.indexOf(k);
+              if (j >= 0) out.push(h.slice(j, j + 20000));
+            });
+            VelaBridge.onResult($idj, "VDIAG " + JSON.stringify({nav:true, marker:true, ready:true, bytes:h.length, path:location.pathname}) + "\n" + out.join("\n"));
+          } catch (e) { if ($final) VelaBridge.onResult($idj, ""); }
+        })();
+    """.trimIndent()
+}
+
+/** Fetches [url] and, when the first answer is Google's shell without the table, the page its `&sei=` token names. */
+internal fun climateScriptOf(id: String, url: String): String {
+    fun jsStr(s: String): String =
+        "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+    val u = jsStr(url)
+    val idj = jsStr(id)
+    return """
+        (function(){
+          try {
+            var d = {first:0, shell:false, sei:false, second:-1, marker:false, used:"first"};
+            var out = function(t){ VelaBridge.onResult($idj, "VDIAG " + JSON.stringify(d) + "\n" + t.slice(0, 2000000)); };
+            var hdrs = {credentials:"include", headers:{"accept-language":"en-US,en;q=0.9"}};
+            fetch($u, hdrs)
+              .then(function(r){ return r.text(); })
+              .then(function(t){
+                d.first = t.length;
+                if (t.indexOf("Temperatures") >= 0) { d.marker = true; out(t); return; }
+                var m = t.match(/enablejs\?sei=([A-Za-z0-9_-]+)/);
+                d.shell = !!m;
+                if (!m) { out(t); return; }
+                d.sei = true;
+                fetch($u + "&sei=" + encodeURIComponent(m[1]), hdrs)
+                  .then(function(r2){ return r2.text(); })
+                  .then(function(t2){
+                    d.second = t2.length;
+                    d.marker = t2.indexOf("Temperatures") >= 0;
+                    if (d.marker) d.used = "second";
+                    out(d.marker ? t2 : t);
+                  })
+                  .catch(function(e){ out(t); });
+              })
+              .catch(function(e){ VelaBridge.onResult($idj, ""); });
+          } catch(e){ VelaBridge.onResult($idj, ""); }
         })();
     """.trimIndent()
 }

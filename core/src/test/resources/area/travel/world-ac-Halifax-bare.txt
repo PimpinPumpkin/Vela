@@ -1,0 +1,6 @@
+)]}'
+
+1156
+[["wrb.fr","H028ib","[[[[3,\"Halifax, Nova Scotia, Canada\",\"Halifax\",null,\"/m/02qjb7z\",null,null,null,null,null,null,3,0.8272252678871155],[[[1,\"Halifax Stanfield International Airport\",\"Halifax\",null,\"/m/02qjb7z\",\"YHZ\",null,null,\"YHZ\",null,null,1],\"16 mi\"]]],[[3,\"Halifax, United Kingdom\",\"Halifax\",\"Town in England\",\"/m/0cdw6\",null,null,null,null,null,null,3,0.5283957123756409],[[[1,\"Manchester Airport\",\"Manchester\",null,\"/m/052bw\",\"MAN\",null,null,\"MAN\",null,null,1],\"30 mi\"]]],[[4,\"Halifax County, Virginia\",\"Halifax County\",\"County in Virginia\",\"/m/0mnst\",null,null,null,null,null,null,4,0.3110460638999939]],[[4,\"Halifax County, North Carolina\",\"Halifax County\",\"County in North Carolina\",\"/m/0n46s\",null,null,null,null,null,null,4,0.30123770236968994]],[[3,\"Halifax, Massachusetts\",\"Halifax\",\"Town in Massachusetts\",\"/m/0t_km\",null,null,null,null,null,null,3,0.278866171836853],[[[1,\"Boston Logan International Airport\",\"Boston\",null,\"/m/01cx_\",\"BOS\",null,null,\"BOS\",null,null,1],\"26 mi\"]]]]]",null,null,null,"generic"],["di",63],["af.httprm",62,"-6259029554388781695",28]]
+26
+[["e",4,null,null,1194]]

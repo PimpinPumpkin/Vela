@@ -1523,7 +1523,8 @@ fun MapScreen(
                         // surfaces below, Google-style); the top bar keeps only the category
                         // chips, and only on the bare map (in landscape they already rendered
                         // beside the bar above).
-                        !landscapeOneLine && state.selected == null && state.results.isEmpty() -> CategoryChips(
+                        // They also stay over an open city or neighborhood, to look for something in it.
+                        !landscapeOneLine && (state.selected == null || chipsOverArea(state)) && state.results.isEmpty() -> CategoryChips(
                             onPick = vm::quickSearch,
                             modifier = Modifier.padding(top = 8.dp),
                         )

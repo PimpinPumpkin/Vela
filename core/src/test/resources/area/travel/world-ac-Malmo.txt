@@ -1,0 +1,6 @@
+)]}'
+
+484
+[["wrb.fr","H028ib","[[[[3,\"Malmö Municipality, Sweden\",\"Malmö Municipality\",\"Municipality in Sweden\",\"/m/03zvnf\",null,null,null,null,null,null,3,0.7715158462524414],[[[1,\"Copenhagen Airport\",\"Copenhagen\",null,\"/m/01lfy\",\"CPH\",null,null,\"CPH\",null,null,1],\"11 mi\"],[[1,\"Malmö Airport\",\"Malmö Municipality\",null,\"/m/03zvnf\",\"MMX\",null,null,\"MMX\",null,null,1],\"16 mi\"]]]]]",null,null,null,"generic"],["di",42],["af.httprm",41,"6272633384841038098",28]]
+25
+[["e",4,null,null,524]]

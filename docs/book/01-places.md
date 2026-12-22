@@ -56,6 +56,13 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+### A city, a region or a country
+
+A tapped city label, or a search for exactly a city's or a country's name, opens a page made for it. "When to visit" starts
+folded and holds the climate and the crowds of each month; below it are hotels, sights and the weather now. With Google off the same
+page comes from Wikipedia, Wikidata, NASA and Open-Meteo. [SPEC 5.13](../../SPEC.md#513-city-region-and-country-pages) says where
+each part comes from.
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

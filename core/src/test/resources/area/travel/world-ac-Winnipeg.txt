@@ -1,0 +1,6 @@
+)]}'
+
+381
+[["wrb.fr","H028ib","[[[[3,\"Winnipeg, Manitoba, Canada\",\"Winnipeg\",\"City in Manitoba, Canada\",\"/m/0pmq2\",null,null,null,null,null,null,3,0.804796040058136],[[[1,\"Winnipeg Richardson International Airport\",\"Winnipeg\",null,\"/m/0pmq2\",\"YWG\",null,null,\"YWG\",null,null,1],\"4 mi\"]]]]]",null,null,null,"generic"],["di",50],["af.httprm",49,"-9207194888608407190",31]]
+25
+[["e",4,null,null,417]]
