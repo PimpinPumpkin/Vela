@@ -57,6 +57,13 @@ internal object CompassSensor {
         declination = GeomagneticField(lat.toFloat(), lng.toFloat(), 0f, System.currentTimeMillis()).declination
     }
 
+    /** A magnetic-north [azimuth] (the view model's browse compass) as true north at [at]. Unchanged without a fix. */
+    fun trueHeading(azimuth: Float, at: app.vela.core.model.LatLng?): Float {
+        if (at == null) return azimuth
+        setLocation(at.lat, at.lng)
+        return (azimuth + declination + 720f) % 360f
+    }
+
     /** False on a device with no rotation sensor: there is no heading to follow. */
     fun present(context: Context): Boolean =
         context.applicationContext.getSystemService<SensorManager>()?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null

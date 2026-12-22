@@ -384,10 +384,10 @@ private var lastOsmStationsKey: List<Boolean>? = null
 private const val AMBIENT_INDEX_PROP = "vela-ambient-index"
 private const val ACCURACY_SRC = "vela-me-accuracy-src"
 private const val ACCURACY_LAYER = "vela-me-accuracy"
-// Only a genuinely vague fix earns the halo: coarse-permission and network fixes report hundreds to
-// thousands of meters; normal GPS (3-30 m) stays a plain dot.
-private const val ACCURACY_HALO_MIN_M = 100f
+// The same circle for a normal fix, on the dot's own source (PuckLook.ACCURACY_CIRCLE_MAX_M).
+private const val ACCURACY_RING_LAYER = "vela-me-accuracy-ring"
 private const val ME_SRC = "vela-me-src"
+private const val ME_GLOW_LAYER = "vela-me-glow"
 private const val ME_LAYER = "vela-me"
 private const val ME_ARROW_LAYER = "vela-me-arrow"
 private const val ME_ARROW_IMG = "vela-arrow"
@@ -561,6 +561,8 @@ private var lastSavedIconTick = -1
 private var lastAppliedSavedPins: List<SavedPin>? = null // saved-place pins (issue #171), same gate pattern
 private var lastAccuracyLoc: LatLng? = null
 private var lastAccuracyM: Float? = null
+private var lastRingM: Float? = null // the radius ACCURACY_RING_LAYER was last given; null = hidden, as a fresh style has it
+private var lastRingLat = 0.0
 private var parkingApplied = false // distinguishes "never applied" from "applied null"
 private var lastAppliedSvPose: DoubleArray? = null // Street View pose identity-gate (same pattern)
 private var lastAppliedControls: List<app.vela.core.data.TrafficControl>? = null
@@ -932,7 +934,7 @@ fun VelaMapView(
     // pulsing mph" replay artifact. At speedup=1 every formula is byte-identical to before.
     replaySpeedup: Float = 1f,
     replaying: Boolean = false, // trip replay: synthetic fixes, so LIVE sensors must stay out of the puck
-    compassHeading: Float? = null, // device facing (sensor); points the browse cone when stopped
+    compassHeading: Float? = null, // device facing (sensor); points the dot's arrowhead when stopped
     locationStale: Boolean = false,
     cameraTarget: LatLng?,
     cameraTargetZoom: Double? = null, // deep-link z= override for the target fly (null = default framing)
@@ -1300,7 +1302,9 @@ fun VelaMapView(
     // [0] 1 while the snap's offset moves the dot (`roadSnapOff` not set), [1] the heading the
     // road steers the view by (`roadHeading`, #1131), NaN while the course does.
     val snapUse = remember { doubleArrayOf(1.0, Double.NaN) }
-    val compassHeadingHolder = rememberUpdatedState(compassHeading) // device facing, for the beam
+    // Device facing, for the arrowhead. The sensor reads magnetic north and the map is on true north.
+    val trueCompassHeading = compassHeading?.let { CompassSensor.trueHeading(it, myLocation) }
+    val compassHeadingHolder = rememberUpdatedState(trueCompassHeading)
     val driveFollowingHolder = rememberUpdatedState(driveFollowing)
     val navFreeHolder = rememberUpdatedState(navFreeDrawn)
     val browseCam = remember { doubleArrayOf(Double.NaN, Double.NaN) } // eased free-drive camera [lat,lng]; NaN = re-seed
@@ -3513,8 +3517,12 @@ fun VelaMapView(
             if (MapHidden.keepsFrameRate(moved || !zoomEase.isNaN() || browseFlying[0], hidden)) idleFrames = 0
             if (!hidden && (moved || !zoomEase.isNaN())) {
                 // The dot where the block above put it (the eased position, or the fix).
-                setMeSource(style, LatLng(dotLat, dotLng), beam)
-                browseDot[0] = dotLat; browseDot[1] = dotLng
+                // The source holds the dot in map coordinates, so the camera moving alone (a pinch,
+                // the follow's ease) changes nothing in it: only the dot's own move or turn does.
+                if (lastBrowse[0].isNaN() || dotMoved || kotlin.math.abs(beam - lastBrowse[2]) > 0.4) {
+                    setMeSource(style, LatLng(dotLat, dotLng), beam)
+                    browseDot[0] = dotLat; browseDot[1] = dotLng
+                }
                 if (cam != null && !scaling[0] && !shoving[0] && !twoDown[0] && !browseFlying[0]) {
                     if (attSettling || !zoomEase.isNaN() || (browseDrive[1] > 0.5 && !northLockHolder.value && app.vela.ui.TurnWithTravel.on.value)) {
                         // Easing attitude (course-up while driving, back to north-up flat
@@ -5865,7 +5873,7 @@ fun VelaMapView(
             }
         } else null
         val displayLoc = snap?.first ?: myLocation
-        // Browse cone points the device-facing compass (sensor) when we have it — a stopped
+        // The browse arrowhead points the device-facing compass (sensor) when we have it. A stopped
         // phone has no GPS course, so this is the only honest "which way am I facing". Nav is
         // unaffected: there `snap.second` (the road heading) wins, and off-route falls to myBearing.
         // Off-route/no-course fallback while NAVIGATING: use the engaged puck's own route-derived
@@ -5873,7 +5881,7 @@ fun VelaMapView(
         // This is the replay fix: recorded traces often carry no per-fix bearing (no doppler at low
         // speed / older devices), so `myBearing` is null and, with no snap, displayBearing went null —
         // which hid the arrow and left only the dot. The puck always has a route bearing when engaged.
-        val displayBearing = snap?.second ?: (if (!navMode) compassHeading else null) ?: myBearing
+        val displayBearing = snap?.second ?: (if (!navMode) trueCompassHeading else null) ?: myBearing
             ?: (if (navMode && navPuck.engaged) navPuck.displayBearing.takeIf { !it.isNaN() } else null)
         // While the free-drive ticker owns the source, hand applyData the SMOOTHED beam so a
         // compass-driven recomposition can't repaint the raw (jittery) angle between frames.
@@ -6181,6 +6189,7 @@ fun VelaMapView(
                 lastRouteMode = -1
                 lastBrowseGradKey = null
                 lastMeLayerKey = null
+                lastRingM = null
                 puckOverlayHidLayer[0] = false // fresh style re-created the symbol puck; the ticker re-hides it (puckOverlayOwnsArrow keeps applyData from showing it meanwhile)
                 lastEnsureKey[0] = -1 // fresh style dropped the overlay layers - re-ensure on next pass
                 lastGradM[0] = -1e9 // force the nav split to re-render on the fresh style
@@ -6860,7 +6869,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         }
     }
 
-    if (style.getImage(ME_ARROW_IMG) == null) style.addImage(ME_ARROW_IMG, arrowBitmap())
+    if (style.getImage(ME_ARROW_IMG) == null) style.addImage(ME_ARROW_IMG, PuckLook.arrowheadBitmap())
     if (style.getImage(NAV_PUCK_IMG) == null) style.addImage(NAV_PUCK_IMG, navPuckBitmap())
 
     // Terrain relief — only over the OpenMapTiles basemap (the keyless path).
@@ -7602,22 +7611,22 @@ PropertyFactory.iconPadding(2f),
         style.place(stations, MapLayerOrder.osmStations(StyleStack(style)))
     }
     if (style.getSource(ACCURACY_SRC) == null) {
-        style.addSource(GeoJsonSource(ACCURACY_SRC, GeoJsonOptions().withMaxZoom(14)))
+        style.addSource(GeoJsonSource(ACCURACY_SRC, GeoJsonOptions().withMaxZoom(14).withTolerance(0f)))
         // The accuracy halo: a translucent disc drawn at the fix's REAL uncertainty radius, so an
         // approximate-only permission (or a weak network fix) reads as "somewhere in this
         // blob" instead of a falsely-precise dot. A polygon in meters, so it scales with zoom.
+        // A normal fix has the same circle on the dot's own source (ACCURACY_RING_LAYER, below).
         style.addLayer(
             FillLayer(ACCURACY_LAYER, ACCURACY_SRC).withProperties(
-                PropertyFactory.fillColor("#4285F4"),
-                // 0.22 + a real edge line: 0.12-0.15 vanished into the dark basemap's own blue.
-                PropertyFactory.fillOpacity(0.22f),
+                PropertyFactory.fillColor(PuckLook.BLUE),
+                PropertyFactory.fillOpacity(PuckLook.ACCURACY_FILL_ALPHA),
             ),
         )
         style.addLayer(
             LineLayer(ACCURACY_LAYER + "-edge", ACCURACY_SRC).withProperties(
-                PropertyFactory.lineColor("#4285F4"),
-                PropertyFactory.lineOpacity(0.8f),
-                PropertyFactory.lineWidth(1.5f),
+                PropertyFactory.lineColor(PuckLook.BLUE),
+                PropertyFactory.lineOpacity(PuckLook.ACCURACY_EDGE_ALPHA),
+                PropertyFactory.lineWidth(PuckLook.ACCURACY_EDGE_DP),
             ),
         )
     }
@@ -7627,24 +7636,49 @@ PropertyFactory.iconPadding(2f),
         // next, 13 px at z19 and 30 px past z20, while the map under it held still. One point costs
         // nothing to re-cut.
         style.addSource(GeoJsonSource(ME_SRC, GeoJsonOptions().withMaxZoom(22)))
-        // Heading beam first so it sits BENEATH the dot (Google order): the
-        // translucent cone fans out from under the dot in the facing direction.
+        // The accuracy circle of a normal fix: it glides with the dot and is round at every zoom.
+        // applyData gives it its radius and opacity. Born see-through, or its first show would
+        // fade down from solid blue.
+        style.addLayer(
+            CircleLayer(ACCURACY_RING_LAYER, ME_SRC).withProperties(
+                PropertyFactory.circleColor(PuckLook.BLUE),
+                PropertyFactory.circleStrokeColor(PuckLook.BLUE),
+                PropertyFactory.circleStrokeWidth(PuckLook.ACCURACY_EDGE_DP),
+                PropertyFactory.circleRadius(0f),
+                PropertyFactory.circleOpacity(0f),
+                PropertyFactory.circleStrokeOpacity(0f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+                PropertyFactory.visibility(Property.NONE),
+            ),
+        )
+        style.addLayer(
+            CircleLayer(ME_GLOW_LAYER, ME_SRC).withProperties(
+                PropertyFactory.circleColor(PuckLook.BLUE),
+                PropertyFactory.circleRadius(PuckLook.byZoom(PuckLook.GLOW_RADIUS_DP)),
+                PropertyFactory.circleBlur(PuckLook.GLOW_BLUR),
+                PropertyFactory.circleOpacity(PuckLook.GLOW_ALPHA),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+            ),
+        )
+        // The arrowhead beside the dot, flat on the map, pointing where the phone points.
         style.addLayer(
             SymbolLayer(ME_ARROW_LAYER, ME_SRC).withProperties(
                 PropertyFactory.iconImage(ME_ARROW_IMG),
                 PropertyFactory.iconRotate(Expression.get("bearing")),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
         )
-        // The location dot on top — Google's location blue with a white ring.
+        // The location dot on top. It lies on the ground: a flat ellipse on a tilted map (PuckLook).
         style.addLayer(
             CircleLayer(ME_LAYER, ME_SRC).withProperties(
-                PropertyFactory.circleColor("#4285F4"),
-                PropertyFactory.circleRadius(7f),
+                PropertyFactory.circleColor(PuckLook.BLUE),
+                PropertyFactory.circleRadius(PuckLook.byZoom(PuckLook.CORE_RADIUS_DP)),
                 PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleStrokeWidth(3f),
+                PropertyFactory.circleStrokeWidth(PuckLook.byZoom(PuckLook.RING_DP)),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
             ),
         )
     }
@@ -11298,14 +11332,34 @@ private fun setMeSource(style: Style, p: LatLng, bearing: Float) {
     )
 }
 
-/** A 64-point geodesic circle polygon of [radiusM] meters around [center] - the accuracy halo's
+/** Gives the accuracy circle on the dot's own point its radius of [radiusM] meters at every zoom,
+ *  or hides it. It doubles with each zoom level, like the ground, and is see-through while it
+ *  would be under the dot. */
+private fun applyAccuracyRing(style: Style, radiusM: Float?, me: LatLng?) {
+    val ring = style.getLayer(ACCURACY_RING_LAYER) ?: return
+    if (radiusM == null || me == null) {
+        ring.setProperties(PropertyFactory.visibility(Property.NONE))
+        return
+    }
+    fun stopAt(z: Double) = Expression.stop(z, PuckLook.accuracyRadiusDp(radiusM, z, me.lat).toFloat())
+    fun shown(alpha: Float) =
+        Expression.step(Expression.zoom(), Expression.literal(0f), Expression.stop(PuckLook.accuracyFromZoom(radiusM, me.lat), alpha))
+    ring.setProperties(
+        PropertyFactory.circleRadius(Expression.interpolate(Expression.exponential(2f), Expression.zoom(), stopAt(0.0), stopAt(24.0))),
+        PropertyFactory.circleOpacity(shown(PuckLook.ACCURACY_FILL_ALPHA)),
+        PropertyFactory.circleStrokeOpacity(shown(PuckLook.ACCURACY_EDGE_ALPHA)),
+        PropertyFactory.visibility(Property.VISIBLE),
+    )
+}
+
+/** A 128-point geodesic circle polygon of [radiusM] meters around [center] - the accuracy halo's
  *  geometry (drawn in real meters, so it grows and shrinks with the zoom like the world does). */
 private fun accuracyCircle(center: LatLng, radiusM: Double): org.maplibre.geojson.Polygon {
     val latR = Math.toRadians(center.lat)
     val dLat = radiusM / 111_320.0
     val dLng = radiusM / (111_320.0 * Math.cos(latR)).coerceAtLeast(1.0)
-    val pts = (0..64).map { i ->
-        val a = 2.0 * Math.PI * i / 64
+    val pts = (0..128).map { i ->
+        val a = 2.0 * Math.PI * i / 128
         Point.fromLngLat(center.lng + dLng * Math.sin(a), center.lat + dLat * Math.cos(a))
     }
     return org.maplibre.geojson.Polygon.fromLngLats(listOf(pts))
@@ -11626,10 +11680,18 @@ private fun applyData(
         gpxTrack.line.last().distanceTo(route.last()) <= app.vela.core.data.TrackRide.END_M
     val routeDashed = routeDashedIn && !onGpxTrack
     applyGpxTrack(style, context, gpxTrack)
-    // Accuracy halo: shown only for a vague fix (see ACCURACY_HALO_MIN_M) and never during nav,
-    // where the puck snaps to the road anyway. Identity-gated like everything else here. Not while
-    // nothing of the map can be seen (MapHidden), like the dot below: each fix would draw a frame.
-    val wantAcc = if (!navMode && me != null && meAccuracyM != null && meAccuracyM > ACCURACY_HALO_MIN_M) meAccuracyM else null
+    // The fix's true accuracy, never a minimum and never during nav, where the puck snaps to the
+    // road anyway: up to PuckLook.ACCURACY_CIRCLE_MAX_M a circle on the dot's own point, above it
+    // the polygon. Not while nothing of the map can be seen (MapHidden), like the dot below: each
+    // fix would draw a frame.
+    val trueAcc = if (!navMode && me != null) meAccuracyM?.takeIf { it > 0f } else null
+    val wantAcc = trueAcc?.takeIf { it > PuckLook.ACCURACY_CIRCLE_MAX_M }
+    val wantRing = trueAcc?.takeIf { wantAcc == null }
+    if (!MapHidden.now && (PuckLook.accuracyChanged(lastRingM, wantRing) || (wantRing != null && me != null && kotlin.math.abs(me.lat - lastRingLat) > 0.5))) {
+        applyAccuracyRing(style, wantRing, me)
+        lastRingM = wantRing
+        if (me != null) lastRingLat = me.lat
+    }
     if (!MapHidden.now && (me !== lastAccuracyLoc || wantAcc != lastAccuracyM)) {
         val fc = if (wantAcc == null || me == null) FeatureCollection.fromFeatures(emptyList<Feature>())
         else FeatureCollection.fromFeature(Feature.fromGeometry(accuracyCircle(me, wantAcc.toDouble())))
@@ -12149,7 +12211,7 @@ private fun applyData(
 
     // Two modes, Google-style. NAV: the puck IS the position — a solid blue arrow — so
     // hide the dot and swap the heading layer's icon to the arrow. BROWSE: the blue dot
-    // (gray when the fix is stale) + a faint heading cone. The cone/puck both hide while
+    // (gray when the fix is stale) + an arrowhead beside it. The arrowhead/puck both hide while
     // stale (old bearing).
     val showPuck = navMode && me != null && bearing != null && !meStale
     // Key-gated (AUDIT FIX 3b): four JNI property sets per recomposition for values that only
@@ -12159,11 +12221,15 @@ private fun applyData(
     if (meLayerKey != lastMeLayerKey) {
         lastMeLayerKey = meLayerKey
         style.getLayer(ME_LAYER)?.setProperties(
-            PropertyFactory.circleColor(if (meStale) "#9AA0A6" else "#4285F4"),
+            PropertyFactory.circleColor(if (meStale) PuckLook.STALE else PuckLook.BLUE),
             PropertyFactory.visibility(if (showPuck) Property.NONE else Property.VISIBLE),
+        )
+        style.getLayer(ME_GLOW_LAYER)?.setProperties(
+            PropertyFactory.visibility(if (showPuck || meStale) Property.NONE else Property.VISIBLE),
         )
         style.getLayer(ME_ARROW_LAYER)?.setProperties(
             PropertyFactory.iconImage(if (navMode) NAV_PUCK_IMG else ME_ARROW_IMG),
+            if (navMode) PropertyFactory.iconSize(1f) else PropertyFactory.iconSize(PuckLook.byZoom(1f)),
             PropertyFactory.visibility(if (me != null && bearing != null && !meStale && !puckOverlayOwnsArrow) Property.VISIBLE else Property.NONE),
         )
     }
@@ -12181,49 +12247,6 @@ private fun applyData(
         lastAppliedPreview = preview
         previewApplied = true
     }
-}
-
-/** Google-style heading beam: a translucent blue cone whose apex sits at the
- *  location dot (bitmap center) and fans out toward north (0°); rotated by the
- *  device bearing + drawn beneath the dot, it reads like Google's "flashlight"
- *  direction indicator rather than a hard arrow. */
-private fun arrowBitmap(): Bitmap {
-    val size = 132
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    val cx = size / 2f
-    val tipY = 8f
-    val path = Path().apply {
-        moveTo(cx, cx)               // apex at center (under the dot)
-        lineTo(cx - 44f, tipY)
-        quadTo(cx, tipY - 8f, cx + 44f, tipY)
-        close()
-    }
-    canvas.drawPath(
-        path,
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            // Issue #289: the beam was hard to see, and the reason was WHERE its opacity sat, not
-            // just how much of it there was. A two-stop gradient ran from alpha 150 at the APEX to
-            // 0 at the tip - but the apex is underneath the location dot, so the strongest part
-            // was hidden and everything actually visible had already faded most of the way out.
-            // Three stops instead, holding real opacity across the part that clears the dot and
-            // only dying at the very tip, which is how Google's reads (the reporter attached
-            // Google's beam as the reference).
-            shader = android.graphics.LinearGradient(
-                cx, cx, cx, tipY,
-                intArrayOf(
-                    android.graphics.Color.argb(210, 66, 133, 244),
-                    android.graphics.Color.argb(165, 66, 133, 244),
-                    android.graphics.Color.argb(0, 66, 133, 244),
-                ),
-                // 0.30 is roughly where the dot's edge is, so the mid stop is the first thing the
-                // eye actually sees; the long run to the tip keeps the soft fade.
-                floatArrayOf(0f, 0.30f, 1f),
-                android.graphics.Shader.TileMode.CLAMP,
-            )
-        },
-    )
-    return bmp
 }
 
 /** Navigation puck: a WHITE chevron inside a filled BRIGHT-NAVY circle with a soft drop shadow

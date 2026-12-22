@@ -5069,6 +5069,15 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   sources, up to z14), except in low data mode.
 - The button's glyph is the location dot when the map is not on you, a compass when it is, and the compass on teal in heading
   follow (`LocateMode`).
+- The dot (`PuckLook`, layers of `ME_SRC` from the bottom): the accuracy circle, a glow, a solid arrowhead where the phone
+  points, and the blue core in its white ring. All of them lie on the ground (pitch alignment `map`), so they flatten with the
+  tilt. The dot and the arrowhead are full size from z15 and shrink to 0.735 at z10. The compass is corrected to true north
+  before it turns the arrowhead (`CompassSensor.trueHeading`). A stale position is a gray dot with no glow and no arrowhead.
+- The accuracy circle has the fix's true radius, with no minimum, and shows from the zoom where it is wider than the dot's glow
+  (14.5 dp). Up to 150 m it is a circle on the dot's own point (`ACCURACY_RING_LAYER`), so it glides with the dot, and a
+  radius that changes by under 5% (at least half a meter) draws nothing. A wider one is the polygon of `ACCURACY_SRC`: a circle
+  goes out of sight with the map tile its center is on. None in a drive.
+- The follow writes the dot's source only when the dot moves or turns, not when only the camera does.
 - A turn by two fingers keeps the follow, at the new bearing (4.7, `browseUserTurn`), except at driving
   speed, in heading follow or with "Smooth zoom" off: there it releases the follow.
 
@@ -8123,7 +8132,7 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 | 18 | ambient, markers, traffic controls, transit stops |
 | 16 | plate cameras, their clusters, speed cameras, transit line labels, custom-map shapes, the shape being drawn |
 | 22 | me (the location dot, see above) |
-| 14 | accuracy disc, transit lines |
+| 14 | accuracy disc of an approximate location, transit lines |
 | 12 | parking, saved, Street View |
 
 - Every `setGeoJson` and `setProperties` is identity-gated by a `lastApplied` holder. Every such
