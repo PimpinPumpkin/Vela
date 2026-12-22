@@ -29,9 +29,11 @@ class FerryTimetableTest {
         assertEquals(listOf(0L, 12L), asked.map { (it - t0) / 3_600 })
     }
 
-    @Test fun aFailedPageGivesNothingRatherThanHalf() {
+    @Test fun aFailedPageKeepsWhatCameBeforeIt() {
         var n = 0
-        assertNull(Transitous.ferryTimetable(stop(), t0, t0 + 3 * day) { _, at -> if (n++ == 1) null else page(at) })
+        val part = Transitous.ferryTimetable(stop(), t0, t0 + 3 * day) { _, at -> if (n++ == 1) null else page(at) }
+        org.junit.Assert.assertTrue("what came before the failure", part!!.lines.isNotEmpty())
+        assertNull("nothing before it", Transitous.ferryTimetable(stop(), t0, t0 + 3 * day) { _, _ -> null })
     }
 
     @Test fun aTerminalWithManyIdsStaysUnderTheRequestLimit() {

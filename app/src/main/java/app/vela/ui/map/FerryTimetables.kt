@@ -50,11 +50,14 @@ internal class FerryTimetables(dir: File, private val fetch: suspend (LatLng, Lo
 
     init { instance = this }
 
-    /** Fetches and keeps the terminal's timetable. False when nothing came back; an earlier copy stays. */
+    /** Fetches and keeps the terminal's timetable. False when nothing came back, or only a part that ends before the earlier copy does; that copy then stays. */
     suspend fun save(at: LatLng, nowSec: Long = DemoClock.nowSec()): Boolean {
         val board = fetch(at, nowSec, nowSec + DAYS * 86_400L) ?: return false
-        withContext(Dispatchers.IO) { kept.put(at.lat, at.lng, board) }
-        return true
+        val ends = lastOf(board) ?: return false
+        return withContext(Dispatchers.IO) {
+            val before = kept.get(at.lat, at.lng)?.board?.let(::lastOf)
+            (before == null || before < nowSec || ends >= before).also { if (it) kept.put(at.lat, at.lng, board) }
+        }
     }
 
     /** The saved sailings that have not left yet, with when they were saved; null when there are none. */
@@ -77,6 +80,8 @@ internal class FerryTimetables(dir: File, private val fetch: suspend (LatLng, Lo
                 .filter { it.upcoming.isNotEmpty() }.sortedBy { it.upcoming.first().epochSec }
             return if (lines.isEmpty()) null else board.copy(lines = lines)
         }
+
+        private fun lastOf(board: StopDepartures): Long? = board.lines.flatMap { it.upcoming }.mapNotNull { it.epochSec }.maxOrNull()
 
         internal fun hasFerry(board: StopDepartures?): Boolean = board?.lines?.any { it.mode == TransitMode.FERRY } == true
     }

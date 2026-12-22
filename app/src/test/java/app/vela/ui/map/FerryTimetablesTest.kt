@@ -46,6 +46,16 @@ class FerryTimetablesTest {
         assertNull(open().upcoming(terminal, now))
     }
 
+    @Test fun aPartThatEndsEarlierDoesNotReplaceAFullerCopy() = runBlocking {
+        var reply: StopDepartures? = board
+        val t = FerryTimetables(dir.root) { _, _, _ -> reply }
+        assertTrue(t.save(terminal, now))
+        reply = FerryTimetables.left(board, now)!!.let { b -> b.copy(lines = b.lines.take(1).map { l -> l.copy(upcoming = l.upcoming.take(1)) }) }
+        assertFalse(t.save(terminal, now))
+        assertEquals(2, t.upcoming(terminal, now)!!.board.lines.size)
+        assertTrue("once the copy has run out, anything is better", t.save(terminal, now + 7_300))
+    }
+
     @Test fun theOldestTerminalMakesRoom() {
         val c = TransitBoardCache(dir.newFile("few.json").also { it.delete() }, 2)
         for (i in 0..2) { c.put(37.0 + i, -122.0, board); Thread.sleep(3) }

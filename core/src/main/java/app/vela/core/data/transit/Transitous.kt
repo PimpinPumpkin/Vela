@@ -830,7 +830,7 @@ object Transitous {
     /**
      * Every ferry departure at [stop] from [fromSec] until [untilSec], as one board to keep (SPEC 8, Ferry
      * timetables): the ferry sailings only, [TIMETABLE_PAGE] a request and at most [TIMETABLE_REQUESTS]
-     * requests over the stop's ids. Null when a request failed, so half a timetable is never kept, or when
+     * requests over the stop's ids. When a request fails, what came before it; null when that is nothing, or when
      * nothing sails. Times are the scheduled ones: a live delay means nothing tomorrow.
      */
     fun ferryTimetable(http: OkHttpClient, stop: MapStop, fromSec: Long, untilSec: Long): StopDepartures? =
@@ -844,11 +844,11 @@ object Transitous {
         fun at(t: StopTime) = (t.place.scheduledDeparture ?: t.place.departure)?.let { parseIso(it) }
         val all = ArrayList<StopTime>()
         var left = TIMETABLE_REQUESTS
-        for (id in boardIds(stop)) {
+        ids@ for (id in boardIds(stop)) {
             var from = fromSec
             while (left > 0) {
                 left--
-                val got = (page(id, from) ?: return null).filter { modeOf(it.mode) == TransitMode.FERRY }
+                val got = (page(id, from) ?: break@ids).filter { modeOf(it.mode) == TransitMode.FERRY }
                 all += got.filter { t -> at(t)?.let { it in fromSec until untilSec } == true }
                 // A page starts with the sailings of the minute the last one ended in; buildBoard keeps each once.
                 val last = got.mapNotNull(::at).maxOrNull() ?: break
@@ -856,6 +856,7 @@ object Transitous {
                 from = last
             }
         }
+        if (all.isEmpty()) return null
         return buildBoard(all.map { it.copy(realTime = false, place = it.place.copy(departure = it.place.scheduledDeparture ?: it.place.departure)) }, stop.name)
     }
 
