@@ -1104,6 +1104,15 @@
     <string name="parking_timer_zone">Zone %1$s</string>
     <string name="parking_timer_stall">Stall %1$s</string>
     <string name="parking_timer_late">The alarm can come a few minutes late. Tap to allow exact alarms.</string>
+    <string name="parking_sign_photo">Read a sign</string>
+    <string name="parking_sign_reading">Reading the sign…</string>
+    <string name="parking_sign_failed">Couldn\'t read the sign. Try closer and straight on, or type the note.</string>
+    <string name="parking_sign_no_camera">No camera app found</string>
+    <string name="parking_sign_no_parking">No parking</string>
+    <string name="parking_sign_permit">Permit zone</string>
+    <string name="parking_sign_pay">Pay parking</string>
+    <string name="parking_sign_use_limit">Use %1$s</string> <!-- the sign's time limit, already formatted -->
+    <string name="parking_sign_add">Add to the note</string>
     <string name="parking_timer_silent">Notifications are off for Vela, so the alarm can\'t show.</string>
     <string name="map_import_needs_google">A shared Google Maps list can\'t open while Vela runs without Google.</string>
     <string name="map_link_needs_google">\"Open shared Google Maps links\" is off in Settings > Privacy.</string>

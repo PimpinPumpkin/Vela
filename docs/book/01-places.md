@@ -101,6 +101,12 @@ set an alarm to the minute only once you allow it, so until then it can come som
 the timer says so. The note under it takes the level, zone and stall, and everything stays on the
 phone.
 
+"Read a sign" takes a photo of a parking sign and reads it on the phone: the time limit, no parking,
+a permit zone, pay parking, and the hours and days it names. It offers the limit for the timer and
+changes nothing by itself. The photo is deleted once it is read. The reading model, 4 MB, comes from
+GitHub with the first photo. It is the English one, reads printed signs in good light, and says so
+when it cannot read one, since a wrong limit is worse than none.
+
 "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which works with
 Vela closed. It asks for Nearby devices, to tell a car from headphones, and for location all the
 time. A drop while Vela's last fix, under 5 s old, shows the car moving saves nothing. After an

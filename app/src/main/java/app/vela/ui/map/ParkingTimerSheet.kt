@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -18,16 +19,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +62,7 @@ import app.vela.core.data.ParkingNote
 import app.vela.core.model.ParkingTimer
 import app.vela.parking.ParkingAlarm
 import app.vela.parking.ParkingTimers
+import app.vela.parking.SignParser
 import app.vela.ui.SheetPalette
 import app.vela.ui.dpadHighlight
 import app.vela.ui.formatDuration
@@ -185,12 +191,66 @@ private fun Running(timers: ParkingTimers, timer: ParkingTimer, onDismiss: () ->
         value = note, onValueChange = { note = it; timers.note(it) },
         label = { Text(stringResource(R.string.parking_timer_note)) }, modifier = Modifier.fillMaxWidth(),
     )
+    SignPart(timers) { line -> note = if (note.isBlank()) line else "$note, $line"; timers.note(note) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { timers.end(); onDismiss() }, modifier = Modifier.weight(1f).dpadHighlight(CircleShape)) {
             Text(stringResource(R.string.parking_timer_end), color = MaterialTheme.colorScheme.error)
         }
         Button(onClick = { timers.extend(15) }, modifier = Modifier.weight(1f).focusRequester(first).dpadHighlight(CircleShape)) {
             Text(stringResource(R.string.parking_timer_add))
+        }
+    }
+}
+
+/** The photo of a sign: the button, what it says, its limit to take over, and its lines to put into the note. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SignPart(timers: ParkingTimers, onLine: (String) -> Unit) {
+    val context = LocalContext.current
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) timers.readSign() }
+    val sign = timers.sign.value
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(
+            onClick = {
+                runCatching { camera.launch(timers.photoUri()) }
+                    .onFailure { Toast.makeText(context, R.string.parking_sign_no_camera, Toast.LENGTH_SHORT).show() }
+            },
+            enabled = sign?.reading != true, modifier = Modifier.dpadHighlight(CircleShape),
+        ) { Text(stringResource(R.string.parking_sign_photo)) }
+        if (sign?.reading == true) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(stringResource(R.string.parking_sign_reading), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (sign == null || sign.reading) return
+    val text = sign.text
+    if (text == null) {
+        Text(stringResource(R.string.parking_sign_failed), style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val says = remember(text) { SignParser.parse(text) }
+    val locale = context.resources.configuration.locales[0]
+    val days = remember(text, locale) {
+        says.days.map { java.time.DayOfWeek.of(SignParser.WEEK.indexOf(it) + 1).getDisplayName(java.time.format.TextStyle.SHORT, locale) }
+    }
+    val facts = listOfNotNull(
+        if (says.noParking) stringResource(R.string.parking_sign_no_parking) else null,
+        if (says.permit) stringResource(R.string.parking_sign_permit) else null,
+        if (says.pay) stringResource(R.string.parking_sign_pay) else null,
+        says.windows.joinToString(", ").ifEmpty { null },
+        days.joinToString(" ").ifEmpty { null },
+    )
+    if (facts.isNotEmpty()) Text(facts.joinToString("  \u00B7  "), style = MaterialTheme.typography.titleSmall)
+    says.limitMin?.let { m ->
+        Button(onClick = { timers.limit(m) }, modifier = Modifier.dpadHighlight(CircleShape)) {
+            Text(stringResource(R.string.parking_sign_use_limit, formatDuration(m * 60.0)))
+        }
+    }
+    val lines = remember(text) { text.lines().map(String::trim).filter { it.length in 2..24 }.distinct().take(6) }
+    if (lines.isNotEmpty()) {
+        Text(stringResource(R.string.parking_sign_add), style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (line in lines) AssistChip(onClick = { onLine(line) }, label = { Text(line) }, modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)))
         }
     }
 }
