@@ -1423,13 +1423,29 @@ fun NavBarTop(
                 // Both lines SHRINK to fit rather than wrap or ellipsize: the 54dp buttons (and
                 // any Interface-size scale) squeezed the column and "1 hr 25 min" wrapped rough,
                 // while ellipsis on the second line cut off the arrival TIME (user 2026-07-11).
-                FitDuration(formatDuration(shownSeconds), style = MaterialTheme.typography.headlineSmall, color = etaColor)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f, fill = false)) {
+                        FitDuration(formatDuration(shownSeconds), style = MaterialTheme.typography.headlineSmall, color = etaColor)
+                    }
+                    if (DriveExtras.leaf && !offRoute) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            app.vela.ui.place.LeafIcon,
+                            contentDescription = stringResource(if (app.vela.ui.EngineType.engine.value.usesEnergy) R.string.route_energy_less else R.string.route_fuel_less),
+                            tint = app.vela.ui.place.leafGreen(look.onDark),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
                 // While PAUSED nothing updates the nav state, so nothing would recompose this and
                 // the arrival clock would sit frozen at whatever minute the stop began - the one
                 // figure that should keep moving while you stand still, because it is what the stop
                 // is costing you. A half-minute tick keeps it honest.
                 var pausedTick by remember { mutableStateOf(0) }
                 LaunchedEffect(paused) { while (paused) { kotlinx.coroutines.delay(30_000); pausedTick++ } }
+                val figuresInk = if (paused) MaterialTheme.colorScheme.primary else if (look.onDark) androidx.compose.ui.graphics.Color(0xFFDADCE0) else barDim
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f, fill = false)) {
                 FitText(
                     // Each figure isolated: in a right-to-left language "15.3 mi · 20:45" came out
                     // "mi · 20:45 15.3", the unit cut from its number (Hebrew).
@@ -1442,8 +1458,16 @@ fun NavBarTop(
                         },
                     // A size up and nearly white: this line is read at a glance too.
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (paused) MaterialTheme.colorScheme.primary else if (look.onDark) androidx.compose.ui.graphics.Color(0xFFDADCE0) else barDim,
+                    color = figuresInk,
                 )
+                }
+                // The lights still ahead, to the next stop when the figures are the stop's.
+                val lightsAhead = DriveExtras.lightsAhead(DriveExtras.lights.value, remainingDistanceMeters, leg?.stop?.distanceM)
+                if (lightsAhead != null && !offRoute && !paused) {
+                    Spacer(Modifier.width(10.dp))
+                    app.vela.ui.place.RouteLightsCount(lightsAhead, figuresInk, MaterialTheme.typography.bodyLarge.fontSize)
+                }
+                }
                 // Which stop the figures above are for; a long name is cut, never the figures.
                 if (leg != null) {
                     Text(

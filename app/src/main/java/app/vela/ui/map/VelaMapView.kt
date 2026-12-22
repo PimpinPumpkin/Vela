@@ -2173,6 +2173,7 @@ fun VelaMapView(
     // supermarket, a branded chain) bypasses the rank so a lone landmark is never demoted by a
     // busier neighbor. The tile minzoom (bake) already leaves the long tail out of the z13-z16
     // tiles, so this is a cheap second cut on what the tile carries.
+    RouteLightsPreviewEffect(styleRef, routePolyline, navMode)
     // Route time bubbles (chooser experiment). Their own effect rather than applyData: they change
     // only when the route set or the selection does, never per recomposition.
     LaunchedEffect(routeBubbles, styleRef, darkTheme) {
