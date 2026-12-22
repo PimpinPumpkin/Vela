@@ -2956,10 +2956,11 @@ class MapViewModel @Inject constructor(
         fun refresh() {
             // Constrained-link check rides the same callback (it already fires on capability
             // changes, which is exactly when a handset falls back to satellite).
-            val constrained = app.vela.ui.ConstrainedNetwork.isConstrained(cm)
-            if (constrained != _state.value.lowData) {
-                app.vela.core.data.LowDataMode.enabled = constrained
-                _state.update { it.copy(lowData = constrained) }
+            // "Use less data" turns the same mode on for every network.
+            val lowData = app.vela.ui.LowData.active(app.vela.ui.ConstrainedNetwork.isConstrained(cm))
+            if (lowData != _state.value.lowData) {
+                app.vela.core.data.LowDataMode.enabled = lowData
+                _state.update { it.copy(lowData = lowData) }
             }
             // The SYSTEM's view decides whether to start counting toward offline; Vela's own traffic
             // (NetHealth) decides whether the count ends there. Asking isOnline() here, which says yes
@@ -3010,6 +3011,9 @@ class MapViewModel @Inject constructor(
         }
         refresh()
         refreshConnectivity = { refresh() }
+        viewModelScope.launch {
+            androidx.compose.runtime.snapshotFlow { app.vela.ui.LowData.on.value }.drop(1).collect { refresh() }
+        }
         // A drive offline for TRAFFIC_STALE_MS shows its arrival time white; back online, it asks
         // for fresh traffic on the next fix instead of waiting for the next re-check.
         viewModelScope.launch {
@@ -5052,12 +5056,12 @@ class MapViewModel @Inject constructor(
      * panorama on the place's street, the lookup the Street View button makes, faced at the
      * place. Only for a Google listing, which Google was already asked about by name, so its
      * point tells Google nothing new; never for a tapped building or a dropped pin. Follows the
-     * thumbnail's own gates (photos on, not on tap, Google on, online).
+     * thumbnail's own gates (photos on, not on tap, Google on, online, not in low data mode).
      */
     private fun thumbPano(p: Place) {
         val sel = _state.value.selected ?: return
         if (sel.id != p.id || sel.svPanoId != null || !sel.isListing() || sel.featureId?.contains(':') != true) return
-        if (!app.vela.ui.LoadPhotos.on.value || app.vela.ui.PhotosOnTap.on.value || googleOff()) return
+        if (!app.vela.ui.LoadPhotos.on.value || app.vela.ui.PhotosOnTap.on.value || googleOff() || _state.value.lowData) return
         viewModelScope.launch {
             val pano = runCatching { dataSource.streetView(sel.location, preferStreet = svStreet(sel)) }.getOrNull() ?: return@launch
             val yaw = LatLng(pano.lat, pano.lng).bearingTo(sel.location)
