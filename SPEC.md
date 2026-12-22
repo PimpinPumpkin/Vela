@@ -10368,7 +10368,8 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
 - Every line starts with `SpeechLeadIn.ms` of silence, in the neural player and on the
   phone's engine alike: `MS` (300), or `BLUETOOTH_MS` (700) when navigation speech is
   routed to a Bluetooth output (Android 13 and up: `getAudioDevicesForAttributes`; before
-  that, any Bluetooth output connected). The track is paused between prompts so the output can
+  that, any Bluetooth output connected) and "Play voice over Bluetooth" does not steer it off
+  (`BluetoothVoice`). The track is paused between prompts so the output can
   stand by, and a sink waking from standby (a Bluetooth head unit above all) dropped the first
   syllables when the words were written the instant the stream started (issue #802); 300 ms
   still cut "Starting navigation" to "tarting navigation" on one reporter's output.
@@ -10405,6 +10406,19 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   (`setAudioAttributes` in `onInit`), as Vela's own voice and the focus request do. Unlabeled,
   its prompts played as music, and a car or a projection app that routes audio by usage mixed
   them into the music instead of ducking it.
+- "Play voice over Bluetooth" (Settings > Voice, `voice_over_bluetooth`, on by default) is
+  Google Maps' switch (issue #1220). Off, while a Bluetooth output is connected (A2DP, SCO, LE
+  audio or a hearing aid), every line and chime is steered to the phone's own output with
+  `AudioTrack.setPreferredDevice`: wired or USB headphones or a line output when one is plugged
+  in, else the built-in speaker (`BluetoothVoice.phoneOutput`). Vela's own voice steers its track
+  before each line, and a chime its track before it plays. A system TTS plays its own audio, which
+  Vela cannot steer, so its lines are rendered to a file (`synthesizeToFile`) and played on a track
+  of Vela's (`SpeakerSink`), as for a car app (10.6): the 300 ms lead-in first, the guidance volume
+  as a gain. Nothing is steered with the switch on, with no Bluetooth output, in a call
+  (`MODE_IN_CALL`, `MODE_IN_COMMUNICATION`), or while Vela's car screen is up (`CarBridge.live`),
+  whose voice goes to the car. Audio focus is asked for as before, so music playing over
+  Bluetooth still ducks under a line from the phone. The adb dial `voiceFakeBluetooth` counts a
+  Bluetooth output as connected, for a test on a phone with none.
 - Audio focus is refcounted through the utterance callbacks. A system TTS `speak()` returning
   `ERROR` fires no callback, so that path rolls back its acquire. A failed `onInit` clears the
   pending queue.
@@ -13060,6 +13074,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |
+| `voiceFakeBluetooth` | 0 | switch | adb-only | `VoiceOverBluetooth.kt` | counts a Bluetooth output as connected for "Play voice over Bluetooth", so the steering to the phone's own output can be tried on a phone with none (9.1) |
 | `voiceText` | unset | text | adb-only | `MapViewModel.kt` | dictation returns these words as heard |
 | `walkDistanceOnly` | 1 | switch | remote+adb | `WalkDials.kt` | a walk leaves its route by distance only: the course never counts against it (4.6, Progress and off route); 0 counts the course from the walking floor, as a ride's |
 | `walkJogM` | 25 | 5 to 40 | remote+adb | `WalkDials.kt` | a walk's turn followed within this many meters by another is one movement, dropped when the two end within 30 degrees of the way they began (4.3, Walking) |

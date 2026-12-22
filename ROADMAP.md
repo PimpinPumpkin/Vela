@@ -604,6 +604,14 @@ Each says what a check would look at. Take one off the list when it has been see
 - Highway numbers spoken: "I 280" as "I two eighty", "CA 113" as "State Route one thirteen"
   (SPEC 9.1, `SpeechText.spokenRouteNumbers`): Whisper transcripts on a desktop only. Listen on a
   phone, and through a phone's own speech engine.
+- "Play voice over Bluetooth" off (SPEC 9.1, `BluetoothVoice`, issue #1220): unit tests, and a
+  Pixel 4a with no Bluetooth audio connected and the adb dial `voiceFakeBluetooth` standing in for
+  one: the Vela voice's lines and a list's ping played with the speaker as their preferred device
+  (`dumpsys media.audio_policy`), and with the switch on, or no Bluetooth, none was set. A phone's
+  speech engine, which takes the rendered path, was not tried. Not yet heard with a real Bluetooth
+  car or headset. A check: switch off, the car on its radio, a line and a chime from the phone's
+  speaker with the Vela voice and with a phone's speech engine; a call still in the car; music over
+  Bluetooth ducking under a line; Android Auto's voice still in the car.
 
 #### Walking
 

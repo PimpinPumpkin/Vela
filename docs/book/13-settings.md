@@ -25,7 +25,8 @@ Settings opens over the map as a list of fourteen pages with a search field abov
   faster routes taken automatically (the least saving, and whether smaller ones are still
   offered), what a link from another app does, bridge openings, cameras
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
-- Voice: spoken directions, street names, the voice library, speed and volume.
+- Voice: spoken directions, street names, the voice library, speed and volume, and whether the
+  voice plays over Bluetooth.
 - Android Auto: "Car screen", the switches that change only the car screen (lane guidance, the
   road ahead bar, your speed), and "Show the map on the phone too"
   ([chapter 10](10-android-auto.md)). A setting that changes the phone and the car together stays

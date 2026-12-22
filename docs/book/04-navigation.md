@@ -454,6 +454,15 @@ up between two prompts, and a phone call that takes focus silences guidance. Eve
 with a short silence, 300 ms, or 700 ms when the audio goes to a Bluetooth output: an output
 waking from standby, a car's head unit above all, drops the first syllables otherwise.
 
+"Play voice over Bluetooth" (Settings > Voice) is on by default. Off, while a car or headset is
+connected over Bluetooth, every line and chime is pointed at the phone's own output: wired
+headphones when they are plugged in, else the speaker (`BluetoothVoice`). It is for a car that
+plays the phone's audio only on its Bluetooth source, where directions go unheard while the radio
+plays. A call is left alone, and so is a drive on Vela's car screen, whose voice goes to the car.
+The phone's speech engine plays its own audio, which Vela cannot point anywhere, so with the
+switch off each of its lines is rendered to a file first and played by Vela, as for a car app
+([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
 Vela's own voice renders ahead of time. It prepares the lines `NavEngine.upcomingPrompts` predicts
 for the turn in hand and the one after it, and the destination's lines when they are next, in the
 words the engine will use: both wordings when the fix could land on either side of a spoken

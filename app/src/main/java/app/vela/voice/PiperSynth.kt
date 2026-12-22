@@ -59,6 +59,8 @@ class PiperSynth @Inject constructor(
 
     @Volatile private var tts: OfflineTts? = null
     @Volatile private var track: AudioTrack? = null
+    // The output [track] is steered to (BluetoothVoice), by device id; 0 for where Android sends it.
+    @Volatile private var trackDevice = 0
     @Volatile private var loadFailed = false
     @Volatile private var generation = 0
 
@@ -438,6 +440,12 @@ class PiperSynth @Inject constructor(
                 if (!line.aborted()) Thread.sleep(INTER_PROMPT_GAP_MS)
             } else {
                 val at = ensureTrack(rate)
+                // On the phone's own output when "Play voice over Bluetooth" is off (BluetoothVoice).
+                val steered = app.vela.core.voice.BluetoothVoice.steer(at, app.vela.core.voice.BluetoothVoice.device(context), trackDevice)
+                if (steered != trackDevice) {
+                    trackDevice = steered
+                    app.vela.diag.TripNote.add(if (steered == 0) "voice: on the output Android chose" else "voice: kept off Bluetooth, on the phone's own output")
+                }
                 val written = play(at, rate, line.queue, left) { line.aborted() }
                 // DRAIN before finishing: the last write returns while the track buffer's tail (~1 s:
                 // bufferSize is sampleRate*4 bytes = 1 s of float mono) is still PLAYING, and the NEXT
@@ -734,6 +742,7 @@ class PiperSynth @Inject constructor(
             if (it.sampleRate == sampleRate) return it
             it.release(); track = null
         }
+        trackDevice = 0
         val min = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val t = AudioTrack.Builder()
             .setAudioAttributes(

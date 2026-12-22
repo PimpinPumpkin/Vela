@@ -23,6 +23,8 @@ object CarBridge {
         set(v) {
             if (v && !liveFlow.value) session++
             liveFlow.value = v
+            // The car's voice stays the car's: "Play voice over Bluetooth" does not apply.
+            app.vela.core.voice.BluetoothVoice.carUp = v
         }
 
     /** Counts car sessions since the process started, so a choice made for one session (the

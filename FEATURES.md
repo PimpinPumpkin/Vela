@@ -427,6 +427,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Guidance volume", "Voice speed" and "Test voice". The Vela voice is leveled to a standard
   loudness, and the volume setting scales from there. Louder and Loudest also raise a voice
   from the phone, such as Google's or Samsung's.
+- "Play voice over Bluetooth", on by default. Off, directions and their chimes play from the phone
+  while a car or headset is connected over Bluetooth, for a car whose radio is not on its Bluetooth
+  source. Calls and Android Auto are left alone.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
 - English voices say about 3,500 place names the local way. A street name in another script takes
