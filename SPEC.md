@@ -247,7 +247,9 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `NavController` and from the open route's midpoint in `GoogleChooser`), with the device locale only until the first fix. A pick in Settings sets `imperial_chosen`
   and always wins; a stored value from before that marker is kept as a pick only when it differs from the
   locale's default. `countryForLatLng` is a coarse outline (GB, Ireland, Canada, the US, northern Mexico and a few
-  others), not a geocoder; a border town can read as its neighbor.
+  others), not a geocoder. Checked against the 34,154 towns of 15,000 or more in GeoNames: all 4,563 in the US,
+  Canada and Mexico read their own side, and 3 towns in the world get the wrong units. A smaller town on a
+  border can read as its neighbor.
 - `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
   pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`

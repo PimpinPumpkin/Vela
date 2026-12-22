@@ -50,6 +50,29 @@ class UnitsDefaultTest {
             assertFalse("$p", Units.isImperialCountry(Units.countryForLatLng(p.first, p.second)))
     }
 
+    @Test fun `towns that face each other across the border read their own country`() {
+        // Port Huron, Ogdensburg, Madawaska, Bellingham; El Paso, Eagle Pass, Laredo, McAllen, Brownsville.
+        for (p in listOf(
+            42.971 to -82.425, 44.69 to -75.49, 47.36 to -68.32, 48.76 to -122.49,
+            31.76 to -106.49, 28.71 to -100.50, 27.51 to -99.51, 26.20 to -98.23, 25.90 to -97.50,
+        )) assertEquals("$p", "US", Units.countryForLatLng(p.first, p.second))
+        // Sarnia, Brockville, Edmundston, Vancouver, Victoria.
+        for (p in listOf(42.98 to -82.40, 44.59 to -75.69, 47.37 to -68.33, 49.25 to -123.12, 48.44 to -123.35))
+            assertEquals("$p", "CA", Units.countryForLatLng(p.first, p.second))
+        // Ciudad Juarez, Piedras Negras, Nuevo Laredo, Reynosa, Matamoros.
+        for (p in listOf(31.72 to -106.46, 28.70 to -100.52, 27.48 to -99.52, 26.08 to -98.28, 25.88 to -97.50))
+            assertEquals("$p", "MX", Units.countryForLatLng(p.first, p.second))
+    }
+
+    @Test fun `the neighbors of liberia and myanmar read metric`() {
+        for (p in listOf(6.30 to -10.80, 6.33 to -10.77)) assertEquals("$p", "LR", Units.countryForLatLng(p.first, p.second))
+        // Yangon, Mandalay, Sittwe, Myeik.
+        for (p in listOf(16.81 to 96.16, 21.97 to 96.08, 20.15 to 92.90, 12.44 to 98.60)) assertEquals("$p", "MM", Units.countryForLatLng(p.first, p.second))
+        // Bangkok, Chiang Mai, Phuket; Bouake, Man in Ivory Coast, Nzerekore.
+        for (p in listOf(13.75 to 100.50, 18.79 to 98.98, 7.89 to 98.40, 7.69 to -5.03, 7.41 to -7.55, 7.76 to -8.82))
+            assertEquals("$p", null, Units.countryForLatLng(p.first, p.second))
+    }
+
     @Test fun `uk liberia and myanmar read imperial`() {
         assertEquals("GB", Units.countryForLatLng(51.5, -0.1))
         assertTrue(Units.isImperialCountry("GB"))

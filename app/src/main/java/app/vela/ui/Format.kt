@@ -76,8 +76,8 @@ object Units {
     }
 
     /** Coarse country from coordinates for the units default only (borders are approximate:
-     *  Detroit/Windsor, Maine/New Brunswick and other border towns can read as the neighbor;
-     *  Mexico/Central America read metric). Covers the imperial defaults (US + Alaska/Hawaii,
+     *  every town of 15,000 or more in the US, Canada and Mexico reads its own country, a smaller
+     *  one on the border can read as the neighbor; Mexico/Central America read metric). Covers the imperial defaults (US + Alaska/Hawaii,
      *  UK, LR, MM) plus Canada and the Mexico north of 24 degrees; everything else returns null (= metric). */
     fun countryForLatLng(lat: Double, lng: Double): String? {
         if (inGreatBritain(lat, lng)) return "GB"
@@ -88,8 +88,9 @@ object Units {
         if (lat in -47.5..-34.0 && lng in 166.0..179.0) return "NZ"
         if (lat in -35.0..-22.0 && lng in 16.0..33.0) return "ZA"
         if (lat in 1.1..1.5 && lng in 103.6..104.1) return "SG"
-        if (lat in 4.0..9.0 && lng in -12.0..-7.0) return "LR"
-        if (lat in 9.0..29.0 && lng in 92.0..102.0) return "MM"
+        // Both read miles, so each has its outline: a box took in half of Thailand and of Ivory Coast.
+        if (lat in 4.0..9.0 && lng in -12.0..-7.0) return if (inside(lat, lng, LIBERIA)) "LR" else null
+        if (lat in 9.0..29.0 && lng in 92.0..102.0) return if (inside(lat, lng, MYANMAR)) "MM" else null
         if (lat in 50.0..84.0 && lng in -141.0..-52.0) return "CA" // northern Canada
         if (lat in 43.0..61.0 && lng in -66.5..-52.0) return "CA" // Atlantic Canada (mainland US ends at -67)
         if (lat in 24.0..50.0 && lng in -126.0..-66.0) {
@@ -97,7 +98,8 @@ object Units {
             if (inside(lat, lng, MEXICO_NORTH)) return "MX"
             if (lat < 27.5 && lng > -79.6) return null // the Bahamas
             // The 49th parallel to Lake of the Woods, then the line through the lakes and down the rivers.
-            return if (if (lng < -95.15) lat >= 49.0 else inside(lat, lng, CANADA_SOUTH)) "CA" else "US"
+            val canada = if (lng < -95.15) lat >= 49.0 || inside(lat, lng, VANCOUVER_ISLAND) else inside(lat, lng, CANADA_SOUTH)
+            return if (canada) "CA" else "US"
         }
         return null
     }
@@ -143,22 +145,57 @@ object Units {
      *  Atlantic, by the middle of the lakes and rivers, closed over the north. */
     private val CANADA_SOUTH = doubleArrayOf(
         -95.15, 49.38, -94.6, 48.72, -93.4, 48.6, -92.4, 48.25, -91.4, 48.07, -90.8, 48.24, -89.6, 48.0, -88.4, 48.3,
-        -84.9, 46.9, -84.35, 46.51, -84.1, 46.2, -83.6, 45.8, -82.5, 45.3, -82.42, 43.0, -82.5, 42.6, -83.05, 42.32,
+        -84.9, 46.9, -84.35, 46.51, -84.1, 46.2, -83.6, 45.8, -82.5, 45.3, -82.415, 43.0, -82.5, 42.6, -83.05, 42.32,
         -83.15, 42.05, -82.7, 41.68, -81.2, 42.2, -79.0, 42.83, -78.91, 42.92, -79.06, 43.09, -79.06, 43.26, -79.2, 43.45, -78.7, 43.63,
-        -76.8, 43.63, -76.3, 44.2, -75.3, 44.84, -74.7, 45.0, -71.5, 45.01, -71.4, 45.25, -70.9, 45.3, -70.3, 45.9,
-        -70.0, 46.7, -69.2, 47.45, -68.3, 47.35, -67.8, 47.07, -67.78, 45.7, -67.45, 45.3, -66.9, 44.8, -66.0, 44.8,
+        -76.8, 43.63, -76.3, 44.2, -75.68, 44.582, -75.3, 44.84, -74.7, 45.0, -71.5, 45.01, -71.4, 45.25, -70.9, 45.3, -70.3, 45.9,
+        -70.0, 46.7, -69.2, 47.45, -68.32, 47.364, -67.93, 47.163, -67.8, 47.07, -67.78, 45.7, -67.45, 45.3, -67.28, 45.19,
+        -67.1, 45.08, -67.0, 44.94, -66.9, 44.8, -66.0, 44.8,
         -66.0, 50.0, -95.15, 50.0,
+    )
+    /** The south end of Vancouver Island and the waters around it, below the 49th parallel (Victoria). */
+    private val VANCOUVER_ISLAND = doubleArrayOf(
+        -123.32, 49.0, -123.0, 48.83, -123.27, 48.69, -123.1, 48.42, -123.25, 48.28, -123.55, 48.23,
+        -124.75, 48.5, -126.0, 48.5, -126.0, 49.0,
     )
     /** Mexico north of 24 degrees: the land border from Tijuana to Matamoros, closed over the sea and the south. */
     private val MEXICO_NORTH = doubleArrayOf(
-        -118.5, 32.4, -117.12, 32.53, -114.72, 32.72, -114.81, 32.5, -111.07, 31.33, -108.21, 31.33, -108.21, 31.78, -106.53, 31.78,
-        -104.9, 30.6, -104.4, 29.6, -103.1, 28.98, -102.4, 29.77, -101.4, 29.77, -100.51, 28.7, -100.3, 28.3, -99.5, 27.5,
-        -99.1, 26.4, -97.45, 25.86, -97.14, 25.95, -96.8, 25.9, -96.8, 23.9, -118.5, 23.9,
+        -118.5, 32.4, -117.12, 32.53, -114.72, 32.72, -114.81, 32.494, -111.07, 31.33, -108.21, 31.33, -108.21, 31.783, -106.53, 31.784,
+        -104.9, 30.6, -104.4, 29.54, -103.1, 28.98, -102.4, 29.77, -101.4, 29.77, -100.93, 29.34, -100.51, 28.7, -100.3, 28.3,
+        -99.52, 27.49, -99.1, 26.42, -98.8, 26.36, -98.27, 26.097, -97.8, 26.045, -97.5, 25.89, -97.45, 25.86, -97.14, 25.95,
+        -96.8, 25.9, -96.8, 23.9, -118.5, 23.9,
     )
     /** Alaska east of the Yukon: the panhandle between the Pacific and the British Columbia border. */
     private val ALASKA_PANHANDLE = doubleArrayOf(
         -141.0, 60.3, -139.1, 60.1, -137.5, 59.0, -135.2, 59.6, -133.6, 58.5, -132.0, 56.9, -130.1, 56.0, -130.0, 55.7,
         -130.6, 54.6, -133.5, 54.6, -136.5, 56.5, -141.0, 59.0,
+    )
+
+    /** Liberia and Myanmar: the land border of Natural Earth's 1:50m outline (public domain), simplified
+     *  to about 5 km, closed over the sea. */
+    private val LIBERIA = doubleArrayOf(
+        -11.51, 6.91, -11.27, 7.23, -10.65, 7.76, -10.57, 8.07, -10.36, 8.19, -10.28, 8.49, -10.1, 8.51, -10.06, 8.43,
+        -9.78, 8.54, -9.74, 8.45, -9.68, 8.48, -9.52, 8.35, -9.37, 7.7, -9.46, 7.42, -9.26, 7.38, -9.12, 7.22,
+        -8.89, 7.26, -8.71, 7.66, -8.58, 7.68, -8.44, 7.52, -8.3, 7.07, -8.33, 6.8, -8.6, 6.51, -8.29, 6.32,
+        -7.98, 6.29, -7.73, 5.92, -7.45, 5.84, -7.43, 5.32, -7.57, 5.08, -7.59, 4.82, -7.54, 4.35, -7.6, 4.1,
+        -9.2, 4.7, -11.0, 6.1, -11.7, 6.8,
+    )
+    private val MYANMAR = doubleArrayOf(
+        92.32, 20.79, 92.18, 21.29, 92.33, 21.44, 92.57, 21.26, 92.63, 21.31, 92.57, 21.98, 92.69, 22.13, 92.96, 22.0,
+        93.04, 22.18, 93.15, 22.23, 93.08, 22.72, 93.16, 23.03, 93.35, 23.08, 93.39, 23.34, 93.41, 23.68, 93.31, 24.02,
+        93.36, 24.07, 93.49, 23.97, 93.68, 24.01, 94.13, 23.88, 94.71, 25.05, 94.55, 25.22, 94.58, 25.32, 94.95, 25.7,
+        95.13, 26.04, 95.05, 26.35, 95.13, 26.6, 96.19, 27.26, 96.73, 27.33, 96.95, 27.13, 97.1, 27.12, 96.88, 27.59,
+        97.34, 27.94, 97.32, 28.22, 97.54, 28.51, 97.89, 28.36, 98.1, 28.14, 98.3, 27.55, 98.45, 27.66, 98.65, 27.57,
+        98.74, 26.7, 98.69, 26.19, 98.56, 26.07, 98.66, 25.86, 98.47, 25.79, 98.33, 25.59, 98.14, 25.57, 98.01, 25.29,
+        97.82, 25.25, 97.71, 25.03, 97.74, 24.87, 97.58, 24.77, 97.53, 24.49, 97.71, 24.23, 97.56, 23.91, 98.21, 24.11,
+        98.84, 24.12, 98.68, 23.84, 98.83, 23.62, 98.86, 23.19, 99.42, 23.07, 99.51, 22.96, 99.39, 22.83, 99.19, 22.13,
+        99.92, 22.03, 99.94, 21.76, 100.21, 21.46, 100.6, 21.47, 101.08, 21.76, 101.15, 21.58, 100.7, 21.25, 100.52, 20.92,
+        100.62, 20.86, 100.25, 20.73, 100.12, 20.32, 99.89, 20.42, 99.72, 20.33, 99.46, 20.36, 99.49, 20.15, 99.34, 20.08,
+        99.07, 20.1, 98.92, 19.77, 98.37, 19.69, 98.02, 19.75, 97.82, 19.46, 97.8, 19.13, 97.71, 19.0, 97.75, 18.59,
+        97.37, 18.52, 97.45, 18.36, 97.63, 18.29, 97.71, 17.8, 98.44, 16.98, 98.66, 16.33, 98.84, 16.42, 98.89, 16.35,
+        98.82, 16.18, 98.59, 16.05, 98.56, 15.37, 98.19, 15.2, 98.2, 14.98, 98.57, 14.36, 98.93, 14.05, 99.14, 13.72,
+        99.18, 13.23, 99.12, 13.03, 99.22, 12.74, 99.41, 12.55, 99.61, 11.78, 99.19, 11.11, 98.76, 10.66, 98.7, 10.19,
+        98.56, 10.03, 98.58, 9.9, 98.4, 9.6, 97.4, 9.8, 97.2, 14.0, 97.0, 15.7, 95.4, 15.4, 93.9, 15.7,
+        94.0, 17.5, 93.2, 18.6, 92.1, 20.5,
     )
 
     private fun inGreatBritain(lat: Double, lng: Double): Boolean =
