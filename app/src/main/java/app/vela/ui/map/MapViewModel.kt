@@ -4969,7 +4969,7 @@ class MapViewModel @Inject constructor(
      *  only to fields we don't already have and only if it's still selected. */
     private fun fetchPlaceDetails(p: Place) {
         if (p.name.isBlank()) return
-        if (googleOff()) { fillFromBing(p.id); return }
+        if (googleOff()) { fillFromBing(p.id); fillRatingFromGuru(p.id); return }
         // Fetch unless the place already looks complete. Beyond the three rich fields, a
         // missing review count / full weekly hours / address means this is a sparse summary
         // node (a suite/multi-tenant address snap) worth enriching from the focused re-fetch.
@@ -5059,11 +5059,12 @@ class MapViewModel @Inject constructor(
      * a business: never a pin, a bare address or a transit stop.
      */
     private fun fillFromBing(id: String) {
+        bingFill = null
         val p = _state.value.selected?.takeIf { it.id == id } ?: return
         if (!app.vela.ui.BingDetailsPref.on.value || _state.value.navigating || _state.value.lowData || offlineNow()) return
         if (!p.isListing() || p.category?.let { isTransitCategory(it) } == true) return
         if (!app.vela.core.data.BingPlaces.wanted(p)) return
-        viewModelScope.launch {
+        bingFill = viewModelScope.launch {
             val b = bingAnswers[id] ?: app.vela.core.data.BingPlaces.fetch(http, p)?.also { bingAnswers[id] = it }
             android.util.Log.i("VelaPlaceLoad", "bing: ${if (b == null) "no match" else "matched"}") // never a name
             if (b == null) return@launch
@@ -5072,6 +5073,38 @@ class MapViewModel @Inject constructor(
                 if (sel?.id != id) st else st.copy(selected = app.vela.core.data.BingPlaces.fill(sel, b))
             }
         }
+    }
+
+    private var bingFill: Job? = null
+
+    /**
+     * Google's rating of the open restaurant [id] as Restaurant Guru repeats it (SPEC 5.11), where
+     * Google is not asked about the place: with "Use Vela without Google", or for a place of Vela's
+     * own data that was not looked up. Only once Bing has left the rating empty.
+     */
+    private fun fillRatingFromGuru(id: String) {
+        if (!app.vela.ui.RestaurantGuruPref.google.value) return
+        if (!app.vela.ui.GoogleFree.on.value && app.vela.ui.place.PlaceOrigin.of(id) == null) return
+        val bing = bingFill
+        viewModelScope.launch {
+            bing?.join()
+            val p = _state.value.selected?.takeIf { it.id == id && it.rating == null } ?: return@launch
+            val r = askGuru(p) ?: return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != id) st else st.copy(selected = app.vela.core.data.RestaurantGuru.fillRating(sel, r).copy(carried = r))
+            }
+        }
+    }
+
+    /** What Restaurant Guru says about [p], with its switch on. It asks twice at most for a restaurant
+     *  and for nothing else, and what came of it is kept, so both callers may ask. */
+    private suspend fun askGuru(p: Place): app.vela.core.model.CarriedReviews? {
+        if (!app.vela.ui.RestaurantGuruPref.on.value || _state.value.navigating || _state.value.lowData || offlineNow()) return null
+        if (!p.isListing() || !app.vela.core.data.RestaurantGuru.wanted(p)) return null
+        val r = app.vela.core.data.RestaurantGuru.fetch(http, p)
+        android.util.Log.i("VelaPlaceLoad", "guru: ${if (r == null) "nothing" else "matched"}") // never a name
+        return r
     }
 
     /**
@@ -5483,7 +5516,7 @@ class MapViewModel @Inject constructor(
         lightReviews = LightReviews.NONE
         lightLimited = false
         reviewsTabOpen = false
-        siteReviewsAskedFor = null
+        siteReviewsAskedFor = null; guruAskedFor = null
         if (ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.TAP, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = false) && !onTap) {
             placeLoadFull = true
             reviewsPendingFor = null; fetchReviews(p); return
@@ -5562,6 +5595,7 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(reviewsAwaitingTapFor = null, reviewsLoading = true) }
         reviewsTabOpen = true
         loadSiteReviews()
+        loadGuru()
         val p = _state.value.selected?.takeIf { sel ->
             reviewsPendingFor?.let { it.id == sel.id || it.featureId == sel.featureId } == true
         } ?: reviewsPendingFor
@@ -5587,7 +5621,25 @@ class MapViewModel @Inject constructor(
         if (app.vela.ui.ReviewsOnTap.on.value) return
         reviewsTabOpen = true
         loadSiteReviews()
+        loadGuru()
         startPendingReviews()
+    }
+
+    private var guruAskedFor: String? = null
+
+    /** The open restaurant's ratings and reviews from Restaurant Guru (SPEC 5.11): once per opening,
+     *  when its reviews come into view. */
+    private fun loadGuru() {
+        val p = _state.value.selected ?: return
+        if (guruAskedFor == p.id || !app.vela.ui.ShowReviews.on.value) return
+        guruAskedFor = p.id
+        viewModelScope.launch {
+            val r = askGuru(p) ?: return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != p.id) st else st.copy(selected = sel.copy(carried = r))
+            }
+        }
     }
 
     private var siteReviewsAskedFor: String? = null
@@ -6165,6 +6217,7 @@ class MapViewModel @Inject constructor(
             rememberRecentPlace(SavedPlace.of(placeholder))
             fetchStopDepartures(placeholder) // Transitous is not Google
             fillFromBing(placeholder.id) // nor is Bing, which has its own switch
+            fillRatingFromGuru(placeholder.id)
             return
         }
         // Offline, or Google off: no search, no reviews, no photos. An open place shows its tile
@@ -6181,6 +6234,7 @@ class MapViewModel @Inject constructor(
             (_state.value.selected ?: placeholder).let { p ->
                 fetchStopDepartures(if (p.category == null && transitHint != null) p.copy(category = transitHint) else p)
                 fillFromBing(p.id)
+                fillRatingFromGuru(p.id)
             }
             return
         }

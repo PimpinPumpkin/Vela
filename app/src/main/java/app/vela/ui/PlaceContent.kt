@@ -222,6 +222,38 @@ object BingReviewsPref {
     private const val KEY = "bing_reviews"
 }
 
+/** Settings > Privacy "Restaurant Guru ratings and reviews" (SPEC 5.11, pref `restaurant_guru`, on).
+ *  [google] (pref `restaurant_guru_google`, on) lets its copies of Google's rating and reviews stand
+ *  in where Google gives none or only its limited view. */
+object RestaurantGuruPref {
+    val on = mutableStateOf(true)
+    val google = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+        google.value = prefs(context).getBoolean(KEY_GOOGLE, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    fun setGoogle(context: Context, value: Boolean) {
+        google.value = value
+        prefs(context).edit().putBoolean(KEY_GOOGLE, value).apply()
+    }
+
+    /** Whether the copies of Google's reviews are shown: with Google off, or in its limited view,
+     *  which [placeLimited] says of the open place alone. */
+    fun standsInForGoogle(placeLimited: Boolean): Boolean =
+        google.value && (GoogleFree.on.value || placeLimited || app.vela.web.GoogleStanding.limited.value)
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "restaurant_guru"
+    private const val KEY_GOOGLE = "restaurant_guru_google"
+}
+
 /** Settings > Search "Find other locations automatically" (discussion #656), default ON (the
  *  owner's call: the other locations are what a name search is for). Off, a name search that
  *  lands on one place offers them on a tap instead of asking Google with every such search. Mirrored into `:core` [app.vela.core.data.OtherLocations]. */

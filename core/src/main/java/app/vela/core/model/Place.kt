@@ -107,6 +107,9 @@ data class Place(
     /** Reviews of this place on other sites (SPEC 5.10). Never saved. */
     @kotlinx.serialization.Transient
     val siteReviews: List<SiteReview> = emptyList(),
+    /** What another site collected about this place from several others (SPEC 5.11). Never saved. */
+    @kotlinx.serialization.Transient
+    val carried: CarriedReviews? = null,
     /** Google lists the place with no address and no country, and a phone number or a website: a
      *  business that hides its address and serves an area. The point Google gives it is a stand-in
      *  (one sat 600 km out at sea), and Google's own page shows no pin and no Directions. Such a
@@ -255,8 +258,17 @@ data class Review(
 )
 
 /** A review from another site than Google, as far as the source gives it: [text] may be cut off,
- *  and [url] is the whole review on [site]. */
-data class SiteReview(val site: String, val author: String, val stars: Int, val date: String?, val text: String, val url: String)
+ *  and [url] is the whole review on [site]. With [via], that site carries the review and [url] is its page. */
+data class SiteReview(val site: String, val author: String, val stars: Int, val date: String?, val text: String, val url: String, val via: String? = null)
+
+/** What [site] says of a place, out of five stars. */
+data class SiteRating(val site: String, val stars: Double, val count: Int? = null)
+
+/** One site's page ([via], [url]) about what other sites say of a place. "Google" can be among them. */
+data class CarriedReviews(val via: String, val url: String, val ratings: List<SiteRating>, val reviews: List<SiteReview>) {
+    /** Without Google's figures and reviews, which the place page has from Google itself. */
+    val withoutGoogle: CarriedReviews get() = copy(ratings = ratings.filter { it.site != "Google" }, reviews = reviews.filter { it.site != "Google" })
+}
 
 data class SearchResult(
     val query: String,

@@ -537,6 +537,13 @@ refusal Vela leaves Bing alone for 30 minutes
 or Tripadvisor reviews, which "Reviews from other sites" shows under Google's
 ([SPEC 5.10](../../SPEC.md#510-reviews-from-other-sites)).
 
+Restaurants, cafes and bars have one more source. "Restaurant Guru ratings and reviews" looks the place
+up on restaurantguru.com when its reviews come into view, with one search and one page, and shows what
+Tripadvisor, Foursquare, Facebook, OpenTable and others rate it. The page repeats Google's rating too,
+which Vela uses only where Google itself gives none. When the site refuses, or answers with a page that
+asks for a human, Vela shows nothing from it and leaves it alone for an hour
+([SPEC 5.11](../../SPEC.md#511-restaurant-guru)).
+
 ### The request counter
 
 `core/net/GoogleUsage` counts every request the phone sends to a Google host, by purpose and by

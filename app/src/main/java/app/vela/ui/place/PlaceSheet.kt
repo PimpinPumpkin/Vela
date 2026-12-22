@@ -4096,6 +4096,7 @@ private fun PlaceTabs(
     // zero reviews - that's the ONLY clause suppressed for a bare stop; real review content still shows.
     val hasReviews = app.vela.ui.ShowReviews.on.value && (place.isListing() || reviews.isNotEmpty()) && (
         onShowReviews != null || place.rating != null || reviews.isNotEmpty() || reviewsLoading || place.featuredReview != null ||
+            (place.carried != null && app.vela.ui.RestaurantGuruPref.on.value) ||
             (app.vela.ui.LiveReviews.on.value && place.featureId?.contains(":") == true && !isBareStop)
         )
     val hasAbout = !isBareStop && (place.about.isNotEmpty() || place.editorialSummary != null || place.ownerDescription != null)
@@ -4482,7 +4483,8 @@ private fun ReviewsTab(
             // The count says this place HAS reviews but we have none — the RPC flaked (it's
             // intermittent), so this is a load FAILURE, not a review-less place. Say so and
             // let the user retry instead of lying with "No reviews available."
-            reviews.isEmpty() && (place.reviewCount ?: 0) > 0 -> Row(
+            // Without Google there was nothing to load: the count came from another site.
+            reviews.isEmpty() && (place.reviewCount ?: 0) > 0 && !app.vela.ui.GoogleFree.on.value -> Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onRetry() }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -4490,7 +4492,9 @@ private fun ReviewsTab(
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.place_reviews_load_failed), style = MaterialTheme.typography.bodyMedium, color = dim)
             }
-            reviews.isEmpty() -> Text(stringResource(R.string.place_no_reviews), style = MaterialTheme.typography.bodyMedium, color = dim)
+            reviews.isEmpty() -> if (place.siteReviews.isEmpty() && shownCarried(place, limited) == null) {
+                Text(stringResource(R.string.place_no_reviews), style = MaterialTheme.typography.bodyMedium, color = dim)
+            }
             else -> {
                 // Reaches here DURING loading too — partials stream in and render under the
                 // progress header above, growing until the scrape completes.
@@ -4548,30 +4552,82 @@ private fun ReviewsTab(
                 }
             }
         }
-        SiteReviews(place, ink, dim)
+        SiteReviews(place, reviews, limited, ink, dim)
     }
 }
 
 /** Reviews of the place on other sites (SPEC 5.10), under Google's and never mixed into them: each
- *  site under its own name, each review as cut off as it came, with the way to the whole one. */
+ *  site under its own name, each review as cut off as it came, with the way to the whole one. What
+ *  Restaurant Guru has (5.11) comes with them, each site's rating first. */
 @Composable
-private fun SiteReviews(place: Place, ink: Color, dim: Color) {
+private fun SiteReviews(place: Place, reviews: List<Review>, limited: Boolean, ink: Color, dim: Color) {
     val context = LocalContext.current
-    place.siteReviews.groupBy { it.site }.forEach { (site, list) ->
+    val carried = shownCarried(place, limited)
+    if (carried != null) SiteRatings(carried, ink, dim)
+    val sections = remember(place.siteReviews, carried, reviews) {
+        app.vela.core.data.RestaurantGuru.bySite(place.siteReviews, carried?.reviews.orEmpty(), reviews.map { it.text })
+    }
+    sections.forEach { (site, list) ->
         Text(
             stringResource(R.string.place_site_reviews_from, site),
             style = MaterialTheme.typography.titleMedium, color = ink,
             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
         )
         list.forEach { r ->
-            ReviewRow(Review(r.author, null, r.stars, r.date, r.text), ink, dim)
+            val via = r.via?.let { stringResource(R.string.place_review_via, it) }
+            ReviewRow(Review(r.author, null, r.stars, listOfNotNull(r.date, via).joinToString(" \u00b7 ").ifEmpty { null }, r.text), ink, dim)
             if (!app.vela.ui.HideExternalLinks.on.value) {
                 TextButton(
                     onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url))) } },
                     modifier = Modifier.dpadHighlight(CircleShape),
-                ) { Text(stringResource(R.string.place_site_review_open, site)) }
+                ) { Text(stringResource(R.string.place_site_review_open, r.via ?: site)) }
             }
         }
+    }
+}
+
+/** What Restaurant Guru has on the place, with its copies of Google's where they stand in for Google
+ *  and without them where Google's own are on the page. Null when that leaves nothing. */
+@Composable
+private fun shownCarried(place: Place, limited: Boolean): app.vela.core.model.CarriedReviews? {
+    val all = place.carried?.takeIf { app.vela.ui.RestaurantGuruPref.on.value } ?: return null
+    val r = if (app.vela.ui.RestaurantGuruPref.standsInForGoogle(limited)) all else all.withoutGoogle
+    return r.takeIf { it.ratings.isNotEmpty() || it.reviews.isNotEmpty() }
+}
+
+/** What other sites rate the place, one line each, as [carried]'s site states it. */
+@Composable
+private fun SiteRatings(carried: app.vela.core.model.CarriedReviews, ink: Color, dim: Color) {
+    if (carried.ratings.isEmpty()) return
+    val context = LocalContext.current
+    Text(
+        stringResource(R.string.place_site_ratings),
+        style = MaterialTheme.typography.titleMedium, color = ink,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+    )
+    carried.ratings.forEach { r ->
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            val line = Modifier.align(Alignment.CenterVertically)
+            Text(r.site, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, modifier = line)
+            Text(String.format(Locale.getDefault(), "%.1f", r.stars), style = MaterialTheme.typography.bodyMedium, color = ink, modifier = line)
+            RatingStars(r.stars, line, starSize = 12.dp)
+            r.count?.let {
+                Text(pluralStringResource(R.plurals.place_review_count, it, it), style = MaterialTheme.typography.bodySmall, color = dim, modifier = line)
+            }
+        }
+    }
+    if (app.vela.ui.HideExternalLinks.on.value) {
+        Text(stringResource(R.string.place_review_via, carried.via), style = MaterialTheme.typography.bodySmall, color = dim)
+    } else {
+        TextButton(
+            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(carried.url))) } },
+            modifier = Modifier.dpadHighlight(CircleShape),
+        ) { Text(stringResource(R.string.place_review_via, carried.via)) }
     }
 }
 

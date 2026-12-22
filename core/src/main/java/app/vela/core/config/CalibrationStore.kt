@@ -302,6 +302,8 @@ class CalibrationStore @Inject constructor(
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
                 bingPlacePath = str("bingPlacePath", d.bingPlacePath)
                     .takeIf(app.vela.core.data.BingPlaces::usablePath) ?: d.bingPlacePath,
+                restaurantGuruPath = str("restaurantGuruPath", d.restaurantGuruPath)
+                    .takeIf(app.vela.core.data.RestaurantGuru::usablePath) ?: d.restaurantGuruPath,
             )
         }.getOrNull()
 
