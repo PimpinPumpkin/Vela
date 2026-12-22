@@ -304,7 +304,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The number of the road you are on, as a shield on the route line about every mile.
 - Pause holds the drive with no rerouting, voice or offers, and the map follows you as it does
   with no route. "Pause button on the navigation bar" moves it.
-- An overview button fits the rest of the route, and Re-center returns to the drive.
+- An overview button flies out to the rest of the route, and Re-center flies back to the drive. Start and a swipe to a turn
+  ahead are flights too, and the car stays in view on the way.
 - The compass switches heading-up and north-up. "Start drives north-up" sets the default, and
   "Keep north up" holds every drive north-up.
 - "Navigation icon" is an arrow, a car, a UFO, a pirate ship or a rubber duck, with "Arrow size" and

@@ -5876,6 +5876,7 @@ class MapViewModel @Inject constructor(
      *  overview the preview takes the camera, and resuming goes back to the car. */
     fun previewStep(index: Int) {
         if (_state.value.showSteps) stepPickedInList = true
+        StepAhead.at = _state.value.activeRoute?.maneuvers?.getOrNull(index + 1)?.location
         _state.update {
             if (it.inNavOverview) it.copy(previewStepIndex = index, inNavOverview = false, navCameraDetached = false)
             else it.copy(previewStepIndex = index)

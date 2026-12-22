@@ -65,7 +65,6 @@ import org.maplibre.geojson.Point
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
@@ -413,9 +412,6 @@ private const val DOT_HANDOFF_MAX_M = 30.0
 private const val FREE_HEADING_UP_MPS = 3.0
 private const val BROWSE_IDLE_FRAMES = 30 // settled frames before the free-drive follow loop slows down
 private const val BROWSE_IDLE_TICK_MS = 200L // its pace while settled // the nav loop's pace while parked and settled (issue #605)
-// SPEC 4.7a: the opening tilt after the start cut. 3 s held the 4a's worst second at 29-36 fps
-// (0.55 s: one 5-9 fps second as the horizon's tiles all arrived together).
-private const val NAV_START_TILT_TAU_S = 3.0
 /** How often the live route overview refits to the road still ahead. */
 private const val OVERVIEW_REFIT_MS = 4_000
 // Layers hidden while the nav overview shows (by id prefix): places, minor road and path names,
@@ -426,11 +422,10 @@ private val OVERVIEW_HIDE_PREFIXES = listOf(
     "vela-controls", "vela-flock", "vela-speedcam", "vela-transit-stops", "vela-nav-",
     "building-3d", "vela-ovl-",
 )
-// The veil over a camera cut: how opaque it starts and how long it takes to fade off.
-private const val CUT_VEIL_ALPHA = 0.85f
-private const val CUT_FADE_MS = 320
-// Re-attaching the follow camera from more than this many zoom levels out cuts instead of flying.
-private const val CUT_BACK_ZOOM_GAP = 1.5
+/** The preview of a turn looks along the last stretch of this length before it. */
+private const val STEP_APPROACH_M = 40.0
+/** Farther from the route's start than this the start flight waits for the drive (a trip planned from another place). */
+private const val START_NEAR_ROUTE_M = 500.0
 private const val CAM_BRG_TAU_STILL = 1.6
 // A detached nav camera counts as moving for this long after its last change (the turn declutter).
 private const val DETACHED_MOVING_MS = 250L
@@ -904,6 +899,49 @@ private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, goal: () -> Cam
     anim.start()
 }
 
+/** The drive's camera move in the air ([NavFlight]). One map, one flight; stepped by the drive's frame loop, counted in [flightDepth]. */
+private val navFlight = NavFlight()
+
+private fun navPoseOf(cp: CameraPosition) = NavFlight.Pose(
+    cp.target?.latitude ?: 0.0, cp.target?.longitude ?: 0.0, cp.zoom, cp.tilt, cp.bearing, DoubleArray(4) { cp.padding?.getOrNull(it) ?: 0.0 },
+)
+
+private fun MapLibreMap.navView() =
+    NavFlight.View(width.toDouble(), height.toDouble(), android.content.res.Resources.getSystem().displayMetrics.density.toDouble())
+
+private fun beginNavFlight(map: MapLibreMap, plan: NavFlight.Plan, car: LatLng, aim: NavFlight.Pose? = null) {
+    endCameraFlight()
+    map.cancelTransitions()
+    if (!navFlight.active) flightDepth[0]++
+    navFlight.start(plan, navPoseOf(map.cameraPosition), car, aim, android.os.SystemClock.uptimeMillis())
+}
+
+private fun endNavFlight() {
+    if (!navFlight.active) return
+    navFlight.end()
+    if (flightDepth[0] > 0) flightDepth[0]--
+}
+
+/** The camera is the user's, the car's or nobody's: no overview or turn preview to fly back from. */
+private fun leaveNavViews() {
+    endNavFlight()
+    navFlight.fromOverview = false
+    navFlight.fromStep = false
+}
+
+/** One frame of the flight, to [goal] or, without one, to the flight's own aim. */
+private fun stepNavFlight(map: MapLibreMap, goal: NavFlight.Pose?, car: LatLng) {
+    val to = goal ?: navFlight.aim ?: return endNavFlight()
+    val p = navFlight.step(to, car, map.navView(), android.os.SystemClock.uptimeMillis())
+    map.moveCamera(
+        CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(MLLatLng(p.lat, p.lng)).zoom(p.zoom).tilt(p.tilt).bearing(p.bearing)
+                .padding(p.padding[0], p.padding[1], p.padding[2], p.padding[3]).build(),
+        ),
+    )
+    if (navFlight.landed) endNavFlight()
+}
+
 // The painted-roads test dial's own client (Overpass or `debug.vela.paintUrl`, never Google). One
 // per process, built on the first fetch: a client per style load sets up TLS on the main thread at
 // every theme flip, for a dial that is off outside a developer's phone.
@@ -1241,22 +1279,7 @@ fun VelaMapView(
     val navNorthUpHolder = rememberUpdatedState(navNorthUpOn)
     val navTiltEase = remember { doubleArrayOf(55.0) } // eased so the compass toggle glides, not snaps
     val navTiltCeiling = remember { doubleArrayOf(Double.NaN) } // the pitch MapLibre holds the drive camera under, once seen (SPEC 4.7, Tilt)
-    // The drive's first camera move is a CUT to the car, flat, and the tilt then eases in over
-    // NAV_START_TILT_TAU_S (SPEC 4.7a). navStartCutMs = when it happened, 0 = not yet.
-    val navStartCutMs = remember { longArrayOf(0L) }
-    val navStartTilting = remember { booleanArrayOf(false) }
-    val preEngageAnimUntil = remember { longArrayOf(0L) } // a pre-engage re-point flight is running until this uptime
-    // CAMERA CUTS (SPEC 4.7a): the drive start, the overview and the way back to the car jump
-    // instead of flying across zoom levels, and a veil in the map's land color fades off over the
-    // new view so its tiles arriving read as a fade, not a pop (user 2026-09-30, P9: "laggy").
-    val cutFade = remember { androidx.compose.animation.core.Animatable(0f) }
-    val cutScope = androidx.compose.runtime.rememberCoroutineScope()
-    fun cutReveal() {
-        cutScope.launch {
-            cutFade.snapTo(CUT_VEIL_ALPHA)
-            cutFade.animateTo(0f, androidx.compose.animation.core.tween(CUT_FADE_MS))
-        }
-    }
+    val navStartMs = remember { longArrayOf(0L) } // when this drive's opening flight began, 0 = not yet
     val navPadEase = remember { doubleArrayOf(0.0) } // puck-low top padding as a height fraction, eased on (re)attach
     val wasNavRef = remember { booleanArrayOf(false) } // a drive actually ran - gates the one-shot camera teardown
     val onCompassTapHolder = rememberUpdatedState(onCompassTap)
@@ -3557,69 +3580,33 @@ fun VelaMapView(
         if (navOverviewTick == 0 || !navMode || routePolyline.size < 2) return@LaunchedEffect
         if (!fresh && !overviewLive[0]) return@LaunchedEffect
         val map = mapRef ?: return@LaunchedEffect
-        fun fitRemaining(animMs: Int) {
+        fun flyToRemaining(plan: NavFlight.Plan) {
             val cum = routeCum
             if (cum.size != routePolyline.size || cum.isEmpty()) return
             val fromM = navPuck.progressM.coerceIn(0.0, cum.last())
-            val b = MLLatLngBounds.Builder()
-            val (p0, _) = pointAtMeters(routePolyline, cum, fromM)
-            b.include(MLLatLng(p0.lat, p0.lng))
-            for (i in indexAtMeters(cum, fromM) until routePolyline.size) b.include(MLLatLng(routePolyline[i].lat, routePolyline[i].lng))
-            b.include(MLLatLng(routePolyline.last().lat, routePolyline.last().lng))
+            val ahead = ArrayList<LatLng>()
+            ahead += pointAtMeters(routePolyline, cum, fromM).first
+            for (i in indexAtMeters(cum, fromM) until routePolyline.size) ahead += routePolyline[i]
             // What the fit keeps clear. Portrait: the turn card above, the bar below, the route bar
             // strip at the left, the button column at the right. Landscape: the turn card and the
             // bar are a column down the LEFT side, so the whole column is kept clear and the top
             // and bottom need little; at the portrait margins the start of the route sat under
             // that column (issue #682).
-            val padDens = context.resources.displayMetrics.density
+            val view = map.navView()
             val leftCol = leftInsetHolder.value
-            val pad = if (leftCol > 0) intArrayOf(
-                leftCol + (28 * padDens).toInt(), (map.height * 0.12).toInt(), (104 * padDens).toInt(), (map.height * 0.12).toInt(),
-            ) else intArrayOf(
-                (40 * padDens).toInt(), (map.height * 0.30).toInt(), (104 * padDens).toInt(), (map.height * 0.22).toInt(),
-            )
-            if (animMs <= 0) {
-                // A fresh overview CUTS to the fit (no flight across zoom levels) under the veil.
-                val dens = context.resources.displayMetrics.density
-                runCatching {
-                    map.moveCamera(
-                        CameraUpdateFactory.newLatLngBounds(
-                            b.build(), 0.0, 0.0,
-                            pad[0], pad[1], pad[2], pad[3],
-                        ),
-                    )
-                    cutReveal()
-                }
-                return
-            }
-            runCatching {
-                // Fit NORTH-UP and FLAT (the bearing/tilt overload): the plain bounds fit kept the
-                // follow's rotated 55-degree camera, and a tilted, rotated fit shows LESS than the
-                // whole route however correct the math (user 2026-07-15: "doesn't quite show the
-                // full route") - Google's overview levels out too.
-                flightDepth[0]++
-                // The RIGHT margin clears the nav FAB column (overview / mute / search, ~88 dp
-                // wide with its margin): at a flat 70 px a destination to the south-east could sit
-                // under the buttons, which Google never lets happen (issue #352 follow-up). The
-                // left keeps room for the route bar strip.
-                val dens = context.resources.displayMetrics.density
-                map.animateCamera(
-                    CameraUpdateFactory.newLatLngBounds(
-                        b.build(), 0.0, 0.0,
-                        pad[0], pad[1], pad[2], pad[3],
-                    ),
-                    animMs,
-                    flightCb(),
-                )
-            }
+            val fit = if (leftCol > 0) NavFlight.overviewPose(ahead, view, leftCol + 28 * view.density, view.heightPx * 0.12, 104 * view.density, view.heightPx * 0.12)
+            else NavFlight.overviewPose(ahead, view, 40 * view.density, view.heightPx * 0.30, 104 * view.density, view.heightPx * 0.22)
+            if (fit == null) return
+            // Flat and north up: a tilted, rotated fit shows less than the whole route. The fit has no camera padding, its center is
+            // shifted instead; the follow puts the padding back on the way to the car.
+            beginNavFlight(map, plan, if (navPuck.engaged) ahead.first() else navPuck.raw ?: ahead.first(), aim = fit)
+            navFlight.fromOverview = true
+            navFlight.fromStep = false
         }
-        // The puck-low top padding would skew a bounds fit; the follow re-applies it per frame
-        // when Re-center re-attaches.
-        if (fresh) map.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
         overviewLive[0] = true
         // OVERVIEW DECLUTTER (user 2026-09-30, "still laggy when it zooms out"): the whole route on
         // screen is many tiles of places, street names and signs to place at once, none of which
-        // the overview is for. They go before the cut and come back in `finally`, which runs
+        // the overview is for. They go before the flight and come back in `finally`, which runs
         // however the overview ends (Re-center, a pan, a reroute re-keying this effect). Major
         // road names and the shields stay, so the roads you drive still read.
         // The turn declutter hands its layers back first, or the overview would not see them as
@@ -3640,7 +3627,7 @@ fun VelaMapView(
             }
         }
         try {
-            fitRemaining(if (fresh) 0 else 700)
+            flyToRemaining(if (fresh) NavFlight.OVERVIEW else NavFlight.REFIT)
             while (overviewLive[0] && navModeHolder.value) {
                 // Waits in short steps, so whatever ends the overview gets its layers back at once.
                 var waited = 0
@@ -3649,7 +3636,7 @@ fun VelaMapView(
                     waited += 250
                 }
                 if (!overviewLive[0] || !navModeHolder.value) break
-                if (!MapHidden.now) fitRemaining(600) // a flight nobody can see is frames for nothing
+                if (!MapHidden.now) flyToRemaining(NavFlight.REFIT) // a flight nobody can see is frames for nothing
             }
         } finally {
             val st = styleRef
@@ -3742,6 +3729,33 @@ fun VelaMapView(
         }
     }
 
+    // Start: the map leaves for the car in the frame of the tap, while the drive's bars are still being built. Aimed at an estimate of the
+    // follow camera's pose; the drive's own loop takes the flight over and bends it to the real one. A trip planned from somewhere else
+    // starts its camera with the drive, which knows where the car is.
+    LaunchedEffect(routePolyline) {
+        if (routePolyline.size < 2) return@LaunchedEffect
+        val seen = NavStart.taps.intValue
+        androidx.compose.runtime.snapshotFlow { NavStart.taps.intValue }.collect { tap ->
+            val map = mapRef
+            val car = myLocationHolder.value
+            if (tap == seen || map == null || car == null || navModeHolder.value || app.vela.ui.PipMode.active.value) return@collect
+            if (car.distanceTo(routePolyline.first()) > START_NEAR_ROUTE_M) return@collect
+            val speed = (mySpeedHolder.value ?: 0f).toDouble()
+            val zoom = NavFraming.zoom(18.5 - (speed.coerceIn(0.0, 30.0) / 30.0) * (18.5 - 15.8), navPuck.framer.zoomOffset)
+            val north = navNorthUpHolder.value || app.vela.ui.NavNorthUp.on.value
+            val bearing = if (north || routeCum.isEmpty() || routeCum.last() <= 1.0) 0.0
+            else bearingDeg(routePolyline[0], pointAtMeters(routePolyline, routeCum, minOf(15.0, routeCum.last())).first).toDouble()
+            beginNavFlight(
+                map, NavStart.plan(speed), car,
+                NavFlight.Pose(car.lat, car.lng, zoom, if (north) 0.0 else NavFraming.tiltAt(zoom, 55.0), bearing, doubleArrayOf(0.0, map.height * navPuck.framer.pad, 0.0, 0.0)),
+            )
+            while (navFlight.active && !navModeHolder.value) {
+                if (scaling[0] || shoving[0] || twoDown[0]) endNavFlight() else stepNavFlight(map, null, car)
+                withFrameNanos { }
+            }
+        }
+    }
+
     LaunchedEffect(navMode, routePolyline, navFreeDrawn) {
         if (!navMode) {
             // AUDIT FIX 7 (2026-07-15): only tear the camera down on an ACTUAL nav exit. This
@@ -3760,13 +3774,13 @@ fun VelaMapView(
             // to north-up and back. This runs when the drive ends (paused is cleared then).
             if (navFreeDrawn) return@LaunchedEffect
             wasNavRef[0] = false
+            leaveNavViews()
             navPuck.kalman.reset() // nav ended — don't carry a stale speed into the next trip
             navPuck.speed = 0.0
             navUserTilt[0] = Double.NaN // shove-set tilt is a per-drive override
             navTiltEase[0] = 55.0 // next drive starts at the default pitch, not wherever this one ended
             navTiltCeiling[0] = Double.NaN // the next drive's padding may differ
-            navStartCutMs[0] = 0L
-            navStartTilting[0] = false
+            navStartMs[0] = 0L
             navPuck.framer.resetSlide()
             // Camera padding is STICKY MapLibre state: the nav view's puck-low offset (top padding,
             // set on every follow frame + the pre-engage case) would otherwise shift the browse
@@ -3836,6 +3850,7 @@ fun VelaMapView(
         // been written for a second the loop checks 8 times a second instead of every frame. Any
         // movement brings it straight back to full rate.
         val lastCamWrite = DoubleArray(9) { Double.NaN }
+        var northSeen = navNorthUpHolder.value // the view the follow camera last held
         var idleFrames = 0
         val detachedCam = DoubleArray(5) { Double.NaN } // live camera last frame, while detached
         val detachedMovedMs = longArrayOf(0L) // when the detached camera last moved (a gesture)
@@ -3853,7 +3868,7 @@ fun VelaMapView(
         while (true) {
             // Before the arrow engages (a car parked off the road) its speed is not modeled: only
             // whether anything moved decides.
-            if (idleFrames > 60 && (!navPuck.engaged || navPuck.speed < 0.3)) kotlinx.coroutines.delay(NAV_IDLE_TICK_MS)
+            if (idleFrames > 60 && !navFlight.active && (!navPuck.engaged || navPuck.speed < 0.3)) kotlinx.coroutines.delay(NAV_IDLE_TICK_MS)
             val now = withFrameNanos { it }
             // Two frame deltas: dtRaw (true wall-clock, for the PHYSICS — a janky 150 ms frame
             // must integrate 150 ms of travel, else the puck loses distance and lurches at each
@@ -3878,6 +3893,18 @@ fun VelaMapView(
                     paintReset[0] = true
                     lastPuckScreen[0] = Float.NaN
                     idleFrames = 0
+                }
+            }
+            // A flight ends under the fingers and on a map nobody sees. Without the follow camera under it (the overview, a turn's
+            // preview, a start before the car is on the route) it is stepped here, so the arrow below is drawn through this frame's camera.
+            if (navFlight.active) {
+                val flyMap = mapRef
+                if (flyMap == null || hidden || scaling[0] || shoving[0] || twoDown[0]) endNavFlight()
+                else if (!navFollowingHolder.value || !navPuck.engaged) {
+                    val car = (if (navPuck.engaged && routeCum.size == routePolyline.size) pointAtMeters(routePolyline, routeCum, navPuck.progressM).first else navPuck.raw)
+                        ?: navFlight.aim?.let { LatLng(it.lat, it.lng) }
+                    if (car == null || !(navFollowingHolder.value || overviewLive[0] || navFlight.fromStep)) endNavFlight()
+                    else { stepNavFlight(flyMap, null, car); idleFrames = 0 }
                 }
             }
             // TRACE-time frame deltas: during a replay the world runs speedup× faster than the
@@ -4167,7 +4194,8 @@ fun VelaMapView(
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
                     val liveTilt = cam.cameraPosition.tilt
-                    if (navTiltEase[0] - liveTilt > 0.3) navTiltCeiling[0] = liveTilt
+                    // Not on the way there: a flight's tilt says nothing about the ceiling.
+                    if (!navFlight.active && !camState[0].isNaN() && navTiltEase[0] - liveTilt > 0.3) navTiltCeiling[0] = liveTilt
                     val tiltForTurn = if (navTiltCeiling[0].isNaN()) tiltWanted else minOf(tiltWanted, navTiltCeiling[0])
                     // NORTH-UP SLIDE (#1138, SPEC 4.7 Framing): with Zoom to the next turn the arrow slides
                     // away from the next turn so the zoom can stay closer. Solved again only on a new
@@ -4186,48 +4214,37 @@ fun VelaMapView(
                         navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble(), navNorthUpHolder.value) else Double.NaN
                     val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
                     val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
-                    if (camState[0].isNaN()) { // (re)seed from the live camera for a smooth hand-off
-                        val cp = cam.cameraPosition
-                        camState[0] = cp.target?.latitude ?: pt.lat
-                        camState[1] = cp.target?.longitude ?: pt.lng
-                        camState[2] = cp.bearing
-                        camState[3] = if (cp.zoom > 1.0) cp.zoom else tgtZoom
-                        // AUDIT FIX 1 (2026-07-15): seed tilt AND the puck-low padding from the
-                        // live camera too. Position/zoom/bearing were seeded but tilt snapped to
-                        // its eased remainder and the 0.45x top padding landed whole on frame ONE -
-                        // re-attaching from the flat, unpadded overview slammed 55 degrees of tilt
-                        // plus a 22%-of-screen center jump in a single frame (the overview->follow
-                        // jolt). Both now ease in with the same k as everything else.
-                        navTiltEase[0] = cp.tilt
-                        navPadEase[0] = (cp.padding?.getOrNull(1) ?: 0.0) / cam.height.toDouble().coerceAtLeast(1.0)
-                        navPuck.framer.seedSlide(cp.padding, leftInsetHolder.value.toDouble(), navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value)
-                        if (navStartCutMs[0] != 0L && cp.zoom < tgtZoom - CUT_BACK_ZOOM_GAP) {
-                            // Back to the car from far out (the overview, a wide pan): the same cut as
-                            // the start, flat then tilting in, instead of flying down through every
-                            // zoom level in between.
-                            navStartCutMs[0] = android.os.SystemClock.uptimeMillis()
-                            navStartTilting[0] = !navNorthUpHolder.value
-                            camState[0] = pt.lat; camState[1] = pt.lng
-                            camState[2] = if (navNorthUpHolder.value) 0.0 else navPuck.displayBearing.toDouble()
-                            camState[3] = tgtZoom
-                            navTiltEase[0] = 0.0
-                            navPadEase[0] = navPad
-                            navPuck.framer.slideHome()
-                            cutReveal()
+                    // The follow camera takes the map (back): the start, the way back from the overview or a turn's preview, or Re-center.
+                    // A flight crosses the gap, and the eased values below start AT their goals (`landing`), so nothing is left to settle.
+                    val reattached = camState[0].isNaN()
+                    if (reattached) {
+                        val opening = navStartMs[0] == 0L
+                        if (opening) navStartMs[0] = android.os.SystemClock.uptimeMillis()
+                        val plan = when {
+                            hidden -> null
+                            navFlight.opening -> null // begun before the car was on the route: it goes on, to this loop's pose
+                            opening -> NavStart.plan(navPuck.speed)
+                            navFlight.fromOverview -> NavFlight.BACK
+                            navFlight.fromStep -> NavFlight.STEP_BACK
+                            else -> NavFlight.RECENTER
                         }
-                        if (navStartCutMs[0] == 0L) {
-                            // Engaged before the pre-engage camera ran: make the same start cut here.
-                            navStartCutMs[0] = android.os.SystemClock.uptimeMillis()
-                            navStartTilting[0] = !navNorthUpHolder.value
-                            camState[0] = pt.lat; camState[1] = pt.lng
-                            camState[2] = if (navNorthUpHolder.value) 0.0 else navPuck.displayBearing.toDouble()
-                            camState[3] = tgtZoom
-                            navTiltEase[0] = 0.0
-                            navPadEase[0] = navPad
-                            navPuck.framer.slideHome()
-                            cutReveal()
-                        }
+                        if (plan != null) beginNavFlight(cam, plan, pt)
+                        else if (navFlight.aim != null) navFlight.retarget(navPoseOf(cam.cameraPosition), pt, null, android.os.SystemClock.uptimeMillis())
+                        navFlight.fromOverview = false; navFlight.fromStep = false
+                        camState[0] = pt.lat; camState[1] = pt.lng
+                        camState[2] = if (navNorthUpHolder.value) 0.0 else navPuck.displayBearing.toDouble()
+                        camState[3] = tgtZoom
+                        navTiltEase[0] = tiltWanted
+                        navPadEase[0] = navPad
+                        // North-up slide: the start and the way back begin with the arrow in the middle, Re-center where it is.
+                        if (opening || plan === NavFlight.BACK || plan === NavFlight.STEP_BACK) navPuck.framer.slideHome()
+                        else navPuck.framer.seedSlide(cam.cameraPosition.padding, leftInsetHolder.value.toDouble(), navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value)
                     }
+                    // The compass, or "Keep north up" switched: one flight too.
+                    val turnedView = !reattached && navNorthUpHolder.value != northSeen
+                    northSeen = navNorthUpHolder.value
+                    if (turnedView && !hidden) beginNavFlight(cam, if (northSeen) NavFlight.NORTH_UP else NavFlight.HEADING_UP, pt)
+                    val landing = reattached || turnedView || navFlight.opening // the start's goals still change on the way
                     // SPLIT time constants (user 2026-07-16, "moving through a thick liquid"):
                     // one fast 0.12 s k drove everything, so every road kink became camera
                     // rotation within a third of a second - the "squirrely" feel. Google's
@@ -4288,19 +4305,36 @@ fun VelaMapView(
                     camState[3] += (tgtZoom - camState[3]) * kZoom
                     // Zoomed out by hand or to a far turn, the camera lies flatter (navTiltCap).
                     val tiltTgt = NavFraming.tiltAt(tgtZoom, tiltWanted)
-                    // The drive's opening tilt eases in slowly after the start cut; everything else
-                    // (the compass toggle, a shove) keeps the bearing's constant.
-                    val tiltTau = if (navStartTilting[0]) NAV_START_TILT_TAU_S.toFloat() else 0.55f
-                    navTiltEase[0] += (tiltTgt - navTiltEase[0]) * (1f - kotlin.math.exp(-dtEase / tiltTau)).toDouble()
-                    if (navStartTilting[0] && kotlin.math.abs(tiltTgt - navTiltEase[0]) < 0.5) navStartTilting[0] = false
+                    navTiltEase[0] += (tiltTgt - navTiltEase[0]) * (1f - kotlin.math.exp(-dtEase / 0.55f)).toDouble()
                     navPadEase[0] += (navPad - navPadEase[0]) * kPos
                     if (kotlin.math.abs(navPad - navPadEase[0]) < 0.002) navPadEase[0] = navPad // terminate exactly
                     navPuck.framer.easeSlide(dtEase.toDouble())
+                    if (landing) {
+                        // The ease trails a moving car by its own time constant: the goal stands there, or the landing would step.
+                        val lagged = CameraFlight.ahead(pt.lat, pt.lng, navPuck.displayBearing.toDouble(), -navPuck.speed * 0.25)
+                        camState[0] = lagged.lat; camState[1] = lagged.lng; camState[2] = brgTgt; camState[3] = tgtZoom
+                        navTiltEase[0] = tiltTgt; navPadEase[0] = navPad
+                    }
                     val camNow = doubleArrayOf(camState[0], camState[1], camState[2], camState[3], navTiltEase[0], navPadEase[0], leftInsetHolder.value.toDouble(), navPuck.framer.slideX, navPuck.framer.slideY)
                     val camTol = doubleArrayOf(1e-7, 1e-7, 0.01, 0.0005, 0.01, 0.0005, 0.5, 0.5, 0.5)
                     val camSettled = camNow.indices.all { k -> kotlin.math.abs(camNow[k] - lastCamWrite[k]).let { d -> !d.isNaN() && d < camTol[k] } }
-                    if (camSettled) idleFrames++ else { idleFrames = 0; camNow.copyInto(lastCamWrite) }
-                    if (!camSettled && !hidden) cam.moveCamera(
+                    val flying = navFlight.active
+                    if (flying) { // the flight writes the camera, on its way to the pose this frame computed
+                        idleFrames = 0
+                        lastCamWrite.fill(Double.NaN)
+                        stepNavFlight(
+                            cam,
+                            NavFlight.Pose(
+                                camState[0], camState[1], camState[3], navTiltEase[0], camState[2],
+                                doubleArrayOf(
+                                    navPuck.framer.padLeft(leftInsetHolder.value.toDouble()), navPuck.framer.padTop(cam.height * navPadEase[0]),
+                                    navPuck.framer.padRight(leftInsetHolder.value.toDouble()), navPuck.framer.padBottom(cam.height * navPadEase[0]),
+                                ),
+                            ),
+                            pt,
+                        )
+                    } else if (camSettled) idleFrames++ else { idleFrames = 0; camNow.copyInto(lastCamWrite) }
+                    if (!camSettled && !hidden && !flying) cam.moveCamera(
                         CameraUpdateFactory.newCameraPosition(
                             CameraPosition.Builder()
                                 .target(MLLatLng(camState[0], camState[1]))
@@ -4336,14 +4370,17 @@ fun VelaMapView(
                     // camera state just set, so the two cannot disagree by a frame. Same look:
                     // rotated by the bearing relative to the camera, squashed by the tilt.
                     val scr = if (hidden) null else cam.projection.toScreenLocation(MLLatLng(pt.lat, pt.lng))
-                    if (scr != null) showPuckOverlay(style, scr.x, scr.y, navPuck.displayBearing - camState[2], navTiltEase[0])
+                    if (scr != null) {
+                        val live = if (flying) cam.cameraPosition else null
+                        showPuckOverlay(style, scr.x, scr.y, navPuck.displayBearing - (live?.bearing ?: camState[2]), live?.tilt ?: navTiltEase[0])
+                    }
                     // Where the arrow sits on screen, for the road label pinned under it (issue
                     // #288). Reported only while FOLLOWING (the camera parks the arrow, so this
                     // fires on the rare real move) and from the same projection the overlay uses,
                     // so the label can never trail the arrow by a frame. Reporting from a detached
                     // camera recomposed the whole screen at 60 Hz while the arrow crossed it
                     // (review 2026-09-06).
-                    if (scr != null && (lastPuckScreen[0].isNaN() ||
+                    if (scr != null && (!flying || navFlight.carParked) && (lastPuckScreen[0].isNaN() ||
                         kotlin.math.abs(scr.x - lastPuckScreen[0]) > 2f ||
                         kotlin.math.abs(scr.y - lastPuckScreen[1]) > 2f)
                     ) {
@@ -4688,22 +4725,9 @@ fun VelaMapView(
             } else {
                 // NOT ENGAGED (issue #633): a phone parked in a driveway or a lot is farther than the
                 // snap tolerance from the route, so the puck engages only once the car reaches the
-                // road. Until then: the drive's opening tilt still eases in on its own clock (the
-                // start cut lands flat, and a parked car sends no fixes that would re-point the
-                // camera), and the chosen icon draws at the raw fix through the same overlay the
+                // road. Until then the chosen icon draws at the raw fix through the same overlay the
                 // engaged puck uses, so the 3D models do not fall back to the flat symbol.
                 val cam = mapRef
-                val nowMs = android.os.SystemClock.uptimeMillis()
-                if (cam != null && !hidden && navFollowingHolder.value && navStartTilting[0] && !scaling[0] && !shoving[0] && !twoDown[0] &&
-                    nowMs >= preEngageAnimUntil[0]
-                ) {
-                    val want = if (navNorthUpHolder.value) 0.0
-                        else 55.0 * (1.0 - kotlin.math.exp(-(nowMs - navStartCutMs[0]) / 1000.0 / NAV_START_TILT_TAU_S))
-                    if (kotlin.math.abs(cam.cameraPosition.tilt - want) > 0.05) {
-                        cam.moveCamera(CameraUpdateFactory.tiltTo(want))
-                        idleFrames = 0
-                    }
-                }
                 val raw = navPuck.raw
                 if (hidden) {
                     idleFrames++
@@ -5112,6 +5136,7 @@ fun VelaMapView(
                         }
                         if (navModeHolder.value && !scaling[0] && !shoving[0]) {
                             overviewLive[0] = false
+                            leaveNavViews()
                             navPanned.value()
                             navUserZoom[0] = Double.NaN
                             zoomOverride.value(false)
@@ -6350,15 +6375,24 @@ fun VelaMapView(
                 overviewLive[0] = false
                 if (previewTarget != lastPreviewTarget) {
                     lastPreviewTarget = previewTarget
-                    // JUMP, don't fly (2026-07-21, real-drive "lag when swiping through turns"):
-                    // animateCamera interpolates the camera THROUGH every intermediate viewport
-                    // for the whole flight, and at nav zoom + tilt each of those frames loads and
-                    // places tiles along the way - swiping several steps queued 700 ms flights
-                    // and the map fell behind the finger on a mid-range phone. A straight
-                    // moveCamera renders exactly ONE new viewport per swipe (Google's step
-                    // preview jumps too). The tilt/bearing reset to a flat top-down preview
-                    // rides the same single move.
-                    map.moveCamera(
+                    // In a drive, one flight. A new swipe starts its flight from where the camera is and drops the one in the air:
+                    // engine animations queued up instead, and the map fell behind the finger.
+                    if (navMode && routePolyline.size >= 2 && routeCum.size == routePolyline.size) {
+                        val m = stepAlongM(routePolyline, routeCum, previewTarget)
+                        val approach = if (navNorthUp) null else bearingDeg(
+                            pointAtMeters(routePolyline, routeCum, (m - STEP_APPROACH_M).coerceAtLeast(0.0)).first,
+                            pointAtMeters(routePolyline, routeCum, m.coerceAtLeast(15.0)).first,
+                        ).toDouble()
+                        val car = if (navPuck.engaged) pointAtMeters(routePolyline, routeCum, navPuck.progressM).first else navPuck.raw ?: previewTarget
+                        beginNavFlight(map, NavFlight.STEP, car, aim = stepPreviewPose(previewTarget, approach, cameraLeftInsetPx.toDouble()))
+                        navFlight.fromOverview = false
+                        navFlight.fromStep = true
+                        StepAhead.at?.let { next ->
+                            mapView.postDelayed({ // once this flight is over: reading the style's sources takes the main thread
+                                if (lastPreviewTarget == previewTarget) FlightTiles.load(context, map, next.lat, next.lng, NAV_STEP_ZOOM)
+                            }, NavFlight.STEP.endMs.toLong())
+                        }
+                    } else map.moveCamera(
                         CameraUpdateFactory.newCameraPosition(
                             org.maplibre.android.camera.CameraPosition.Builder()
                                 .target(MLLatLng(previewTarget.lat, previewTarget.lng))
@@ -6404,38 +6438,31 @@ fun VelaMapView(
                         }
                         val preTilt = NavFraming.tiltAt(zoom, 55.0) // flatter when that zoom is far out
                         val now = android.os.SystemClock.uptimeMillis()
-                        if (navStartCutMs[0] == 0L) {
-                            // Google's start: cut straight to the car at street zoom, flat, then
-                            // tilt in slowly. Flying from the overview down to the nav zoom loaded
-                            // and placed a fresh tile set at every zoom it passed through (4a: 6-10
-                            // fps for three seconds); a cut loads one viewport, and the slow tilt
-                            // lets the horizon's tiles arrive a few at a time.
-                            navStartCutMs[0] = now
-                            navStartTilting[0] = !navNorthUpOn
-                            navTiltEase[0] = 0.0
-                            cutReveal()
-                            map.moveCamera(
-                                CameraUpdateFactory.newCameraPosition(
-                                    CameraPosition.Builder()
-                                        .target(MLLatLng(loc.lat, loc.lng))
-                                        .zoom(zoom)
-                                        .tilt(0.0)
-                                        .bearing(if (navNorthUpOn) 0.0 else brg.toDouble())
-                                        .padding(navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * navPuck.framer.pad), navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * navPuck.framer.pad))
-                                        .build(),
-                                ),
-                            )
+                        val pose = NavFlight.Pose(
+                            loc.lat, loc.lng, zoom, if (navNorthUpOn) 0.0 else preTilt, if (navNorthUpOn) 0.0 else brg.toDouble(),
+                            // The north-up slide held where the drive left it (NavFramer.slideTarget).
+                            doubleArrayOf(
+                                navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * navPuck.framer.pad),
+                                navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * navPuck.framer.pad),
+                            ),
+                        )
+                        if (navStartMs[0] == 0L) {
+                            // The start: one flight from the planner's view to the car, aimed at this estimate until the car is on the
+                            // route and the follow loop has a pose of its own.
+                            navStartMs[0] = now
+                            // Begun at the tap already, it only bends to this pose.
+                            if (navFlight.opening) navFlight.retarget(navPoseOf(map.cameraPosition), loc, pose, now)
+                            else beginNavFlight(map, NavStart.plan(rawSp.toDouble()), loc, aim = pose)
+                        } else if (navFlight.opening) {
+                            navFlight.retarget(navPoseOf(map.cameraPosition), loc, pose, now) // a fix during the start bends it
                         } else {
-                            preEngageAnimUntil[0] = now + 600 // the ticker's parked tilt waits for this flight
+                            leaveNavViews() // Re-center ends an overview or a turn's preview in the air
                             map.animateCamera(
                             CameraUpdateFactory.newCameraPosition(
                                 CameraPosition.Builder()
                                     .target(MLLatLng(loc.lat, loc.lng))
                                     .zoom(zoom)
-                                    // Still tilting in from the cut: the same ease the ticker runs.
-                                    .tilt(if (navNorthUpOn) 0.0 else if (navStartTilting[0])
-                                        preTilt * (1.0 - kotlin.math.exp(-(now - navStartCutMs[0]) / 1000.0 / NAV_START_TILT_TAU_S))
-                                        else preTilt)
+                                    .tilt(pose.tilt)
                                     .bearing(if (navNorthUpOn) 0.0 else brg.toDouble())
                                     // The north-up slide held where the drive left it (NavFramer.slideTarget).
                                     .padding(navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * navPuck.framer.pad), navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * navPuck.framer.pad))
@@ -6650,22 +6677,6 @@ fun VelaMapView(
             }
         }
     }
-    androidx.compose.foundation.layout.Box(
-        // drawRect with an alpha, not graphicsLayer alpha: a layer alpha under 1 renders into an
-        // offscreen buffer, a full-screen one during the cut's own tile burst.
-        Modifier.matchParentSize().drawBehind {
-            val a = cutFade.value
-            // The land color of the palette in use, so the veil reads as the map dimming and not
-            // as a flash of another color: black on AMOLED and over imagery, slate on classic dark.
-            val classic = app.vela.ui.MapColors.classic()
-            val land = when {
-                amoled || satelliteOn -> 0xFF000000
-                darkTheme -> if (classic) 0xFF2B2F36 else if (app.vela.ui.MapColors.contrast()) 0xFF293A4C else 0xFF162640
-                else -> if (classic) 0xFFF2F1EE else 0xFFF8F7F7
-            }
-            if (a > 0f) drawRect(androidx.compose.ui.graphics.Color(land), alpha = a)
-        },
-    )
     // A new navigation icon replaces the symbol's image on the loaded style. The picker changes it
     // mid-drive, where a style reload blanked the map and rebuilt every layer.
     val puckImgKey = app.vela.ui.PuckStyle.key()

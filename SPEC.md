@@ -4813,7 +4813,7 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   and a side that would go below zero goes to the opposite one (`NavFramer.padLeft` and the
   rest). With no slide the padding is exactly what it was. The pre-engage camera (a reroute) keeps
   the slide where the drive left it. A camera that re-attaches takes the slide from the padding it
-  holds and eases on; the start cut and the cut back from far out put the arrow in the middle and
+  holds and eases on; the start and the way back from the overview or a turn put the arrow in the middle and
   let it slide in. A switch back to heading-up eases it to nothing, and the drive's end resets the
   padding to zero as before.
 - Landscape and picture-in-picture have no slide: the framer counts nothing as covering the map
@@ -5195,15 +5195,33 @@ Measured and not worth doing:
 
 Frame rates are a Pixel 4a on a demo drive, per second from Start.
 
-- The drive starts with a cut. Its first camera move is a `moveCamera` to the car at the nav
-  zoom, tilt 0, and the tilt eases to 55 with `NAV_START_TILT_TAU_S` (3 s). Every start, from the
-  phone, the car, a simulated drive, a replay or a resume, clears a pan or overview left from the
-  drive before (`acrossDriveEdge`), so the camera follows from the first frame. A flight from the
-  route overview places a tile set at every zoom it crosses: seconds 2 to 4 ran 6 to 20 fps
-  flying and 29 to 59 cutting. A 0.55 s tilt ease has one second at 5 to 9 fps.
-- The overview and the way back are cuts too. A fresh Overview press `moveCamera`s to the fit;
-  the 4 s refits (`OVERVIEW_REFIT_MS`) animate. Re-attaching from more than `CUT_BACK_ZOOM_GAP`
-  (1.5) zoom levels out seeds the camera at the car, flat.
+- Every camera move of a drive is a flight (`NavFlight`), stepped by the drive's frame loop with the pose the follow camera would
+  hold anyway, so a moving car is met where it is and nothing is left to settle. What runs on its own curve is the car's place on the
+  screen, not the map's center: with a moving center and four levels of zoom the car leaves the screen on the way.
+
+| Flight | Takes | What goes first |
+|---|---|---|
+| Start | 1.5 s to the car; a parked car's map turns to the road until 3.6 s | the zoom, then the tilt from 0.5 s |
+| Start of a walk | 2.45 s | the zoom and the tilt, the turn from 1 s on |
+| Overview | 2.5 s | the zoom, three quarters of it in 0.26 s |
+| Refit every 4 s (`OVERVIEW_REFIT_MS`) | 0.6 s | all together |
+| Back from the overview | 2.2 s | the car is centered, then zoom, tilt and turn |
+| To a turn ahead | 1.7 s, there in about 1 s | all together |
+| Back from it | 1.9 s | half the way in 0.3 s, the tilt last |
+| North up, heading up (the compass, `NavFraming`'s own poses) | 2 s, 1.4 s | the zoom, then tilt and turn |
+| Re-center | the car in 0.12 s, zoom 0.5 s, tilt 0.75 s, heading 1.65 s | the car |
+
+- The drive used to start, and to go to the overview and back, with a cut under a veil: on a Pixel 4a a flight from the overview
+  ran at 6 to 20 fps in seconds 2 to 4, a cut at 29 to 59. The flights have not been measured on that phone.
+- The start leaves with the tap (`NavStart.taps`), before the drive exists, aimed at an estimate of the follow camera's pose, when the
+  fix is within 500 m of the route's start (`START_NEAR_ROUTE_M`). Any other start begins with the drive.
+- After a turn's preview has landed, the tiles over the next turn load (`StepAhead`, `FlightTiles`), except in low data mode.
+- Every start, from the phone, the car, a simulated drive, a replay or a resume, clears a pan or overview left from the
+  drive before (`acrossDriveEdge`), so the camera follows from the first frame. Before the arrow is on the route the start aims at
+  the fix (`NavFlight.aim`) and bends to the follow camera's own pose once there is one (`retarget`). Its clock runs by frame, at most 100 ms
+  each, so a stall pauses the flight instead of skipping it.
+- Fingers on the map end a flight, and so does a map nobody can see (`MapHidden`). The other camera moves stop it first (`beginNavFlight`).
+- The preview of a turn stands over it at z16.3, tilted 40 degrees, with the road to it coming from below; flat with north up.
 - A step previewed from the overview ends it: the camera goes to the step and stays, and
   resuming the preview returns to the car (`MapViewModel.previewStep`). A pan, a pinch,
   Re-center and a preview all stop the refit within a quarter second.
@@ -5213,15 +5231,10 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
   the index would show the new route's step of that number and fly the camera there. A copy of
   the route with lights, stop signs or traffic added keeps it (`CardSteps.sameSteps`: as many
   steps, each of the same type at the same place).
-- Each cut lays a veil in the land color of the palette in use (black on AMOLED and over
-  satellite imagery) under the puck at `CUT_VEIL_ALPHA` (0.85), faded off over `CUT_FADE_MS`
-  (320 ms). It is a `drawRect(alpha)`; a layer alpha renders offscreen.
 - The overview hides the `OVERVIEW_HIDE_PREFIXES` layers (places, POIs, minor road names, house
   numbers, one-way arrows, controls, cameras, transit stops, nav callouts, 3D buildings, the
   building overlay) and restores them in its effect's `finally`. Major road names, shields,
   the route and the destination stay.
-- Before the puck engages, the loop still eases the opening tilt, waiting out a pre-engage
-  re-point flight (`preEngageAnimUntil`, 600 ms).
 - `placesNavHold` hides the places icon layers for `NAV_PLACES_HOLD_MS` (7 s) from the start of
   a driving trip, so their sources request no tiles: seconds 4 to 6 ran 16/7/23 fps shown and
   29/45/50 hidden. A style reload mid-hold rebuilds through `applyOpenPlacesHidden`.
