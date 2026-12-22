@@ -12566,8 +12566,19 @@ it is on. No key and no cookie is sent.
 - The pano is a `StreetViewPano` whose id starts with `bing:`, so it is never asked of Google. Its
   arrows are the pictures before and after it on the drive and across a junction, as far as the box
   holds them. It has no older captures. The credit reads "© Microsoft".
-- Not evened out: the faces are separate exposures, so their edges can show in the sky, and what is
-  under the car is black.
+- Evened out (`core/data/BingCubeBlend`), on the faces before they are turned flat, because the six
+  are separate exposures. One gain per face and color channel, clamped to e^0.3 either way, makes
+  the average color agree along all 12 cube edges (least squares, 3 px strips). Then each side of an
+  edge is pulled toward the geometric mean of the two strips, at most 1.25 times, fading out over
+  1/16 of the face. The black patch under the car (all channels 12 or less) is faded to the color
+  around it.
+- Ahead of you (`core/data/BingAhead`). Once the picture on screen is in, the next 6 along the way
+  you face are listed (one request each) and built small (6 tiles each, 3 at a time). When the
+  viewer opens, 3 each way along the drive. A step takes the arrow closest to the way, within 60
+  degrees; with none that way after a step, the drive's direction is used. At most 8 pictures of
+  2 MB are kept, the ones behind going first, so a step is a picture swap with no request. The
+  sharp picture starts 700 ms after a step, so walking on never pays for it, and if it fails the
+  small one stays. Closing the viewer or a memory warning frees them.
 - The picture above the place card stays Google's alone.
 - `bingStreetOff` stops the requests for everyone.
 
