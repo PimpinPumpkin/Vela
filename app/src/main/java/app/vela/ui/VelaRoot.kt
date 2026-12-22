@@ -20,6 +20,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.vela.ui.map.MapScreen
 import app.vela.ui.map.MapViewModel
 import app.vela.ui.settings.SettingsScreen
+import app.vela.ui.settings.openSettingsPage
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -80,12 +81,11 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
             navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
         }
     }
-    // The drive's step list opens Settings > Navigation with the hub one Back away (issue #1121).
+    // The drive's step list opens Settings > Navigation, with the pages above it one Back away each (issue #1121).
     androidx.compose.runtime.DisposableEffect(navController) {
         app.vela.ui.nav.DriveActions.openNavigationSettings = {
             app.vela.ui.LockScreenNav.unlockThen(rootContext) {
-                navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
-                navController.navigate(app.vela.ui.settings.SettingsSection.NAVIGATION.route)
+                navController.openSettingsPage(app.vela.ui.settings.SettingsSection.NAVIGATION)
             }
         }
         onDispose { app.vela.ui.nav.DriveActions.openNavigationSettings = null }
@@ -203,8 +203,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
             // The no-voice heads-up's pill: straight into the voice library.
             onOpenVoiceSettings = {
                 app.vela.ui.LockScreenNav.unlockThen(rootContext) {
-                    navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
-                    navController.navigate(app.vela.ui.settings.SettingsSection.VOICE.route)
+                    navController.openSettingsPage(app.vela.ui.settings.SettingsSection.VOICE)
                     navController.currentBackStackEntry?.savedStateHandle?.set("openLibrary", true)
                 }
             },
@@ -260,8 +259,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                     onOpen = {
                         Onboarding.dismissCarPrompt(context)
                         app.vela.ui.LockScreenNav.unlockThen(rootContext) {
-                            navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
-                            navController.navigate(app.vela.ui.settings.SettingsSection.ANDROID_AUTO.route)
+                            navController.openSettingsPage(app.vela.ui.settings.SettingsSection.ANDROID_AUTO)
                         }
                     },
                     onDismiss = { Onboarding.dismissCarPrompt(context) },

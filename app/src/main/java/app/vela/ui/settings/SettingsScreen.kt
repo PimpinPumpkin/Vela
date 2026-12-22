@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vela.R
 import app.vela.ui.map.MapViewModel
 import app.vela.ui.settings.sections.AboutSettingsScreen
 import app.vela.ui.settings.sections.AndroidAutoSettingsScreen
@@ -51,15 +52,15 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
             if (wasOnMap && route != MAP_ROUTE) { focus.clearFocus(force = true); keyboard?.hide() }
             wasOnMap = route == MAP_ROUTE
         }
+        // Back on a group page keeps the page it was left for, so that row gets the focus.
         if (route == MAP_ROUTE) cameFrom = SettingsSection.HUB
-        else SettingsSection.entries.firstOrNull { it.route == route && it != SettingsSection.HUB }
+        else SettingsSection.entries.firstOrNull { it.route == route && it != SettingsSection.HUB && it != cameFrom.groupParent() }
             ?.let { cameFrom = it }
     }
     val animated = app.vela.ui.PageTransitions.enabled.value
     val direction = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
         androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
     val close: () -> Unit = { navController.popBackStack(MAP_ROUTE, false) }
-    val toHub: () -> Unit = { navController.popBackStack(SettingsSection.HUB.route, false) }
     androidx.navigation.compose.NavHost(
         navController = navController,
         startDestination = MAP_ROUTE,
@@ -80,15 +81,12 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
         composable(MAP_ROUTE) { /* The persistent map is underneath this transparent destination. */ }
         SettingsSection.entries.forEach { section ->
             composable(section.route) { entry ->
+                // To the group page or the hub, whichever this page was opened from. A second tap while the page leaves does nothing.
+                val back: () -> Unit = { if (navController.currentDestination?.route == section.route) navController.popBackStack() }
                 val highlight = entry.savedStateHandle.get<String>("highlight")
                 val openVoiceLibrary = entry.savedStateHandle.get<Boolean>("openLibrary") == true
                 val open: (SettingsSection, String?) -> Unit = { target, label ->
-                    cameFrom = target
-                    navController.navigate(target.route) {
-                        popUpTo(SettingsSection.HUB.route)
-                        launchSingleTop = true
-                    }
-                    navController.currentBackStackEntry?.savedStateHandle?.set("highlight", label)
+                    navController.openSettingsPage(target, label)
                 }
                 val lifecycleState by entry.lifecycle.currentStateAsState()
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -98,31 +96,35 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
                     when (section) {
                         SettingsSection.HUB -> SettingsHub(
                             state = state,
-                            returnTo = cameFrom.takeIf { it != SettingsSection.HUB },
+                            returnTo = (cameFrom.groupParent() ?: cameFrom).takeIf { it != SettingsSection.HUB },
                             onOpen = open,
                             onBack = close,
                         )
-                        SettingsSection.APPEARANCE -> AppearanceSettingsScreen(vm, onBack = toHub)
-                        SettingsSection.MAP -> MapSettingsScreen(onBack = toHub, homeSet = state.home != null)
-                        SettingsSection.PLACES -> PlacesSettingsScreen(onBack = toHub)
-                        SettingsSection.NAVIGATION -> NavigationSettingsScreen(vm, onBack = toHub)
-                        SettingsSection.VOICE -> VoiceSettingsScreen(vm, onBack = toHub, openLibrary = openVoiceLibrary)
-                        SettingsSection.ANDROID_AUTO -> AndroidAutoSettingsScreen(onBack = toHub)
+                        SettingsSection.APP_DISPLAY -> GroupSettingsScreen(section, R.string.settings_app_display, state, cameFrom, open, back)
+                        SettingsSection.NAV_GROUP -> GroupSettingsScreen(section, R.string.settings_navigation, state, cameFrom, open, back)
+                        SettingsSection.VELA -> GroupSettingsScreen(section, R.string.settings_vela, state, cameFrom, open, back)
+                        SettingsSection.NOTIFICATIONS -> NotificationsSettingsScreen(onBack = back)
+                        SettingsSection.APPEARANCE -> AppearanceSettingsScreen(vm, onBack = back)
+                        SettingsSection.MAP -> MapSettingsScreen(onBack = back, homeSet = state.home != null)
+                        SettingsSection.PLACES -> PlacesSettingsScreen(onBack = back)
+                        SettingsSection.NAVIGATION -> NavigationSettingsScreen(vm, onBack = back)
+                        SettingsSection.VOICE -> VoiceSettingsScreen(vm, onBack = back, openLibrary = openVoiceLibrary)
+                        SettingsSection.ANDROID_AUTO -> AndroidAutoSettingsScreen(onBack = back)
                         // Quick search buttons is a page under Search: pushed on top of it, so Back
                         // returns to Search, the one stack deeper than map, hub, page.
                         SettingsSection.SEARCH -> SearchSettingsScreen(
                             vm,
-                            onBack = toHub,
+                            onBack = back,
                             onOpenQuickChips = { navController.navigate(SettingsSection.QUICK_CHIPS.route) { launchSingleTop = true } },
                         )
                         SettingsSection.QUICK_CHIPS -> QuickChipsSettingsScreen(onBack = { navController.popBackStack() })
-                        SettingsSection.OFFLINE -> OfflineSettingsScreen(vm, onBack = toHub, onCloseSettings = close, onOpenVoice = { open(SettingsSection.VOICE, null) })
-                        SettingsSection.SAVED_PLACES -> SavedPlacesSettingsScreen(vm, onBack = toHub, onCloseSettings = close)
-                        SettingsSection.PRIVACY -> PrivacySettingsScreen(vm, onBack = toHub)
-                        SettingsSection.PERFORMANCE -> PerformanceSettingsScreen(onBack = toHub)
-                        SettingsSection.DIAGNOSTICS -> DiagnosticsSettingsScreen(vm, onBack = toHub, onCloseSettings = close)
-                        SettingsSection.BACKUP -> BackupSettingsScreen(onBack = toHub)
-                        SettingsSection.ABOUT -> AboutSettingsScreen(vm, onBack = toHub)
+                        SettingsSection.OFFLINE -> OfflineSettingsScreen(vm, onBack = back, onCloseSettings = close, onOpenVoice = { open(SettingsSection.VOICE, null) })
+                        SettingsSection.SAVED_PLACES -> SavedPlacesSettingsScreen(vm, onBack = back, onCloseSettings = close)
+                        SettingsSection.PRIVACY -> PrivacySettingsScreen(vm, onBack = back)
+                        SettingsSection.PERFORMANCE -> PerformanceSettingsScreen(onBack = back)
+                        SettingsSection.DIAGNOSTICS -> DiagnosticsSettingsScreen(vm, onBack = back, onCloseSettings = close)
+                        SettingsSection.BACKUP -> BackupSettingsScreen(onBack = back)
+                        SettingsSection.ABOUT -> AboutSettingsScreen(vm, onBack = back)
                     }
                 }
             }

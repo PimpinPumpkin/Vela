@@ -1,5 +1,11 @@
 package app.vela.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import app.vela.ui.icons.Sym
 
 import androidx.compose.foundation.background
@@ -144,7 +150,8 @@ internal fun SettingsGroup(
     androidx.compose.foundation.layout.Column(if (title != null) Modifier.settingsAnchor(title, glow = false) else Modifier) {
     if (title != null) SubHead(title)
     androidx.compose.material3.Surface(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        // A row that a switch reveals or hides grows and shrinks its group.
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(),
         shape = DpadShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -226,7 +233,14 @@ internal fun ToggleRow(
     leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().settingsAnchor(label).padding(horizontal = 16.dp, vertical = 10.dp),
+        // One stop for a screen reader: the label, the hint and the state, switched by a double tap.
+        Modifier.fillMaxWidth().settingsAnchor(label)
+            .semantics(mergeDescendants = true) {
+                role = androidx.compose.ui.semantics.Role.Switch
+                toggleableState = androidx.compose.ui.state.ToggleableState(checked)
+                onClick { onCheckedChange(!checked); true }
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -246,7 +260,7 @@ internal fun ToggleRow(
         VelaSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = switchModifier,
+            modifier = switchModifier.clearAndSetSemantics { },
         )
     }
 }
