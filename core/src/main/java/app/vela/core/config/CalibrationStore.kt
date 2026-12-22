@@ -255,6 +255,8 @@ class CalibrationStore @Inject constructor(
                 transitPageUrl = template("transitPageUrl", d.transitPageUrl),
                 placePageUrl = template("placePageUrl", d.placePageUrl),
                 cidPageUrl = template("cidPageUrl", d.cidPageUrl),
+                hotelRatesUrl = str("hotelRatesUrl", d.hotelRatesUrl),
+                hotelRatesPb = template("hotelRatesPb", d.hotelRatesPb),
                 homeWarmUrl = str("homeWarmUrl", d.homeWarmUrl),
                 photoWarmUrl = str("photoWarmUrl", d.photoWarmUrl),
                 myMapsKmlUrl = template("myMapsKmlUrl", d.myMapsKmlUrl),

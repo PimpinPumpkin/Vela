@@ -77,6 +77,7 @@ object PopularTimesParser {
             svYawDeg = matched?.svYawDeg,
             category = matched?.category,
             temporarilyClosed = matched?.temporarilyClosed == true,
+            hotelRates = if (featureId != null) runCatching { app.vela.core.hotel.HotelRatesParser.parse(root, featureId) }.getOrNull() else null,
         )
         return if (details.isEmpty) null else details
     }

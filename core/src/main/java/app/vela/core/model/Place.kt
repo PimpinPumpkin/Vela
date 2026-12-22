@@ -32,6 +32,8 @@ data class Place(
     val placeType: String? = null,
     /** The place's country as Google gives it in the search reply ("GB", "FR"), null elsewhere. */
     val countryCode: String? = null,
+    /** A hotel's rates by booking site for the stay Google chose; not kept with a saved place. */
+    @kotlinx.serialization.Transient val hotelRates: app.vela.core.hotel.HotelRates? = null,
     val phone: String? = null,
     val website: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
@@ -179,12 +181,13 @@ data class PlaceDetails(
     /** The place's category and a closure Google marked: a map label's first reply may lack both. */
     val category: String? = null,
     val temporarilyClosed: Boolean = false,
+    @kotlinx.serialization.Transient val hotelRates: app.vela.core.hotel.HotelRates? = null,
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed
+        category == null && !temporarilyClosed && hotelRates == null
 }
 
 /** One business post: its text, when it was posted, an optional link and photo. */

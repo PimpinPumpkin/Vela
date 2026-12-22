@@ -137,6 +137,12 @@ interface MapDataSource {
      *  page runs inside a WebView, parsed the same way. Null on failure. */
     suspend fun placeDetails(place: app.vela.core.model.Place): app.vela.core.model.PlaceDetails? = null
 
+    /** A hotel's rates by booking site for the stay from [checkIn] to [checkOut] (`HotelRatesRequest`); an empty list = no
+     *  rooms, null on failure. */
+    suspend fun hotelRates(
+        featureId: String, checkIn: java.time.LocalDate, checkOut: java.time.LocalDate, guests: Int = 2,
+    ): app.vela.core.hotel.HotelRates? = null
+
     suspend fun placePhotoPage(featureId: String, pageToken: String = ""): app.vela.core.data.google.parse.PhotoPage? = null
 
     suspend fun directions(
