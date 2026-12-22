@@ -9,6 +9,8 @@ import app.vela.core.model.SiteReview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -98,9 +100,12 @@ class RestaurantGuruTest {
         val r = RestaurantGuru.parseReviews(page, url, day)
         assertEquals(2, r.size) // the one with stars alone is left out
         assertEquals(
-            SiteReview("Google", "Test A.", 5, "Nov 6, 2026", "The soup was hot and the bread still warm. We sat by the window and nobody hurried us.", url, "Restaurant Guru"),
+            SiteReview("Google", "Test A.", 5, "Nov 6, 2026", "The soup was hot and the bread still warm. We sat by the window and nobody hurried us.", url, "Restaurant Guru",
+                portrait = "https://lh3.googleusercontent.com/a/test-a=s120"),
             r[0],
         )
+        assertEquals("https://img.restaurantguru.com/test-c.jpg", r[1].portrait)
+        assertEquals(listOf("https://img.restaurantguru.com/test-1.jpg", "https://img.restaurantguru.com/test-2.jpg"), r[1].photos) // not the site's own sign
         assertEquals("Facebook", r[1].site)
         assertEquals(2, r[1].stars)
         assertEquals("Oct 5, 2026", r[1].date)
@@ -162,9 +167,121 @@ class RestaurantGuruTest {
         // About 1 km off, on another street, and the name is on two cards.
         val off = cafe.copy(location = LatLng(38.5525, -121.7402), address = "9 Elm St, Davis")
         assertNull(RestaurantGuru.fetch(good, off))
-        assertEquals(2, sent.size) // no second card is opened
+        assertEquals(3, sent.size) // the search and the pages of both cards
         assertNotNull(RestaurantGuru.fetch(good, off.copy(phone = "(530) 555-0142")))
+        assertEquals(3, sent.size)
+    }
+
+    /** [answer] by the whole address, for the ways that need more than one page. */
+    private fun byUrl(answer: (String) -> Pair<Int, String>) = OkHttpClient.Builder().addInterceptor { chain ->
+        sent += chain.request()
+        val (code, body) = answer(chain.request().url.toString())
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody("text/html".toMediaType())).build()
+    }.build()
+
+    private fun json(html: String, next: String = "", sites: String = "") =
+        JsonObject(mapOf("html" to JsonPrimitive(html), "link_next" to JsonPrimitive(next), "agency_selector" to JsonPrimitive(sites))).toString()
+
+    private val elsewhere = page.replace("38.54350000", "38.60000000").replace("1100 Third St", "900 K St").replace("+15305550142", "+19165550142")
+
+    @Test fun theSecondPageIsOpenedWhenTheFirstIsAnotherRestaurant() = runBlocking<Unit> {
+        // The place has no street, so the nearest card goes first.
+        val bare = cafe.copy(address = null)
+        val http = byUrl { u -> if ("search." in u) 200 to search else if (u == url) 200 to elsewhere else 200 to page }
+        assertEquals(url.replace("Davis", "Sacramento-2"), RestaurantGuru.fetch(http, bare)!!.url)
+        assertEquals(3, sent.size)
+        assertNotNull(RestaurantGuru.fetch(http, bare))
+        assertEquals(3, sent.size)
+    }
+
+    @Test fun theShorterNameIsSearchedOnceWhenTheWholeOneFindsNothing() = runBlocking<Unit> {
+        val long = cafe.copy(name = "Caf\u00e9 Amapola & Garden Rooms of Davis")
+        val http = byUrl { u -> if ("Garden" in u) 200 to "{\"html\":\"Nothing found\"}" else if ("search." in u) 200 to search else 200 to page }
+        assertNotNull(RestaurantGuru.fetch(http, long))
+        assertEquals(listOf("Caf\u00e9 Amapola & Garden Rooms of Davis", "Caf\u00e9 Amapola", null), sent.map { it.url.queryParameter("q") })
+    }
+
+    @Test fun aPlaceThatWasNotFoundIsAskedAboutAgainOnceItHasAnAddress() = runBlocking<Unit> {
+        val other = search.replace("Caf\u00e9 Amapola", "Copper Bakery").replace("Cafe Amapola", "Copper Bakery").replace("Street Brewing Company", "Kitchen Garden Rooms")
+        val http = byUrl { u -> if ("search." in u) 200 to other else 200 to page }
+        val place = cafe.copy(name = "Amapola", address = null)
+        assertNull(RestaurantGuru.fetch(http, place))
+        assertNull(RestaurantGuru.fetch(http, place))
+        assertEquals(1, sent.size)
+        assertNotNull(RestaurantGuru.fetch(http, place.copy(address = "1 Elm Street, Davis"))) // the third card stands there
+        assertEquals(3, sent.size)
+    }
+
+    // ---- the lists of more reviews ----
+
+    private fun card(by: String, text: String, stamp: String = "a week ago") = "<div data-id=\"1\" data-score=\"4\" class=\"o_review\"><a class=\"user_info__name\">$by</a>" +
+        "<span class=\"gray\">$stamp</span><div class=\"text\"><span class=\"text_full\">$text</span></div></div>"
+
+    private val openTable = "$url/reviews/opentable"
+    private val foursquare = "$url/reviews/foursquare"
+
+    private fun lists(more: (String) -> Pair<Int, String>) = byUrl { u -> if ("search." in u) 200 to search else if (u == url) 200 to page else more(u) }
+
+    @Test fun theListsAreOneTapEachAndTheSitesTakeTurns() = runBlocking<Unit> {
+        val http = lists { u ->
+            when (u) {
+                openTable -> 200 to json(card("Test D.", "Dinner at seven."), next = "$openTable/2")
+                foursquare -> 200 to json(card("Test E.", "The patio."))
+                "$openTable/2" -> 200 to json(card("Test F.", "Lunch at noon."))
+                else -> 200 to json("") // Zomato has none
+            }
+        }
+        assertTrue(RestaurantGuru.fetch(http, cafe)!!.more)
+        assertEquals("nothing before the tap", 2, sent.size)
+        val one = RestaurantGuru.more(http, cafe, google = false)!!
+        assertEquals(3, sent.size)
+        assertEquals("XMLHttpRequest", sent[2].header("X-Requested-With"))
+        assertEquals(url, sent[2].header("Referer"))
+        assertNull(sent[2].header("Cookie"))
+        assertEquals(SiteReview("OpenTable", "Test D.", 4, "Nov 28, 2026", "Dinner at seven.", url, "Restaurant Guru"), one.reviews.last())
+        assertEquals("Foursquare", RestaurantGuru.more(http, cafe, google = false)!!.reviews.last().site)
+        val three = RestaurantGuru.more(http, cafe, google = false)!! // Zomato's is empty, so the next one is asked for too
+        assertEquals(listOf(openTable, foursquare, "$url/reviews/zomato", "$openTable/2"), sent.drop(2).map { it.url.toString() })
+        assertEquals("Test F.", three.reviews.last().author)
+        assertFalse(three.more)
+        RestaurantGuru.more(http, cafe, google = false)
+        assertEquals(6, sent.size)
+        // Kept with the answer: opened again, all of them are there and nothing is sent.
+        assertEquals(three, RestaurantGuru.fetch(http, cafe))
+        assertEquals(6, sent.size)
+    }
+
+    @Test fun withoutGoogleTheListOfAllIsReadTenPagesAtMost() = runBlocking<Unit> {
+        val http = lists { u ->
+            val n = u.substringAfterLast('/').toIntOrNull() ?: 1
+            200 to json(card("Test $n", "Text number $n.", "a week ago on Google"), next = "$url/reviews/${n + 1}")
+        }
+        RestaurantGuru.fetch(http, cafe)
+        repeat(14) { RestaurantGuru.more(http, cafe, google = true) }
+        val r = RestaurantGuru.fetch(http, cafe)!!
+        assertEquals(10, sent.count { "/reviews" in it.url.toString() })
+        assertEquals(12, r.reviews.size)
+        assertFalse(r.moreOfGoogle)
+        assertEquals("$url/reviews", sent[2].url.toString())
+    }
+
+    @Test fun aListNeverLeadsOffThePage() = runBlocking<Unit> {
+        val http = lists { 200 to json(card("Test D.", "Dinner.", "a week ago on Google"), next = "https://example.org/reviews/2") }
+        RestaurantGuru.fetch(http, cafe)
+        repeat(3) { RestaurantGuru.more(http, cafe, google = true) }
+        assertTrue(sent.all { it.url.host.endsWith("restaurantguru.com") })
+        // Only the lists of this page are taken from it, and Google's is not one of them.
+        assertEquals(listOf(openTable, foursquare, "$url/reviews/zomato"), RestaurantGuru.parseLists(page + "<a href=\"https://restaurantguru.com/Other/reviews/yelp\">", url))
+    }
+
+    @Test fun aRowTakesWhatIsInHandAndNeverAsks() = runBlocking<Unit> {
+        assertNull(RestaurantGuru.known(cafe))
+        assertTrue(sent.isEmpty())
+        RestaurantGuru.fetch(good, cafe)
+        assertEquals(4.3, RestaurantGuru.fillRating(cafe, RestaurantGuru.known(cafe.copy(id = "row"))!!).rating!!, 1e-9)
         assertEquals(2, sent.size)
+        now += RestaurantGuru.KEEP_MS
+        assertNull(RestaurantGuru.known(cafe))
     }
 
     // ---- the site refuses ----
@@ -207,6 +324,45 @@ class RestaurantGuruTest {
         }
     }
 
+    /** Refused at a list: what is on the page stays, and neither the next list nor another restaurant is asked for. */
+    @Test fun aRefusedListStopsTheSame() = runBlocking<Unit> {
+        for ((code, body) in listOf(403 to "", 429 to "", 503 to "", 200 to human, 200 to json("<div class='g-recaptcha'></div>"), 302 to "")) {
+            RestaurantGuru.reset(); sent.clear()
+            val http = lists { code to body }
+            val before = RestaurantGuru.fetch(http, cafe)!!
+            val after = RestaurantGuru.more(http, cafe, google = false)!!
+            assertEquals("$code sends nothing more", 3, sent.size)
+            assertEquals(before.reviews, after.reviews)
+            assertFalse(after.more || after.moreOfGoogle)
+            RestaurantGuru.more(good, cafe, google = false)
+            RestaurantGuru.more(good, cafe, google = true)
+            assertNull(RestaurantGuru.fetch(good, cafe.copy(name = "Cafe Amapola", location = LatLng(38.5450, -121.7402))))
+            assertEquals("$code pauses", 3, sent.size)
+        }
+    }
+
+    /** Refused at the second search or the second page: that ends it as well. */
+    @Test fun aRefusalOnTheSecondWayStopsTheSame() = runBlocking<Unit> {
+        val long = cafe.copy(name = "Caf\u00e9 Amapola & Garden Rooms of Davis")
+        assertNull(RestaurantGuru.fetch(byUrl { u -> if ("Garden" in u) 200 to "{\"html\":\"Nothing found\"}" else 403 to "" }, long))
+        assertEquals(2, sent.size)
+        assertNull(RestaurantGuru.fetch(good, cafe))
+        assertEquals(2, sent.size)
+        RestaurantGuru.reset(); sent.clear()
+        // The first search refused: the shorter name is not tried.
+        assertNull(RestaurantGuru.fetch(byUrl { 503 to "" }, long))
+        assertEquals(1, sent.size)
+        RestaurantGuru.reset(); sent.clear()
+        // The first page refused: the second card is not opened.
+        assertNull(RestaurantGuru.fetch(byUrl { u -> if ("search." in u) 200 to search else 429 to "" }, cafe))
+        assertEquals(2, sent.size)
+        RestaurantGuru.reset(); sent.clear()
+        assertNull(RestaurantGuru.fetch(byUrl { u -> if ("search." in u) 200 to search else if (u == url) 200 to elsewhere else 503 to "" }, cafe.copy(address = null)))
+        assertEquals(3, sent.size)
+        assertNull(RestaurantGuru.fetch(good, cafe))
+        assertEquals(3, sent.size)
+    }
+
     @Test fun aLostConnectionIsNoRefusalAndIsNotRepeated() = runBlocking<Unit> {
         val dead = OkHttpClient.Builder().addInterceptor { sent += it.request(); throw IOException("gone") }.build()
         assertNull(RestaurantGuru.fetch(dead, cafe))
@@ -228,8 +384,8 @@ class RestaurantGuruTest {
 
     @Test fun aPushedPathNeverLeavesTheSite() {
         fun pushed(path: String) = CalibrationStore.parseBundle("""{"version": 99, "restaurantGuruPath": "$path"}""")!!
-        assertEquals("https://search.restaurantguru.com/find?n=Caf%C3%A9%20Amapola&at=38.5435,-121.7402", RestaurantGuru.searchUrl(pushed("/find?n={QUERY}&at={LAT},{LNG}"), cafe))
-        assertEquals(RestaurantGuru.SEARCH_HOST, RestaurantGuru.searchUrl(pushed("/@example.org/?q={QUERY}{LAT}{LNG}"), cafe).toHttpUrl().host)
+        assertEquals("https://search.restaurantguru.com/find?n=Caf%C3%A9%20Amapola&at=38.5435,-121.7402", RestaurantGuru.searchUrl(pushed("/find?n={QUERY}&at={LAT},{LNG}"), cafe.name, cafe))
+        assertEquals(RestaurantGuru.SEARCH_HOST, RestaurantGuru.searchUrl(pushed("/@example.org/?q={QUERY}{LAT}{LNG}"), cafe.name, cafe).toHttpUrl().host)
         for (bad in listOf("https://example.org/?q={QUERY}{LAT}{LNG}", "@example.org/?q={QUERY}{LAT}{LNG}", "/term?q={QUERY}", "")) {
             assertEquals(bad, RestaurantGuru.DEFAULT_PATH, pushed(bad).restaurantGuruPath)
         }
@@ -282,10 +438,10 @@ class RestaurantGuruTest {
     }
 
     @Test fun aNormalAnswerIsNoRefusal() {
-        assertFalse(RestaurantGuru.refused(200, search, search = true))
-        assertFalse(RestaurantGuru.refused(200, page, search = false))
-        assertFalse(RestaurantGuru.refused(200, "{\"html\":\"Nothing found\"}", search = true))
-        assertFalse(RestaurantGuru.refused(404, null, search = false))
-        assertTrue(RestaurantGuru.refused(500, null, search = false))
+        assertFalse(RestaurantGuru.refused(200, search, json = true))
+        assertFalse(RestaurantGuru.refused(200, page, json = false))
+        assertFalse(RestaurantGuru.refused(200, "{\"html\":\"Nothing found\"}", json = true))
+        assertFalse(RestaurantGuru.refused(404, null, json = false))
+        assertTrue(RestaurantGuru.refused(500, null, json = false))
     }
 }

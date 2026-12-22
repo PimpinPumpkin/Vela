@@ -115,14 +115,26 @@ internal object RestaurantGuruMatch {
         return line(a)?.let { it == line(b) } == true
     }
 
-    /** The one card worth opening, or null. The site sorts by the point sent, so of two that agree the
-     *  first is the nearest; a card on the place's own street goes before it. */
-    fun pick(place: Place, cards: List<RestaurantGuru.Card>): RestaurantGuru.Card? =
+    private val NAME_END = Regex("\\s+[&|/\\u2013\\u2014-]\\s+|\\s*[,(]")
+
+    /** The name up to its first " & ", " - ", " | ", " / ", comma or bracket, to search again when the
+     *  whole one found nothing. Null when it has none, so an unknown restaurant costs one search. */
+    fun shorter(name: String): String? = name.trim().split(NAME_END).first().trim().takeIf { it.length >= 3 && it.length < name.trim().length }
+
+    /** The cards worth opening, two at most. The site sorts by the point sent, so of those that agree the
+     *  first is the nearest; a card on the place's own street goes before it, and the second is the
+     *  nearest of the rest. */
+    fun pick(place: Place, cards: List<RestaurantGuru.Card>): List<RestaurantGuru.Card> {
+        val fit = agreeing(place, cards)
+        return listOfNotNull(fit.firstOrNull(), fit.drop(1).minByOrNull { cards.indexOf(it) })
+    }
+
+    private fun agreeing(place: Place, cards: List<RestaurantGuru.Card>): List<RestaurantGuru.Card> =
         cards.withIndex().mapNotNull { (i, c) ->
             val street = sameStreet(place.address, c.address)
             val full = nameScore(place.name, c.name) > 0.0
             if (full || ((street || i == 0) && nameInside(place.name, c.name))) Triple(c, street, full) else null
-        }.sortedWith(compareByDescending<Triple<RestaurantGuru.Card, Boolean, Boolean>> { it.second }.thenByDescending { it.third }).firstOrNull()?.first
+        }.sortedWith(compareByDescending<Triple<RestaurantGuru.Card, Boolean, Boolean>> { it.second }.thenByDescending { it.third }).map { it.first }
 
     /** The place's whole name, two words or more, is on [card] and on no other card. */
     fun onlyOne(place: Place, cards: List<RestaurantGuru.Card>, card: RestaurantGuru.Card): Boolean =

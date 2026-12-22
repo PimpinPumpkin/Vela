@@ -572,6 +572,7 @@
     <string name="place_site_ratings">Ratings on other sites</string>
     <!-- %1$s: the site that collected a review or rating from another one, "Restaurant Guru" -->
     <string name="place_review_via">via %1$s</string>
+    <string name="place_more_reviews_via">More reviews via %1$s</string>
     <string name="place_origin_checking">From %1$s · checking Google</string>
     <string name="place_origin_unlinked">From %1$s · not matched on Google</string>
     <string name="place_origin_plain">From %1$s</string>

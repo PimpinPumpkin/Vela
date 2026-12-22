@@ -254,6 +254,12 @@ object RestaurantGuruPref {
     private const val KEY_GOOGLE = "restaurant_guru_google"
 }
 
+/** The place page's "More reviews" for [RestaurantGuruPref]: a holder, so MapScreen takes no new callback. */
+object RestaurantGuruActions {
+    @Volatile var more: (() -> Unit)? = null
+    val loading = mutableStateOf(false)
+}
+
 /** Settings > Search "Find other locations automatically" (discussion #656), default ON (the
  *  owner's call: the other locations are what a name search is for). Off, a name search that
  *  lands on one place offers them on a tap instead of asking Google with every such search. Mirrored into `:core` [app.vela.core.data.OtherLocations]. */

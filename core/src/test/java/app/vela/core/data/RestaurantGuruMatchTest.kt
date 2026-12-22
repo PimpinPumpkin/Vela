@@ -8,6 +8,7 @@ import app.vela.core.data.RestaurantGuruMatch.pick
 import app.vela.core.data.RestaurantGuruMatch.samePhone
 import app.vela.core.data.RestaurantGuruMatch.sameStreet
 import app.vela.core.data.RestaurantGuruMatch.servesFood
+import app.vela.core.data.RestaurantGuruMatch.shorter
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import org.junit.Assert.assertEquals
@@ -53,10 +54,22 @@ class RestaurantGuruMatchTest {
 
     @Test fun theNearestCardIsTakenAndOneOnTheSameStreetBeforeIt() {
         val cards = listOf(card("Marbella Pizzeria", "240 G St"), card("Marbella Pizzeria - North", "36 Covell Blvd"), card("Marbella Sign Works", "9 Elm St"))
-        assertEquals("240 G St", pick(place("Pizzeria Marbella"), cards)?.address)
-        assertEquals("36 Covell Blvd", pick(place("Pizzeria Marbella", "36 Covell Boulevard, Davis"), cards)?.address)
-        assertNull(pick(place("Sushi Place"), cards))
-        assertNull(pick(place("Sushi Place"), emptyList()))
+        assertEquals(listOf("240 G St", "36 Covell Blvd"), pick(place("Pizzeria Marbella"), cards).map { it.address })
+        assertEquals(listOf("36 Covell Blvd", "240 G St"), pick(place("Pizzeria Marbella", "36 Covell Boulevard, Davis"), cards).map { it.address })
+        assertTrue(pick(place("Sushi Place"), cards).isEmpty())
+        assertTrue(pick(place("Sushi Place"), emptyList()).isEmpty())
+    }
+
+    @Test fun twoCardsAtMostAndTheSecondIsTheNearestOfTheRest() {
+        val cards = (1..4).map { card("Blue Lantern", "$it Elm St", "https://restaurantguru.com/$it") }
+        assertEquals(listOf(cards[2], cards[0]), pick(place("Blue Lantern", "3 Elm Street, Davis"), cards))
+    }
+
+    @Test fun aLongNameHasAShorterOneToSearch() {
+        assertEquals("Copper Bakery", shorter("Copper Bakery & Cafe"))
+        assertEquals("Marbella Pizzeria", shorter("Marbella Pizzeria - North"))
+        assertEquals("Amapola", shorter("Amapola (Downtown)"))
+        for (none in listOf("Blue Lantern", "Amapola", "Z & Co", "")) assertNull(none, shorter(none))
     }
 
     @Test fun aNameInsideALongerOneCountsOnItsStreetOrAsTheNearest() {
@@ -64,13 +77,13 @@ class RestaurantGuruMatchTest {
         val mine = place("Amapola", "1100 3rd St, Davis")
         assertEquals(0.0, nameScore("Amapola", long.name), 0.0)
         assertTrue(nameInside("Amapola", long.name))
-        assertEquals(long, pick(mine, listOf(long, card("Amapola Thai Garden", "9 Elm St"))))
-        assertEquals(long, pick(mine, listOf(card("Copper Bakery", "1 Elm St"), long)))
-        assertNull(pick(mine, listOf(card("Copper Bakery", "1 Elm St"), card("Amapola Thai Garden House", "9 Elm St"))))
+        assertEquals(listOf(long), pick(mine, listOf(long, card("Amapola Thai Garden", "9 Elm St"))))
+        assertEquals(listOf(long), pick(mine, listOf(card("Copper Bakery", "1 Elm St"), long)))
+        assertTrue(pick(mine, listOf(card("Copper Bakery", "1 Elm St"), card("Amapola Thai Garden House", "9 Elm St"))).isEmpty())
         assertFalse(nameInside("Zen", "Zen Garden Bistro")) // three letters
         assertFalse(nameInside("Joe's Pizza", "Joe's Bar and Restaurant Group"))
         // A name that agrees in full goes before one that only holds it.
-        assertEquals("AMAPOLA", pick(place("Amapola"), listOf(card("Amapola Downtown Davis"), card("AMAPOLA")))?.name)
+        assertEquals("AMAPOLA", pick(place("Amapola"), listOf(card("Amapola Downtown Davis"), card("AMAPOLA"))).first().name)
     }
 
     @Test fun streetsAgreeAcrossTheirSpellings() {

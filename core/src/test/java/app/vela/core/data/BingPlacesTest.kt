@@ -168,6 +168,8 @@ class BingPlacesTest {
         assertEquals(4.6, kept.rating!!, 0.0)
         assertEquals(900, kept.reviewCount)
         assertEquals("Bing", kept.detailsFrom)
+        // A rating Restaurant Guru gave a result row keeps its credit.
+        assertEquals("Bing, Restaurant Guru (Google)", BingPlaces.fill(rated.copy(detailsFrom = "Restaurant Guru (Google)"), b).detailsFrom)
     }
 
     @Test fun aCompletePlaceIsNeitherAskedAboutNorCredited() {

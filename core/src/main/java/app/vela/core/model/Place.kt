@@ -259,15 +259,22 @@ data class Review(
 
 /** A review from another site than Google, as far as the source gives it: [text] may be cut off,
  *  and [url] is the whole review on [site]. With [via], that site carries the review and [url] is its page. */
-data class SiteReview(val site: String, val author: String, val stars: Int, val date: String?, val text: String, val url: String, val via: String? = null)
+data class SiteReview(
+    val site: String, val author: String, val stars: Int, val date: String?, val text: String, val url: String, val via: String? = null,
+    val portrait: String? = null, val photos: List<String> = emptyList(),
+)
 
 /** What [site] says of a place, out of five stars. */
 data class SiteRating(val site: String, val stars: Double, val count: Int? = null)
 
 /** One site's page ([via], [url]) about what other sites say of a place. "Google" can be among them. */
-data class CarriedReviews(val via: String, val url: String, val ratings: List<SiteRating>, val reviews: List<SiteReview>) {
+data class CarriedReviews(
+    val via: String, val url: String, val ratings: List<SiteRating>, val reviews: List<SiteReview>,
+    /** There are more reviews to ask for, and the same with Google's among them. */
+    val more: Boolean = false, val moreOfGoogle: Boolean = false,
+) {
     /** Without Google's figures and reviews, which the place page has from Google itself. */
-    val withoutGoogle: CarriedReviews get() = copy(ratings = ratings.filter { it.site != "Google" }, reviews = reviews.filter { it.site != "Google" })
+    val withoutGoogle: CarriedReviews get() = copy(ratings = ratings.filter { it.site != "Google" }, reviews = reviews.filter { it.site != "Google" }, moreOfGoogle = false)
 }
 
 data class SearchResult(

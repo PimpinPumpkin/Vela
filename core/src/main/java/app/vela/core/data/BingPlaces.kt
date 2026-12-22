@@ -259,6 +259,8 @@ object BingPlaces {
             rating = p.rating ?: b.rating,
             reviewCount = if (rate) b.ratingCount else p.reviewCount,
         )
-        return if (q == p) p else q.copy(detailsFrom = listOfNotNull("Bing", b.ratingFrom.takeIf { rate }).distinct().joinToString(", "))
+        // A rating that is there already keeps its own credit (SPEC 5.11).
+        val before = p.detailsFrom?.split(", ").orEmpty().filter { it.startsWith(RestaurantGuru.LABEL) }
+        return if (q == p) p else q.copy(detailsFrom = (listOfNotNull("Bing", b.ratingFrom.takeIf { rate }) + before).distinct().joinToString(", "))
     }
 }

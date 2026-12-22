@@ -2890,7 +2890,7 @@ class MapViewModel @Inject constructor(
      *  the search ranked from (issue #916). Without a live fix each keeps its search's own. The
      *  order is the search's. */
     private fun shownFromYou(st: MapUiState, places: List<Place>): List<Place> =
-        app.vela.core.search.ShownDistance.of(places, app.vela.core.search.ShownDistance.from(st.myLocation, st.myLocationStale))
+        app.vela.core.search.ShownDistance.of(places, app.vela.core.search.ShownDistance.from(st.myLocation, st.myLocationStale)).map(::withKnownRating)
 
     /** Map settled after a user pan: offer "Search this area" while results show. */
     fun onCameraIdle(center: LatLng) {
@@ -5083,8 +5083,7 @@ class MapViewModel @Inject constructor(
      * own data that was not looked up. Only once Bing has left the rating empty.
      */
     private fun fillRatingFromGuru(id: String) {
-        if (!app.vela.ui.RestaurantGuruPref.google.value) return
-        if (!app.vela.ui.GoogleFree.on.value && app.vela.ui.place.PlaceOrigin.of(id) == null) return
+        if (!ratedByGuru(id)) return
         val bing = bingFill
         viewModelScope.launch {
             bing?.join()
@@ -5092,10 +5091,21 @@ class MapViewModel @Inject constructor(
             val r = askGuru(p) ?: return@launch
             _state.update { st ->
                 val sel = st.selected
-                if (sel?.id != id) st else st.copy(selected = app.vela.core.data.RestaurantGuru.fillRating(sel, r).copy(carried = r))
+                val rows = if (st.results.any { it.id == id && it.rating == null }) st.results.map { if (it.id == id) app.vela.core.data.RestaurantGuru.fillRating(it, r) else it } else st.results
+                if (sel?.id != id) st.copy(results = rows)
+                else st.copy(selected = app.vela.core.data.RestaurantGuru.fillRating(sel, r).copy(carried = r), results = rows)
             }
         }
     }
+
+    /** Whether Restaurant Guru's copy of Google's rating may stand on the place [id]. */
+    private fun ratedByGuru(id: String): Boolean = app.vela.ui.RestaurantGuruPref.on.value && app.vela.ui.RestaurantGuruPref.google.value &&
+        (app.vela.ui.GoogleFree.on.value || app.vela.ui.place.PlaceOrigin.of(id) != null)
+
+    /** A result row without a rating takes the one its page would show, when that is in hand. A row
+     *  never asks for it. */
+    private fun withKnownRating(p: Place): Place =
+        if (p.rating != null || !ratedByGuru(p.id)) p else app.vela.core.data.RestaurantGuru.known(p)?.let { app.vela.core.data.RestaurantGuru.fillRating(p, it) } ?: p
 
     /** What Restaurant Guru says about [p], with its switch on. It asks twice at most for a restaurant
      *  and for nothing else, and what came of it is kept, so both callers may ask. */
@@ -5641,6 +5651,24 @@ class MapViewModel @Inject constructor(
             }
         }
     }
+
+    /** "More reviews" of Restaurant Guru: one tap, one list, two requests at most. */
+    private fun moreGuru() {
+        val st = _state.value
+        val p = st.selected ?: return
+        if (app.vela.ui.RestaurantGuruActions.loading.value || !app.vela.ui.RestaurantGuruPref.on.value || st.navigating || st.lowData || offlineNow()) return
+        app.vela.ui.RestaurantGuruActions.loading.value = true
+        viewModelScope.launch {
+            try {
+                val r = app.vela.core.data.RestaurantGuru.more(http, p, app.vela.ui.RestaurantGuruPref.standsInForGoogle(st.reviewsLimited)) ?: return@launch
+                _state.update { s -> s.selected?.takeIf { it.id == p.id }?.let { s.copy(selected = it.copy(carried = r)) } ?: s }
+            } finally {
+                app.vela.ui.RestaurantGuruActions.loading.value = false
+            }
+        }
+    }
+
+    init { app.vela.ui.RestaurantGuruActions.more = ::moreGuru }
 
     private var siteReviewsAskedFor: String? = null
 

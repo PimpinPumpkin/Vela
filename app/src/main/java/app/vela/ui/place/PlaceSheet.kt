@@ -4540,7 +4540,8 @@ private fun ReviewsTab(
                 } else {
                     shown.forEach { ReviewRow(it, ink, dim, onPhotoTap, q) }
                     // The feed said there is a next page: one request, appended (no page load).
-                    if (onMoreReviews != null && q.isEmpty()) {
+                    // In Google's limited view it brings nothing, so there another site's stands alone.
+                    if (onMoreReviews != null && q.isEmpty() && !(limited && shownCarried(place, true)?.moreOfGoogle == true)) {
                         if (moreLoading) {
                             LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
                         } else {
@@ -4552,7 +4553,7 @@ private fun ReviewsTab(
                 }
             }
         }
-        SiteReviews(place, reviews, limited, ink, dim)
+        SiteReviews(place, reviews, limited, ink, dim, onPhotoTap)
     }
 }
 
@@ -4560,7 +4561,7 @@ private fun ReviewsTab(
  *  site under its own name, each review as cut off as it came, with the way to the whole one. What
  *  Restaurant Guru has (5.11) comes with them, each site's rating first. */
 @Composable
-private fun SiteReviews(place: Place, reviews: List<Review>, limited: Boolean, ink: Color, dim: Color) {
+private fun SiteReviews(place: Place, reviews: List<Review>, limited: Boolean, ink: Color, dim: Color, onPhotoTap: (List<String>, Int, String?) -> Unit) {
     val context = LocalContext.current
     val carried = shownCarried(place, limited)
     if (carried != null) SiteRatings(carried, ink, dim)
@@ -4574,8 +4575,14 @@ private fun SiteReviews(place: Place, reviews: List<Review>, limited: Boolean, i
             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
         )
         list.forEach { r ->
-            val via = r.via?.let { stringResource(R.string.place_review_via, it) }
-            ReviewRow(Review(r.author, null, r.stars, listOfNotNull(r.date, via).joinToString(" \u00b7 ").ifEmpty { null }, r.text), ink, dim)
+            val via = r.via?.takeIf { it != r.site }?.let { stringResource(R.string.place_review_via, it) }
+            ReviewRow(
+                Review(
+                    r.author, r.portrait?.takeIf(::mayLoad), r.stars, listOfNotNull(r.date, via).joinToString(" \u00b7 ").ifEmpty { null }, r.text,
+                    photos = r.photos.filter(::mayLoad),
+                ),
+                ink, dim, onPhotoTap,
+            )
             if (!app.vela.ui.HideExternalLinks.on.value) {
                 TextButton(
                     onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url))) } },
@@ -4584,7 +4591,22 @@ private fun SiteReviews(place: Place, reviews: List<Review>, limited: Boolean, i
             }
         }
     }
+    if (carried != null && (carried.more || carried.moreOfGoogle)) {
+        if (app.vela.ui.RestaurantGuruActions.loading.value) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
+        } else {
+            TextButton(
+                onClick = { app.vela.ui.RestaurantGuruActions.more?.invoke() },
+                modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp)),
+            ) { Text(stringResource(R.string.place_more_reviews_via, carried.via)) }
+        }
+    }
 }
+
+/** A picture of a review that another site carries: with "Load photos" on, and never from Google while
+ *  Vela runs without it, since the copies of Google's reviews link to Google's pictures. */
+private fun mayLoad(url: String): Boolean = app.vela.ui.LoadPhotos.on.value &&
+    (!app.vela.ui.GoogleFree.on.value || Uri.parse(url).host?.let { !app.vela.core.net.GoogleUsage.isGoogle(it) } == true)
 
 /** What Restaurant Guru has on the place, with its copies of Google's where they stand in for Google
  *  and without them where Google's own are on the page. Null when that leaves nothing. */
@@ -4592,7 +4614,7 @@ private fun SiteReviews(place: Place, reviews: List<Review>, limited: Boolean, i
 private fun shownCarried(place: Place, limited: Boolean): app.vela.core.model.CarriedReviews? {
     val all = place.carried?.takeIf { app.vela.ui.RestaurantGuruPref.on.value } ?: return null
     val r = if (app.vela.ui.RestaurantGuruPref.standsInForGoogle(limited)) all else all.withoutGoogle
-    return r.takeIf { it.ratings.isNotEmpty() || it.reviews.isNotEmpty() }
+    return r.takeIf { it.ratings.isNotEmpty() || it.reviews.isNotEmpty() || it.more || it.moreOfGoogle }
 }
 
 /** What other sites rate the place, one line each, as [carried]'s site states it. */

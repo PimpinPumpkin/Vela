@@ -7861,15 +7861,24 @@ say about it, as one page on restaurantguru.com collects it (`core/data/Restaura
   (`RestaurantGuruMatch.servesFood`), so not a grocery store, a hotel or a dropped pin. Never offline,
   in low data mode or during a drive, and not with "Show reviews" off.
 - The requests. A GET of `restaurantGuruPath` on `search.restaurantguru.com` with the name and the
-  point to four decimals, then a GET of the page of the one card that fits. No key, no token and no
-  cookie, and none is kept. Two requests at most: no second spelling is searched, no second card
-  opened, and the site's lists of more reviews are not asked for. What came of it is kept in memory
-  for a day by name and point (100 m), also when the site does not list the place; a request that
-  failed, for an hour. One restaurant is asked about at a time.
+  point to four decimals, then a GET of the page of the card that fits best. Where no card fits, one
+  more search with the name up to its first "&", dash, comma or bracket; where the page is another
+  restaurant's, the page of the nearest other card that fits. So two requests, four at most. No key,
+  no token and no cookie, and none is kept. What came of it is kept in memory for a day by name and
+  point (100 m), also when the site does not list the place, which is asked about once more when it
+  has gained an address or a phone; a request that failed, for an hour. One restaurant is asked about
+  at a time.
+- More reviews. "More reviews via Restaurant Guru" asks for one list, about 30 reviews, per tap: of
+  the sites the page links to in turn (`/reviews/opentable` and so on), or, where Google's copies are
+  shown, of the list of all (`/reviews`). When a list has nothing new the next one is asked for with
+  it, so two requests per tap at most, and 10 lists per restaurant. A list is what the site's own page
+  loads as JSON, so it is asked for as that page does, with `X-Requested-With` and the page as
+  `Referer`. A next page is taken only below the restaurant's own address. The lists are kept with
+  the answer.
 - **A refusal is the end of it.** HTTP 403, 429 or any 5xx, a redirect, or a page in place of the
   answer, such as one that asks whether a human is there (`RestaurantGuru.refused`), means that
   nothing is shown and nothing more is sent to either host for `restaurantGuruPauseMin` minutes (60,
-  10 to 1440). Redirects are not followed and nothing is repeated. The rest of the tab, 5.10's
+  10 to 1440): no second search, page or list. What an earlier answer brought stays on the page. Redirects are not followed and nothing is repeated. The rest of the tab, 5.10's
   reviews among it, does not depend on any of this. `restaurantGuruOff` stops the requests for
   everyone. A network error pauses nothing.
 - The match. A card has a name and a street and no point. The names have to agree
@@ -7883,17 +7892,22 @@ say about it, as one page on restaurantguru.com collects it (`core/data/Restaura
 - What is read. Each site's rating with its count, on five stars (Foursquare rates out of ten); one
   from fewer than five votes, Zomato's (years old) and the site's own are left out. The page's few
   reviews (three on the pages seen, most of them copies of Google's), with the site each was written
-  on; one without words, stars or a site is left out, and "29 days ago" is turned into a day.
+  on, its author's picture and up to four photos; one without words or stars is left out, and "29 days
+  ago" is turned into a day. The pictures load with "Load photos" on, and without Google none from a
+  Google host.
 - Shown after Google's list: "Ratings on other sites", a line per site, with a link to the page, then
   the reviews under the heading of their site together with 5.10's (`RestaurantGuru.bySite`: Google,
   Yelp, Tripadvisor, OpenTable, Booking.com, then by name), each marked "via Restaurant Guru". A review
   that is on the page already is left out. One that 5.10 has cut off gets its full text.
 - Google's figures on that page. Beside Google's own they are left out. "Google's ratings via
   Restaurant Guru" (pref `restaurant_guru_google`, on by default) shows them where Google gives none:
-  with "Use Vela without Google", and the reviews also in Google's limited view. A restaurant that has
+  with "Use Vela without Google", and the reviews also in Google's limited view, where Google's own "More reviews" brings nothing and is left
+  out. A restaurant that has
   no rating then, once Bing has been asked (5.9), takes Google's from the page when it opens
   (`MapViewModel.fillRatingFromGuru`), and so does a place from Vela's own data that is not looked up
-  on Google. The line under the name reads "Some details from Restaurant Guru (Google)".
+  on Google. The line under the name reads "Some details from Restaurant Guru (Google)". A result row
+  without a rating shows the same figure once the answer is in hand
+  (`MapViewModel.withKnownRating`); a row never asks for it.
 - `Place.carried` is never saved.
 
 ---
