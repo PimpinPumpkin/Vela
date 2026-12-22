@@ -3080,7 +3080,7 @@ fun RouteDetailSheet(
                 }
                 step?.line?.let { LinePill(it) }
                 Text(
-                    title ?: step?.headsign ?: step?.line?.name.orEmpty(),
+                    routeDetailHeader(title, step?.headsign, step?.line?.name),
                     style = MaterialTheme.typography.titleMedium,
                     color = ink,
                     maxLines = 2,
@@ -3479,6 +3479,16 @@ private fun BikeShareTripSummary(t: TransitItinerary, dim: Color) {
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/** The stop list's title beside the line pill: the board's "line · headsign" without the line
+ *  name the pill already shows, else the run's headsign, else the line name. */
+internal fun routeDetailHeader(title: String?, headsign: String?, pillName: String?): String {
+    val t = title ?: headsign ?: pillName.orEmpty()
+    if (pillName.isNullOrBlank()) return t
+    val rest = t.removePrefix("$pillName · ")
+    if (rest != t) return rest
+    return if (t == pillName && !headsign.isNullOrBlank()) headsign else t
 }
 
 /** A color-filled line badge (e.g. a blue "Amtrak Thruway"), mirroring Google's
