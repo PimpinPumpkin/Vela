@@ -8,6 +8,7 @@ are never copied: the app asks the operator's server when someone opens a camera
 ```
 python3 sources.py run all      # each source's list into extra/, about 15 minutes at one request a second per server
 python3 build.py --check        # asks three cameras of every source, leaves out a dead source, writes the list
+python3 build_places.py         # the countries, regions and cities of the browse list, after every build.py
 ```
 
 The list of 2026-12-22 was written with `--without trafikoa,les-trafficvision,les-atcs-bandung,les-atcs-palembang,les-cctv-wonosobo,les-iowa_dot,les-caltrans,les-deldot`:
@@ -22,6 +23,11 @@ an optional way to the picture: `~mp4` (a clip the agency keeps replacing), `~mj
 the picture in it) or `~jsonpick` (`<listing>#id=<camera>`, a listing that names the picture's current address), then an optional view that is
 no road: `^city_street`, `^beach_nature`, `^airport`, `^rail` or `^other`. `refresh` is how often the agency says it changes, in seconds.
 `TrafficCameraDataset` reads it. `countries.tsv` has the ISO codes the page lists need.
+
+`camera_places.bin` beside it is `#vela-camindex 1 <count> <yyyymmdd>`, then
+`level id parent name lat lng zoom live still camera` per row: `c` a country, `r` a region or `t` a city, the place it sits under, the zoom that
+shows its pins, how many of its cameras have live video and how many have not, and the row of one live camera in it, -1 for none.
+City names and positions are GeoNames' (CC BY 4.0), region outlines Natural Earth's (public domain).
 
 ## Sources
 

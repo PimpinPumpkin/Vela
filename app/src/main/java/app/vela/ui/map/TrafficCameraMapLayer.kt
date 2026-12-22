@@ -14,6 +14,9 @@ import androidx.compose.ui.platform.LocalContext
 import app.vela.core.data.camera.TrafficCamera
 import app.vela.data.CameraStreamHealth
 import app.vela.ui.AppVisibility
+import app.vela.core.model.LatLng as Place
+import app.vela.ui.camera.CameraBrowse
+import app.vela.ui.camera.CameraBrowseHost
 import app.vela.ui.camera.CameraViewer
 import app.vela.ui.camera.PinnedCameras
 import kotlinx.coroutines.delay
@@ -216,6 +219,14 @@ internal object TrafficCameraMapLayer {
         map.easeCamera(CameraUpdateFactory.newLatLng(map.projection.fromScreenLocation(PointF(w / 2f + to.first, h / 2f + to.second))), 450)
     }
 
+    /** Flies to a place at [zoom], into the strip above a sheet [sheetPx] tall. */
+    fun goTo(map: MapLibreMap, lat: Double, lng: Double, zoom: Double, sheetPx: Float) {
+        // The middle of the map goes half a sheet south of the place, at the size a pixel will have there.
+        val meters = map.projection.getMetersPerPixelAtLatitude(lat) * Math.pow(2.0, map.cameraPosition.zoom - zoom)
+        val south = (sheetPx / 2) * meters / 111_320.0
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng((lat - south).coerceIn(-85.0, 85.0), lng), zoom), 900)
+    }
+
     /** How far the middle of the map moves so that a pin at ([x], [y]) stands in the strip above the sheet; null when it already does. */
     internal fun stripShift(x: Float, y: Float, w: Float, h: Float, sheet: Float, density: Float): Pair<Float, Float>? {
         val top = 90f * density
@@ -233,9 +244,11 @@ internal fun TrafficCameraEffect(style: Style?, map: MapLibreMap?) {
     val context = LocalContext.current
     LaunchedEffect(style) {
         if (style == null) return@LaunchedEffect
-        snapshotFlow { Triple(TrafficCamerasShown.list.value, PinnedCameras.list.value.map { it.url }, CameraStreamHealth.changes.intValue) }.collect { (cameras, pinned) ->
-            runCatching { TrafficCameraMapLayer.apply(style, cameras, pinned.toSet()) }
-        }
+        snapshotFlow {
+            val kind = CameraBrowse.pinCategory.value // a kind picked in the browse list narrows the pins to it
+            val cameras = TrafficCamerasShown.list.value.let { all -> if (kind == null) all else all.filter { it.category == kind } }
+            Triple(cameras, PinnedCameras.list.value.map { it.url }, CameraStreamHealth.changes.intValue)
+        }.collect { (cameras, pinned) -> runCatching { TrafficCameraMapLayer.apply(style, cameras, pinned.toSet()) } }
     }
     val camera = TrafficCamerasShown.opened.value
     LaunchedEffect(style, camera?.url) {
@@ -251,6 +264,11 @@ internal fun TrafficCameraEffect(style: Style?, map: MapLibreMap?) {
             delay(TrafficCameraMapLayer.PULSE_MS)
         }
     }
+    if (map != null) CameraBrowseHost(
+        here = { TrafficCamerasShown.here() },
+        center = { map.cameraPosition.target?.let { Place(it.latitude, it.longitude) } },
+        goTo = { lat, lng, zoom, sheetPx -> TrafficCameraMapLayer.goTo(map, lat, lng, zoom, sheetPx) },
+    )
     if (camera != null) CameraViewer(camera) { sheetPx ->
         if (map != null && sheetPx > 0f) TrafficCameraMapLayer.bringAboveSheet(map, camera, sheetPx, context.resources.displayMetrics.density)
     }

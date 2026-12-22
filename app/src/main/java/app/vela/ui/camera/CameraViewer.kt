@@ -309,6 +309,7 @@ internal fun OtherPinned(open: TrafficCamera, ink: Color, dim: Color) {
     val others = all.filter { it.url != open.url }
     if (others.isEmpty()) return
     Text(stringResource(R.string.camera_pinned_title, all.size), fontSize = 13.sp, color = dim, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp))
+    CameraMonitorButton()
     for (c in others) {
         Text(
             c.name, fontSize = 15.sp, color = ink, maxLines = 1,

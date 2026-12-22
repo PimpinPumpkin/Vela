@@ -9,7 +9,10 @@ import app.vela.core.data.camera.CameraCategories
 import app.vela.core.data.camera.CameraThinning
 import app.vela.core.data.camera.TrafficCamera
 import app.vela.core.data.camera.TrafficCameraDataset
+import app.vela.core.model.LatLng
 import app.vela.ui.TrafficCamerasLayer
+import app.vela.ui.camera.CameraBrowse
+import app.vela.ui.camera.CameraMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +30,9 @@ internal object TrafficCamerasShown {
 
     /** The list that ships with the app while the layer is on, once it is read. */
     val all = mutableStateOf<TrafficCameraDataset?>(null)
+
+    /** Where the user is, for the distances in the browse list; set by the view model's [TrafficCameras]. */
+    @Volatile var here: () -> LatLng? = { null }
 }
 
 /**
@@ -44,6 +50,8 @@ internal class TrafficCameras(
     constructor(context: Context, scope: CoroutineScope, state: MutableStateFlow<MapUiState>) :
         this(scope, state, { context.assets.open(ASSET).use { TrafficCameraDataset.parse(it) } })
 
+    init { TrafficCamerasShown.here = { state.value.myLocation } }
+
     /** The last settled view, `[south, west, north, east, zoom]`. */
     private var view: DoubleArray? = null
     private var views = IntArray(0)
@@ -55,7 +63,11 @@ internal class TrafficCameras(
                 .distinctUntilChanged()
                 .collect { (on, nav) ->
                     if (!on) TrafficCamerasShown.all.value = null
-                    if (!on || nav) TrafficCamerasShown.opened.value = null
+                    if (!on || nav) {
+                        TrafficCamerasShown.opened.value = null
+                        CameraBrowse.open.value = false
+                        CameraMonitor.open.value = false
+                    }
                     refresh()
                 }
         }

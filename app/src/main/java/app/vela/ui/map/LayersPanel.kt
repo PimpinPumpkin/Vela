@@ -304,6 +304,7 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 },
             ),
         )
+        if (TrafficCamerasLayer.on.value) ActionRow(stringResource(R.string.camera_browse_title), CameraChipIcons.Street) { onClose(); app.vela.ui.camera.CameraBrowse.openSheet() }
         // Where the map's places come from, and the Google-free switch, one tap from the map
         // (issue #626): the same holders Settings > Places and Privacy flip. The places choice only
         // changes the map's pins; search still asks Google unless Google-free is on, which is why

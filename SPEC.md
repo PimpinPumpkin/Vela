@@ -5894,6 +5894,17 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   every 4 to 15 s until it is there, with `If-None-Match`. California's servers keep twelve earlier pictures,
   which come at once. At most 60 pictures or 25 MB a camera and 100 MB in all, in the cache folder; unpinning,
   or turning the layer off, deletes them. An unpinned camera's picture goes when its sheet closes.
+- "Browse cameras" (the round camera button over the parking button while the layer is on, and a row in Layers)
+  opens a list over the map, which narrows the pins to the kind picked (`CameraBrowse`). It goes from
+  countries to regions to cities with their counts (`assets/cameras/camera_places.bin`, 980 places, built by
+  `tools/cameras/build_places.py`); a city's cameras are those within 30 km. Chips pick live video, one kind of
+  view worldwide, nearest first, or the pinned ones. The search takes every word of the name, source,
+  country and kind, blind to case and accents, and gives the 100 nearest (`CameraSearch`). Distances run from
+  the user, or from the middle of the map with no position. "Surprise me" opens a live camera in a random city.
+- With two or more cameras pinned, "Show all at once" puts them on one black screen, as a grid or as one large
+  camera over a strip (`CameraMonitor`, `CameraMonitorLayout`). Every video on screen plays; one scrolled away
+  lets its player go. A tile that fails tries again after 10 s, 30 s, then every minute. A tap makes a tile
+  large, a second one opens its sheet, a long press asks to unpin it. The screen stays on.
 - A server listed in `region-hosts.tsv` answers only inside its country. When it times out while other hosts
   answer, its cameras say so and are not asked again in that session (`CameraRegion`). Vela never looks at
   where the phone is for this.

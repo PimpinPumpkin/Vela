@@ -1,5 +1,6 @@
 package app.vela.ui.map
 
+import app.vela.ui.camera.CameraListButton
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 
@@ -2761,13 +2762,13 @@ internal fun mapButtonColor(dark: Boolean) =
  *  light theme), the container's own ink with wallpaper colors. [accent] is for a button that
  *  carries state, like a saved parking spot. */
 @Composable
-private fun mapButtonInk(dark: Boolean, accent: Color? = null) =
+internal fun mapButtonInk(dark: Boolean, accent: Color? = null) =
     if (app.vela.ui.theme.wallpaperColorsInUse()) MaterialTheme.colorScheme.onPrimaryContainer
     else accent ?: if (dark) Color.White else Color(0xFF3C4043)
 
 /** The locate button's shape (issue #797), read where `CircleShape` was: a getter for a getter, so
  *  `MapScreen` grows no bytecode (see the size notes). */
-private val mapButtonShape: androidx.compose.ui.graphics.Shape get() = app.vela.ui.MapButtonShape.shape()
+internal val mapButtonShape: androidx.compose.ui.graphics.Shape get() = app.vela.ui.MapButtonShape.shape()
 
 /** The locate button's face: the glyph inside the ring (drawn here, since the button's own
  *  modifier chain ends in its position). */
@@ -6560,8 +6561,11 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
     }
     val onTap = { if (parkingSet) showParkingMenu = true else save() }
     val onOk = { if (!parkingSet && hasHistory) showParkingMenu = true else onTap() }
+    val parkingShown = app.vela.ui.ParkingButton.on.value || parkingSet
+    // The list of traffic cameras, above this button while their layer is on (SPEC 4.9c).
+    CameraListButton(darkTheme, chromeLift + if (parkingShown) 150.dp else 92.dp)
     // Settings > Map can hide it (issue #626); a saved spot keeps it, the way back to the car.
-    if (app.vela.ui.ParkingButton.on.value || parkingSet) {
+    if (parkingShown) {
         Surface(
             shape = mapButtonShape,
             // Same surface as the locate button, saved spot or not; the glyph carries the state.

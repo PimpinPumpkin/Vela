@@ -193,6 +193,9 @@ Pinning a camera is the one thing that keeps asking: while the layer is on and V
 each new picture and plays them as a time-lapse. Vela learns when the agency puts out a new picture, so it
 asks around that moment and not all the time.
 
+"Browse cameras" lists all of them by country, region and city, or one kind of view worldwide, nearest first.
+With two or more cameras pinned, one screen shows them all at once, live video and time-lapse side by side.
+
 Many streams stop Android's own player, so the video plays in Google's open source ExoPlayer, bundled as a
 library, through a small proxy on the phone. The proxy is also what lets the window say why a camera is
 dark: gone, refused, not answering.
