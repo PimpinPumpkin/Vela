@@ -10080,12 +10080,30 @@ OpenStreetMap's own station objects decide.
   demand. `TransitOrder.byPreference` applies the route preference the planner lacks.
 - Durations Vela formats itself, the planner's included, use the platform's short units in
   every language but English ("6 h 16 min").
-- In the chooser an expanded row frames its legs; with none expanded the camera frames the
-  trip's own points (start, stops, destination). With the Google-style picker on, the transit
-  tab keeps the classic body under the picker's header.
-- The preview draws a ride along its real path where one is known, else straight lines through
+- The chooser lists the trips and the map draws the first one at once. A tap opens the trip's own page
+  (`TransitTripDetail`) and draws and frames that trip; Back, its close button, another mode or a new
+  search return to the list, where it was scrolled. With the Google-style picker on, the rows are
+  `TransitOptionRow`: the length large on the left, the clock window with the fare, the chain of walks (3
+  minutes and up) and lines, when and where it leaves with a live, delayed or early mark, the later trips
+  of the same chain ("Also ..."), and the first alert. The classic picker keeps its cards.
+- The page has the chain on top and one timeline under it (`tripRows`): the start, each walk with its
+  length and the wait after it, each ride with its boarding stop, line, headsign, status, time and
+  the next trips of the same chain, its stops behind "Ride N stops", and the destination. Below come the
+  service alerts with their long text and the agency's page, and a card with the fare, how to pay and
+  the agency's phone. Start, Share and the trip's length and arrival stay at the bottom. A clock the feed
+  gave as text is shown as it is; one that is only an epoch is read in the stop's own time zone (`tripZone`).
+- `TransitTripExtrasLoader` fills in what Google's reply lacks, once per opened page and kept for 2
+  minutes: the fare (GTFS Fares v2, `withFares=true`) and alerts of the same trip at the open planner
+  (`TransitExtrasParser.match`: the same lines, boarding within 2 minutes), and for a ride leaving within 45
+  minutes how full its vehicle is, from the agency's live feed (`GtfsRtOccupancy`, matched by trip id
+  only). The feed is found in the Mobility Database's list (`FeedCatalog`, 0.3 MB, kept a week). A fare
+  that cannot be priced for every leg is not shown. Nothing is asked with "Use less data".
+- A trip whose printed ends do not agree with its length is rebuilt from its own legs (`tripTimes`).
+- "Transit" reads "Public transport" in English outside the US (`TransitTitle`).
+- The stop where a trip changes line is named on the map with the two lines ("A > B"), and the stops in
+  between show from zoom 12. The preview draws a ride along its real path where one is known, else straight lines through
   its stops, and a walk along the open router's foot route between its two ends, else a straight
-  line. Paths are looked up when a trip is expanded (the walks first, at most four of 40 m or more,
+  line. Paths are looked up when a trip is opened (the walks first, at most four of 40 m or more,
   then at most five rides; never offline or on a constrained link) and held in
   `ui/map/TransitShapes`. A walk's path starts and ends at the leg's own ends (the trip's start or
   end, or the stop), joined to where the router's line begins and ends. `Transitous.legShape` takes the open
@@ -10095,6 +10113,11 @@ OpenStreetMap's own station objects decide.
   straight line plus 500 m, is skipped. A bus without a path takes the road route through its
   stops (`busRoadPath`, at most `TRANSIT_ROAD_MAX_STOPS` (20) of them, both ends kept and the rest
   spread evenly) when that is at most 1.8 times their straight-line chain plus 300 m.
+- The guidance pane (`TransitGoSheet`) shows End, the time left over the arrival clock, the next ride's
+  line with its live state (`goStatus`), and every leg on one timeline with a mark on the current one; a tap
+  on a leg moves the guidance there. The map (`TransitGoMap`) draws the current leg alone: a walk as blue dots
+  along its walking route with its next turn and street, followed at zoom 16.5, or the ride in its line's
+  color with its stops, and hides the other stops' icons until the trip ends.
 - Guidance in a pocket (issue #880): `startTransitNav` starts `service/TransitGuideService`, a
   location foreground service that keeps the fixes and the voice going with the screen off, and
   `MapViewModel.publishTransitNotice` writes its card into `TransitGuide.notice` at every leg
@@ -11443,10 +11466,10 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   animated here. The nav bar and the step list share one height animation in `StepsSheet`, whose
   back handler finishes the close animation before clearing the state.
 - Transit guidance and the transit route-detail sheet use `SheetTransition` too. The guidance
-  pane's last card, "You have arrived", carries Done in place of Next and ends the guidance
-  (issue #811). Which itineraries are expanded in the directions panel is held in
-  `TransitExpanded`, keyed by the itinerary, so an expanded route survives the panel dropping
-  to its card (issue #812); a new set of results prunes the keys.
+  pane is `TransitGoSheet`; End leads back to the page the trip was started from
+  (`MapUiState.withTransitEnded`). Which bike-share trips are expanded in the Bike tab is held in
+  `TransitExpanded`, keyed by the itinerary, so an expanded trip survives the panel dropping
+  to its card (issue #812).
 - Outgoing content ignores pointer input, is hidden from accessibility, and reads
   `LocalSheetActive` as false, which disables its own back handlers.
 - Predictive back translates the current sheet by its measured height times the gesture

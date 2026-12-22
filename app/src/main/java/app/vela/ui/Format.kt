@@ -218,3 +218,29 @@ fun formatClock(epochMs: Long): String {
 fun formatDateTime(@Suppress("UNUSED_PARAMETER") context: Context, epochMs: Long, withYear: Boolean = true): String =
     java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault())
         .format(app.vela.core.data.ClockFormat.formatter(Clock24.on.value, Locale.getDefault(), if (withYear) "yMMMd" else "MMMd"))
+
+private val TRANSIT_DISTANCE = Regex("""^\s*(\d[\d.,\u00a0\u202f]*?)\s*(km|m|mi|miles?|ft|feet)\s*$""", RegexOption.IGNORE_CASE)
+
+/** A transit leg's distance as Google worded it ("5.8 km", "450 m", "0.3 mi", "15.0 miles") in the
+ *  [Units] setting like every other distance. Text already in the chosen system, or that does not
+ *  read as a distance, comes back untouched. */
+fun transitDistanceText(text: String): String {
+    val m = TRANSIT_DISTANCE.matchEntire(text) ?: return text
+    var num = m.groupValues[1].replace("\u00a0", "").replace("\u202f", "")
+    num = when {
+        "," in num && "." in num -> num.replace(",", "")
+        Regex("""\d{1,3}(,\d{3})+""").matches(num) -> num.replace(",", "")
+        else -> num.replace(',', '.')
+    }
+    val v = num.toDoubleOrNull() ?: return text
+    val unit = m.groupValues[2].lowercase()
+    val isImperial = unit != "km" && unit != "m"
+    if (isImperial == Units.imperial.value) return text
+    val meters = when (unit) {
+        "km" -> v * 1000.0
+        "m" -> v
+        "mi", "mile", "miles" -> v * 1609.344
+        else -> v / 3.28084
+    }
+    return formatDistance(meters)
+}
