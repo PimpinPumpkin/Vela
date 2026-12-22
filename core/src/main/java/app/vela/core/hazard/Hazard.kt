@@ -2,11 +2,17 @@ package app.vela.core.hazard
 
 import app.vela.core.model.LatLng
 
-/** Who issued it: the US National Weather Service, or Environment and Climate Change Canada. */
-enum class HazardSource { NWS, ECCC }
+/** CAP = the worldwide national feeds of [WorldAlertFeeds]; every one of them reads into this one source. */
+enum class HazardSource { NWS, GDACS, EONET, ECCC, CAP }
 
 /** Lower ordinal is worse severity. */
-enum class HazardSeverity { EXTREME, SEVERE, MODERATE, MINOR, UNKNOWN }
+enum class HazardSeverity(val colorArgb: Int) {
+    EXTREME(HazardPolicy.COLOR_EXTREME),
+    SEVERE(HazardPolicy.COLOR_SEVERE),
+    MODERATE(HazardPolicy.COLOR_MODERATE),
+    MINOR(HazardPolicy.COLOR_MINOR),
+    UNKNOWN(HazardPolicy.COLOR_UNKNOWN),
+}
 
 enum class HazardKind {
     TORNADO,
@@ -19,10 +25,11 @@ enum class HazardKind {
     FIRE,
     TSUNAMI,
     MARINE,
+    EARTHQUAKE,
+    VOLCANO,
     OTHER,
 }
 
-/** One weather warning. [polygons] is empty while its zones ([zoneIds]) are not resolved; times are epoch milliseconds. */
 data class Hazard(
     val id: String,
     val source: HazardSource,
@@ -42,9 +49,24 @@ data class Hazard(
     val certainty: String? = null,
     val urgency: String? = null,
     val issuer: String? = null,
-    /** The color the issuer gives the warning, in words (Environment Canada). */
     val magnitudeText: String? = null,
     val url: String? = null,
+    /** The source's own text when it is not English and [description] is the English summary that stands in for it. */
+    val originalText: String? = null,
+    /** English name of that language ("Spanish"), for the "Show original" row. */
+    val originalLanguage: String? = null,
 ) {
     fun representativePoint(): LatLng? = point ?: HazardPolicy.largestRingCentroid(polygons)
+}
+
+data class HazardSnapshot(
+    val hazards: List<Hazard> = emptyList(),
+    val fetchedAtMs: Map<HazardSource, Long> = emptyMap(),
+    val stale: Boolean = false,
+) {
+    fun oldestFetchedAtMs(): Long = fetchedAtMs.values.filter { it > 0L }.minOrNull() ?: 0L
+
+    companion object {
+        val EMPTY = HazardSnapshot()
+    }
 }

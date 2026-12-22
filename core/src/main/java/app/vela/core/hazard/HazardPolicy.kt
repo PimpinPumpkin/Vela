@@ -3,19 +3,35 @@ package app.vela.core.hazard
 import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
-/** Which weather warnings show and where: the coverage of the two services, the outlines and the order (SPEC 4.9b). */
+/**
+ * Pure policy for weather and disaster hazard overlays. Kept free of Android
+ * framework types so :core unit tests cover every threshold and geometry rule.
+ * Numerical bounds below are engineering choices unless noted.
+ */
 object HazardPolicy {
 
-    /** How long a list of warnings is current, and how long a zone's outline is. */
-    const val TTL_MS = 5 * 60 * 1000L
+    const val COLOR_EXTREME = 0xFFD93025.toInt()
+    const val COLOR_SEVERE = 0xFFE8710A.toInt()
+    const val COLOR_MODERATE = 0xFFF9AB00.toInt()
+    const val COLOR_MINOR = 0xFF1A73E8.toInt()
+    const val COLOR_UNKNOWN = 0xFF9AA0A6.toInt()
+
+    const val NWS_TTL_MS = 5 * 60 * 1000L
+    const val ECCC_TTL_MS = 5 * 60 * 1000L
+    const val CAP_TTL_MS = 10 * 60 * 1000L
+    const val GDACS_TTL_MS = 30 * 60 * 1000L
+    const val EONET_TTL_MS = 60 * 60 * 1000L
     const val ZONE_TTL_MS = 7 * 24 * 60 * 60 * 1000L
 
     const val MAX_RING_POINTS = 250
     const val MAX_TOTAL_VERTICES = 36_000
-    const val MAX_POLYGONS = 180
+    const val MAX_NWS_POLYGONS = 180
     const val MAX_VIEW_HAZARDS = 180
 
     data class Box(val south: Double, val west: Double, val north: Double, val east: Double) {
@@ -23,12 +39,42 @@ object HazardPolicy {
             south <= n && north >= s && west <= e && east >= w
     }
 
-    /** The notice that a warning ended, an outlook or a statement is not a warning (word starts: "Extended Heat Warning" is one). */
-    private val NOT_A_WARNING = Regex("\\b(lift|cancel|clear|remov|ended|terminat|discontinu|outlook|statement)")
+    /**
+     * WHAT SHOWS: every NWS product at CAP Moderate or worse (yellow, orange, red),
+     * the one rule the national feeds use ([WorldAlertRules.isShown]); minor advisories (small craft, beach
+     * hazards), statements, outlooks and end notices stay out. Until then NWS showed flood warnings only, as
+     * Google Maps does.
+     */
+    fun isShown(hazard: Hazard): Boolean = when (hazard.source) {
+        HazardSource.NWS, HazardSource.CAP -> WorldAlertRules.isShown(hazard)
+        else -> false
+    }
 
-    /** What the map shows: a warning at Moderate (yellow) or worse. Minor advisories, statements, outlooks and end notices stay out. */
-    fun isShown(hazard: Hazard): Boolean = hazard.severity.ordinal <= HazardSeverity.MODERATE.ordinal &&
-        !NOT_A_WARNING.containsMatchIn(hazard.title.lowercase(Locale.ROOT))
+    /** Sources a pass fetches: only NWS, and only where NWS covers the view. */
+    fun sourcesToFetch(inUs: Boolean): List<HazardSource> =
+        if (inUs) listOf(HazardSource.NWS) else emptyList()
+
+    /**
+     * The gray sub-label under the red title, from NWS `areaDesc` ("Chaves, NM; Eddy, NM"): the
+     * first area, without its state, as a county ("Chaves County"). An area that is not a
+     * "name, ST" pair (a forecast zone name) is kept as it is.
+     */
+    fun areaLabel(areaDesc: String?): String? {
+        val first = areaDesc?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val m = Regex("^(.+?), ?[A-Z]{2}$").find(first) ?: return first
+        return m.groupValues[1].trim() + " County"
+    }
+
+    /**
+     * The area line of the alert sheet: the first area of `areaDesc` without its state and without
+     * "County" ("Alamosa, CO; Rio Grande, CO" gives "Alamosa"), as Google's sheet writes it. A
+     * forecast zone name that is not a "name, ST" pair is kept as it is.
+     */
+    fun areaName(areaDesc: String?): String? {
+        val first = areaDesc?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val m = Regex("^(.+?), ?[A-Z]{2}$").find(first) ?: return first
+        return m.groupValues[1].trim()
+    }
 
     /**
      * NWS instruction and product text arrive hard-wrapped at about 68 columns. Single line breaks
@@ -40,10 +86,94 @@ object HazardPolicy {
             para.lines().joinToString(" ") { it.trim() }.replace(Regex(" {2,}"), " ")
         }
 
+    /**
+     * True when [route] passes through one of the hazard's outlines: a vertex inside it, or a
+     * segment that crosses one of its edges (planar in degrees, which is exact enough at alert
+     * scale), so a long straight leg cannot jump over a thin outline. A segment whose box misses
+     * the alert's box costs four comparisons. Only outer rings count (holes are rare in NWS and a
+     * route inside one still sits next to the alert).
+     */
+    fun routeCrosses(hazard: Hazard, route: List<LatLng>): Boolean {
+        if (route.size < 2 || hazard.polygons.isEmpty()) return false
+        val rings = hazard.polygons.mapNotNull { it.firstOrNull() }.filter { it.size >= 3 }
+        if (rings.isEmpty()) return false
+        var south = Double.MAX_VALUE
+        var north = -Double.MAX_VALUE
+        var west = Double.MAX_VALUE
+        var east = -Double.MAX_VALUE
+        for (ring in rings) for (p in ring) {
+            south = min(south, p.lat); north = max(north, p.lat)
+            west = min(west, p.lng); east = max(east, p.lng)
+        }
+        for (i in route.indices) {
+            val a = route[i]
+            if (a.lat in south..north && a.lng in west..east && coversPoint(hazard, a.lat, a.lng)) return true
+            if (i == 0) continue
+            val b = route[i - 1]
+            if (max(a.lat, b.lat) < south || min(a.lat, b.lat) > north ||
+                max(a.lng, b.lng) < west || min(a.lng, b.lng) > east
+            ) continue
+            for (ring in rings) {
+                for (k in 1 until ring.size) {
+                    if (segmentsCross(a, b, ring[k - 1], ring[k])) return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun segmentsCross(p1: LatLng, p2: LatLng, q1: LatLng, q2: LatLng): Boolean {
+        fun side(a: LatLng, b: LatLng, c: LatLng): Double =
+            (b.lng - a.lng) * (c.lat - a.lat) - (b.lat - a.lat) * (c.lng - a.lng)
+        val d1 = side(q1, q2, p1)
+        val d2 = side(q1, q2, p2)
+        val d3 = side(p1, p2, q1)
+        val d4 = side(p1, p2, q2)
+        return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0))
+    }
+
+    fun colorFor(severity: HazardSeverity): Int = severity.colorArgb
+
+    fun ttlFor(source: HazardSource): Long = when (source) {
+        HazardSource.NWS -> NWS_TTL_MS
+        HazardSource.ECCC -> ECCC_TTL_MS
+        HazardSource.GDACS -> GDACS_TTL_MS
+        HazardSource.EONET -> EONET_TTL_MS
+        HazardSource.CAP -> CAP_TTL_MS
+    }
+
     fun isExpired(hazard: Hazard, nowMs: Long): Boolean =
         hazard.expiresMs != null && hazard.expiresMs < nowMs
 
-    /** Roughly where Environment Canada warns: north of the 48th parallel, and the strip from Lake Superior to Newfoundland. */
+    fun staleMinutes(fetchedAtMs: Long, nowMs: Long): Int =
+        if (fetchedAtMs <= 0L || nowMs <= fetchedAtMs) 0 else ((nowMs - fetchedAtMs) / 60_000L).toInt()
+
+    fun isStale(source: HazardSource, fetchedAtMs: Long, nowMs: Long): Boolean =
+        fetchedAtMs <= 0L || (nowMs - fetchedAtMs) > 2 * ttlFor(source)
+
+    /**
+     * Coarse engineering approximation of US NWS coverage: the 50 states,
+     * Puerto Rico/USVI, Guam/Marianas, and American Samoa.
+     */
+    private val NWS_BOXES = arrayOf(
+        Box(24.0, -125.5, 50.0, -66.5),   // Contiguous US
+        Box(51.0, -180.0, 72.0, -129.0),  // Alaska
+        Box(51.0, 172.0, 55.0, 180.0),    // Western Aleutians
+        Box(18.5, -161.0, 22.5, -154.5),  // Hawaii
+        Box(17.5, -67.5, 18.6, -64.5),    // Puerto Rico and USVI
+        Box(13.0, 144.0, 21.0, 146.5),    // Guam and Northern Marianas
+        Box(-15.0, -171.5, -13.5, -169.0) // American Samoa
+    )
+
+    fun inNwsCoverage(south: Double, west: Double, north: Double, east: Double): Boolean =
+        NWS_BOXES.any { it.intersects(south, west, north, east) }
+
+    /**
+     * Coarse engineering approximation of Environment Canada coverage: Canada north of the
+     * 48th parallel, plus the southern strip from Lake Superior to Newfoundland. The list is one
+     * national request with no location, so a box that spills into the northern US only costs
+     * a fetch that would have been cheap anyway.
+     */
     private val ECCC_BOXES = arrayOf(
         Box(48.0, -141.0, 84.0, -52.0),
         Box(41.6, -89.5, 48.0, -52.0),
@@ -136,22 +266,6 @@ object HazardPolicy {
         if (code.length < 2) return null
         return STATE_BOXES[code.substring(0, 2)]
     }
-
-    /** The NWS codes of US waters (Atlantic, Gulf, Great Lakes, Pacific), as rough boxes. */
-    private val WATER_BOXES: Map<String, Box> = mapOf(
-        "AN" to Box(36.0, -76.5, 45.5, -65.0), "AM" to Box(16.0, -82.0, 36.6, -62.0),
-        "GM" to Box(23.0, -98.0, 31.0, -80.0), "PZ" to Box(30.0, -130.0, 49.5, -117.0),
-        "PK" to Box(48.0, -180.0, 73.0, -129.0), "PH" to Box(15.0, -180.0, 30.0, -150.0),
-        "PM" to Box(5.0, 130.0, 22.0, 172.0), "PS" to Box(-20.0, -175.0, -8.0, -165.0),
-        "LS" to Box(46.0, -92.5, 49.0, -84.0), "LM" to Box(41.5, -88.1, 46.2, -84.7),
-        "LH" to Box(43.0, -84.8, 46.5, -79.7), "LC" to Box(42.2, -83.2, 43.1, -82.2),
-        "LE" to Box(41.3, -83.6, 43.0, -78.8), "LO" to Box(43.1, -79.9, 44.4, -76.0),
-        "SL" to Box(43.9, -76.5, 45.1, -74.6),
-    )
-
-    /** The state and water codes whose rough box meets [view], for the NWS `area` filter. Empty outside its coverage. */
-    fun nwsAreas(view: Box): List<String> = (STATE_BOXES + WATER_BOXES)
-        .filterValues { it.intersects(view.south, view.west, view.north, view.east) }.keys.sorted()
 
     private const val NWS_ZONES = "https://api.weather.gov/zones/"
 
@@ -346,6 +460,82 @@ object HazardPolicy {
         return out
     }
 
+    /**
+     * The popup rule: only a shown, unexpired
+     * alert whose outline covers the point [lat], [lng] (the location the map shows as "you") may pop up. An alert
+     * elsewhere stays a shape on the layer, with its details on tap. Worst first, then nearest the point. An alert
+     * with no outline yet (its zones are not resolved) covers nothing, so it never pops up by guesswork.
+     */
+    fun coveringPoint(hazards: List<Hazard>, lat: Double, lng: Double, nowMs: Long): List<Hazard> =
+        sortWorstFirst(
+            hazards.filter { isShown(it) && !isExpired(it, nowMs) && coversPoint(it, lat, lng) },
+            LatLng(lat, lng),
+        )
+
+    /** A viewport wider than this (km, at its middle latitude) is a continent view: the peek card stays away. */
+    const val PEEK_MAX_VIEW_KM = 1500.0
+
+    /**
+     * The peek-card rule: the card is about what the map SHOWS. Shown, unexpired alerts whose outline (not its
+     * bounding box; the point when it has none) meets the viewport [view], the alert covering [here] first when
+     * [here] is inside the view, then worst first and nearest the view's middle. Empty when nothing is in view
+     * or the view is wider than [PEEK_MAX_VIEW_KM]. The card shows the first.
+     */
+    fun peekAlerts(hazards: List<Hazard>, view: Box, here: LatLng?, nowMs: Long): List<Hazard> {
+        val midLat = (view.south + view.north) * 0.5
+        val widthDeg = if (view.east >= view.west) view.east - view.west else view.east - view.west + 360.0
+        if (widthDeg * 111.32 * kotlin.math.cos(Math.toRadians(midLat)) > PEEK_MAX_VIEW_KM) return emptyList()
+        val inView = hazards.filter { h ->
+            if (!isShown(h) || isExpired(h, nowMs)) return@filter false
+            if (h.polygons.isEmpty()) h.point?.let { view.intersects(it.lat, it.lng, it.lat, it.lng) } == true
+            else outlineMeets(h.polygons, view)
+        }
+        if (inView.isEmpty()) return emptyList()
+        val center = LatLng(midLat, (view.west + view.east) * 0.5)
+        val sorted = sortWorstFirst(inView, center)
+        val hereIn = here != null && view.intersects(here.lat, here.lng, here.lat, here.lng)
+        if (!hereIn || here == null) return sorted
+        val (covering, rest) = sorted.partition { coversPoint(it, here.lat, here.lng) }
+        return covering + rest
+    }
+
+    /** True when an outer ring overlaps [view]. Each ring is unwrapped across the antimeridian and judged alone: one box over
+     *  every ring's vertices made a Bering Sea zone (171W to 180) a world-wide box that met any view. */
+    private fun outlineMeets(polygons: List<List<List<LatLng>>>, view: Box): Boolean = polygons.any { poly ->
+        val r = poly.firstOrNull()?.takeIf { it.isNotEmpty() }?.let(::unwrapped) ?: return@any false
+        val s = r.minOf { it.lat }; val n = r.maxOf { it.lat }
+        val w = r.minOf { it.lng }; val e = r.maxOf { it.lng }
+        listOf(-360.0, 0.0, 360.0).any { off ->
+            view.intersects(s, w + off, n, e + off) &&
+                ringMeets(r, Box(view.south, view.west - off, view.north, view.east - off))
+        }
+    }
+
+    /** A ring overlaps a box when it has a vertex in it, surrounds it, or crosses one of its sides. */
+    private fun ringMeets(ring: List<LatLng>, v: Box): Boolean {
+        if (ring.any { it.lat in v.south..v.north && it.lng in v.west..v.east }) return true
+        if (inRing(ring, v.south, v.west)) return true
+        val c = listOf(LatLng(v.south, v.west), LatLng(v.south, v.east), LatLng(v.north, v.east), LatLng(v.north, v.west))
+        return (1 until ring.size).any { k -> c.indices.any { segmentsCross(c[it], c[(it + 1) % 4], ring[k - 1], ring[k]) } }
+    }
+
+    /**
+     * [h] with its area text cut to the one zone the card is about. NWS lists the zone names of `areaDesc` and the zone ids in
+     * the same order (all 321 multi-zone alerts live on 2026-12-22), so a 21-zone advisory over Davis read as its first
+     * zone, a county 250 km north. The zone is the one over [here] (when in [view]), else over the view's middle, else the
+     * first one in view; [zoneOutline] gives a zone's cached outline. Unchanged when the two lists do not pair up.
+     */
+    fun withAreaInView(h: Hazard, view: Box, here: LatLng?, zoneOutline: (String) -> List<List<List<LatLng>>>?): Hazard {
+        val names = h.areaDesc?.split(';')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        if (h.source != HazardSource.NWS || names.size < 2 || names.size != h.zoneIds.size) return h
+        val zones = h.zoneIds.map { z -> zoneOutline(z)?.takeIf { it.isNotEmpty() }?.let { h.copy(polygons = it) } }
+        fun over(p: LatLng) = zones.indexOfFirst { it != null && coversPoint(it, p.lat, p.lng) }.takeIf { it >= 0 }
+        val i = here?.takeIf { view.intersects(it.lat, it.lng, it.lat, it.lng) }?.let(::over)
+            ?: over(LatLng((view.south + view.north) * 0.5, (view.west + view.east) * 0.5))
+            ?: zones.indexOfFirst { it != null && outlineMeets(it.polygons, view) }.takeIf { it >= 0 }
+        return if (i == null) h else h.copy(areaDesc = names[i])
+    }
+
     fun sortWorstFirst(hazards: List<Hazard>, center: LatLng? = null): List<Hazard> =
         hazards.sortedWith { a, b ->
             val cmp = a.severity.ordinal.compareTo(b.severity.ordinal)
@@ -359,7 +549,6 @@ object HazardPolicy {
             }
         }
 
-    /** At most [maxCount] warnings for a view, those in it first, then the worst, with at most [maxPolygons] outlines per service. */
     fun capForView(
         hazards: List<Hazard>,
         south: Double,
@@ -367,12 +556,13 @@ object HazardPolicy {
         north: Double,
         east: Double,
         maxCount: Int = MAX_VIEW_HAZARDS,
-        maxPolygons: Int = MAX_POLYGONS,
+        maxNwsPolygons: Int = MAX_NWS_POLYGONS,
     ): List<Hazard> {
         if (hazards.isEmpty() || maxCount <= 0) return emptyList()
         val center = LatLng((south + north) * 0.5, (west + east) * 0.5)
         val view = Box(south - 0.5, west - 0.5, north + 0.5, east + 0.5)
-        // What meets the view comes first, so a moderate warning here is not crowded out by severe ones far away.
+        // Prioritize alerts that intersect the current viewport so moderate local alerts
+        // are never crowded out or stripped of polygons by severe alerts thousands of km away.
         val (inView, outside) = hazards.partition { h ->
             val boxes = ringBoxes(h).ifEmpty { listOfNotNull(h.point?.let { Box(it.lat, it.lng, it.lat, it.lng) }) }
             boxes.any { b -> listOf(-360.0, 0.0, 360.0).any { off -> view.intersects(b.south, b.west + off, b.north, b.east + off) } }
@@ -382,15 +572,87 @@ object HazardPolicy {
         val polysBySource = HashMap<HazardSource, Int>()
         for (h in sorted) {
             if (out.size >= maxCount) break
-            if (h.polygons.isNotEmpty()) {
+            if ((h.source == HazardSource.NWS || h.source == HazardSource.ECCC) && h.polygons.isNotEmpty()) {
                 val used = polysBySource[h.source] ?: 0
-                if (used >= maxPolygons) continue
+                if (used >= maxNwsPolygons) continue
                 polysBySource[h.source] = used + 1
             }
             out.add(h)
         }
         return out
     }
+
+    /** One marker on the map: the alert a tap opens, where it sits, its short area line, how many alerts it stands for. */
+    data class MapBadge(val hazard: Hazard, val point: LatLng, val area: String, val count: Int, val minZoom: Double = 0.0)
+
+    /** Two alerts with the same title whose markers are closer than this draw as one marker. */
+    const val BADGE_MERGE_M = 1500.0
+
+    /** A second marker of the same warning appears only from the zoom where it sits this far (dp) from the earlier ones. */
+    const val BADGE_SPACING_DP = 96.0
+
+    /** The area line under a map title never runs past this many characters. */
+    const val MAP_AREA_MAX_CHARS = 30
+
+    /**
+     * The markers the map draws for a list of alerts, in the list's order (worst first). National feeds send one
+     * alert per zone, so one coastal warning arrives as several alerts whose markers land on the same shore:
+     * alerts with the same title within [BADGE_MERGE_M] become one marker, which keeps the first (worst, nearest)
+     * alert for the tap. An alert with no position gets no marker. The remaining labels are thinned by the map's
+     * own collision, in this order.
+     */
+    fun mapBadges(hazards: List<Hazard>): List<MapBadge> {
+        val out = ArrayList<MapBadge>(hazards.size)
+        for (h in hazards) {
+            val pt = h.representativePoint() ?: continue
+            val key = h.title.trim().lowercase(java.util.Locale.ROOT)
+            val at = out.indexOfFirst {
+                it.hazard.title.trim().lowercase(java.util.Locale.ROOT) == key && it.point.distanceTo(pt) < BADGE_MERGE_M
+            }
+            if (at >= 0) {
+                out[at] = out[at].copy(count = out[at].count + 1)
+                continue
+            }
+            var minZoom = 0.0
+            for (b in out) {
+                if (b.hazard.title.trim().lowercase(java.util.Locale.ROOT) != key) continue
+                minZoom = max(minZoom, zoomForSpacing(b.point.distanceTo(pt), pt.lat))
+            }
+            out.add(MapBadge(h, pt, mapAreaLabel(h.areaDesc), 1, minZoom))
+        }
+        return out
+    }
+
+    /**
+     * The zoom from which two markers [meters] apart at [lat] sit at least [BADGE_SPACING_DP] apart on screen
+     * (512 px tiles, the map's own scale). Measured on live national feeds, zone markers of one warning sit
+     * 1.5 to 50 km apart, so a fixed merge distance cannot separate them at every zoom.
+     */
+    fun zoomForSpacing(meters: Double, lat: Double): Double {
+        if (meters <= 0.0) return 24.0
+        val z = ln(BADGE_SPACING_DP * 78271.517 * cos(Math.toRadians(lat)).coerceAtLeast(0.01) / meters) / ln(2.0)
+        return z.coerceIn(0.0, 24.0)
+    }
+
+    /**
+     * The area line as the map writes it: [areaLabel] without a trailing list of member places
+     * ("Coastline of Metro Vancouver incl. West Vancouver and Bowen Island" gives "Coastline of Metro
+     * Vancouver"), cut at a word end with an ellipsis past [MAP_AREA_MAX_CHARS]. The alert sheet keeps the full text.
+     */
+    fun mapAreaLabel(areaDesc: String?): String {
+        var s = areaLabel(areaDesc) ?: return ""
+        for (cut in MAP_AREA_CUTS) {
+            val i = s.indexOf(cut, ignoreCase = true)
+            if (i > 0) s = s.substring(0, i)
+        }
+        s = s.trim().trimEnd(',', '-', ':')
+        if (s.length <= MAP_AREA_MAX_CHARS) return s
+        val head = s.substring(0, MAP_AREA_MAX_CHARS)
+        val sp = head.lastIndexOf(' ')
+        return (if (sp >= MAP_AREA_MAX_CHARS / 2) head.substring(0, sp) else head).trimEnd(',', '-', ':', ' ') + "…"
+    }
+
+    private val MAP_AREA_CUTS = listOf(" incl.", " incl ", " including ", " (", " - ")
 
     fun largestRingCentroid(polygons: List<List<List<LatLng>>>): LatLng? {
         var bestRing: List<LatLng>? = null

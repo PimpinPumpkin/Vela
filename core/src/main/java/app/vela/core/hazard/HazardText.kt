@@ -1,10 +1,24 @@
 package app.vela.core.hazard
 
 /**
- * Lays out a warning's text for reading. The words, case and punctuation stay the issuer's. NWS text comes wrapped at
- * about 68 columns with "*" bullets, "WHAT...text" labels, "..." around a headline and "&&" between sections: the
- * markers go, a label starts its own paragraph and wrapped lines are joined. Environment Canada's text only has its
- * lines joined.
+ * Structural tidying for weather-service alert text (USER 11-08 "formatting",
+ * F9c ruling: the app may arrange an alert's text, never rewrite its WORDS).
+ * NWS instruction and product text arrive hard-wrapped at about 68 columns
+ * with "..." continuation markers, "*" bullet markers, "* WHAT...text"
+ * labeled lines and "&&" section separators. These pure functions keep the
+ * issuer's exact characters, case and punctuation and only tidy the
+ * whitespace structure: strip a leading "*", strip the "..." pair around a
+ * headline paragraph ("...FLOOD WARNING IN EFFECT...") and the "..." after a
+ * bare label line (a "..." the issuer wrote anywhere else stays), turn a line
+ * that is only "&&" into a paragraph break, keep a "- " list line on its own
+ * line, keep a known
+ * NWS label line ("WHAT...text") as its own paragraph with the issuer's exact
+ * characters (only the bullet marker is removed), and join hard-wrapped lines
+ * inside one paragraph into one paragraph (single newline becomes a space,
+ * blank line stays a paragraph break). ECCC text (English or French) gets
+ * outer trimming plus the same hard-wrap join only: no marker stripping.
+ *
+ * Which alerts show ([HazardPolicy.isShown]) is untouched: this never rewords.
  */
 object HazardText {
 
@@ -34,7 +48,7 @@ object HazardText {
      *  [source] selects the ECCC path (outer trim plus hard-wrap join only). */
     fun cleanInstruction(raw: String?, source: HazardSource? = null): String? {
         if (raw.isNullOrBlank()) return null
-        if (source == HazardSource.ECCC) return HazardPolicy.reflow(raw).takeIf { it.isNotEmpty() }
+        if (source == HazardSource.ECCC || source == HazardSource.CAP) return HazardPolicy.reflow(raw).takeIf { it.isNotEmpty() }
         return clean(raw).takeIf { it.isNotEmpty() }
     }
 
@@ -42,11 +56,11 @@ object HazardText {
      *  [source] selects the ECCC path (outer trim plus hard-wrap join only). */
     fun cleanProduct(raw: String?, source: HazardSource? = null): String? {
         if (raw.isNullOrBlank()) return null
-        if (source == HazardSource.ECCC) return HazardPolicy.reflow(raw).takeIf { it.isNotEmpty() }
+        if (source == HazardSource.ECCC || source == HazardSource.CAP) return HazardPolicy.reflow(raw).takeIf { it.isNotEmpty() }
         return clean(raw).takeIf { it.isNotEmpty() }
     }
 
-    /** An event title ("Flood Warning"): trimmed, de-marked, and all-caps ("STRONG MONSOON SIGNAL") in title case. */
+    /** An event title ("Flood Warning"): trimmed, de-marked, and all-caps shouting ("STRONG MONSOON SIGNAL") softened to Title Case. */
     fun cleanTitle(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         val cleaned = raw.trim()

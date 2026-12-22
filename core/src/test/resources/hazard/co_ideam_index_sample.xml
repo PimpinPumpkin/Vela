@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml-stylesheet type="text/xsl" href="https://alertascap.ideam.gov.co/ospa/capfeed.xsl"?>
+<!--
+  This atom/xml feed is an index to active advisories, watches and warnings
+  issued by the Institute of Hydrology, Meteorology and Environmental Studies (Ideam). This index file
+  is not the complete Common Alerting Protocol (CAP) alert message. To obtain
+  the complete CAP alert, please follow the links for each entry in this index.
+  Not all information in the CAP message is contained in this index of active
+  alerts.
+-->
+
+<feed
+  xmlns="http://www.w3.org/2005/Atom"
+  xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2"
+  xmlns:ha="http://www.alerting.net/namespace/index_1.0">
+
+  <link href="https://alertascap.ideam.gov.co/ospa/2026-12-01-2" rel="self"/>
+  <rights> Copyright, Institute of Hydrology, Meteorology and Environmental Studies (Ideam). Licensed under CC BY 4.0 </rights>
+  <id>https://alertascap.ideam.gov.co/ospa/2026-12-01-2</id>
+  <generator>Institute of Hydrology, Meteorology and Environmental Studies (Ideam)</generator>
+  <updated>2026-12-01T20:30:03+00:00</updated>
+  <author>
+     <name>Institute of Hydrology, Meteorology and Environmental Studies (Ideam)</name>
+  </author>
+  <title>Current Watches, Warnings and Advisories Issued by Institute of Hydrology, Meteorology and Environmental Studies (Ideam)</title>
+<entry>
+<id>https://alertascap.ideam.gov.co/ospa/xml/cap/b102b223fc32637bde5f8a038384ed61b91cc10316d6b142118b0ce9f2f299b4.xml</id>
+<title>Severe weather warning for Pacific northern; Pacific southern issued December 1 at 4:00 PM UTC until December 2 at 4:00 PM UTC </title>
+<summary>Severe weather warning is in effect in Pacific northern; Pacific southern. Please see the official bulletin of the Ideam https://www.ideam.gov.co/sala-de-prensa/boletines/Boletines-Temporada-de-Huracanes--Ciclones-%28BTCH%29. Stay informed.</summary>
+<cap:effective>2026-12-01T12:15:02-05:00</cap:effective>
+<cap:expires>2026-12-02T11:00:00-05:00</cap:expires>
+<updated>2026-12-01T17:15:02-00:00</updated>
+<link rel="related" type="application/cap+xml" href="https://alertascap.ideam.gov.co/ospa/xml/cap/b102b223fc32637bde5f8a038384ed61b91cc10316d6b142118b0ce9f2f299b4.xml"/>
+</entry>
+<entry>
+<id>https://alertascap.ideam.gov.co/ospa/xml/cap/80c7002ed1ba43739be60a6021f6312d2fc90412b8b1cff667548eba5c298f93.xml</id>
+<title>Severe weather warning for Caribbean western south; Pacific central; Caribbean western coastal area issued December 1 at 4:00 PM UTC until December 2 at 4:00 PM UTC </title>
+<summary>Severe weather warning is in effect in Caribbean western south; Pacific central; Caribbean western coastal area. Please see the official bulletin of the Ideam https://www.ideam.gov.co/sala-de-prensa/boletines/Boletines-Temporada-de-Huracanes--Ciclones-%28BTCH%29. Stay informed.</summary>
+<cap:effective>2026-12-01T12:15:02-05:00</cap:effective>
+<cap:expires>2026-12-02T11:00:00-05:00</cap:expires>
+<updated>2026-12-01T17:15:02-00:00</updated>
+<link rel="related" type="application/cap+xml" href="https://alertascap.ideam.gov.co/ospa/xml/cap/80c7002ed1ba43739be60a6021f6312d2fc90412b8b1cff667548eba5c298f93.xml"/>
+</entry>
+
+
+</feed>

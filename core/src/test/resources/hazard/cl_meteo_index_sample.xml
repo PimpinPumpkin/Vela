@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="rss.xsl" type="text/xsl" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+      <title>Sistema de Alerta Temprana</title>
+      <link>https://archivos.meteochile.gob.cl/portaldmc/rss/rss.php</link>
+      <language>es-CL</language>
+      <copyright>public domain</copyright>
+      <pubDate>Tue, 01 Dec 2026 15:16:01 -0300</pubDate>
+      <description>Avisos, Alertas y Alarmas publicados por la Dirección Meteorológica de Chile</description>
+      <atom:link href="https://archivos.meteochile.gob.cl/portaldmc/rss/rss.php" rel="self" type="application/rss+xml" />
+      <generator>SIDAT (appweb)</generator>
+      <item>
+         <title>Aviso A652-1/2026 [Actualización]: Altas Temperaturas en zonas desde la región de La Araucanía a la región de Aysén</title>
+         <link>https://archivos.meteochile.gob.cl/portaldmc/rss/meteochile_A652-1_2026_cap.xml</link>
+         <pubDate>Tue, 01 Dec 2026 15:10:21 -0300</pubDate>
+         <category>Aviso</category>
+         <author>meteochile@meteochile.cl (DMC)</author>
+         <description>Altas Temperaturas en zonas desde la región de La Araucanía a la región de Aysén desde la tarde del miércoles 02 de diciembre del 2026 hasta la tarde del viernes 04 de diciembre del 2026. Afecta a: La Araucanía (Precordillera), Los Ríos (Valle, Precordillera), Los Lagos (Precordillera, Patagonia Subandina), Aysén (Litoral Interior Norte)</description>
+         <guid>https://archivos.meteochile.gob.cl/portaldmc/AAA/doc/evento_A652-1_2026.php</guid>
+      </item>
+<item>
+         <title>Aviso A655/2026: Viento Normal a Moderado en zonas de las regiones de Ñuble y Biobío</title>
+         <link>https://archivos.meteochile.gob.cl/portaldmc/rss/meteochile_A655_2026_cap.xml</link>
+         <pubDate>Tue, 01 Dec 2026 14:51:34 -0300</pubDate>
+         <category>Aviso</category>
+         <author>meteochile@meteochile.cl (DMC)</author>
+         <description>Viento Normal a Moderado en zonas de las regiones de Ñuble y Biobío Viento de dirección ESTE (Raco, Puelche) desde la madrugada del miércoles 02 de diciembre del 2026 hasta la tarde del miércoles 02 de diciembre del 2026. Afecta a: Ñuble (Precordillera, Cordillera), Biobío (Precordillera, Cordillera)</description>
+         <guid>https://archivos.meteochile.gob.cl/portaldmc/AAA/doc/evento_A655_2026.php</guid>
+      </item>
+<item>
+         <title>Aviso A636-9/2026 [Actualización]: Altas Temperaturas en zonas de las regiones del Maule, Ñuble y Biobío</title>
+         <link>https://archivos.meteochile.gob.cl/portaldmc/rss/meteochile_A636-9_2026_cap.xml</link>
+         <pubDate>Tue, 01 Dec 2026 14:28:14 -0300</pubDate>
+         <category>Aviso</category>
+         <author>meteochile@meteochile.cl (DMC)</author>
+         <description>Altas Temperaturas en zonas de las regiones del Maule, Ñuble y Biobío desde la tarde del martes 01 de diciembre del 2026 hasta la tarde del jueves 03 de diciembre del 2026. Afecta a: Maule (Cordillera Costa, Valle, Precordillera), Ñuble (Litoral, Cordillera Costa, Valle, Precordillera), Biobío (Litoral, Cordillera Costa, Valle, Precordillera)</description>
+         <guid>https://archivos.meteochile.gob.cl/portaldmc/AAA/doc/evento_A636-9_2026.php</guid>
+      </item>
+
+</channel>
+</rss>

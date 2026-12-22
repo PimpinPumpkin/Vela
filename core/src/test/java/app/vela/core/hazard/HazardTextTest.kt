@@ -4,7 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The issuer's words, case and punctuation stay; only layout markers go and wrapped lines are joined. */
+/**
+ * F9c ruling: the app may arrange an alert's text, never rewrite its WORDS.
+ * HazardText strips only structure markers (a leading "*", leading/trailing
+ * "..." runs, "&&" separators) and joins hard-wrapped lines inside one
+ * paragraph (single newline to space, blank line stays a break). A known NWS
+ * label line keeps the issuer's exact characters. ECCC text gets outer trim
+ * plus the same hard-wrap join only. Fixtures use the Sacramento / Davis
+ * area, Delaware / Kentucky, and Nova Scotia, never near the maintainer.
+ */
 class HazardTextTest {
     /**
      * Every non-whitespace character of the input, minus only the stripped
