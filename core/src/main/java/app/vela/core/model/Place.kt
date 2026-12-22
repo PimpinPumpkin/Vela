@@ -107,6 +107,9 @@ data class Place(
      *  place has no distance, no pin and no Directions here either. Never saved. */
     @kotlinx.serialization.Transient
     val locationHidden: Boolean = false,
+    /** The places inside an airport or a mall, when the place's own reply had them. Never saved. */
+    @kotlinx.serialization.Transient
+    val directory: PlaceDirectory? = null,
 )
 
 /** A Photon hit's main OpenStreetMap tag, [key]=[value] (`place=city`, `boundary=administrative`,
@@ -171,6 +174,9 @@ data class PlaceDetails(
     val about: List<AboutSection> = emptyList(),
     /** The business's own posts ("From the owner" updates), newest first. */
     val updates: List<PlaceUpdate> = emptyList(),
+    /** The places inside an airport or a mall ([Place.directory]). */
+    @kotlinx.serialization.Transient
+    val directory: PlaceDirectory? = null,
     val featuredReview: String? = null,
     /** The Street View the place's own search reply names (pano id, heading), when the first
      *  reply had none: the thumbnail above the card reads it (`Place.svPanoId`). */

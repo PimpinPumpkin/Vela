@@ -56,6 +56,11 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+The page of an airport or a mall also gets a Directory tab with the places inside it, in Google's own groups
+and with a search field. The list comes in the same reply as the rest of the listing, so it costs no request.
+A place opened from a results list may show no Directory, because a results list leaves it out.
+[SPEC 5.9](../../SPEC.md#59-directory-of-an-airport-or-a-mall) has the details.
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the
