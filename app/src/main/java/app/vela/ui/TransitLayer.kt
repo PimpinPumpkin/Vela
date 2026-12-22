@@ -23,6 +23,21 @@ object TransitLayer {
     val stopMetro = mutableStateOf(true)
     val stopTrain = mutableStateOf(true)
 
+    /**
+     * Set by the search page's Transit cell: the lines show while its "Transit stations" search is open
+     * ([searchWants]). Never written to the stored setting, so the person's own [on] is what comes back
+     * when the search closes.
+     */
+    val searchArmed = mutableStateOf(false)
+
+    /** The search the Transit cell runs. */
+    const val STATIONS_QUERY = "Transit stations"
+
+    fun searchWants(query: String): Boolean = searchArmed.value && query == STATIONS_QUERY
+
+    /** The lines are wanted: the person's setting, or the Transit cell's search being open. */
+    fun linesWanted(query: String): Boolean = on.value || searchWants(query)
+
     fun init(context: Context) {
         val p = prefs(context)
         on.value = p.getBoolean(KEY, false)
