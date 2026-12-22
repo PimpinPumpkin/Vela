@@ -9954,6 +9954,8 @@ OpenStreetMap's own station objects decide.
   stop". A route id the schedule lacks is tried as a short name, an agency as its name. Alerts that name the
   stop come first, then its lines, then the whole agency. An alert about one trip is left out.
 - The text is the agency's own, in the app's language where the feed has it, else English, else as written.
+  Words tagged as any other language (`Alert.foreign`) stay behind "Show original", under a title made of the
+  alert's effect and cause, such as "Detour (construction)". Untagged words are shown as they are.
 - 151 of the schedules are the Mobility Database's copies on Google's storage. "Use Vela without Google"
   leaves those feeds out. `transitAlertFeeds` in the remote settings (section 11) moves or drops a feed.
 

@@ -94,6 +94,17 @@ class ServiceAlertsTest {
         assertEquals("No tag", one(AlertBytes.alert("t", header = AlertBytes.tr("de" to "Umleitung", "" to "No tag"))).single().header)
     }
 
+    @Test fun onlyWordsTaggedAsAnotherLanguageAreForeign() {
+        fun of(vararg words: Pair<String, String>, language: String = "en") = one(AlertBytes.alert("t", header = AlertBytes.tr(*words), effect = 4, cause = 10), language = language).single()
+        val german = of("de" to "Umleitung wegen Bauarbeiten")
+        assertTrue(german.foreign)
+        assertEquals(4 to 10, german.effect to german.cause)
+        assertEquals("Umleitung wegen Bauarbeiten", german.header)
+        assertFalse(of("de" to "Umleitung", language = "de").foreign)
+        assertFalse(of("de" to "Umleitung", "en" to "Detour").foreign)
+        assertFalse(of("" to "Umleitung").foreign)
+    }
+
     @Test fun aBodyWithoutATitleGivesItsFirstLine() {
         val a = one(AlertBytes.alert("t", desc = AlertBytes.tr("en" to "<p>Stop closed &amp; moved.</p><p>Use the next one.</p>"))).single()
         assertEquals("Stop closed & moved.", a.header)

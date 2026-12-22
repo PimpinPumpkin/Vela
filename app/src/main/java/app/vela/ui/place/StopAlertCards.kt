@@ -121,7 +121,7 @@ internal fun TripAlerts(trip: TransitItinerary, full: Boolean, ink: Color, dim: 
     val first = own.firstOrNull() ?: return
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Sym.Warning, contentDescription = stringResource(R.string.stop_alert_cd), tint = AMBER, modifier = Modifier.size(18.dp))
-        Text(first.header, style = MaterialTheme.typography.bodyMedium, color = AMBER, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(alertTitle(first), style = MaterialTheme.typography.bodyMedium, color = AMBER, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -148,8 +148,9 @@ private const val SHOWN = 3
 @Composable
 private fun AlertCard(alert: ServiceAlerts.Alert, ink: Color, dim: Color) {
     val link = alert.url?.takeIf { !HideExternalLinks.on.value }
-    val more = alert.body != null || link != null
+    val more = alert.body != null || link != null || alert.foreign
     var open by remember(alert) { mutableStateOf(false) }
+    var original by remember(alert) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     val shape = RoundedCornerShape(12.dp)
     Surface(
@@ -160,13 +161,22 @@ private fun AlertCard(alert: ServiceAlerts.Alert, ink: Color, dim: Color) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 Icon(Sym.Warning, contentDescription = stringResource(R.string.stop_alert_cd), tint = AMBER, modifier = Modifier.size(20.dp))
                 Text(
-                    alert.header, style = MaterialTheme.typography.bodyMedium, color = ink,
+                    alertTitle(alert), style = MaterialTheme.typography.bodyMedium, color = ink,
                     maxLines = if (open || !more) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 if (more) Icon(if (open) Sym.ExpandLess else Sym.ExpandMore, contentDescription = null, tint = dim, modifier = Modifier.size(20.dp))
             }
             if (open) {
-                alert.body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = dim) }
+                if (alert.foreign) {
+                    Text(
+                        stringResource(if (original) R.string.stop_alert_hide_original else R.string.stop_alert_show_original),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)).clickable { original = !original }.padding(vertical = 6.dp),
+                    )
+                    if (original) Text(listOfNotNull(alert.header, alert.body).joinToString("\n\n"), style = MaterialTheme.typography.bodySmall, color = dim)
+                } else {
+                    alert.body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = dim) }
+                }
                 link?.let { url ->
                     Text(
                         stringResource(R.string.stop_alert_page), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
@@ -176,6 +186,44 @@ private fun AlertCard(alert: ServiceAlerts.Alert, ink: Color, dim: Color) {
             }
         }
     }
+}
+
+/** The alert's title: the agency's, or for words in a language the reader did not ask for one from its effect and cause ("Detour (construction)"). */
+@Composable
+private fun alertTitle(alert: ServiceAlerts.Alert): String {
+    if (!alert.foreign) return alert.header
+    val effect = stringResource(effectName(alert.effect))
+    return causeName(alert.cause)?.let { stringResource(R.string.stop_alert_effect_cause, effect, stringResource(it)) } ?: effect
+}
+
+/** GTFS-Realtime `Alert.Effect`. */
+internal fun effectName(effect: Int): Int = when (effect) {
+    1 -> R.string.stop_alert_no_service
+    2 -> R.string.stop_alert_reduced
+    3 -> R.string.stop_alert_delays
+    4 -> R.string.stop_alert_detour
+    5 -> R.string.stop_alert_additional
+    6 -> R.string.stop_alert_modified
+    7 -> R.string.stop_alert_change
+    9 -> R.string.stop_alert_stop_moved
+    10 -> R.string.stop_alert_notice
+    11 -> R.string.stop_alert_accessibility
+    else -> R.string.stop_alert_cd
+}
+
+/** GTFS-Realtime `Alert.Cause`, null for an unknown or another one. */
+internal fun causeName(cause: Int): Int? = when (cause) {
+    3 -> R.string.stop_alert_technical
+    4 -> R.string.stop_alert_strike
+    5 -> R.string.stop_alert_demonstration
+    6 -> R.string.stop_alert_accident
+    7 -> R.string.stop_alert_holiday
+    8 -> R.string.stop_alert_weather
+    9 -> R.string.stop_alert_maintenance
+    10 -> R.string.stop_alert_construction
+    11 -> R.string.stop_alert_police
+    12 -> R.string.stop_alert_medical
+    else -> null
 }
 
 /** Reads on the light and on the dark sheet. */

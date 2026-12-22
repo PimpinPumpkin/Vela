@@ -56,4 +56,11 @@ class TransitAlertSignsTest {
         assertEquals(setOf("A"), at.keys)
         assertEquals(38.57, at.getValue("A").lat, 1e-4)
     }
+
+    @Test fun everyEffectAndCauseHasItsOwnWords() {
+        assertEquals(11, (1..11).map { app.vela.ui.place.effectName(it) }.distinct().size)
+        assertEquals(10, (3..12).mapNotNull { app.vela.ui.place.causeName(it) }.distinct().size)
+        assertEquals(null, app.vela.ui.place.causeName(1))
+        assertEquals(app.vela.R.string.stop_alert_cd, app.vela.ui.place.effectName(0))
+    }
 }

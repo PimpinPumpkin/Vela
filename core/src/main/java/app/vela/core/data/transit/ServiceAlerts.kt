@@ -25,6 +25,11 @@ object ServiceAlerts {
         val url: String?,
         val periods: List<LongArray>,
         val selectors: List<Selector>,
+        /** The GTFS-Realtime `Effect` and `Cause` numbers, 0 when the feed gives none. */
+        val effect: Int = 0,
+        val cause: Int = 0,
+        /** The words are tagged as another language than the reader's or English, so a title from [effect] and [cause] says more. */
+        val foreign: Boolean = false,
     ) {
         fun activeAt(sec: Long): Boolean = periods.isEmpty() || periods.any { p -> (p[0] == 0L || p[0] <= sec) && (p[1] == 0L || p[1] >= sec) }
     }
@@ -67,10 +72,13 @@ object ServiceAlerts {
     private fun alert(id: String, p: ProtoReader, language: String): Alert? {
         val periods = ArrayList<LongArray>()
         val selectors = ArrayList<Selector>()
-        var url: String? = null
-        var header: String? = null
-        var body: String? = null
+        var url: Text? = null
+        var header: Text? = null
+        var body: Text? = null
+        var effect = 0
+        var cause = 0
         p.each { f, w ->
+            if (w == 0 && (f == 6 || f == 7)) { p.varint().toInt().let { if (f == 6) cause = it else effect = it }; return@each true }
             if (w != 2) return@each false
             when (f) {
                 1 -> periods += period(p.sub())
@@ -82,10 +90,10 @@ object ServiceAlerts {
             }
             true
         }
-        val long = body?.let(::plain)?.ifBlank { null }
-        val title = header?.let(::plain)?.ifBlank { null } ?: long?.let(::titleOf) ?: return null
-        val link = url?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-        return Alert(id, title, long?.takeIf { it != title }, link, periods, selectors.filter { !it.isEmpty })
+        val long = body?.words?.let(::plain)?.ifBlank { null }
+        val title = header?.words?.let(::plain)?.ifBlank { null } ?: long?.let(::titleOf) ?: return null
+        val link = url?.words?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        return Alert(id, title, long?.takeIf { it != title }, link, periods, selectors.filter { !it.isEmpty }, effect, cause, (header ?: body)?.foreign == true)
     }
 
     private fun period(r: ProtoReader): LongArray {
@@ -117,9 +125,11 @@ object ServiceAlerts {
         return Selector(agency, route, type, trip, stop)
     }
 
+    private class Text(val words: String, val foreign: Boolean)
+
     /** A TranslatedString's text for [language]: that language, then English, then untagged, then any. An "-html" copy comes after the plain one. */
-    private fun text(p: ProtoReader, language: String): String? {
-        var best: String? = null
+    private fun text(p: ProtoReader, language: String): Text? {
+        var best: Text? = null
         var bestRank = Int.MAX_VALUE
         p.each { f, w ->
             if (f != 1 || w != 2) return@each false
@@ -128,7 +138,7 @@ object ServiceAlerts {
             t.each { tf, tw -> if (tw == 2 && tf == 1) { text = t.str(); true } else if (tw == 2 && tf == 2) { tag = t.str().trim().lowercase(); true } else false }
             val lang = tag.substringBefore('-').substringBefore('_')
             val rank = 2 * (if (lang == language.lowercase()) 0 else if (lang == "en") 1 else if (lang.isEmpty()) 2 else 3) + (if (tag.endsWith("html")) 1 else 0)
-            if (text.isNotBlank() && rank < bestRank) { best = text; bestRank = rank }
+            if (text.isNotBlank() && rank < bestRank) { best = Text(text, foreign = rank >= 6); bestRank = rank }
             true
         }
         return best
