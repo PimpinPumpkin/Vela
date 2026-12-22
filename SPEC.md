@@ -961,7 +961,7 @@ rows; the data row is `["wrb.fr","<id>","<payload JSON string>",...]`.
 | Payload | `[0]` photos, `[5]` next cursor. `[1]` is not the photo total and is not read | `[1]` next-page token, `[2]` reviews, `[5]` true at the end of the list |
 | Entry | URL `[6][0]` (`googleusercontent` only, resized to `=w1024-h768`), date `[21][6][8]` = `[year, month, day, hour]` | under `[i][0]`: author `[1][4][5][0]`, avatar `[1][4][5][1]`, relative time `[1][6]`, stars `[2][0][0]`, text `[2][15][0][0]`, photos `[2][2][k][1][6][0]` |
 
-The photo RPC tags no category, so the Menu tab comes only from the page walk.
+The photo RPC tags no category, so the Menu tab's photos come from Search's photo browser, else from the page walk.
 
 The `qv9Egd` feed stays off (`nativeReviewFeed` 0). Google limits a new anonymous session to five
 reviews with no paging. A full session answers a native request with an empty list and `[6] =
