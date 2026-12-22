@@ -33,11 +33,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.vela.R
 import app.vela.core.timeline.RecorderStatus
 import app.vela.core.timeline.SetupStep
+import app.vela.core.model.LatLng
+import app.vela.core.timeline.TimelineDb
 import app.vela.core.timeline.TimelineSetup
 import app.vela.service.TimelineState
 import app.vela.ui.Timeline
 import app.vela.ui.VelaDialog
 import app.vela.ui.dpadHighlight
+import app.vela.ui.map.MapUiState
 import app.vela.ui.settings.GroupDivider
 import app.vela.ui.settings.SettingsGroup
 import app.vela.ui.settings.ToggleRow
@@ -47,7 +50,7 @@ import kotlinx.coroutines.withContext
 
 /** Settings > Privacy: the timeline's switch, what its recorder still needs, how it is doing, and the button that deletes all of it (SPEC 5.12). */
 @Composable
-internal fun TimelineSettings() {
+internal fun TimelineSettings(onOpen: () -> Unit) {
     val context = LocalContext.current
     // Turning it on asks for precise location first, and for notifications on Android 13 and later.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -68,8 +71,21 @@ internal fun TimelineSettings() {
             hint = stringResource(R.string.settings_timeline_hint),
         )
         if (Timeline.on.value) { GroupDivider(); SetupRows() }
-        DeleteRow()
+        DeleteRow(onOpen)
     }
+}
+
+/** The timeline's page with what it names places by: Home, Work, the saved places and lists, and the places opened lately. */
+@Composable
+internal fun TimelineScreen(state: MapUiState, onShowPlace: (LatLng) -> Unit, onBack: () -> Unit) {
+    val home = stringResource(R.string.shortcut_home)
+    val work = stringResource(R.string.shortcut_work)
+    val named = remember(state.home, state.work, state.saved, state.lists) {
+        listOfNotNull(state.home?.let { home to it.location }, state.work?.let { work to it.location }) +
+            state.saved.map { it.name to it.location } + state.lists.flatMap { l -> l.places.map { it.name to it.location } }
+    }
+    val recents = remember(state.recentPlaces) { state.recentPlaces.map { it.place }.distinctBy { it.id } }
+    app.vela.ui.timeline.TimelinePage(namedPlaces = named, recents = recents, onShowPlace = { at, _ -> onShowPlace(at) }, onBack = onBack)
 }
 
 /** One step at a time with its reason, then a line from the recorder's own log. Read again each time the page comes back, so a grant moves to the next step. */
@@ -124,21 +140,22 @@ private fun SetupRows() {
     }
 }
 
-/** Shown while any day is saved, also with the timeline off. */
+/** Open and delete, shown while any day is saved, also with the timeline off. */
 @Composable
-private fun DeleteRow() {
+private fun DeleteRow(onOpen: () -> Unit) {
     val context = LocalContext.current
     var asking by remember { mutableStateOf(false) }
     var gone by remember { mutableIntStateOf(0) }
     val days by produceState(0, gone, Timeline.on.value) { value = withContext(Dispatchers.IO) { Timeline.store(context).days().size } }
     if (days == 0) return
     GroupDivider()
+    TextButton(onClick = onOpen, modifier = Modifier.padding(horizontal = 8.dp).dpadHighlight()) { Text(stringResource(R.string.timeline_open)) }
     TextButton(onClick = { asking = true }, modifier = Modifier.padding(horizontal = 8.dp).dpadHighlight()) { Text(stringResource(R.string.timeline_delete_all)) }
     if (asking) VelaDialog(
         onDismissRequest = { asking = false },
         title = stringResource(R.string.timeline_delete_all),
         confirmText = stringResource(R.string.timeline_delete),
-        onConfirm = { Timeline.store(context).deleteAll(); TimelineState.clearStay(context); TimelineState.health(context).clear(); asking = false; gone++ },
+        onConfirm = { Timeline.store(context).deleteAll(); TimelineDb(context).use { it.deleteAll() }; TimelineState.clearStay(context); TimelineState.health(context).clear(); asking = false; gone++ },
         dismissText = stringResource(R.string.place_close),
         onDismiss = { asking = false },
     ) { Text(stringResource(R.string.timeline_delete_all_text)) }
