@@ -3,9 +3,7 @@ package app.vela.core.data
 import app.vela.core.config.Calibration
 import app.vela.core.config.CalibrationStore
 import app.vela.core.model.LatLng
-import app.vela.core.model.StreetViewLink
 import app.vela.core.model.StreetViewPano
-import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -49,7 +47,7 @@ object BingStreetside {
 
     /** Faces clockwise from the way the car drove, then up and down. */
     private val FACES = listOf("01", "02", "03", "10", "11", "12")
-    private val DATE = Regex("""(\d{1,2})/\d{1,2}/(\d{4})""")
+    private val DATE = Regex("""(\d{1,2})/(\d{1,2})/(\d{4})""")
 
     @Volatile internal var source: () -> Calibration = { CalibrationStore.latest }
 
@@ -58,8 +56,8 @@ object BingStreetside {
 
     class Bubble(
         val id: Long, val at: LatLng, val headingDeg: Double, val year: Int?, val month: Int?,
-        /** The pictures before and after it on the drive, and across a junction. */
-        val next: List<Long>,
+        /** The day it was taken, as milliseconds: pictures of one drive are close in it. */
+        val takenMs: Long?,
     )
 
     /** The picture nearest [at], or [panoId] itself, with the ones it leads to. Null when there is
@@ -96,24 +94,22 @@ object BingStreetside {
             val id = long(o, "id") ?: return@mapNotNull null
             val at = LatLng(num("la") ?: return@mapNotNull null, num("lo") ?: return@mapNotNull null)
             val date = (o["cd"] as? JsonPrimitive)?.content?.let { DATE.find(it) }
-            val across = (o["nbn"] as? JsonArray).orEmpty().mapNotNull { n -> (n as? JsonObject)?.let { long(it, "id") } }
-            Bubble(
-                id, at, num("he") ?: 0.0, date?.groupValues?.get(2)?.toIntOrNull(), date?.groupValues?.get(1)?.toIntOrNull(),
-                (listOfNotNull(long(o, "pr"), long(o, "ne")) + across).filter { it != id }.distinct(),
-            )
+            val (month, day, year) = date?.destructured?.toList()?.map { it.toInt() } ?: listOf(null, null, null)
+            val taken = if (year == null) null else runCatching {
+                java.time.LocalDate.of(year, month!!, day!!).toEpochDay() * 86_400_000L
+            }.getOrNull()
+            Bubble(id, at, num("he") ?: 0.0, year, month, taken)
         }
     }
 
-    internal fun toPano(b: Bubble, all: List<Bubble>): StreetViewPano {
-        val byId = all.associateBy { it.id }
-        return StreetViewPano(
-            panoId = PREFIX + b.id, lat = b.at.lat, lng = b.at.lng, headingDeg = b.headingDeg,
-            copyright = COPYRIGHT, captureYear = b.year, captureMonth = b.month,
-            neighbors = b.next.mapNotNull { byId[it] }.map {
-                StreetViewLink(PREFIX + it.id, it.at.lat, it.at.lng, b.at.bearingTo(it.at), b.at.distanceTo(it.at))
-            },
-        )
-    }
+    /** The viewer's id for [b]. */
+    fun id(b: Bubble): String = PREFIX + b.id
+
+    internal fun toPano(b: Bubble, all: List<Bubble>) = StreetViewPano(
+        panoId = id(b), lat = b.at.lat, lng = b.at.lng, headingDeg = b.headingDeg,
+        copyright = COPYRIGHT, captureYear = b.year, captureMonth = b.month,
+        neighbors = BingWalk.links(b, all),
+    )
 
     /** The tile at ([x], [y]) of a face at [level], where a face is 2^level tiles a side: the picture's
      *  number in base 4 on 16 digits, the face, then one digit per level. */
