@@ -5859,7 +5859,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 
 `core/incident` reads the official road-incident feeds. The map draws them while "Closures" is on
 (Layers, or "Closures and roadworks" in Settings > Map; `RoadIncidentsLayer`, key
-`road_incidents_layer_on`, off by default). `IncidentMath.onRoute` and `boxesAlong` have no caller yet.
+`road_incidents_layer_on`, off by default). With "Closures with traffic and on your route" on (key
+`road_incidents_auto`, on by default) the traffic layer brings them too, and the route shown is looked at.
 
 - `IncidentFeeds.all` is the catalog: one `Feed` per source with its `Format`, a rough coverage box (a view
   outside it never asks), its URLs and a cache time (5 minutes unless the entry says otherwise). `covering(view)`
@@ -5893,10 +5894,13 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   or turns it off.
 - `RoadIncidents` (`ui/map`) drives the map: from z10 (`MIN_ZOOM`), after a 350 ms settle, for the view padded
   by half on each side, again when the view leaves the middle of that box, and every 3 minutes while the app
-  is on screen. A request that is out is not canceled for a newer view (`ViewFetch`). Nothing is asked during
-  navigation, with "Use less data" (`LowDataMode`) or offline, and the signs leave the map for a drive. At most
-  400 signs, the worst kinds first.
-- `RoadIncidentMapLayer` draws three symbol layers over one source: closures, crashes and weather from z10 and
+  is on screen. A request that is out is not canceled for a newer view (`ViewFetch`). Nothing is asked with "Use
+  less data" (`LowDataMode`) or offline. At most 400 signs, the worst kinds first.
+- A drive being planned or driven is looked at once when its line changes: the feeds along it, through the same
+  kept replies, and what lies on it (`onRoute`). Those signs draw at every zoom and are never dropped for a label,
+  leave the map with the route, and `RouteIncidentRows` lists them under the routes, a row for each kind and road,
+  at most three, closures first.
+- `RoadIncidentMapLayer` draws the ones on the route in a layer of their own, and three symbol layers over the same source: closures, crashes and weather from z10 and
   always, lane closures and roadworks from z13, other hazards from z14.5, the last two only where there is
   room. A tap competes by distance with places and stops and opens `RoadIncidentDialog`: the kind, the road,
   the feed's own text, the planned end when the feed gives one, and the feed. A Castle Rock 511 site lists

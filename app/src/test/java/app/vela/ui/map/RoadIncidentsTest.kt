@@ -50,10 +50,19 @@ class RoadIncidentsTest {
         r.davis(zoom = 9.0)
         assertTrue(RoadIncidentsShown.list.value.isEmpty())
         r.davis()
-        state.value = state.value.copy(navigating = true)
-        r.davis()
-        assertTrue(RoadIncidentsShown.list.value.isEmpty())
         assertEquals(2, asked.size)
+    }
+
+    @Test fun theTrafficLayerBringsThemUnlessSwitchedOff() {
+        try {
+            app.vela.ui.Traffic.on.value = true
+            assertTrue(RoadIncidentsLayer.wanted())
+            RoadIncidentsLayer.auto.value = false
+            assertTrue(!RoadIncidentsLayer.wanted())
+        } finally {
+            app.vela.ui.Traffic.on.value = false
+            RoadIncidentsLayer.auto.value = true
+        }
     }
 
     @Test fun aFailureKeepsWhatIsDrawnAndIsAskedAgain() {
@@ -75,8 +84,8 @@ class RoadIncidentsTest {
     }
 
     @Test fun everyKindHasOneLayerAndAName() {
-        for (k in IncidentKind.entries) assertEquals(k.name, 1, RoadIncidentMapLayer.Tier.entries.count { k in it.kinds })
+        for (k in IncidentKind.entries) assertEquals(k.name, 1, RoadIncidentMapLayer.Tier.entries.filter { it != RoadIncidentMapLayer.Tier.ROUTE }.count { k in it.kinds })
         assertEquals(IncidentKind.entries.size, IncidentKind.entries.map { incidentLabel(it) }.distinct().size)
-        for (t in RoadIncidentMapLayer.Tier.entries) assertEquals("road incidents", MapLayerOrder.groupOf(t.layer)?.name)
+        for (t in RoadIncidentMapLayer.Tier.entries.filter { it != RoadIncidentMapLayer.Tier.ROUTE }) assertEquals("road incidents", MapLayerOrder.groupOf(t.layer)?.name)
     }
 }

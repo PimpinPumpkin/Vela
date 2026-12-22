@@ -5,10 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import app.vela.core.incident.IncidentBox
 import app.vela.core.incident.IncidentFetch
+import app.vela.core.incident.IncidentMath
 import app.vela.core.incident.RoadIncident
+import app.vela.core.model.LatLng
+import app.vela.core.model.TravelMode
 import app.vela.ui.AppVisibility
 import app.vela.ui.RoadIncidentsLayer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -22,17 +28,19 @@ import kotlinx.coroutines.launch
 internal object RoadIncidentsShown {
     val list = mutableStateOf<List<RoadIncident>>(emptyList())
     val opened = mutableStateOf<RoadIncident?>(null)
+    /** The ones on the route shown, worst first, and the line they were found on. */
+    val route = mutableStateOf<Pair<List<LatLng>, List<RoadIncident>>?>(null)
 
     /** Reads what the feed says about an incident; set by the view model's [RoadIncidents]. */
     @Volatile var detail: (suspend (RoadIncident) -> String)? = null
 }
 
 /**
- * Road closures, crashes and roadworks for the map (SPEC 4.9a): while [RoadIncidentsLayer] is on and the
+ * Road closures, crashes and roadworks for the map (SPEC 4.9a): while [RoadIncidentsLayer] wants them and the
  * map is at [MIN_ZOOM] or closer, the feeds that cover the view are asked ([IncidentFetch]) and the
  * incidents around it land in [RoadIncidentsShown]. Asked again every [REFRESH_MS] while the app is on
- * screen; the feeds' own cache times decide what goes out. Nothing is asked during a drive, with "Use
- * less data", offline, or with the app in the background.
+ * screen; the feeds' own cache times decide what goes out. The route on the map is looked at once when it
+ * changes ([onRoute]). Nothing is asked with "Use less data", offline, or with the app in the background.
  *
  * Call [bind] from the view model's `init`.
  */
@@ -52,18 +60,19 @@ internal class RoadIncidents(
 
     fun bind() {
         RoadIncidentsShown.detail = source::detail
-        // Turning the layer on (or off) acts at once, and so does the end of a drive.
+        // Turning the layer on (or off) acts at once.
         scope.launch {
-            combine(snapshotFlow { RoadIncidentsLayer.on.value }, state.map { it.navigating }.distinctUntilChanged()) { on, nav -> on to nav }
-                .distinctUntilChanged()
-                .collect { view?.let { v -> onViewport(v[0], v[1], v[2], v[3], v[4]) } }
+            snapshotFlow { RoadIncidentsLayer.wanted() }.collect { view?.let { v -> onViewport(v[0], v[1], v[2], v[3], v[4]) } }
+        }
+        scope.launch {
+            combine(state.map(::routeOf).distinctUntilChanged { a, b -> a === b }, snapshotFlow { RoadIncidentsLayer.auto.value }) { line, on -> line?.takeIf { on } }
+                .distinctUntilChanged { a, b -> a === b }.collectLatest { onRoute(it) }
         }
         scope.launch {
             combine(
-                snapshotFlow { RoadIncidentsLayer.on.value },
-                state.map { it.navigating }.distinctUntilChanged(),
+                snapshotFlow { RoadIncidentsLayer.wanted() },
                 AppVisibility.foreground,
-            ) { on, nav, seen -> on && !nav && seen }
+            ) { on, seen -> on && seen }
                 .distinctUntilChanged()
                 .collectLatest { live ->
                     while (live) {
@@ -74,9 +83,24 @@ internal class RoadIncidents(
         }
     }
 
+    /** The line of the drive being planned or driven. */
+    private fun routeOf(s: MapUiState): List<LatLng>? = s.activeRoute?.polyline?.takeIf { s.travelMode == TravelMode.DRIVE && (s.directionsOpen || s.navigating) }
+
+    /** Marks what lies on [line], worst first: the feeds along it, at most ten boxes, through the same kept replies. */
+    private suspend fun onRoute(line: List<LatLng>?) {
+        if (line == null || line.size < 2 || app.vela.core.data.LowDataMode.enabled || state.value.offline) { RoadIncidentsShown.route.value = null; return }
+        if (RoadIncidentsShown.route.value?.first !== line) RoadIncidentsShown.route.value = null
+        val all = coroutineScope { IncidentMath.boxesAlong(line).map { b -> async { inView(b).orEmpty() } }.awaitAll().flatten() }
+        val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            IncidentMath.onRoute(IncidentMath.dedupe(all.distinctBy { it.id }.sortedBy { it.kind.rank }), line)
+        }
+        Log.i(TAG, "road incidents on the route: ${found.size}")
+        RoadIncidentsShown.route.value = line to found
+    }
+
     fun onViewport(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
         view = doubleArrayOf(south, west, north, east, zoom)
-        if (!RoadIncidentsLayer.on.value || state.value.navigating || zoom < MIN_ZOOM) {
+        if (!RoadIncidentsLayer.wanted() || zoom < MIN_ZOOM) {
             box = null
             requests.cancel()
             if (RoadIncidentsShown.list.value.isNotEmpty()) RoadIncidentsShown.list.value = emptyList()
@@ -94,7 +118,7 @@ internal class RoadIncidents(
             val b = BikeShareStations.padded(v[0], v[1], v[2], v[3])
             // Null: feeds cover the view and none answered. What is drawn stays, the next view asks again.
             val got = inView(IncidentBox(b[0], b[1], b[2], b[3])) ?: return@send false
-            if (!RoadIncidentsLayer.on.value || state.value.navigating) return@send false
+            if (!RoadIncidentsLayer.wanted()) return@send false
             box = b
             Log.i(TAG, "road incidents: ${got.size} from ${got.map { it.source }.distinct().size} feeds")
             // The feeds list closures first, so the cap drops roadworks before closures.

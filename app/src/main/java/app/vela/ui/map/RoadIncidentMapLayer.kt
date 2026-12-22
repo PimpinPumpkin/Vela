@@ -7,7 +7,11 @@ import android.graphics.Path
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,6 +28,7 @@ import app.vela.R
 import app.vela.core.incident.IncidentKind
 import app.vela.core.incident.RoadIncident
 import app.vela.ui.VelaDialog
+import app.vela.ui.dpadHighlight
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.PropertyFactory
@@ -41,17 +48,21 @@ internal object RoadIncidentMapLayer {
     /** The incident's id on each feature, for the tap handler. */
     const val ID_PROP = "vela_incident_id"
     private const val KIND_PROP = "kind"
+    private const val ROUTE_PROP = "route"
     private const val IMG = "vela-incident-"
     private const val SIGN_DP = 26f
 
     /** One layer: its id, the zoom it starts at and the kinds it draws. */
     enum class Tier(val layer: String, val minZoom: Float, val kinds: Set<IncidentKind>) {
+        /** The ones on the route shown, at every zoom and never dropped for a label. */
+        ROUTE("vela-incidents-route", 0f, IncidentKind.entries.toSet()),
         ALL("vela-incidents-all", 14.5f, setOf(IncidentKind.HAZARD)),
         WORKS("vela-incidents-works", 13f, setOf(IncidentKind.LANE_CLOSURE, IncidentKind.CONSTRUCTION)),
         CLOSED("vela-incidents-closed", RoadIncidents.MIN_ZOOM.toFloat(), setOf(IncidentKind.CLOSURE, IncidentKind.ACCIDENT, IncidentKind.WEATHER)),
     }
 
     private var last: List<RoadIncident>? = null
+    private var lastRoute: Set<String> = emptySet()
 
     private fun clear(style: Style) {
         Tier.entries.forEach { t -> runCatching { style.removeLayer(t.layer) } }
@@ -59,22 +70,26 @@ internal object RoadIncidentMapLayer {
         last = null
     }
 
-    fun apply(style: Style, incidents: List<RoadIncident>) {
+    fun apply(style: Style, view: List<RoadIncident>, route: List<RoadIncident>) {
+        val incidents = if (route.isEmpty()) view else (route + view).distinctBy { it.id }
+        val onRoute = route.mapTo(HashSet()) { it.id }
         if (incidents.isEmpty()) {
             if (style.getSource(SRC) != null) clear(style)
             return
         }
         val standing = style.getSourceAs<GeoJsonSource>(SRC)
-        if (incidents === last && standing != null) return
+        if (incidents == last && onRoute == lastRoute && standing != null) return
         val fc = FeatureCollection.fromFeatures(
             incidents.map { i ->
                 Feature.fromGeometry(Point.fromLngLat(i.lng, i.lat)).apply {
                     addStringProperty(ID_PROP, i.id)
                     addStringProperty(KIND_PROP, i.kind.key)
+                    addBooleanProperty(ROUTE_PROP, i.id in onRoute)
                 }
             },
         )
         last = incidents
+        lastRoute = onRoute
         if (standing != null) { standing.setGeoJson(fc); return }
         val px = SIGN_DP * android.content.res.Resources.getSystem().displayMetrics.density
         for (k in IncidentKind.entries) if (style.getImage(IMG + k.key) == null) style.addImage(IMG + k.key, RoadIncidentSigns.bitmap(k, px))
@@ -83,15 +98,20 @@ internal object RoadIncidentMapLayer {
         for (t in Tier.entries) {
             val layer = SymbolLayer(t.layer, SRC).apply {
                 minZoom = t.minZoom
-                setFilter(Expression.any(*t.kinds.map { Expression.eq(Expression.get(KIND_PROP), Expression.literal(it.key)) }.toTypedArray()))
+                setFilter(
+                    Expression.all(
+                        Expression.eq(Expression.get(ROUTE_PROP), Expression.literal(t == Tier.ROUTE)),
+                        Expression.any(*t.kinds.map { Expression.eq(Expression.get(KIND_PROP), Expression.literal(it.key)) }.toTypedArray()),
+                    ),
+                )
                 setProperties(
                     PropertyFactory.iconImage(Expression.concat(Expression.literal(IMG), Expression.get(KIND_PROP))),
                     PropertyFactory.iconSize(
                         Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(12f, 0.7f), Expression.stop(15f, 1f)),
                     ),
                     // A closure always draws; the others give way where signs would pile up.
-                    PropertyFactory.iconAllowOverlap(t == Tier.CLOSED),
-                    PropertyFactory.iconIgnorePlacement(false),
+                    PropertyFactory.iconAllowOverlap(t == Tier.CLOSED || t == Tier.ROUTE),
+                    PropertyFactory.iconIgnorePlacement(t == Tier.ROUTE),
                     PropertyFactory.iconPadding(2f),
                 )
             }
@@ -106,7 +126,8 @@ internal object RoadIncidentMapLayer {
 internal fun RoadIncidentEffect(style: Style?) {
     LaunchedEffect(style) {
         if (style == null) return@LaunchedEffect
-        snapshotFlow { RoadIncidentsShown.list.value }.collect { runCatching { RoadIncidentMapLayer.apply(style, it) } }
+        snapshotFlow { RoadIncidentsShown.list.value to RoadIncidentsShown.route.value?.second.orEmpty() }
+            .collect { (view, route) -> runCatching { RoadIncidentMapLayer.apply(style, view, route) } }
     }
     RoadIncidentsShown.opened.value?.let { RoadIncidentDialog(it) { RoadIncidentsShown.opened.value = null } }
 }
@@ -151,6 +172,38 @@ private fun RoadIncidentDialog(incident: RoadIncident, onClose: () -> Unit) {
 }
 
 private const val MAX_DETAIL = 600
+
+/** Under the routes: what lies on the chosen one, a row for each kind and road, at most three, closures first. A tap says more. */
+@Composable
+internal fun RouteIncidentRows(route: app.vela.core.model.Route?, ink: androidx.compose.ui.graphics.Color, dim: androidx.compose.ui.graphics.Color) {
+    val found = RoadIncidentsShown.route.value?.takeIf { it.first === route?.polyline }?.second.orEmpty()
+    if (found.isEmpty()) return
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val groups = found.groupBy { it.kind to it.title }.values.toList()
+    // One row for each kind first, so three roadworks do not push a closure off the list.
+    val rows = groups.distinctBy { it.first().kind }.let { first -> (first + groups.filter { it !in first }).take(3) }
+    Column(androidx.compose.ui.Modifier.padding(top = 12.dp)) {
+        rows.forEach { g ->
+            val i = g.first()
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+            androidx.compose.foundation.layout.Row(
+                androidx.compose.ui.Modifier.fillMaxWidth().clip(shape).dpadHighlight(shape).clickable { RoadIncidentsShown.opened.value = i }.padding(vertical = 6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val sign = remember(i.kind) { RoadIncidentSigns.bitmap(i.kind, 26f * density).asImageBitmap() }
+                androidx.compose.foundation.Image(sign, contentDescription = null, modifier = androidx.compose.ui.Modifier.size(26.dp))
+                Column {
+                    val road = i.title.trim()
+                    Text(stringResource(incidentLabel(i.kind)) + if (road.isEmpty()) "" else "  \u00b7  $road", color = ink, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                    val where = if (g.size > 1) androidx.compose.ui.res.pluralStringResource(R.plurals.incident_on_route_places, g.size, g.size) else stringResource(R.string.incident_on_route)
+                    Text(where, color = dim, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text(stringResource(R.string.incident_source, found.map { it.source }.distinct().joinToString(", ")), color = dim, style = MaterialTheme.typography.bodySmall)
+    }
+}
 
 /** The signs themselves, drawn on a canvas: a no-entry sign, a crossed-out lane, a worker, and triangles. */
 internal object RoadIncidentSigns {

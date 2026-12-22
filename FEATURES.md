@@ -42,7 +42,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   places you have looked at are kept on the phone, so they show at once and with no signal.
 - "Closures" in Layers shows road closures, lane closures, crashes and roadworks from the public feeds
   of road agencies, in parts of the United States, Canada, Europe, Australia, New Zealand and Asia. Tap a
-  sign for what the agency says and until when. It works with Google off.
+  sign for what the agency says and until when. It works with Google off. The traffic layer
+  shows them too, and the ones on your route are marked and listed under the routes.
 - "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap
   one for its free docks. The counts come from Transitous and refresh every minute.
 - Traffic lights, stop signs, railway crossings and speed humps show at close zoom.
