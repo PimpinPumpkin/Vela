@@ -4764,7 +4764,7 @@ fun VelaMapView(
                     val bizIconLayers = if (tapStyle == null) emptyList() else (
                         listOf(AMBIENT_LAYER, OSM_STATIONS_LAYER) +
                             tapStyle.layers.map { l -> l.id }.filter { id -> id.startsWith("vela-places-") && !id.startsWith("vela-places-dots-") } +
-                            OSM_POI_LAYERS
+                            OSM_POI_LAYERS + "airport"
                         ).filter { id -> tapStyle.getLayer(id) != null }
                     val underFinger = if (bizIconLayers.isEmpty()) emptyList() else
                         runCatching { map.queryRenderedFeatures(p, *bizIconLayers.toTypedArray()) }.getOrNull().orEmpty()
@@ -4849,8 +4849,17 @@ fun VelaMapView(
                         // The POI's kind (OMT subclass, e.g. "bus_stop"/"station", else class) tells
                         // onPoiTap whether it's a transit stop, so it can resolve to the STOP rather than
                         // the road junction its intersection-name would otherwise search to (issue #71).
-                        val kind = hit.getStringProperty("subclass") ?: hit.getStringProperty("class")
-                        poiTap.value(nameOf(hit)!!, LatLng(pt.latitude(), pt.longitude()), kind)
+                        // An airport says so, with its code: its class reads "international" or "other" (AirportTap).
+                        fun prop(k: String) = if (hit.hasProperty(k)) hit.getStringProperty(k)?.trim()?.takeIf { it.isNotEmpty() && it != "null" } else null
+                        val code = prop("iata") ?: prop("icao")
+                        val airport = code != null || prop("class") == "aerodrome" || prop("subclass") == "aerodrome" || runCatching {
+                            map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), "airport")
+                                .any { a -> (a.geometry() as? Point)?.let { it.latitude() == pt.latitude() && it.longitude() == pt.longitude() } == true }
+                        }.getOrDefault(false)
+                        val kind = if (airport) listOfNotNull("airport", code).joinToString(":") else prop("subclass") ?: prop("class")
+                        val title = if (airport && app.vela.ui.AppLocale.language.value.ifBlank { java.util.Locale.getDefault().language }.startsWith("en"))
+                            prop("name:en") ?: prop("name_en") ?: prop("name:latin") else null
+                        poiTap.value(title ?: nameOf(hit)!!, LatLng(pt.latitude(), pt.longitude()), kind)
                         return@handleTap true
                     }
                     val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
