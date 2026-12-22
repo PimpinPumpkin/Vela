@@ -5567,6 +5567,29 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   `#2F7BF0` on the dark map, where a mid blue is the roads' own family. A plain gray reads as
   one more road on a dense grid.
 
+### 4.8b Time bubbles of the route picker
+
+While either route picker is open each route wears its travel time on the map (`RouteBubblesEffect`,
+layer `vela-route-bubbles`); a tap picks that route. A single route has one too. Not for transit, in
+a drive, or after the arrival.
+
+- What it says: the time; a walking person before it on foot; a leaf after it on the route marked in
+  4.9a; under it the toll note of a drive, or, while the list of routes is open, the distance and how
+  much longer the route is than the fastest.
+- Where it would stand (`RouteBubblePoints`): on a stretch of the route's own. The picked route's
+  point is chosen first, near a third of its way.
+- Where it stands (`fitRouteBubbles`, pure): the whole bubble lies on the part of the map no card
+  covers, less the column of map buttons, with 12 dp to spare. It keeps its point when it fits, else
+  tries another corner for its tail, else slides along its route toward the middle. A bubble stays
+  off the trip's two ends, 6 dp from any other bubble, and, for a route not picked, off the other
+  routes' lines when a corner allows it. The picked route's is placed first and moves last. With no
+  room at all the best place found is taken.
+- Placed when the routes, the picked route or the cards over the map change, and when the camera
+  comes to rest. Nothing runs per frame.
+- Each is one drawn image with its tail at a corner, on the point; the picked one `#1A73E8` with
+  white text and on top, the others white.
+- `RouteBubbleFitTest`, `RouteBubblePointsTest`.
+
 ### 4.9 Road furniture, cameras and alerts
 
 #### Traffic controls

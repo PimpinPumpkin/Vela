@@ -413,6 +413,14 @@ slower than the fastest route", the same words in the list and under the picked 
 dropped, and the list stops at `MAX_ROUTES` (4). A "No tolls" route can still join it at the end
 (Avoid tolls, highways and ferries, below).
 
+### The times on the map
+
+Every route in the list also wears its time on the map; tap one to pick it. The bubbles keep out of
+each other's way: each is whole on the screen, beside its own line, clear of the start and the
+destination, and none covers another. When you pan or zoom they settle again once the map rests.
+On foot a walking person stands before the time, a drive names its toll note under it, and a leaf
+marks the route that likely uses the least fuel (`fitRouteBubbles`, SPEC 4.8b).
+
 ### Lights, stop signs, surface and fuel
 
 Beside each drive's time stands how many traffic lights it goes through, from the same road file the
