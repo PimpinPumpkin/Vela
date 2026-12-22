@@ -611,6 +611,10 @@ aims at a point ahead of the car instead of pushing the picture down. And a rais
 under, so that one bridge turns to glass until the car is out. The view ends with the drive: it draws a lot, and the battery
 pays. [SPEC 4.7c](../../SPEC.md#47c-the-3d-drive-view) has the numbers.
 
+It opens with a scan: a ring of light runs out from the car and the buildings rise as outlines where it passes. The
+outlines stand exactly where the map's own buildings come back, so nothing jumps at the end. A tap skips it, and a
+switch in Settings leaves it out.
+
 ### What the map hides
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street

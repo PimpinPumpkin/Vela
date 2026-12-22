@@ -6531,6 +6531,7 @@ fun VelaMapView(
         },
     )
     Drive3dRing(drive3d, puckOverlayOn, { puckOverlayX.floatValue }, { puckOverlayY.floatValue }, Modifier.matchParentSize())
+    ScanIntro(Modifier.matchParentSize(), app.vela.ui.DriveView3d.switchedAt.longValue, drive3d, mapRef, styleRef, puckOverlayX, puckOverlayY, darkTheme, puckOverlayOn)
     // A new navigation icon replaces the symbol's image on the loaded style. The picker changes it
     // mid-drive, where a style reload blanked the map and rebuilt every layer.
     val puckImgKey = app.vela.ui.PuckStyle.key()

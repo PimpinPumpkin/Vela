@@ -1146,6 +1146,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > 3D drive view | `DriveView3d.on`, `drive_view_3d`, off | the 3D drive view (4.7c); switches itself off when the drive ends |
+| Navigation > 3D intro animation | `ScanIntroPref.on`, `nav_scan_intro`, on | the scan that opens it (4.7c); Android 9 and later |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
@@ -5478,6 +5479,13 @@ the end. In picture-in-picture the usual view draws.
   stop line or the end of the paint. Then the camera comes in from 9 s before the maneuver (90 to 240 m): 1.5 levels closer than the
   open road, 19.8 at most, at the full tilt and facing along the approach until 6 m before it. Other counts fill nothing and
   leave the camera alone.
+- **Opening** (`ScanIntro`, "3D intro animation", key `nav_scan_intro`, on; Android 9 and later). When the view comes on
+  with the car on screen, 4.5 s: the map dims, a ring runs out from the car to the top of the screen, and the 1,000 nearest
+  buildings on screen rise from their footprints as see-through outlines when it reaches them. Then the map's own buildings
+  fade back in. It is drawn over the map in Compose, on the ground by the map's own camera (`GroundCam`, worked out each frame
+  from where four points of the ground land on the screen), so it holds while the car moves. The buildings are read from what
+  the map has drawn, at 180, 580 and 1,040 ms and once more on the move, 30 to 100 ms each on an Android 9 phone; they wait
+  at opacity 0.004, since at 0 they are not drawn and cannot be read. A tap skips it. Without buildings (satellite) the ring runs alone.
 - `DriveLook3d` reads every value it changes on the style first and puts it back when the view ends.
 
 ### 4.8 Route line rendering
