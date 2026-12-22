@@ -1145,7 +1145,8 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
-| Navigation > 3D drive view | `DriveView3d.on`, `drive_view_3d`, off | the 3D drive view (4.7c); switches itself off when the drive ends |
+| Navigation > 3D drive view | `DriveView3d.on`, `drive_view_3d`, off | the 3D drive view (4.7c); switches itself off when the trip ends |
+| Navigation > 3D walking person | `WalkerPref.mode`, `walker_person`, `male` | who walks in the 3D view on foot (4.7c): `male`, `female` or `off` |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
@@ -5442,7 +5443,7 @@ Measured and not worth doing:
 ### 4.7c The 3D drive view
 
 `DriveView3d` (key `drive_view_3d`, off): the cube button in the drive's column and "3D drive view" in Settings >
-Navigation. It is for a drive (not a walk or a ride) and lasts for one: `NavController` switches it off at the arrival or
+Navigation. It is for a drive or a walk (not a ride) and lasts for one: `NavController` switches it off at the arrival or
 the end. In picture-in-picture the usual view draws.
 
 - **Camera** (`DriveCamera3d`, pure). The tilt is 53.7 degrees, 47.1 right before a turn. The zoom runs from 17.37 at a
@@ -5478,6 +5479,12 @@ the end. In picture-in-picture the usual view draws.
   stop line or the end of the paint. Then the camera comes in from 9 s before the maneuver (90 to 240 m): 1.5 levels closer than the
   open road, 19.8 at most, at the full tilt and facing along the approach until 6 m before it. Other counts fill nothing and
   leave the camera alone.
+- **On foot** the camera is close behind: zoom 19.5, half a level farther out within 80 m of a turn, tilt 60. A person takes the
+  arrow's place (`ui/map/walker`, "3D walking person" in Settings > Navigation: a man, a woman or off; key `walker_person`),
+  92 dp tall, smaller when pinched out. They walk at the fused speed, one 1.27 m or 1.31 m cycle after another, so the feet do
+  not slide, and stand breathing under 0.1 m/s. `WalkerGlView` is a transparent OpenGL ES 2.0 view placed at the arrow's
+  point; it draws at the display's rate while on screen and not at all behind another window. After a graphics failure the
+  arrow is back for that run. Files, license and format: `app/src/main/assets/walker/README.md`; credit in Settings > About.
 - `DriveLook3d` reads every value it changes on the style first and puts it back when the view ends.
 
 ### 4.8 Route line rendering

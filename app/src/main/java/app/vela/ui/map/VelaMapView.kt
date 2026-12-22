@@ -2260,7 +2260,7 @@ fun VelaMapView(
             ),
         )
     }
-    val drive3d = app.vela.ui.DriveView3d.on.value && navMode && navDriveMode && !app.vela.ui.PipMode.active.value
+    val drive3d = app.vela.ui.DriveView3d.on.value && navMode && (navDriveMode || Drive3dState.walking.value) && !app.vela.ui.PipMode.active.value
     // Light or dark matters only to a bubble that shows a light or stop sign (its drawn frame).
     LaunchedEffect(navTurnCallout, styleRef, navMode, navTurnCallout?.control?.let { darkTheme }, drive3d) {
         val style = styleRef ?: return@LaunchedEffect
@@ -6536,11 +6536,18 @@ fun VelaMapView(
     val puckImgKey = app.vela.ui.PuckStyle.key()
     LaunchedEffect(puckImgKey) { styleRef?.let { st -> runCatching { st.addImage(NAV_PUCK_IMG, navPuckBitmap()) } } }
     // The arrow is a car in the 3D drive view; an icon the user picked stays.
-    val car3d = drive3d && app.vela.ui.PuckStyle.shape.value == app.vela.ui.PuckStyle.SHAPE_ARROW
+    val car3d = drive3d && navDriveMode && app.vela.ui.PuckStyle.shape.value == app.vela.ui.PuckStyle.SHAPE_ARROW
     val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key(), car3d) {
         if (car3d) PuckModels.driveCar() else PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
-    if (puckOverlayOn.value && puckMesh != null) {
+    // On foot the 3D view has a person walking at the walker's own speed (SPEC 4.7c).
+    val person3d = puckOverlayOn.value && drive3d && !navDriveMode && app.vela.ui.map.walker.WalkerOverlay(
+        puckOverlayX, puckOverlayY, puckOverlayRot, puckOverlayTilt,
+        scale = { mapRef?.cameraPosition?.zoom?.let { Math.pow(2.0, it - (DriveCamera3d.WALK_ZOOM - 0.5)).toFloat() } ?: 1f }, speedMps = { navPuck.speed }, dark = darkTheme,
+    )
+    if (person3d) {
+        // drawn above
+    } else if (puckOverlayOn.value && puckMesh != null) {
         // The car, UFO, ship and duck are 3D models drawn from the camera's own tilt and the
         // heading each frame (both read in the draw phase, so no recomposition per frame).
         val sizePx = ((if (car3d) DRIVE_CAR_DP * density.density else 202f) * app.vela.ui.PuckStyle.phoneScale()).toInt()

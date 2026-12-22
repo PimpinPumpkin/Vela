@@ -1273,10 +1273,10 @@ fun NavViewButtons(inOverview: Boolean, mode: app.vela.core.model.TravelMode, on
     NavView3dButton(mode)
 }
 
-/** The 3D drive view on and off (SPEC 4.7c), for a drive only: on a bike or on foot there is nothing for it to show. */
+/** The 3D drive view on and off (SPEC 4.7c), in a drive or on foot. */
 @Composable
 private fun NavView3dButton(mode: app.vela.core.model.TravelMode) {
-    if (mode != app.vela.core.model.TravelMode.DRIVE) return
+    if (mode != app.vela.core.model.TravelMode.DRIVE && mode != app.vela.core.model.TravelMode.WALK) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val on = app.vela.ui.DriveView3d.on.value
     NavFab(onClick = { app.vela.ui.DriveView3d.set(context, !on) }, modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {

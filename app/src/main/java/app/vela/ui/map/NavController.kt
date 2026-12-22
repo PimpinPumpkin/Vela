@@ -284,6 +284,7 @@ internal class NavController(
                 NavTurnTarget.update(if (ns.navigating) nsRoute else null, ns.nav.stepIndex)
                 // The 3D drive view moves in before that maneuver (SPEC 4.7c).
                 Drive3dState.previous = nsRoute?.maneuvers?.getOrNull(ns.nav.stepIndex - 1)?.location
+                Drive3dState.walking.value = ns.navigating && _state.value.travelMode == TravelMode.WALK
                 Drive3dState.maneuver.value = if (ns.navigating) nsRoute?.maneuvers?.getOrNull(ns.nav.stepIndex) else null
                 // The arrows on the route at the turns ahead (issue #804), same gating, and up to
                 // the next stop.

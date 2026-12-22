@@ -106,6 +106,13 @@ internal object DriveCamera3d {
         return if (ahead >= OPEN_M && speed >= OPEN_MPS) base - PULL_BACK * ((ahead - OPEN_M) / OPEN_M).coerceIn(0.0, 1.0) else base
     }
 
+    /** On foot: close behind the walker, a little farther out within 80 m of a turn. */
+    const val WALK_TILT = 60.0
+    const val WALK_ZOOM = 19.5
+    private const val WALK_TURN_OUT = 0.5
+
+    fun walkZoom(ahead: Double): Double = if (ahead.isNaN()) WALK_ZOOM else WALK_ZOOM - WALK_TURN_OUT * smooth((80.0 - ahead) / 50.0)
+
     private fun exitShare(ahead: Double): Double = when {
         ahead >= EXIT_START_M || ahead <= -EXIT_AFTER_M -> 0.0
         ahead >= EXIT_FULL_M -> smooth((EXIT_START_M - ahead) / (EXIT_START_M - EXIT_FULL_M))

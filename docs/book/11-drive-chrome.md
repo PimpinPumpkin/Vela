@@ -611,6 +611,9 @@ aims at a point ahead of the car instead of pushing the picture down. And a rais
 under, so that one bridge turns to glass until the car is out. The view ends with the drive: it draws a lot, and the battery
 pays. [SPEC 4.7c](../../SPEC.md#47c-the-3d-drive-view) has the numbers.
 
+On foot the camera comes down behind a person instead of a car. The motion is one recorded walk cycle that covers 1.27 m, played
+as fast as you move, which is what keeps the feet from sliding over the pavement; below a stroll it blends into standing still.
+
 ### What the map hides
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street

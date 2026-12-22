@@ -32,6 +32,9 @@ internal object Drive3dState {
     /** The maneuver in hand, written by `NavController`; null outside a drive. */
     val maneuver = mutableStateOf<Maneuver?>(null)
 
+    /** The trip is a walk, written by `NavController`: a camera of its own and a person for the arrow. */
+    val walking = mutableStateOf(false)
+
     /** Where the maneuver before it is. */
     @Volatile var previous: LatLng? = null
 
@@ -62,9 +65,11 @@ internal object Drive3dState {
         lean = leaning.step(dtS, nowMs, speed, atM - progressM, atM, on)
     }
 
-    fun zoom(speed: Double, progressM: Double): Double = DriveCamera3d.laneZoom(DriveCamera3d.zoom(speed, atM - progressM, kind), speed, lanes)
+    fun zoom(speed: Double, progressM: Double): Double =
+        if (walking.value) DriveCamera3d.walkZoom(atM - progressM) else DriveCamera3d.laneZoom(DriveCamera3d.zoom(speed, atM - progressM, kind), speed, lanes)
 
-    fun tilt(speed: Double, progressM: Double): Double = DriveCamera3d.tilt(DriveCamera3d.nearShare(speed, atM - progressM, kind) * (1 - lanes))
+    fun tilt(speed: Double, progressM: Double): Double =
+        if (walking.value) DriveCamera3d.WALK_TILT else DriveCamera3d.tilt(DriveCamera3d.nearShare(speed, atM - progressM, kind) * (1 - lanes))
 
     /** The camera's [heading], turned to the approach of the lane close-up until the car is at the junction. */
     fun heading(heading: Double, progressM: Double): Double =
