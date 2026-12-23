@@ -4683,13 +4683,7 @@ private fun AboutTab(
                 color = dim,
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             )
-            sec.items.forEach { item ->
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Sym.Check, contentDescription = null, tint = dim, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(item, style = MaterialTheme.typography.bodyMedium, color = ink)
-                }
-            }
+            AboutItems(sec, ink, dim)
         }
     }
 }

@@ -324,7 +324,7 @@ object SearchParser {
             // with the per-place details, which is why this is the one attribute filter.
             wheelchairAccessible = entry.atPath(pathOf(paths, "about")).arr()?.any { g ->
                 g.at(2).arr()?.any { a ->
-                    a.at(0).str()?.endsWith("wheelchair_accessible_entrance") == true
+                    a.at(0).str()?.endsWith("wheelchair_accessible_entrance") == true && a.at(2, 0).int() != 0
                 } == true
             } == true,
             editorialSummary = field("editorialSummary").str()?.trim()?.ifBlank { null },
@@ -404,12 +404,14 @@ object SearchParser {
             )
         }?.sortedByDescending { it.postedEpochSec ?: 0 }?.take(10).orEmpty()
 
-    private fun parseAbout(entry: JsonElement, paths: Map<String, List<Int>>): List<AboutSection> {
+    internal fun parseAbout(entry: JsonElement, paths: Map<String, List<Int>>): List<AboutSection> {
         val sections = entry.atPath(pathOf(paths, "about")).arr() ?: return emptyList()
         return sections.mapNotNull { s ->
             val title = s.at(1).str() ?: return@mapNotNull null
-            val items = s.at(2).arr()?.mapNotNull { it.at(1).str()?.ifBlank { null } }.orEmpty()
-            if (items.isEmpty()) null else AboutSection(title, items)
+            // Each item carries a flag, 0 = the place does not offer it. Anything else, or no flag, is offered.
+            val (missing, items) = s.at(2).arr().orEmpty().mapNotNull { i -> i.at(1).str()?.ifBlank { null }?.let { it to i } }
+                .partition { (_, i) -> i.at(2, 0).int() == 0 }
+            if (items.isEmpty() && missing.isEmpty()) null else AboutSection(title, items.map { it.first }, missing.map { it.first })
         }
     }
 

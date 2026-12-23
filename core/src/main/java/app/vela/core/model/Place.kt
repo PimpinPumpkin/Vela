@@ -232,9 +232,10 @@ data class DayBusyness(val dayOfWeek: Int, val hours: List<HourBusyness>)
 data class HourBusyness(val hour: Int, val occupancy: Int)
 
 /** One section of Google's "About" panel, e.g. title="Service options",
- *  items=["Outdoor seating","Takeout","Dine-in"]. */
+ *  items=["Outdoor seating","Takeout","Dine-in"]. [missing] is what the panel lists as NOT offered
+ *  ("Delivery" at a place that has none). */
 @Serializable
-data class AboutSection(val title: String, val items: List<String>)
+data class AboutSection(val title: String, val items: List<String>, val missing: List<String> = emptyList())
 
 /** A single user review. [rating] is 1..5; [text] is null for rating-only reviews;
  *  [photos] are user-attached photo URLs (thumbnail-sized), empty when none. */
