@@ -240,7 +240,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RouteBarPref`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
-  `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
+  `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `StepCounter`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
 - `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
   pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
@@ -1144,6 +1144,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > FreeFused | `FreeFused.on`, `fused_position`, true | guidance steers by `PositionFilter`'s position; off, by the fix as it came, and the dot takes the low-pass while navigating (4.6, Fixes). The `freeFusedOff` dial turns it off for every install |
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
+| Navigation > Count steps on a walk | `StepCounter.on`, `step_count_walking`, false | shown on phones with a step sensor. On, it asks for `ACTIVITY_RECOGNITION` (Android 10 and later); refused, it stays off (10.2, Steps of a walk) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
@@ -5211,6 +5212,15 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
 | North up, heading up (the compass, `NavFraming`'s own poses) | 2 s, 1.4 s | the zoom, then tilt and turn |
 | Re-center | the car in 0.12 s, zoom 0.5 s, tilt 0.75 s, heading 1.65 s | the car |
 
+- A walk has a camera of its own (`WalkView`), not the drive's by speed and next turn: zoom `ZOOM` (16.8) at
+  the drive's 55 degree tilt, or 14.6 from above with north up, the walker's dot `DOT_Y` (0.777) down the
+  screen, or 5 percent of the height over a bar that reaches higher. The map's heading is the direction
+  from `LOOK_BACK_M` (10 m) behind to `LOOK_AHEAD_M` (20 m) ahead along the line, so a sidewalk's jog of
+  4 m turns it by about 8 degrees; under the walker the line itself turns by 90 and back. "Zoom to the
+  next turn" does not apply. The walker is a pale dot on a blue disc, flat on the ground, that breathes every 1.25 s
+  (`WalkDot`, drawn in the draw phase), in place of the arrow and any chosen vehicle; with north up a
+  soft beam shows which way the route goes. On a panned map the disc is the map's own symbol
+  (`WalkView.bitmap`).
 - The drive used to start, and to go to the overview and back, with a cut under a veil: on a Pixel 4a a flight from the overview
   ran at 6 to 20 fps in seconds 2 to 4, a cut at 29 to 59. The flights have not been measured on that phone.
 - The start leaves with the tap (`NavStart.taps`), before the drive exists, aimed at an estimate of the follow camera's pose, when the
@@ -10890,6 +10900,11 @@ reuses it.
   signal" and where the route is, with no turn, lanes or "then". A touch, any key
   but volume (`MainActivity.dispatchKeyEvent`) or a power-button wake brings back the whole drive.
   Android 14 logs "Allowing device wake-up without android.permission.TURN_SCREEN_ON" and wakes.
+- Steps of a walk (`StepCounter`, `core/nav/StepTally`): the bar's second line and the arrival card show the steps
+  since Start, from `TYPE_STEP_COUNTER`, batched at 10 s, so the figure moves about that often. The
+  sensor counts since the phone was switched on: the first reading is where the walk starts from, a
+  smaller one (a restart) keeps the count, and steps made during a pause count. Listened to only while
+  a walk is guided and not paused; kept in memory until the next walk.
 - `MapScreen` takes no new call or parameter. It is at the JVM method-size limit ("Method too
   large" in the debug compile) and at ART's verifier limit, which fails on the phone. New
   floating pieces go in `MapFloaters` (the replay controls, the Street View preview, driving

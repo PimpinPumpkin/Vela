@@ -598,6 +598,15 @@ the car. A tap in the step list also drops the list, so the map shows the step. 
 reroute, a faster route, a stop) ends a preview; the lights and traffic added to the same route
 do not.
 
+#### On foot
+
+A walk is followed differently (`WalkView`). The distance stays the same from start to end, since
+your speed says nothing on foot, and the map looks from 10 meters behind you to 20 meters ahead:
+where the sidewalk jogs a few meters aside at a crossing, the map turns a little instead of swinging
+round and back. You are a dot on a blue disc, not an arrow. With north up a soft beam shows which way
+to go. "Count steps on a walk" (Settings > Navigation, off by default) adds your steps since Start to
+the bar and the arrival card, from the phone's own step sensor.
+
 ### What the map hides
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street

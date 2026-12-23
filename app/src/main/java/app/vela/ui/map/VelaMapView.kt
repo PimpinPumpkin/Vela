@@ -1021,6 +1021,7 @@ fun VelaMapView(
     holdMarkerFit: Boolean = false,
     navMode: Boolean,
     navDriveMode: Boolean = false, // navigating a DRIVE route -> the aggressive car-mode declutter
+    navWalkMode: Boolean = false, // navigating a WALK route: its own camera and the dot in place of the arrow (WalkView)
     navLabelExclude: List<String> = emptyList(), // roads already DRIVEN: never bubble-label the road you're ON
     navUpcomingRoads: List<String> = emptyList(), // the next turns' target roads: always bubble-labeled
     // Foreign-name romanizing (issue #184): as nav road tiles load, report each road's local name ->
@@ -1971,6 +1972,7 @@ fun VelaMapView(
     // The passed-callout cut and the fade-out run on their own short tick (2026-09-25): on the 2 s
     // label loop a bubble could hang up to two seconds past its cut, then vanish in one frame.
     val navBarTopHolder = rememberUpdatedState(navBarTopPx)
+    val walkHolder = rememberUpdatedState(navWalkMode)
     LaunchedEffect(navMode, routePolyline, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         if (!navMode || routePolyline.size < 2) return@LaunchedEffect
@@ -3741,13 +3743,14 @@ fun VelaMapView(
             if (tap == seen || map == null || car == null || navModeHolder.value || app.vela.ui.PipMode.active.value) return@collect
             if (car.distanceTo(routePolyline.first()) > START_NEAR_ROUTE_M) return@collect
             val speed = (mySpeedHolder.value ?: 0f).toDouble()
-            val zoom = NavFraming.zoom(18.5 - (speed.coerceIn(0.0, 30.0) / 30.0) * (18.5 - 15.8), navPuck.framer.zoomOffset)
             val north = navNorthUpHolder.value || app.vela.ui.NavNorthUp.on.value
+            val zoom = if (NavStart.walk) WalkView.zoom(north) else NavFraming.zoom(18.5 - (speed.coerceIn(0.0, 30.0) / 30.0) * (18.5 - 15.8), navPuck.framer.zoomOffset)
+            val pad = if (NavStart.walk) WalkView.pad(0.0, map.height.toDouble(), north) else navPuck.framer.pad
             val bearing = if (north || routeCum.isEmpty() || routeCum.last() <= 1.0) 0.0
             else bearingDeg(routePolyline[0], pointAtMeters(routePolyline, routeCum, minOf(15.0, routeCum.last())).first).toDouble()
             beginNavFlight(
                 map, NavStart.plan(speed), car,
-                NavFlight.Pose(car.lat, car.lng, zoom, if (north) 0.0 else NavFraming.tiltAt(zoom, 55.0), bearing, doubleArrayOf(0.0, map.height * navPuck.framer.pad, 0.0, 0.0)),
+                NavFlight.Pose(car.lat, car.lng, zoom, if (north) 0.0 else NavFraming.tiltAt(zoom, 55.0), bearing, doubleArrayOf(0.0, map.height * pad, 0.0, 0.0)),
             )
             while (navFlight.active && !navModeHolder.value) {
                 if (scaling[0] || shoving[0] || twoDown[0]) endNavFlight() else stepNavFlight(map, null, car)
@@ -4182,14 +4185,16 @@ fun VelaMapView(
                     // the chrome leaves visible. Change-gated inside: a new frame only when the
                     // measured chrome moved a dp or more and held still.
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
-                    val navPad = navPuck.framer.pad
+                    val walk = walkHolder.value
+                    val navPad = if (walk) WalkView.pad(navBarTopHolder.value.toDouble(), cam.height.toDouble(), navNorthUpHolder.value) else navPuck.framer.pad
                     // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = if (walk) WalkView.zoom(navNorthUpHolder.value)
+                        else NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
@@ -4200,7 +4205,7 @@ fun VelaMapView(
                     // NORTH-UP SLIDE (#1138, SPEC 4.7 Framing): with Zoom to the next turn the arrow slides
                     // away from the next turn so the zoom can stay closer. Solved again only on a new
                     // turn, a bearing change past the dead band or new room; held under a pinch's zoom.
-                    navPuck.framer.slideTarget(context.resources.displayMetrics.density, navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value, !navUserZoom[0].isNaN(), pt, speedZoom, cam.height.toInt())
+                    navPuck.framer.slideTarget(context.resources.displayMetrics.density, navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value && !walk, !navUserZoom[0].isNaN(), pt, speedZoom, cam.height.toInt())
                     // ZOOM TO THE NEXT TURN (issue #781, SPEC 4.7 Framing): heading-up, the zoom
                     // pulls out until the next maneuver sits under the turn card, never closer than
                     // the speed's and never below the floor (turnZoomMin). The same ease as the speed zoom.
@@ -4210,10 +4215,10 @@ fun VelaMapView(
                     // (#1138) the zoom keeps the maneuver inside the flat map around the arrow,
                     // whichever way it lies (NavFraming.northUpZoom), and the bearing stays 0.
                     val turnToward = app.vela.ui.ZoomToTurn.turn.value
-                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && navUserZoom[0].isNaN())
+                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && !walk && navUserZoom[0].isNaN())
                         navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble(), navNorthUpHolder.value) else Double.NaN
                     val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
-                    val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
+                    val navYaw = if (!turnToward || walk) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
                     // The follow camera takes the map (back): the start, the way back from the overview or a turn's preview, or Re-center.
                     // A flight crosses the gap, and the eased values below start AT their goals (`landing`), so nothing is left to settle.
                     val reattached = camState[0].isNaN()
@@ -4238,7 +4243,7 @@ fun VelaMapView(
                         navPadEase[0] = navPad
                         // North-up slide: the start and the way back begin with the arrow in the middle, Re-center where it is.
                         if (opening || plan === NavFlight.BACK || plan === NavFlight.STEP_BACK) navPuck.framer.slideHome()
-                        else navPuck.framer.seedSlide(cam.cameraPosition.padding, leftInsetHolder.value.toDouble(), navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value)
+                        else navPuck.framer.seedSlide(cam.cameraPosition.padding, leftInsetHolder.value.toDouble(), navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value && !walk)
                     }
                     // The compass, or "Keep north up" switched: one flight too.
                     val turnedView = !reattached && navNorthUpHolder.value != northSeen
@@ -4254,7 +4259,7 @@ fun VelaMapView(
                     // around over ~a second and the zoom breathes instead of twitching.
                     val kPos = (1f - kotlin.math.exp(-dtEase / 0.25f)).toDouble()
                     val kBrg = (1f - kotlin.math.exp(-dtEase / 0.55f)).toDouble()
-                    val kZoom = (1f - kotlin.math.exp(-dtEase / 0.5f)).toDouble()
+                    val kZoom = (1f - kotlin.math.exp(-dtEase / (if (walk) WalkView.EASE_S else 0.5f))).toDouble()
                     camState[0] += (pt.lat - camState[0]) * kPos
                     camState[1] += (pt.lng - camState[1]) * kPos
                     // Back on the car: the cross-street bubbles hidden for the free camera return.
@@ -4265,7 +4270,10 @@ fun VelaMapView(
                     // Compass toggle (user 2026-07-15): north-up keeps the follow (position, zoom,
                     // puck-low framing) but eases bearing to 0 and the tilt flat; the puck arrow
                     // then rotates on the north-up map instead of the map rotating under it.
-                    val camHead = navPuck.camChord.takeUnless { it.isNaN() } ?: navPuck.displayBearing
+                    val camHead = if (walk) WalkView.look(
+                        pointAtMeters(puckLine, puckCum, puckM - WalkView.LOOK_BACK_M).first,
+                        pointAtMeters(puckLine, puckCum, puckM + WalkView.LOOK_AHEAD_M).first, navPuck.displayBearing.toDouble(),
+                    ).toFloat() else navPuck.camChord.takeUnless { it.isNaN() } ?: navPuck.displayBearing
                     val brgTgt = if (navNorthUpHolder.value) 0.0 else (camHead.toDouble() + navYaw + 360.0) % 360.0
                     val db = ((brgTgt - camState[2] + 540.0) % 360.0) - 180.0 // shortest arc
                     // CAMERA BEARING IS ADAPTIVELY DAMPED (issue #251, the "crinkly roads" residual).
@@ -6427,12 +6435,14 @@ fun VelaMapView(
                         lastNavBearing = brg
                         val rawSp = (mySpeed ?: 0f).coerceIn(0f, 30f)
                         navZoomSpeed[0] += (rawSp - navZoomSpeed[0]) * 0.3f
-                        val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                        val speedZoom = if (navWalkMode) WalkView.zoom(navNorthUpOn)
+                            else NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                        val prePad = if (navWalkMode) WalkView.pad(navBarTopPx.toDouble(), map.height.toDouble(), navNorthUpOn) else navPuck.framer.pad
                         // The same zoom to the next turn as the ticker's, so a reroute does not
                         // zoom in while the car is off the line and back out when it is on the new one.
                         val zoom = when {
                             !navUserZoom[0].isNaN() -> navUserZoom[0]
-                            app.vela.ui.ZoomToTurn.on.value ->
+                            app.vela.ui.ZoomToTurn.on.value && !navWalkMode ->
                                 NavFraming.withTurn(speedZoom, navPuck.framer.turnZoom(context, map.width.toInt(), map.height.toInt(), loc, if (navTiltCeiling[0].isNaN()) 55.0 else minOf(55.0, navTiltCeiling[0]), if (app.vela.ui.ZoomToTurn.turn.value) Double.NaN else brg.toDouble(), navNorthUpOn), NavFraming.turnFloor())
                             else -> speedZoom
                         }
@@ -6442,8 +6452,8 @@ fun VelaMapView(
                             loc.lat, loc.lng, zoom, if (navNorthUpOn) 0.0 else preTilt, if (navNorthUpOn) 0.0 else brg.toDouble(),
                             // The north-up slide held where the drive left it (NavFramer.slideTarget).
                             doubleArrayOf(
-                                navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * navPuck.framer.pad),
-                                navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * navPuck.framer.pad),
+                                navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * prePad),
+                                navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * prePad),
                             ),
                         )
                         if (navStartMs[0] == 0L) {
@@ -6680,8 +6690,9 @@ fun VelaMapView(
     // A new navigation icon replaces the symbol's image on the loaded style. The picker changes it
     // mid-drive, where a style reload blanked the map and rebuilt every layer.
     val puckImgKey = app.vela.ui.PuckStyle.key()
-    LaunchedEffect(puckImgKey) { styleRef?.let { st -> runCatching { st.addImage(NAV_PUCK_IMG, navPuckBitmap()) } } }
-    val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key()) {
+    val walkDot = navWalkMode && navMode
+    LaunchedEffect(puckImgKey, walkDot, styleRef) { styleRef?.let { st -> runCatching { st.addImage(NAV_PUCK_IMG, if (walkDot) WalkView.bitmap(density.density) else navPuckBitmap()) } } }
+    val puckMesh = if (puckOverlayOn.value && !walkDot) remember(app.vela.ui.PuckStyle.key()) {
         PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
     if (puckOverlayOn.value && puckMesh != null) {
@@ -6700,6 +6711,8 @@ fun VelaMapView(
                 puckMesh.draw(c.nativeCanvas, size.width / 2f, size.height / 2f, size.width, puckMeshRot.floatValue, puckMeshTilt.floatValue)
             }
         }
+    } else if (puckOverlayOn.value && walkDot) {
+        WalkDot(puckOverlayX, puckOverlayY, puckOverlaySquash, puckOverlayRot, navNorthUpOn)
     } else if (puckOverlayOn.value) {
         val puckKey = app.vela.ui.PuckStyle.key()
         val puckImg = remember(puckKey) { navPuckBitmap().asImageBitmap() }

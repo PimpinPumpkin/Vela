@@ -1723,6 +1723,7 @@ fun MapScreen(
                 destinationAddress = state.navDestAddress,
                 tripSeconds = state.arrivedSeconds,
                 tripDistanceMeters = state.arrivedDistanceMeters,
+                steps = state.travelMode == app.vela.core.model.TravelMode.WALK,
                 onDone = vm::finishNav,
                 onSaveDriven = if (state.drivenRouteOffer != null) vm::saveDrivenRoute else null,
                 drivenDefaultName = vm.defaultDrivenRouteName(),
@@ -3909,6 +3910,7 @@ private fun MapSurface(
         // to the route stayed at the corner while the car drove on.
         navMode = state.navigating && !state.navPaused && !state.nav.offRoute,
         navDriveMode = state.travelMode == app.vela.core.model.TravelMode.DRIVE,
+        navWalkMode = state.travelMode == app.vela.core.model.TravelMode.WALK,
         navLabelExclude = navLabelExclude,
         navUpcomingRoads = navUpcomingRoads,
         onNavRoadLatin = { vm.onNavRoadLatin(it) },
@@ -4177,6 +4179,7 @@ private fun BoxScope.ClassicDirectionsHost(
  *  launch on Android 14, a silently dead screen on 16). */
 @Composable
 private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
+    app.vela.ui.nav.StepCounterEffect(state.navigating && state.travelMode == app.vela.core.model.TravelMode.WALK, state.navPaused)
     if (pipUi && state.navigating && state.maneuverText.isNotEmpty() && app.vela.ui.PipTurnCard.on.value) {
         PipTurnCardOverlay(state)
     } else if (pipUi && state.navigating && state.maneuverText.isNotEmpty()) {
