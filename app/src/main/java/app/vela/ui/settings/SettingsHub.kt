@@ -384,6 +384,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_fused_position to SettingsSection.NAVIGATION,
     R.string.settings_zoom_to_turn_floor to SettingsSection.NAVIGATION,
     R.string.settings_road_numbers to SettingsSection.NAVIGATION,
+    R.string.settings_drive_street_names to SettingsSection.NAVIGATION,
     R.string.settings_puck_shape to SettingsSection.NAVIGATION,
     R.string.settings_photos_on_tap to SettingsSection.PLACES,
     R.string.settings_details_retry to SettingsSection.PLACES,
