@@ -216,6 +216,12 @@ object SavedActions {
 
     /** How many places are starred. */
     @Volatile var starredCount: () -> Int = { 0 }
+
+    /** The place's star, when it has one: its name and icon are what Unsave would delete. */
+    @Volatile var quickSave: (app.vela.core.model.Place) -> app.vela.core.model.SavedPlace? = { null }
+
+    /** Sets the place's own map icon wherever it is saved. */
+    @Volatile var setIcon: ((place: app.vela.core.model.Place, icon: String?) -> Unit)? = null
 }
 
 /** The route pickers' "Avoid cameras" chip flips [FlockRouteAlert] itself and asks for the routes

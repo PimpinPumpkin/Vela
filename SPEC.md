@@ -1100,11 +1100,14 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
-- "Save to list" (`SaveToListSheet`) lists Favorites, Want to go and Travel plans, then the star as "Starred
-  places", then the user's own lists, each with its icon, its number of places and a checkbox, and a new list. A
-  note typed there is kept in every list the place is in. The three default lists are made once per install
-  (`seedDefaultLists`, pref `default_lists_seeded`), with fixed ids and in the app's language; one that is
-  deleted stays deleted.
+- "Save to list" (`SaveToListSheet`) is a full-height sheet, titled "Place saved" once the place is in a
+  list: the pin style (a few emoji and the picker, for a saved place), a note, "Add to list" with "New list",
+  then Favorites, Travel plans and Want to go, the star as "Starred places", and the user's own lists, each
+  with its glyph, its number of places and a checkbox, over Unsave and Done. A note typed there is kept in
+  every list the place is in; before that the field says to add to a list first. Unsave goes at once unless
+  it would delete something the user made (a note, an own name or icon, two or more lists), then it asks
+  (`unsaveLoss`). The three default lists are made once per install (`seedDefaultLists`, pref
+  `default_lists_seeded`), with fixed ids and in the app's language; one that is deleted stays deleted.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

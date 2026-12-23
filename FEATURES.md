@@ -445,8 +445,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## Saved places, lists and sharing
 
-- Favorites, Want to go and Travel plans are there from the start. The save sheet shows them with your own lists and the
-  star, each with a checkbox, and takes a note for the place.
+- Favorites, Want to go and Travel plans are there from the start. The save sheet fills the screen and shows them with your own lists and
+  the star, each with a checkbox, plus the place's pin style, a note and Unsave.
 - Save any place with the Save pill, which also sets Home and Work; Share sits beside it.
 - In the lists sheet, swipe a list toward the start to delete it or toward the end to edit it,
   drag its handle to reorder, and long press to select several. A swipe ticks, turns color and

@@ -1434,6 +1434,10 @@ fun PlaceSheet(
             onDismiss = { showListChooser = false },
             starred = isSaved, starredCount = app.vela.ui.SavedActions.starredCount(), onToggleStarred = onToggleSave,
             note = place.savedNote, onNote = onSetNote,
+            entries = containingLists.mapNotNull { l -> l.places.firstOrNull { it.matches(place.id, place.featureId) } },
+            quickSave = app.vela.ui.SavedActions.quickSave(place),
+            onSetIcon = app.vela.ui.SavedActions.setIcon?.let { set -> { icon: String? -> set(place, icon) } },
+            onChooseIcon = onChooseIcon,
         )
     }
     if (showSavedRename) {

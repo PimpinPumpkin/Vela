@@ -1146,9 +1146,7 @@
     <string name="list_want_to_go">Want to go</string>
     <string name="list_travel_plans">Travel plans</string>
     <string name="list_starred">Starred places</string>
-    <string name="list_new">New list</string>
     <string name="place_save_done">Done</string>
-    <string name="place_save_note">Add a note</string>
     <string name="list_name_label">List name</string>
     <string name="list_show_on_map">Show on map</string>
     <string name="list_hidden_on_map">Hidden on map</string>
@@ -1835,4 +1833,21 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <string name="place_saved_title">Place saved</string>
+    <string name="place_pin_style">Set a pin style</string>
+    <string name="place_emoji_picker_cd">Add an emoji from the emoji picker</string>
+    <string name="place_add_to_list">Add to list</string>
+    <string name="place_unsave">Unsave</string>
+    <string name="place_unsave_all_cd">Place is saved. Tap to remove the place from all lists.</string>
+    <string name="place_unsave_note">Your note will be deleted.</string>
+    <string name="place_unsave_name">Your name for this place will be deleted.</string>
+    <string name="place_unsave_icon">Your icon for this place will be deleted.</string>
+    <string name="place_add_note">Add a note?</string>
+    <string name="place_note_needs_list">Add to a list to keep a note</string>
+    <string name="list_private_count">Private · %1$s</string> <!-- format: %1$s is the list's place count -->
+    <string name="list_new_list">New list</string>
+    <plurals name="place_unsave_lists"> <!-- format: %d is the number of ticked lists -->
+        <item quantity="one">Remove from %d list?</item>
+        <item quantity="other">Remove from %d lists?</item>
+    </plurals>
 </resources>
