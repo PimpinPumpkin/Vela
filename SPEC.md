@@ -10669,7 +10669,12 @@ planned keeps the instructions it was built with.
   before Android 14 cannot read. Transit directions times come from the payload's epoch and time
   zone (`ClockFormat.at`); `ClockFormat.show` rewrites the text of the one page still fetched in
   English, Google's stop-board fallback.
-- Calendar: the Depart at and Arrive by date picker is drawn in `AppLocale.calendarLocale()`.
+- The time of a trip (`DepartTimeDialog`): one dialog for Depart at and Arrive by, and for transit's
+  Last available, as tabs; endless wheels for the hour and the minute, AM and PM as the language
+  writes them on a 12-hour clock; the day with an arrow on each side, no day before today; "Reset
+  to current time". Nothing is asked for before Set, and Cancel leaves the trip as it was. A Leave
+  time nobody moved off the clock is Leave now (`timeDialogMode`).
+- Calendar: a tap on that day opens the date picker, drawn in `AppLocale.calendarLocale()`.
   Month and day names follow the app language; the first day of the week follows the device's
   region, read from `Resources.getSystem()`. A picked language has no region, and alone it takes
   the language's home region ("en" starts weeks on Sunday). A language that names a region
