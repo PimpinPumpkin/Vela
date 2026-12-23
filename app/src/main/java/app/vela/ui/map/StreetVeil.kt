@@ -26,6 +26,7 @@ internal class StreetVeil {
         private set
     private var closedAt = 0L
     private var streetsAt = 0L
+    private var lookedAt = 0L
     private var wholeAt = 0L
 
     fun close(now: Long = SystemClock.uptimeMillis()) {
@@ -40,6 +41,7 @@ internal class StreetVeil {
     fun framed(whole: Boolean, now: Long = SystemClock.uptimeMillis()) {
         if (!closed) return
         if (!whole) wholeAt = 0L else if (wholeAt == 0L) wholeAt = now
+        ask?.invoke()
     }
 
     /** Opens when [streets] are drawn, and with them the paint's [own] parts, which it waits for no longer than [OWN_MS]; and whatever these say once every
@@ -50,14 +52,20 @@ internal class StreetVeil {
             if (streetsAt == 0L) streetsAt = now
             if (!own && now - streetsAt < OWN_MS) return false
         }
-        closed = false
+        closed = false; ask = null
         return true
     }
+
+    /** Looks whether the streets are there, on every frame while the paint waits: it shows with the frame that brings them, not at the loop's next turn. */
+    var ask: (() -> Unit)? = null
 
     fun hang(style: Style, on: Boolean = true) { runCatching { PaintedRoadsLayer.veil(style, on) } }
 
     /** Asks the drawn map at up to eight streets and eight crosswalks of the paint on the screen, and shows the paint when [opens] says so. */
     fun look(map: MapLibreMap, style: Style, ways: List<PaintedRoads.Way>, marks: List<PaintedRoads.Mark>) {
+        val at = SystemClock.uptimeMillis()
+        if (!closed || at - lookedAt < 30L) return
+        lookedAt = at
         val density = Resources.getSystem().displayMetrics.density
         val r = (12 / map.projection.getMetersPerPixelAtLatitude(map.cameraPosition.target?.latitude ?: 0.0) * density).toFloat()
         val view = map.projection.visibleRegion.latLngBounds
@@ -75,7 +83,7 @@ internal class StreetVeil {
     companion object {
         private const val OWN_MS = 600L
         /** The first frame after a jump can still be the old place's. */
-        private const val WHOLE_MS = 150L
+        private const val WHOLE_MS = 60L
         private val BASEMAP = listOf("road_", "bridge_", "tunnel_", "highway_")
         /** Under the 1/255 a screen can show, over the 0 that MapLibre would neither draw nor find. */
         private const val THIN = 0.001f

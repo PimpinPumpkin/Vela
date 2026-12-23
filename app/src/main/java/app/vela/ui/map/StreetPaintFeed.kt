@@ -84,7 +84,7 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
     /** 3 by 3 squares around the point: what is asked for, and what a place with no paint yet gets first. */
     fun small(lat: Double, lng: Double) = boxAt(lat, lng, 3, 3)
     /** 7 by 3, long the way the map goes, or at rest the long way of the screen: a pan there and back stays inside. Only squares the phone holds are drawn in it, none is asked for because of it. */
-    fun wide(lat: Double, lng: Double): DoubleArray = if (!resting()) ahead(lat, lng, north, east, viewLat, viewLng)
+    fun wide(lat: Double, lng: Double): DoubleArray = if (!resting()) ahead(lat, lng, north, east, viewLat, viewLng, 5) // not ready in time: the shorter one is there sooner
         else if (viewLat / Math.cos(Math.toRadians(lat)) > viewLng) boxAt(lat, lng, LONG, 3) else boxAt(lat, lng, 3, LONG)
     fun isSmall(b: DoubleArray) = maxOf((b[2] - b[0]) / Math.cos(Math.toRadians(b[0])), b[3] - b[1]) < 4 * SQUARE
     /** The box to ask for from here; it moves on when the map has left its middle square. */
@@ -122,7 +122,7 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         }
         // The loop is woken twice for a box at most: to lay out the next one, and when the edge is near. For the rest it looks by itself.
         val now = close && due(box, lat, lng)
-        if (now && !away) wake()
+        if (now && !away) { hurry(); wake() }
         away = now
         if (close && !now && box != null && soon(box, lat, lng)) {
             val side = if (abs(north) > abs(east)) (if (north > 0) 1 else 2) else if (east > 0) 4 else 8
@@ -152,7 +152,10 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
     private var nearSides = 0
     private var nextDue = false
 
-    /** Lays out the paint of the box the map is about to enter, when the phone holds all its squares and none that covers it is ready. Asks for nothing. Null: nothing done. */
+    /** Whether the box [readyNext] made last is needed within a second. */
+    private var hurried = false
+
+    /** Lays out the paint of the box the map is about to enter, with what squares the phone holds, when none that covers it is ready. Asks for nothing. Null: nothing done. */
     suspend fun readyNext(lat: Double, lng: Double): Shown? {
         if (drive) return null
         val from = at ?: return null
@@ -161,10 +164,10 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         val n = next(from, lat, lng, north, east, viewLat, viewLng)
         val box = n.box
         if (kept.any { !isSmall(it.box) && inside(it.box, n.lat, n.lng) && !due(it.box, n.lat, n.lng) }) return null
-        val screen = small(n.lat, n.lng)
+        hurried = n.seconds < 1.0
         return withContext(Dispatchers.Default) {
-            aside {
-                supply.view(box)?.takeIf { it.ways.isNotEmpty() && supply.view(screen)?.missing == 0 }?.let { v -> Shown(box, v.ways, v.nodes, marks(box, v), v.missing) }
+            aside(hurried) {
+                supply.view(box)?.takeIf { it.ways.isNotEmpty() }?.let { v -> Shown(box, v.ways, v.nodes, marks(box, v), v.missing) }
             }
         }?.also { keep(it) }
     }
@@ -196,7 +199,7 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
                 else {
                     val marks = withContext(Dispatchers.Default) { marks(box, v) }
                     Log.i(TAG, "${if (drive) "drive: " else ""}${v.ways.size} ways, ${v.nodes.size} nodes, ${marks.size} marks, ${v.missing} squares missing")
-                    if (!drive && ask && marks.isNotEmpty()) last?.edit()?.putString(LAST, box.joinToString(","))?.apply()
+                    if (!drive && ask && marks.isNotEmpty()) last?.edit()?.putString(LAST, want.joinToString(","))?.apply() // the next start makes the small box, not the long one
                     Shown(box, v.ways, v.nodes, marks, v.missing)
                 }
             }
@@ -219,8 +222,8 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         /** 100 m in degrees of latitude: so much is left over at the edge, besides the way made in [LEAD_S], the time for a new box to be drawn. */
         private const val SPARE = 100.0 / 111_320
         private const val LEAD_S = 0.35
-        /** The next box is laid out when the edge is this near, 750 m, or nearer when the map goes slowly ([AHEAD_S]). */
-        private const val AHEAD = 750.0 / 111_320
+        /** The next box is laid out when the edge is this near, 900 m, or nearer when the map goes slowly ([AHEAD_S]). */
+        private const val AHEAD = 900.0 / 111_320
         private const val AHEAD_S = 1.5
         /** Under 600 m/s five squares ahead are enough. */
         private const val FAST = 600.0 / 111_320
@@ -235,23 +238,23 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
             v != 0.0 && (room - if (v > 0) off else -off) * scale < minOf(AHEAD, abs(v) * scale * AHEAD_S)
 
         /** A box put up at this point while the map goes at this speed: the screen in its rear part, all of the rest ahead. */
-        internal fun ahead(lat: Double, lng: Double, north: Double, east: Double, viewLat: Double, viewLng: Double): DoubleArray {
+        internal fun ahead(lat: Double, lng: Double, north: Double, east: Double, viewLat: Double, viewLng: Double, atMost: Int = LONG): DoubleArray {
             val c = Math.cos(Math.toRadians(lat)); val up = north / c
-            val most = maxOf(abs(up), abs(east)); val long = if (most * c > FAST) LONG else 5
+            val most = maxOf(abs(up), abs(east)); val long = if (most * c > FAST) atMost else 5
             val rows = if (abs(up) >= abs(east)) long else 3; val columns = if (rows == long) 3 else long
             val high = 0.8 * maxOf(0.0, rows * SQUARE * c / 2 - viewLat - SPARE); val wide = 0.8 * maxOf(0.0, columns * SQUARE / 2 - viewLng - SPARE / c)
             return boxAt(lat + up / most * high, lng + east / most * wide, rows, columns)
         }
 
-        /** A box, and the point where it goes up. */
-        internal class Next(val box: DoubleArray, val lat: Double, val lng: Double)
+        /** A box, the point where it goes up, and in how long at this speed. */
+        internal class Next(val box: DoubleArray, val lat: Double, val lng: Double, val seconds: Double)
         internal fun next(box: DoubleArray, lat: Double, lng: Double, north: Double, east: Double, viewLat: Double, viewLng: Double): Next {
             val c = Math.cos(Math.toRadians(lat))
             fun seconds(left: Double, v: Double) = if (v == 0.0) Double.MAX_VALUE else maxOf(0.0, left) / abs(v)
             val s = minOf(seconds(left((box[2] - box[0]) / 2 - viewLat, lat - (box[0] + box[2]) / 2, north, SPARE), north),
                 seconds(left((box[3] - box[1]) / 2 - viewLng, lng - (box[1] + box[3]) / 2, east, SPARE / c), east), AHEAD_S)
             val upLat = lat + north * s; val upLng = lng + east * s
-            return Next(ahead(upLat, upLng, north, east, viewLat, viewLng), upLat, upLng)
+            return Next(ahead(upLat, upLng, north, east, viewLat, viewLng), upLat, upLng, s)
         }
         internal fun boxAt(lat: Double, lng: Double, rows: Int, columns: Int): DoubleArray {
             val h = rows * SQUARE * Math.cos(Math.toRadians(lat)) / 2; val w = columns * SQUARE / 2
@@ -274,12 +277,16 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         }
 
         /** Work ahead of need, behind everything that draws. */
-        inline fun <T> aside(block: () -> T): T {
+        inline fun <T> aside(soon: Boolean = false, block: () -> T): T {
             val tid = android.os.Process.myTid()
             val was = android.os.Process.getThreadPriority(tid)
-            android.os.Process.setThreadPriority(tid, android.os.Process.THREAD_PRIORITY_BACKGROUND)
-            try { return block() } finally { android.os.Process.setThreadPriority(tid, was) }
+            android.os.Process.setThreadPriority(tid, if (soon) android.os.Process.THREAD_PRIORITY_DEFAULT else android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            asideTid = tid
+            try { return block() } finally { asideTid = 0; android.os.Process.setThreadPriority(tid, was) }
         }
+        @Volatile var asideTid = 0
+        /** What is made ahead is needed now. */
+        fun hurry() { asideTid.let { if (it != 0) runCatching { android.os.Process.setThreadPriority(it, android.os.Process.THREAD_PRIORITY_DEFAULT) } } }
         private var browse: StreetPaintFeed? = null
         private var drive: StreetPaintFeed? = null
 

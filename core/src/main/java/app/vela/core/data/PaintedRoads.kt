@@ -477,6 +477,13 @@ object PaintedRoads {
      *  north), [halfWalk] half the walk's length. */
     private class Band(val c: LatLng, val ux: Double, val uy: Double, val halfWalk: Double)
 
+    /** The bands within [m] of the box of [pts]. */
+    private fun bandsAt(pts: List<LatLng>, bands: List<Band>, m: Double): List<Band> {
+        val up = m / 110_000; val side = up / Math.cos(Math.toRadians(pts[0].lat)).coerceAtLeast(0.05)
+        val s = pts.minOf { it.lat } - up; val n = pts.maxOf { it.lat } + up; val w = pts.minOf { it.lng } - side; val e = pts.maxOf { it.lng } + side
+        return bands.filter { it.c.lat in s..n && it.c.lng in w..e }
+    }
+
     private fun bandOf(walk: List<LatLng>): Band? {
         val a = walk.first(); val b = walk.last()
         val kx = 111_320.0 * Math.cos(Math.toRadians(a.lat)); val ky = 110_540.0
@@ -565,6 +572,33 @@ object PaintedRoads {
      * the cross street, which turned the bars a right angle off). It becomes a straight line through its middle at right
      * angles to that road, as long as the mapped one's width across the road (length times the cosine of the slant).
      */
+    /** The roads by the cells their segments touch, so a crossing is read against the few around it and not all of a box: the same marks, without the square of the box's size. */
+    internal class RoadIndex(private val roads: List<Way>) {
+        private val cells = HashMap<Long, MutableList<Int>>()
+        init {
+            for ((n, w) in roads.withIndex()) for (i in 0 until w.points.size - 1) {
+                val a = w.points[i]; val b = w.points[i + 1]
+                each(minOf(a.lat, b.lat), minOf(a.lng, b.lng), maxOf(a.lat, b.lat), maxOf(a.lng, b.lng)) { c -> cells.getOrPut(c) { ArrayList(4) }.let { if (it.lastOrNull() != n) it += n } }
+            }
+        }
+        private inline fun each(s: Double, w: Double, n: Double, e: Double, use: (Long) -> Unit) {
+            for (y in Math.floor(s / CELL).toLong()..Math.floor(n / CELL).toLong()) for (x in Math.floor(w / CELL).toLong()..Math.floor(e / CELL).toLong()) use(y * 1_000_000L + x)
+        }
+        /** Every road that comes within [m] meters of [line]'s box, and some more, in their order. */
+        fun near(line: List<LatLng>, m: Double): List<Way> {
+            if (!indexed) return roads
+            val up = m / 110_000; val side = up / Math.cos(Math.toRadians(line[0].lat)).coerceAtLeast(0.05)
+            val out = java.util.TreeSet<Int>()
+            each(line.minOf { it.lat } - up, line.minOf { it.lng } - side, line.maxOf { it.lat } + up, line.maxOf { it.lng } + side) { c -> cells[c]?.let(out::addAll) }
+            return out.map { roads[it] }
+        }
+        private companion object { const val CELL = 0.001 }
+    }
+    /** Off in the test that compares both ways. */
+    @Volatile internal var indexed = true
+    /** How far from the middle of [line] [squareToRoad] looks. */
+    private fun reachOf(line: List<LatLng>) = maxOf(SQUARE_ROAD_M, line.first().distanceTo(line.last())) + 5.0
+
     private class Squared(val line: List<LatLng>, val way: Way?, val roadDeg: Double, val slant: Double = 0.0)
 
     private fun squareToRoad(line: List<LatLng>, roads: Collection<Way>): Squared {
@@ -698,11 +732,12 @@ object PaintedRoads {
     private fun crossedRoads(marks: List<Mark>, roads: List<Way>): Set<Way> {
         val out: MutableSet<Way> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
         val walks = marks.filter { it.kind == Kind.CROSSWALK && it.points.size >= 2 }
+        val index = RoadIndex(roads)
         for (m in walks) {
             val a = m.points.first(); val b = m.points.last()
             val kx = 111_320.0 * Math.cos(Math.toRadians(a.lat)); val ky = 110_540.0
             val wx = (b.lng - a.lng) * kx; val wy = (b.lat - a.lat) * ky
-            for (w in roads) {
+            for (w in index.near(listOf(a, b), 5.0)) {
                 if (w in out) continue
                 val pts = w.points
                 for (i in 0 until pts.size - 1) {
@@ -722,6 +757,9 @@ object PaintedRoads {
     /** Whether two crosswalk bands (walks [a1]..[a2] and [b1]..[b2], each [ZEBRA_BAND_M] long across) come within [margin] of each other. */
     private fun bandsClash(a1: LatLng, a2: LatLng, b1: LatLng, b2: LatLng, margin: Double): Boolean {
         val kx = 111_320.0 * Math.cos(Math.toRadians(a1.lat)); val ky = 110_540.0
+        // Most pairs of a box are far apart: the test below on their middles, once without making anything.
+        if (Math.hypot((a1.lng + a2.lng - b1.lng - b2.lng) / 2 * kx, (a1.lat + a2.lat - b1.lat - b2.lat) / 2 * ky) >
+            (Math.hypot((a2.lng - a1.lng) * kx, (a2.lat - a1.lat) * ky) + Math.hypot((b2.lng - b1.lng) * kx, (b2.lat - b1.lat) * ky)) / 2 + 12.0 + margin) return false
         fun x(p: LatLng) = (p.lng - a1.lng) * kx
         fun y(p: LatLng) = (p.lat - a1.lat) * ky
         val ca = doubleArrayOf((x(a1) + x(a2)) / 2, (y(a1) + y(a2)) / 2); val cb = doubleArrayOf((x(b1) + x(b2)) / 2, (y(b1) + y(b2)) / 2)
@@ -759,6 +797,7 @@ object PaintedRoads {
             }
             return
         }
+        val index = RoadIndex(roads)
         val nodePts = LinkedHashMap<Long, LatLng>()
         for (w in roads) for (p in w.points) if (key(p) in jn) nodePts[key(p)] = p
         var idx = ArrayList<Int>(); var roadW = ArrayList<Double>(); val removals = ArrayList<Int>(); val degs = HashMap<Int, Double>()
@@ -767,7 +806,7 @@ object PaintedRoads {
         val dropUnmatched = roads.isNotEmpty()
         for ((i, m) in marks.withIndex().sortedBy { (it.value.source == "node") }) {
             if (m.kind != Kind.CROSSWALK || m.points.size < 2) continue
-            val sq = squareToRoad(m.points, roads)
+            val sq = squareToRoad(m.points, index.near(m.points, reachOf(m.points)))
             if (sq.way == null && dropUnmatched) { removals += i; continue } // no road of any kind within SQUARE_ROAD_M
             if (sq.way != null && sq.slant > SQUARE_MAX_DEG) { removals += i; continue } // near-parallel sidewalk stub, not a real crossing
             if (sq.slant > SCRAMBLE_DEG) {
@@ -777,13 +816,13 @@ object PaintedRoads {
             }
             var line = sq.line
             if (sq.way != null && line.size == 2) {
-                val pieces = splitAndCapToRoads(line, roads, widthOf, edgeExtra, strictContain)
+                val pieces = splitAndCapToRoads(line, index.near(line, 5.0), widthOf, edgeExtra, strictContain)
                 if (pieces.isEmpty()) { removals += i; continue } // reaches no road pavement, or under MIN_WALK_M
                 val rw = widthOf(sq.way)
                 // Re-square each split carriageway span to the specific carriageway it sits on (handles angled slip ramps beside a main road!).
                 var placedFirst = false
                 for (seg in pieces) {
-                    val subSq = if (pieces.size > 1) squareToRoad(seg, roads) else sq
+                    val subSq = if (pieces.size > 1) squareToRoad(seg, index.near(seg, reachOf(seg))) else sq
                     val finalLine = if (pieces.size > 1 && subSq.way != null && subSq.slant <= SQUARE_MAX_DEG) {
                         splitAndCapToRoads(subSq.line, listOf(subSq.way), widthOf, edgeExtra, strictContain).firstOrNull() ?: seg
                     } else seg
@@ -812,10 +851,11 @@ object PaintedRoads {
         }
         // A crossing mapped in two pieces end to end (a bent or divided road, each piece squared to its own carriageway) is one straight band.
         val dead = HashSet<Int>()
+        val span = if (indexed) (4 * (idx.maxOfOrNull { marks[it].points[0].distanceTo(marks[it].points[1]) } ?: 0.0) + 40) / 110_000 else Double.MAX_VALUE // no two farther apart can be one
         for (a in idx.indices) for (b in a + 1 until idx.size) {
             if (a in dead || b in dead) continue
             val ma = marks[idx[a]]; val mb = marks[idx[b]]
-            if (ma.source != "way" || mb.source != "way") continue
+            if (ma.source != "way" || mb.source != "way" || Math.abs(ma.points[0].lat - mb.points[0].lat) > span || Math.abs(ma.points[0].lng - mb.points[0].lng) * Math.cos(Math.toRadians(ma.points[0].lat)) > span) continue
             val dd = ((ma.points[0].bearingTo(ma.points[1]) - mb.points[0].bearingTo(mb.points[1])) % 180.0 + 180.0) % 180.0
             if (minOf(dd, 180.0 - dd) > 25.0) continue
             val pts = ma.points + mb.points
@@ -1041,10 +1081,12 @@ object PaintedRoads {
         if (signalKeys.isNotEmpty()) {
             for (w in roads) if (w.points.any { key(it) in signalKeys }) signalizedWays += w
         }
-        val bands = crossMarks.mapNotNull { if (it.kind == Kind.CROSSWALK && it.points.size >= 2) bandOf(it.points) else null }
+        val allBands = crossMarks.mapNotNull { if (it.kind == Kind.CROSSWALK && it.points.size >= 2) bandOf(it.points) else null }
+        val bandReach = (allBands.maxOfOrNull { it.halfWalk } ?: 0.0) + 20.0
         for (w0 in roads) {
             val t = w0.tags
             val l = layouts.getValue(w0)
+            val bands = if (indexed) bandsAt(w0.points, allBands, bandReach) else allBands
             val firstMark = out.size
             val hw = t["highway"].orEmpty()
             val ly = paintLayer(t)
@@ -1163,7 +1205,7 @@ object PaintedRoads {
         }
         if (!mainlineArrows) intersectionFills(out, roads, jn)
         out += crossMarks
-        medians(out, layouts, roads, jn, bands, !mainlineArrows, mapRoads)
+        medians(out, layouts, roads, jn, allBands, !mainlineArrows, mapRoads)
         return out
     }
 
