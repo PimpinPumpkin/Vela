@@ -279,6 +279,16 @@ internal object PaintedRoadsLayer {
         }
     }
 
+    fun drawn(style: Style): Boolean = lastKey != null && (style.getSource(SRC) != null || style.getSource(BAKED_SRC) != null)
+
+    /** The lane lines, road edges and crossings in the tiles loaded now, for the lane close-up (LaneCloseup3d). */
+    fun marks(style: Style): List<Feature> {
+        val kinds = listOf(PaintedRoads.Kind.SURFACE, PaintedRoads.Kind.MEDIAN, PaintedRoads.Kind.LANE, PaintedRoads.Kind.CENTER, PaintedRoads.Kind.CROSSWALK, PaintedRoads.Kind.STOP)
+        val filter = Expression.`in`(Expression.get("k"), Expression.literal(kinds.map { it.name }.toTypedArray<Any>()))
+        return style.getSourceAs<GeoJsonSource>(SRC)?.querySourceFeatures(filter)
+            ?: style.getSourceAs<VectorSource>(BAKED_SRC)?.querySourceFeatures(arrayOf("paint"), filter) ?: emptyList()
+    }
+
     /** Dial 1: the California bake, streamed by range request. */
     fun applyBaked(style: Style, dark: Boolean) {
         val key = "baked|$dark"
@@ -317,42 +327,22 @@ internal object PaintedRoadsLayer {
         val latK = latKOf(marks)
         return FeatureCollection.fromFeatures(marks.filter {
             it.kind != PaintedRoads.Kind.INTERSECTION && it.kind != PaintedRoads.Kind.CROSSWALK && (it.kind != PaintedRoads.Kind.ARROW || PaintedRoadRules.browseArrow(it.icon))
-        }.map { m ->
-            val geom = if (m.kind == PaintedRoads.Kind.ARROW) Point.fromLngLat(m.points[0].lng, m.points[0].lat)
-                else LineString.fromLngLats(m.points.map { Point.fromLngLat(it.lng, it.lat) })
-            Feature.fromGeometry(geom).apply {
-                addStringProperty("k", m.kind.name)
-                addNumberProperty("off", m.offsetM / latK)
-                addNumberProperty("w", m.widthM / latK)
-                if (m.freeway) addNumberProperty("fw", 1)
-                if (m.layer != 0) addNumberProperty("lay", m.layer)
-                if (m.kind == PaintedRoads.Kind.CENTER || m.kind == PaintedRoads.Kind.EDGE) addStringProperty("col", m.color.name)
-                if (m.icon.isNotEmpty()) { addStringProperty("icon", m.icon); addNumberProperty("rot", m.rotDeg) }
-            }
-        })
+        }.map { feature(it, latK) })
     }
 
-    /** The boxes inside the crossings of divided roads. */
-    private fun boxes(marks: List<PaintedRoads.Mark>) =
-        FeatureCollection.fromFeatures(marks.filter { it.kind == PaintedRoads.Kind.INTERSECTION && it.points.size >= 3 }.map { m ->
-            val pts = m.points.map { Point.fromLngLat(it.lng, it.lat) }
-            Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(pts + pts[0])))
-        })
-
-    /** The line and arrow layers by name: the kind each draws, on freeways (true), off them (false) or both (null). */
-    private val KIND_LAYERS: List<Triple<String, PaintedRoads.Kind, Boolean?>> = listOf(
-        Triple("casing", PaintedRoads.Kind.CASING, null), Triple("surface", PaintedRoads.Kind.SURFACE, null), Triple("median", PaintedRoads.Kind.MEDIAN, null),
-        Triple("lane", PaintedRoads.Kind.LANE, false), Triple("lane-fw", PaintedRoads.Kind.LANE, true), Triple("edge", PaintedRoads.Kind.EDGE, null),
-        Triple("center", PaintedRoads.Kind.CENTER, null), Triple("arrow", PaintedRoads.Kind.ARROW, null), Triple("zebra", PaintedRoads.Kind.CROSSWALK, null),
-    )
-
-    /** The one road color of a look that has one (Classic, AMOLED); the Modern look's ramp cannot be read back and gives null. */
-    fun flatRoad(style: Style): Int? = ((style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
-        ?.let { c -> runCatching { org.maplibre.android.utils.ColorUtils.rgbaToColor(c) }.getOrNull() ?: runCatching { android.graphics.Color.parseColor(c) }.getOrNull() }
-
-    /** Shows or hides the paint's own street surface, which the pavement stands in for. */
-    fun showSurface(style: Style, on: Boolean) {
-        style.getLayer("vela-paint-surface")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
+    /** A mark as a line or a point with its kind and sizes; [latK] as in [latKOf]. */
+    fun feature(m: PaintedRoads.Mark, latK: Double = 1.0): Feature {
+        val geom = if (m.kind == PaintedRoads.Kind.ARROW) Point.fromLngLat(m.points[0].lng, m.points[0].lat)
+            else LineString.fromLngLats(m.points.map { Point.fromLngLat(it.lng, it.lat) })
+        return Feature.fromGeometry(geom).apply {
+            addStringProperty("k", m.kind.name)
+            addNumberProperty("off", m.offsetM / latK)
+            addNumberProperty("w", m.widthM / latK)
+            if (m.freeway) addNumberProperty("fw", 1)
+            if (m.layer != 0) addNumberProperty("lay", m.layer)
+            if (m.kind == PaintedRoads.Kind.CENTER || m.kind == PaintedRoads.Kind.EDGE) addStringProperty("col", m.color.name)
+            if (m.icon.isNotEmpty()) { addStringProperty("icon", m.icon); addNumberProperty("rot", m.rotDeg) }
+        }
     }
 
     private fun addLayers(style: Style, src: String, sourceLayer: String?, dark: Boolean) {

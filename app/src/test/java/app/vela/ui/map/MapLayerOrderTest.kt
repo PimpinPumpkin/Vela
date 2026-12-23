@@ -217,6 +217,10 @@ class MapLayerOrderTest {
             val labels = MapLayerOrder.drawingLabels(stack)
             place(L("vela-shapes-label", "symbol"), labels); place(L("vela-shapes-area-label", "symbol"), labels)
             place(L("vela-shapes-dots", "circle"), labels)
+            // Overpasses3d.ensure: the shadow, then the two decks, each above the last.
+            place(L("vela-overpass-shadow", "fill"), MapLayerOrder.overpasses(stack))
+            above("vela-overpass", "fill-extrusion", "vela-overpass-shadow"); above("vela-overpass-near", "fill-extrusion", "vela-overpass")
+            place(L("vela-drive3d-lanes", "fill"), MapLayerOrder.lanesToTake(stack))
             val track = MapLayerOrder.gpxTrack(stack)
             place(L("vela-gpx-track-casing", "line"), track); place(L("vela-gpx-track", "line"), track)
             place(L("vela-gpx-start", "symbol"), MapLayerOrder.besideResults(stack))
@@ -432,6 +436,8 @@ class MapLayerOrderTest {
         "PaintedRoadsLayer.kt: ZEBRA_LAYER + sfx" to listOf("vela-paint-zebra", "vela-paint-zebra-b"),
         "PaintedRoadsLayer.kt: SymbolLayer(id" to listOf("vela-paint-arrow", "vela-paint-arrow-b", "vela-paint-drive-arrow"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        // The 3D drive view's raised bridges.
+        "Overpasses3d.kt: FillExtrusionLayer(id" to listOf("vela-overpass", "vela-overpass-near"),
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),
         "CarLiveMap.kt: SymbolLayer(id" to listOf("vela-car-arrow-head-edge", "vela-car-arrow-head", "vela-car-stops", "vela-car-lights"),

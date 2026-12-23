@@ -98,19 +98,19 @@ internal object RoadWidths {
     fun edgeFloor(z: Double, edges: Boolean): Double =
         if (!edges) 0.0 else ((z - 13.5) / 2.5).coerceIn(0.0, 1.0) * ROAD_EDGE_DP * 2
 
-    /** The fill of class [cls] at zoom [z], for a real width of [meters] (already scaled). */
-    fun fill(cls: String, z: Double, meters: Double): Double {
+    /** The fill of class [cls] at zoom [z], for a real width of [meters] (already scaled), up to [capScale] times its [CAP_DP]. */
+    fun fill(cls: String, z: Double, meters: Double, capScale: Double = 1.0): Double {
         val base = expInterp(BASE.getValue(cls).first, z)
         if (base <= 0.0 || meters <= 0.0) return base
-        return maxOf(base, minOf(CAP_DP.getValue(cls), dp(meters, z) * realShare(cls, z)))
+        return maxOf(base, minOf(CAP_DP.getValue(cls) * capScale, dp(meters, z) * realShare(cls, z)))
     }
 
     /** The casing of class [cls] at zoom [z]: the fill plus the base border, never under the edge floor. */
-    fun casing(cls: String, z: Double, meters: Double, edges: Boolean): Double {
+    fun casing(cls: String, z: Double, meters: Double, edges: Boolean, capScale: Double = 1.0): Double {
         val (fillBase, casingBase) = BASE.getValue(cls)
         val baseFill = expInterp(fillBase, z)
         if (baseFill <= 0.0) return expInterp(casingBase, z)
         val border = maxOf((expInterp(casingBase, z) - baseFill).coerceAtLeast(0.0), edgeFloor(z, edges))
-        return fill(cls, z, meters) + border
+        return fill(cls, z, meters, capScale) + border
     }
 }

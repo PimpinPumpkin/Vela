@@ -24,6 +24,9 @@ internal interface PuckModel {
         draw(canvas, cx, cy, sizePx, headingDeg, tiltDeg)
 }
 
+/** The box the 3D drive view's car is drawn in, dp. */
+internal const val DRIVE_CAR_DP = 88f
+
 /**
  * The car, UFO and pirate ship as small 3D meshes, so on a tilted nav map they stand on the road
  * instead of lying on it like a sticker. The default arrow stays flat (Google's does too); the duck
@@ -31,7 +34,7 @@ internal interface PuckModel {
  * orthographic with painter's-order faces (sorted by depth, back faces culled) and one fixed light,
  * drawn with a reused Path and Paint so a frame allocates nothing.
  */
-internal class PuckMesh(private val faces: List<Face>) : PuckModel {
+internal class PuckMesh(private val faces: List<Face>, private val ambient: Float = 0.52f) : PuckModel {
     class Face(val pts: FloatArray, val color: Int, val doubleSided: Boolean, val nx: Float, val ny: Float, val nz: Float)
 
     /** Largest distance of any vertex from the model's ground center, for fitting to a size. */
@@ -99,7 +102,7 @@ internal class PuckMesh(private val faces: List<Face>) : PuckModel {
             // Shade now, while the rotated normal is at hand: flat, with a floor so shadowed
             // sides stay colored.
             val lit = (nxr * lx + nyr * ly + f.nz * lz).let { if (f.doubleSided) kotlin.math.abs(it) else max(0f, it) }
-            shades[k] = 0.52f + 0.48f * lit
+            shades[k] = ambient + (1f - ambient) * lit
         }
         // Painter's order: far faces first (insertion sort; a few hundred faces, mostly in order).
         for (a in 1 until n) {
@@ -213,7 +216,7 @@ internal object PuckModels {
 
         fun quad(pts: List<FloatArray>, color: Int) = face(pts, color, floatArrayOf(0f, 0f, -10f), doubleSided = true)
 
-        fun build() = PuckMesh(faces)
+        fun build(ambient: Float = 0.52f) = PuckMesh(faces, ambient)
     }
 
     private fun rect(x0: Float, x1: Float, y0: Float, y1: Float, z: Float) =
@@ -224,6 +227,45 @@ internal object PuckModels {
     private fun c(hex: String) = android.graphics.Color.parseColor(hex)
 
     private val cache = HashMap<String, PuckModel>()
+
+    /** The 3D drive view's car: a small white hatchback seen from behind, lit softly so its sides stay light. */
+    fun driveCar(): PuckModel = cache.getOrPut("drive-car") { buildDriveCar() }
+
+    private fun buildDriveCar(): PuckMesh = Builder().apply {
+        val white = c("#F5F7FA"); val glass = c("#3E6A8C"); val black = c("#16181B"); val tire = c("#202225")
+        for (y in listOf(0.56f, -0.58f)) {
+            box(-0.47f, -0.37f, y - 0.17f, y + 0.17f, 0f, 0.28f, tire)
+            box(0.37f, 0.47f, y - 0.17f, y + 0.17f, 0f, 0.28f, tire)
+        }
+        // Lower body with chamfered corners, then a rounded shoulder.
+        val o = listOf(-0.40f to -0.98f, 0.40f to -0.98f, 0.48f to -0.86f, 0.48f to 0.74f, 0.40f to 0.96f, -0.40f to 0.96f, -0.48f to 0.74f, -0.48f to -0.86f)
+        val shoulder = o.map { (x, y) -> x * 0.94f to y * 0.97f }
+        loft(ring(o, 0.10f), ring(o, 0.38f), white, capBottom = true)
+        loft(ring(o, 0.38f), ring(shoulder, 0.47f), white, capBottom = false)
+        // Cabin: tinted glass all round, a white roof.
+        val cabBase = ring(listOf(-0.42f to -0.82f, 0.42f to -0.82f, 0.42f to 0.30f, -0.42f to 0.30f), 0.47f)
+        val roof = ring(listOf(-0.35f to -0.64f, 0.35f to -0.64f, 0.35f to 0.04f, -0.35f to 0.04f), 0.77f)
+        loft(cabBase, roof, glass, topColor = white, capBottom = false)
+        // Spoiler over the rear window.
+        box(-0.37f, 0.37f, -0.70f, -0.60f, 0.75f, 0.81f, black)
+        // The black band across the tail with two round taillights.
+        face(listOf(
+            floatArrayOf(-0.38f, -0.99f, 0.22f), floatArrayOf(0.38f, -0.99f, 0.22f),
+            floatArrayOf(0.38f, -0.99f, 0.36f), floatArrayOf(-0.38f, -0.99f, 0.36f),
+        ), black, floatArrayOf(0f, 0f, 0.3f))
+        for (x in listOf(-0.27f, 0.27f)) {
+            val disc = (0 until 8).map { k ->
+                val a = Math.PI * 2 * k / 8
+                floatArrayOf(x + 0.065f * cos(a).toFloat(), -1.0f, 0.29f + 0.065f * sin(a).toFloat())
+            }
+            face(disc, c("#E53935"), floatArrayOf(x, 0f, 0.29f))
+        }
+        // Headlights and mirrors.
+        box(-0.34f, -0.18f, 0.955f, 0.975f, 0.28f, 0.34f, c("#FFF6D8"))
+        box(0.18f, 0.34f, 0.955f, 0.975f, 0.28f, 0.34f, c("#FFF6D8"))
+        box(0.46f, 0.56f, 0.18f, 0.28f, 0.46f, 0.54f, black)
+        box(-0.56f, -0.46f, 0.18f, 0.28f, 0.46f, 0.54f, black)
+    }.build(ambient = 0.74f)
 
     /** The model for a shape, or null for the flat arrow. */
     fun forShape(shape: String, carColor: String): PuckModel? = when (shape) {

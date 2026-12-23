@@ -155,6 +155,10 @@ object MapLayerOrder {
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
+        // The lanes to take, filled on the painted road, in the 3D drive view.
+        Group("lanes to take", 68, setOf("vela-drive3d-lanes")),
+        // The bridges a drive passes under, in the 3D drive view: over the roads, under the route.
+        Group("raised overpasses", 69, prefixes = listOf("vela-overpass")),
         Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", CAR_ROUTE.first())),
         Group("route outlines", 72, ROUTE_PIECES.map { it + "-ol" }.toSet()),
         Group(
@@ -321,6 +325,11 @@ object MapLayerOrder {
 
     /** Place dots: under the route, and so under every label, whose halos cover them. */
     fun ambientDots(stack: LayerStack): Slot = Slot.Below(routeFloor(stack) ?: firstLabel(stack) ?: AMBIENT)
+
+    /** Under the raised overpasses when they are drawn, or where those would go. */
+    fun lanesToTake(stack: LayerStack): Slot = stack.firstOf("vela-overpass-shadow")?.let { Slot.Below(it) } ?: overpasses(stack)
+
+    fun overpasses(stack: LayerStack): Slot = (routeFloor(stack) ?: firstLabel(stack))?.let { Slot.Below(it) } ?: Slot.Top
 
     fun controls(stack: LayerStack): Slot {
         val firstSymbol = firstLabel(stack)
