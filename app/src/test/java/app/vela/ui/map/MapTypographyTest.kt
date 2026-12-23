@@ -26,7 +26,7 @@ class MapTypographyTest {
     @Test fun townsAreSmallWideAndLargeUpClose() {
         assertEquals(12f, MapTypography.citySizeAt(7f, 3), 0f)
         val t = JSONArray(MapTypography.townSizeJson())
-        assertEquals(listOf(10.0, 12.0, 12.0, 13.7, 14.0, 16.0), (3 until t.length()).map { t.getDouble(it) })
+        assertEquals(listOf(10.0, 12.0, 11.0, 14.0, 12.0, 13.7, 14.0, 16.0), (3 until t.length()).map { t.getDouble(it) })
         val ink = JSONArray(LabelPolicy.placeInkJson("label_town", dark = true))
         assertEquals("#DDE0E3", ink.getJSONArray(2).getString(1))
         assertEquals("#F0F2F5", ink.getJSONArray(4).getString(1))
@@ -43,7 +43,7 @@ class MapTypographyTest {
         assertEquals(LabelPolicy.FONT_MEDIUM, far.getJSONArray(2).getJSONArray(1).getString(0))
         assertEquals(6, far.getInt(3))
         assertEquals(LabelPolicy.FONT_REGULAR, far.getJSONArray(4).getJSONArray(1).getString(0))
-        assertEquals(12, f.getInt(3))
+        assertEquals(11, f.getInt(3))
         assertEquals(LabelPolicy.FONT_MEDIUM, f.getJSONArray(4).getJSONArray(1).getString(0))
         assertEquals(8.9, JSONArray(MapTypography.neighborhoodSizeJson()).getDouble(4), 0.001)
     }

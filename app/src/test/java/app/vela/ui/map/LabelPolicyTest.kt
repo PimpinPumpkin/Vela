@@ -126,6 +126,24 @@ class LabelPolicyTest {
         LabelPolicy.STREET_SIZE.forEach { (_, local, main) -> assertTrue(local >= LabelPolicy.MIN_TEXT_SP && main >= local) }
     }
 
+    /** Up close only a street without cars is gray; an alley is, below that and by day only. */
+    @Test fun onlyAStreetWithoutCarsIsGrayUpClose() {
+        fun look(l: List<LabelPolicy.StreetLook>, z: Int) = l.last { it.zoom <= z }
+        val day = LabelPolicy.STREET_LOOK_LIGHT; val night = LabelPolicy.STREET_LOOK_DARK
+        assertEquals("#70757A", look(day, 15).lane); assertEquals("#70757A", look(day, 15).walk)
+        assertEquals(look(day, 16).ink, look(day, 16).lane); assertEquals("#505E6C", look(day, 16).walk)
+        for (z in 12..20) assertEquals(look(night, z).ink, look(night, z).lane)
+        assertEquals("#C4CCD7", look(night, 15).walk); assertEquals("#9AA0A6", look(night, 16).walk)
+    }
+
+    /** By day a street name is slate on white and turns over to white on slate at zoom 17. */
+    @Test fun streetNamesTurnOverUpClose() {
+        val near = LabelPolicy.STREET_LOOK_LIGHT.last(); val before = LabelPolicy.STREET_LOOK_LIGHT.dropLast(1).last()
+        assertEquals(17, near.zoom)
+        assertEquals("#FFFFFF", near.ink); assertEquals("#4D5F77", near.halo); assertEquals("#505E6C", near.walk)
+        assertEquals("#4D5D6F", before.ink); assertEquals("#FFFFFF", before.halo)
+    }
+
     @Test fun haloClamp() {
         assertEquals(0f, LabelPolicy.clampHalo(0f), 0f)
         assertEquals(1f, LabelPolicy.clampHalo(0.5f), 0f)

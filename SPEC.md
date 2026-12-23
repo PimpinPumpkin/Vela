@@ -8300,9 +8300,9 @@ with the same two faces. Zooms here are Vela's.
   upright in a tilted view, at least `MIN_TEXT_SP` (10), an opaque halo of `HALO_DP` (1.35) without blur, white
   by day and `#1B2026` by night. Classic and AMOLED keep the land color as the halo, Contrast by night keeps its
   own inks and halos. A creek's name keeps the wide halo that breaks the line under it (`applyWaterLabels`).
-- Two faces. Roboto Regular: towns and villages under zoom 12, hamlets, counties, water, places, house numbers,
-  streets under 14. Google Sans Medium: streets from 14 (`STREET_MEDIUM_FROM_ZOOM`), cities of rank 1 to 5,
-  every city, town and village from 12, regions, neighborhoods.
+- Two faces. Roboto Regular: towns, villages and hamlets under zoom 11, counties, water, places, house numbers,
+  streets under 14, streets without cars from 16. Google Sans Medium: streets from 14 (`STREET_MEDIUM_FROM_ZOOM`), cities of rank 1 to 5,
+  every city, town, village and hamlet from 11, regions, neighborhoods.
 - Cities are sized by OpenMapTiles rank (1 to 3, 4, 5, 6 and over) and zoom (`CITY_SP`), national capitals on
   their own curve (`CAPITAL_SP`). Tile zoom 3 draws ranks to 4, 5 ranks to 5, from 6 every rank
   (`CITY_MAX_RANK`). Under zoom 7 a sort key in four bands and 8 dp of room keep the less important names off
@@ -8332,7 +8332,12 @@ with the same two faces. Zooms here are Vela's.
 #### Street names
 
 - Size by zoom and class (`LabelPolicy.STREET_SIZE`): 10.8 sp at 12, 11 at 14 (12.5 on primary and secondary
-  roads), 14 at 16, 15.3 at 17 (16.1). Alleys and pedestrian streets stop at 13.1 and are gray.
+  roads), 14 at 16, 15.3 at 17 (16.1). Alleys stop at 13.1, streets without cars at 12.4 (`WALK_SIZE`).
+- One look per whole zoom (`STREET_LOOK_LIGHT`, `STREET_LOOK_DARK`), so ink and halo change together. By day the
+  letters are slate on white and turn over at 17 to white letters in a slate halo; by night they are light on dark
+  at every zoom. A street without cars (OpenMapTiles class `path`) is gray from 16 in both themes and keeps its
+  white halo. An alley (`service`, `track`) is gray by day under 16 only. A street with one piece tagged `service`
+  therefore keeps one ink along its length up close.
 - `highway-name-minor` has min zoom 12.5. A symbol layer draws nothing below its own floor however
   wide the line under it. `highway-name-path` keeps Liberty's floor.
 - `symbol-spacing` on `highway-name-minor` and `highway-name-major` (`roadNameSpacingExpr`), linear

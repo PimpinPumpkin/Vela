@@ -34,9 +34,16 @@ object LabelPolicy {
     const val HALO_MAX = 1.5f
     const val STREET_LIGHT = "#44566D"
     const val STREET_DARK = "#C4CCD7"
-    /** Alleys and pedestrian streets (OSM service and path). */
+    /** The quieter names. A street without cars ([WALK_WAYS]) is gray Roboto from [WALK_FROM_ZOOM] in both themes. An alley ([LANES]) is gray
+     *  on the light map below that zoom only. Gray at every zoom made a street with one piece tagged `service` change its ink on the way. */
     const val STREET_LESSER_LIGHT = "#70757A"
-    const val STREET_LESSER_DARK = "#9AA0A6"
+    const val WALK_LIGHT = "#505E6C"
+    const val WALK_DARK = "#9AA0A6"
+    const val WALK_FROM_ZOOM = 16
+    /** Up close the light map turns its street names over: white letters in the slate that was the ink, an alley's a step lighter. */
+    const val STREET_REVERSED_FROM_ZOOM = 17
+    const val STREET_REVERSED_HALO = "#4D5F77"
+    const val LANE_REVERSED_HALO = "#5D7086"
     const val FONT_REGULAR = "Noto Sans Regular" // Roboto Regular letters
     const val FONT_MEDIUM = "Noto Sans Medium" // Google Sans Medium letters
     /** Rivers, lakes and seas. */
@@ -96,27 +103,41 @@ object LabelPolicy {
         Triple(16f, 14f, 14f), Triple(17f, 15.3f, 16.1f))
     /** Alleys and pedestrian streets stop growing here. */
     const val LESSER_MAX_SP = 13.1f
+    /** Streets without cars, where their size is not the local streets'. */
+    internal val WALK_SIZE = mapOf(15f to 12f, 16f to 11.6f, 17f to 12.4f)
     fun streetSize(): Expression = Expression.interpolate(Expression.linear(), Expression.zoom(),
         *STREET_SIZE.map { (z, local, main) -> Expression.stop(z, Expression.match(Expression.get("class"), Expression.literal(local),
-            *(MAIN_ROADS.map { it to main } + LESSER_WAYS.map { it to minOf(local, LESSER_MAX_SP) })
+            *(MAIN_ROADS.map { it to main } + LANES.map { it to minOf(local, if (z == 15f) 12f else LESSER_MAX_SP) } + (WALK_WAYS to (WALK_SIZE[z] ?: local)))
                 .map { (c, sp) -> Expression.stop(c, Expression.literal(sp)) }.toTypedArray())) }.toTypedArray())
     /** MapLibre sets letters without kerning, which leaves a street name 3 to 5 percent wide. */
     const val STREET_TRACKING_EM = -0.03f
     private val MAIN_ROADS = arrayOf("motorway", "trunk", "primary", "secondary")
-    private val LESSER_WAYS = arrayOf("service", "track", "path")
+    private val LANES = arrayOf("service", "track")
+    private const val WALK_WAYS = "path"
     /** Roboto below, Google Sans Medium from here. */
     const val STREET_MEDIUM_FROM_ZOOM = 14
     fun streetFontJson(): String =
-        "[\"step\",[\"zoom\"],[\"literal\",[\"$FONT_REGULAR\"]],$STREET_MEDIUM_FROM_ZOOM,[\"literal\",[\"$FONT_MEDIUM\"]]]"
+        "[\"step\",[\"zoom\"],[\"literal\",[\"$FONT_REGULAR\"]],$STREET_MEDIUM_FROM_ZOOM,[\"literal\",[\"$FONT_MEDIUM\"]]," +
+            "$WALK_FROM_ZOOM,[\"match\",[\"get\",\"class\"],\"$WALK_WAYS\",[\"literal\",[\"$FONT_REGULAR\"]],[\"literal\",[\"$FONT_MEDIUM\"]]]]"
 
-    /** Street ink by zoom: dark gray far out, slate from 14, lighter as the text grows. */
-    internal val STREET_INK_LIGHT = listOf(12f to "#45474A", 14f to STREET_LIGHT, 15f to STREET_LIGHT, 16f to "#4D5D6F", 18f to "#4D5F77")
-    internal val STREET_INK_DARK = listOf(13f to "#AEB6C1", 14f to STREET_DARK)
-    fun streetInkByZoom(dark: Boolean): Expression = Expression.interpolate(Expression.linear(), Expression.zoom(),
-        *(if (dark) STREET_INK_DARK else STREET_INK_LIGHT).map { (z, c) -> Expression.stop(z,
-            lesserOr(if (dark) STREET_LESSER_DARK else STREET_LESSER_LIGHT, Expression.color(android.graphics.Color.parseColor(c)))) }.toTypedArray())
-    private fun lesserOr(hex: String, other: Expression): Expression = Expression.match(Expression.get("class"), other,
-        *LESSER_WAYS.map { Expression.stop(it, Expression.color(android.graphics.Color.parseColor(hex))) }.toTypedArray())
+    /** One look of the street names: ink and halo of a street, of an alley, of a street without cars. */
+    internal data class StreetLook(val zoom: Int, val ink: String, val lane: String = ink, val walk: String = lane,
+        val halo: String = HALO_INK_LIGHT, val laneHalo: String = halo)
+    /** Street names by zoom, one look a whole level: it changes with the tiles' zoom, so ink and halo never meet halfway.
+     *  Light: dark gray far out, slate from 14, reversed from [STREET_REVERSED_FROM_ZOOM]. Dark: quieter below 14, then one ink. */
+    internal val STREET_LOOK_LIGHT = listOf(StreetLook(12, "#45474A", STREET_LESSER_LIGHT), StreetLook(13, "#454F5C", STREET_LESSER_LIGHT),
+        StreetLook(14, STREET_LIGHT, STREET_LESSER_LIGHT), StreetLook(WALK_FROM_ZOOM, "#4D5D6F", walk = WALK_LIGHT),
+        StreetLook(STREET_REVERSED_FROM_ZOOM, "#FFFFFF", walk = WALK_LIGHT, halo = STREET_REVERSED_HALO, laneHalo = LANE_REVERSED_HALO))
+    internal val STREET_LOOK_DARK = listOf(StreetLook(12, "#AEB6C1"), StreetLook(14, STREET_DARK), StreetLook(WALK_FROM_ZOOM, STREET_DARK, walk = WALK_DARK))
+    fun streetInkByZoom(dark: Boolean): Expression = byLook(if (dark) STREET_LOOK_DARK else STREET_LOOK_LIGHT) { Triple(it.ink, it.lane, it.walk) }
+    /** The light map's halo; the dark one has one halo for every name. */
+    fun streetHaloByZoom(): Expression = byLook(STREET_LOOK_LIGHT) { Triple(it.halo, it.laneHalo, HALO_INK_LIGHT) }
+    private fun byLook(looks: List<StreetLook>, of: (StreetLook) -> Triple<String, String, String>): Expression {
+        fun ink(hex: String) = Expression.color(android.graphics.Color.parseColor(hex))
+        fun at(l: StreetLook): Expression = of(l).let { (street, lane, walk) -> Expression.match(Expression.get("class"), ink(street),
+            *(LANES.map { Expression.stop(it, ink(lane)) } + Expression.stop(WALK_WAYS, ink(walk))).toTypedArray()) }
+        return Expression.step(Expression.zoom(), at(looks[0]), *looks.drop(1).map { Expression.stop(it.zoom, at(it)) }.toTypedArray())
+    }
 
     /** Raise every numeric size in a `text-size` expression (constant, interpolate, step) to the
      *  floor; other expression kinds are returned unchanged. [json] is the expression's JSON array. */
@@ -212,7 +233,8 @@ object LabelPolicy {
                 if (creek) l.setProperties(PropertyFactory.textFont(arrayOf(FONT_REGULAR)))
                 if (l.id in PLACE_NAME_LAYERS) placeFace(l)
                 if (ownInk) return@runCatching
-                if (haloed && !creek && halo != null) l.setProperties(PropertyFactory.textHaloColor(halo))
+                if (haloed && !creek && halo != null) l.setProperties(
+                    if (cls == Cls.STREET && halo == HALO_INK_LIGHT) PropertyFactory.textHaloColor(streetHaloByZoom()) else PropertyFactory.textHaloColor(halo))
                 when {
                     cls == Cls.STREET -> l.setProperties(PropertyFactory.textColor(streetInkByZoom(dark)))
                     cls == Cls.WATER -> l.setProperties(PropertyFactory.textColor(waterInk(dark)))
@@ -236,7 +258,7 @@ object LabelPolicy {
     private fun placeFace(l: SymbolLayer) = when (l.id) {
         "label_city_capital" -> l.setProperties(PropertyFactory.textFont(arrayOf(FONT_MEDIUM)))
         "label_city" -> l.setProperties(PropertyFactory.textFont(Expression.raw(MapTypography.cityFontJson())))
-        "label_town", "label_village" -> l.setProperties(PropertyFactory.textFont(Expression.raw(MapTypography.townFontJson())),
+        "label_town", "label_village", "label_other" -> l.setProperties(PropertyFactory.textFont(Expression.raw(MapTypography.townFontJson())),
             PropertyFactory.textSize(Expression.raw(MapTypography.townSizeJson())))
         else -> l.setProperties(PropertyFactory.textFont(arrayOf(FONT_REGULAR)), PropertyFactory.textSize(MapTypography.TOWN_SP))
     }

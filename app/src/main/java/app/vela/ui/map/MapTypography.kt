@@ -18,11 +18,11 @@ internal object MapTypography {
         14f to floatArrayOf(22f, 22f, 16f, 16f),
     )
 
-    /** Hamlets at every zoom; towns and villages in the wide view. */
+    /** Towns, villages and hamlets in the wide view. */
     const val TOWN_SP = 12f
     /** From this zoom the place on the screen is written large, whatever its class. */
-    const val LARGE_FROM_ZOOM = 12
-    fun townSizeJson(): String = zoomCurveJson(listOf(10f to TOWN_SP) + CITY_SP.takeLast(2).map { (z, s) -> z to s.last() })
+    const val LARGE_FROM_ZOOM = 11
+    fun townSizeJson(): String = zoomCurveJson(listOf(10f to TOWN_SP, 11f to 14f) + CITY_SP.takeLast(2).map { (z, s) -> z to s.last() })
 
     /** Google Sans Medium for the larger cities, Roboto Regular for rank 6 and over until [LARGE_FROM_ZOOM]. */
     fun cityFontJson(): String = "[\"step\",[\"zoom\"],[\"step\",[\"coalesce\",[\"get\",\"rank\"],10],$MEDIUM,$SMALL_FROM_RANK,$REGULAR],$LARGE_FROM_ZOOM,$MEDIUM]"
@@ -40,9 +40,10 @@ internal object MapTypography {
 
     /** Suburb, quarter and neighborhood names: spaced Google Sans Medium capitals that grow with the zoom. */
     const val NEIGHBORHOOD_SP = 11f
-    val NEIGHBORHOOD_CURVE: List<Pair<Float, Float>> = listOf(10f to 8.9f, 12f to NEIGHBORHOOD_SP, 14f to 12.7f)
+    val NEIGHBORHOOD_CURVE: List<Pair<Float, Float>> = listOf(10f to 8.9f, 11f to 9.1f, 12f to NEIGHBORHOOD_SP, 14f to 12.7f)
     fun neighborhoodSizeJson(): String = zoomCurveJson(NEIGHBORHOOD_CURVE)
-    const val NEIGHBORHOOD_TRACKING_EM = 0.08f
+    /** MapLibre sets letters without kerning, which adds about 0.03. */
+    const val NEIGHBORHOOD_TRACKING_EM = 0.05f
 
     /** State and province names: Medium spaced capitals from zoom 3 to 9. */
     val REGION_SP: List<Pair<Float, Float>> = listOf(4f to 11f, 7f to 12f, 9f to 12f)
