@@ -5062,13 +5062,17 @@ private fun HoursSection(
                 tint = dim,
             )
             Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.place_hours),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = ink,
-                maxLines = 1,
-            )
+            // A place with more hour sets than the week (a kitchen, delivery, a drive-through, departments) says so.
+            Column {
+                Text(
+                    stringResource(R.string.place_hours),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = ink,
+                    maxLines = 1,
+                )
+                if (departments.isNotEmpty()) Text(stringResource(R.string.place_see_more_hours), style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1)
+            }
             Spacer(Modifier.weight(1f))
             if (!expanded) {
                 // The live status ("Closed · Opens 11 AM"), today's hours when Google sent none. A holiday's
@@ -5090,29 +5094,10 @@ private fun HoursSection(
                 Spacer(Modifier.width(6.dp))
             }
             Icon(
-                if (expanded) Sym.ExpandLess else Sym.ExpandMore,
+                if (expanded) Sym.ExpandLess else if (departments.isNotEmpty()) Sym.ChevronRight else Sym.ExpandMore,
                 contentDescription = if (expanded) stringResource(R.string.place_collapse_hours) else stringResource(R.string.place_expand_hours),
                 tint = dim,
             )
-        }
-        // Google's extra hour sets under the main line ("Kitchen: Open · Closes 8:30 p.m."); once the card is open
-        // the same sets are in the Departments list below.
-        if (!expanded) {
-            SecondaryHoursLines.forCard(departments).forEach { set ->
-                val st = set.statusText.orEmpty()
-                val sp = st.split(Regex("\\s*[·⋅]\\s*"), limit = 2)
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = ink)) { append(set.name + ": ") }
-                        withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = app.vela.ui.themedStatusColor(st, set.openNow))) { append(sp[0]) }
-                        if (sp.size > 1) withStyle(SpanStyle(color = dim)) { append(" · ${sp[1]}") }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 26.dp),
-                )
-            }
         }
         AnimatedVisibility(expanded) {
             Column {
