@@ -4997,7 +4997,7 @@ class MapViewModel @Inject constructor(
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
         val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
-        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
+        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); loadLiveBarOnly(p); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
         viewModelScope.launch {
             // The details page is a search for "name address" run inside a warmed Google page. Sent
@@ -5048,18 +5048,22 @@ class MapViewModel @Inject constructor(
             val shownWeek = cachedDetails?.popularTimes ?: native?.popularTimes ?: p.popularTimes
             val weekMissing = cachedDetails == null && native != null && shownWeek == null
             val searchWeek = weekMissing && searchWeekOn()
-            val searchTimes = if (searchWeek && pageWanted) {
-                runCatching { webPopularTimes.fetch(p, popularOnly = true) }.getOrNull()?.popularTimes
+            // A week that already shows gets its live bar from the Search page: one more page load for
+            // an open place, at most once in 15 minutes ([liveBarWanted]).
+            val liveAsk = (cachedDetails != null || native != null) && pageWanted && liveBarWanted(p, shownWeek, weekUnknown = weekMissing)
+            val searchTimes = if ((searchWeek || liveAsk) && pageWanted) {
+                runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = liveAsk) }.getOrNull()?.popularTimes
             } else null
             // Details still waiting on a week from the Search page (skipped during a drive or with the
             // route chooser up, failed, or none) are not kept: the next open asks the page again, and
             // the page's own cache holds a real "none" (PopularTimesCache).
             val keep = !(searchWeek && searchTimes == null)
             val d = cachedDetails
-                ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = it) } ?: n }
+                ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = app.vela.core.placedata.PopularLiveMerge.merge(shownWeek, it, System.currentTimeMillis())) } ?: n }
                     ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
                     ?.also { if (fidKey != null && keep) placeCachePut(detailsCache, fidKey, it) }
             if (d != null) mergeDetails(p, d)
+            if (searchTimes != null) mergeDetails(p, app.vela.core.model.PlaceDetails(popularTimes = searchTimes))
             // Only an answer counts: a fetch that failed or was skipped says nothing about charts.
             if (d != null && p.isListing() && !(searchWeek && !pageWanted)) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
             _state.update { st -> if (st.selected?.id != p.id) st else st.copy(loadingDetails = false) }
@@ -5089,13 +5093,38 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** When the Search page was last asked for a place's live bar, by feature id. */
+    private val liveBarAsked = HashMap<String, Long>()
+
+    /** Whether [p], open now and without a fresh live bar, should ask the Search page for one; the ask
+     *  is recorded. Not with "Use less data" or during a drive, and once per place in 15 minutes. */
+    private fun liveBarWanted(p: Place, week: app.vela.core.model.PopularTimes?, weekUnknown: Boolean = false): Boolean {
+        val fid = p.featureId?.takeIf { it.isNotBlank() } ?: return false
+        if (app.vela.core.data.LowDataMode.enabled || _state.value.navigating || !searchWeekOn()) return false
+        val now = System.currentTimeMillis()
+        val open = p.openNow ?: app.vela.core.util.OpeningHours.statusAt(p.hours, app.vela.core.util.PlaceZones.localNow(p))?.open
+        val merge = app.vela.core.placedata.PopularLiveMerge
+        val ok = if (weekUnknown) merge.due(open, now, liveBarAsked[fid]) else merge.wanted(week, open, now, liveBarAsked[fid])
+        if (ok) liveBarAsked[fid] = now
+        return ok
+    }
+
+    /** A place that needs no details fetch but shows a plain week: the live bar alone. */
+    private fun loadLiveBarOnly(p: Place) {
+        if (googleOff() || !liveBarWanted(p, p.popularTimes)) return
+        viewModelScope.launch {
+            val week = runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = true) }.getOrNull()?.popularTimes ?: return@launch
+            mergeDetails(p, app.vela.core.model.PlaceDetails(popularTimes = week))
+        }
+    }
+
     /** Fill what the selected place is missing from [d]; the fuller hours list wins. */
     private fun mergeDetails(p: Place, d: app.vela.core.model.PlaceDetails) {
         _state.update { st ->
             val sel = st.selected
             if (sel?.id != p.id) st else st.copy(
                 selected = sel.copy(
-                    popularTimes = sel.popularTimes ?: d.popularTimes,
+                    popularTimes = app.vela.core.placedata.PopularLiveMerge.merge(sel.popularTimes, d.popularTimes, System.currentTimeMillis()),
                     editorialSummary = sel.editorialSummary ?: d.editorialSummary,
                     ownerDescription = sel.ownerDescription ?: d.ownerDescription,
                     // Backfill only what the summary left blank; take the fuller hours list.
@@ -5493,8 +5522,8 @@ class MapViewModel @Inject constructor(
      *  feed (`nativeReviewFeed`). Both default 0; the Reviews tab then runs the hidden page. */
     private fun reviewFeedOn(): Boolean = tuneOn("searchReviews", default = false) || tuneOn("nativeReviewFeed", default = false)
 
-    /** Popular times from Google Search's result page when Maps leaves them out (`searchPopularTimes`, default 0). */
-    private fun searchWeekOn(): Boolean = tuneOn("searchPopularTimes", default = false)
+    /** Popular times from Google Search's result page when Maps leaves them out (`searchPopularTimes`, default 1). */
+    private fun searchWeekOn(): Boolean = tuneOn("searchPopularTimes", default = true)
 
     /** What the one-request feed did for the open place. */
     private enum class LightReviews { NONE, PENDING, OK, EMPTY }

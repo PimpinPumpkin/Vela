@@ -142,7 +142,25 @@ data class Photo(val url: String, val postedText: String? = null, val category: 
 
 /** Google's "popular times": a typical-busyness histogram per day of the week. */
 @Serializable
-data class PopularTimes(val days: List<DayBusyness>)
+data class PopularTimes(
+    val days: List<DayBusyness>,
+    /** The range of "People typically spend 30 min to 2.5 hr here" ("30 min to 2.5 hr"), when the page has it. */
+    val timeSpent: String? = null,
+    /** Google's live bar for the current hour, when the reply has one ([LiveBusyness.isFresh]). */
+    val live: LiveBusyness? = null,
+)
+
+/** How busy the place is right now: the [occupancy] percent of the current [hour] (0..23, the place's
+ *  own clock) and Google's [label] ("Not too busy", "Busier than usual"), read at [atMs] (epoch ms).
+ *  Drawn only while [isFresh]. */
+@Serializable
+data class LiveBusyness(val hour: Int, val occupancy: Int, val label: String, val atMs: Long) {
+    fun isFresh(nowMs: Long, maxAgeMs: Long = FRESH_MS): Boolean = nowMs - atMs in 0..maxAgeMs
+
+    companion object {
+        const val FRESH_MS = 15L * 60_000L
+    }
+}
 
 /** The rich fields the keyless/list search trims out, fetched lazily through the
  *  hidden WebView (see app `WebPopularTimesFetcher`): popular times plus the
@@ -227,9 +245,10 @@ data class Department(
 @Serializable
 data class DayBusyness(val dayOfWeek: Int, val hours: List<HourBusyness>)
 
-/** [hour] is 0..23; [occupancy] is the typical busyness 0..100. */
+/** [hour] is 0..23; [occupancy] is the typical busyness 0..100. [wait] is Google's wording for the hour's wait
+ *  ("No wait", "Up to 15 min wait"), where the Search page carries one. */
 @Serializable
-data class HourBusyness(val hour: Int, val occupancy: Int)
+data class HourBusyness(val hour: Int, val occupancy: Int, val wait: String? = null)
 
 /** One section of Google's "About" panel, e.g. title="Service options",
  *  items=["Outdoor seating","Takeout","Dine-in"]. */
