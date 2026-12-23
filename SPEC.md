@@ -13078,7 +13078,7 @@ Regressing one of these blocks a release.
   128 MB, total RAM up to 2048 MB, or both of those unreadable.
 - `ConstrainedNetwork` reads `NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED` and `TRANSPORT_SATELLITE`
   by name through reflection. A platform without them reports false. On a constrained link the
-  photo walk is skipped, the Street View picture beside a place card is neither looked up nor drawn,
+  photo walk is skipped (a photo the search reply itself names is still drawn), the Street View picture beside a place card is neither looked up nor drawn,
   and the ambient fan-out takes the lean path.
 - Settings > Performance > "Use less data" (`LowData`, pref `use_less_data`, off) turns the same mode on
   for every network. `LowData.active` joins the switch and the link, and `MapViewModel` writes the result to

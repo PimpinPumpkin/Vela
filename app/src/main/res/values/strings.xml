@@ -1099,7 +1099,7 @@
     <string name="settings_full_place_load">Load all photos and reviews</string>
     <string name="settings_full_place_load_hint">Off, a place loads its first few photos and first page of reviews, and More photos or All reviews fetch the rest. On, every place you open walks its whole photo gallery and up to 50 reviews, which is slower and sends Google many more requests.</string>
     <string name="settings_use_less_data">Use less data</string>
-    <string name="settings_use_less_data_hint">For a slow or costly connection. Leaves out place photos, the Street View picture, new transit lines, bike-share stations and the drawn path of a transit trip, and loads fewer places on the map. Search, directions and offline maps work as before. On a satellite link Vela does this by itself.</string>
+    <string name="settings_use_less_data_hint">For a slow or costly connection. Leaves out most photos of a place (one that comes with the search stays), the Street View picture, new transit lines, bike-share stations and the drawn path of a transit trip, and loads fewer places on the map. Search, directions and offline maps work as before. On a satellite link Vela does this by itself.</string>
     <string name="settings_speech_preload">Load voice search at startup</string>
     <string name="settings_speech_preload_hint">Loads the voice search model when Vela opens, so the mic listens at once. It uses about 300 MB until two quiet minutes pass. Off, it loads when you tap into the search box. On by default on phones with about 8 GB of memory or more.</string>
     <string name="settings_google_uses">What Google is used for</string>
