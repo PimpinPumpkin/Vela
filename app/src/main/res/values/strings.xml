@@ -1824,4 +1824,8 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <string name="settings_nav_speed_camera">Speed-sensitive camera</string>
+    <string name="settings_nav_speed_camera_hint">Shows more road ahead as you drive faster. Fades out near turns so junctions look the same, and stays off while you move the map yourself.</string>
+    <string name="settings_nav_interchange">Zoom in at interchanges</string>
+    <string name="settings_nav_interchange_hint">Before a ramp, fork or merge the camera moves in, and back out once it is passed.</string>
 </resources>

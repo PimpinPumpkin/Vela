@@ -264,6 +264,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.RoadLabel.init(this)
         app.vela.ui.NavNorthUp.init(this)
         app.vela.ui.ZoomToTurn.init(this) // zoom out to the next turn while driving, off by default (issue #781)
+        app.vela.ui.map.SpeedCameraPref.init(this)
+        app.vela.ui.map.InterchangeCloseupPref.init(this)
         app.vela.ui.FreeFused.init(this) // guidance by FreeFused, the fused position, on by default
         app.vela.ui.LockScreenNav.init(this) // a drive shows over the lock screen, on by default
         app.vela.ui.PuckStyle.init(this)

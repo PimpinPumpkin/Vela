@@ -498,12 +498,21 @@ internal object NavTurnTarget {
     @JvmField var point: app.vela.core.model.LatLng? = null
     private var route: app.vela.core.model.Route? = null
     private var step = -1
+    /** The step being driven, the next spoken maneuver's type and its distance along the route (NaN with none): the drive camera's. */
+    val stepIndex: Int get() = step
+    @JvmField var type: app.vela.core.model.ManeuverType? = null
+    @JvmField var alongM = Double.NaN
 
     fun update(route: app.vela.core.model.Route?, stepIndex: Int) {
         if (route === this.route && stepIndex == step) return
         this.route = route
         step = stepIndex
         point = pointFor(route, stepIndex)
+        var i = stepIndex
+        while (route != null && i < route.maneuvers.size && quiet(route.maneuvers[i])) i++
+        val next = route?.maneuvers?.getOrNull(i)
+        type = next?.type
+        alongM = if (next == null) Double.NaN else route.maneuvers.take(i).sumOf { it.distanceMeters }
     }
 
     /** The point a drive on [route] at [stepIndex] frames, null with none; the car reads it too. */
