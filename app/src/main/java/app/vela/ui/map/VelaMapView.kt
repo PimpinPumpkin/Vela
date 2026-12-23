@@ -2435,15 +2435,17 @@ fun VelaMapView(
                 val quiet14 = quiet("crank" to 16)
                 val quiet15 = quiet("rank" to 6, "frank" to 1)
                 val quiet17 = quiet("frank" to 2)
-                fun topOr(rankProp: String, n: Int, prom: Double, value: Expression, quiet: Expression = Expression.literal(false)) = Expression.switchCase(
-                    Expression.any(
+                // A listing with only a street, of a business that also has one with a number (`dupaddr`): from z17.
+                val notTwice = Expression.neq(Expression.coalesce(Expression.get("dupaddr"), Expression.literal(0)), Expression.literal(1))
+                fun topOr(rankProp: String, n: Int, prom: Double, value: Expression, quiet: Expression = Expression.literal(false), always: Expression = notTwice) = Expression.switchCase(
+                    Expression.all(always, Expression.any(
                         Expression.lte(Expression.coalesce(Expression.get(rankProp), Expression.literal(0)), Expression.literal(n)),
                         Expression.gte(Expression.get("prominence"), Expression.literal(prom)),
                         // A LANDMARK the bake admitted (its own per-cell budget: Bryant Park, Grand
                         // Central, a hospital) always gets its icon and name at the zoom it arrives.
                         Expression.eq(Expression.coalesce(Expression.get("landmark"), Expression.literal(0)), Expression.literal(1)),
                         quiet,
-                    ),
+                    )),
                     value, Expression.literal(""),
                 )
                 val icon = Expression.get("icon") // "vela-poi-<group>", baked
@@ -2598,7 +2600,7 @@ fun VelaMapView(
                                 // z17): a Manhattan 400 m cell holds 3,000+ places and any shop with a
                                 // website scores about 4, so the old escape drew hundreds per block.
                                 Expression.stop(z(16f), topOr("rank", rankZ16, promZ16, icon, quiet15)),
-                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, icon, quiet17)),
+                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, icon, quiet17, Expression.literal(true))),
                                 // FULL-FAT ICON BUDGET at street zoom (user 2026-09-16: "have a
                                 // limit to the full fat POIs period if too many are on screen...
                                 // minimizing to little circle dots is an alternative if we are too
@@ -2647,7 +2649,7 @@ fun VelaMapView(
                                 Expression.stop(z(14f), topOr("crank", 2, 6.0, name, quiet14)),
                                 Expression.stop(z(15f), topOr("rank", 1, 5.0, name, quiet15)),
                                 Expression.stop(z(16f), topOr("rank", rankZ16, promZ16, name, quiet15)),
-                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, name, quiet17)),
+                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, name, quiet17, Expression.literal(true))),
                                 // Labels stay THINNED at max zoom (2026-09-16). Icons come in for
                                 // everything from 17.5 (the stop below), but labeling every one of
                                 // them is what costs: each label is glyph layout plus a collision
@@ -2660,9 +2662,9 @@ fun VelaMapView(
                                 // A label only where its ICON draws (the same budget and generic
                                 // rule), then the label cap on top: a name floating with no icon
                                 // read as broken (Midtown, 2026-09-16).
-                                Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, topOr("rank", labelCap, 3.0, name))))),
-                                Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, topOr("rank", labelCap, 3.0, name)))),
-                                Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, topOr("rank", labelCap, 3.0, name)))),
+                                Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, topOr("rank", labelCap, 3.0, name, always = Expression.literal(true)))))),
+                                Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, topOr("rank", labelCap, 3.0, name, always = Expression.literal(true))))),
+                                Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, topOr("rank", labelCap, 3.0, name, always = Expression.literal(true))))),
                                 Expression.stop(z(GENERIC_ICON_ZOOM), blockBudget(iconCapMax, 4.5, name)),
                             ),
                         ),

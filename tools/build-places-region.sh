@@ -924,6 +924,7 @@ GROUP BY a.id;
 INSERT INTO sups SELECT c.leader, s.sup FROM coreleader c JOIN sups s ON s.id = c.id WHERE c.id <> c.leader;
 DELETE FROM raw WHERE id IN (SELECT id FROM coreleader WHERE id <> leader);
 SELECT (SELECT count(*) FROM coreleader WHERE id <> leader) AS same_business_variant_rows_dropped;
+.read '$ROOT/tools/places-stray-rule.sql'
 $FSQ_SQL
 $GONE_SQL
 CREATE TABLE scored AS
@@ -1361,6 +1362,8 @@ COPY (
       'rank', rank, 'crank', crank, 'xrank', xrank, 'frank', frank, 'landmark', landmark, 'tenant', tenant,
       -- 1 in a quiet cell, null (and so not written) anywhere else.
       'sparse', CASE WHEN ccount <= $SPARSE_MAX THEN 1 END,
+      -- 1 on a row with a street but no number whose business also has a numbered row (places-stray-rule.sql).
+      'dupaddr', CASE WHEN id IN (SELECT id FROM dupaddr) THEN 1 END,
       -- 1 = this row is an OSM landmark or building, or the existing row standing for one. Always
       -- written, so the app can tell an archive that knows from one baked before the property.
       'mark', (CASE WHEN id IN (SELECT id FROM marks) OR id IN (SELECT rid FROM markbest) THEN 1 ELSE 0 END),

@@ -6399,6 +6399,18 @@ plus `(confidence - 0.5) * 1.6`, plus `srcbonus`, plus the landmark's outline si
 - An Overture row with confidence under 0.75 that no second source lists (no `srcbonus`, no
   outline) is capped at 3.0 and is never a landmark: closed and miscategorized places sit there.
 
+#### Listings placed by their street alone
+
+`tools/places-stray-rule.sql`, after the duplicate pass. A row whose address has a street and no
+house number stands where a geocoder put the street.
+
+- Dropped when three or more rows with the same phone and core name, all with house numbers and
+  inside one 2 km cluster, sit 2 to 40 km away and none of them has its postal code. Looser forms
+  (two rows, any postal code, a loose name match) dropped real second branches.
+- Else, when its business also has a numbered row in the region, or a numbered row shares its phone
+  and a word of its name, it carries `dupaddr` 1 and the app draws it from z17 only (`notTwice`). It
+  can still be searched for.
+
 #### Ranks and minzoom
 
 Cell ranks: `frank` (about 100 m), `rank` (400 m), `crank` (1.6 km), `xrank` (6.5 km). `lrank`
@@ -6430,6 +6442,7 @@ street back to z16 or z17. The app gives the extra places their icons and names 
 `id`, `name`, `name_en`, `class`, `group`, `icon`, `prominence`, `confidence`, `brand`, `addr`,
 `loc`, `website`, `phone`, `hours`, `src`, `origin`, `landmark`, `tenant`, `mark`, and the
 ranks `frank`, `rank`, `crank`, `xrank`, and `sparse` in a quiet cell.
+`dupaddr` 1 is written only on the rows above.
 
 - `src` stays `overture` for every row because the tap gate keys on it. `origin` (`overture`,
   `atp`, `osm`) tells the datasets apart.
