@@ -83,13 +83,26 @@ internal fun photoTapGoesBack(x: Float, width: Float, zone: Float = PHOTO_BACK_Z
 internal fun galleryTapTarget(base: Int, back: Boolean, size: Int): Int =
     (base + if (back) -1 else 1).coerceIn(0, (size - 1).coerceAtLeast(0))
 
-/** The backdrop is the photo itself, blurred, richer in color and a little darker. */
-private val BACKDROP_FILTER: ColorFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply {
-        setToSaturation(1.6f)
-        timesAssign(ColorMatrix().apply { setToScale(0.72f, 0.72f, 0.72f, 1f) })
-    },
-)
+/** The backdrop: the middle of the photo, far larger than itself, very soft and at 60 percent brightness, with its colors as they are. */
+private val BACKDROP_FILTER: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(0.6f, 0.6f, 0.6f, 1f) })
+private val BACKDROP_BLUR = 168.dp
+private val BACKDROP_CROP = object : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size) = backdropScale(srcSize, dstSize).let { androidx.compose.ui.layout.ScaleFactor(it, it) }
+}
+
+/** How much larger than itself the backdrop draws a photo of [src] behind a page of [dst]: always past the page's edges. */
+internal fun backdropScale(src: Size, dst: Size): Float {
+    if (src.width <= 0f || src.height <= 0f) return 1f
+    val x = dst.width / src.width
+    val y = dst.height / src.height
+    return maxOf(8.3f * minOf(x, y), 1.3f * maxOf(x, y))
+}
+
+/** A page's place while the viewer turns, in page widths from the middle of the screen: 0 = in front, 1 = one page to the right. */
+internal fun pageShift(page: Int, current: Int, offset: Float): Float = page - current - offset
+
+/** A page is as bright as the share of it on screen. */
+internal fun pageAlpha(shift: Float): Float = (1f - kotlin.math.abs(shift)).coerceIn(0f, 1f)
 
 /**
  * The full-screen photo viewer. A tap changes to the next photo in one frame, a swipe follows the finger,
@@ -155,16 +168,21 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
         // same frame instead of waiting for a load. Android 12+ only: Modifier.blur no-ops below, where a sharp copy
         // would read as a glitch, so older devices keep plain black.
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            Box(Modifier.fillMaxSize().blur(48.dp)) {
-                for (p in (pager.currentPage - 1)..(pager.currentPage + 1)) {
-                    val u = urls.getOrNull(p) ?: continue
-                    key(p) {
+            for (p in (pager.currentPage - 1)..(pager.currentPage + 1)) {
+                val u = urls.getOrNull(p) ?: continue
+                key(p) {
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val shift = pageShift(p, pager.currentPage, pager.currentPageOffsetFraction)
+                            translationX = shift * size.width; alpha = pageAlpha(shift)
+                        }.blur(BACKDROP_BLUR),
+                    ) {
                         AsyncImage(
                             model = u.atWidth(1280),
                             contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                            contentScale = BACKDROP_CROP,
                             colorFilter = BACKDROP_FILTER,
-                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (p == pager.currentPage) 1f else 0f },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
@@ -262,6 +280,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
             Box(
                 Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = pageAlpha(pageShift(page, pager.currentPage, pager.currentPageOffsetFraction)) }
                     .onSizeChanged { boxSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .pointerInput(Unit) {
                         // Decide what the gesture IS only after it has moved past touch slop: two fingers (or a zoomed
@@ -343,13 +362,13 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                 )
             }
         }
-        ViewerChromeLayer(urls, dates, pager.currentPage, onDismiss, translate) { translate.toggle(pager.currentPage, pager.isScrollInProgress) }
+        ViewerChromeLayer(urls, dates, pager.currentPage, onDismiss, translate, { translate.toggle(pager.currentPage, pager.isScrollInProgress) }) { pager.currentPageOffsetFraction }
     }
 }
 
 /** The chrome over the pager: a top scrim, the menu and close (top right), share and save (right), the credit (bottom left). */
 @Composable
-private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: Int, onDismiss: () -> Unit, translate: PhotoTranslateState, onTranslate: () -> Unit) {
+private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: Int, onDismiss: () -> Unit, translate: PhotoTranslateState, onTranslate: () -> Unit, turning: () -> Float) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuOpen by remember { mutableStateOf(false) }
@@ -357,12 +376,14 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
     Box(Modifier.fillMaxSize()) {
         // Gradient under the status bar: white icons read on any photo.
         Box(
-            Modifier.fillMaxWidth().height(140.dp).align(Alignment.TopCenter)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent)),
+            Modifier.fillMaxWidth().height(74.dp).align(Alignment.TopCenter)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.42f to Color.Black.copy(alpha = 0.44f), 0.69f to Color.Black.copy(alpha = 0.12f), 1f to Color.Transparent)),
         )
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp)) {
             ViewerTopButtons(url, menuOpen, { menuOpen = it }, onDismiss, stringResource(R.string.place_close))
         }
+        // The credit and the buttons ride with their page; the two buttons above stand still.
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = -turning() * size.width; alpha = pageAlpha(turning()) }) {
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 16.dp)) {
             TranslateToggleButton(translate.on, onTranslate)
             ViewerColumnButton(SymOutlined.Share, stringResource(R.string.place_share)) { sharePhotoUrl(context, url) }
@@ -387,6 +408,7 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
         val credit = if (app.vela.ui.map.photoCredit(url) == null) app.vela.ui.map.PhotoCredits.of(url) else null
         (app.vela.ui.map.photoCredit(url) ?: credit?.captionWith(dates.getOrNull(page)) ?: dates.getOrNull(page))?.let { caption ->
             ViewerCreditPill(caption, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 20.dp), avatarUrl = credit?.avatarUrl)
+        }
         }
     }
 }

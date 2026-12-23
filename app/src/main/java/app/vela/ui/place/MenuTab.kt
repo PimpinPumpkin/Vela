@@ -125,19 +125,23 @@ private fun dishesAreDishes(place: Place, entry: PhotoTabsEntry): Boolean {
 @Composable
 internal fun PhotoLabel(text: String, modifier: Modifier = Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, maxLines: Int = 2) {
     Row(
-        modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(2.3.dp))
         }
         Text(
-            text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 19.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium),
+            text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 14.8.sp, letterSpacing = 0.2.sp, fontWeight = FontWeight.Medium),
             color = Color.White, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+/** Section chips composed with the tab, and added with each frame after that. */
+private const val MENU_CHIPS_FIRST = 8
+private const val MENU_CHIPS_STEP = 4
 
 /** A photo tile (menu page or dish) with an optional top-left badge and bottom-left label. */
 @Composable
@@ -155,8 +159,8 @@ internal fun MenuTile(
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m) {
         PlacePhoto(url = url.atWidth(640), contentDescription = label, modifier = Modifier.fillMaxSize(), deferOffScreen = true)
-        if (badge != null) PhotoLabel(badge, Modifier.align(Alignment.TopStart).padding(8.dp), maxLines = 1)
-        if (label != null) PhotoLabel(label, Modifier.align(Alignment.BottomStart).padding(8.dp), labelIcon)
+        if (badge != null) PhotoLabel(badge, Modifier.align(Alignment.TopStart).padding(12.dp), maxLines = 1)
+        if (label != null) PhotoLabel(label, Modifier.align(Alignment.BottomStart).padding(12.dp), labelIcon)
     }
 }
 
@@ -187,7 +191,8 @@ internal fun MenuTab(
     val menuUrl = extra?.link?.takeIf { !app.vela.ui.HideExternalLinks.on.value }
     // The listing's own text menu comes with the place; else one request, made only because this tab is open.
     LaunchedEffect(fid, place.menu.isEmpty()) { if (place.menu.isEmpty()) PhotoTabs.ensureText(fid) }
-    val sections = place.menu.ifEmpty { entry.text.orEmpty() }.ifEmpty { extra?.sections.orEmpty() }
+    val written = place.menu.ifEmpty { entry.text.orEmpty() }.ifEmpty { extra?.sections.orEmpty() }
+    val sections = remember(written) { menuFromToday(written, app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()).dayOfWeek) }
     val menuTexts = remember(dishes, sections) {
         dishes.map { it.name } + sections.flatMap { s -> listOf(s.title) + s.items.flatMap { listOfNotNull(it.name, it.description) } }
     }
@@ -209,6 +214,9 @@ internal fun MenuTab(
             pin.hook = { i -> if (hasView && i == 0) { if (menuUrl != null) openLink(context, menuUrl) else onOpenPhoto(photos, 0); true } else false }
         }
     }
+    // A long menu has a chip for each of its 80 sections: a few with every frame, or the tab's first frame takes them all.
+    var chipsShown by remember(sections) { mutableIntStateOf(MENU_CHIPS_FIRST) }
+    LaunchedEffect(sections) { while (chipsShown < sections.size) { androidx.compose.runtime.withFrameNanos { }; chipsShown += MENU_CHIPS_STEP } }
     Column(Modifier.fillMaxWidth()) {
         // Chips: "View menu" first, then the parts that scroll into view. Hidden (draw phase) while the pinned copy shows.
         Row(
@@ -220,20 +228,20 @@ internal fun MenuTab(
             fun Chip(index: Int, label: String, onTap: () -> Unit) {
                 val shape = RoundedCornerShape(8.dp)
                 Box(
-                    Modifier.height(40.dp).clip(shape).background(chipFill(ink, index == selected)).dpadHighlight(shape)
+                    Modifier.height(32.dp).clip(shape).background(chipFill(ink, index == selected)).dpadHighlight(shape)
                         .clickable { selected = index; onTap() }.padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, letterSpacing = 0.sp), color = ink, maxLines = 1) }
+                ) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 0.sp), color = ink, maxLines = 1) }
             }
             if (photos.isNotEmpty() || menuUrl != null) Chip(0, stringResource(R.string.place_view_menu)) {
                 if (menuUrl != null) openLink(context, menuUrl) else onOpenPhoto(photos, 0)
             }
             if (dishes.isNotEmpty()) Chip(1, stringResource(R.string.place_menu_highlights)) { scope.launch { highlightsAt.bringIntoView() } }
-            shownSections.forEachIndexed { i, s -> Chip(2 + i, s.title) { scope.launch { sectionAt[i].bringIntoView() } } }
+            shownSections.take(chipsShown).forEachIndexed { i, s -> Chip(2 + i, s.title) { scope.launch { sectionAt[i].bringIntoView() } } }
         }
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(55.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.place_tab_menu), style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = ink,
+                stringResource(R.string.place_tab_menu), style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium), color = ink,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -241,7 +249,7 @@ internal fun MenuTab(
         if (photos.isNotEmpty()) {
             val rowState = rememberScrollState()
             Row(
-                Modifier.pageBleed(16.dp).fillMaxWidth().horizontalScroll(rowState).padding(horizontal = 20.dp).padding(bottom = 20.dp),
+                Modifier.pageBleed(16.dp).fillMaxWidth().horizontalScroll(rowState).padding(horizontal = 16.dp).padding(bottom = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 photos.forEachIndexed { i, u ->
@@ -264,36 +272,26 @@ internal fun MenuTab(
             Text(stringResource(R.string.place_menu_from, extra.provider!!), style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(vertical = 8.dp))
         }
         if (dishes.isNotEmpty()) {
-            Box(Modifier.pageBleed(16.dp).fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFF1F3F4)))
+            MenuBand(dark)
             Text(
-                stringResource(R.string.place_menu_highlights), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp), color = ink,
-                modifier = Modifier.sectionAnchor(pin, hiIndex).bringIntoViewRequester(highlightsAt).padding(start = 4.dp, top = 24.dp, bottom = 16.dp),
+                stringResource(R.string.place_menu_highlights), style = MENU_HEADING, color = ink,
+                modifier = Modifier.sectionAnchor(pin, hiIndex).bringIntoViewRequester(highlightsAt).padding(top = 19.4.dp, bottom = 26.3.dp),
             )
             val popular = stringResource(R.string.place_menu_popular)
             dishes.take(menuDishesShown(dishes.size, allDishes)).chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.pageBleed(16.dp).fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { d ->
-                        MenuTile(d.photoUrl, Modifier.weight(1f).aspectRatio(0.8f), corner = 14.dp, badge = popular, label = tt.show(d.name)) {
+                        MenuTile(d.photoUrl, Modifier.weight(1f).aspectRatio(339f / 427f), badge = popular, label = tt.show(d.name)) {
                             onOpenPhoto(dishes.map { it.photoUrl }, dishes.indexOf(d))
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (dishes.size > menuDishesShown(dishes.size, false)) {
-                Row(
-                    Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp)).clickable { allDishes = !allDishes }.padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(if (allDishes) Sym.KeyboardArrowUp else Sym.KeyboardArrowDown, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(if (allDishes) R.string.place_menu_show_less else R.string.place_menu_show_more), style = MaterialTheme.typography.bodyMedium, color = ink)
-                }
-            }
+            if (dishes.size > menuDishesShown(dishes.size, false)) MenuMoreRow(allDishes, ink) { allDishes = !allDishes }
         }
         if (sections.isNotEmpty()) {
-            Box(Modifier.pageBleed(16.dp).fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFF1F3F4)))
+            MenuBand(dark)
             MenuSectionsBlock(shownSections, sectionAt, ink, dim, dark, place.id, pin, sectionBase)
             Spacer(Modifier.height(16.dp))
         } else if (entry.textLoading || PhotoTabs.extraLoading(place)) {
