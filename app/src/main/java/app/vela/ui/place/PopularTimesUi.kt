@@ -38,9 +38,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -77,7 +74,8 @@ import kotlinx.coroutines.launch
  * that says how busy the picked hour (or this one) usually is, hung over its bar by a dotted line,
  * one bar per hour, a label at every third hour, a dot per day, and how long people usually stay.
  * [LivePopular] is how busy the place is right now: its bar is drawn over the usual one and the line
- * reads "Live 4 p.m." with Google's words, from [PopularTimes.live] while that is fresh.
+ * reads "Live 4 p.m." with Google's words, from [PopularTimes.live] while that is fresh. An hour's wait
+ * wording hangs behind the busy one, and a closed day says so in place of a chart.
  */
 internal class LivePopular(val hour: Int, val occupancy: Int, val label: String)
 
@@ -94,9 +92,9 @@ private fun popularPalette(dark: Boolean) = if (dark) {
     )
 } else {
     PopularPalette(
-        card = Color(0xFFEFF5F6), pill = Color(0xFFDCE4E5), bar = Color(0xFF8FB0B7), selected = Color(0xFF007B8B),
-        ghost = Color(0xFFC3D9DD), live = Color(0xFFB8488E), liveText = Color(0xFFB0307F),
-        dotOn = Color(0xFF5F6368), dotOff = Color(0xFFBDC1C2),
+        card = Color(0xFFEFF5F6), pill = Color(0xFFDEE3E4), bar = Color(0xFF75969D), selected = Color(0xFF007B8B),
+        ghost = Color(0xFFB7DAE2), live = Color(0xFFE575BB), liveText = Color(0xFFDC258D),
+        dotOn = Color(0xFF5E5E5E), dotOff = Color(0xFFA6A9AA),
     )
 }
 
@@ -107,6 +105,8 @@ private val BAR_AREA = 84.dp
 private val BAR_MAX = 76.dp
 private val HEADLINE = 36.dp
 private val LABEL_BAND = 22.dp
+private val CLOSED_DAY = 50.dp
+private const val UP_TO = "up to "
 
 @Composable
 internal fun PopularTimesSection(pt: PopularTimes, ink: Color, dim: Color, live: LivePopular? = null, zone: PlaceZone? = null) {
@@ -136,16 +136,16 @@ internal fun PopularTimesSection(pt: PopularTimes, ink: Color, dim: Color, live:
     ) {
         Row(Modifier.fillMaxWidth().height(32.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             PeopleGlyph(ink)
-            Spacer(Modifier.width(20.dp))
-            Text(stringResource(R.string.place_popular_times), fontSize = 14.sp, color = ink, modifier = Modifier.weight(1f), maxLines = 1)
+            Spacer(Modifier.width(18.dp))
+            Text(stringResource(R.string.place_popular_times), fontSize = 14.sp, letterSpacing = 0.1.sp, color = ink, modifier = Modifier.weight(1f), maxLines = 1)
             Box {
                 Row(
                     Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(pal.pill).dpadHighlight(RoundedCornerShape(8.dp))
-                        .clickable { menuOpen = true }.padding(start = 12.dp, end = 4.dp),
+                        .clickable { menuOpen = true }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(dayPlural(days[page].dayOfWeek), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
-                    Icon(SymOutlined.ArrowDropDown, contentDescription = null, tint = ink, modifier = Modifier.padding(start = 2.dp).size(24.dp))
+                    Text(dayPlural(days[page].dayOfWeek), fontSize = 14.sp, letterSpacing = 0.1.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
+                    Icon(SymOutlined.ArrowDropDown, contentDescription = null, tint = ink, modifier = Modifier.padding(start = 4.5.dp).size(18.dp))
                 }
                 VelaMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     days.forEachIndexed { i, d ->
@@ -154,7 +154,7 @@ internal fun PopularTimesSection(pt: PopularTimes, ink: Color, dim: Color, live:
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Icon(SymOutlined.Info, contentDescription = stringResource(R.string.place_popular_info), tint = dim, modifier = Modifier.size(24.dp))
+            Icon(SymOutlined.Info, contentDescription = stringResource(R.string.place_popular_info), tint = dim, modifier = Modifier.padding(end = 4.dp).size(16.dp))
         }
         Spacer(Modifier.height(27.dp))
         HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth(), key = { days[it].dayOfWeek }) { i ->
@@ -175,15 +175,18 @@ internal fun PopularTimesSection(pt: PopularTimes, ink: Color, dim: Color, live:
             Spacer(Modifier.height(14.dp))
             val template = stringResource(R.string.place_popular_spend, "\u0000")
             val (before, after) = template.split("\u0000").let { it.first() to it.getOrElse(1) { "" } }
+            // "up to 1.5 hours": only the time is emphasized, not the "up to".
+            val upTo = if (spend.startsWith(UP_TO)) UP_TO else ""
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     append(before)
+                    append(upTo)
                     pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Medium))
-                    append(spend)
+                    append(spend.removePrefix(upTo))
                     pop()
                     append(after)
                 },
-                fontSize = 12.sp, lineHeight = 16.sp, color = ink, textAlign = TextAlign.Center,
+                fontSize = 12.sp, letterSpacing = 0.2.sp, lineHeight = 16.sp, color = ink, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             )
         }
@@ -197,9 +200,14 @@ private fun PopularChartPage(
     pal: PopularPalette, ink: Color, dim: Color, use24: Boolean, onPick: (Int?) -> Unit,
 ) {
     val byHour = remember(day) { day.hours.filter { it.occupancy > 0 }.associate { it.hour to it.occupancy } }
+    if (byHour.isEmpty() && !(isToday && live != null)) {
+        ClosedDayPage(day.dayOfWeek, ink)
+        return
+    }
     val n = axis.hours.size
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 12.sp, color = ink)
+    // The hour labels are Medium, 11 sp with 0.2 sp tracking.
+    val labelStyle = TextStyle(fontFamily = app.vela.ui.AppFont.family.value, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp, color = ink)
     // The bar that carries the highlight: the tapped one, else the live hour, else this hour on today's chart.
     val markedHour = pickedHour ?: if (isToday) (live?.hour ?: headline?.hour) else null
     val liveHeadline = live != null && pickedHour == null && isToday
@@ -215,18 +223,13 @@ private fun PopularChartPage(
                     if (headline != null || liveHeadline) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (liveHeadline && live != null) {
-                                Text(stringResource(R.string.place_popular_live, hourWords(live.hour, use24)), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = pal.liveText)
-                                Text(live.label, fontSize = 12.sp, lineHeight = 15.sp, color = ink)
+                                Text(stringResource(R.string.place_popular_live, hourWords(live.hour, use24)), fontSize = 12.sp, letterSpacing = 0.2.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = pal.liveText)
+                                Text(withWait(live.label, day.hours.firstOrNull { it.hour == live.hour }?.wait), fontSize = 12.sp, letterSpacing = 0.2.sp, lineHeight = 15.sp, color = ink)
                             } else if (headline != null) {
-                                if (headline.picked) Text(hourWords(headline.hour, use24), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = ink)
-                                Text(stringResource(typicalBusyRes(headline.busy)), fontSize = 12.sp, lineHeight = 15.sp, color = ink)
+                                if (headline.picked) Text(hourWords(headline.hour, use24), fontSize = 12.sp, letterSpacing = 0.2.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = ink)
+                                Text(withWait(stringResource(typicalBusyRes(headline.busy)), headline.wait), fontSize = 12.sp, letterSpacing = 0.2.sp, lineHeight = 15.sp, color = ink)
                             }
                         }
-                    } else if (byHour.isEmpty()) {
-                        Text(
-                            if (isToday) stringResource(R.string.place_popular_closed_today) else stringResource(R.string.place_popular_closed_on, dayPlural(day.dayOfWeek)),
-                            fontSize = 13.sp, lineHeight = 18.sp, color = dim,
-                        )
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(HEADLINE),
@@ -267,7 +270,7 @@ private fun PopularChartPage(
             ) {
                 val barsBottom = BAR_AREA.toPx()
                 val barW = slotPx * BAR_OF_SLOT
-                val minH = barW * 0.9f
+                val minH = 4.dp.toPx() // an hour with almost nobody is a short dash
                 val corner = CornerRadius(barW / 2f)
                 axis.hours.forEachIndexed { i, hr ->
                     val occ = byHour[hr] ?: return@forEachIndexed
@@ -298,8 +301,9 @@ private fun PopularChartPage(
                         )
                     }
                 }
-                // A tick at every third hour (at the slot's left edge, i.e. the hour's start), labeled under it.
-                for (i in 0..n) {
+                // A tick at every third hour (at the slot's left edge, i.e. the hour's start), labeled under it; none on the
+                // two ends of the axis.
+                for (i in 1 until n) {
                     val hr = ((axis.hours[0] + i) % 24)
                     if (hr % 3 != 0) continue
                     val x = leftPx + i * slotPx
@@ -307,10 +311,19 @@ private fun PopularChartPage(
                     val text = axisLabel(hr, use24)
                     val m = measurer.measure(text, labelStyle)
                     val tx = (x - m.size.width / 2f).coerceIn(0f, (size.width - m.size.width).coerceAtLeast(0f))
-                    drawText(m, topLeft = Offset(tx, barsBottom + 3.5.dp.toPx()))
+                    drawText(m, topLeft = Offset(tx, barsBottom + 5.1.dp.toPx()))
                 }
             }
         }
+    }
+}
+
+/** A day with no hours: two centered lines and no axis. */
+@Composable
+private fun ClosedDayPage(dow: Int, ink: Color) {
+    Column(Modifier.fillMaxWidth().height(CLOSED_DAY).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.place_popular_closed_day, dayPlural(dow)), fontSize = 14.sp, letterSpacing = 0.1.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, color = ink)
+        Text(stringResource(R.string.place_popular_pick_day), fontSize = 14.sp, letterSpacing = 0.1.sp, lineHeight = 17.sp, color = ink)
     }
 }
 
@@ -325,28 +338,10 @@ private fun PageDots(count: Int, current: Int, pal: PopularPalette, modifier: Mo
     }
 }
 
-/** The two-person glyph in the card header (outline, 24 dp box). */
+/** The two-person glyph in the card header: 18 dp, 20 dp in from the card's edge, in the 24 dp the row keeps for it. */
 @Composable
 private fun PeopleGlyph(tint: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        val u = size.width / 24f
-        val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round)
-        drawCircle(tint, radius = 3.2f * u, center = Offset(9f * u, 8f * u), style = stroke)
-        val body = Path().apply {
-            moveTo(3f * u, 19.5f * u); lineTo(3f * u, 18f * u)
-            cubicTo(3f * u, 15f * u, 6f * u, 14.2f * u, 9f * u, 14.2f * u)
-            cubicTo(12f * u, 14.2f * u, 15f * u, 15f * u, 15f * u, 18f * u)
-            lineTo(15f * u, 19.5f * u); close()
-        }
-        drawPath(body, tint, style = stroke)
-        drawArc(tint, startAngle = -70f, sweepAngle = 250f, useCenter = false, topLeft = Offset(13.2f * u, 5.6f * u), size = Size(5.6f * u, 5.6f * u), style = stroke)
-        val side = Path().apply {
-            moveTo(16.6f * u, 14.6f * u)
-            cubicTo(19.6f * u, 14.6f * u, 21f * u, 15.8f * u, 21f * u, 18f * u)
-            lineTo(21f * u, 19.5f * u)
-        }
-        drawPath(side, tint, style = stroke)
-    }
+    Icon(SymOutlined.Group, contentDescription = null, tint = tint, modifier = Modifier.padding(start = 4.dp, end = 2.dp).size(18.dp))
 }
 
 /** The chart's pages: Sunday first, then Monday..Saturday, for the days the data has. */
@@ -366,35 +361,26 @@ private fun dayPlural(dow: Int): String {
 internal class PopularAxis(val hours: List<Int>)
 
 /**
- * The hours worth drawing: from the first to the last hour that has a bar on any day of the week, plus
- * the empty hour before the first bar when something was cut there (the opening hour), moved back to the
- * nearest hour that carries a label (a multiple of 3). A place with bars all day keeps every hour.
+ * Every hour the data has is drawn, open or not, centered in the card (a cafe busy 7 a.m. to 5 p.m. still
+ * shows 6 a.m. to 11 p.m.): the hour order of the longest day.
  */
-internal fun popularAxis(pt: PopularTimes): PopularAxis {
-    val reference = pt.days.maxByOrNull { it.hours.size }?.hours?.map { it.hour }.orEmpty()
-    if (reference.isEmpty()) return PopularAxis(emptyList())
-    val busy = pt.days.flatMap { d -> d.hours.filter { it.occupancy > 0 }.map { it.hour } }.toSet()
-    val first = reference.indexOfFirst { it in busy }
-    val last = reference.indexOfLast { it in busy }
-    if (first < 0) return PopularAxis(reference)
-    var from = if (first > 0) first - 1 else first
-    // Start on a labeled hour when the data reaches that far: bars from 11 a.m. are drawn from 9 a.m.
-    while (from > 0 && reference[from] % 3 != 0) from--
-    return PopularAxis(reference.subList(from, last + 1))
-}
+internal fun popularAxis(pt: PopularTimes): PopularAxis =
+    PopularAxis(pt.days.maxByOrNull { it.hours.size }?.hours?.map { it.hour }.orEmpty())
 
-/** "3 p.m." (English) / "3 PM" / "15:00": the tapped hour as the headline's first line. */
+/** "3 p.m." (English) / "3 PM" (US English) / "15:00": the tapped hour as the headline's first line. */
 internal fun hourWords(hour: Int, use24: Boolean, locale: java.util.Locale = java.util.Locale.getDefault()): String {
     val h = hour.coerceIn(0, 23)
     if (use24) return java.time.LocalTime.of(h, 0).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale))
-    if (locale.language == "en") return "${if (h % 12 == 0) 12 else h % 12} ${if (h < 12) "a.m." else "p.m."}"
+    // A phone set to US English reads "9 AM", other English "9 a.m.".
+    if (locale.language == "en") return "${if (h % 12 == 0) 12 else h % 12} ${if (locale.country == "US") (if (h < 12) "AM" else "PM") else if (h < 12) "a.m." else "p.m."}"
     return java.time.LocalTime.of(h, 0).format(java.time.format.DateTimeFormatter.ofPattern("h a", locale))
 }
 
-/** "9am" / "12pm" / "15": an axis tick label. */
-internal fun axisLabel(hour: Int, use24: Boolean): String {
+/** "9a" or "9am" / "12p" or "12pm" / "15": an axis tick label. */
+internal fun axisLabel(hour: Int, use24: Boolean, locale: java.util.Locale = java.util.Locale.getDefault()): String {
     val h = hour.coerceIn(0, 23)
-    return if (use24) "$h" else "${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "am" else "pm"}"
+    // US English: "9a", "12p"; other English "9am".
+    return if (use24) "$h" else "${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "a" else "p"}${if (locale.country == "US") "" else "m"}"
 }
 
 /** How busy an hour usually is, in Google's own four steps. */
@@ -415,14 +401,17 @@ private fun typicalBusyRes(b: TypicalBusy): Int = when (b) {
     TypicalBusy.AS_BUSY_AS_IT_GETS -> R.string.place_busy_typical_max
 }
 
-/** The line above the popular-times chart: the hour it speaks of, its typical tier, and whether that bar was [picked]
- *  (then the hour is named). */
-internal class PopularTimesLine(val hour: Int, val busy: TypicalBusy, val picked: Boolean)
+/** The line above the popular-times chart: the hour it speaks of, its typical tier, whether that bar was [picked]
+ *  (then the hour is named), and the hour's [wait] wording. */
+internal class PopularTimesLine(val hour: Int, val busy: TypicalBusy, val picked: Boolean, val wait: String? = null)
+
+/** The busy wording with the wait wording behind a middle dot, where the page carries one. */
+internal fun withWait(words: String, wait: String?): String = if (wait.isNullOrBlank()) words else "$words \u00b7 $wait"
 
 /** A tapped hour's line, else (today's chart only) the current hour's; null when neither has a bar. */
 internal fun popularTimesHeadline(hours: List<HourBusyness>, isToday: Boolean, currentHour: Int, pickedHour: Int?): PopularTimesLine? {
     val picked = pickedHour?.let { p -> hours.firstOrNull { it.hour == p } }
-    if (picked != null) return PopularTimesLine(picked.hour, typicalBusy(picked.occupancy), true)
+    if (picked != null) return PopularTimesLine(picked.hour, typicalBusy(picked.occupancy), true, picked.wait)
     val now = if (isToday) hours.firstOrNull { it.hour == currentHour } else null
-    return now?.let { PopularTimesLine(it.hour, typicalBusy(it.occupancy), false) }
+    return now?.let { PopularTimesLine(it.hour, typicalBusy(it.occupancy), false, it.wait) }
 }
