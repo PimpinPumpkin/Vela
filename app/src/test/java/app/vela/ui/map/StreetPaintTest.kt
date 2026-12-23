@@ -53,4 +53,13 @@ class StreetPaintTest {
         assertFalse(g.unchanged(m, "drive|true")) // the other theme
         g.reset(); assertFalse(g.unchanged(m, "drive|false"))
     }
+
+    @Test fun theStreetTilesOfTheRoadAheadComeNearestFirstAndEndAfter3Km() {
+        val tiles = DrivePaint.streetTiles { at(it, 0.0) }
+        assertEquals(tiles.size, tiles.toSet().size)
+        assertTrue("${tiles.size}", tiles.size in 10..40 && tiles.all { it.z == 17 })
+        val first = tiles.first()
+        assertEquals((GoogleAreasPlan.worldX(davis.lng) * (1 shl 17)).toInt(), first.x)
+        assertTrue(tiles.last().x > first.x + 8)
+    }
 }

@@ -44,7 +44,7 @@ object PaintedRoads {
         val icon: String = "",
         val rotDeg: Double = 0.0,
         val color: Color = Color.WHITE,
-        /** CROSSWALK only: the evidence the generator drew it from, "way" (a mapped crossing way) or "node" (a crossing node). */
+        /** CROSSWALK only: the evidence the generator drew it from, "way" (a mapped crossing way), "node" (a crossing node) or "tile" (Google's street tiles). */
         val source: String = "",
         /** The way is a motorway or trunk (links included): the layer paints it in the freeway deck color and dashes. */
         val freeway: Boolean = false,
@@ -397,6 +397,14 @@ object PaintedRoads {
     /** A crossing node whose band lands within this of a mapped crossing way's band is that crossing. */
     private const val NODE_DUPLICATE_M = 2.5
     private const val MIN_WALK_M = 2.4
+    /** A walk off a tile runs this much further each way, so its bars end at our road's edge and not at Google's. */
+    private const val WALK_REACH_M = 2.0
+    /** On a slant of more than this it crosses some other road than the one it was put on. */
+    private const val WALK_MAX_DEG = 20.0
+    /** A walk this close along the road to a crossing OpenStreetMap has is that crossing: of 1,188 on tiles of eight cities 1,056 lay within 7 m of one, 8 from
+     *  7 to 12 m away and the rest farther. */
+    private const val SAME_ALONG_M = 10.0
+    private const val SAME_MIDDLE_M = 5.0
     /** The road is drawn as a surface line 0.6 m wider than its modeled width, so a crossing runs to 0.3 m past the modeled edge: edge to edge of what the app draws. */
     private const val DRAWN_EDGE_M = 0.3
     /** Two pieces of one crossing on one axis within this gap (a narrow painted divider) are one band; wider real medians stay split. */
@@ -738,6 +746,17 @@ object PaintedRoads {
         return true
     }
 
+    /** Whether the walk [a] is the crossing [b] in another place: their middles as good as on each other, or side by side over the same road a few steps along it. */
+    private fun sameCrossing(a: List<LatLng>, b: List<LatLng>): Boolean {
+        val kx = 111_320.0 * Math.cos(Math.toRadians(a[0].lat)); val ky = 110_540.0
+        val ax = (a[1].lng - a[0].lng) * kx; val ay = (a[1].lat - a[0].lat) * ky; val la = Math.hypot(ax, ay)
+        val bx = (b[1].lng - b[0].lng) * kx; val by = (b[1].lat - b[0].lat) * ky; val lb = Math.hypot(bx, by)
+        val dx = (b[0].lng + b[1].lng - a[0].lng - a[1].lng) / 2 * kx; val dy = (b[0].lat + b[1].lat - a[0].lat - a[1].lat) / 2 * ky
+        if (Math.hypot(dx, dy) < SAME_MIDDLE_M) return true
+        if (la < 1e-6 || lb < 1e-6 || Math.abs(ax * bx + ay * by) < 0.85 * la * lb) return false
+        return Math.abs(dx * ay - dy * ax) / la < SAME_ALONG_M && Math.abs(dx * ax + dy * ay) / la < (la + lb) / 2
+    }
+
     /**
      * Every crosswalk of [marks] read against its road: squared to it, split per carriageway and cut to actual drawn road
      * pavement ([splitAndCapToRoads]); two pieces end to end across a tiny painted divider become one band, a crossing node
@@ -763,12 +782,14 @@ object PaintedRoads {
         for (w in roads) for (p in w.points) if (key(p) in jn) nodePts[key(p)] = p
         var idx = ArrayList<Int>(); var roadW = ArrayList<Double>(); val removals = ArrayList<Int>(); val degs = HashMap<Int, Double>()
         val extraMarks = ArrayList<Pair<Mark, Pair<Double, Double>>>()
-        // Mapped crossing ways first, then crossing nodes: a node whose band lands on a way's band is the same crossing, drawn once.
+        // Mapped crossing ways first, then crossing nodes: a node whose band lands on a way's band is the same crossing, drawn once. A walk off a tile comes last.
         val dropUnmatched = roads.isNotEmpty()
-        for ((i, m) in marks.withIndex().sortedBy { (it.value.source == "node") }) {
+        for ((i, m) in marks.withIndex().sortedBy { when (it.value.source) { "tile" -> 2; "node" -> 1; else -> 0 } }) {
             if (m.kind != Kind.CROSSWALK || m.points.size < 2) continue
             val sq = squareToRoad(m.points, roads)
-            if (sq.way == null && dropUnmatched) { removals += i; continue } // no road of any kind within SQUARE_ROAD_M
+            val tile = m.source == "tile"
+            if (sq.way == null && (dropUnmatched || tile)) { removals += i; continue } // no road of any kind within SQUARE_ROAD_M
+            if (tile && sq.slant > WALK_MAX_DEG) { removals += i; continue }
             if (sq.way != null && sq.slant > SQUARE_MAX_DEG) { removals += i; continue } // near-parallel sidewalk stub, not a real crossing
             if (sq.slant > SCRAMBLE_DEG) {
                 val a = m.points.first(); val b = m.points.last()
@@ -779,6 +800,8 @@ object PaintedRoads {
             if (sq.way != null && line.size == 2) {
                 val pieces = splitAndCapToRoads(line, roads, widthOf, edgeExtra, strictContain)
                 if (pieces.isEmpty()) { removals += i; continue } // reaches no road pavement, or under MIN_WALK_M
+                // Less than half of the painted walk lies on this road: it belongs to one we do not have.
+                if (tile && pieces.sumOf { it[0].distanceTo(it[1]) } < (m.points[0].distanceTo(m.points[1]) - 2 * WALK_REACH_M) / 2) { removals += i; continue }
                 val rw = widthOf(sq.way)
                 // Re-square each split carriageway span to the specific carriageway it sits on (handles angled slip ramps beside a main road!).
                 var placedFirst = false
@@ -791,6 +814,7 @@ object PaintedRoads {
                     val deg = subSq.way?.let { subSq.roadDeg } ?: sq.roadDeg
                     val wHere = subSq.way?.let(widthOf) ?: rw
                     if (m.source == "node" && idx.any { o -> bandsClash(finalLine[0], finalLine[1], marks[o].points[0], marks[o].points[1], NODE_DUPLICATE_M) }) continue
+                    if (tile && (idx.any { o -> sameCrossing(finalLine, marks[o].points) } || extraMarks.any { sameCrossing(finalLine, it.first.points) })) continue
                     if (!placedFirst) {
                         marks[i] = m.copy(points = finalLine, layer = paintLayer((subSq.way ?: sq.way).tags))
                         idx += i; roadW += wHere; degs[i] = deg
@@ -844,7 +868,9 @@ object PaintedRoads {
         for (i in idx.indices) for (j in i + 1 until idx.size) {
             val mi = marks[idx[i]]; val mj = marks[idx[j]]
             if (!bandsClash(mi.points[0], mi.points[1], mj.points[0], mj.points[1], BAND_CLEAR_M)) continue
-            val k = if (roadW[i] <= roadW[j]) i else j
+            // Where a walk off a tile and a mapped crossing meet, only the walk gives way.
+            val gives = if ((mi.source == "tile") == (mj.source == "tile")) null else if (mi.source == "tile") i else j
+            val k = gives ?: if (roadW[i] <= roadW[j]) i else j
             val m = marks[idx[k]]
             val mid = LatLng((m.points[0].lat + m.points[1].lat) / 2, (m.points[0].lng + m.points[1].lng) / 2)
             val node = nodePts.values.minByOrNull { it.distanceTo(mid) } ?: continue
@@ -862,7 +888,7 @@ object PaintedRoads {
             if (!clashes(k)) continue
             marks[idx[k]] = m
             val lenI = marks[idx[i]].points[0].distanceTo(marks[idx[i]].points[1]); val lenJ = marks[idx[j]].points[0].distanceTo(marks[idx[j]].points[1])
-            val si = if (lenI <= lenJ) i else j
+            val si = gives ?: if (lenI <= lenJ) i else j
             val other = marks[idx[if (si == i) j else i]]
             val oc = LatLng((other.points[0].lat + other.points[1].lat) / 2, (other.points[0].lng + other.points[1].lng) / 2)
             var sm = marks[idx[si]]
@@ -978,8 +1004,9 @@ object PaintedRoads {
      * traffic side ([PaintedRoadRules.centerColor]); unknown paints white, right-hand traffic. The browse map's marks
      * ([mainlineArrows] false) follow the measured lane-line rules of [PaintedRoadRules]; the drive keeps its own. [mapRoads]: the marks lie on the
      * map's own road lines ([basemapWidth40M]), so a crosswalk runs from edge to edge of those and a road gets a surface only where it is wider.
+     * [walks]: crossings Google's street tiles show (`GCrossings`); one is drawn where OpenStreetMap maps none.
      */
-    fun build(ways0: List<Way>, nodes0: List<Node> = emptyList(), mainlineArrows: Boolean = false, country: String? = null, mapRoads: Boolean = false): List<Mark> {
+    fun build(ways0: List<Way>, nodes0: List<Node> = emptyList(), mainlineArrows: Boolean = false, country: String? = null, mapRoads: Boolean = false, walks: List<List<LatLng>> = emptyList()): List<Mark> {
         // Deterministic: every map that is iterated keeps insertion order and ties between equal candidates fall to the first in input order;
         // with [canonicalOrder] the input order itself is made a content order first.
         val ways = if (canonicalOrder) ways0.sortedWith(WAY_ORDER) else ways0
@@ -1015,6 +1042,11 @@ object PaintedRoads {
         val crossingWayVertices = HashSet<Long>()
         for (w in ways) if (w.tags["footway"] == "crossing" || w.tags["cycleway"] == "crossing") for (p in w.points) crossingWayVertices += key(p)
         stopsAndNodeCrossings(crossMarks, ways, layouts, nodes, jn, crossingWayVertices, country, !mainlineArrows, sideRoads)
+        // The longest first: one seen on tiles of two zooms, or cut in one of them, is drawn from its longest piece.
+        for (w in walks.sortedByDescending { it[0].distanceTo(it[1]) }) {
+            val back = w[1].bearingTo(w[0])
+            crossMarks += Mark(Kind.CROSSWALK, listOf(w[0].destinationPoint(WALK_REACH_M, back), w[1].destinationPoint(WALK_REACH_M, back + 180.0)), source = "tile")
+        }
         val crossingWidthOf: (Way) -> Double = { w ->
             if (mainlineArrows) {
                 // The width the map draws the road at, less a little, so bars never hang over its edge.

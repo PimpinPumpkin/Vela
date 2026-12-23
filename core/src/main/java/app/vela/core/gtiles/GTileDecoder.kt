@@ -119,19 +119,20 @@ object GTileDecoder {
         return GTileKey(z, x, y)
     }
 
-    /** One tile from its [Part.payload], or null when it is damaged. A single damaged shape only leaves itself out. */
-    fun decode(payload: ByteArray): GTile? = try {
+    /** One tile from its [Part.payload], or null when it is damaged. A single damaged shape only leaves itself out.
+     *  [only]: just the areas with this type number, and nothing else is read. */
+    fun decode(payload: ByteArray, only: Int? = null): GTile? = try {
         var key: GTileKey? = null
         var extent = 0
         val areas = ArrayList<GArea>(); val lines = ArrayList<GLine>(); val names = ArrayList<GName>()
         val top = Pb(payload)
         while (top.next()) {
-            if (top.wire != 2) continue
+            if (top.wire != 2 || (only != null && (top.num == 7 || top.num == 10))) continue
             when (top.num) {
                 1 -> key = place(top.sub())
                 2 -> { val h = top.sub(); while (h.next()) if (h.isInt(2)) extent = EXTENTS.getOrElse(h.v.toInt()) { 0 } }
                 7 -> block(top, 3, 20) { p, t -> line(p, t)?.let { lines += it } }
-                8 -> block(top, 3, 17) { p, t -> area(p, t)?.let { areas += it } }
+                8 -> block(top, 3, 17) { p, t -> if (only == null || only in t) area(p, t)?.let { areas += it } }
                 10 -> block(top, 4, 31) { p, t -> name(p, t)?.let { names += it } }
             }
         }

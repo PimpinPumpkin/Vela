@@ -98,6 +98,7 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
                 val b = driveBox?.takeIf { DrivePaint.holds(it, here, need) } ?: driveFeed.shown?.box?.takeIf { DrivePaint.holds(it, here, need) }
                     ?: DrivePaint.boxAround(ahead(DrivePaint.LEAD_M))
                 driveBox = b
+                if (at != null) StreetTiles.wantRoad(context, DrivePaint.streetTiles(::ahead))
                 val (soon, later) = DrivePaint.ahead(::ahead)
                 driveFeed.step(b, soon, later)?.let { got ->
                     if (!PaintedRoadsLayer.shows(got.marks)) withContext(Dispatchers.Default) { runCatching { PaintedRoadsLayer.prepare(got.marks, drive = true) } }

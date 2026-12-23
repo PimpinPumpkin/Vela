@@ -13,6 +13,9 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,6 +40,9 @@ class GTileSource(
     /** Asked for and not in the answer: not asked again while the app runs. */
     private val void = ConcurrentHashMap.newKeySet<Pair<String, GTileKey>>()
     @Volatile private var askedAt = 0L
+    private val streets = MutableStateFlow(0)
+    /** Counts up when street tiles came: their crosswalks may be new ([GCrossings]). */
+    val streetsCame: StateFlow<Int> = streets
 
     init {
         val (format, closed) = runCatching { File(dir, STATE).readText().split(' ').map { it.trim().toLong() } }.getOrNull()?.takeIf { it.size == 2 } ?: listOf(0L, 0L)
@@ -91,6 +97,7 @@ class GTileSource(
         val parts = GTileDecoder.split(body)
         if (parts.isEmpty()) return 0
         for (p in parts) { store.put(lang, p.key, p.payload); void.remove(lang to p.key) }
+        if (parts.any { it.key.z >= GCrossings.TILES }) streets.update { it + 1 }
         val came = parts.mapTo(HashSet()) { it.key }
         for (k in keys) if (k !in came) void += lang to k
         return parts.size

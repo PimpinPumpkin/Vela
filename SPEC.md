@@ -8365,6 +8365,15 @@ z14.2. The sizes and which road has which line were measured on the street paint
   `ZEBRA_BAR_M` 0.86 m wide every `ZEBRA_STEP_M` 1.50 m, `bandDepth` 3.6 to 5.2 m deep. A crossing
   tagged unmarked has none. Lane and center lines stop before a crosswalk, else 8 to 22 m short of an
   intersection by the width of the road that crosses.
+- **Crosswalks the map data lacks** (`GCrossings`, `ui/map/StreetTiles`). With "Detailed map from Google" on,
+  the street tiles of Google's map (3.9) hold every painted bar as a small shape of its own (type 3579, from
+  tile zoom 17). Bars next to each other are one walk; it goes through the same steps as a mapped crossing
+  and is drawn with Vela's own bars. A mapped crossing always wins and never moves: a walk within 10 m of one
+  along the road, or 5 m of its middle, is that crossing. Left out too: a walk over 20 degrees off square, one
+  with less than half of it on a road Vela has, and one a missing tile may cut off. On tiles of eight cities
+  that adds 107 to 1,242. The browse map asks for nothing: it reads the tiles its ground brought. A drive asks
+  for those of the next 3 km when the next 700 m has none, within the same limit as its ground, at most one
+  request in 20 s and never again for 30 days.
 - **Which road has which line** (`PaintedRoadRules`, `PaintConvention`). Lane lines need a lane count or
   turn lanes in the tags. A center line is yellow in the Americas and white elsewhere, and outside the US
   and Canada a street under secondary class has one only when it is tagged. Plazas, pavers, covered and

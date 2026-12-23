@@ -1,6 +1,8 @@
 package app.vela.ui.map
 
 import app.vela.core.data.LowDataMode
+import app.vela.core.gtiles.GCrossings
+import app.vela.core.gtiles.GTileKey
 import app.vela.core.model.LatLng
 import kotlin.math.cos
 
@@ -43,6 +45,19 @@ internal object DrivePaint {
         val later = generateSequence(SOON_M + STEP_M) { it + STEP_M }.takeWhile { it <= REACH_M }.map { boxAround(at(LEAD_M + it)) }.toList()
         return listOf(boxAround(at(LEAD_M + SOON_M))) to later
     }
+
+    /** Google's street tiles under the next [ROAD_M] of the road ([at]) and [BESIDE_M] beside it, the nearest first: they hold the crosswalks
+     *  OpenStreetMap does not map. */
+    fun streetTiles(at: (Double) -> LatLng): List<GTileKey> = generateSequence(0.0) { it + ROAD_STEP_M }.takeWhile { it <= ROAD_M }.flatMap { m ->
+        val p = at(m)
+        val up = BESIDE_M / 111_320.0; val side = up / cos(Math.toRadians(p.lat)).coerceAtLeast(0.1)
+        val b = GoogleAreasPlan.Box(GoogleAreasPlan.worldX(p.lng - side), GoogleAreasPlan.worldY(p.lat + up), GoogleAreasPlan.worldX(p.lng + side), GoogleAreasPlan.worldY(p.lat - up))
+        GoogleAreasPlan.cover(b, GCrossings.TILES).asSequence()
+    }.distinct().take(ROAD_TILES).toList()
+    private const val ROAD_M = 3000.0
+    private const val ROAD_STEP_M = 60.0
+    private const val BESIDE_M = 20.0
+    private const val ROAD_TILES = 40
 
     /** Has the paint of [box] made while the route is looked at; the drive finds it as its feed's last one. Ends when it is whole, or after a minute. */
     suspend fun warm(feed: StreetPaintFeed, box: DoubleArray) {

@@ -8,6 +8,7 @@ import app.vela.core.data.PaintSquareStore
 import app.vela.core.data.PaintSquares
 import app.vela.core.data.PaintSupply
 import app.vela.core.data.PaintedRoads
+import app.vela.core.model.LatLng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -21,24 +22,26 @@ import kotlin.math.abs
 
 /**
  * The street paint of one box at a time, for the browse map or the drive: from the squares kept on the phone, what there is of them, while the
- * missing ones are asked for. The feed lives as long as the process, so a new style finds the paint of the old one ready made. The browse map's
+ * missing ones are asked for, with the crosswalks only Google's street tiles have ([StreetTiles]). The feed lives as long as the process, so a new style finds the paint of the old one ready made.
+ * The browse map's
  * box is 7 by 3 squares, long the way the map goes, and gives way to the next one only when its edge comes near or the map rests.
  */
 internal class StreetPaintFeed private constructor(private val supply: PaintSupply, private val drive: Boolean) {
     /** [missing]: squares of the box not on the phone yet. */
-    class Shown(val box: DoubleArray, val ways: List<PaintedRoads.Way>, val nodes: List<PaintedRoads.Node>, val marks: List<PaintedRoads.Mark>, val missing: Int)
+    class Shown(val box: DoubleArray, val ways: List<PaintedRoads.Way>, val nodes: List<PaintedRoads.Node>, val marks: List<PaintedRoads.Mark>, val missing: Int,
+        internal val walks: List<List<LatLng>> = emptyList())
 
     /** The last paint made; the one of an earlier box while there is none for the new one. Its lists stay the same objects while nothing in them changed. */
     @Volatile var shown: Shown? = null
         private set
     private var seen = -1
 
-    /** Counts up when squares came, or the map stands where nothing was laid out yet ([looked]). */
-    val arrivals: Int get() = supply.arrivals.value + moves.value
+    /** Counts up when squares or Google's street tiles came, or the map stands where nothing was laid out yet ([looked]). */
+    val arrivals: Int get() = supply.arrivals.value + StreetTiles.came.value + moves.value
 
     /** Waits until that changed since [since], [ms] at most. */
     suspend fun await(since: Int, ms: Long) {
-        withTimeoutOrNull(ms) { combine(supply.arrivals, moves) { a, b -> a + b }.first { it != since } }
+        withTimeoutOrNull(ms) { combine(supply.arrivals, StreetTiles.came, moves) { a, b, c -> a + b + c }.first { it != since } }
     }
 
     /** Paint ready made, newest first: the last start's, the ones of the places just left, and the one the map is moving to ([readyNext]). */
@@ -78,8 +81,10 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         (comes(roomLat(box), lat - midLat(box), north, 1.0) || comes(roomLng(box), lng - midLng(box), east, Math.cos(Math.toRadians(lat))))
 
     /** While a hand moves the map: nothing to do for this place, the loop sleeps on. */
-    fun quiet(box: DoubleArray, lat: Double, lng: Double): Boolean = seen == supply.arrivals.value && !due(box, lat, lng) && !nextDue &&
+    fun quiet(box: DoubleArray, lat: Double, lng: Double): Boolean = seen == news() && !due(box, lat, lng) && !nextDue &&
         asked?.let { abs(lat - midLat(it)) <= (it[2] - it[0]) / 6 && abs(lng - midLng(it)) <= SQUARE / 2 } == true
+
+    private fun news() = supply.arrivals.value + StreetTiles.came.value
 
     /** 3 by 3 squares around the point: what is asked for, and what a place with no paint yet gets first. */
     fun small(lat: Double, lng: Double) = boxAt(lat, lng, 3, 3)
@@ -164,7 +169,10 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         val screen = small(n.lat, n.lng)
         return withContext(Dispatchers.Default) {
             aside {
-                supply.view(box)?.takeIf { it.ways.isNotEmpty() && supply.view(screen)?.missing == 0 }?.let { v -> Shown(box, v.ways, v.nodes, marks(box, v), v.missing) }
+                supply.view(box)?.takeIf { it.ways.isNotEmpty() && supply.view(screen)?.missing == 0 }?.let { v ->
+                    val walks = walks(box)
+                    Shown(box, v.ways, v.nodes, marks(box, v, walks), v.missing, walks)
+                }
             }
         }?.also { keep(it) }
     }
@@ -185,19 +193,20 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         }
         val old = shown
         if (!drive && old != null && old.box !== box && old.marks.isNotEmpty()) keep(old) // the way back finds it
-        val n = supply.arrivals.value // a move alone changes nothing in the squares
+        val n = news() // a move alone changes nothing in the squares
         if (old == null || old.box !== box || n != seen) {
             val v = withContext(Dispatchers.IO) {
                 if (url.isEmpty()) supply.view(box)
                 else runCatching { PaintedRoads.fetchFrom(http, url) }.getOrNull()?.let { PaintSupply.View(it.first, it.second, 0) }
             }
+            val walks = if (v == null) emptyList() else withContext(Dispatchers.IO) { walks(box) }
             if (v != null) {
-                shown = if (old != null && v.ways == old.ways && v.nodes == old.nodes) Shown(box, old.ways, old.nodes, old.marks, v.missing)
+                shown = if (old != null && v.ways == old.ways && v.nodes == old.nodes && walks == old.walks) Shown(box, old.ways, old.nodes, old.marks, v.missing, old.walks)
                 else {
-                    val marks = withContext(Dispatchers.Default) { marks(box, v) }
-                    Log.i(TAG, "${if (drive) "drive: " else ""}${v.ways.size} ways, ${v.nodes.size} nodes, ${marks.size} marks, ${v.missing} squares missing")
+                    val marks = withContext(Dispatchers.Default) { marks(box, v, walks) }
+                    Log.i(TAG, "${if (drive) "drive: " else ""}${v.ways.size} ways, ${v.nodes.size} nodes, ${marks.size} marks (${marks.count { it.source == "tile" }} of ${walks.size} crosswalks from tiles), ${v.missing} squares missing")
                     if (!drive && ask && marks.isNotEmpty()) last?.edit()?.putString(LAST, box.joinToString(","))?.apply()
-                    Shown(box, v.ways, v.nodes, marks, v.missing)
+                    Shown(box, v.ways, v.nodes, marks, v.missing, walks)
                 }
             }
             seen = n
@@ -206,8 +215,9 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         return shown?.takeIf { it.box[0] <= box[2] && it.box[2] >= box[0] && it.box[1] <= box[3] && it.box[3] >= box[1] } // not the paint of a place left behind
     }
 
-    private fun marks(box: DoubleArray, v: PaintSupply.View): List<PaintedRoads.Mark> =
-        PaintedRoads.build(v.ways, v.nodes, mainlineArrows = drive, country = DrivingConvention.countryAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), mapRoads = true)
+    private fun walks(box: DoubleArray) = runCatching { StreetTiles.crossings(box, far = drive) }.getOrDefault(emptyList())
+    private fun marks(box: DoubleArray, v: PaintSupply.View, walks: List<List<LatLng>>): List<PaintedRoads.Mark> =
+        PaintedRoads.build(v.ways, v.nodes, mainlineArrows = drive, country = DrivingConvention.countryAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), mapRoads = true, walks = walks)
 
     companion object {
         private const val TAG = "VelaPaint"
@@ -270,7 +280,8 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
             val box = p.getString(LAST, null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.toDoubleArray()?.takeIf { it.size == 4 } ?: return
             val feed = browse(context)
             val v = supply(context).view(box) ?: return
-            if (feed.shown == null) feed.keep(Shown(box, v.ways, v.nodes, feed.marks(box, v), v.missing))
+            val walks = feed.walks(box)
+            if (feed.shown == null) feed.keep(Shown(box, v.ways, v.nodes, feed.marks(box, v, walks), v.missing, walks))
         }
 
         /** Work ahead of need, behind everything that draws. */
