@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.bearingTo
 import app.vela.core.model.destinationPoint
 import app.vela.core.model.distanceTo
+import app.vela.core.roadsurface.PavementWidths
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -381,7 +382,7 @@ object PaintedRoads {
     private const val SCRAMBLE_DEG = 42.0
     private const val SCRAMBLE_M = 4.0
     /** A side road under a crossing, meters: an alley or a parking entrance, wider than the hairline the map draws for it. */
-    private const val SERVICE_M = 5.0
+    private const val SERVICE_M = PavementWidths.SERVICE_M
     /** Roads the paint reads only where a marked crossing touches them ([crossedSideRoads]). */
     private val SIDE_ROADS = setOf("service", "busway")
     /** Share along a segment, with slack: a crossing usually meets its road exactly at a shared vertex, which rounding can put just off both segments. */
@@ -978,8 +979,9 @@ object PaintedRoads {
      * traffic side ([PaintedRoadRules.centerColor]); unknown paints white, right-hand traffic. The browse map's marks
      * ([mainlineArrows] false) follow the measured lane-line rules of [PaintedRoadRules]; the drive keeps its own. [mapRoads]: the marks lie on the
      * map's own road lines ([basemapWidth40M]), so a crosswalk runs from edge to edge of those and a road gets a surface only where it is wider.
+     * [pavement]: the browse map draws the streets' own pavement (`RoadSurface`), and the marks reach its curbs.
      */
-    fun build(ways0: List<Way>, nodes0: List<Node> = emptyList(), mainlineArrows: Boolean = false, country: String? = null, mapRoads: Boolean = false): List<Mark> {
+    fun build(ways0: List<Way>, nodes0: List<Node> = emptyList(), mainlineArrows: Boolean = false, country: String? = null, mapRoads: Boolean = false, pavement: Boolean = false): List<Mark> {
         // Deterministic: every map that is iterated keeps insertion order and ties between equal candidates fall to the first in input order;
         // with [canonicalOrder] the input order itself is made a content order first.
         val ways = if (canonicalOrder) ways0.sortedWith(WAY_ORDER) else ways0
@@ -1019,7 +1021,7 @@ object PaintedRoads {
             if (mainlineArrows) {
                 // The width the map draws the road at, less a little, so bars never hang over its edge.
                 (mapWidthM(w, layouts[w]) - 0.4).coerceAtLeast(3.0)
-            } else {
+            } else if (pavement) PavementWidths.widthM(w.tags) else {
                 val l = layouts[w]
                 if (l == null) SERVICE_M else { // a side road
                     val ruled = if (w.tags["highway"] == "motorway_link") l.width else PaintedRoadRules.width(w.tags, l.oneway)
@@ -1027,8 +1029,8 @@ object PaintedRoads {
                 }
             }
         }
-        val crossEdgeExtra = if (mainlineArrows) 0.0 else DRAWN_EDGE_M
-        settleCrossings(crossMarks, roads + sideRoads, jn, crossEdgeExtra, strictContain = mainlineArrows, widthOf = crossingWidthOf)
+        val crossEdgeExtra = if (mainlineArrows || pavement) 0.0 else DRAWN_EDGE_M
+        settleCrossings(crossMarks, roads + sideRoads, jn, crossEdgeExtra, strictContain = mainlineArrows || pavement, widthOf = crossingWidthOf)
         val crossed = crossedRoads(crossMarks, roads + sideRoads)
         // The basemap draws a side road as a hairline up close, so a crossed one gets its pavement under the bars.
         if (!mainlineArrows) for (w in sideRoads) if (w in crossed) {
@@ -1061,7 +1063,7 @@ object PaintedRoads {
             val drawFwEdges = drawFwStyle && (hw == "motorway" || l.fwd >= 2)
             var surfaceDrawn = false
             val ruled = !mainlineArrows && PaintedRoadRules.appliesTo(t["highway"])
-            val road = if (ruled) PaintedRoadRules.Road(t, l.oneway, country) else null
+            val road = if (ruled) PaintedRoadRules.Road(t, l.oneway, country, pavement) else null
             // P2: a plaza, pedestrian way, unmarked or covered road carries no paint at all (browse map; the 2D drive keeps its own rules).
             val bare = !mainlineArrows && PaintedRoadRules.isUnmarked(t)
             val bikes = if (bare) 0 else (if (l.bikeRight) 1 else 0) + (if (l.bikeLeft) 1 else 0)
@@ -1163,7 +1165,7 @@ object PaintedRoads {
         }
         if (!mainlineArrows) intersectionFills(out, roads, jn)
         out += crossMarks
-        medians(out, layouts, roads, jn, bands, !mainlineArrows, mapRoads)
+        medians(out, layouts, roads, jn, bands, !mainlineArrows, mapRoads, pavement)
         return out
     }
 
@@ -1305,7 +1307,8 @@ object PaintedRoads {
 
     /** The width a road is drawn at: its SURFACE mark's (browse rules width + 0.6 m drawn line, else lane width + 0.6 m), or the map's own where that is wider,
      *  so a median fills exactly the gap between the two drawn carriageways. */
-    private fun drawnSurfaceWidth(w: Way, l: Layout, ruledBrowse: Boolean, mapRoads: Boolean): Double {
+    private fun drawnSurfaceWidth(w: Way, l: Layout, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean): Double {
+        if (pavement && ruledBrowse && paintLayer(w.tags) == 0) return PavementWidths.widthM(w.tags)
         val bikes = (if (l.bikeRight) 1 else 0) + (if (l.bikeLeft) 1 else 0)
         val base = if (ruledBrowse && PaintedRoadRules.appliesTo(w.tags["highway"])) PaintedRoadRules.width(w.tags, l.oneway) else l.width
         val own = base + bikes * 2 * BIKE_OUT_M + 0.6
@@ -1412,7 +1415,7 @@ object PaintedRoads {
     /** Medians: a one-way half of a divided road paired with the opposite-direction half of the same
      *  name 8 to 40 m away; the strip between their ACTUAL drawn surfaces is filled. Each pair is drawn once,
      *  stopping well clear of intersections, crosswalks, and any third road/turn-bay passing between them. */
-    private fun medians(out: MutableList<Mark>, layouts: Map<Way, Layout>, roads: List<Way>, jn: Set<Long>, bands: List<Band>, ruledBrowse: Boolean, mapRoads: Boolean) {
+    private fun medians(out: MutableList<Mark>, layouts: Map<Way, Layout>, roads: List<Way>, jn: Set<Long>, bands: List<Band>, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean) {
         val halves = roads.filter { w -> layouts[w]?.oneway == true && w.tags["name"] != null }
         if (halves.size < 2) return
         val cell = 0.0006
@@ -1440,8 +1443,8 @@ object PaintedRoads {
             val seenJn = HashSet<Long>()
             for (w in roads) for (p in w.points) { val k = key(p); if (k in jn && seenJn.add(k)) jnPts += p }
         }
-        val surfaceW = DoubleArray(roads.size) { drawnSurfaceWidth(roads[it], layouts.getValue(roads[it]), ruledBrowse, mapRoads) }
-        val halfW = DoubleArray(halves.size) { drawnSurfaceWidth(halves[it], layouts.getValue(halves[it]), ruledBrowse, mapRoads) }
+        val surfaceW = DoubleArray(roads.size) { drawnSurfaceWidth(roads[it], layouts.getValue(roads[it]), ruledBrowse, mapRoads, pavement) }
+        val halfW = DoubleArray(halves.size) { drawnSurfaceWidth(halves[it], layouts.getValue(halves[it]), ruledBrowse, mapRoads, pavement) }
         for ((ai, a) in halves.withIndex()) {
             val la = layouts.getValue(a)
             val name = a.tags["name"]

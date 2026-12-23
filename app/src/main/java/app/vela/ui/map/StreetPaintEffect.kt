@@ -84,7 +84,7 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
             val arrivals = active.arrivals
             val lookedAt = SystemClock.uptimeMillis()
             val dial = StreetPaint.source(AppTune.local("paintedRoads")?.toInt(), StreetPaint.on.value, navMode)
-            if (dial != mode) { runCatching { PaintedRoadsLayer.clear(style) }; box = null; painted = null; mode = dial }
+            if (dial != mode) { runCatching { PaintedRoadsLayer.clear(style); PavementLayer.clear(style) }; box = null; painted = null; mode = dial }
             val driveOn = dial == 0 && driving && StreetPaint.on.value
             if (!driveOn && driveBox != null) { runCatching { PaintedRoadsLayer.clearDrive(style) }; driveBox = null }
             val cam = map.cameraPosition
@@ -109,8 +109,8 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
                 if (cam.zoom >= PaintedRoadsLayer.ZEBRA_MIN_ZOOM) {
                     val stands = box
                     val bare = !feed.inside(stands, t.lat, t.lng)
-                    // While the map moves the loop only looks whether there is anything to do.
-                    if (stands != null && painted === stands && !pace.still() && !veil.closed && feed.quiet(stands, t.lat, t.lng)) { feed.await(arrivals, 800L); continue }
+                    // While the map moves the loop only looks whether there is anything to do. From the pavement's zoom on there is: it follows the map.
+                    if (stands != null && painted === stands && cam.zoom < PavementLayer.FROM_ZOOM && !pace.still() && !veil.closed && feed.quiet(stands, t.lat, t.lng)) { feed.await(arrivals, 800L); continue }
                     // A place without paint gets the small box first, as soon as it can. Else a new box goes up only when the old one's edge
                     // comes near; a small one gives way to the wide one at rest.
                     if (bare || feed.due(stands, t.lat, t.lng) || stands != null && feed.isSmall(stands) && pace.still()) {
@@ -137,6 +137,9 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
                         if (swap && painted != null) delay(32) // the lines and the bars on different frames
                         painted = got.box
                         runCatching { PaintedRoadsLayer.updateZebra(style) }
+                        runCatching { PavementLayer.update(style, got.ways, cam.zoom, t.lat, t.lng, dark) { pace.rest(lookedAt) } }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                        if (veil.closed) veil.hang(style)
                         if (veil.closed && !pace.fast()) runCatching { veil.look(map, style, got.ways, got.marks) }
                     }
                     // The place the map is moving to, before it is there.

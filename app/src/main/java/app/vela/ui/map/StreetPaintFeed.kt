@@ -207,7 +207,7 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
     }
 
     private fun marks(box: DoubleArray, v: PaintSupply.View): List<PaintedRoads.Mark> =
-        PaintedRoads.build(v.ways, v.nodes, mainlineArrows = drive, country = DrivingConvention.countryAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), mapRoads = true)
+        PaintedRoads.build(v.ways, v.nodes, mainlineArrows = drive, country = DrivingConvention.countryAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), mapRoads = drive, pavement = !drive)
 
     companion object {
         private const val TAG = "VelaPaint"

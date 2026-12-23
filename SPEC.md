@@ -8320,7 +8320,7 @@ z14.2. The sizes and which road has which line were measured on the street paint
   and Canada a street under secondary class has one only when it is tagged. Plazas, pavers, covered and
   unpaved roads have no paint. The browse map draws left and right arrows only. A one-way freeway has
   edge lines 0.84 m inside the deck, the one at the median cream in the US, Canada and the UK.
-- **The map's own road widths.** `PaintedRoads.basemapWidth40M` is the table of `RoadWidths` above
+- **The map's own road widths,** in a drive and further out. `PaintedRoads.basemapWidth40M` is the table of `RoadWidths` above
   (`StreetPaintTest` holds them together). A crosswalk runs from edge to edge of the drawn road, a
   median fills the gap the two drawn halves leave, and a road gets a surface of its own only where its
   lanes need more room than the map gives it.
@@ -8354,6 +8354,22 @@ z14.2. The sizes and which road has which line were measured on the street paint
 - **On the map.** Ground paint lies above the roads and under the bridges, the paint of a bridge
   (OpenStreetMap's `layer` 1 and up) above them, its crosswalks too, all of it under the route line and every label. In a
   drive it is brighter, and the lanes are fitted to the width the drive's road has.
+- **The pavement** (`core/roadsurface/RoadSurface`, `ui/map/PavementLayer`). On the browse map from z16.5
+  the streets are pavement: one outline with corners rounded at 4.5 m, a 2 m sidewalk beside it (dotted from
+  z18.5) and, by night, a hairline curb. It is made from the ways the paint holds, for one window of the map 40
+  percent larger than the screen (at least 30 m), on a distance field with cells of 0.35 m or more, 300,000 of
+  them at most. A closing of the shape rounds the corners; what it adds is kept near junctions, so the gap
+  between the halves of a divided road stays open, and a hole under 10 m2 is filled. No library and no download.
+  - `PavementWidths`: a `width` tag up to 1.15 times the rule, else 2.25 m a lane and a constant by class and
+    direction, else the median of the class. One rule for the world, fitted on the outlines Google Maps draws at
+    103 junctions; at 65 others it is 1.75 m off at the median. Service roads have 5 m; parking aisles, driveways,
+    tunnels and bridges none (a bridge keeps the map's own line and the paint's surface above it).
+  - The browse map's marks reach its curbs (`PaintedRoads.build`, `pavement`); a drive's keep the map's widths.
+  - While it is drawn the map's own road lines on the ground get narrower from z16.5 to 17
+    (`RoadWidths.UNDER_PAVEMENT_M`), or they would show beside a narrow street's sidewalk, and the paint's own
+    surface line is hidden. Where the streets are not on the phone yet the map is as without it. It is made
+    again when the map has moved 60 percent of the margin or half a zoom, and waits for the basemap with the paint. It goes with the Street paint setting;
+    a drive and the other OpenFreeMap looks do not have it. logcat `VelaPavement`.
 - `debug.vela.tune.paintedRoads` 1 draws the California bake instead, 2 the paint of the phone in a
   drive too, 0 nothing; `debug.vela.paintUrl` reads a saved Overpass reply. logcat `VelaPaint`.
 

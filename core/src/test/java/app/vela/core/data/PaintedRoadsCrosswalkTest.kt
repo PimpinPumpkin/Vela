@@ -53,6 +53,12 @@ class PaintedRoadsCrosswalkTest {
         assertEquals(1, level(mapOf("bridge" to "yes", "layer" to "1")))
     }
 
+    @Test fun `on the pavement a crosswalk runs from curb to curb`() {
+        val walk = PaintedRoads.Way(xwTags, listOf(LatLng(38.5450, -121.7402), LatLng(38.5450, -121.7398)))
+        val m = PaintedRoads.build(listOf(road, walk), emptyList(), pavement = true).single { it.kind == Kind.CROSSWALK }
+        assertEquals(app.vela.core.roadsurface.PavementWidths.widthM(road.tags), m.points.first().distanceTo(m.points.last()), 0.3)
+    }
+
     @Test fun `a partial end bar is kept down to 0_2 m and dropped below`() {
         // 9.5 m walk: bar edges at +-(4.5 + 0.43) = 4.93 > 4.75, so the end bars are cut to 4.75 - 4.07 = 0.68 m.
         val a = mid.destinationPoint(4.75, 270.0); val b = mid.destinationPoint(4.75, 90.0)

@@ -307,7 +307,8 @@ internal object PaintedRoadsLayer {
         val kinds = marks.mapTo(HashSet()) { Triple(it.kind, it.freeway, it.layer >= 1) }
         fun has(k: PaintedRoads.Kind, fw: Boolean?, bridge: Boolean) = kinds.any { it.first == k && (fw == null || it.second == fw) && it.third == bridge }
         for ((sfx, bridge) in listOf("" to false, "-b" to true)) for ((id, k, fw) in KIND_LAYERS) {
-            style.getLayer("vela-paint-$id$sfx")?.setProperties(PropertyFactory.visibility(if (has(k, fw, bridge)) Property.VISIBLE else Property.NONE))
+            val covered = id == "surface" && !bridge && PavementLayer.drawn // its round ends would stick out of the pavement
+            style.getLayer("vela-paint-$id$sfx")?.setProperties(PropertyFactory.visibility(if (has(k, fw, bridge) && !covered) Property.VISIBLE else Property.NONE))
         }
         lastMarks = marks; lastKey = key
     }
@@ -345,13 +346,20 @@ internal object PaintedRoadsLayer {
         Triple("center", PaintedRoads.Kind.CENTER, null), Triple("arrow", PaintedRoads.Kind.ARROW, null), Triple("zebra", PaintedRoads.Kind.CROSSWALK, null),
     )
 
+    /** The one road color of a look that has one (Classic, AMOLED); the Modern look's ramp cannot be read back and gives null. */
+    fun flatRoad(style: Style): Int? = ((style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
+        ?.let { c -> runCatching { org.maplibre.android.utils.ColorUtils.rgbaToColor(c) }.getOrNull() ?: runCatching { android.graphics.Color.parseColor(c) }.getOrNull() }
+
+    /** Shows or hides the paint's own street surface, which the pavement stands in for. */
+    fun showSurface(style: Style, on: Boolean) {
+        style.getLayer("vela-paint-surface")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
+    }
+
     private fun addLayers(style: Style, src: String, sourceLayer: String?, dark: Boolean) {
         val suffix = if (dark) "-b" else "-l"
         ensureArrowImages(style, suffix, if (dark) android.graphics.Color.parseColor(DARK_LANE) else 0xFFFFFFFF.toInt())
         for (id in listOf(ZEBRA_SRC, FILL_SRC)) if (style.getSource(id) == null) style.addSource(geoJson(id))
-        // A look with one flat road color (Classic, AMOLED) gives it to the surface; the Modern look's ramp cannot be read back, so it is made again.
-        val flat = ((style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
-            ?.let { c -> runCatching { org.maplibre.android.utils.ColorUtils.rgbaToColor(c) }.getOrNull() ?: runCatching { android.graphics.Color.parseColor(c) }.getOrNull() }
+        val flat = flatRoad(style)
         fun freeway() = Expression.eq(Expression.coalesce(Expression.get("fw"), Expression.literal(0)), Expression.literal(1))
         val street = if (flat != null) Expression.color(flat) else if (dark) Ramps.color(DarkGround.STREET) else Ramps.expression(LightGround.STREET)
         val surface = when {

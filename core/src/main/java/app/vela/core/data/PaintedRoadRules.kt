@@ -1,5 +1,7 @@
 package app.vela.core.data
 
+import app.vela.core.roadsurface.PavementWidths
+
 import app.vela.core.data.PaintedRoads.Color
 import app.vela.core.data.PaintedRoads.Kind
 
@@ -122,10 +124,10 @@ object PaintedRoadRules {
     }
 
     /** A road's rule inputs, computed once per way. */
-    class Road(val tags: Map<String, String>, val oneway: Boolean, val country: String?) {
+    class Road(val tags: Map<String, String>, val oneway: Boolean, val country: String?, pavement: Boolean = false) {
         val hw = (tags["highway"] ?: "").removeSuffix("_link")
         val rank = RANK[tags["highway"]] ?: 0
-        val w = width(tags, oneway)
+        val w = if (pavement) minOf(width(tags, oneway), PavementWidths.widthM(tags)) else width(tags, oneway)
         private val minorUntagged = (hw == "residential" || hw == "unclassified") && !counts(tags, oneway, null).counted
         val c = counts(tags, oneway, if (minorUntagged) null else w)
         private val widthTagged = (tags["width"]?.replace("m", "")?.trim()?.toDoubleOrNull() ?: 0.0) >= RES_CENTER_MIN_W

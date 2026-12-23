@@ -9872,17 +9872,19 @@ private fun syncOnewayTwins(style: StyleLayers) {
  * its own minzoom however wide the line is. Paths keep their higher floor. Our zoom number reads
  * about one lower than Google's for the same extent (512 px tiles).
  */
-private fun widenStreets(style: StyleLayers) {
+internal fun widenStreets(style: StyleLayers, paved: Boolean = false) {
     val scale = roadWidthScale()
     val edges = roadEdgesOn() && !app.vela.ui.MapColors.classic()
     val oneway = Expression.neq(Expression.coalesce(Expression.get("oneway"), Expression.literal(0)), Expression.literal(0))
     runCatching {
-        for (cls in RoadWidths.BASE.keys) {
+        // [paved]: the roads on the ground lie under the pavement, the bridges and tunnels do not.
+        for (under in if (paved) listOf(false, true) else listOf(null)) for (cls in RoadWidths.BASE.keys) {
             val twoWayM = RoadWidths.WIDTH_M.getValue(cls) * scale
             val oneWayM = (RoadWidths.ONEWAY_WIDTH_M[cls] ?: RoadWidths.WIDTH_M.getValue(cls)) * scale
             val zs = (10..40).map { it / 2.0 } // z5 .. z20 every half level
-            fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, realM)
-            fun casingAt(z: Double, realM: Double) = RoadWidths.casing(cls, z, realM, edges)
+            fun at(z: Double, realM: Double) = if (under == true) RoadWidths.underPavement(cls, realM != twoWayM, realM, z) else realM
+            fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, at(z, realM))
+            fun casingAt(z: Double, realM: Double) = RoadWidths.casing(cls, z, at(z, realM), edges)
             // A one-way piece of a major class is usually one carriageway of a divided road, which
             // OSM draws as two ways: each at the whole road's width made a blob twice the road with
             // the route along one side of it (2026-10-03).
@@ -9901,6 +9903,7 @@ private fun widenStreets(style: StyleLayers) {
             val names = if (cls == "minor") listOf("road_minor", "bridge_street", "tunnel_minor", "tunnel_street")
                 else listOf("road_$cls", "bridge_$cls", "tunnel_$cls")
             for (n in names) {
+                if (under != null && n.startsWith("road_") != under) continue
                 if (split && onewayTwinsOn()) {
                     onewayTwin(style, n, oneway, byZoom { fillAt(it, twoWayM) }, byZoom { fillAt(it, oneWayM) }, fillW)
                     onewayTwin(style, n + "_casing", oneway, byZoom { casingAt(it, twoWayM) }, byZoom { casingAt(it, oneWayM) }, casingW)
