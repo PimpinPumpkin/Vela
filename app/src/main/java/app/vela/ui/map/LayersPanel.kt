@@ -1,10 +1,12 @@
 package app.vela.ui.map
 
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -257,7 +259,7 @@ private class Tile(
     val enabled: Boolean = true,
     /** The [LayerState] layer it turns on: a ring turns in its corner while that is being fetched. */
     val layer: String? = null,
-    val picture: @Composable () -> Unit = { Drawn { plainMap() } },
+    val picture: @Composable () -> Unit = { Drawn { drawPlainMap() } },
 )
 
 /** The map type tiles: the five looks and satellite, one chosen. Picking a look while satellite is
@@ -288,14 +290,14 @@ private fun mapTypeTiles(onSatellite: () -> Unit): List<Tile> {
             SatelliteLayer.set(ctx, !satellite)
             onSatellite()
         },
-    ) { SatelliteSwatch() }
+    ) { Drawn { drawSatellite() } }
 }
 
 @Composable
 private fun trafficTile(): Tile {
     val ctx = LocalContext.current
     return Tile(stringResource(R.string.map_layers_traffic), Traffic.on.value, { Traffic.set(ctx, !Traffic.on.value) }) {
-        Drawn { plainMap(); trafficLines() }
+        Drawn { drawTraffic() }
     }
 }
 
@@ -308,8 +310,12 @@ internal fun DriveLayerTiles(onSatellite: () -> Unit) {
 }
 
 private const val LAYERS_ENTER_MS = 270
+/** The map dims first; the panel starts a little later. */
+private const val LAYERS_ENTER_DELAY_MS = 50
 private const val LAYERS_EXIT_MS = 110
-private const val LAYERS_SCRIM_MS = 200
+private const val LAYERS_SCRIM_MS = 100
+/** The panel's own height; it scrolls below it. */
+private val LAYERS_SHEET_MAX = 494.dp
 internal const val LAYERS_SCRIM_ALPHA = 0.6f
 private val LAYERS_ENTER_EASING = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 private val LAYERS_EXIT_EASING = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
@@ -350,7 +356,7 @@ private fun LayersSheet(open: Boolean, vm: MapViewModel, onDismiss: () -> Unit) 
     val density = LocalDensity.current
     val navBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
     val cfg = LocalConfiguration.current
-    val maxH = (cfg.screenHeightDp * layersSheetMaxFraction(cfg.screenHeightDp, cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)).dp
+    val maxH = minOf((cfg.screenHeightDp * layersSheetMaxFraction(cfg.screenHeightDp, cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)).dp, LAYERS_SHEET_MAX)
     val slide = remember { Animatable(0f) } // 0 = below the bottom edge, 1 = in place
     val scrim = remember { Animatable(0f) }
     val closing = remember { mutableStateOf(false) }
@@ -373,8 +379,8 @@ private fun LayersSheet(open: Boolean, vm: MapViewModel, onDismiss: () -> Unit) 
     LaunchedEffect(open) {
         if (open) {
             closing.value = false
-            launch { scrim.animateTo(1f, tween(LAYERS_SCRIM_MS, easing = FastOutSlowInEasing)) }
-            slide.animateTo(1f, tween(LAYERS_ENTER_MS, easing = LAYERS_ENTER_EASING))
+            launch { scrim.animateTo(1f, tween(LAYERS_SCRIM_MS, easing = LinearEasing)) }
+            slide.animateTo(1f, tween(LAYERS_ENTER_MS, LAYERS_ENTER_DELAY_MS, LAYERS_ENTER_EASING))
         } else {
             scrim.snapTo(0f)
             slide.snapTo(0f)
@@ -401,7 +407,7 @@ private fun LayersSheet(open: Boolean, vm: MapViewModel, onDismiss: () -> Unit) 
         if (closing.value || !openNow.value) return
         closing.value = true
         scope.launch {
-            launch { scrim.animateTo(0f, tween(LAYERS_EXIT_MS, easing = LAYERS_EXIT_EASING)) }
+            launch { scrim.animateTo(0f, tween(LAYERS_EXIT_MS, easing = LinearEasing)) }
             slide.animateTo(0f, tween(LAYERS_EXIT_MS, easing = LAYERS_EXIT_EASING))
             dismiss()
         }
@@ -418,11 +424,12 @@ private fun LayersSheet(open: Boolean, vm: MapViewModel, onDismiss: () -> Unit) 
                         .pointerInput(Unit) { detectTapGestures(onTap = { close() }) },
                 )
             }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            // The panel ends above the navigation bar, with the dimmed map behind the bar.
+            Box(Modifier.fillMaxSize().padding(bottom = navBottom), contentAlignment = Alignment.BottomCenter) {
                 Surface(
                     color = scheme.surface,
                     contentColor = scheme.onSurface,
-                    modifier = Modifier.graphicsLayer { translationY = (1f - slide.value) * size.height }
+                    modifier = Modifier.graphicsLayer { translationY = (1f - slide.value) * (size.height + navBottom.toPx()) }
                         .fillMaxWidth().widthIn(max = 600.dp).heightIn(max = maxH)
                         // No arrow key leaves the open panel.
                         .focusProperties { exit = { FocusRequester.Cancel } }
@@ -431,13 +438,13 @@ private fun LayersSheet(open: Boolean, vm: MapViewModel, onDismiss: () -> Unit) 
                     Column {
                         // Above the scrolling tiles, so the X never covers one.
                         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.map_layers_type), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.map_layers_type), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
                             IconButton(
                                 onClick = { close() },
                                 modifier = Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused }.dpadHighlight(CircleShape),
-                            ) { Icon(Sym.Close, contentDescription = stringResource(R.string.place_close)) }
+                            ) { Icon(Sym.Close, contentDescription = stringResource(R.string.place_close), modifier = Modifier.size(26.2.dp)) }
                         }
-                        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = navBottom + 16.dp)) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = 8.dp)) {
                             LayersPanel(vm, onClose = { close() })
                         }
                     }
@@ -463,22 +470,20 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
         listOf(
             Tile(
                 stringResource(R.string.map_layers_transit), TransitLayer.on.value, { TransitLayer.set(ctx, !TransitLayer.on.value) },
-                badge = Sym.Train, badgeColor = Color(0xFF1A73E8),
-            ) { Drawn { plainMap(); transitLines() } },
+            ) { Drawn { drawTransit() } },
             trafficTile(),
             Tile(
                 stringResource(R.string.map_layers_bicycling), BikeRoutes.on.value, { BikeRoutes.set(ctx, !BikeRoutes.on.value) },
-                badge = Sym.DirectionsBike, badgeColor = Color(0xFF0F9D58),
-            ) { Drawn { plainMap(); bikePath() } },
+            ) { Drawn { drawBicycle() } },
             Tile(stringResource(R.string.settings_buildings_3d), Buildings3d.on.value, { Buildings3d.set(ctx, !Buildings3d.on.value) }) {
-                Drawn { plainMap(); blocks() }
+                Drawn { drawBlocks() }
             },
             Tile(
                 stringResource(R.string.map_layers_bike_share), BikeShareLayer.on.value, { BikeShareLayer.set(ctx, !BikeShareLayer.on.value) },
                 badge = Sym.DirectionsBike, badgeColor = Color(0xFF007B8B),
             ),
             Tile(stringResource(R.string.map_layers_terrain), Topography.on.value, { Topography.set(ctx, !Topography.on.value) }) {
-                Drawn { terrain() }
+                Drawn { drawTerrain() }
             },
             Tile(
                 stringResource(R.string.settings_flock), Flock.on.value,
@@ -561,18 +566,18 @@ internal fun lookLabel(look: MapStyle): Int = when (look) {
 
 @Composable
 private fun GroupTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 12.dp))
+    Text(text, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 17.dp, bottom = 24.dp))
 }
 
 @Composable
 private fun PanelRule() {
-    HorizontalDivider(Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(Modifier.padding(start = 4.dp, end = 4.dp, top = 21.7.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** The tiles in rows of [columns] as wide as the panel, left to right then down, which is also the arrow-key order. */
 @Composable
 private fun TileRows(tiles: List<Tile>, columns: Int) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(29.4.dp)) {
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 row.forEach { LayerTile(it, Modifier.weight(1f)) }
@@ -609,12 +614,13 @@ private fun LayerTile(tile: Tile, modifier: Modifier) {
             )
             .graphicsLayer { alpha = if (tile.enabled) 1f else DISABLED_ALPHA; compositingStrategy = CompositingStrategy.ModulateAlpha },
     ) {
-        Box(Modifier.size(66.dp).border(2.5.dp, border, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(65.dp).border(2.8.dp, border, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            // A tile with no picture of its own is a badge on the plain map color.
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(TILE_LAND), contentAlignment = Alignment.Center) {
                 tile.picture()
                 if (tile.badge != null) {
-                    Box(Modifier.size(28.dp).background(tile.badgeColor, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(tile.badge, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Box(Modifier.size(36.dp).background(tile.badgeColor, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(tile.badge, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -622,20 +628,21 @@ private fun LayerTile(tile: Tile, modifier: Modifier) {
                 CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(2.dp).size(18.dp), color = scheme.primary, strokeWidth = 2.dp)
             }
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(5.5.dp))
         // A label wraps between words; where one word is wider than the tile, the text shrinks a step at a time instead of splitting it.
-        var labelSp by remember(tile.label) { mutableFloatStateOf(14f) }
+        var labelSp by remember(tile.label) { mutableFloatStateOf(12f) }
         Text(
             tile.label,
             fontSize = labelSp.sp,
-            lineHeight = 20.sp,
+            lineHeight = 15.sp,
+            letterSpacing = 0.12.sp,
             fontWeight = if (tile.on) FontWeight.Medium else FontWeight.Normal,
             color = ink,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (labelSp > 9f && splitsWord(it, tile.label)) labelSp -= 0.5f },
-            modifier = Modifier.padding(horizontal = 2.dp),
+            modifier = Modifier.widthIn(max = 84.dp), // "Raised buildings" takes two lines
         )
     }
 }
@@ -744,82 +751,136 @@ private fun DrawScope.road(from: Offset, to: Offset, width: Float, fill: Color, 
     drawLine(fill, from, to, strokeWidth = width, cap = StrokeCap.Butt)
 }
 
-/** Imagery from above: dark green ground, a darker wood, a gray built-up block and pale roads. */
-@Composable
-private fun SatelliteSwatch() {
-    Canvas(Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        drawRect(Color(0xFF3B5230))
-        drawOval(Color(0xFF2B3F23), topLeft = Offset(-0.2f * w, -0.3f * h), size = Size(0.75f * w, 0.8f * h))
-        drawRoundRect(Color(0xFF7D8078), topLeft = Offset(0.5f * w, 0.5f * h), size = Size(0.6f * w, 0.6f * h), cornerRadius = CornerRadius(2.dp.toPx()))
-        drawRect(Color(0xFF5E6159), topLeft = Offset(0.56f * w, 0.58f * h), size = Size(0.14f * w, 0.14f * h))
-        drawRect(Color(0xFF5E6159), topLeft = Offset(0.76f * w, 0.6f * h), size = Size(0.16f * w, 0.12f * h))
-        drawRect(Color(0xFF5E6159), topLeft = Offset(0.6f * w, 0.8f * h), size = Size(0.2f * w, 0.12f * h))
-        drawLine(Color(0xFFB5B3A8), Offset(0f, 0.42f * h), Offset(w, 0.42f * h), strokeWidth = 2.dp.toPx())
-        drawLine(Color(0xFFB5B3A8), Offset(0.45f * w, 0f), Offset(0.45f * w, h), strokeWidth = 1.5f.dp.toPx())
-    }
-}
-
-// The pictures of the detail tiles: a few streets, and over them what the tile turns on.
+// The pictures of the detail tiles and of satellite.
 
 @Composable
 private fun Drawn(draw: DrawScope.() -> Unit) = Canvas(Modifier.fillMaxSize()) { draw() }
 
-private fun DrawScope.street(a: Offset, b: Offset, w: Float, fill: Color = Color.White, edge: Color = Color(0xFFC5CED6)) {
-    drawLine(edge, a, b, strokeWidth = w + size.width * 0.04f, cap = StrokeCap.Butt)
-    drawLine(fill, a, b, strokeWidth = w, cap = StrokeCap.Butt)
+// ---- the tile pictures, drawn here on a 98 unit grid ----
+
+private val TILE_LAND = Color(0xFFF3F0F0)
+private val TILE_WATER = Color(0xFF99E2F9)
+private val TILE_PARK = Color(0xFF84D8BD)
+private val TILE_PARK_PALE = Color(0xFFC5EEE0)
+private val TILE_ROAD = Color(0xFFC8D4DF)
+
+/** [v] units of the 98 unit tile, in this canvas. */
+private fun DrawScope.u(v: Float): Float = size.width * v / 98f
+
+/** A polyline (or, filled, a polygon) through x,y pairs given in tile units. */
+private fun DrawScope.shape(color: Color, vararg xy: Float, width: Float = 0f) {
+    val p = Path()
+    p.moveTo(u(xy[0]), u(xy[1]))
+    for (i in 2 until xy.size step 2) p.lineTo(u(xy[i]), u(xy[i + 1]))
+    if (width == 0f) { p.close(); drawPath(p, color) }
+    else drawPath(p, color, style = Stroke(u(width), join = StrokeJoin.Round))
 }
 
-private fun DrawScope.plainMap() {
-    val w = size.width; val h = size.height
-    drawRect(Color(0xFFEEF1F3))
-    street(Offset(w * 0.25f, -2f), Offset(w * 0.25f, h + 2f), w * 0.07f)
-    street(Offset(-2f, h * 0.72f), Offset(w + 2f, h * 0.72f), w * 0.07f)
-    street(Offset(w * 0.7f, -2f), Offset(w * 0.82f, h + 2f), w * 0.05f)
+/** A filled and a stroked SVG path in tile units. */
+private fun DrawScope.fill(d: String, color: Color) {
+    val p = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
+    val s = size.width / 98f
+    scale(s, s, Offset.Zero) { drawPath(p, color) }
+}
+private fun DrawScope.stroke(d: String, color: Color, width: Float, cap: StrokeCap = StrokeCap.Butt) {
+    val p = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
+    val s = size.width / 98f
+    scale(s, s, Offset.Zero) { drawPath(p, color, style = Stroke(width, cap = cap, join = StrokeJoin.Round)) }
 }
 
-private fun DrawScope.transitLines() {
-    val w = size.width; val h = size.height
-    drawLine(Color(0xFF7C4DFF), Offset(-2f, h * 0.2f), Offset(w + 2f, h * 0.35f), strokeWidth = w * 0.07f)
-    drawLine(Color(0xFF0F9D58), Offset(-2f, h * 0.88f), Offset(w + 2f, h * 0.62f), strokeWidth = w * 0.07f)
+private fun DrawScope.drawSatellite() {
+    drawRect(Color(0xFF7A7A7A))
+    fill("M64,0H98V22z", Color(0xFF8A8481))
+    stroke("M58,-3L100,28", Color(0xFF635D63), 4.5f)
+    fill("M0,0H26L52,24L79,56L0,8z", Color(0xFF546359))
+    fill("M0,65C16,68 32,78 48,98H0z", Color(0xFF546359))
+    stroke("M6,4h2M12,3h3M18,7h1.5M14,10h2.5M22,5h2M8,8h3M20,12h2M27,9h2.5M24,16h2M30,13h3M32,20h2M28,19h1.5M37,17h2.5M36,23h2M42,21h2M41,26h2.5M46,25h1.5M45,31h2.5M50,29h2M56,35h3M55,38h3.5M51,36h1.5M62,41h2.5M66,45h2M71,49h2M2,70h2.5M5,74h3M10,72h2M3,78h2M8,79h3M15,76h2.5M13,82h3M20,80h2M6,85h2M17,87h3M24,84h2.5M11,91h2.5M22,91h3M29,88h2M16,95h3M30,94h2.5M36,92h2M37,96h3", Color(0xFF3F4B42), 1.7f)
+    stroke("M-2,65C16,67 34,78 48,100", Color(0xFFA79F9E), 2.4f)
+    stroke("M-3,11.5L88,64", Color(0xFF756E74), 12f)
+    stroke("M-6,29.5L102,87", Color(0xFF8A8481), 24.5f)
+    stroke("M-2,43.5L94,97", Color(0xFF635D63), 2f)
+    stroke("M2,7L79,54.5M-2,17.5L88,68.5M-2,40.8L95,94.5", Color(0xFFA79F9E), 2f)
+    stroke("M8,34.5L12,36.5M17.5,40L21.5,42.5M27,45.5L31,48M36.5,51L40.5,53.5M46,56.5L50,59M56,62L60,64.5M65,68L69,70.5M75,74L79,76.5M84.5,79.5L88.5,82", Color(0xFFB9B4B2), 1.3f)
+    stroke("M36,-4C66,18 88,46 101,78", Color(0xFF6D6A73), 11.5f)
+    stroke("M25,-3C58,22 84,52 97,88", Color(0xFFADA49B), 3.6f)
+    stroke("M51,-3C70,14 86,32 101,54", Color(0xFFADA49B), 4f)
 }
 
-private fun DrawScope.trafficLines() {
-    val w = size.width; val h = size.height
-    drawLine(Color(0xFF1E8E3E), Offset(w * 0.25f, -2f), Offset(w * 0.25f, h * 0.72f), strokeWidth = w * 0.08f)
-    drawLine(Color(0xFFD93025), Offset(w * 0.25f, h * 0.72f), Offset(w + 2f, h * 0.72f), strokeWidth = w * 0.08f)
-    drawLine(Color(0xFFF29900), Offset(-2f, h * 0.72f), Offset(w * 0.25f, h * 0.72f), strokeWidth = w * 0.08f)
-    drawLine(Color(0xFF1E8E3E), Offset(w * 0.7f, -2f), Offset(w * 0.82f, h + 2f), strokeWidth = w * 0.06f)
+private fun DrawScope.drawTerrain() {
+    drawRect(Color(0xFF71756C))
+    fill("M0,30L6,18L10,9L8,0H26L22,12L22,20L17,27V33L10,37V44L1,48V60L0,60z", Color(0xFFA2A79B))
+    fill("M60,0H46L41,10L42,16L58,8z", Color(0xFFA2A79B))
+    fill("M8,0H13L10,6z", Color(0xFFC1C9B9))
+    fill("M80,34L98,38V54L80,54zM71,82H98V98H77L75,90z", Color(0xFF80837C))
+    fill("M0,63C22,60 28,30 42,23L66,14L68,20L64,30L66,33L60,42L61,46L58,55L59,57L40,58L25,64L0,69z", Color(0xFFC1C9B9))
+    fill("M0,69L25,64L40,58L59,57L56,72L50,80L40,88L37,98H0z", Color(0xFFA2A79B))
+    fill("M10,78L20,71H25L30,68L40,67L56,71L54,75L42,71L37,72L30,79L20,81z", Color(0xFFC1C9B9))
+    fill("M4,92L11,89V83L18,84L20,88L41,87L37,98H10z", Color(0xFFC1C9B9))
+    stroke("M0,69L25,64L40,58L59,56.5M10,78L20,71H25L30,68L40,67L56,71M54,75L42,71L37,72L30,79L20,81L10,78M4,92L11,89V83L18,84L20,88L41,86.5M1,49H10", Color(0xFF8B9085), 0.9f)
+    stroke("M80,12L92,8M80,12.5H96M81,33L98,38.5M80,49L98,44M81,52H94M82,54.5H98M68.5,61V72H76M71,82.5H88M71,83L77,92L78,98M84,98V92H90M97,29L94,34", Color(0xFF5C6059), 0.8f)
+    stroke("M-2,60C16,60 22,46 26,36C30,24 32,22 44,21C54,21 54,10 66,10C79,11 77,26 76,42C75,58 80,66 88,74C94,80 97,86 91,97", Color(0xFFC9CBC8), 9.6f)
+    stroke("M-2,60C16,60 22,46 26,36C30,24 32,22 44,21C54,21 54,10 66,10C79,11 77,26 76,42C75,58 80,66 88,74C94,80 97,86 91,97", Color(0xFFFFFFFF), 6.6f)
 }
 
-private fun DrawScope.bikePath() {
-    val w = size.width; val h = size.height
-    drawLine(Color(0xFF0F9D58), Offset(w * 0.1f, h * 0.85f), Offset(w * 0.9f, h * 0.15f), strokeWidth = w * 0.09f)
-    drawLine(Color.White, Offset(w * 0.1f, h * 0.85f), Offset(w * 0.9f, h * 0.15f), strokeWidth = w * 0.03f, cap = StrokeCap.Butt)
+private fun DrawScope.drawPlainMap() {
+    drawRect(TILE_LAND)
+    shape(TILE_PARK_PALE, 98f, 14f, 76f, 24f, 64f, 40f, 66f, 66f, 98f, 98f)
+    drawPath(Path().apply {
+        moveTo(0f, 0f); lineTo(u(68f), 0f)
+        cubicTo(u(42f), u(18f), u(32f), u(56f), 0f, u(70f)); close()
+    }, TILE_WATER)
+    stroke("M-2,90 C38,82 40,16 100,9", TILE_ROAD, 4f)
+    stroke("M62,66 L96,100", TILE_ROAD, 4f)
 }
 
-private fun DrawScope.blocks() {
-    val w = size.width; val h = size.height
-    fun block(x: Float, y: Float, bw: Float, bh: Float) {
-        val d = bw * 0.35f
-        drawPath(Path().apply { moveTo(x, y); lineTo(x + bw, y); lineTo(x + bw + d, y - d); lineTo(x + d, y - d); close() }, Color(0xFFE3E7EC))
-        drawPath(Path().apply { moveTo(x + bw, y); lineTo(x + bw + d, y - d); lineTo(x + bw + d, y - d + bh); lineTo(x + bw, y + bh); close() }, Color(0xFFADB5C0))
-        drawRect(Color(0xFFC9CFD7), Offset(x, y), Size(bw, bh))
-    }
-    block(w * 0.12f, h * 0.4f, w * 0.3f, h * 0.42f)
-    block(w * 0.5f, h * 0.28f, w * 0.26f, h * 0.55f)
+private fun DrawScope.drawTransit() {
+    drawRect(TILE_LAND)
+    fill("M0,30L10,25L62,26L76,35L82,41.5L98,42V77L0,73.5z", Color(0xFFD0D9E2))
+    stroke("M12,38.3L62,40.3", Color(0xFFF0EFED), 0.9f)
+    stroke("M28,31.5H37", Color(0xFF7B8AA8), 2.4f)
+    fill("M35.5,27L43.5,31.5L35.5,36z", Color(0xFF7B8AA8))
+    stroke("M0,51L6,51.2M9,51.3L34,52.6M38,52.8L62,54.3M66,54.5L91,55.6M94,55.8L98,56", Color(0xFF7B8AA8), 0.9f)
+    stroke("M-2,43L100,49", Color(0xFF2E2EFF), 4f)
+    stroke("M-2,57.3L100,63.4", Color(0xFFAB30B5), 4f)
+    fill("M58,9H75A4,4 0 0,1 79,13V30A4,4 0 0,1 75,34.5H58A4,4 0 0,1 54,30V13A4,4 0 0,1 58,9zM29,66H46A4,4 0 0,1 50,70V87A4,4 0 0,1 46,91H29A4,4 0 0,1 25,87V70A4,4 0 0,1 29,66z", Color(0xFF9AA7BC))
+    fill("M57.5,8H75.5A3.5,3.5 0 0,1 79,11.5V29.5A3.5,3.5 0 0,1 75.5,33H57.5A3.5,3.5 0 0,1 54,29.5V11.5A3.5,3.5 0 0,1 57.5,8zM28.5,65H46.5A3.5,3.5 0 0,1 50,68.5V86.5A3.5,3.5 0 0,1 46.5,90H28.5A3.5,3.5 0 0,1 25,86.5V68.5A3.5,3.5 0 0,1 28.5,65z", Color(0xFF00B0FF))
+    fill("M57,29V13H61.5L66.5,24.5L71,13H75V29H71V20L67.5,29H65L61,20V29z", Color(0xFFFFFFFF))
+    fill("M30,85V71C30,68.5 34,67.5 37.5,67.5C41.5,67.5 45.5,68.5 45.5,71V85H43V87H40.8V85H34.5V87H32V85z", Color(0xFFFFFFFF))
+    fill("M31.8,71.5H43.2V78H31.8zM32,80.5H34.5V83H32zM40.8,80.5H43.2V83H40.8z", Color(0xFF00B0FF))
 }
 
-private fun DrawScope.terrain() {
-    val w = size.width; val h = size.height
-    drawRect(Color(0xFFE7EDDA))
-    drawOval(Color(0xFFD5DFC3), Offset(w * 0.08f, h * 0.1f), Size(w * 0.84f, h * 0.7f))
-    for (k in 0..2) {
-        val i = k * 0.1f
-        drawOval(Color(0xFFB7C59F), Offset(w * (0.12f + i), h * (0.15f + i)), Size(w * (0.76f - 2 * i), h * (0.6f - 2 * i)), style = Stroke(w * 0.025f))
-    }
-    val p = Path().apply { moveTo(w * 0.1f, h + 2f); cubicTo(w * 0.2f, h * 0.55f, w * 0.75f, h * 0.85f, w * 0.85f, -2f) }
-    drawPath(p, Color(0xFFC5CED6), style = Stroke(w * 0.13f))
-    drawPath(p, Color.White, style = Stroke(w * 0.09f))
+private fun DrawScope.drawTraffic() {
+    drawRect(Color(0xFFA1B1C3))
+    fill("M0,0H28V14.5A14,14 0 0,1 14,28.5H0zM56.5,0H98V28.5H70.5A14,14 0 0,1 56.5,14.5z", TILE_PARK_PALE)
+    fill("M0,57.5H14A14,14 0 0,1 28,71.5V98H0zM56.5,98V71.5A14,14 0 0,1 70.5,57.5H98V98z", TILE_LAND)
+    stroke("M42.8,-2V18C42.8,31 34,42.5 20,42.5H-2M41.7,100V70C41.7,54 54,42.6 70,42.6H100", Color(0xFFFFFFFF), 10f)
+    stroke("M42.8,-2V18C42.8,31 34,42.5 20,42.5H-2", Color(0xFF1BED98), 7f)
+    stroke("M61,43.8C64,43 67,42.6 70,42.6H100", Color(0xFFFFC535), 7f)
+    stroke("M41.7,80V70C41.7,57 50,46.5 61.5,43.7", Color(0xFFFF2E2E), 7f)
+    stroke("M41.7,100V79", Color(0xFF9E1313), 7f)
+}
+
+private fun DrawScope.drawBicycle() {
+    drawRect(TILE_PARK)
+    fill("M0,48H20V80L12,98H0zM48,98V80L98,76V98z", TILE_PARK_PALE)
+    fill("M0,14L21,22C35,6 58,8 70,17L98,7V32L89,38L90,48L98,51V84L80,78C70,88 62,90 50,91L48,98H14L21,79C12,70 9,60 9,50L0,47z", Color(0xFFF8F6F6))
+    fill("M0,20L22,28C34,13 57,13 69,22L98,11V35L83,39L85,53L98,57V79L79,71C70,81 62,86 45,86L41,98H20L27,77C17,68 14,56 14,45L0,40z", TILE_ROAD)
+    fill("M48.5,51m-17.5,0a17.5,17.5 0 1,0 35,0a17.5,17.5 0 1,0 -35,0z", Color(0xFFF8F6F6))
+    fill("M48.5,51m-15.6,0a15.6,15.6 0 1,0 31.2,0a15.6,15.6 0 1,0 -31.2,0z", TILE_PARK)
+    stroke("M-2,28.5L25,38.7C29,30 38,24 49,24C64,24 74,36 74.3,50V58.5L100,67.5M72,63C67,72 59,77 49,76.5C45,76.5 42,76 38.5,75L29,101", Color(0xFFFFFFFF), 8.6f)
+    stroke("M72,62.5C67,72 59,77 49,76.5C45,76.5 42,76 38.5,75L29,101", Color(0xFF1B8F1D), 6f)
+    stroke("M-2,28.5L25,38.7C29,30 38,24 49,24C64,24 74,36 74.3,50V58.5L100,67.5", Color(0xFF207036), 6f)
+}
+
+private fun DrawScope.drawBlocks() {
+    drawRect(TILE_LAND)
+    fill("M0,69L50,89C60,93 68,93 76,90L98,83V98H0z", TILE_PARK)
+    stroke("M-3,60.5L50,82C60,86 68,86 77,82.5L101,75", Color(0xFFA3B4C5), 14f)
+    stroke("M-3,52L50,74C60,79 68,79 77,75.5L101,68", Color(0xFFFFFFFF), 5f)
+    fill("M15,21.5L41,12.5L62,21L36.5,30z", Color(0xFFE8E9EE))
+    fill("M15,21.5L36.5,30V60.5L15,52z", Color(0xFFCCCDD9))
+    fill("M36.5,30L62,21V52L36.5,60.5z", Color(0xFF9EA0AD))
+    fill("M41,40L59.5,34L83.5,42.5L64,49z", Color(0xFFE8E9EE))
+    fill("M41,40L64,49V71.5L41,63z", Color(0xFFCCCDD9))
+    fill("M64,49L83,42.5V65L64,71.5z", Color(0xFF9EA0AD))
 }
