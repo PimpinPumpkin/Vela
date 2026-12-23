@@ -115,7 +115,7 @@ internal fun unsaveLoss(
 internal fun ownName(id: String, name: String, droppedPin: String): Boolean = when {
     id.startsWith("g:") -> id.split(':').getOrNull(1) != name.hashCode().toString()
     id.startsWith("poi:") -> id.removePrefix("poi:") != name.hashCode().toString()
-    id.startsWith("pin:") -> name != droppedPin && !app.vela.core.data.PinTitle.hasHouseNumber(name)
+    id.startsWith("pin:") -> name != droppedPin && !(name.trim().firstOrNull()?.isDigit() == true) // an address reads as its house number first
     else -> id.startsWith("imp:")
 }
 
@@ -439,6 +439,6 @@ private fun SaveListRow(icon: String, color: Long, title: String, count: Int, ch
                 colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, checkmarkColor = MaterialTheme.colorScheme.onPrimary, uncheckedColor = fine),
             )
         }
-        HorizontalDivider(thickness = 1.dp, color = SheetPalette.divider(dark, fine))
+        HorizontalDivider(thickness = 1.dp, color = if (dark) Color(0xFF5F6368) else Color(0xFFDADCE0))
     }
 }
