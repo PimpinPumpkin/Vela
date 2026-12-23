@@ -353,6 +353,9 @@ are powered by [ThemeParks.wiki](https://themeparks.wiki/) and
 Transport Department of Hong Kong through [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions),
 and from data.gov.sg, made available under the terms of the
 [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
+How busy Tube stations are comes from Transport for London (powered by TfL Open Data). Hong Kong's
+emergency room and border waits come from the Hospital Authority and the Immigration Department through
+[DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions).
 Highway 407 ETR's toll rates come from its published rate chart, the A-25 and A-30 bridges' from
 their operators' published rate grids, and the roads' lines from OpenStreetMap. Satellite imagery
 is Esri World Imagery, with Google imagery where Esri has none at close zoom.

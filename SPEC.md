@@ -7922,6 +7922,32 @@ rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data an
 - Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
   history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
 
+### 5.19 Waits at emergency rooms, borders and ski lifts, and other counts
+
+More places for the "Right now" card of 5.16 (`crowd`, `CrowdCard`), on the same rules: one request when the
+page opens, again every five minutes while it is on the screen, a switch each (`source_<key>`), nothing
+with "Use less data". Rules in `WaitDefaults`, readers in `WaitReaders`.
+
+| Operator (`source_<key>`) | Where | What | Not shown when |
+| --- | --- | --- | --- |
+| Alberta Health Services (`erab`) | Alberta | the emergency room's wait | it posts none |
+| edwaittimes.ca (`erbc`) | British Columbia | the same; 12 of 41 sites post one | 40 min old |
+| Hospital Authority (`erhk`) | Hong Kong | the same, the usual walk-in case | an hour old |
+| US Customs and Border Protection (`borderus`) | crossings from Canada and Mexico | the wait into the US and when it was measured | 75 min old; 30 of 62 waits were fresh enough |
+| Immigration Department (`borderhk`) | Hong Kong's control points | the queue to leave, in words: the feed has levels, no minutes | closed |
+| Vail Resorts (`ski`) | eleven mountains, US and Whistler | the average wait of the running lifts and the five longest | under three lifts post one, or 30 min old |
+| VACAN (`vacan`) | restaurants in Japan | seats free, few or none | closed |
+| Transport for London (`tfl`) | Tube stations | busier or less busy than at this time of a usual week, and that week as bars | 30 min old |
+| Taipei City Sports Centers (`taipei`), Waitz (`waitz`) | nine centers; UC San Diego, UC Santa Barbara | people inside and how full | nobody counted: closed, or the counter is |
+
+- The place must match by name and spot, a border crossing by its own words within 30 km of its port. Lists
+  without positions get them from the operator's second list, or from the table in the rules.
+- A wait is never "percent full". The words are strings of the app, so they can be translated.
+- London's week fills the busy hours only where Google gave none, and the page names who counted.
+- The levels 0, 1 and 2 of Hong Kong's queues are read as normal, busy and very busy.
+- `WaitSourcesTest`: recorded replies of all, then cut, renamed, refused, old and impossible ones, another
+  name and another spot.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

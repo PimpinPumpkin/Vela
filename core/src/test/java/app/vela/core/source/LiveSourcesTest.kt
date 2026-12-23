@@ -46,7 +46,7 @@ class LiveSourcesTest {
             when {
                 key.startsWith("park") || key == "spothero" -> s.parking(place.location).joinToString("; ") { o -> "${o.name}, ${o.booking ?: o.hourly ?: "-"}, ${o.free ?: "-"}/${o.total ?: "-"}" }
                 key.startsWith("fuel") || key.startsWith("petrol") -> s.pumps(place.location)?.let { p -> pumpAt(place, p.stations) }?.prices.orEmpty().sortedBy { ORDER.indexOf(it.name) }.joinToString(" ") { "${it.name}=${it.text()}" }
-                key == "yandexweek" -> s.week(place)?.let { p -> want.split(", ").joinToString(", ") { w -> w.substringBefore('=') + "=" + value(p.days, w) } }.orEmpty()
+                key == "yandexweek" -> s.week(place)?.let { p -> want.split(", ").joinToString(", ") { w -> w.substringBefore('=') + "=" + value(p.times.days, w) } }.orEmpty()
                 else -> s.crowd(place)?.let { c -> listOfNotNull(c.label, c.people?.let { "$it people" }, c.percent?.let { "$it%" }, c.waitMin?.let { "$it min" }).joinToString(", ") }.orEmpty()
             }
         }

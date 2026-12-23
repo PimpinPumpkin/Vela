@@ -1401,6 +1401,19 @@
     </plurals>
     <string name="crowd_full">%1$d%% full</string>
     <string name="crowd_wait">Wait about %1$d min</string>
+    <!-- The three waits: %1$s is a length of time, "3 h 53 min" -->
+    <string name="crowd_er_wait">Emergency room wait about %1$s</string>
+    <string name="crowd_border_wait">Wait into the US about %1$s</string>
+    <string name="crowd_lift_wait">Average lift wait %1$s</string>
+    <string name="crowd_seats_free">Seats free</string>
+    <string name="crowd_seats_few">Few seats left</string>
+    <string name="crowd_seats_full">Full or nearly full</string>
+    <string name="crowd_queue_normal">Normal queue to leave</string>
+    <string name="crowd_queue_busy">Busy queue to leave</string>
+    <string name="crowd_queue_very_busy">Very busy queue to leave</string>
+    <string name="crowd_busier">Busier than usual</string>
+    <string name="crowd_quieter">Less busy than usual</string>
+    <string name="crowd_as_usual">As busy as usual</string>
     <string name="settings_live_numbers">Live numbers</string>
     <string name="source_affluences" translatable="false">Affluences</string>
     <string name="source_affluences_hint">Libraries, museums and pools in western Europe: how full, or how long the line is.</string>
@@ -1410,6 +1423,26 @@
     <string name="source_magicline_hint">Their gyms in Germany and beyond: how full now.</string>
     <string name="source_fitx" translatable="false">FitX</string>
     <string name="source_fitx_hint">FitX gyms in Germany: how full now.</string>
+    <string name="source_erab">Alberta Health Services</string>
+    <string name="source_erab_hint">Emergency rooms in Alberta: the wait now.</string>
+    <string name="source_erbc" translatable="false">edwaittimes.ca</string>
+    <string name="source_erbc_hint">Emergency rooms in British Columbia: the wait now.</string>
+    <string name="source_erhk">Hospital Authority, Hong Kong</string>
+    <string name="source_erhk_hint">Emergency rooms in Hong Kong: the wait now.</string>
+    <string name="source_borderus">US Customs and Border Protection</string>
+    <string name="source_borderus_hint">Crossings from Canada and Mexico: the wait into the US.</string>
+    <string name="source_borderhk">Immigration Department, Hong Kong</string>
+    <string name="source_borderhk_hint">Hong Kong\'s control points: how long the queue to leave is.</string>
+    <string name="source_ski" translatable="false">Vail Resorts</string>
+    <string name="source_ski_hint">Lift waits at eleven mountains, from Whistler to Stowe.</string>
+    <string name="source_vacan" translatable="false">VACAN</string>
+    <string name="source_vacan_hint">Japan: whether a restaurant has free seats.</string>
+    <string name="source_tfl">Transport for London</string>
+    <string name="source_tfl_hint">Tube stations: how busy they are now and in a usual week.</string>
+    <string name="source_taipei">Taipei City Sports Centers</string>
+    <string name="source_taipei_hint">How many people are in them now.</string>
+    <string name="source_waitz" translatable="false">Waitz</string>
+    <string name="source_waitz_hint">Halls, libraries and gyms of UC San Diego and UC Santa Barbara: how full now.</string>
     <string name="source_fuelit" translatable="false">Osservaprezzi</string>
     <string name="source_fuelit_hint">Fuel prices: Italy.</string>
     <string name="source_fuelfr" translatable="false">prix-carburants.gouv.fr</string>

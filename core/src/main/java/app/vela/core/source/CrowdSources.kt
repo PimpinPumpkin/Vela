@@ -17,20 +17,32 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-/** How busy a place was at [atMs], as [label] counted it: [percent] of its room, with the [people] in it where it says so, or the [waitMin] at its door. */
-data class Crowd(val key: String, val label: String, val percent: Int?, val people: Int?, val waitMin: Int?, val atMs: Long)
+/** How busy a place was at [atMs], as [label] counted it: [percent] of its room, with the [people] in it where it says so, or the [waitMin] at its door.
+ *  [word] = what is waited for, or a level the operator gives in words; [lifts] a mountain's, the longest wait first; [measuredMs] where the
+ *  operator says when it measured. */
+data class Crowd(
+    val key: String, val label: String, val percent: Int?, val people: Int?, val waitMin: Int?, val atMs: Long,
+    val word: CrowdWord? = null, val lifts: List<LiftWait> = emptyList(), val measuredMs: Long = atMs,
+)
 
-/** How full [place], a gym, a library or a museum, is now; null for any other place and when nobody has counted within [CROWD_FRESH_MS]. */
+/** How full [place], a gym, a library or a museum, is now, or how long people wait there: an emergency room, a border, a ski lift, a Tube station; null for any other place and when nobody has counted within [CROWD_FRESH_MS]. */
 suspend fun LiveSources.crowd(place: Place, enabled: (String) -> Boolean = { true }): Crowd? = withContext(Dispatchers.IO) {
     fun suits(key: String) = serves(key, place.location, enabled) && CrowdReaders.suits(place, rules(key))
     val got = listOf("crunch", "magicline", "fitx").firstOrNull { suits(it) }?.let { ask(it, place.category) { CrowdReaders.gym(this, place) } }
-        ?: if (suits("affluences")) ask("affluences", place.category) { CrowdReaders.affluences(this, place) } else null
+        ?: (if (suits("affluences")) ask("affluences", place.category) { CrowdReaders.affluences(this, place) } else null)
+        ?: WaitDefaults.LIVE.keys.filter { suits(it) }.firstNotNullOfOrNull { key -> ask(key, place.category) { WaitReaders.read(this, place) } }
+        ?: if (suits("tfl")) ask("tfl", place.category) { WaitReaders.station(this, place) }?.now else null
     got?.takeIf { now() - it.atMs in 0..CROWD_FRESH_MS } // a kept one from an hour ago says nothing about now
 }
 
-/** The usual week of [place] in percent of its busiest hour, where Yandex Maps has one. */
-suspend fun LiveSources.week(place: Place, enabled: (String) -> Boolean = { true }): PopularTimes? = withContext(Dispatchers.IO) {
-    if (serves("yandexweek", place.location, enabled) && CrowdReaders.suits(place, rules("yandexweek"))) ask("yandexweek", place.category) { CrowdReaders.week(this, place) } else null
+/** The usual week of [place] in percent of its busiest hour, and who counted it: Transport for London a Tube station, Yandex Maps the rest. */
+class SourceWeek(val label: String, val times: PopularTimes)
+
+suspend fun LiveSources.week(place: Place, enabled: (String) -> Boolean = { true }): SourceWeek? = withContext(Dispatchers.IO) {
+    fun suits(key: String) = serves(key, place.location, enabled) && CrowdReaders.suits(place, rules(key))
+    if (suits("tfl")) ask("tfl", place.category) { WaitReaders.station(this, place) }?.let { SourceWeek(rules("tfl").text("label"), it.week) }
+    else if (suits("yandexweek")) ask("yandexweek", place.category) { CrowdReaders.week(this, place) }?.let { SourceWeek("Yandex Maps", it) }
+    else null
 }
 
 const val CROWD_FRESH_MS = 30 * 60_000L

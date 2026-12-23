@@ -68,6 +68,9 @@ More places have such a number from other sites: how full a gym or a library is,
 countries, free spaces and prices of car parks. They follow the same rules, and the page names the site
 (SPEC 5.16).
 
+The same card says how long the wait is at an emergency room, a border or a ski lift, where the operator
+posts it. An old number is not shown (SPEC 5.19).
+
 ### What other sites add
 
 Sometimes Google's page of a place has no rating, no hours or no photos. Vela then asks other sites, two

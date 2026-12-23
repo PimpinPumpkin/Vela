@@ -147,6 +147,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Parking nearby" shows what a booked stay costs in the US and Canada, the price of an hour in Paris, and
   the free spaces in Ghent, Basel, Bologna, Nantes and Strasbourg.
 - Gyms of a few chains and many libraries and museums in Europe show how full they are right now.
+- Emergency rooms in Alberta, British Columbia and Hong Kong show the wait, US border crossings the wait
+  into the US, eleven ski areas the wait at their lifts.
+- Restaurants in Japan show whether seats are free, Tube stations how busy they are now and in a usual week.
 - What a place page lacks (a rating, hours, photos, a phone number) can come from other
   sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
   Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
