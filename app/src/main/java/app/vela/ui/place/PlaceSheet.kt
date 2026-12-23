@@ -538,7 +538,34 @@ fun PlaceSheet(
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
     var tabRowY by remember(place.id) { mutableStateOf(Float.MAX_VALUE) }
     var bodyY by remember { mutableStateOf(0f) }
+    var bodyH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val tabScope = rememberCoroutineScope()
+    // Each tab's own scroll under the stuck row, and the body scroll a switch still has to land.
+    val tabScrolls = remember(place.id) { HashMap<String, Int>() }
+    var scrollRestore by remember(place.id) { mutableStateOf<Int?>(null) }
+    // A tab from the row or a link: the body jumps so the row sticks under the title, at the scroll that tab was left at.
+    val selectTab: (String) -> Unit = { key ->
+        val from = placeTab ?: "Overview"
+        when (tabTapAction(from, key, bodyScroll.value)) {
+            TabTapAction.Jump -> if (tabRowY < Float.MAX_VALUE) {
+                val rowAbs = bodyScroll.value + (tabRowY - bodyY).toInt()
+                tabScrolls[from] = tabScrollUnderRow(bodyY, tabRowY)
+                scrollRestore = tabJumpTarget(rowAbs, tabScrolls[key])
+            }
+            TabTapAction.ScrollToTop -> tabScope.launch { bodyScroll.animateScrollTo(0, tween(TAB_TOP_SCROLL_MS, easing = TAB_TOP_EASING)) }
+            TabTapAction.None -> {}
+        }
+        placeTab = key
+    }
+    // Applied once the new tab has laid out, so its own height allows the scroll.
+    LaunchedEffect(scrollRestore) {
+        val want = scrollRestore ?: return@LaunchedEffect
+        repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+        bodyScroll.scrollTo(want.coerceAtMost(bodyScroll.maxValue))
+        scrollRestore = null
+    }
+    // Back from another tab goes to Overview before it closes the page.
+    BackHandler(enabled = app.vela.ui.LocalSheetActive.current && placeTab != null && placeTab != "Overview" && "Overview" in tabKeys) { selectTab("Overview") }
     // Landing minimized rescrolls the body to its top. The fold clamps most of a scrolled
     // body away as the content shrinks, but a couple of lines of residue can survive (a
     // 2-line name + pills slightly overflow the floor height) and left the name's first
@@ -720,7 +747,7 @@ fun PlaceSheet(
                         .background(dim.copy(alpha = 0.6f)),
                 )
             }
-            Box(Modifier.onGloballyPositioned { bodyY = it.positionInWindow().y }) {
+            Box(Modifier.onGloballyPositioned { bodyY = it.positionInWindow().y; bodyH = it.size.height }) {
             Column(
                 Modifier
                     .nestedScroll(dismissConn)
@@ -1160,7 +1187,7 @@ fun PlaceSheet(
                 onNeedReviews = onNeedReviews, onPanelOverscroll = onPanelOverscroll, onPanelOverscrollEnd = onPanelOverscrollEnd,
                 onPanelEngaged = onPanelEngaged, panelEngaged = reviewsEngaged.value, reviewsLimited = reviewsLimited,
                 onMoreReviews = onMoreReviews, reviewsMoreLoading = reviewsMoreLoading, onShowReviews = onShowReviews,
-                resolving = resolving, selectedKey = placeTab, onSelect = { placeTab = it },
+                resolving = resolving, selectedKey = placeTab, onSelect = selectTab, bodyH = { bodyH },
                 onTabs = { tabKeys = it }, onTabRowY = { tabRowY = it },
                 photosLoading = photosLoading, morePhotos = morePhotos, onMorePhotos = onMorePhotos, onPhotoCategories = onPhotoCategories,
                 photosHeld = onShowPhotos != null,
@@ -1409,11 +1436,7 @@ fun PlaceSheet(
             ) {
                 PlaceTabRow(
                     tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
-                    onSelect = { k ->
-                        placeTab = k
-                        val delta = tabRowY - bodyY
-                        tabScope.launch { bodyScroll.scrollBy(delta) }
-                    },
+                    onSelect = selectTab,
                     modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
                 )
             }
@@ -4064,6 +4087,7 @@ private fun PlaceTabs(
     resolving: Boolean = false,
     selectedKey: String? = null,
     onSelect: (String) -> Unit = {},
+    bodyH: () -> Int = { 0 },
     onTabs: (List<String>) -> Unit = {},
     onTabRowY: (Float) -> Unit = {},
     photosLoading: Boolean = false,
@@ -4125,8 +4149,8 @@ private fun PlaceTabs(
                 modifier = Modifier.onGloballyPositioned { onTabRowY(it.positionInWindow().y) },
             )
         }
-        Column(Modifier.padding(top = 10.dp)) {
-            when (tabs[selected]) {
+        TabPager(tabs[selected], tabs, bodyH, Modifier.padding(top = 10.dp)) { tab ->
+            when (tab) {
                 "Overview" -> {
                     overview()
                     if ("Reviews" in tabs && place.rating != null) {
@@ -5162,6 +5186,7 @@ private fun PlaceTabRow(
     androidx.compose.material3.ScrollableTabRow(
         selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink,
         edgePadding = 0.dp, modifier = modifier, tabs = tabContent,
+        indicator = { positions -> SlidingTabIndicator(positions, selected) },
     )
 }
 
