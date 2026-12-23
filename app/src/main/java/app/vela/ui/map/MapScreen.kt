@@ -3558,7 +3558,7 @@ private fun ResultPlaceCard(
             place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { site ->
                 val ctx = LocalContext.current
                 ResultActionButton(
-                    icon = Sym.Language,
+                    icon = Sym.Public,
                     label = stringResource(R.string.place_website),
                     primary = false,
                     onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(site))) } },

@@ -1,6 +1,7 @@
 package app.vela.ui
 
 import app.vela.ui.icons.Sym
+import app.vela.ui.icons.SymOutlined
 
 import android.content.Context
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,22 +42,22 @@ object QuickCategories {
     const val GROCERIES_KEY = "Groceries"
 
     fun catalog(): List<Chip> = listOfNotNull(
-        Chip(R.string.cat_restaurants, "Restaurants", Sym.Restaurant),
-        Chip(R.string.cat_coffee, "Coffee", Sym.LocalCafe),
+        Chip(R.string.cat_restaurants, "Restaurants", SymOutlined.Restaurant),
+        Chip(R.string.cat_coffee, "Coffee", SymOutlined.LocalCafe),
         Chip(R.string.cat_gas, CategoryQuery.fuel(), Sym.LocalGasStation, key = FUEL_KEY),
-        Chip(R.string.cat_groceries, "Grocery store", Sym.LocalGroceryStore, key = GROCERIES_KEY),
-        Chip(R.string.cat_things_to_do, "Things to do", Sym.Attractions),
-        Chip(R.string.cat_hotels, "Hotels", Sym.Hotel),
-        if (HideAdult.on.value) null else Chip(R.string.cat_bars, "Bars", Sym.LocalBar),
-        Chip(R.string.cat_ev, "EV charging station", Sym.EvStation),
-        Chip(R.string.cat_parking, "Parking", Sym.LocalParking),
-        Chip(R.string.cat_pharmacy, "Pharmacy", Sym.LocalPharmacy),
-        Chip(R.string.cat_atms, "ATMs", Sym.LocalAtm),
-        Chip(R.string.cat_parks, "Parks", Sym.Park),
-        Chip(R.string.cat_hospitals, "Hospitals", Sym.LocalHospital),
-        Chip(R.string.cat_banks, "Banks", Sym.AccountBalance),
-        Chip(R.string.cat_post_offices, "Post office", Sym.LocalPostOffice),
-        Chip(R.string.cat_campgrounds, "Campgrounds", Sym.Cabin),
+        Chip(R.string.cat_groceries, "Grocery store", SymOutlined.LocalGroceryStore, key = GROCERIES_KEY),
+        Chip(R.string.cat_things_to_do, "Things to do", SymOutlined.Attractions),
+        Chip(R.string.cat_hotels, "Hotels", SymOutlined.Hotel),
+        if (HideAdult.on.value) null else Chip(R.string.cat_bars, "Bars", SymOutlined.LocalBar),
+        Chip(R.string.cat_ev, "EV charging station", SymOutlined.EvStation),
+        Chip(R.string.cat_parking, "Parking", SymOutlined.LocalParking),
+        Chip(R.string.cat_pharmacy, "Pharmacy", SymOutlined.LocalPharmacy),
+        Chip(R.string.cat_atms, "ATMs", SymOutlined.LocalAtm),
+        Chip(R.string.cat_parks, "Parks", SymOutlined.Park),
+        Chip(R.string.cat_hospitals, "Hospitals", SymOutlined.LocalHospital),
+        Chip(R.string.cat_banks, "Banks", SymOutlined.AccountBalance),
+        Chip(R.string.cat_post_offices, "Post office", SymOutlined.LocalPostOffice),
+        Chip(R.string.cat_campgrounds, "Campgrounds", SymOutlined.Cabin),
     )
 
     /** The catalog in the user's order, hidden chips included: the settings page and the map
