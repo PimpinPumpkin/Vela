@@ -8705,7 +8705,13 @@ the placement order, the tile's lines the label: the app's language, then the pl
   look of their own. A pin of the rarer kinds is drawn when a map first needs it.
 - **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the type of the
   basemap's own names; parks and plazas; stations, piers, cable cars and airport terminals with a badge
-  (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. Water and island names
+  (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. A station shows the marks
+  of its operators and the plain square in one row, in the tile's order (`GPlaces.stationLook`, by the
+  letter style of the pictures before its name): National Rail, London Underground, Overground and
+  Elizabeth line, New York's MTA and PATH, Amtrak, JR, Tokyo Metro and Toei. The marks are vector paths
+  in the code, the rows grow at zoom 13, 14 and 15, and the name keeps clear of the row. Those style
+  numbers can move with the format too; a row that lacks the station's own type is not believed, and the
+  station wears the one mark of its type. Water and island names
   carry only a letter style number, which can move with the format; then the basemap's stay. Bus stops,
   countries, states, rivers, street names and house numbers stay Vela's.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the

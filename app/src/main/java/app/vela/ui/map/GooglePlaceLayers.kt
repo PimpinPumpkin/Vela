@@ -99,10 +99,14 @@ internal object GooglePlaceLayers {
         val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other")
         val waters = layer(WATER, GNameKind.WATER.name, GNameKind.ISLAND.name).like(BASE_WATER[0])
         fun badge(id: String, kind: String, font: String, sp: Float, left: Boolean, rise: Float = 0f) = layer(id, kind).withProperties(
-            PropertyFactory.iconImage(Expression.get("icon")), PropertyFactory.iconSize(1f),
+            PropertyFactory.iconImage(if (id == STATION) StationBadges.image() else Expression.get("icon")), PropertyFactory.iconSize(1f),
             PropertyFactory.textFont(arrayOf(font)), PropertyFactory.textSize(sp), PropertyFactory.textOptional(true),
-            PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO), PropertyFactory.textVariableAnchorOffset(slots(left, rise)),
-        )
+            PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
+        ).also { l ->
+            // A station's name keeps clear of its whole row of marks, on the left first.
+            if (id == STATION) l.setProperties(PropertyFactory.textVariableAnchor(arrayOf(Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT)), PropertyFactory.textRadialOffset(StationBadges.gap()))
+            else l.setProperties(PropertyFactory.textVariableAnchorOffset(slots(left, rise)))
+        }
         val under = listOf(ambient)
         put(style, badge(LOT, "LOT", FONT, NAME_SP, left = false), below = under)
         put(style, badge(STATION, GNameKind.STATION.name, FONT, NAME_SP, left = true), above = ambient) // these three over the pins, as Google ranks them
@@ -141,7 +145,10 @@ internal object GooglePlaceLayers {
                 addNumberProperty("sort", sortBand(m.prominence))
                 addNumberProperty(indexProp, i)
                 when (l.kind) {
-                    GNameKind.STATION.name -> addStringProperty("icon", StationBadges.image(l.look))
+                    GNameKind.STATION.name -> if (l.look == "terminal") addStringProperty("icon", StationBadges.TERMINAL) else {
+                        StationBadges.ensure(style, l.look)
+                        StationBadges.wear(this, l.look, NAME_SP)
+                    }
                     GNameKind.PLACE.name -> addStringProperty("icon", StationBadges.LOT)
                     GNameKind.AREA.name -> addStringProperty("gink", PlacePins.ink(l.look, dark))
                 }
