@@ -5060,11 +5060,21 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   centers. At driving speed the road turns the map, in heading follow too.
 - `CompassSensor` runs only in heading follow with the app on screen: the rotation vector at game rate, smoothed over 0.18 s
   and corrected to true north. The camera turns once it is 0.6 degrees off and stops within 0.12, so a phone lying still draws nothing.
-- The flights are `CameraFlight` plans that `flyCamera` steps on the wall clock, one `moveCamera` a frame. To the dot: 890 ms for
-  326 dp of map, 1,720 ms for 1,971 dp, by the logarithm between and past them, at most 2,200 ms, and up to 2,140 ms when the zoom
-  changes by 5 levels. A long way lifts the camera on its way (0.39 of a level at 1,971 dp, one more per doubling). Heading follow
-  starts in 1,090 ms and ends in 420 ms. The tap keeps a zoom closer than the standard one, up to z19. Moving with no route, the
-  flight lands in the heading-up pose. A finger that moves the map, or any other camera move, ends a flight.
+- Every camera move the browse map makes by itself is one kind of flight: `flyTo` and `flyToFit` in `VelaMapView`, with the time
+  and the course from `CameraMoves` (`CameraMovesTest`). The time is 800 ms plus 1,200 ms times the smaller of 1 and half the pan
+  plus an eighth of the zoom levels; the pan is measured in screens of twice the map's longer side, at the lower of the two zooms.
+  Progress is `(1 - 0.01^t) / 0.99`. A pan of more than one such screen rises by one level per doubling and comes down again; the
+  height is a parabola over the progress, the pan is slow near the ground and fast at the top, tilt and turn run on the progress.
+  A move that goes with the results list (the fit of a search, the way back to it) takes 250 ms unless it rises.
+- `flyCamera` steps a flight on the wall clock, one `moveCamera` a frame, so the system's animator scale does not shorten it, and
+  "Remove animations" lands it at once. A flight that starts while another is in the air begins where the camera is and with the
+  speed it has; what is too much of it dies out within 200 ms. The viewport work of a resting camera runs once, where it lands.
+- A finger that lies down on the map stops a flight where it is. A flight to the location dot goes on until the finger moves the
+  map, because the follow would take the camera on from the stop. Any other camera move ends a flight too.
+- The numbers are Google Maps' own, checked against screen recordings of it: the locate button from 568 and 4,254 px away and from
+  5.8 zoom levels out, its second and third tap, a tapped place, the way back to a list.
+- Not flights: a turn preview (a cut), the overview and the start of a drive (4.7), and the 180 ms back to north after a pinch.
+- The locate tap keeps a zoom closer than the standard one, up to z19. Moving with no route, the flight lands in the heading-up pose.
   From 1,200 m away the landing view's tiles load during the flight (`FlightTiles`, an off-screen snapshot of the style's vector
   sources, up to z14), except in low data mode.
 - The button's glyph is the location dot when the map is not on you, a compass when it is, and the compass on teal in heading
@@ -6932,7 +6942,7 @@ when the feature ids match. Two requests at most.
   least `HOLD_VIEW_HITS_NAME` (1, a name: `SearchKind.isName`) or `HOLD_VIEW_HITS_KIND` (3)
   results in the visible strip.
 - Opening a place flies to it at `browseZoom` (15.5, a dial) or the current zoom, whichever is
-  closer; it never zooms out. A link's own zoom (`geo:...?z=`, `/@...,15z`) wins. An area result
+  closer, by the one rule of camera flights (4.7); it never zooms out. A link's own zoom (`geo:...?z=`, `/@...,15z`) wins. An area result
   frames by its kind, opened or leading a results list (`Place.areaZoom`, carried on
   `MapMarker.areaZoom` for the results fit; issue #752): the keyless search answers a country, a
   state, a county, a city or a postal code with no bounds, so an entry with no category and no

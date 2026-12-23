@@ -813,9 +813,9 @@ private var lastMeLayerKey: Int? = null
 @Volatile private var puckOverlayOwnsArrow = false
 private val lastEnsureKey = intArrayOf(-1)
 
-// AUDIT FIX 6 (2026-07-15): discrete animateCamera FLIGHTS (locate, route fit, overview,
-// marker fit - never the per-frame follow tickers, which would starve paints for whole drives)
-// bump this depth counter via flightCb. While it's up, the ambient upload in applyData defers:
+// AUDIT FIX 6 (2026-07-15): discrete camera FLIGHTS (locate, route fit, overview, marker
+// fit - never the per-frame follow tickers, which would starve paints for whole drives)
+// bump this depth counter (flyCamera, flightCb). While it's up, the ambient upload in applyData defers:
 // a whole-layer symbol re-placement landing mid-flight is the "dots pop in during the locate
 // flight" stutter. The data isn't lost - lastAppliedAmbient stays stale, so the next
 // recomposition after landing (a 1 Hz fix, a compass tick - always <=1 s away) uploads it at
@@ -857,38 +857,87 @@ private fun endCameraFlight() { cameraFlight[0]?.cancel() }
 private fun poseOf(cp: CameraPosition) =
     CameraFlight.Pose(cp.target?.latitude ?: 0.0, cp.target?.longitude ?: 0.0, cp.zoom, cp.tilt, cp.bearing)
 
+private fun MapLibreMap.viewport(): CameraFlight.Viewport {
+    val dp = android.content.res.Resources.getSystem().displayMetrics.density
+    return CameraFlight.Viewport((width / dp).toDouble(), (height / dp).toDouble())
+}
+
+/** Where the flight in the air was written last and how fast it went there, for the flight that takes over from it. */
+private var flightSpeed: DoubleArray? = null
+
+/** Whether the flight in the air goes to the location dot ([CameraMoves.stopsAtTouch]). */
+private var flightToDot = false
+
+/** A finger lies on the map: a flight ends where it is, but for one the follow would take on from there. */
+private fun flightTouched(drive: Boolean) {
+    if (cameraFlight[0] != null && CameraMoves.stopsAtTouch(drive, flightToDot)) endCameraFlight()
+}
+
+/** Flies to [lat], [lng], by [CameraMoves] and with the zoom, tilt and bearing the map has where none is given. */
+private fun flyTo(
+    map: MapLibreMap, lat: Double, lng: Double, zoom: Double = map.cameraPosition.zoom,
+    tilt: Double = map.cameraPosition.tilt, bearing: Double = map.cameraPosition.bearing, listMove: Boolean = false, toDot: Boolean = false, onEnd: () -> Unit = {},
+) {
+    val goal = CameraFlight.Pose(lat, lng, zoom, tilt, bearing)
+    flyCamera(map, CameraMoves.plan(poseOf(map.cameraPosition), goal, map.viewport(), listMove), toDot, { goal }, onEnd)
+}
+
+/** Flies to the view that fits [bounds] inside [pad] (left, top, right, bottom px). */
+private fun flyToFit(map: MapLibreMap, bounds: MLLatLngBounds, pad: IntArray, listMove: Boolean = false) {
+    val fit = map.getCameraForLatLngBounds(bounds, pad) ?: return
+    val at = fit.target ?: return
+    flyTo(map, at.latitude, at.longitude, fit.zoom, listMove = listMove)
+}
+
 /**
  * Flies the camera to [goal] by [plan], one `moveCamera` a frame on the wall clock: the system's animator scale does not shorten it,
  * "Remove animations" lands it at once. [goal] may change on the way (a compass that starts to read); the flight then bends to it from
- * where it is. A finger that moves the map ends it, and so does any other camera move. It counts as a flight ([flightDepth]).
+ * where it is. A flight that starts while another is in the air takes over its speed, so the camera neither jumps nor stops. A finger
+ * ends it ([flightTouched]), and so does any other camera move. It counts as a flight ([flightDepth]).
  */
-private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, goal: () -> CameraFlight.Pose, onEnd: () -> Unit) {
+private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, toDot: Boolean, goal: () -> CameraFlight.Pose, onEnd: () -> Unit) {
+    val was = if (cameraFlight[0] != null) flightSpeed else null
     endCameraFlight()
+    flightSpeed = null
+    flightToDot = toDot
     map.cancelTransitions()
     var from = poseOf(map.cameraPosition)
     var aim = goal()
     var written: CameraFlight.Pose? = null
+    var writtenMs = 0L
     var startMs = 0L
     var last = 0.0
-    val dp = android.content.res.Resources.getSystem().displayMetrics.density
-    val floor = CameraFlight.floorZoom(aim.lat, (map.width / dp).toDouble(), (map.height / dp).toDouble())
+    val view = map.viewport()
+    val floor = CameraFlight.floorZoom(aim.lat, view.widthDp, view.heightDp)
+    val drift = was?.let {
+        val first = CameraFlight.poseAt(from, aim, plan.curve(8.0 / plan.ms), floor)
+        CameraFlight.Drift(it, CameraFlight.speed(from, first, 8.0), minOf(REAIM_DRIFT_MS, plan.ms.toDouble()))
+    }
     val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
     anim.duration = 60_000L // the clock below ends it
     anim.addUpdateListener { a ->
         val now = android.os.SystemClock.uptimeMillis()
         if (startMs == 0L) startMs = now
-        if (written?.let { CameraFlight.movedAway(it, poseOf(map.cameraPosition)) } == true) { a.cancel(); return@addUpdateListener }
-        val f = if (!android.animation.ValueAnimator.areAnimatorsEnabled()) 1.0 else ((now - startMs).toDouble() / plan.ms).coerceIn(0.0, 1.0)
+        val before = written
+        if (before != null && CameraFlight.movedAway(before, poseOf(map.cameraPosition))) { a.cancel(); return@addUpdateListener }
+        val still = !android.animation.ValueAnimator.areAnimatorsEnabled()
+        val f = if (still) 1.0 else ((now - startMs).toDouble() / plan.ms).coerceIn(0.0, 1.0)
         val next = goal()
         if (next !== aim) {
-            from = CameraFlight.rebase(from, aim, next, plan.curve(last))
-            aim = next
+            val s = plan.curve(last)
+            if (maxOf(s.e, s.ez, s.rest) < CameraFlight.REAIM_UNTIL) {
+                from = CameraFlight.rebase(from, aim, next, s)
+                aim = next
+            }
         }
         last = f
-        map.moveCamera(CameraFlight.poseAt(from, aim, plan.curve(f), floor).let {
-            CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(MLLatLng(it.lat, it.lng)).zoom(it.zoom).tilt(it.tilt).bearing(it.bearing).build())
-        })
-        written = poseOf(map.cameraPosition) // read back: a bound MapLibre put on this write is not another move
+        val course = CameraFlight.poseAt(from, aim, plan.curve(f), floor)
+        val p = if (still || drift == null) course else drift.at(course, (now - startMs).toDouble())
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(MLLatLng(p.lat, p.lng)).zoom(p.zoom).tilt(p.tilt).bearing(p.bearing).build()))
+        val at = poseOf(map.cameraPosition) // read back: a bound MapLibre put on this write is not another move
+        if (before != null && now > writtenMs) flightSpeed = CameraFlight.speed(before, at, (now - writtenMs).toDouble())
+        written = at
+        writtenMs = now
         if (f >= 1.0) a.cancel()
     }
     anim.addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -903,6 +952,9 @@ private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, goal: () -> Cam
     cameraFlight[0] = anim
     anim.start()
 }
+
+/** What a flight that takes over from another had more of speed than its own course asks for is gone after this time. */
+private const val REAIM_DRIFT_MS = 200.0
 
 // The painted-roads test dial's own client (Overpass or `debug.vela.paintUrl`, never Google). One
 // per process, built on the first fetch: a client per style load sets up TLS on the main thread at
@@ -1456,7 +1508,7 @@ fun VelaMapView(
         val m = mapRef ?: return@LaunchedEffect
         m.uiSettings.isRotateGesturesEnabled = !northLock && !app.vela.ui.PipMode.active.value
         if (northLock && !(navModeHolder.value && navFollowingHolder.value) && bearingOffNorth(m.cameraPosition.bearing) > NORTH_LOCK_SLACK_DEG) {
-            m.animateCamera(CameraUpdateFactory.bearingTo(0.0), 300)
+            m.cameraPosition.target?.let { flyTo(m, it.latitude, it.longitude, bearing = 0.0) }
         }
     }
     // A pinch may also turn the map (see the gesture settings at map start), except while a drive
@@ -1540,6 +1592,7 @@ fun VelaMapView(
                 override fun onScaleEnd(detector: StandardScaleGestureDetector) = zoomHooks.onZoomEnd()
             }.also { map.addOnScaleListener(it) }
             mapView.setOnTouchListener { _, ev ->
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) flightTouched(navModeHolder.value)
                 val dots = drawDotsHolder.value
                 twoDown[0] = when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_MOVE -> ev.pointerCount >= 2
@@ -1598,12 +1651,7 @@ fun VelaMapView(
         val m = mapRef ?: return@LaunchedEffect
         val cam = m.cameraPosition
         if (kotlin.math.abs(cam.bearing) > 0.5 || cam.tilt > 0.5) {
-            m.animateCamera(
-                org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
-                    org.maplibre.android.camera.CameraPosition.Builder(cam).bearing(0.0).tilt(0.0).build(),
-                ),
-                600,
-            )
+            cam.target?.let { flyTo(m, it.latitude, it.longitude, tilt = 0.0, bearing = 0.0) }
         }
     }
     var styleRef by remember { mutableStateOf<Style?>(null) }
@@ -3177,17 +3225,17 @@ fun VelaMapView(
         val tilt = if (!browseUserTilt[0].isNaN()) browseUserTilt[0] else if (headingOn) HeadingFollowMath.TILT_DEG else 0.0
         fun aimAt(bearing: Double) = CameraFlight.Pose(at.lat, at.lng, zoom, tilt, bearing)
         var aim = aimAt(if (!headingOn) 0.0 else if (browseBeam[0].isNaN()) cam.bearing else browseBeam[0].toDouble())
-        val plan = if (headingOn) CameraFlight.HEADING_ENTER else CameraFlight.HEADING_LEAVE
+        val plan = CameraMoves.plan(poseOf(cam), aim, m.viewport())
         // Close to the landing the aim holds, or a change of it would show as a step; the follow turns the rest.
         val aimUntil = android.os.SystemClock.uptimeMillis() + plan.ms * 3 / 4
-        flyCamera(m, plan, goal = {
+        flyCamera(m, plan, toDot = true, goal = {
             val az = CompassSensor.azimuth.toDouble()
             if (headingOn && !az.isNaN() && android.os.SystemClock.uptimeMillis() < aimUntil &&
                 kotlin.math.abs(HeadingFollowMath.delta(aim.bearing, az)) > HeadingFollowMath.REAIM_DEG
             ) aim = aimAt(az)
             aim
         }) { browseFlying[0] = false }
-        browseFlying[0] = true // after the call: the end of a flight in the air clears it
+        browseFlying[0] = cameraFlight[0] != null // after the call: the end of a flight in the air clears it
     }
     LaunchedEffect(navMode, driveFollowing) {
         browseUserTurn[0] = Double.NaN
@@ -3325,26 +3373,16 @@ fun VelaMapView(
                     // First follow-engagement. If the camera is zoomed OUT past street level - a cold
                     // launch, a crash relaunch, or a locate tap from a far view - FLY to the fix at
                     // street zoom (AUDIT FIX 4, 2026-07-15: this used to be an instant moveCamera
-                    // teleport that also canceled the launch flight). One owned animateCamera; the
-                    // ticker parks (browseFlying) until it lands. The flag clears in BOTH onFinish
-                    // and onCancel - a leaked flag would kill follow for the session, and a missing
-                    // cancel path would resurrect the "came back zoomed to the whole US" bug this
-                    // snap was added for. browseCam stays NaN through the flight, so the next frame
+                    // teleport that also canceled the launch flight). The ticker parks (browseFlying)
+                    // until it lands or is stopped - a leaked flag would kill follow for the session,
+                    // and a missing one would resurrect the "came back zoomed to the whole US" bug
+                    // this snap was added for. browseCam stays NaN through the flight, so the next frame
                     // reseeds from the LANDED camera - if the fix moved mid-flight, the ease just
                     // glides the difference. A normal street camera is still preserved (else branch).
                     if (cp.zoom < 14.0 && !browseEngaged[0]) {
                         browseEngaged[0] = true
-                        browseFlying[0] = true
-                        flightDepth[0]++
-                        cam.animateCamera(
-                            CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), 15.5),
-                            650,
-                            object : MapLibreMap.CancelableCallback {
-                                // A locate tap may have started its own flight by the time this one reports its end.
-                                override fun onFinish() { browseFlying[0] = cameraFlight[0] != null; if (flightDepth[0] > 0) flightDepth[0]-- }
-                                override fun onCancel() { browseFlying[0] = cameraFlight[0] != null; if (flightDepth[0] > 0) flightDepth[0]-- }
-                            },
-                        )
+                        flyTo(cam, loc.lat, loc.lng, 15.5, toDot = true) { browseFlying[0] = false }
+                        browseFlying[0] = cameraFlight[0] != null // after the call: the end of a flight in the air clears it
                         continue
                     } else {
                         browseEngaged[0] = true
@@ -3677,8 +3715,7 @@ fun VelaMapView(
         }
         didLaunchCenter[0] = true
         runCatching {
-            flightDepth[0]++
-            cam.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), browseZoom()), 650, flightCb())
+            flyTo(cam, loc.lat, loc.lng, browseZoom(), toDot = true)
         }
     }
 
@@ -5344,7 +5381,7 @@ fun VelaMapView(
                     // "Keep north up": whatever turned the map (a restored camera, an animation that
                     // carried a bearing), it goes back to north once the camera rests. A following
                     // drive camera is left to its ticker, which eases to north itself.
-                    if (northLockHolder.value && !(navModeHolder.value && navFollowingHolder.value) &&
+                    if (cameraFlight[0] == null && northLockHolder.value && !(navModeHolder.value && navFollowingHolder.value) &&
                         bearingOffNorth(map.cameraPosition.bearing) > NORTH_LOCK_SLACK_DEG
                     ) {
                         runCatching { map.animateCamera(CameraUpdateFactory.bearingTo(0.0), 180) }
@@ -5373,9 +5410,10 @@ fun VelaMapView(
                     // below (the view model's viewport pass reads region files on the main thread,
                     // the overlay gate lists every layer) runs at most once per IDLE_WORK_GAP_MS
                     // while the camera keeps moving, and once IDLE_WORK_TRAIL_MS after it stops.
+                    // A flight does it once, where it lands: nothing is asked for a view it only passes.
                     idleTrail[0]?.let { mv.removeCallbacks(it) }
                     val sinceWork = android.os.SystemClock.elapsedRealtime() - idleWorkAt[0]
-                    if (sinceWork < IDLE_WORK_GAP_MS) {
+                    if (sinceWork < IDLE_WORK_GAP_MS || cameraFlight[0] != null) {
                         val trail = Runnable { idleTrail[0] = null; idleWork[0]?.invoke() }
                         idleTrail[0] = trail
                         mv.postDelayed(trail, IDLE_WORK_TRAIL_MS)
@@ -5754,8 +5792,7 @@ fun VelaMapView(
                             // North up and flat, and the kept tilt is let go (Google's compass does both).
                             browseUserTilt[0] = Double.NaN
                             map.uiSettings.setCompassFadeFacingNorth(true)
-                            map.animateCamera(CameraUpdateFactory.newCameraPosition(
-                                CameraPosition.Builder(map.cameraPosition).bearing(0.0).tilt(0.0).build()), 300)
+                            map.cameraPosition.target?.let { flyTo(map, it.latitude, it.longitude, tilt = 0.0, bearing = 0.0) }
                         }
                     }
                 }
@@ -6241,12 +6278,7 @@ fun VelaMapView(
             if (pos != lastSvPos) {
                 if (lastSvPos == null) map.setPadding(0, svTopInsetPx, 0, 0)
                 lastSvPos = pos
-                flightDepth[0]++
-                map.animateCamera(
-                    CameraUpdateFactory.newLatLngZoom(MLLatLng(svPose[0], svPose[1]), 17.5),
-                    600,
-                    flightCb(),
-                )
+                flyTo(map, svPose[0], svPose[1], 17.5)
             }
         } else if (lastSvPos != null) {
             lastSvPos = null
@@ -6323,14 +6355,15 @@ fun VelaMapView(
                     val near = acc == null || acc <= 100f
                     val to = if (near && cp.zoom <= LOCATE_KEEP_ZOOM_MAX) maxOf(cp.zoom, zoom) else zoom
                     val fromM = cp.target?.let { LatLng(it.latitude, it.longitude).distanceTo(t) } ?: 0.0
-                    val plan = CameraFlight.locatePlan(fromM / CameraFlight.metersPerDp(minOf(cp.zoom, to), t.lat), to - cp.zoom)
+                    val here = poseOf(cp)
+                    val flyMs = CameraMoves.plan(here, CameraFlight.Pose(t.lat, t.lng, to, cp.tilt, cp.bearing), map.viewport()).ms
                     // Moving with no route, the follow holds its own heading-up pose: land in it, ahead of where the dot will be by
                     // then. Otherwise the flight keeps the tilt and bearing the map has, and the follow levels it.
                     val speed = (mySpeed ?: 0f).toDouble()
                     val course = myBearing?.toDouble()?.takeIf {
                         driveFollowing && !navMode && !navFreeHolder.value && speed > FREE_HEADING_UP_MPS && !northLock && app.vela.ui.TurnWithTravel.on.value
                     }
-                    val at = if (course == null) t else CameraFlight.ahead(t.lat, t.lng, course, speed * plan.ms / 1000.0 + (speed * 5.0).coerceAtMost(FREE_LOOKAHEAD_MAX_M))
+                    val at = if (course == null) t else CameraFlight.ahead(t.lat, t.lng, course, speed * flyMs / 1000.0 + (speed * 5.0).coerceAtMost(FREE_LOOKAHEAD_MAX_M))
                     val goal = CameraFlight.Pose(at.lat, at.lng, to, if (course == null) cp.tilt else if (browseUserTilt[0].isNaN()) 55.0 else browseUserTilt[0], course ?: cp.bearing)
                     browseZoomGoal[0] = Double.NaN
                     browseUserTurn[0] = Double.NaN
@@ -6338,8 +6371,8 @@ fun VelaMapView(
                     browseCam[0] = Double.NaN // the follow seeds itself from where the flight ends
                     if (course != null) { browseDrive[0] = speed; browseDrive[1] = 1.0; browseDrive[2] = course; browseDrive[4] = speed }
                     if (fromM > FAR_FLIGHT_M) FlightTiles.load(context, map, goal.lat, goal.lng, goal.zoom)
-                    flyCamera(map, plan, goal = { goal }) { browseFlying[0] = false }
-                    browseFlying[0] = true // after the call: the end of a flight in the air clears it
+                    flyCamera(map, CameraMoves.plan(here, goal, map.viewport()), toDot = true, goal = { goal }) { browseFlying[0] = false }
+                    browseFlying[0] = cameraFlight[0] != null // after the call: the end of a flight in the air clears it
                 }
             }
             // Previewing a step takes over the camera (and holds, suppressing
@@ -6480,16 +6513,10 @@ fun VelaMapView(
                     runCatching {
                         if (huge) {
                             val end = routePolyline.last()
-                            flightDepth[0]++
-                            map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(),
-                            )
+                            flyTo(map, end.lat, end.lng, 9.0)
                             return@runCatching
                         }
-                        flightDepth[0]++
-                        map.animateCamera(
-                            CameraUpdateFactory.newLatLngBounds(bounds, fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
-                        )
+                        flyToFit(map, bounds, fp)
                     }
                 }
             }
@@ -6505,26 +6532,14 @@ fun VelaMapView(
                 transitFitCoords.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
                 val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
                 runCatching {
-                    flightDepth[0]++
-                    map.animateCamera(
-                        CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
-                    )
+                    flyToFit(map, builder.build(), fp)
                 }
             }
 
             resultsView != null && !navMode && svPose == null -> {
                 // The results are framed already: the view they had is the one coming back.
                 if (frameMarkers) lastFittedMarkersKey = markerFitKey(markers)
-                flightDepth[0]++
-                map.animateCamera(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder(map.cameraPosition)
-                            .target(MLLatLng(resultsView.lat, resultsView.lng))
-                            .zoom(resultsView.zoom).bearing(resultsView.bearing).tilt(resultsView.tilt)
-                            .build(),
-                    ),
-                    flightCb(),
-                )
+                flyTo(map, resultsView.lat, resultsView.lng, resultsView.zoom, resultsView.tilt, resultsView.bearing, listMove = true)
             }
 
             frameMarkers && markers.isNotEmpty() && markerFitKey(markers) != lastFittedMarkersKey -> {
@@ -6556,8 +6571,7 @@ fun VelaMapView(
                     // A country, a state, a city or a postal code leads the results (issue #752):
                     // framed at its own zoom. The cluster fit below put a country at street level
                     // in its middle, with the hotels Google pads the list with.
-                    flightDepth[0]++
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(lead.location.lat, lead.location.lng), lead.areaZoom), 700, flightCb())
+                    flyTo(map, lead.location.lat, lead.location.lng, lead.areaZoom, listMove = true)
                 } else if (!holdView) {
                 // Frame the result CLUSTER, not every last pin: a single stray hit hundreds of
                 // miles away (Google pads sparse local searches with far matches) used to zoom
@@ -6571,21 +6585,14 @@ fun VelaMapView(
                 val cluster = if (vr == null) ResultsFit.list(pts)
                 else ResultsFit.search(pts, myLocation, vr.latitudeSouth, vr.longitudeWest, vr.latitudeNorth, vr.longitudeEast)
                 if (cluster.size == 1) {
-                    flightDepth[0]++
-                    map.animateCamera(
-                        CameraUpdateFactory.newLatLngZoom(
-                            MLLatLng(cluster[0].lat, cluster[0].lng), 15.0,
-                        ),
-                        flightCb(),
-                    )
+                    flyTo(map, cluster[0].lat, cluster[0].lng, 15.0, listMove = true)
                 } else {
                     val builder = MLLatLngBounds.Builder()
                     cluster.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
                     // Keep the cluster above the results sheet (peek covers the bottom half).
                     val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, 0, cameraBottomInsetPx, 160, mapButtonsPx)
                     runCatching {
-                        flightDepth[0]++
-                        map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 700, flightCb())
+                        flyToFit(map, builder.build(), fp, listMove = true)
                     }
                 }
                 }
@@ -6625,7 +6632,7 @@ fun VelaMapView(
                             map.width, map.height, cameraLeftInsetPx, cameraBottomInsetPx, statusBarTopPx,
                             density.density, landscapeNow,
                         )
-                        pinTap.reveal(map, box) { flightDepth[0]++; flightCb() }
+                        pinTap.reveal(map, box) { flyTo(map, it.latitude, it.longitude) }
                     } else {
                         lastCameraTarget = target
                         // Zoom in closer when a place sheet is up (focusing a single pin),
@@ -6641,10 +6648,7 @@ fun VelaMapView(
                         // being tapped through no longer draw. Farther out than 15.5 it still flies
                         // in; a link's own zoom still wins.
                         val zoom = if (cameraTargetZoom == null && cameraBottomInsetPx > 0) maxOf(base, map.cameraPosition.zoom.coerceAtMost(19.0)) else base
-                        flightDepth[0]++
-                        map.animateCamera(
-                            CameraUpdateFactory.newLatLngZoom(MLLatLng(target.lat, target.lng), zoom), flightCb(),
-                        )
+                        flyTo(map, target.lat, target.lng, zoom)
                     }
                 }
             }

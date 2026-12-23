@@ -335,7 +335,8 @@ ones around it.
 
 A pin tapped on the map keeps the zoom whatever it is, as in Google Maps, and the map moves only
 when the pin would sit under the sheet, the side panel or the search bar, and only as far as it
-must (`ResultCamera`). A row tapped in the list flies the map to it at the browse zoom (15.5), or
+must (`ResultCamera`). Every such move follows one rule for its time and curve (`CameraMoves`), and a
+finger on the map stops it. A row tapped in the list flies the map to it at the browse zoom (15.5), or
 keeps the zoom when the map is already closer, because its place can be off screen. Settings >
 Search > "Zoom in on a tapped result" makes a tapped pin fly the same way. Closing the place, with Back, the X or a
 swipe, returns the map to the view the results had before it opened, also after tapping through
