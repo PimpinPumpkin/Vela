@@ -1177,6 +1177,9 @@ the page fills it after load, and a small stub sits beside it.
   less data"). The tab is there when a food place has any of these (`menuPlaceServesFood`,
   `menuTabHasContent`): a grocery store needs Google's own Menu tab, and a gas station's or a pharmacy's
   photos are no menu. When Google's photo tabs fail, the page walk's menu photos stand in.
+  A long menu has 900 items: its sections and their chips are composed a few with every frame
+  (`menuSectionsNext`, `MENU_CHIPS_STEP`), since all at once held the change of tabs for seconds. The dish
+  cards stand two to a row, 8 dp from the edges and from each other, and a 10 dp band parts the sections.
 - Overview shows the menu too, after popular times (`OverviewMenu`): the first menu photo, up to eight
   dishes, "See the menu", and what people pay per person with the number of answers and, on a tap, how
   they split. That price comes from the Search page read for popular times.
