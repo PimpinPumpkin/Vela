@@ -2403,6 +2403,10 @@ fun VelaMapView(
     }
     // Settings > Places > Place names: every icon and name step below moves out by this many zooms.
     val namesSooner = app.vela.ui.MapPoiPrefs.namesSooner.intValue
+    LaunchedEffect(AmbientSubMemory.revision) {
+        val style = styleRef ?: return@LaunchedEffect
+        for ((id, field) in placesNameFields) (style.getLayer(id) as? SymbolLayer)?.setProperties(PropertyFactory.textField(field()))
+    }
     LaunchedEffect(placesOverlays, styleRef, darkTheme, poiIconScale, poiLabelScale, namesSooner) {
         val style = styleRef ?: return@LaunchedEffect
         fun z(at: Float) = at - namesSooner
@@ -2439,7 +2443,7 @@ fun VelaMapView(
                 val icon = Expression.get("icon") // "vela-poi-<group>", baked
                 // A Latin-script UI reads the baked English name where the place has one (name_en,
                 // carried from OSM for a non-Latin name, 2026-09-22), else the local name.
-                val name = if (uiWantsLatinLabels()) Expression.coalesce(Expression.get("name_en"), Expression.get("name"))
+                val plainName = if (uiWantsLatinLabels()) Expression.coalesce(Expression.get("name_en"), Expression.get("name"))
                     else Expression.get("name")
                 // The per-block icon budget. `frank` is the ~100 m rank; an archive baked before it
                 // existed falls back to the 400 m `rank` with a 4x looser cut (it used to pass every
@@ -2570,6 +2574,32 @@ fun VelaMapView(
                         ),
                     )
                 }
+                fun nameField(name: Expression): Expression =
+                    Expression.step(
+                        Expression.zoom(),
+                        name,
+                        Expression.stop(z(13f), topOr("crank", 2, 6.0, name)),
+                        Expression.stop(z(15f), topOr("rank", 1, 5.0, name)),
+                        Expression.stop(z(16f), topOr("rank", rankZ16, promZ16, name)),
+                        Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, name)),
+                        // Labels stay THINNED at max zoom (2026-09-16). Icons come in for
+                        // everything from 17.5 (the stop below), but labeling every one of
+                        // them is what costs: each label is glyph layout plus a collision
+                        // pass over four anchors, and a mall or a downtown block puts
+                        // dozens in one cell ("shit be laggin in areas with a lot of POIs").
+                        // The top `labelCap` per 400 m cell keep their name, the rest read
+                        // as icons until you zoom past them - which is what Google does in
+                        // a dense block. Remote-tunable so the number can be trimmed on
+                        // real devices without a release.
+                        // A label only where its ICON draws (the same budget and generic
+                        // rule), then the label cap on top: a name floating with no icon
+                        // read as broken (Midtown, 2026-09-16).
+                        Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, topOr("rank", labelCap, 3.0, name))))),
+                        Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, topOr("rank", labelCap, 3.0, name)))),
+                        Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, topOr("rank", labelCap, 3.0, name)))),
+                        Expression.stop(z(GENERIC_ICON_ZOOM), blockBudget(iconCapMax, 4.5, name)),
+                    )
+                placesNameFields["vela-places-$i"] = { nameField(placesSubName(context, plainName)) }
                 val layer = SymbolLayer("vela-places-$i", srcId).apply {
                     setSourceLayer("places") // tippecanoe layer name (tools/build-places-region.sh: -l places)
                     // z11/z12 tiles carry only the landmarks (airports, hospitals, universities,
@@ -2628,32 +2658,7 @@ fun VelaMapView(
                         // Every icon carries its name, the way Google's do (an unlabeled pin reads as
                         // clutter, user 2026-09-14): the label steps equal the icon steps, and
                         // collision alone decides which labels survive a crowded block.
-                        PropertyFactory.textField(
-                            Expression.step(
-                                Expression.zoom(),
-                                name,
-                                Expression.stop(z(13f), topOr("crank", 2, 6.0, name)),
-                                Expression.stop(z(15f), topOr("rank", 1, 5.0, name)),
-                                Expression.stop(z(16f), topOr("rank", rankZ16, promZ16, name)),
-                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, name)),
-                                // Labels stay THINNED at max zoom (2026-09-16). Icons come in for
-                                // everything from 17.5 (the stop below), but labeling every one of
-                                // them is what costs: each label is glyph layout plus a collision
-                                // pass over four anchors, and a mall or a downtown block puts
-                                // dozens in one cell ("shit be laggin in areas with a lot of POIs").
-                                // The top `labelCap` per 400 m cell keep their name, the rest read
-                                // as icons until you zoom past them - which is what Google does in
-                                // a dense block. Remote-tunable so the number can be trimmed on
-                                // real devices without a release.
-                                // A label only where its ICON draws (the same budget and generic
-                                // rule), then the label cap on top: a name floating with no icon
-                                // read as broken (Midtown, 2026-09-16).
-                                Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, topOr("rank", labelCap, 3.0, name))))),
-                                Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, topOr("rank", labelCap, 3.0, name)))),
-                                Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, topOr("rank", labelCap, 3.0, name)))),
-                                Expression.stop(z(GENERIC_ICON_ZOOM), blockBudget(iconCapMax, 4.5, name)),
-                            ),
-                        ),
+                        PropertyFactory.textField(nameField(placesSubName(context, plainName))),
                         PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
                         PropertyFactory.textSize(
                             Expression.interpolate(
@@ -9758,12 +9763,46 @@ private const val GENERIC_REVEAL_ZOOM = 19.5f
 private const val GENERIC_ICON_ZOOM = 20.3f
 private const val ROAD_NAME_SPACING_CLOSE_PX = 300.0
 
+/** The name with the second line of every remembered place: a formatted label, the second section empty for any other place. */
+private fun placesSubFormat(base: Expression, keys: List<app.vela.core.placedata.AmbientSubLabel.LineKeys>): Expression {
+    val args = ArrayList<Expression>()
+    for (k in keys) {
+        val conds = ArrayList<Expression>()
+        if (k.ids.isNotEmpty()) conds += Expression.`in`(Expression.toString(Expression.get("id")), Expression.literal(k.ids.toTypedArray<Any>()))
+        if (k.names.isNotEmpty()) conds += Expression.`in`(Expression.toString(base), Expression.literal(k.names.toTypedArray<Any>()))
+        args += if (conds.size == 1) conds[0] else Expression.any(*conds.toTypedArray())
+        args += Expression.literal("\n" + k.line)
+    }
+    args += Expression.literal("")
+    return Expression.format(
+        Expression.formatEntry(Expression.string(base)),
+        Expression.formatEntry(
+            if (args.size == 1) args[0] else Expression.switchCase(*args.toTypedArray()),
+            Expression.FormatOption.formatFontScale(app.vela.core.placedata.AmbientSubLabel.SUB_SCALE),
+        ),
+    )
+}
+
+/** The open places' name expression with the remembered places' second lines; the plain name while there are none. */
+private fun placesSubName(context: android.content.Context, base: Expression): Expression {
+    val keys = AmbientSubMemory.placeKeys(System.currentTimeMillis(), context.getString(app.vela.R.string.map_sub_recently_viewed))
+    return if (keys.isEmpty()) base else placesSubFormat(base, keys)
+}
+
+/** Each open places layer's text-field, built again when the remembered places change (layer id -> its builder). */
+private val placesNameFields = HashMap<String, () -> Expression>()
+private var lastSubRev = -1 // AmbientSubMemory.revision at the last ambient upload
+
 /** The Google ambient layer's names by zoom x prominence, every step moved out by [sooner] zooms
  *  (Settings > Places > Place names). */
 private fun ambientLabelField(sooner: Int): Expression {
     fun from(prom: Double) = Expression.switchCase(
         Expression.gte(Expression.get("prominence"), Expression.literal(prom)),
-        Expression.get("name"),
+        // The name, and under it the second line of a place the user opened ("sub", [AmbientSubMemory]).
+        Expression.format(
+            Expression.formatEntry(Expression.get("name")),
+            Expression.formatEntry(Expression.toString(Expression.get("sub")), Expression.FormatOption.formatFontScale(app.vela.core.placedata.AmbientSubLabel.SUB_SCALE)),
+        ),
         Expression.literal(""),
     )
     return Expression.step(
@@ -11701,7 +11740,10 @@ private fun applyData(
     // Ambient Google POIs → category-dot features (icon = vela-poi-<group>, label = name, prominence).
     // Deferred while a camera flight is in the air (AUDIT FIX 6, see flightDepth) - the gate
     // stays stale so the first recomposition after landing uploads the full set.
-    if (ambientPois != lastAppliedAmbient && flightDepth[0] == 0) {
+    val subRev = AmbientSubMemory.revision
+    if (app.vela.core.placedata.AmbientSubLabel.uploadNeeded(ambientPois != lastAppliedAmbient, lastSubRev, subRev) && flightDepth[0] == 0) {
+        lastSubRev = subRev
+        val subOf = AmbientSubMemory.lookup(System.currentTimeMillis(), context.getString(app.vela.R.string.map_sub_recently_viewed))
         fun uploadAmbient() {
             // Every Google place goes up as-is: in Both mode Google's copy wins a twin, so there is
             // nothing to drop here. Hiding the OPEN twins is a separate, debounced pass
@@ -11715,6 +11757,7 @@ private fun applyData(
                         val group = PoiIcons.groupFor(m.name, m.category, m.placeType)
                         addStringProperty("name", m.name)
                         addStringProperty("icon", "vela-poi-$group")
+                        subOf?.invoke(m.name, m.location)?.let { addStringProperty("sub", "\n" + it) }
                         m.houseNumber?.let { addStringProperty("hn", it) } // the fuel-lot rule's tie-break
                         addStringProperty("dotColor", PoiIcons.colorFor(group)) // mini-dot tier tint
                         addNumberProperty(AMBIENT_INDEX_PROP, i)

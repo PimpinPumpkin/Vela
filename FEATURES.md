@@ -511,6 +511,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   also stops the account bar's background calls.
 - "Requests to Google" counts what the phone sent today and this week, by purpose.
 - "Live traffic re-checks while navigating" off stops position updates to Google during a drive.
+- A place you opened says "Recently viewed", or how busy it was just now, under its name on the map.
 - Recent activity in the Saved sheet: the places you looked at, got directions to, called, shared or saved, by day.
 - "Clear history" wipes recent searches, recent places, recent activity, parking history and recorded trips.
 - Location is optional for browsing and search. Navigation asks for precise location.

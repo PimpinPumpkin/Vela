@@ -9542,6 +9542,14 @@ shown at Google's offset, and at the zone's rules only when the tuple has no off
 that changed its daylight time showed every time an hour off. Transitous gives a time in UTC and
 the stop's zone name, so its boards follow the phone's rules for that zone.
 
+#### A second line under a place's name
+
+`AmbientSubLabel` / `AmbientSubMemory`: a place the user opened carries a smaller second line on the map,
+read from what is already on the phone (no request). First the "how busy right now" words its sheet
+showed, for 30 minutes; else "Recently viewed", for 14 days after it was opened. On the open places
+layers it is a second section of the name's own label, matched by place id or name (written again
+only when the set changes); on Google's places it is a `sub` property. "Clear history" removes it.
+
 #### Recent activity
 
 `PlaceActivityStore` (prefs `vela_place_activity`) keeps what was done with places, newest first: looked

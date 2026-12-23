@@ -1842,4 +1842,5 @@
     <string name="you_act_shared">Shared</string>
     <string name="you_act_saved">Saved</string>
     <string name="you_remove">Remove from activity</string>
+    <string name="map_sub_recently_viewed">Recently viewed</string>
 </resources>
