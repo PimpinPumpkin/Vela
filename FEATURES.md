@@ -351,7 +351,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
   or less walking.
 - Expand a trip for each leg's stops, times, alerts and fare, drawn on the map along its real track.
-- The list is on the map too: the first trip in its lines' colors, others in gray, each with its time.
+- The list is on the map too: the first trip in its lines' colors, others in gray, along their tracks and
+  streets, with line badges, end discs and stop names.
   Tap one to open it.
 - A walk leg expands to turn-by-turn walking directions.
 - Start a trip for a leg-by-leg guide that speaks each leg and moves on at its end. It keeps going

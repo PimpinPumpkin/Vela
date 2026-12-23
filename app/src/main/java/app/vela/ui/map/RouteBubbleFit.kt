@@ -68,7 +68,7 @@ internal fun fitRouteBubbles(asks: List<BubbleAsk>, visible: PxBox, blocked: Lis
     for (i in order) {
         val a = asks[i]
         if (a.line.isEmpty()) continue
-        val mine = own[i]?.let { ownPlace(asks, i, it, visible, boxes.filterNotNull() + blocked, gap) }
+        val mine = own[i]?.let { ownPlace(asks, i, it, visible, boxes.filterNotNull() + blocked, gap, picked) }
         if (mine != null) {
             fits[i] = mine
             boxes[i] = boxOf(a, mine)
@@ -180,9 +180,9 @@ private fun ownStretch(lines: List<List<Px>>, i: Int, apart: Float): OwnStretch?
  * the side and up or down. At the screen's edge left and right give way first. A line under the body is avoided where that is
  * possible near the middle, but covering one is better than leaving it. Null when no point has room.
  */
-private fun ownPlace(asks: List<BubbleAsk>, i: Int, s: OwnStretch, visible: PxBox, taken: List<PxBox>, gap: Float): BubbleFit? {
+private fun ownPlace(asks: List<BubbleAsk>, i: Int, s: OwnStretch, visible: PxBox, taken: List<PxBox>, gap: Float, picked: Int): BubbleFit? {
     val a = asks[i]
-    for (pass in 0..3) for (k in s.at) {
+    for (pass in 0..4) for (k in s.at) { // clean places first; over the picked line only when nothing else is left
         if (pass < 2 && k !in s.core) continue
         val p = a.line[k]
         val o = s.near[k]
@@ -192,7 +192,7 @@ private fun ownPlace(asks: List<BubbleAsk>, i: Int, s: OwnStretch, visible: PxBo
             if (r.inside(visible) < 1f - EPS || taken.any { it.near(r, gap) }) continue
             val body = PxBox(r.left + 1, r.top + 1, r.right - 1, r.bottom - 1) // a line along its edge is beside it
             if (lengthInside(a.line, body) > a.h * 0.4f) continue // its own line leaves by the tail
-            if (pass % 2 == 1 || asks.indices.none { it != i && lengthInside(asks[it].line, body) > 0f }) return BubbleFit(k, corner)
+            if (pass == 4 || asks.indices.none { it != i && (pass % 2 == 0 || it == picked) && lengthInside(asks[it].line, body) > 0f }) return BubbleFit(k, corner)
         }
     }
     return null

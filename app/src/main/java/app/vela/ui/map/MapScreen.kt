@@ -3882,7 +3882,7 @@ private fun MapSurface(
             state.travelMode != app.vela.core.model.TravelMode.TRANSIT
         ) {
             rememberRouteBubbles(state.routes, state.activeRoute, state.travelMode, detailed = altsOpen)
-        } else if (transitTrip != null) remember(transitTrip, transitOthers) { TransitOverview.bubbles(state.transit, transitTrip, transitOthers) }
+        } else if (transitTrip != null) remember(transitTrip, transitOthers, transitShapes) { TransitOverview.bubbles(state.transit, transitTrip, transitOthers) }
         else emptyList(),
         // ROUTE CHOOSER: only the trip's own points draw. The rest of the search results are
         // noise once you are choosing a route, and they crowd the very pins that matter

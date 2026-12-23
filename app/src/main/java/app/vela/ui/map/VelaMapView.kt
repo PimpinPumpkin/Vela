@@ -246,6 +246,10 @@ private const val TRANSIT_PREV_SRC = "vela-transit-prev-src"
 private const val TRANSIT_PREV_WALK_LAYER = "vela-transit-prev-walk"
 private const val TRANSIT_PREV_RIDE_LAYER = "vela-transit-prev-ride"
 private const val TRANSIT_PREV_STOPS_LAYER = "vela-transit-prev-stops"
+private const val TRANSIT_PREV_EDGE_LAYER = "vela-transit-prev-edge"
+private const val TRANSIT_PREV_END_LAYER = "vela-transit-prev-end"
+private const val TRANSIT_PREV_BADGE_LAYER = "vela-transit-prev-badge"
+private const val TRANSIT_PREV_LABEL_LAYER = "vela-transit-prev-label"
 private const val TRANSIT_PREV_FALLBACK_COLOR = "#4285F4" // rides whose agency sends no line color
 private const val TRANSIT_PREV_BIKE_SHARE_COLOR = "#007B8B" // a bike-share leg: the stations' badge teal (BikeShareMapLayer)
 private const val TRANSIT_PREV_WALK_COLOR = "#7C8A99" // dotted walk links, legible on both themes
@@ -1580,9 +1584,9 @@ fun VelaMapView(
     val transitFrame = remember { SheetFrame() }
     // Whole-trip coords for the chooser fit; during transit NAV the fit narrows to the guided
     // leg's own coords (falling back to the whole trip when a leg carries no geometry).
-    val transitPrevCoords = remember(transitPreview, transitNavLeg, alternates) {
-        // In the list the other trips on the map are framed with the picked one.
-        val all = transitPreviewCoords(transitPreview).let { own -> if (own.isEmpty() || transitNavLeg != null) own else own + alternates.flatMap { it.second } }
+    val transitPrevCoords = remember(transitPreview, transitNavLeg, alternates, TransitShapes.version.intValue) {
+        // The list frames every trip it draws, door to door along its ways.
+        val all = if (transitNavLeg == null && transitPreview != null) TransitOverview.line(transitPreview) + alternates.flatMap { it.second } else transitPreviewCoords(transitPreview)
         val leg = transitNavLeg?.let { transitLegCoords(transitPreview, it) }
         if (!leg.isNullOrEmpty()) leg else all
     }
@@ -2081,9 +2085,12 @@ fun VelaMapView(
 
     // Transit itinerary preview (issue #233): draw/clear the expanded chooser row's legs.
     val transitShapesVersion = TransitShapes.version.intValue
-    LaunchedEffect(transitPreview, styleRef, transitShapesVersion) {
+    LaunchedEffect(transitPreview, styleRef, transitShapesVersion, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
-        runCatching { ensureTransitPreview(style, transitPreview) }
+        val density = context.resources.displayMetrics.density
+        runCatching {
+            ensureTransitPreview(style, transitPreview, darkTheme, if (darkTheme) "#11161C" else "#FFFFFF") { TransitOverview.features(style, it, density) }
+        }
     }
 
     LaunchedEffect(buildingOverlays, styleRef, darkTheme) {
@@ -9228,6 +9235,11 @@ private fun transitLegCoords(itin: app.vela.core.model.TransitItinerary?, leg: I
     }
 }
 
+private fun rideEdge(hex: String): String = runCatching {
+    val c = android.graphics.Color.parseColor(hex)
+    String.format(java.util.Locale.US, "#%02X%02X%02X", android.graphics.Color.red(c) * 4 / 5, android.graphics.Color.green(c) * 4 / 5, android.graphics.Color.blue(c) * 4 / 5)
+}.getOrDefault(hex)
+
 /**
  * Issue #233: draw the expanded transit itinerary's legs on the map. Ride legs are a line in the
  * agency's own color THROUGH the stops (board + intermediates + alight all carry coordinates in
@@ -9237,15 +9249,22 @@ private fun transitLegCoords(itin: app.vela.core.model.TransitItinerary?, leg: I
  * layer, which is empty in transit mode, so the drawing sits exactly where a drawn route would:
  * above roads and the satellite raster, below every label.
  */
-private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.TransitItinerary?) {
+private fun ensureTransitPreview(
+    style: Style,
+    itin: app.vela.core.model.TransitItinerary?,
+    dark: Boolean,
+    haloHex: String,
+    marks: (app.vela.core.model.TransitItinerary) -> List<Feature>,
+) {
     if (itin == null) {
+        for (id in listOf(TRANSIT_PREV_LABEL_LAYER, TRANSIT_PREV_BADGE_LAYER, TRANSIT_PREV_END_LAYER, TRANSIT_PREV_EDGE_LAYER)) runCatching { style.removeLayer(id) }
         runCatching { style.removeLayer(TRANSIT_PREV_STOPS_LAYER) }
         runCatching { style.removeLayer(TRANSIT_PREV_RIDE_LAYER) }
         runCatching { style.removeLayer(TRANSIT_PREV_WALK_LAYER) }
         runCatching { style.removeSource(TRANSIT_PREV_SRC) }
         return
     }
-    val feats = mutableListOf<Feature>()
+    val feats = marks(itin).toMutableList()
     // Chains leg endpoints: a walk leg missing walkFrom (rare) starts from wherever the previous
     // leg ended instead of dropping the link.
     var cursor: LatLng? = null
@@ -9272,16 +9291,26 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
             if (pts.size >= 2) {
                 val color = s.line?.colorHex?.takeIf { it.startsWith("#") }
                     ?: if (s.mode == app.vela.core.model.TransitMode.BIKE_SHARE) TRANSIT_PREV_BIKE_SHARE_COLOR else TRANSIT_PREV_FALLBACK_COLOR
-                // The ride's real path where one is known (issue #677), else straight lines through
-                // the stops. The stop dots below stay on the stops either way.
-                val line = TransitShapes.of(s) ?: pts
-                feats += Feature.fromGeometry(LineString.fromLngLats(line.map { Point.fromLngLat(it.lng, it.lat) }))
-                    .apply { addStringProperty("kind", "ride"); addStringProperty("c", color) }
+                // The ride's way where one is known (issue #677); a long straight guess is not drawn.
+                val track = TransitOverview.drawnLine(s)
+                if (track != null) feats += Feature.fromGeometry(LineString.fromLngLats(track.map { Point.fromLngLat(it.lng, it.lat) }))
+                    .apply { addStringProperty("kind", "ride"); addStringProperty("c", color); addStringProperty("e", rideEdge(color)) }
                 pts.forEachIndexed { i, p ->
+                    val end = i == 0 || i == pts.lastIndex
                     feats += Feature.fromGeometry(Point.fromLngLat(p.lng, p.lat)).apply {
                         addStringProperty("kind", "stop")
                         addStringProperty("c", color)
-                        addNumberProperty("r", if (i == 0 || i == pts.lastIndex) 5f else 2.8f)
+                        addNumberProperty("r", if (end) 3.6f else 3.4f)
+                        addBooleanProperty("mid", !end) // in-between stops only show close in
+                    }
+                }
+                // A change of line (maybe with a short walk between): the stop's name and "A > B".
+                val after = itin.steps.drop(itin.steps.indexOf(s) + 1).firstOrNull { it.mode != app.vela.core.model.TransitMode.WALK }
+                val stop = s.alightStop
+                if (after?.line != null && s.line != null && stop?.location != null) {
+                    feats += Feature.fromGeometry(Point.fromLngLat(stop.location!!.lng, stop.location!!.lat)).apply {
+                        addStringProperty("kind", "transfer")
+                        addStringProperty("t", stop.name + "\n" + s.line!!.name + " > " + after.line!!.name)
                     }
                 }
                 cursor = pts.last()
@@ -9289,8 +9318,17 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
         }
     }
     val fc = FeatureCollection.fromFeatures(feats)
-    (style.getSource(TRANSIT_PREV_SRC) as? GeoJsonSource)?.let { it.setGeoJson(fc); return }
-    style.addSource(GeoJsonSource(TRANSIT_PREV_SRC, fc))
+    val prevSrc = style.getSource(TRANSIT_PREV_SRC) as? GeoJsonSource
+    if (prevSrc != null) prevSrc.setGeoJson(fc) else style.addSource(GeoJsonSource(TRANSIT_PREV_SRC, fc))
+    // The stop name follows the theme: white on the dark map, dark on the light one, halo in the map's own color.
+    val labelInk = if (dark) "#FFFFFF" else "#202124"
+    if (style.getLayer(TRANSIT_PREV_RIDE_LAYER) != null) {
+        (style.getLayer(TRANSIT_PREV_LABEL_LAYER) as? SymbolLayer)?.setProperties(PropertyFactory.textColor(labelInk), PropertyFactory.textHaloColor(haloHex))
+        return
+    }
+    // Google's ride line, measured: about 6 dp at the overview, 12.5 dp at zoom 14.7; a darker edge on both sides.
+    fun rideWidth(less: Float) = PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
+        Expression.stop(10f, 5.8f - less), Expression.stop(13f, 10f - less), Expression.stop(14.7f, 12.5f - less), Expression.stop(16f, 14f - less)))
     val walk = LineLayer(TRANSIT_PREV_WALK_LAYER, TRANSIT_PREV_SRC).apply {
         setFilter(Expression.eq(Expression.get("kind"), Expression.literal("walk")))
         setProperties(
@@ -9298,40 +9336,74 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
             PropertyFactory.lineWidth(
                 Expression.interpolate(
                     Expression.linear(), Expression.zoom(),
-                    Expression.stop(10f, 2.5f), Expression.stop(16f, 5f),
+                    Expression.stop(10f, 5f), Expression.stop(16f, 7f),
                 ),
             ),
             // Round caps + a tight dash read as Google's walking DOTS, not a dashed line.
-            PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+            PropertyFactory.lineDasharray(arrayOf(0.1f, 1.6f)),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
         )
     }
     style.addLayerBelow(walk, ROUTE_LAYER)
-    val ride = LineLayer(TRANSIT_PREV_RIDE_LAYER, TRANSIT_PREV_SRC).apply {
-        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("ride")))
-        setProperties(
-            PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
-            PropertyFactory.lineWidth(
-                Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(10f, 4f), Expression.stop(16f, 9f),
-                ),
-            ),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        )
-    }
-    style.addLayerBelow(ride, ROUTE_LAYER)
+    for ((id, color, less) in listOf(Triple(TRANSIT_PREV_EDGE_LAYER, "e", 0f), Triple(TRANSIT_PREV_RIDE_LAYER, "c", 2.3f)))
+        style.addLayerBelow(LineLayer(id, TRANSIT_PREV_SRC).apply {
+            setFilter(Expression.eq(Expression.get("kind"), Expression.literal("ride")))
+            setProperties(
+                PropertyFactory.lineColor(Expression.toColor(Expression.get(color))),
+                rideWidth(less),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }, ROUTE_LAYER)
+    val midHidden = Expression.switchCase(Expression.get("mid"), Expression.literal(0f), Expression.get("r"))
     val stops = CircleLayer(TRANSIT_PREV_STOPS_LAYER, TRANSIT_PREV_SRC).apply {
         setFilter(Expression.eq(Expression.get("kind"), Expression.literal("stop")))
         setProperties(
-            PropertyFactory.circleRadius(Expression.get("r")),
+            // Small white dots; the in-between ones show from zoom 12, not at the overview.
+            PropertyFactory.circleRadius(
+                Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11f, midHidden), Expression.stop(12f, Expression.get("r"))),
+            ),
             PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleStrokeColor(Expression.toColor(Expression.get("c"))),
-            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleStrokeColor("#1F1F1F"),
+            PropertyFactory.circleStrokeWidth(
+                Expression.interpolate(Expression.linear(), Expression.zoom(),
+                    Expression.stop(11f, Expression.switchCase(Expression.get("mid"), Expression.literal(0f), Expression.literal(0.9f))), Expression.stop(12f, 0.9f)),
+            ),
         )
     }
     style.addLayerBelow(stops, ROUTE_LAYER)
+    style.addLayerBelow(CircleLayer(TRANSIT_PREV_END_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("end")))
+        setProperties(
+            PropertyFactory.circleRadius(8.9f),
+            PropertyFactory.circleColor("#FFFFFF"),
+            PropertyFactory.circleStrokeColor("#757575"),
+            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+        )
+    }, ROUTE_LAYER)
+    style.addLayer(SymbolLayer(TRANSIT_PREV_BADGE_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("badge")))
+        setProperties(PropertyFactory.iconImage(Expression.get("icon")), PropertyFactory.iconAllowOverlap(false))
+    })
+    val label = SymbolLayer(TRANSIT_PREV_LABEL_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("transfer")))
+        setProperties(
+            PropertyFactory.textField(Expression.get("t")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+            PropertyFactory.textSize(13f),
+            // To the right of the dot first, then left, then above.
+            PropertyFactory.textVariableAnchor(arrayOf(Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_BOTTOM)),
+            PropertyFactory.textRadialOffset(0.8f),
+            PropertyFactory.textMaxWidth(10f),
+            PropertyFactory.textColor(labelInk),
+            PropertyFactory.textHaloColor(haloHex),
+            PropertyFactory.textHaloWidth(1.6f),
+            PropertyFactory.textAllowOverlap(false),
+        )
+    }
+    label.minZoom = 11f
+    style.addLayer(label) // on top of the basemap labels, so it takes part in their placement
 }
 
 private fun ensureSatellite(style: Style, on: Boolean) {
