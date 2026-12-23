@@ -6412,19 +6412,24 @@ is the landmarks' own budget per 1.6 km cell and is not written to tiles.
 | Landmark, `lrank` <= 4 | 14 |
 | Landmark, `lrank` <= 10 | 15 |
 | `crank` 1 and prominence >= 6 | 13 |
-| `crank` <= 2, or prominence >= 5 and `crank` <= 6 | 14 |
-| `rank` <= 3, or prominence >= 4.5 and `rank` <= 8 | 15 |
+| `crank` <= 2, or prominence >= 5 and `crank` <= 6, or in a quiet cell `crank` <= 16 | 14 |
+| `rank` <= 3, or prominence >= 4.5 and `rank` <= 8, or in a quiet cell `rank` <= 6 or `frank` 1 | 15 |
 | `rank` <= 12, or prominence >= 3.5 and `rank` <= 24 | 16 |
 | Else | 17 |
 
 The cell budgets are caps. When prominence bypassed them, a z16 tile in central Tokyo carried
 963 places (Davis: 86).
 
+A quiet cell is a 1.6 km cell of at most `PLACES_SPARSE_MAX` (600) places, tile property `sparse` 1,
+written nowhere else. The budgets are sized for a downtown and held most places of a residential
+street back to z16 or z17. The app gives the extra places their icons and names by the same ranks
+(`quiet14`, `quiet15`, and `frank` <= 2 at z17); an archive without the property draws as before.
+
 #### Tile properties
 
 `id`, `name`, `name_en`, `class`, `group`, `icon`, `prominence`, `confidence`, `brand`, `addr`,
 `loc`, `website`, `phone`, `hours`, `src`, `origin`, `landmark`, `tenant`, `mark`, and the
-ranks `frank`, `rank`, `crank`, `xrank`.
+ranks `frank`, `rank`, `crank`, `xrank`, and `sparse` in a quiet cell.
 
 - `src` stays `overture` for every row because the tap gate keys on it. `origin` (`overture`,
   `atp`, `osm`) tells the datasets apart.
