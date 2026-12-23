@@ -1186,6 +1186,8 @@ the page fills it after load, and a small stub sits beside it.
   A long menu has 900 items: its sections and their chips are composed a few with every frame
   (`menuSectionsNext`, `MENU_CHIPS_STEP`), since all at once held the change of tabs for seconds. The dish
   cards stand two to a row, 8 dp from the edges and from each other, and a 10 dp band parts the sections.
+  The section chips are 32 dp high with no fill but the chosen one's, over a line, and look the same pinned.
+  On Overview the price row and the menu's link are one card group, and "See the menu" shows only with a tab.
 - Overview shows the menu too, after popular times (`OverviewMenu`): the first menu photo, up to eight
   dishes, "See the menu", and what people pay per person with the number of answers and, on a tap, how
   they split. That price comes from the Search page read for popular times.

@@ -90,7 +90,7 @@ internal fun OverviewMenu(place: Place, ink: Color, dim: Color, onOpenMenu: () -
                 Modifier.pageBleed(16.dp).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val tile = Modifier.width(155.dp).height(195.dp)
+                val tile = Modifier.width(156.dp).height(195.dp)
                 plan.menuPhoto?.let { u ->
                     MenuTile(u, tile, label = stringResource(R.string.place_tab_menu), labelIcon = Sym.PhotoLibrary, onClick = onOpenMenu.takeIf { plan.hasTab })
                 }
@@ -100,14 +100,16 @@ internal fun OverviewMenu(place: Place, ink: Color, dim: Color, onOpenMenu: () -
         }
         plan.price?.let { price ->
             var open by remember(place.id) { mutableStateOf(false) }
-            val shape = RoundedCornerShape(26.dp)
-            val base = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, letterSpacing = 0.sp)
-            Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).dpadHighlight(shape).clickable { open = !open }) {
+            // The menu's link is the second row of the same card group.
+            val low = if (plan.link != null) 4.dp else 20.dp
+            val shape = RoundedCornerShape(20.dp, 20.dp, low, low)
+            val base = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, letterSpacing = 0.sp)
+            Column(Modifier.padding(horizontal = 4.dp).padding(top = 16.dp).fillMaxWidth().clip(shape).background(menuCardFill(dark)).dpadHighlight(shape).clickable { open = !open }) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 53.dp).padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Sym.LocalAtm, null, tint = ink, modifier = Modifier.size(24.dp))
+                Icon(Sym.LocalAtm, null, tint = ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(16.dp))
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
@@ -119,7 +121,7 @@ internal fun OverviewMenu(place: Place, ink: Color, dim: Color, onOpenMenu: () -
                     style = base, color = ink, maxLines = if (open) 3 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
                     val chevron by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(200), label = "menuChevron")
                     Icon(Sym.ExpandMore, null, tint = ink, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevron })
                 }
@@ -127,9 +129,25 @@ internal fun OverviewMenu(place: Place, ink: Color, dim: Color, onOpenMenu: () -
             androidx.compose.animation.AnimatedVisibility(open && plan.buckets.isNotEmpty()) { PriceHistogram(plan.buckets, base, dim, dark, Modifier.padding(start = 60.dp, end = 16.dp, bottom = 16.dp)) }
             }
         }
-        if (plan.hasTab || plan.link != null) {
+        plan.link?.let { url ->
+            val top = if (plan.price != null) 4.dp else 20.dp
+            val shape = RoundedCornerShape(top, top, 20.dp, 20.dp)
+            Row(
+                Modifier.padding(horizontal = 4.dp).padding(top = if (plan.price != null) 2.dp else 16.dp).fillMaxWidth().clip(shape).background(menuCardFill(dark))
+                    .dpadHighlight(shape).clickable { openLink(context, url) }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Sym.Language, null, tint = ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(stringResource(R.string.place_tab_menu), style = MaterialTheme.typography.bodyMedium, color = ink)
+                    menuLinkHost(url)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
+        if (plan.hasTab) { // without a tab the pill would only open what the link row above already does
             androidx.compose.material3.FilledTonalButton(
-                onClick = { if (plan.hasTab) onOpenMenu() else plan.link?.let { openLink(context, it) } },
+                onClick = onOpenMenu,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp).dpadHighlight(CircleShape),
             ) {
                 Text(stringResource(R.string.place_see_the_menu))
@@ -139,6 +157,9 @@ internal fun OverviewMenu(place: Place, ink: Color, dim: Color, onOpenMenu: () -
         }
     }
 }
+
+/** The fill of the Overview's menu cards. */
+private fun menuCardFill(dark: Boolean) = if (dark) Color(0xFF1A2122) else Color(0xFFEFF5F6)
 
 /** How the answers split: a bar per price range, as long as its share. */
 @Composable

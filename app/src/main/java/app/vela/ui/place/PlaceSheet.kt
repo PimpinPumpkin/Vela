@@ -1446,7 +1446,7 @@ fun PlaceSheet(
                 // The open tab's own sections (the menu's) stay under it.
                 if (sectionPin.chips.isNotEmpty() && extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabRowY < bodyY) {
                     PinnedSectionChips(
-                        sectionPin, ink, Modifier.background(if (dark) SheetDark else SheetLight),
+                        sectionPin, Modifier.background(if (dark) SheetDark else SheetLight),
                         onScroll = { by -> tabScope.launch { bodyScroll.animateScrollBy(by) } },
                     )
                 }
