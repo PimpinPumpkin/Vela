@@ -119,6 +119,59 @@ internal fun alsoAtTimes(also: List<TransitItinerary>, use24: Boolean, locale: L
         if (clockMinutes(boardText) != null) tripClock(boardText, use24, locale) else feedClock(a.departureEpochSec, a.departureText, use24, locale, tripZone(a))
     }.filter { it.isNotBlank() }.distinct().take(3)
 
+/** The chain of lines [t] rides from its first stop, null for a walk: the rows of the list are told apart by it. */
+internal fun chainKey(t: TransitItinerary): String? = t.steps.filter { it.line != null }.takeIf { it.isNotEmpty() }
+    ?.let { rides -> rides.joinToString(">") { it.line?.name.orEmpty() } + "@" + rides.first().boardStop?.name.orEmpty() }
+
+/** The rows of the list: every trip, a later run of the same chain as a row of its own (Google's lists 42B at 6:57 and 7:37); only the same vehicle twice is one. */
+internal fun transitRows(trips: List<TransitItinerary>): List<TransitItinerary> = trips.distinctBy { t -> chainKey(t)?.let { it + boardEpoch(t) } ?: t }
+
+/** Minutes between a stop's live and its timetable clock, 0 without both. */
+private fun lateMin(s: app.vela.core.model.TransitStopTime?): Int {
+    val live = clockMinutes(s?.timeText) ?: return 0
+    val plan = clockMinutes(s?.scheduledText) ?: return s?.delayMin ?: 0
+    return (Math.floorMod(live - plan + 720, 1440) - 720).takeIf { it in -30..180 } ?: 0
+}
+
+/** The first vehicle's timetable time. */
+internal fun boardPlanned(t: TransitItinerary): Long? = boardEpoch(t)?.minus(lateMin(t.steps.firstOrNull { it.line != null }?.boardStop) * 60L)
+
+/** [t] with its two ends moved by the first and last vehicle's delay: Google prints 6:57 to 7:57, 1 hr 1, for a bus of 6:52 to 7:46 that runs late. */
+internal fun withLiveTimes(t: TransitItinerary): TransitItinerary {
+    val rides = t.steps.filter { it.line != null }
+    val from = t.departureEpochSec; val to = t.arrivalEpochSec
+    val first = lateMin(rides.firstOrNull()?.boardStop).coerceAtLeast(0); val last = lateMin(rides.lastOrNull()?.alightStop)
+    if (from == null || to == null || (first == 0 && last == 0)) return t
+    // The reply may have moved an end already: the walk to the stop and from it then fit the live clocks.
+    val walk = t.steps.takeWhile { it.line == null }.sumOf { app.vela.core.data.transit.TransitOrder.minutesOf(it.durationText) }
+    val gap = ((boardEpoch(t) ?: from) - from) / 60
+    val start = if (gap >= walk + first - 1) from + first * 60L else from
+    val end = to + last * 60L
+    val min = ((end - start + 30) / 60).toInt()
+    if (min <= 0) return t
+    return t.copy(departureEpochSec = start, arrivalEpochSec = end, durationText = if (min < 60) "$min min" else "${min / 60} hr" + if (min % 60 > 0) " ${min % 60} min" else "")
+}
+
+/** When the first vehicle leaves; the trip's own departure is when the walk to it begins. Null without a time. */
+internal fun boardEpoch(t: TransitItinerary): Long? {
+    val leave = t.departureEpochSec ?: return null
+    val ride = t.steps.firstOrNull { it.line != null } ?: return leave
+    val board = clockMinutes(ride.boardStop?.timeText ?: ride.departText) ?: return leave
+    val from = epochLocal(leave, tripZone(t))
+    val wait = Math.floorMod(board - (from.hour * 60 + from.minute), 24 * 60)
+    return if (wait > 6 * 60) leave else leave - from.second + wait * 60L
+}
+
+/** The other departures of [t]'s first line from the same stop, two at most (the one before and the one after, else the two nearest), whatever they connect to: Google's "Also scheduled at 5:41 PM, 6:02 PM". */
+internal fun alsoFrom(all: List<TransitItinerary>, t: TransitItinerary): List<TransitItinerary> {
+    fun first(x: TransitItinerary) = x.steps.firstOrNull { it.line != null }?.let { it.line!!.name + "@" + it.boardStop?.name.orEmpty() }
+    val key = first(t) ?: return emptyList()
+    val own = boardEpoch(t)
+    val others = all.filter { it !== t && first(it) == key && boardEpoch(it) != own }.distinctBy { boardEpoch(it) }.sortedBy { boardEpoch(it) ?: Long.MAX_VALUE }
+    val before = if (own == null) 0 else others.count { (boardEpoch(it) ?: Long.MAX_VALUE) < own }
+    return others.drop((before - 1).coerceIn(0, (others.size - 2).coerceAtLeast(0))).take(2)
+}
+
 /** The plain text a shared trip carries: where to, the clock window, the duration, the chain of lines. */
 internal fun tripShareText(t: TransitItinerary, dest: String, use24: Boolean, locale: Locale = Locale.getDefault()): String {
     val window = listOfNotNull(

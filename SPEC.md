@@ -7846,8 +7846,8 @@ prices under the Open Government Licence v3.0.
   over the time, for a drive of `MIN_DRIVE_M` (100 km) or more, online, to a place with no saved trip.
   Download is "Save trip"; the card then shows the percent, the part being saved and Cancel, and at the end
   what was saved or what is missing, and the map shows no second card for it. It says about how large the
-  map is, or that it needs Wi-Fi. Dismiss keeps the card away for that destination (`long_drive_offer_dismissed`,
-  the last 200, to about 100 m; "Delete all offline data" clears it).
+  map is, or that it needs Wi-Fi. Dismiss switches the card off for every drive (`long_drive_offer_off`);
+  Save trip's own button and "Delete all offline data" bring it back.
 - Transit is asked for now, every two hours until midnight at the place, and the last service: at most seven requests, one after
   another. Offline the trips still ahead are listed, or the whole saved list with a note when all have left.
 - Offline, the ordinary screens read the copies: the place page and its street picture, the route picker (a trip to within 200 m of
@@ -10112,13 +10112,18 @@ OpenStreetMap's own station objects decide.
   (`TransitTripDetail`) and draws and frames that trip; Back, its close button, another mode or a new
   search return to the list, where it was scrolled. With the Google-style picker on, the rows are
   `TransitOptionRow`: the length large on the left, the clock window with the fare, the chain of walks (3
-  minutes and up) and lines, when and where it leaves with a live, delayed or early mark, the later trips
-  of the same chain ("Also ..."), and the first alert. The classic picker keeps its cards.
+  minutes and up) and lines, when and where it leaves with a live, delayed or early mark, the other
+  departures of its first line from the same stop ("Also scheduled at ...", two timetable clocks,
+  `alsoFrom`), and the first alert. A later run of the same chain is a row of its own and the same
+  vehicle twice is one (`transitRows`). A trip's two ends move by its first and last vehicle's delay
+  (`withLiveTimes`), and the countdown is to the first vehicle, not to the walk (`boardEpoch`). The
+  classic picker keeps its cards.
 - The page has the chain on top and one timeline under it (`tripRows`): the start, each walk with its
   length and the wait after it, each ride with its boarding stop, line, headsign, status, time and
   the next trips of the same chain, its stops behind "Ride N stops", and the destination. Below come the
-  service alerts with their long text and the agency's page, and a card with the fare, how to pay and
-  the agency's phone. Start, Share and the trip's length and arrival stay at the bottom. A clock the feed
+  service alerts with their long text and the agency's page, the fare, how to pay and the agency's
+  phone, "Add to Calendar" (the phone's calendar opens on a new event; nothing is stored before the
+  user saves it) and "Agency info", between thin rules. The rail has fixed measures. Start, Share and the trip's length and arrival stay at the bottom. A clock the feed
   gave as text is shown as it is; one that is only an epoch is read in the stop's own time zone (`tripZone`).
 - `TransitTripExtrasLoader` fills in what Google's reply lacks, once per opened page and kept for 2
   minutes: the fare (GTFS Fares v2, `withFares=true`) and alerts of the same trip at the open planner

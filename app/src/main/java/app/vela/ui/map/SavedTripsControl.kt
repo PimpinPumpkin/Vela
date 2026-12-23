@@ -113,7 +113,7 @@ internal class SavedTripsControl(
 
     fun deleteAll() {
         trips.forEach { deleteFiles(it.id) }
-        LongDriveOffer.forget(context)
+        LongDriveOffer.setHidden(context, false)
         opened = null
         refresh()
     }
@@ -139,6 +139,7 @@ internal class SavedTripsControl(
 
     /** Place sheet "Save trip": the trip from where you are (or the chooser's start) to [place]. */
     fun saveTo(place: Place) {
+        LongDriveOffer.setHidden(context, false) // a Save trip brings a dismissed card back
         val st = state.value
         val chooser = st.directionsOpen && st.selected?.id == place.id
         if (chooser && st.directionsReversed) {

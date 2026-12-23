@@ -350,7 +350,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   signal the usual screens show them, and a saved drive navigates. The directions of a drive over 100 km offer it with
   a "Download offline maps" card that says how large the map is.
 - Open a trip for its own page: every walk, stop and ride on one timeline with the waits between them, alerts, the fare and,
-  where the agency reports it, how full the vehicle is. The map draws it along its real track and names the stops where you
+  where the agency reports it, how full the vehicle is. Add the trip to the phone's calendar from the same page. The map draws it along its real track and names the stops where you
   change.
 - A walk leg expands to turn-by-turn walking directions.
 - Start a trip for a leg-by-leg guide with the time left and whether the next ride is on time. It speaks each leg, draws the

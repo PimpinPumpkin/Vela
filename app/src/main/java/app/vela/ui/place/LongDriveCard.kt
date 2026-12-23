@@ -3,8 +3,7 @@ package app.vela.ui.place
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -74,22 +72,17 @@ internal data class TripOffer(
 
 internal enum class LongDrivePhase { OFFER, SAVING, SAVED, SAVED_PARTLY }
 
-/** When the card is shown, and which destinations it is not shown for again. */
+/** When the card is shown. Dismiss switches it off for every drive; Save trip's own button brings it back. */
 internal object LongDriveOffer {
     /** The length decides, not the time: an hour and a half through a city needs no offline map, an hour across open country may. */
     const val MIN_DRIVE_M = 100_000.0
-    private const val MAX_KEPT = 200
-    private const val KEY = "long_drive_offer_dismissed"
+    private const val KEY = "long_drive_offer_off"
 
     /** What the open directions offer; null with none open. */
     val offer = mutableStateOf<TripOffer?>(null)
+    private val off = mutableStateOf<Boolean?>(null)
     /** The destination whose card is on screen: that card shows the save, so the map's own save card stays away. */
     val cardFor = mutableStateOf<String?>(null)
-    private var kept: List<String>? = null
-    private val changes = mutableIntStateOf(0)
-
-    /** About 100 m: the same destination found by another search is still the same. */
-    fun keyOf(dest: LatLng?): String? = dest?.let { String.format(java.util.Locale.US, "%.3f,%.3f", it.lat, it.lng) }
 
     fun phase(mode: TravelMode, driveMeters: Double, offline: Boolean, hidden: Boolean, tripSaved: Boolean, save: TripSaveUi?, destName: String?): LongDrivePhase? {
         if (mode != TravelMode.DRIVE || driveMeters < MIN_DRIVE_M || hidden) return null
@@ -104,27 +97,12 @@ internal object LongDriveOffer {
         return if (offline || tripSaved) null else LongDrivePhase.OFFER
     }
 
-    /** The kept list after [key] was dismissed: newest last, the oldest dropped past the cap. */
-    fun after(kept: List<String>, key: String): List<String> = (kept - key + key).takeLast(MAX_KEPT)
+    fun isHidden(c: Context): Boolean = off.value ?: prefs(c).getBoolean(KEY, false)
 
-    fun isHidden(c: Context, key: String?): Boolean {
-        changes.intValue // read, so a dismissal redraws the card
-        return key != null && key in load(c)
-    }
-
-    private fun load(c: Context): List<String> = kept ?: prefs(c).getString(KEY, "").orEmpty().split('|').filter { it.isNotBlank() }.also { kept = it }
-
-    fun dismiss(c: Context, key: String?) {
-        if (key != null) keep(c, after(load(c), key))
-    }
-
-    /** "Delete all offline data" forgets the dismissed places too. */
-    fun forget(c: Context) = keep(c, emptyList())
-
-    private fun keep(c: Context, next: List<String>) {
-        kept = next
-        changes.intValue++
-        prefs(c).edit().putString(KEY, next.joinToString("|")).apply()
+    fun setHidden(c: Context, hidden: Boolean) {
+        if (isHidden(c) == hidden) return
+        off.value = hidden
+        prefs(c).edit().putBoolean(KEY, hidden).apply()
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
@@ -133,14 +111,13 @@ internal object LongDriveOffer {
 /** The map's own save card is drawn only while no directions card shows the same save. */
 internal fun tripCardOnMap(save: TripSaveUi?): Boolean = save != null && save.name != LongDriveOffer.cardFor.value
 
-/** The card's place above the drive's time: nothing at all, or the card in its phase. It comes with the route and leaves by folding up. */
+/** The card's place above the drive's time: nothing at all, or the card in its phase. It comes with the route, and Dismiss takes it off at once. */
 @Composable
 internal fun LongDriveSlot(mode: TravelMode, routes: List<Route>, route: Route?, dark: Boolean) {
     val offer = LongDriveOffer.offer.value ?: return
     if (route == null) return
     val context = LocalContext.current
-    val key = LongDriveOffer.keyOf(offer.dest)
-    val phase = LongDriveOffer.phase(mode, route.distanceMeters, offer.offline, LongDriveOffer.isHidden(context, key), offer.tripSaved, offer.save, offer.destName)
+    val phase = LongDriveOffer.phase(mode, route.distanceMeters, offer.offline, LongDriveOffer.isHidden(context), offer.tripSaved, offer.save, offer.destName)
     DisposableEffect(phase != null, offer.destName) {
         LongDriveOffer.cardFor.value = offer.destName.takeIf { phase != null }
         onDispose { LongDriveOffer.cardFor.value = null }
@@ -160,12 +137,12 @@ internal fun LongDriveSlot(mode: TravelMode, routes: List<Route>, route: Route?,
     }
     val drawn = remember { arrayOf(phase) }
     if (phase != null) drawn[0] = phase
-    AnimatedVisibility(visible = phase != null, enter = EnterTransition.None, exit = shrinkVertically() + fadeOut()) {
+    AnimatedVisibility(visible = phase != null, enter = EnterTransition.None, exit = ExitTransition.None) {
         drawn[0]?.let { p ->
             LongDriveCard(
                 p, offer.save, mapMb, metered, dark,
                 onMain = { when (p) { LongDrivePhase.OFFER -> offer.onDownload(); LongDrivePhase.SAVING -> offer.onCancel(); else -> offer.onSeen() } },
-                onDismiss = { LongDriveOffer.dismiss(context, key) },
+                onDismiss = { LongDriveOffer.setHidden(context, true) },
             )
         }
     }

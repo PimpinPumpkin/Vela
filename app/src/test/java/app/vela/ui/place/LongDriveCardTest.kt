@@ -52,13 +52,9 @@ class LongDriveCardTest {
 
     @Test fun anotherTripsSaveIsNotThisCards() = assertEquals(LongDrivePhase.OFFER, phase(save = save(done = false, name = "Elsewhere")))
 
-    @Test fun dismissedStaysAwayForTheDestination() {
+    @Test fun dismissedStaysAway() {
         assertNull(phase(hidden = true))
         assertNull(phase(hidden = true, save = save(done = false)))
-        assertEquals(LongDriveOffer.keyOf(LatLng(10.00012, 20.0)), LongDriveOffer.keyOf(LatLng(10.0, 20.00021)))
-        assertFalse(LongDriveOffer.keyOf(LatLng(10.0, 20.0)) == LongDriveOffer.keyOf(LatLng(10.01, 20.0)))
-        assertEquals(listOf("b", "a"), LongDriveOffer.after(listOf("a", "b"), "a"))
-        assertEquals(200, LongDriveOffer.after((1..200).map { "k$it" }, "new").size)
     }
 
     @Test fun theSaveIsShownInOnePlaceOnly() {
