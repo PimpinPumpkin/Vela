@@ -90,10 +90,10 @@ object SearchPopularTimesParser {
     }
 
     // "People typically spend 30 min to 2.5 hr here", the range possibly wrapped in bold tags (plain or JSON-escaped as u003c).
-    private val SPEND = Regex("""People typically spend (?:<b>|\\u003cb\\u003e)?([0-9][^<"\\]{2,38}?)(?:</b>|\\u003c/b\\u003e)? here""")
+    private val SPEND = Regex("""People typically spend ((?:up to )?)(?:<b>|\\u003cb\\u003e)?((?:up to )?[0-9][^<"\\]{2,38}?)(?:</b>|\\u003c/b\\u003e)? here""")
 
     /** The time-spent range of the place the page is about ("30 min to 2.5 hr"), or null. */
-    internal fun timeSpent(page: String): String? = SPEND.find(page)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+    internal fun timeSpent(page: String): String? = SPEND.find(page)?.let { (it.groupValues[1] + it.groupValues[2]).trim() }?.takeIf { it.isNotEmpty() }
         // The sentence is English, but a region that writes decimals with a comma gives "1,5-3 hours".
         ?.replace(Regex("""(\d),(\d)"""), "$1.$2")
 
@@ -115,7 +115,9 @@ object SearchPopularTimesParser {
                     val label = (l?.getOrNull(1) as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 }
                     if (occ != null && label != null) live = LiveBusyness(hour, occ, label, nowMs)
                 }
-                HourBusyness(hour, pct)
+                val wait = ((e.getOrNull(1) as? JsonArray)?.getOrNull(4) as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    ?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 }
+                HourBusyness(hour, pct, wait)
             }.orEmpty()
             DayBusyness(dow, hours)
         }

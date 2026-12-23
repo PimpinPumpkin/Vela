@@ -679,8 +679,8 @@
     <string name="place_popular_info">The chart is based on past visits to this place.</string>
     <string name="place_popular_live">Live %1$s</string> <!-- format: the hour, "Live 4 p.m." -->
     <string name="place_popular_spend">People typically spend %1$s here</string> <!-- format: the range, "30 min to 2.5 hr" -->
-    <string name="place_popular_closed_today">Closed today</string>
-    <string name="place_popular_closed_on">Closed on %1$s</string> <!-- format: "Mondays" -->
+    <string name="place_popular_closed_day">Closed %1$s</string> <!-- format: the plural day, "Closed Tuesdays" -->
+    <string name="place_popular_pick_day">Pick another day</string>
     <string name="place_busy_typical_not">Usually not busy</string>
     <string name="place_busy_typical_not_too">Usually not too busy</string>
     <string name="place_busy_typical_little">Usually a little busy</string>
