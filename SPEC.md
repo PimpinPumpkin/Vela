@@ -1121,6 +1121,8 @@ the page fills it after load, and a small stub sits beside it.
   details reply carries (`[0][1][0][14][35]`, `HotelRatesParser`); other dates or guests are one request
   (`hotelRatesUrl`, `hotelRatesPb`, `MapDataSource.hotelRates`), sent as the desktop browser, because Google
   ignores the dates otherwise. Rates in another currency than most rows are left out (`PriceCurrency`).
+  The date and guest boxes are 48 dp high, each date with its label in a gap of the upper line, and the bar at the
+  bottom of the page gives the price and the "View prices" pill half the width each.
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
 - Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers

@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,8 +88,10 @@ internal fun hotelStayLabel(checkIn: String, checkOut: String): String {
 }
 
 @Composable
-private fun PartnerRow(rate: HotelRate, ink: Color, dim: Color, link: Color, showLogo: Boolean) {
+private fun PartnerRow(rate: HotelRate, ink: Color, dim: Color, link: Color, showLogo: Boolean, first: Boolean) {
     val ctx = LocalContext.current
+    val name = hotelText(14f, 22.2f).copy(fontWeight = FontWeight.Medium)
+    val line = hotelText(12f, 18.8f)
     Row(
         Modifier
             .fillMaxWidth()
@@ -96,33 +99,47 @@ private fun PartnerRow(rate: HotelRate, ink: Color, dim: Color, link: Color, sho
             .clickable(enabled = rate.url != null) {
                 rate.url?.let { u -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = if (first) 0.dp else 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 1.dp).size(18.dp).clip(RoundedCornerShape(3.dp)).background(dim.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(top = 1.7.dp).size(18.dp).clip(RoundedCornerShape(3.dp)).background(dim.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
             if (showLogo && rate.logoUrl != null) AsyncImage(model = rate.logoUrl, contentDescription = null, modifier = Modifier.size(18.dp))
             else Text(rate.partner.take(1).uppercase(), color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(rate.partner, fontSize = 14.sp, color = link, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (rate.freeCancellation) Text(stringResource(R.string.hotel_free_cancellation), fontSize = 12.sp, color = dim)
-            rate.withTaxes?.let { Text(stringResource(R.string.hotel_with_taxes, it), fontSize = 12.sp, color = dim) }
+            Text(rate.partner, style = name, color = link, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (rate.freeCancellation) Text(stringResource(R.string.hotel_free_cancellation), style = line, color = dim)
+            rate.withTaxes?.let { Text(stringResource(R.string.hotel_with_taxes, it), style = line, color = dim) }
         }
         Spacer(Modifier.width(8.dp))
-        Text(rate.perNight, fontSize = 14.sp, color = ink, fontWeight = FontWeight.SemiBold)
-        Icon(Sym.ChevronRight, contentDescription = null, tint = dim, modifier = Modifier.size(20.dp))
+        Text(rate.perNight, style = name, color = ink)
+        Icon(Sym.ChevronRight, contentDescription = null, tint = dim, modifier = Modifier.offset(x = 5.7.dp, y = (-2).dp).size(24.dp))
     }
 }
 
+/** The type of the prices block: [sp] letters in lines of [line]. */
+@Composable
+private fun hotelText(sp: Float, line: Float) = MaterialTheme.typography.bodyMedium.copy(fontSize = sp.sp, lineHeight = line.sp, letterSpacing = 0.sp)
+
+/** One of the three boxes over the prices: 48 dp high, 8 dp corners, a 1 dp line. */
+@Composable
+private fun Modifier.pickerBox(dim: Color, onClick: () -> Unit): Modifier {
+    val shape = RoundedCornerShape(8.dp)
+    return height(48.dp).clip(shape).border(1.dp, dim.copy(alpha = 0.5f), shape).dpadHighlight(shape).clickable(onClick = onClick)
+}
+
+/** A date box: its label stands in a gap of the upper line. */
 @Composable
 private fun DateBox(label: String, value: String, ink: Color, dim: Color, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, dim.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-            .dpadHighlight(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(label, fontSize = 11.sp, color = dim)
-        Text(value, fontSize = 14.sp, color = ink, maxLines = 1)
+    Box(modifier) {
+        Box(Modifier.fillMaxWidth().pickerBox(dim, onClick).padding(start = 16.dp, end = 4.dp), contentAlignment = Alignment.CenterStart) {
+            Text(value, style = hotelText(14f, 20f), color = ink, maxLines = 1)
+        }
+        Text(
+            label, style = hotelText(12f, 14.8f), color = dim, maxLines = 1,
+            modifier = Modifier.padding(start = 12.dp).offset(y = (-7).dp).background(app.vela.ui.SheetPalette.bg(app.vela.ui.theme.isAppInDarkTheme(), app.vela.ui.theme.isAppInAmoled())).padding(horizontal = 4.dp),
+        )
     }
 }
 
@@ -133,14 +150,12 @@ private fun GuestsBox(guests: Int, ink: Color, dim: Color, onPick: (Int) -> Unit
     val label = stringResource(R.string.hotel_guests)
     Box {
         Row(
-            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, dim.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                .dpadHighlight(RoundedCornerShape(8.dp)).semantics { contentDescription = label }
-                .clickable { open = true }.padding(start = 10.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.widthIn(min = 69.dp).semantics { contentDescription = label }.pickerBox(dim) { open = true }.padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End,
         ) {
             Icon(Sym.Person, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(guests.toString(), fontSize = 14.sp, color = ink)
+            Spacer(Modifier.width(5.dp))
+            Text(guests.toString(), style = hotelText(14f, 20f), color = ink)
             Icon(Sym.ArrowDropDown, contentDescription = null, tint = dim, modifier = Modifier.size(24.dp))
         }
         VelaMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -157,7 +172,7 @@ private fun RowDivider(dim: Color) {
 
 @Composable
 private fun GroupTitle(text: String, ink: Color) {
-    Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp))
+    Box(Modifier.height(48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) { Text(text, style = hotelText(14f, 20f).copy(fontWeight = FontWeight.Medium), color = ink) }
 }
 
 /**
@@ -189,8 +204,8 @@ internal fun HotelPricesSection(
     }
     val checkIn = parseIso(current.checkIn) ?: return
     val checkOut = parseIso(current.checkOut) ?: return
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DateBox(stringResource(R.string.hotel_check_in), hotelDayLabel(current.checkIn), ink, dim, Modifier.weight(1f)) { picking = 0 }
             DateBox(stringResource(R.string.hotel_check_out), hotelDayLabel(current.checkOut), ink, dim, Modifier.weight(1f)) { picking = 1 }
             GuestsBox(current.guests, ink, dim) { n -> want = Triple(checkIn, checkOut, n) }
@@ -204,20 +219,20 @@ internal fun HotelPricesSection(
                 val others = current.rates.filter { !it.featured }
                 if (featured.isNotEmpty()) {
                     GroupTitle(stringResource(R.string.hotel_featured_options), ink)
-                    featured.forEachIndexed { i, r -> if (i > 0) RowDivider(dim); PartnerRow(r, ink, dim, link, showLogos) }
+                    featured.forEachIndexed { i, r -> if (i > 0) RowDivider(dim); PartnerRow(r, ink, dim, link, showLogos, first = i == 0) }
                 }
                 val shown = if (overview) others.take(2) else others
                 if (shown.isNotEmpty()) {
                     if (featured.isNotEmpty()) RowDivider(dim)
                     GroupTitle(stringResource(R.string.hotel_all_options), ink)
-                    shown.forEachIndexed { i, r -> if (i > 0) RowDivider(dim); PartnerRow(r, ink, dim, link, showLogos) }
+                    shown.forEachIndexed { i, r -> if (i > 0) RowDivider(dim); PartnerRow(r, ink, dim, link, showLogos, first = i == 0) }
                 }
                 if (overview && onOpenTab != null) {
                     current.from?.let { from ->
                         RowDivider(dim)
                         Text(
-                            stringResource(R.string.hotel_more_prices, from), color = link, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp)).clickable(onClick = onOpenTab).padding(vertical = 14.dp),
+                            stringResource(R.string.hotel_more_prices, from), color = link, style = hotelText(14f, 22f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp)).clickable(onClick = onOpenTab).padding(vertical = 16.dp),
                         )
                     }
                 }
@@ -253,20 +268,20 @@ internal fun HotelPricesSection(
     }
 }
 
-/** The bar at the bottom of a hotel's page once its buttons have scrolled away: the lowest price and the stay, and the "View prices" pill. */
+/** The bar at the bottom of a hotel's page once its buttons have scrolled away: the lowest price over the stay and the "View prices" pill, half the width each. */
 @Composable
 internal fun HotelStickyBar(hotel: HotelRates, ink: Color, dim: Color, onViewPrices: () -> Unit) {
     val pill = MaterialTheme.colorScheme.primary
     val onPill = MaterialTheme.colorScheme.onPrimary
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            hotel.from?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = ink) }
-            Text(hotelStayLabel(hotel.checkIn, hotel.checkOut), fontSize = 12.sp, color = dim)
+            hotel.from?.let { Text(it, style = hotelText(16f, 25f).copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 1) }
+            Text(hotelStayLabel(hotel.checkIn, hotel.checkOut), style = hotelText(12f, 18.8f), color = dim, maxLines = 1)
         }
         Box(
-            Modifier.height(44.dp).clip(CircleShape).background(pill).dpadHighlight(CircleShape).clickable(onClick = onViewPrices).padding(horizontal = 24.dp),
+            Modifier.weight(1f).height(40.dp).clip(CircleShape).background(pill).dpadHighlight(CircleShape).clickable(onClick = onViewPrices),
             contentAlignment = Alignment.Center,
-        ) { Text(stringResource(R.string.hotel_view_prices), color = onPill, fontWeight = FontWeight.Medium) }
+        ) { Text(stringResource(R.string.hotel_view_prices), style = hotelText(14f, 20f), color = onPill, fontWeight = FontWeight.Medium, maxLines = 1) }
     }
 }
 
