@@ -318,6 +318,17 @@
     <string name="mapvm_offline_all_deleted">Offline data deleted</string>
     <string name="settings_routing_remove">Remove offline routing</string>
     <string name="settings_download">Download</string>
+    <!-- The card in the directions of a drive over 100 km -->
+    <string name="long_drive_title">Download offline maps</string>
+    <string name="long_drive_body">Keeps this drive and the map along it on your phone, for where there is no signal</string>
+    <string name="long_drive_dismiss">Dismiss</string>
+    <string name="long_drive_size">Map, routes · about %1$d MB</string> <!-- format -->
+    <string name="long_drive_wifi">Map needs Wi-Fi</string>
+    <string name="long_drive_saving">Saving this trip</string>
+    <string name="long_drive_saved">Saved for offline</string>
+    <string name="long_drive_saved_body">Directions and the map along this route work without a connection</string>
+    <string name="long_drive_saved_partly">Saved, but not all of it</string>
+    <string name="long_drive_missing">%1$s: %2$s</string> <!-- format: "Offline map: Skipped: connect to Wi-Fi" -->
     <string name="settings_region_whole_or_pieces">One file, or %1$d pieces below</string> <!-- format -->
     <string name="settings_downloaded_title">Downloaded</string>
     <string name="settings_downloaded_none">Nothing downloaded yet. Save the area you are looking at above, or pick a state or country below.</string>

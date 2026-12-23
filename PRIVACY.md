@@ -36,7 +36,8 @@ logged-out browser's. They are not tied to an account.
   transit boards, terrain). The table lists them.
 - **Your places, history and settings stay on the phone.** There is no cloud sync.
 - **"Save trip"** asks the services below what opening the place, its routes, its departures and Street View would ask, all at once, and
-  OpenFreeMap for the map along the way. The copy stays on the phone.
+  OpenFreeMap for the map along the way. The copy stays on the phone. Dismissing the "Download offline maps" card of a long drive
+  keeps the destination's position to about 100 m on the phone, so the card stays away there; "Delete all offline data" clears it.
 
 ## What each service receives
 

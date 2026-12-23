@@ -7839,7 +7839,15 @@ prices under the Open Government Licence v3.0.
 - A card lists the six parts while they save and stays until it is closed. A part says what it got ("3 routes, 2 way back"), that the
   provider had nothing, or why it failed or was skipped; none claims more than is on the phone.
 - The map is a band 700 m either side of the routes at street zooms, 1.5 km around the place, and the whole trip at overview
-  zooms (`TripBundles.corridorBoxes`), at most 6,000 tiles. On a metered network a map over about 40 MB waits for Wi-Fi.
+  zooms (`TripSaver.mapPlan`), at most 6,000 tiles, the deepest zoom lowered to fit. The boxes of the band
+  touch however long the trip is: with 400 for all its lines together, a 565 km drive had one 1.4 km box
+  every 7 km. On a metered network a map over about 40 MB waits for Wi-Fi.
+- **The directions of a long drive offer it** (`ui/place/LongDriveCard.kt`): a card "Download offline maps"
+  over the time, for a drive of `MIN_DRIVE_M` (100 km) or more, online, to a place with no saved trip.
+  Download is "Save trip"; the card then shows the percent, the part being saved and Cancel, and at the end
+  what was saved or what is missing, and the map shows no second card for it. It says about how large the
+  map is, or that it needs Wi-Fi. Dismiss keeps the card away for that destination (`long_drive_offer_dismissed`,
+  the last 200, to about 100 m; "Delete all offline data" clears it).
 - Transit is asked for now, every two hours until midnight at the place, and the last service: at most seven requests, one after
   another. Offline the trips still ahead are listed, or the whole saved list with a note when all have left.
 - Offline, the ordinary screens read the copies: the place page and its street picture, the route picker (a trip to within 200 m of

@@ -18,11 +18,15 @@ import app.vela.core.model.TripPieceKind
 import app.vela.core.model.TripPieceStatus
 import app.vela.core.model.distanceTo
 import app.vela.ui.formatDuration
+import app.vela.ui.place.LongDriveOffer
+import app.vela.ui.place.TripOffer
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +65,27 @@ internal class SavedTripsControl(
     /** The trip opened from the list: its data serves the chooser while offline. */
     private var opened: TripBundle? = null
 
+    private val download: () -> Unit = ::saveFromChooser
+    private val stop: () -> Unit = ::cancel
+    private val seen: () -> Unit = { dismiss() }
+
+    init {
+        // The open directions' trip, for the "Download offline maps" card of a long drive.
+        scope.launch { state.map(::offerOf).distinctUntilChanged().collect { LongDriveOffer.offer.value = it } }
+    }
+
+    private fun offerOf(st: MapUiState): TripOffer? {
+        if (!st.directionsOpen) return null
+        // Reversed directions end where they began: the same end [saveTo] takes.
+        val name = if (st.directionsReversed) st.directionsOrigin?.name ?: context.getString(R.string.mapscreen_your_location) else st.selected?.name ?: return null
+        val at = if (st.directionsReversed) st.directionsOrigin?.location ?: st.myLocation else st.selected?.location
+        return TripOffer(
+            destName = name, dest = at?.let { LatLng(Math.round(it.lat * 1000) / 1000.0, Math.round(it.lng * 1000) / 1000.0) },
+            tripSaved = st.savedTrips.any { it.complete && it.destName == name }, offline = st.offline, save = st.tripSave,
+            onDownload = download, onCancel = stop, onSeen = seen,
+        )
+    }
+
     fun mapCovers(p: LatLng?): Boolean = p != null && mapBoxes.any { b -> p.lat in b[0]..b[2] && p.lng in b[1]..b[3] }
 
     /** The chooser was left: an opened trip no longer answers for the next one. */
@@ -88,6 +113,7 @@ internal class SavedTripsControl(
 
     fun deleteAll() {
         trips.forEach { deleteFiles(it.id) }
+        LongDriveOffer.forget(context)
         opened = null
         refresh()
     }

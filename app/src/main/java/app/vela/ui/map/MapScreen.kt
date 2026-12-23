@@ -5779,7 +5779,8 @@ private fun SavingCards(state: MapUiState, vm: MapViewModel) {
     state.areaDownloadPct?.let { pct ->
         RegionDownloadCard(name = "", places = false, pct = pct, area = true, onCancel = { vm.cancelAreaDownload() })
     }
-    state.tripSave?.let { TripSaveCard(it, onCancel = vm.savedTrips::cancel, onDismiss = vm.savedTrips::dismiss) }
+    // The directions of a long drive show the same save in their own card.
+    state.tripSave?.takeIf { app.vela.ui.place.tripCardOnMap(it) }?.let { TripSaveCard(it, onCancel = vm.savedTrips::cancel, onDismiss = vm.savedTrips::dismiss) }
 }
 
 @Composable
