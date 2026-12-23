@@ -169,6 +169,8 @@ object MapLayerOrder {
         Group("transit line labels", 155, setOf("vela-transit-labels")),
         Group("ambient places", 160, setOf(AMBIENT)),
         Group("open places", 165, prefixes = listOf("vela-places-")),
+        // Over the places: someone who turned the cameras on wants to see them.
+        Group("traffic cameras", 166, prefixes = listOf("vela-trafficcams")),
         Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
@@ -341,6 +343,9 @@ object MapLayerOrder {
 
     /** Beside the search results: route stop numbers, a GPX track's start. */
     fun besideResults(stack: LayerStack): Slot = stack.firstOf(MARKERS)?.let { Slot.Above(it) } ?: Slot.Top
+
+    /** Traffic camera pins: over the places. They leave the map in a drive. */
+    fun trafficCameras(stack: LayerStack): Slot = stack.topIn(setOf("ambient places", "open places"))?.let { Slot.Above(it) } ?: Slot.Top
 
     fun bikeShare(stack: LayerStack, below: String?): Slot =
         below?.takeIf { stack.has(it) }?.let { Slot.Below(it) } ?: Slot.Top
