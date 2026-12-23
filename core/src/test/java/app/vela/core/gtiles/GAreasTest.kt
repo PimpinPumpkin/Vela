@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,7 +21,7 @@ class GAreasTest {
         .area(0, 3060, rings = listOf(box(0, 0, 900, 900), box(300, 300, 500, 500, hole = true)))
         .area(3406, 3407, rings = listOf(box(1000, 1000, 1200, 1100)))
         .area(3406, 3407, 3408, rings = listOf(box(4000, 1000, 4150, 1100)))
-        .area(3406, 3407, 3427, rings = listOf(box(10, 10, 4000, 4000))) // a station level under the streets
+        .area(3406, 3407, 3429, rings = listOf(box(10, 10, 4000, 4000))) // a station level under the streets
         .area(3508, 3520, rings = listOf(box(0, 2000, 4096, 2100))) // a road surface
         .area(0, 99999, rings = listOf(box(5, 5, 50, 50))) // a number nobody knows
         .line(0, 557, paths = listOf(intArrayOf(0, 3000, 4096, 3100)))
@@ -54,6 +55,21 @@ class GAreasTest {
     @Test fun `a tile without Google's own ground type is not understood`() {
         assertNotNull(GAreaJson.pack(TileWriter(15, 5302, 12577).full(0, 543).tile()))
         assertNull(GAreaJson.pack(TileWriter(15, 5302, 12577).area(0, 3060, rings = listOf(box(0, 0, 9, 9))).tile()))
+    }
+
+    @Test fun `a close tile without buildings leaves the map's own to be seen`() {
+        val bare = checkNotNull(GAreaJson.pack(TileWriter(17, 21208, 50309, extent = 4096).full(0, 543).area(0, 3060, rings = listOf(box(0, 0, 900, 900))).tile()))
+        assertFalse(bare.solid)
+        assertEquals("only what lies on the ground", setOf("PARK"), bare.kinds)
+        assertTrue(checkNotNull(GAreaJson.pack(writer.tile())).solid)
+        assertTrue("a far tile never has any and always covers", checkNotNull(GAreaJson.pack(TileWriter(15, 5302, 12577).full(0, 543).tile())).solid)
+        val none = GAreaJson.collection(listOf(GAreaJson.Pack("", emptySet())))
+        assertEquals(0, Json.parseToJsonElement(none).jsonObject.getValue("features").jsonArray.size)
+    }
+
+    @Test fun `a house of a Japanese city center stays, a station level goes`() {
+        assertEquals(GAreaKind.HOME, GAreaKind.of(intArrayOf(3406, 3407, 3427)))
+        assertNull(GAreaKind.of(intArrayOf(3406, 3407, 3429)))
     }
 
     @Test fun `the finest known number of a chain decides`() {
