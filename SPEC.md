@@ -1170,7 +1170,9 @@ the page fills it after load, and a small stub sits beside it.
 - Photos tab (`PhotosTab.kt`): a row of picture tiles for the photo browser's tabs and dishes, then the
   picked one's photos in two columns, 20 more each time the end scrolls in. Without tabs from Google the
   gallery's own categories stand in, with Latest first when the photos are dated (`PhotoGroups`), and a
-  food place walks the page for them once (`loadPhotoCategories`). "Add a photo" opens Google's page.
+  food place walks the page for them once (`loadPhotoCategories`). Once the row has scrolled under the tabs, a
+  small copy of it stays there (`PhotosTabPin`). The grid runs nearly to the edges with only its two top corners
+  round. "Latest" carries the age of its newest photo. There is no "Add a photo": it needs an account.
 - Menu tab (`MenuTab.kt`), right after Overview: chips (View menu, Highlights, each section), the photos of
   Google's Menu tab in a row, 20 more as it scrolls, the popular dishes as tiles, then the menu as text by
   section with its prices, a long section folded after 8 items. A menu written per weekday ("Tuesday
@@ -1196,12 +1198,17 @@ the page fills it after load, and a small stub sits beside it.
   area's feed has the place, and opens the page on its Menu tab.
 - The photo viewer (`PhotoViewer.kt`): a tap changes to the next photo at once, a swipe follows the
   finger, a pinch zooms about the fingers up to 5 times and the pan stays inside the photo, a tap on a
-  zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. Behind the photo is
+  zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. It fades in where it is (70 ms), and closing goes to
+  black for 140 ms. Behind the photo is
   the same photo blurred (Android 12 and up). Share sends the photo's address, Save writes it to
   Pictures/Vela (Android 10 and up, no permission), and the menu opens it in the browser or copies the
   link. The credit at the bottom left is the reviewer's name, picture and the review's age when a loaded
   review has the photo (`PhotoCredits`, no request), else the photo's month, and the source of a photo
-  that is not Google's.
+  that is not Google's (a Wikimedia photo names its author). Share and Save are bare white glyphs over a soft
+  shadow of their own.
+  Behind a photo lies its own middle, enlarged (`backdropScale`), blurred and at 60 percent brightness, from Android
+  12 on. In a swipe each page brings its backdrop, credit and buttons with it and is as bright as the share of it
+  on screen (`pageShift`, `pageAlpha`).
 - A photo's date is kept as a day (`PhotoAge`). The strip labels photos from the last month ("22 days
   ago"); the viewer and the Menu tab show the month.
 - Business posts from `paths.updates` land in `Place.updates` with no extra request. Overview

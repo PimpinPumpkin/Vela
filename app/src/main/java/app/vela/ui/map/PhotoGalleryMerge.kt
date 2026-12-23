@@ -35,7 +35,8 @@ internal fun photoCredit(url: String): String? {
     return when {
         host.endsWith("bing.com") -> "Photo: Bing"
         host.endsWith("mzstatic.com") || host.endsWith("4sqi.net") -> "Photo: Apple Maps"
-        host.endsWith("wikimedia.org") -> "Photo: Wikimedia Commons"
+        // Its licenses ask for the author and the license beside the picture.
+        host.endsWith("wikimedia.org") -> "Photo: " + (PhotoCredits.of(url)?.author ?: "Wikimedia Commons")
         else -> null
     }
 }

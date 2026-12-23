@@ -1450,6 +1450,13 @@ fun PlaceSheet(
                         onScroll = { by -> tabScope.launch { bodyScroll.animateScrollBy(by) } },
                     )
                 }
+                // The Photos tab's category row, small, once the tall one has gone under the tabs.
+                val photoRowPx = with(LocalDensity.current) { (48.dp + PhotosTabPin.HEIGHT).toPx() }
+                val photoRowUnder by remember(sheetKey, place.id, photoRowPx) { derivedStateOf { PhotosTabPin.bottomY < bodyY + photoRowPx } }
+                if (placeTab == "Photos" && extrasComposed && !minimizedState.value && tabKeys.size > 1 && tabRowY < bodyY && photoRowUnder) {
+                    Box(Modifier.fillMaxWidth().background(if (dark) SheetDark else SheetLight)) { PhotosTabPin.content?.invoke() }
+                }
+            }
             }
             }
         }
@@ -3662,7 +3669,7 @@ fun PlaceOverlays() {
         FullScreenReviewsContent(r.featureId, r.place, if (dark) InkDark else InkLight, if (dark) DimDark else DimLight) { FullReviewsOverlay.dismiss() }
     }
     GalleryOverlay.req?.let { r ->
-        PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() }
+        PhotoViewerOpenFade { PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() } }
     }
 }
 
