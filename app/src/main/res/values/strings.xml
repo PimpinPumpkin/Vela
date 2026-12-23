@@ -643,7 +643,6 @@
     <string name="place_show_steps">Show steps</string>
     <string name="place_walk">Walk</string>
     <string name="place_gallery_counter">%1$d / %2$d</string> <!-- format -->
-    <string name="place_photos_add">Add a photo</string>
     <string name="place_photos_latest">Latest</string>
     <string name="place_viewer_more">More options</string>
     <string name="place_viewer_open_browser">Open photo in browser</string>
