@@ -17,10 +17,10 @@ class PopularTimesUiTest {
         assertEquals(listOf(7, 1, 2, 3, 4, 5, 6), popularDayOrder(pt).map { it.dayOfWeek })
     }
 
-    @Test fun `a mall's axis is its busy hours plus the empty opening hour before them`() {
+    @Test fun `a mall's axis is every hour of its data`() {
         // Data 6 a.m. to 11 p.m., bars 10 a.m. to 8 p.m. (Saturday), 10 a.m. to 6 p.m. (Sunday).
         val pt = PopularTimes(listOf(day(6, 6, 23, 10, 20), day(7, 6, 23, 10, 18)))
-        assertEquals((9..20).toList(), popularAxis(pt).hours)
+        assertEquals((6..23).toList(), popularAxis(pt).hours)
     }
 
     @Test fun `a place with bars all day keeps its whole sequence`() {
@@ -42,9 +42,12 @@ class PopularTimesUiTest {
         assertEquals("12 a.m.", hourWords(0, false, us))
         assertEquals("12 p.m.", hourWords(12, false, us))
         assertEquals("15:00", hourWords(15, true, us))
-        assertEquals("9am", axisLabel(9, false))
-        assertEquals("12pm", axisLabel(12, false))
-        assertEquals("12am", axisLabel(0, false))
+        assertEquals("9 AM", hourWords(9, false, java.util.Locale.US))
+        assertEquals("9am", axisLabel(9, false, us))
+        assertEquals("12pm", axisLabel(12, false, us))
+        assertEquals("12am", axisLabel(0, false, us))
+        assertEquals("9a", axisLabel(9, false, java.util.Locale.US))
+        assertEquals("12p", axisLabel(12, false, java.util.Locale.US))
         assertEquals("21", axisLabel(21, true))
     }
 }
