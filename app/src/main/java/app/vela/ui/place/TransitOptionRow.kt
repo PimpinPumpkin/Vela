@@ -222,7 +222,7 @@ private object GTransit {
 
 @Composable
 private fun ChainChevron(dim: Color) {
-    Icon(Sym.NavigateNext, contentDescription = null, tint = dim, modifier = Modifier.size(GTransit.chevron))
+    Icon(Sym.ChevronRight, contentDescription = null, tint = dim, modifier = Modifier.size(GTransit.chevron))
 }
 
 @Composable
@@ -245,7 +245,7 @@ internal fun linePillColors(colorHex: String?, textColorHex: String?, dark: Bool
 internal fun GLinePill(line: TransitLine, dark: Boolean) {
     val (bg, fg) = linePillColors(line.colorHex, line.textColorHex, dark)
     Box(
-        whatever the font's own line needs (it took 38).
+        // One height whatever the font's own line needs.
         Modifier.height((20 * LocalDensity.current.fontScale).dp).clip(RoundedCornerShape(GTransit.chipCorner)).background(bg).chipEdge(bg, dark).padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
