@@ -511,7 +511,7 @@ private fun WalkBody(row: TripRow, ink: Color, dim: Color, onWalkDirections: sus
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = TripType.body.copy(lineHeight = 20.sp), color = ink, modifier = Modifier.weight(1f))
-        if (canOpen) Icon(if (open) Sym.ExpandLess else Sym.NavigateNext, contentDescription = stringResource(R.string.place_show_steps), tint = TripLook.fine(app.vela.ui.theme.isAppInDarkTheme()), modifier = Modifier.size(23.4.dp))
+        if (canOpen) Icon(if (open) Sym.ExpandLess else Sym.ChevronRight, contentDescription = stringResource(R.string.place_show_steps), tint = TripLook.fine(app.vela.ui.theme.isAppInDarkTheme()), modifier = Modifier.size(23.4.dp))
     }
     RowDivider()
     Spacer(Modifier.height(17.5.dp))
