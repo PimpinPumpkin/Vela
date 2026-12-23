@@ -1430,7 +1430,6 @@ fun PlaceSheet(
                 }
             }
             }
-            }
         }
     }
 
