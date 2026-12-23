@@ -7925,7 +7925,7 @@ rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data an
 ### 5.19 Waits at emergency rooms, borders and ski lifts, and other counts
 
 More places for the "Right now" card of 5.16 (`crowd`, `CrowdCard`), on the same rules: one request when the
-page opens, again every five minutes while it is on the screen, a switch each (`source_<key>`), nothing
+page opens (or once its details say what kind of place it is), again every five minutes while it is on the screen, a switch each (`source_<key>`), nothing
 with "Use less data". Rules in `WaitDefaults`, readers in `WaitReaders`.
 
 | Operator (`source_<key>`) | Where | What | Not shown when |

@@ -43,7 +43,8 @@ private val SAYS = mapOf(
 @Composable
 internal fun CrowdCard(place: Place, ink: Color, dim: Color) {
     val live = LiveSites.live ?: return
-    val now: Crowd = produceState<Crowd?>(null, place.id) {
+    // The kind too: a place opened from a suggestion gets its kind with its details, and before that no operator knows it.
+    val now: Crowd = produceState<Crowd?>(null, place.id, place.category) {
         while (true) {
             value = live.crowd(place, OtherSiteSwitches::on) ?: break
             delay(AGAIN_MS)
