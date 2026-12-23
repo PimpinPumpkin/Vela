@@ -7810,9 +7810,9 @@ prices under the Open Government Licence v3.0.
   161 in 9. A results list does not carry it, so a tap on an airport, a mall, a hospital, a campus or a stadium
   whose reply had none makes the details lookup for it (`PlaceDirectory.likelyHost`).
 - The page then has a Directory tab beside Reviews (`ui/place/DirectoryTab`): a search field that filters the
-  loaded list on the phone (accents and case folded, name matches first), the groups as chips, and the places in
-  a grid of three, each with its photo. The grid grows as its end comes on screen, since the sheet's scroll is not
-  lazy. A few places come with a thumbnail; a tile that stays on screen for 0.4 s asks for its place's first photo
+  loaded list on the phone (accents and case folded, name matches first), the groups as chips, and the places as
+  cards: a row of up to three photos, the name, the rating and the kind. The list grows as its end comes on screen,
+  since the sheet's scroll is not lazy. A few places come with a thumbnail; a card that stays on screen for 0.4 s asks for its place's first photo
   page (`ResultPhotos`, two at a time, the request a tap on it makes, kept in the same cache), and not with photos
   off, on tap or with "Use less data". A tap opens the place as "People also search for" does. The list is never
   saved.
