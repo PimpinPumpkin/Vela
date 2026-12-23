@@ -4925,6 +4925,7 @@ fun VelaMapView(
                 // Only flag camera settling when the user dragged the map (not
                 // our own programmatic framing) → drives "Search this area".
                 map.addOnCameraMoveStartedListener { reason ->
+                    if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) StyleSwitch.touched()
                     gestureMove[0] = reason ==
                         MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE || zoomSettling[0]
                     if (gestureMove[0]) MapPerf.gesture()
@@ -5479,6 +5480,7 @@ fun VelaMapView(
                     bisectHandler.postDelayed(poll, 2000)
                 }
                 mv.addOnDidBecomeIdleListener {
+                    StyleSwitch.rests()
                     // First finished render = the GL surface survived init: clear the crash
                     // sentinel and decay the counter (texture_render itself is untouched, so an
                     // engaged fallback keeps carrying the device on future launches).
@@ -5935,6 +5937,7 @@ fun VelaMapView(
         // does the streamed map going offline (fonts and sprite from files, SPEC 7.5).
         val styleKey = "$styleUri|dark=$darkTheme|amoled=$amoled|pal=${app.vela.ui.MapColors.current()}|sat=$satelliteOn|hn=${app.vela.ui.HouseNumbers.level.value}|names=${app.vela.ui.MapNames.mode.value}|base=${basemapArchive ?: ""}"
         if (appliedStyleKey != styleKey) {
+            StyleSwitch.begin(mv, appliedStyleKey, styleKey, navMode) // light to dark: the old picture stands until the new map is whole
             appliedStyleKey = styleKey
             // An installed offline basemap, or the streamed map held offline, wins over every style
             // source: the remote Liberty URL cannot load with no signal, and the rewrite needs the
@@ -5980,6 +5983,7 @@ fun VelaMapView(
             styleRef = null
             map.setStyle(builder) { style ->
                 styleRef = style
+                StyleSwitch.loaded(style)
                 if (app.vela.offline.BasemapPick.mounts(basemapArchive)) {
                     // The local source goes in AFTER the style has loaded and the layers using it
                     // are re-attached, the order the places archives use; a source declared in the
