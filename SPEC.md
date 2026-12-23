@@ -10993,6 +10993,22 @@ or last chip scrolls the row all the way to that end.
   departure step as `Maneuver.departToward` when both routes leave the start the same way); else the
   road the route starts on when the first turn is over `CLOSE_TURN_M` (300 m) away; else "toward" and
   the road the first turn enters. None when the departure and the first turn name no road.
+- Which number and which street the card shows (`core/nav/CardRoad`), when the step says too little or too much.
+  The steps themselves, the voice, the step list and the car are unchanged.
+  - A merge onto a named road with no sign of its own takes the route the sign before it led to (`mergeRef`):
+    after "toward 301 West" the card reads [301] WEST over the road. Only a sign that is a bare route, not a
+    numbered street and not one with towns, which was that step's own. English and Romanian, the languages
+    that give the sign (`NavStrings.signDestination`).
+  - A named county road has no shield ("W Covell Blvd", no "CR E6").
+  - The shield of the road being driven (`driven`) shows when that road goes by its number (`byNumber`): an
+    Interstate, a road with no name, or a named one entered over a ramp, merge or fork. A name that closes
+    with a city street's word has none.
+  - The first card of a trip that starts on such a road shows its number with the way it runs, "I 80 EAST":
+    Google's letter where a step gives one, else by the number for one and two digit Interstates and US
+    routes (`withWay`).
+  - A fork, ramp or merge that names nothing and leads straight to the arrival names the street of the
+    destination's address (`lastStreet`), and keeps its card until the arrival is `ARRIVE_M` (150 m) away
+    (`held`): its point is where the fork begins, so the card went over to "Arrive" up to a kilometer early.
 - The arrival step shows the place's name in the road's size over its street (`destinationLines`), or the
   street alone when the place has no name of its own. An arrival at a stop on the way keeps the sentence.
 - The card's microphone is voice search (hidden with it off, and on a swiped-ahead step). During a

@@ -4404,7 +4404,10 @@ private fun BoxScope.NavTurnBanner(
     // A shown turn the car has passed gives way to the live card and the drive's camera.
     LaunchedEffect(liveStep) { if ((state.previewStepIndex ?: liveStep) < liveStep) vm.clearPreview() }
     // Show the previewed step when swiping ahead, else the live maneuver.
-    val shownIdx = (state.previewStepIndex ?: liveStep).coerceIn(0, (mans?.lastIndex ?: 0).coerceAtLeast(0))
+    // A last nameless fork keeps its card until the arrival is near (CardRoad.held).
+    val shownIdx = (state.previewStepIndex ?: mans?.let { app.vela.core.nav.CardRoad.held(it, liveStep, state.nav.remainingDistance) } ?: liveStep)
+        .coerceIn(0, (mans?.lastIndex ?: 0).coerceAtLeast(0))
+    val held = !peeking && shownIdx < liveStep
     val shown = mans?.getOrNull(shownIdx)
     // A roundabout's own EXIT step is not a "then", nor a step to swipe to: it repeats the same
     // roundabout. The "then" is the maneuver after it, at the combined distance (CardSteps).
@@ -4431,11 +4434,15 @@ private fun BoxScope.NavTurnBanner(
     fun navRomanize(s: String): String =
         if (s.isEmpty() || state.roadNameLatin.isEmpty()) s
         else app.vela.core.voice.SpokenScript.forDisplay(s, navUiLang, state.roadNameLatin)
+    val lastStreet = if (first != null || stopCard || toTrack != null) null else mans?.let { app.vela.core.nav.CardRoad.lastStreet(it, shownIdx, state.navDestAddress) }
     // The card's values, handed to the card and to the trip's card line (CardLog), so the line
     // says what the card was given.
     // The road inside the text is abbreviated the way the pill does it (issue #837); the
     // voice keeps the full words from `maneuverText`.
-    val cardText = if (first != null) navRomanize(mans?.firstOrNull()?.instruction.orEmpty()) else if (stopCard) stopName.orEmpty() else navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
+    val cardText = if (first != null) navRomanize(mans?.firstOrNull()?.instruction.orEmpty()) else if (stopCard) stopName.orEmpty() else navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing || held) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road)).let { said ->
+        // A nameless fork to the arrival leads to the destination's street: the card names it (CardRoad.lastStreet).
+        if (lastStreet == null) said else navRomanize(shown?.instruction.orEmpty()) + ": " + navRomanize(app.vela.core.util.RoadNameShort.shorten(lastStreet))
+    }
     // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
     // distanceMeters is the travel AFTER it (Route.kt convention): showing it here
     // put the leg-after on the previewed step's headline ("3.1 mi, Turn right onto
@@ -4447,16 +4454,16 @@ private fun BoxScope.NavTurnBanner(
         toTrack ?: stopLead?.meters ?: state.nav.distanceToNextManeuver
     }
     val cardType = if (toTrack != null || first != null) ManeuverType.DEPART else if (stopCard) ManeuverType.ARRIVE else shown?.type ?: ManeuverType.STRAIGHT
-    val cardRef = if (first != null) null else shown?.shieldRef.takeIf { toTrack == null && !stopCard }
+    val cardRef = if (first != null) null else mans?.let { app.vela.core.nav.CardRoad.ref(it, shownIdx) }.takeIf { toTrack == null && !stopCard }
     // The same road text the line above puts into `text` (shortened, then romanized), so the
     // card can set it on its own line.
-    val cardRoad = shown?.road?.takeIf { it.isNotBlank() && toTrack == null && !stopCard }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
+    val cardRoad = (shown?.road ?: lastStreet)?.takeIf { it.isNotBlank() && toTrack == null && !stopCard }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
     val cardLaneHint = shown?.laneHint.takeIf { toTrack == null && !stopCard && first == null }
     val cardLanes = if (toTrack != null || stopCard || first != null) emptyList() else shown?.lanes.orEmpty()
     val cardNextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) }
     // The road being driven = the one entered by the LIVE maneuver last passed
     // (never the previewed one - previewing shouldn't change where you "are").
-    val cardCurrentRef = if (first != null) null else mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) }
+    val cardCurrentRef = if (first != null) null else mans?.getOrNull(liveStep - 1)?.let { m -> app.vela.core.nav.CardRoad.driven(mans, liveStep - 1, m.distanceMeters - state.nav.distanceToNextManeuver) }
     // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
     // the travel AFTER it, to the next maneuver; both OSRM and the Google parser use that
     // convention). Passing next.distanceMeters was the next→next-next gap: it made "then

@@ -597,6 +597,7 @@ private fun roadNames(text: String): androidx.compose.ui.text.AnnotatedString =
 /** The first card's line: "toward" in the street word's size, then the road ([app.vela.core.nav.FirstCard]). */
 @Composable
 private fun FirstCardLine(first: app.vela.core.nav.FirstCard.Face, compact: Boolean) {
+    first.sign?.let { SignChip(Sign(isExit = false, label = it), onBanner = true); return }
     val style = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 33.sp)).copy(fontWeight = FontWeight.Medium)
     val toward = stringResource(R.string.nav_first_toward)
     RoadHeadline(

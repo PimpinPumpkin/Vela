@@ -18,8 +18,9 @@ object FirstCard {
     private const val SAME_WAY_M = 40.0
     private const val SAME_LINE_M = 25.0
 
-    /** [road] alone is the road to drive along; with [toward] it is a road ahead ("toward 4th St"). */
-    data class Face(val road: String, val toward: Boolean)
+    /** [road] alone is the road to drive along; with [toward] it is a road ahead ("toward 4th St"). [sign] is the road's number and way
+     *  ("I 80 E"), shown in place of the name on a freeway. */
+    data class Face(val road: String, val toward: Boolean, val sign: String? = null)
 
     /**
      * The first card of a drive or walk over [steps], or null once [stepIndex] is past the first turn, after [HOLD_M], and on a route
@@ -31,6 +32,9 @@ object FirstCard {
         if (steps.size < 2 || stepIndex > 1 || traveledM >= HOLD_M) return null
         first.departToward?.takeIf { it.isNotBlank() }?.let { return Face(it.trim(), true) }
         val turn = steps[1].takeIf { it.type != ManeuverType.ARRIVE } ?: return null
+        if (first.distanceMeters > CLOSE_TURN_M && CardRoad.byNumber(steps, 0, first.road, first.ref)) {
+            return Face(first.road?.trim().orEmpty().ifEmpty { first.ref!! }, false, first.shieldRef?.takeIf { it != first.ref } ?: CardRoad.withWay(first.ref!!, steps))
+        }
         if (first.distanceMeters > CLOSE_TURN_M) first.road?.takeIf { it.isNotBlank() }?.let { return Face(it.trim(), false) }
         return turn.road?.takeIf { it.isNotBlank() }?.let { Face(it.trim(), true) }
     }

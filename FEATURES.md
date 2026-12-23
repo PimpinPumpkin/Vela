@@ -206,6 +206,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   say "Exit 72B toward CA 113 N". English for now.
 - The turn card follows your finger: swipe to see the steps ahead, tap to see the coming turn on the
   map and tap again to go back. Before you set off it says which way to go ("toward 4th St").
+- The turn card keeps the route number of the sign you followed onto a merge, shows "I 80 EAST" when you
+  start on a freeway, and names the last street when the fork to it has no name.
 - The microphone on the turn card finds a stop along the route by voice or says your arrival time.
 - "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
   distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
