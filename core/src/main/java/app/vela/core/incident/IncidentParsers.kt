@@ -473,6 +473,45 @@ object IncidentParsers {
         }.getOrNull()
     }
 
+    /** Northern Territory road report: `startPoint` is latitude first; the stretch is only its two ends, so no line is drawn. Limits for trucks and four-wheel drives are not incidents. */
+    fun northernTerritory(body: String, source: String, box: IncidentBox?): List<RoadIncident> {
+        val out = ArrayList<RoadIncident>()
+        for (e in parse(body)["response"].arr().orEmpty()) {
+            val at = e["startPoint"].arr()?.takeIf { it.size == 2 }?.let { p -> p[0].d()?.let { la -> p[1].d()?.let { ln -> LatLng(la, ln) } } } ?: continue
+            val why = e["obstructionType"].s().orEmpty()
+            val kind = when (e["restrictionType"].s()) {
+                "Road Closed", "Impassable" -> IncidentKind.CLOSURE
+                "With Caution" -> if (WATER.containsMatchIn(why)) IncidentKind.WEATHER else kindOf(why)
+                else -> continue
+            }
+            if (e["status"].s() != "CURRENT") continue
+            add(out, box, RoadIncident("nt:${e["obstructionId"].s() ?: "${at.lat},${at.lng}"}", kind, at.lat, at.lng, listOfNotNull("Flooded road".takeIf { kind == IncidentKind.WEATHER }, e["roadName"].s()?.trim()).joinToString(" \u00B7 "), e["comment"].s().orEmpty().trim(), source))
+        }
+        return out
+    }
+
+    /** Main Roads Western Australia's incident layer (ArcGIS JSON, asked for in degrees). "Road Closure" is only the form's name: `ClosureTyp` says whether the road is shut. */
+    fun westernAustralia(body: String, source: String, box: IncidentBox?): List<RoadIncident> {
+        val out = ArrayList<RoadIncident>()
+        for (f in parse(body)["features"].arr().orEmpty()) {
+            val a = f["attributes"]; val g = f["geometry"]
+            val lat = g["y"].d()?.takeIf { it in -36.0..-13.0 } ?: continue; val lng = g["x"].d()?.takeIf { it in 112.0..130.0 } ?: continue
+            val type = a["IncidentTy"].s().orEmpty(); val lanes = a["TrafficCon"].s().orEmpty()
+            val kind = when {
+                a["ClosureTyp"].s().equals("Road closed", true) -> IncidentKind.CLOSURE
+                lanes.contains("emergency", true) || type.contains("emergency bay", true) -> continue // on the shoulder, out of the way
+                lanes.contains("blocked", true) || lanes.contains("single lane", true) -> IncidentKind.LANE_CLOSURE
+                WATER.containsMatchIn(type) -> IncidentKind.WEATHER
+                type.startsWith("Break Down", true) -> continue
+                else -> kindOf(type)
+            }
+            add(out, box, RoadIncident("wa:${a["Id"].s() ?: "$lat,$lng"}", kind, lat, lng, listOfNotNull("Flooded road".takeIf { kind == IncidentKind.WEATHER }, a["Road"].s()?.substringBefore(" (")?.trim()).joinToString(" \u00B7 "), a["Location"].s().orEmpty(), source))
+        }
+        return out
+    }
+
+    private val WATER = Regex("flood|water over", RegexOption.IGNORE_CASE)
+
     /** Korea's UTIC `tsdms/mapViewIncidentList.do` (the urban traffic center's own map call; the same
      *  query works with GET and no key): XML `<list>` rows with a point plus an optional WKT line or
      *  polygon, and a `::`-separated title (category, road, from, to, lanes). The kind comes from the

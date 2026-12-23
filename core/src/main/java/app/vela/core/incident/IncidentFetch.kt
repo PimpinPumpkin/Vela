@@ -104,6 +104,8 @@ class IncidentFetch(
         IncidentFeeds.Format.DATEX -> IncidentParsers.datex(body, feed.id, null, now())
         IncidentFeeds.Format.QUEBEC -> IncidentParsers.quebec(body, feed.id, null, now())
         IncidentFeeds.Format.SA -> IncidentParsers.southAustralia(body, feed.id, null)
+        IncidentFeeds.Format.NT -> IncidentParsers.northernTerritory(body, feed.id, null)
+        IncidentFeeds.Format.WA -> IncidentParsers.westernAustralia(body, feed.id, null)
         IncidentFeeds.Format.UTIC -> IncidentParsers.utic(body, feed.id, null, now())
         IncidentFeeds.Format.CALGARY -> IncidentParsers.calgary(body, feed.id, null, now())
     }

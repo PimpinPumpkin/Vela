@@ -8,7 +8,7 @@ import app.vela.core.data.OpenServiceDials
  * catalog, and the map does not ask it.
  */
 object IncidentFeeds {
-    enum class Format { WZDX, OPEN511, DIGITRAFFIC, TFL, NSW, NZTA, CASTLE, DATEX, QUEBEC, SA, UTIC, CALGARY }
+    enum class Format { WZDX, OPEN511, DIGITRAFFIC, TFL, NSW, NZTA, CASTLE, DATEX, QUEBEC, SA, NT, WA, UTIC, CALGARY }
 
     class Feed(
         val id: String,
@@ -103,6 +103,10 @@ object IncidentFeeds {
         Feed("dit.sa.gov.au", Format.SA, box(-38.1, 129.0, -25.9, 141.0), listOf(
             "https://dit-cms-prod.geohub.sa.gov.au/arcgis/rest/services/TrafficSATime_OpenData/TrafficSATime_OpenData/MapServer/0/query?where=1%3D1&outFields=*&f=geojson",
             "https://dit-cms-prod.geohub.sa.gov.au/arcgis/rest/services/TrafficSATime_OpenData/TrafficSATime_OpenData/MapServer/2/query?where=1%3D1&outFields=*&f=geojson",
+        ), ttlMs = 3 * 60_000L),
+        Feed("roadreport.nt.gov.au", Format.NT, box(-26.1, 128.9, -10.8, 138.1), listOf("https://roadreport.nt.gov.au/api/Obstruction/GetAll")),
+        Feed("mainroads.wa.gov.au", Format.WA, box(-35.3, 112.8, -13.6, 129.1), listOf(
+            "https://services2.arcgis.com/cHGEnmsJ165IBJRM/arcgis/rest/services/WebEoc_RoadIncidents/FeatureServer/1/query?where=1%3D1&outFields=Id,Location,IncidentTy,ClosureTyp,TrafficCon,Road&outSR=4326&f=json",
         ), ttlMs = 3 * 60_000L),
         // DATEX II national access points (XML; the NDW files are gzip): NL, ES, FR, LU. Each reply is cached whole, then cut to the view.
         Feed("opendata.ndw.nu", Format.DATEX, box(50.7, 3.3, 53.6, 7.3), listOf(

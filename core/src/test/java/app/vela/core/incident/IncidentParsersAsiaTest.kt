@@ -10,6 +10,19 @@ class IncidentParsersAsiaTest {
 
     private fun res(name: String) = javaClass.getResource("/incident/$name")!!.readText()
 
+    @Test fun northernTerritoryAndWesternAustraliaKeepWhatStopsACar() {
+        val nt = IncidentParsers.northernTerritory(res("nt_sample.json"), "nt-test", null)
+        assertEquals("Arnhem Highway CONSTRUCTION, Wildman River 4Wd CLOSURE, Batchelor Road HAZARD, Kirkimbie Propacc CLOSURE, The Garden Road HAZARD, Jim Jim Falls Road CLOSURE, Point Stuart 4Wd CLOSURE", nt.joinToString { "${it.title} ${it.kind}" })
+        assertEquals(-12.6577, nt[0].lat, 0.001)
+        val wa = IncidentParsers.westernAustralia(res("wa_sample.json"), "wa-test", null)
+        assertEquals(
+            listOf(IncidentKind.HAZARD, IncidentKind.HAZARD, IncidentKind.LANE_CLOSURE, IncidentKind.HAZARD, IncidentKind.WEATHER, IncidentKind.ACCIDENT, IncidentKind.WEATHER, IncidentKind.CLOSURE, IncidentKind.WEATHER, IncidentKind.CLOSURE, IncidentKind.LANE_CLOSURE, IncidentKind.HAZARD),
+            wa.map { it.kind },
+        )
+        assertEquals("South Coast Hwy", wa[1].title); assertEquals("Flooded road \u00B7 Marble Bar Rd", wa[4].title)
+        for (bad in listOf("", "<html>Request rejected</html>", res("wa_sample.json").take(900), "{\"error\":{\"code\":400}}")) assertTrue(IncidentParsers.westernAustralia(bad, "x", null).isEmpty() && IncidentParsers.northernTerritory(bad, "x", null).isEmpty())
+    }
+
     @Test fun koreaReadsCategoriesLanesAndExpiry() {
         val r = IncidentParsers.utic(res("utic_sample.xml"), "utic-test", null, now)
         // The first row is a pothole a driver reported, which the service files under "accident".
