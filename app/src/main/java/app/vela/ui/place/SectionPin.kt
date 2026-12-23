@@ -1,5 +1,13 @@
 package app.vela.ui.place
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -74,7 +82,8 @@ internal fun Modifier.sectionAnchor(pin: SectionPin?, index: Int): Modifier =
 
 /** The pinned chip row. A tap scrolls the page [onScroll] pixels, so the section starts right under the row. */
 @Composable
-internal fun PinnedSectionChips(pin: SectionPin, ink: Color, modifier: Modifier, onScroll: (Float) -> Unit) {
+internal fun PinnedSectionChips(pin: SectionPin, modifier: Modifier, onScroll: (Float) -> Unit) {
+    val dark = app.vela.ui.theme.isAppInDarkTheme()
     var line by remember { mutableStateOf(0f) }
     val selected by remember(pin) { derivedStateOf { pin.selected(line) } }
     val scroll = rememberScrollState()
@@ -86,23 +95,62 @@ internal fun PinnedSectionChips(pin: SectionPin, ink: Color, modifier: Modifier,
     LaunchedEffect(selected) { lefts.getOrNull(selected)?.let { scroll.animateScrollTo((it - 24).coerceAtLeast(0)) } }
     Row(
         modifier.fillMaxWidth().onGloballyPositioned { line = it.positionInWindow().y + it.size.height }
-            .horizontalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .sectionBand(dark).horizontalScroll(scroll).padding(SECTION_ROW_PAD),
     ) {
         pin.chips.forEachIndexed { i, label ->
-            val shape = RoundedCornerShape(8.dp)
-            Box(
-                Modifier.height(32.dp).clip(shape).background(chipFill(ink, i == selected)).dpadHighlight(shape)
-                    .clickable { if (pin.hook?.invoke(i) != true) pin.top(i)?.let { onScroll(it - line) } }
-                    .onGloballyPositioned {
-                        val x = it.positionInParent().x.toInt()
-                        while (lefts.size <= i) lefts.add(0)
-                        if (lefts[i] != x) lefts[i] = x
-                    }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 0.sp), color = ink, maxLines = 1) }
+            SectionChip(
+                label, i == selected, dark,
+                Modifier.onGloballyPositioned {
+                    val x = it.positionInParent().x.toInt()
+                    while (lefts.size <= i) lefts.add(0)
+                    if (lefts[i] != x) lefts[i] = x
+                },
+            ) { if (pin.hook?.invoke(i) != true) pin.top(i)?.let { onScroll(it - line) } }
         }
+    }
+}
+
+/** Chips composed with the row, and added each frame after that: a long menu has 80 sections, too many for one frame of the tab's slide. */
+private const val CHIPS_FIRST = 8
+private const val CHIPS_STEP = 4
+
+/** One chip of a section row: 32 dp high; only the chosen one has a fill, the others are gray text. */
+@Composable
+internal fun SectionChip(label: String, on: Boolean, dark: Boolean, modifier: Modifier = Modifier, onTap: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier.height(32.dp).clip(shape).background(if (on) chipFill(if (dark) Color.White else Color.Black, true) else Color.Transparent).dpadHighlight(shape)
+            .clickable(onClick = onTap).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge,
+            color = if (on) (if (dark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)) else if (dark) Color(0xFFABABAB) else Color(0xFF5E5E5E), maxLines = 1,
+        )
+    }
+}
+
+/** The band of a section row: a line of its own under the chips. */
+private fun Modifier.sectionBand(dark: Boolean): Modifier = drawBehind {
+    val h = 1.dp.roundToPx().toFloat()
+    drawRect(if (dark) Color(0xFF5F6368) else Color(0xFFDADCE0), topLeft = Offset(0f, size.height - h), size = Size(size.width, h))
+}
+private val SECTION_ROW_PAD = PaddingValues(start = 20.dp, end = 20.dp, top = 7.dp, bottom = 9.dp)
+
+/** A tab's own section chips in its content. It fills the pinned copy's [SectionPin.chips] and hides (draw phase) while that one shows. */
+@Composable
+internal fun SectionChipRow(labels: List<String>, selected: Int, dark: Boolean, pin: SectionPin?, modifier: Modifier = Modifier, onTap: (Int) -> Unit) {
+    var shown by remember(labels.size) { mutableIntStateOf(CHIPS_FIRST) }
+    LaunchedEffect(labels.size) {
+        while (shown < labels.size) {
+            withFrameNanos { }
+            shown += CHIPS_STEP
+        }
+    }
+    val now = labels.take(shown)
+    SideEffect { if (pin != null && pin.chips != now) pin.chips = now }
+    Row(modifier.fillMaxWidth().drawWithContent { if (pin?.pinnedShown != true) drawContent() }.sectionBand(dark).horizontalScroll(rememberScrollState()).padding(SECTION_ROW_PAD)) {
+        now.forEachIndexed { i, label -> SectionChip(label, i == selected, dark) { onTap(i) } }
     }
 }
 

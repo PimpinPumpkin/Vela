@@ -10,10 +10,10 @@ import android.os.Build
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,11 +50,11 @@ import app.vela.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The photo viewer's buttons: menu and close at the top right, share and save at the right edge, the
-// credit at the bottom left.
-private val CHROME_SCRIM = Color.Black.copy(alpha = 0.58f)
-private val CHROME_RIM = Color.White.copy(alpha = 0.24f)
-private val PILL_SCRIM = Color.Black.copy(alpha = 0.68f)
+// The photo viewer's buttons: menu and close as dark circles at the top right, share and save as bare white glyphs
+// with a soft shadow of their own at the right edge, the credit pill at the bottom left.
+private val CHROME_SCRIM = Color.Black.copy(alpha = 0.55f)
+private val PILL_SCRIM = Color.Black.copy(alpha = 0.58f)
+private val GLYPH_SHADOW = androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent))
 
 /** A 40 dp translucent circle holding an 18 dp glyph (the viewer's kebab and close buttons). */
 @Composable
@@ -66,18 +68,35 @@ internal fun ViewerCircleButton(icon: ImageVector, description: String, onClick:
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(CHROME_SCRIM).border(1.dp, CHROME_RIM, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(CHROME_SCRIM), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
     }
 }
 
-/** A 40 dp translucent circle holding an 18 dp glyph in a 48 dp touch target (the viewer's right-hand column), legible on white menus too. */
+/** The dark halo of a bare glyph (26.36: 70 percent black on its edge, half of that 6 px out, gone at 12): the glyph itself in black, blurred, its alpha raised. */
 @Composable
-internal fun ViewerColumnButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+private fun GlyphHalo(icon: ImageVector) {
+    if (Build.VERSION.SDK_INT < 31) return
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 3.5.dp.toPx() }
+    val soft = remember(px) {
+        val raise = android.graphics.ColorMatrixColorFilter(floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1.5f, 0f))
+        android.graphics.RenderEffect.createColorFilterEffect(raise, android.graphics.RenderEffect.createBlurEffect(px, px, android.graphics.Shader.TileMode.DECAL))
+            .asComposeRenderEffect()
+    }
+    // The layer is the whole 48 dp target, so the blur is not cut at the glyph's own bounds.
+    Box(Modifier.size(48.dp).graphicsLayer { renderEffect = soft }, contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(COLUMN_GLYPH))
+    }
+}
+
+/** Google's share is 24 x 27 px and its bookmark 19 x 23. */
+private val COLUMN_GLYPH = 18.9.dp
+
+/** A bare white glyph over a soft shadow of its own shape in a 48 dp touch target (the viewer's right-hand column); [fill] marks
+ *  one of Vela's toggles that is on. */
+@Composable
+internal fun ViewerColumnButton(icon: ImageVector, description: String, fill: Color? = null, onClick: () -> Unit) {
     Box(
         Modifier
             .size(48.dp)
@@ -86,11 +105,12 @@ internal fun ViewerColumnButton(icon: ImageVector, description: String, onClick:
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        if (fill == null) GlyphHalo(icon)
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(CHROME_SCRIM).border(1.dp, CHROME_RIM, CircleShape),
+            Modifier.size(40.dp).clip(CircleShape).then(if (fill != null) Modifier.background(fill) else if (Build.VERSION.SDK_INT < 31) Modifier.background(GLYPH_SHADOW) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(COLUMN_GLYPH))
         }
     }
 }
@@ -108,8 +128,8 @@ internal fun ViewerKebab(url: String, expanded: Boolean, onExpanded: (Boolean) -
     }
 }
 
-/** The credit pill: "Name · 4 months ago" (name in Medium) or a source credit such as "Photo: Bing". A photo's
- *  author with a profile picture gets it as a 24 dp circle before the name, in the pill. */
+/** The credit pill: "Name · 4 months ago" (name in 14 sp Medium, the rest 12 sp) or a source credit such as "Photo: Bing",
+ *  32 dp tall. A photo's author with a profile picture gets it as a 16 dp circle before the name. */
 @Composable
 internal fun ViewerCreditPill(caption: String, modifier: Modifier = Modifier, avatarUrl: String? = null) {
     val plainPrefix = androidx.compose.ui.res.stringResource(R.string.place_photo_caption, "").trimEnd()
@@ -120,15 +140,15 @@ internal fun ViewerCreditPill(caption: String, modifier: Modifier = Modifier, av
     Row(
         modifier
             .background(PILL_SCRIM, RoundedCornerShape(50))
-            .border(0.75.dp, CHROME_RIM, RoundedCornerShape(50))
-            .padding(start = if (avatar) 6.dp else 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .heightIn(min = 32.dp)
+            .padding(start = if (avatar) 8.dp else 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (avatar) {
             coil.compose.AsyncImage(
                 model = avatarUrl, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 onError = { avatarFailed = true },
-                modifier = Modifier.size(24.dp).clip(CircleShape),
+                modifier = Modifier.size(16.dp).clip(CircleShape),
             )
             androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
         }
@@ -143,7 +163,7 @@ private fun creditText(caption: String, plainPrefix: String): AnnotatedString {
     if (cut <= 0 || (plainPrefix.isNotEmpty() && caption.startsWith(plainPrefix))) return AnnotatedString(caption)
     return buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(caption.substring(0, cut)) }
-        append(caption.substring(cut))
+        withStyle(SpanStyle(fontSize = 12.sp)) { append(caption.substring(cut)) }
     }
 }
 

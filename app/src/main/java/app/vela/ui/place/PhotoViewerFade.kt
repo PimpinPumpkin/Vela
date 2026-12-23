@@ -18,14 +18,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 
-// Closing the viewer goes to black at once, holds it a moment, and the place page fades up out of it.
+// Closing the viewer goes to black at once, holds it a moment, and the place page is there on the next frame.
 // The viewer itself is removed in one frame, so the black is drawn above it here.
-internal const val PHOTO_CLOSE_BLACK_MS = 190
-internal const val PHOTO_CLOSE_FADE_MS = 110
+internal const val PHOTO_CLOSE_BLACK_MS = 140
+internal const val PHOTO_CLOSE_FADE_MS = 0
+/** Opening, the viewer cross-fades in place: no rise, no scale. */
+internal const val PHOTO_OPEN_FADE_MS = 70
+
+@Composable
+internal fun PhotoViewerOpenFade(content: @Composable () -> Unit) {
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { alpha.animateTo(1f, tween(PHOTO_OPEN_FADE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }) { content() }
+}
 
 /**
  * The close fade of the full-screen photo viewer ([GalleryOverlay]). Mounted after [PlaceOverlays] in
  * VelaRoot's root Box. It draws nothing while the viewer is open or after the fade; it never takes touches.
+ * The open is [PhotoViewerOpenFade].
  */
 @Composable
 fun PhotoViewerCloseFade() {

@@ -6,13 +6,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,9 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -32,10 +26,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -43,35 +33,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import app.vela.R
 import app.vela.core.phototext.PhotoText
 import app.vela.core.phototext.PhotoTextAlignment
-import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.SymOutlined
 import kotlin.math.abs
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val TOGGLE_OFF_SCRIM = Color.Black.copy(alpha = 0.58f)
-private val TOGGLE_RIM = Color.White.copy(alpha = 0.26f)
-
-/** The Translate toggle in the viewer's right column: 40 dp dark scrim disc when off (legible on white menus), primary fill when on. */
+/** The Translate toggle in the viewer's right column: a bare glyph when off, primary fill when on. */
 @Composable
 internal fun TranslateToggleButton(on: Boolean, onClick: () -> Unit) {
-    val description = stringResource(R.string.place_photo_translate)
-    val bg = if (on) MaterialTheme.colorScheme.primary else TOGGLE_OFF_SCRIM
-    Box(
-        Modifier
-            .size(48.dp)
-            .semantics { contentDescription = description }
-            .dpadHighlight(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(bg).border(1.dp, TOGGLE_RIM, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SymOutlined.Language, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
-    }
+    ViewerColumnButton(SymOutlined.Language, stringResource(R.string.place_photo_translate),
+        if (on) MaterialTheme.colorScheme.primary else null, onClick)
 }
 
 /** The Convert prices toggle beside Translate: same 48 dp target, 40 dp dark scrim disc when off, primary fill when on. */
