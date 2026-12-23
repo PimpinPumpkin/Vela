@@ -138,7 +138,11 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
                         if (swap && painted != null) delay(32) // the lines and the bars on different frames
                         painted = got.box
                         runCatching { PaintedRoadsLayer.updateZebra(style) }
-                        if (veil.closed && !pace.fast()) runCatching { veil.look(map, style, got.ways, got.marks) }
+                        if (veil.closed && !pace.fast()) {
+                            runCatching { veil.look(map, style, got.ways, got.marks) }
+                            // And on the map's own frames from here, until the streets are there.
+                            if (veil.closed) veil.ask = { if (!pace.fast()) runCatching { veil.look(map, style, got.ways, got.marks) } }
+                        }
                     }
                     // The place the map is moving to, before it is there.
                     if (url.isEmpty()) map.cameraPosition.target?.let { feed.readyNext(it.latitude, it.longitude) }?.let { next ->
