@@ -49,6 +49,10 @@ class TransitBoardCache(private val context: Context) {
             .maxByOrNull { it.at }
     }
 
+    /** What the last visit to the stop at this very point left of its timetable ([ahead]), and when that was. */
+    fun ahead(lat: Double, lng: Double, nowSec: Long): Entry? =
+        get(lat, lng)?.takeIf { distanceM(it.lat, it.lng, lat, lng) <= SAME_STOP_M }?.let { e -> ahead(e.board, nowSec)?.let { Entry(e.lat, e.lng, e.at, it) } }
+
     private fun load(): MutableMap<String, Entry> {
         entries?.let { return it }
         val map = LinkedHashMap<String, Entry>()
@@ -133,6 +137,14 @@ class TransitBoardCache(private val context: Context) {
 
     companion object {
         const val MAX_ENTRIES = 48
+
+        /** Nearer than the other side of the street, whose stop has another board. */
+        const val SAME_STOP_M = 12.0
         const val NEAR_M = 40.0
+
+        /** What of a board seen earlier still lies ahead at [nowSec], as a plan: no time in it counts as live. Null when nothing does. */
+        internal fun ahead(board: StopDepartures, nowSec: Long): StopDepartures? = board.lines.mapNotNull { l ->
+            l.upcoming.filter { (it.epochSec ?: 0L) >= nowSec }.map { it.copy(realtime = false) }.ifEmpty { null }?.let { l.copy(upcoming = it) }
+        }.ifEmpty { null }?.let { board.copy(lines = it) }
     }
 }

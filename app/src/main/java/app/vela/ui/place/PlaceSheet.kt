@@ -2892,14 +2892,7 @@ private fun StopDepartureBoard(
         )
     }
     if (d == null) {
-        Row(
-            Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.place_finding_transit), style = MaterialTheme.typography.bodyMedium, color = dim)
-        }
+        StopBoardWait(dim, stringResource(R.string.place_finding_transit))
         return
     }
     val nowSec by produceState(initialValue = app.vela.ui.DemoClock.nowSec()) {
