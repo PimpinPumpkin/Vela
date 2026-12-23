@@ -4,6 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UA = "VelaMaps-cameras (+https://github.com/PimpinPumpkin/Vela)"
 _lock = threading.Lock(); _last = {}; _glast = [0.0]
 CTX = ssl.create_default_context()
+if hasattr(ssl, "VERIFY_X509_STRICT"):
+    CTX.verify_flags &= ~ssl.VERIFY_X509_STRICT  # Python 3.13 refuses chains without a key identifier (Taiwan's government servers); trust and host name are still checked
 def _tick(host):
     with _lock:
         now = time.time()
@@ -11,8 +13,8 @@ def _tick(host):
         _last[host] = _glast[0] = now + wait
     if wait: time.sleep(wait)
 
-def get(url, headers=None, data=None, timeout=30, method=None, maxbytes=40_000_000):
-    """returns (status, content_type, bytes, finalurl) ; never raises on HTTP errors"""
+def get(url, headers=None, data=None, timeout=30, method=None, maxbytes=40_000_000, seconds=120):
+    """returns (status, content_type, bytes, finalurl) ; never raises on HTTP errors; reads for at most `seconds`, so an endless stream gives what came until then"""
     host = urllib.parse.urlsplit(url).netloc
     _tick(host)
     h = {"User-Agent": UA, "Accept": "*/*"}
@@ -20,7 +22,11 @@ def get(url, headers=None, data=None, timeout=30, method=None, maxbytes=40_000_0
     req = urllib.request.Request(url, headers=h, data=data, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=CTX) as r:
-            body = r.read(maxbytes)
+            body = b""; stop = time.time() + seconds
+            while len(body) < maxbytes and time.time() < stop:
+                part = r.read1(min(65536, maxbytes - len(body)))
+                if not part: break
+                body += part
             if body[:2] == bytes([31, 139]):  # some servers gzip without being asked
                 import gzip
                 try: body = gzip.decompress(body)

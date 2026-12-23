@@ -1,0 +1,148 @@
+host,action,seen
+cctv.pekalongankab.go.id,drop,2026-12-22: 403 to Vela's name
+gallery.gvcc.net,drop,2026-12-22: no picture over http or https
+images.gov.im,drop,2026-12-22: answers Vela's name with a web page and only a browser's with the picture
+live.kamera24.pl,drop,2026-12-22: no picture over http or https
+pws.trafficwise.org,drop,2026-12-22: sends every address to a web page
+static.ras.bz.it,drop,2026-12-22: no picture over http or https
+static.trick17.it,drop,2026-12-22: no picture over http or https
+webcam.rosskopf.com,drop,2026-12-22: no picture over http or https
+webcams.consisto.net,drop,2026-12-22: no picture over http or https
+webcams.magnus.it,drop,2026-12-22: no picture over http or https
+www.alte-muehle.it,drop,2026-12-22: no picture over http or https
+www.eggental.com,drop,2026-12-22: no picture over http or https
+www.obereggen.com,drop,2026-12-22: no picture over http or https
+www.quellenhof.it,drop,2026-12-22: no picture over http or https
+www.speikboden.org,drop,2026-12-22: no picture over http or https
+www.steinegger.it,drop,2026-12-22: no picture over http or https
+www.sternwarte.it,drop,2026-12-22: no picture over http or https
+www.touriseum.it,drop,2026-12-22: no picture over http or https
+www.webcams.consisto.it,drop,2026-12-22: no picture over http or https
+www.wetter-montan.it,drop,2026-12-22: no picture over http or https
+alexenhof.stamm-net.de,https,2026-12-22: the same address answered over https with a valid certificate
+algundwebcam.com,https,2026-12-22: the same address answered over https with a valid certificate
+altapusteria.it-wms.com,https,2026-12-22: the same address answered over https with a valid certificate
+antholz.it-wms.com,https,2026-12-22: the same address answered over https with a valid certificate
+camaras.vigo.org,https,2026-12-22: the same address answered over https with a valid certificate
+cctv.cdn.goakamai.org,https,2026-12-22: the same address answered over https with a valid certificate
+data.nottinghamtravelwise.org.uk,https,2026-12-22: the same address answered over https with a valid certificate
+ehrenfels.info,https,2026-12-22: the same address answered over https with a valid certificate
+escubic.eu,https,2026-12-22: the same address answered over https with a valid certificate
+fccberlin.de,https,2026-12-22: the same address answered over https with a valid certificate
+hadeland-ski.no,https,2026-12-22: the same address answered over https with a valid certificate
+haemmern.de,https,2026-12-22: the same address answered over https with a valid certificate
+haus-admiral.de,https,2026-12-22: the same address answered over https with a valid certificate
+images.geonet.org.nz,https,2026-12-22: the same address answered over https with a valid certificate
+info.kingcounty.gov,https,2026-12-22: the same address answered over https with a valid certificate
+insel-ms.de,https,2026-12-22: the same address answered over https with a valid certificate
+la-palma-aktuell.de,https,2026-12-22: the same address answered over https with a valid certificate
+mct.gencat.cat,https,2026-12-22: the same address answered over https with a valid certificate
+media.klausberg.it,https,2026-12-22: the same address answered over https with a valid certificate
+members.traffic.wales,https,2026-12-22: the same address answered over https with a valid certificate
+meteomaastricht.nl,https,2026-12-22: the same address answered over https with a valid certificate
+meteoniardo.altervista.org,https,2026-12-22: the same address answered over https with a valid certificate
+meteovalmorea.it,https,2026-12-22: the same address answered over https with a valid certificate
+orlik.mesto-humpolec.cz,https,2026-12-22: the same address answered over https with a valid certificate
+poestlingberg.it-wms.com,https,2026-12-22: the same address answered over https with a valid certificate
+rete.centrometeolombardo.com,https,2026-12-22: the same address answered over https with a valid certificate
+schlaneiderhof.com,https,2026-12-22: the same address answered over https with a valid certificate
+schoeneben3.it-wms.com,https,2026-12-22: the same address answered over https with a valid certificate
+slipcam.dmyc.ie,https,2026-12-22: the same address answered over https with a valid certificate
+sqr.netzcam.net,https,2026-12-22: the same address answered over https with a valid certificate
+static.cityofboise.net,https,2026-12-22: the same address answered over https with a valid certificate
+sulden.it-wms.com,https,2026-12-22: the same address answered over https with a valid certificate
+telescope.livjm.ac.uk,https,2026-12-22: the same address answered over https with a valid certificate
+trafoi.it-wms.com,https,2026-12-22: the same address answered over https with a valid certificate
+tsftp.no,https,2026-12-22: the same address answered over https with a valid certificate
+voksenlia.net,https,2026-12-22: the same address answered over https with a valid certificate
+w.enka.com,https,2026-12-22: the same address answered over https with a valid certificate
+webapps.arlingtontx.gov,https,2026-12-22: the same address answered over https with a valid certificate
+webcam.codima.info,https,2026-12-22: the same address answered over https with a valid certificate
+webcam.dietzenbach.de,https,2026-12-22: the same address answered over https with a valid certificate
+webcam.marling.info,https,2026-12-22: the same address answered over https with a valid certificate
+webcam.online-service.de,https,2026-12-22: the same address answered over https with a valid certificate
+webcam.pichlerhof.eu,https,2026-12-22: the same address answered over https with a valid certificate
+webcam.stadt-geyer.de,https,2026-12-22: the same address answered over https with a valid certificate
+webcams-thalgau.at,https,2026-12-22: the same address answered over https with a valid certificate
+webcams.ladurns.it,https,2026-12-22: the same address answered over https with a valid certificate
+wedos.mtrebova.cz,https,2026-12-22: the same address answered over https with a valid certificate
+wetterstationen.wetter-sauerland.de,https,2026-12-22: the same address answered over https with a valid certificate
+wtvpict.feratel.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.albergopostaspluga.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.amsbih.ba,https,2026-12-22: the same address answered over https with a valid certificate
+www.balta.org,https,2026-12-22: the same address answered over https with a valid certificate
+www.bizkaimove.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.blumen-weindorf-wetter.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.bottcher.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.brettenwebcam.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.bulktraffic.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.caicomo.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.carateweb.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.castelsepriowebcam.altervista.org,https,2026-12-22: the same address answered over https with a valid certificate
+www.clubnauticsoller.es,https,2026-12-22: the same address answered over https with a valid certificate
+www.doettinger-hoehe.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.escursionisticivatesi.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.fichtelbergbahn.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.finnencam.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.foto-webcam.eu,https,2026-12-22: the same address answered over https with a valid certificate
+www.fraciscio.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.grignacam.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.gtc.iac.es,https,2026-12-22: the same address answered over https with a valid certificate
+www.guenthoer.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.halde-grosses-holz.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.hohtann-belchen.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.hostetbach.ch,https,2026-12-22: the same address answered over https with a valid certificate
+www.houstontranstar.org,https,2026-12-22: the same address answered over https with a valid certificate
+www.ijmondphotography.nl,https,2026-12-22: the same address answered over https with a valid certificate
+www.koenigsrainer.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.kronhof.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.la-palma-aktuell.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.lzgwebcam.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.meinerzhagen.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.meteoalbese.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.meteocassano.altervista.org,https,2026-12-22: the same address answered over https with a valid certificate
+www.meteocodogno.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.meteosirtori.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.meteosystem.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.meteovalsanmartino.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.mountoso.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.papillon.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.pescegallovalgerola.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.pmcjoder.ch,https,2026-12-22: the same address answered over https with a valid certificate
+www.prolocomonvalle.org,https,2026-12-22: the same address answered over https with a valid certificate
+www.resinelliturismo.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.rifugiomalghera.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.robipal.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.saegemuehle.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.sc-froehnd.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.schoenwald.net,https,2026-12-22: the same address answered over https with a valid certificate
+www.seattle.gov,https,2026-12-22: the same address answered over https with a valid certificate
+www.seljeseth.com,https,2026-12-22: the same address answered over https with a valid certificate
+www.sky-live.tv,https,2026-12-22: the same address answered over https with a valid certificate
+www.solferinoesanmartino.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.speziana.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.starrylink.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.talsperrenleitzentrale-ruhr.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.tauferer-ahrntal.net,https,2026-12-22: the same address answered over https with a valid certificate
+www.tegeler-segel-club.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.termotecnicocorti.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.tng.iac.es,https,2026-12-22: the same address answered over https with a valid certificate
+www.torrevecchiameteo.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.trilogysystem.eu,https,2026-12-22: the same address answered over https with a valid certificate
+www.vololiberofriuli.it,https,2026-12-22: the same address answered over https with a valid certificate
+www.webcam-profi.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.webcam-todtnau.de,https,2026-12-22: the same address answered over https with a valid certificate
+www.wesertalwetter.be,https,2026-12-22: the same address answered over https with a valid certificate
+www.wetter-lajen.it,https,2026-12-22: the same address answered over https with a valid certificate
+wzmedia.dot.ca.gov,https,2026-12-22: the same address answered over https with a valid certificate
+cctv-2.klcg.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+cctv.klcg.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+tcnvr1.taichung.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+tcnvr2.taichung.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+tcnvr5.taichung.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+tcnvr6.taichung.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+tcnvr7.taichung.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+tcnvr8.taichung.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+trafficvideo.ttcpb.gov.tw,mjpeg,"2026-12-01: answers a multipart stream, not a picture"
+www.lakecountypassage.com,region=US,"2026-12-01: times out outside the country, answers inside it"
+www.trimarc.org,region=US,"2026-12-01: times out outside the country, answers inside it"

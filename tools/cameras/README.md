@@ -6,14 +6,35 @@ live streams of road offices, border crossings and views of cities, beaches, air
 are never copied: the app asks the operator's server when someone opens a camera.
 
 ```
-python3 sources.py run all      # each source's list into extra/, about 15 minutes at one request a second per server
-python3 build.py --check        # asks three cameras of every source, leaves out a dead source, writes the list
-python3 build_places.py         # the countries, regions and cities of the browse list, after every build.py
+./build_all.sh                                  # everything below, about an hour and 25,000 requests
+python3 sources.py run all                      # each source's list into extra/; the same for the other three adapter files
+python3 sources_europe.py run cz_plzen          # one source again; `list` names them all
+python3 verify.py --repoll 60                   # asks three cameras of every source, six before one is called dead: out/verify.csv
+./rebuild.sh --without a,b                      # the list that ships + extra/ -> the new list and its places, checked, into the app
 ```
 
-The list of 2026-12-22 was written with `--without trafikoa,les-trafficvision,les-atcs-bandung,les-atcs-palembang,les-cctv-wonosobo,les-iowa_dot,les-caltrans,les-deldot`:
-none of the three asked worked that day. `kytc` answers only inside the United States, so it was kept without a check. A failing source only
-loses its own rows. `python3 sources.py run <name>` runs one again. Nothing here runs in CI.
+| File | What it does |
+|---|---|
+| `sources.py`, `sources_americas_asia_pacific.py`, `sources_europe.py`, `sources_middle_east.py` | One small adapter per source. A failing one only loses its own rows |
+| `verify.py` | Asks a sample of every source as the app asks, and writes which work, which are dead and which servers refuse Vela's name. A camera that plays only in its own country is never called dead from elsewhere |
+| `build.py` | Merges. The list that ships is the base, so a source nobody runs again keeps its rows; `--replace a,b` takes sources from `extra/` alone, `--fresh` leaves the base out |
+| `build_places.py` | The countries, regions and cities of the browse list |
+| `check_list.py` | Stops a list with broken rows, an address twice, a camera outside `countries_in.txt` or the places of another list, and names the countries that lost a tenth |
+| `http_hosts.py` | Names the servers that have no https in the app's `network_security_config.xml` |
+| `host-rules.csv` | What was seen on single servers: dead, a stream where a picture is listed, the same over https, only inside one country (`region-hosts.tsv` in the app) |
+| `countries_in.txt` | The countries whose cameras are in the list |
+
+`rebuild.sh` asks no camera and takes half a minute; it needs `numpy` and `shapely`, and once the outlines and cities it keeps in `cache/`. It
+replaces the app's files together, and only when the check passes. Nothing here runs in CI.
+
+**One camera or two?** The same address is the same camera. So is a camera of another source within 30 m with a similar name, or within 8 m and of
+the same kind, unless both names state a direction and the two differ. A stream or a clip takes the place of a still picture of the same camera,
+but one that plays only in its own country never takes a picture everybody can see. Two addresses of one source are two views of one
+pole, but a stream or a clip also takes the place of a still picture that its own source had in the list before.
+
+The list of 2026-12-22 was written without `trafikoa`, `les-trafficvision`, `les-atcs-bandung`, `les-atcs-palembang`, `les-cctv-wonosobo`,
+`les-iowa_dot`, `les-caltrans` and `les-deldot`: none of the three asked worked that day. `kytc` answers only inside the United States, so it was
+kept without a check.
 
 ## File
 

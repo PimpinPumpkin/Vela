@@ -38,7 +38,7 @@ enum class CameraResolver(val key: String) {
 object CameraPicture {
     const val MAX_BYTES = 8L * 1024 * 1024
 
-    /** Servers that answer a browser and refuse Vela's name; `tools/cameras/build.py` asks the same ones the same way. */
+    /** Servers that answer a browser and refuse Vela's name; `tools/cameras/verify.py` asks the same ones the same way. */
     private val browserHosts = setOf("www.quebec511.info", "webcams.transport.nsw.gov.au", "www.trimarc.org", "informo.madrid.es")
 
     /** The name a request to [url] carries: Vela's own, but for the few servers that turn it away. */

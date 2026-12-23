@@ -9,7 +9,7 @@
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>
     </domain-config>
-    <!-- Traffic cameras whose operator has no https (SPEC 4.9c, tools/cameras/build.py HTTP_HOSTS): New Mexico's road pictures, a
+    <!-- Traffic cameras whose operator has no https (SPEC 4.9c, written by tools/cameras/http_hosts.py): New Mexico's road pictures, a
          border crossing's streams and two mountain views. They are listed by name and carry nothing but the picture. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">ss.nmroads.com</domain>

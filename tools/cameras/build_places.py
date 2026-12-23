@@ -1,6 +1,7 @@
 """Build the places of the browse list from the camera list (README.md).
 
-  python3 build_places.py     # app/src/main/assets/cameras/traffic_cameras.bin -> camera_places.bin beside it
+  python3 build_places.py           # app/src/main/assets/cameras/traffic_cameras.bin -> camera_places.bin beside it
+  python3 build_places.py out       # the same for the list in out/
 
 Needs shapely and numpy. The outlines and the cities are downloaded once into cache/: Natural Earth's first-level regions at 1:50 million
 (public domain) and GeoNames' cities of 15,000 people and more (CC BY 4.0), of which the ones of 50,000 and more are used.
@@ -9,7 +10,7 @@ A camera's country and region are the outline it stands in, or the nearest withi
 largest one within 30 km in the same country, else the nearest within 60 km. A city with fewer than 3 cameras folds into its region.
 Run it after every build.py: a place names one of its cameras by its row.
 """
-import collections, datetime, gzip, io, json, math, os, zipfile
+import collections, datetime, gzip, io, json, math, os, sys, zipfile
 import numpy as np
 from shapely.geometry import shape, Point
 from shapely import STRtree
@@ -43,7 +44,8 @@ def cities_of():
 
 
 def main():
-    with open(os.path.join(ASSETS, "traffic_cameras.bin"), "rb") as f:
+    folder = sys.argv[1] if len(sys.argv) > 1 else ASSETS
+    with open(os.path.join(folder, "traffic_cameras.bin"), "rb") as f:
         rows = [l.split("\t", 7) for l in gzip.decompress(f.read()).decode("utf-8").split("\n")[1:] if l]
     n = len(rows)
     lat = np.array([float(r[0]) for r in rows]); lng = np.array([float(r[1]) for r in rows])
@@ -139,7 +141,7 @@ def main():
     for r in out:
         lines.append("\t".join([r[0], r[1], r[2], r[3], f"{r[4]:.3f}", f"{r[5]:.3f}", f"{r[6]:g}", str(r[7]), str(r[8]), str(r[9])] + ([r[10]] if r[10] else [])))
     blob = gzip.compress(("\n".join(lines) + "\n").encode("utf-8"), 9, mtime=0)
-    with open(os.path.join(ASSETS, "camera_places.bin"), "wb") as f:
+    with open(os.path.join(folder, "camera_places.bin"), "wb") as f:
         f.write(blob)
     print("places", len(out), "countries", len(cb), "regions", len(rb), "cities", len(tb), "index bytes", len(blob))
 

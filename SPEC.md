@@ -5866,7 +5866,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   drawn, up to 450, which are spread too. The pins sit over the places and leave the map for a drive. These are not the plate readers of 4.9.
 - The list ships with the app: `assets/cameras/traffic_cameras.bin`, a 1.2 MB gzip of about 55,700 cameras,
   8,900 with live video, built by `tools/cameras` ([tools/cameras/README.md](tools/cameras/README.md) names
-  every source). `TrafficCameraDataset` (`core/data/camera`) reads it line by line and decodes a name only for
+  every source and the rules of the merge; `verify.py` asks a sample of each as the app does). `TrafficCameraDataset` (`core/data/camera`) reads it line by line and decodes a name only for
   a camera in view. It is read once, when the layer first comes on, and let go when it goes off. A list of more
   than 256 MB of text, or one that is broken, is refused, and the log says why (`camera list refused`).
 - Drawing the pins asks nobody. A tap opens `CameraViewer`, a sheet over the map that asks the operator's
