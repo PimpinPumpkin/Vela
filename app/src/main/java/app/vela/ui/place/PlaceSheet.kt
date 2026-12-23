@@ -1413,6 +1413,7 @@ fun PlaceSheet(
             }
             }
             // Pinned copy of the tab row once the in-flow one scrolls under the top edge.
+            Column {
             androidx.compose.animation.AnimatedVisibility(
                 visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabKeys.size > 1 && tabRowY < bodyY,
                 enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
@@ -1427,6 +1428,13 @@ fun PlaceSheet(
                     },
                     modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
                 )
+            }
+            // The Photos tab's category row, small, once the tall one has gone under the tabs.
+            val photoRowPx = with(LocalDensity.current) { (48.dp + PhotosTabPin.HEIGHT).toPx() }
+            val photoRowUnder by remember(sheetKey, place.id, photoRowPx) { derivedStateOf { PhotosTabPin.bottomY < bodyY + photoRowPx } }
+            if (placeTab == "Photos" && extrasComposed && !minimizedState.value && tabKeys.size > 1 && tabRowY < bodyY && photoRowUnder) {
+                Box(Modifier.fillMaxWidth().background(if (dark) SheetDark else SheetLight)) { PhotosTabPin.content?.invoke() }
+            }
             }
             }
         }
@@ -3639,7 +3647,7 @@ fun PlaceOverlays() {
         FullScreenReviewsContent(r.featureId, r.place, if (dark) InkDark else InkLight, if (dark) DimDark else DimLight) { FullReviewsOverlay.dismiss() }
     }
     GalleryOverlay.req?.let { r ->
-        PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() }
+        PhotoViewerOpenFade { PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() } }
     }
 }
 
