@@ -2299,6 +2299,31 @@ class MapViewModel @Inject constructor(
         return true
     }
 
+    /** What the Home and Work times need (HomeEta.kt): the live fix, and one time from the app's own route sources. */
+    init {
+        HomeEtaHub.hereNow = { _state.value.let { s -> s.myLocation.takeUnless { s.myLocationStale } } }
+        HomeEtaHub.homeNow = { _state.value.home?.location }
+        HomeEtaHub.onHome = { openShortcut(ShortcutKind.HOME) }
+        HomeEtaHub.env = {
+            val mode = stickyTravelMode()
+            HomeEtaHub.Env(
+                here = HomeEtaHub.here(), mode = mode, lowData = app.vela.core.data.LowDataMode.enabled, offline = offlineNow(),
+                offlineCovered = { a, b -> runCatching { routeEngine.isReady(mode) && routeEngine.covers(a, b, mode) }.getOrDefault(false) },
+            )
+        }
+        HomeEtaHub.network = { a, b, mode ->
+            val (tolls, highways, ferries) = stickyAvoid()
+            val route = runCatching {
+                if (mode == TravelMode.DRIVE) dataSource.driveFastest(a, b, emptyList(), tolls, highways, ferries)
+                else dataSource.directions(a, b, mode).firstOrNull()
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+            route?.let { HomeEtaTimes(it.durationInTrafficSeconds ?: it.durationSeconds, it.trafficGrade.takeIf { mode == TravelMode.DRIVE }) }
+        }
+        HomeEtaHub.offlineTime = { a, b, mode ->
+            withContext(Dispatchers.IO) { runCatching { routeEngine.route(a, b, mode).firstOrNull()?.durationSeconds }.getOrNull() }?.let { HomeEtaTimes(it, null) }
+        }
+    }
+
     /** Open the place pinned to [kind] (like tapping a saved place). */
     /** The Home or Work chip. A BARE place under the shortcut's own name, the way the typed
      *  "home" opens it: selectSaved enriched it by searching its address, which dressed Home as
@@ -11411,6 +11436,7 @@ class MapViewModel @Inject constructor(
     @Volatile private var joinedFirst: java.io.File? = null
 
     override fun onCleared() {
+        HomeEtaHub.env = null; HomeEtaHub.hereNow = null; HomeEtaHub.homeNow = null; HomeEtaHub.onHome = null; HomeEtaHub.network = null; HomeEtaHub.offlineTime = null
         app.vela.offline.EngineOnline.hold("phone", false)
         super.onCleared()
     }

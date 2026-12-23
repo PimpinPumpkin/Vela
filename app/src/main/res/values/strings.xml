@@ -715,6 +715,8 @@
     <string name="mapscreen_shrink_list">Shrink list</string>
     <string name="mapscreen_expand_list">Expand list</string>
     <string name="mapscreen_close_results">Close search results</string>
+    <string name="settings_home_times">Travel times to Home and Work</string>
+    <string name="settings_home_times_hint">The search page shows how long the way takes, and the map how long it is home. The route is asked for while you are away from them, at most every 5 minutes.</string>
     <string name="search_explore">Explore</string>
     <string name="search_explore_restaurants">Top restaurants near me</string>
     <string name="search_explore_hotels">Hotels near me</string>

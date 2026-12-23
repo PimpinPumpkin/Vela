@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -258,6 +259,16 @@ private fun CellDivider(color: Color) {
     Box(Modifier.width(1.dp).height(SearchHome.ShortcutDividerH).background(color))
 }
 
+/** The travel time a Home or Work cell may show now, or null (its address shows). Asked once as the page opens; leaving the page ends it. */
+@Composable
+private fun homeEtaShownResult(kind: ShortcutKind, place: SavedPlace?): HomeEtaResult? {
+    val at = place?.location
+    LaunchedEffect(kind, at) { if (at != null) HomeEtaHub.refresh(kind, at) { android.os.SystemClock.elapsedRealtime() } }
+    val results by HomeEtaHub.results.collectAsState()
+    if (at == null || !HomeTimes.on.value) return null
+    return homeEtaShown(results[kind], at, HomeEtaHub.here(), android.os.SystemClock.elapsedRealtime())
+}
+
 @Composable
 private fun PlaceShortcutCell(
     kind: ShortcutKind,
@@ -268,10 +279,12 @@ private fun PlaceShortcutCell(
 ) {
     val label = stringResource(if (kind == ShortcutKind.HOME) R.string.shortcut_home else R.string.shortcut_work)
     var menu by remember { mutableStateOf(false) }
+    val eta = homeEtaShownResult(kind, place)
     ShortcutCell(
         glyph = if (kind == ShortcutKind.HOME) Sym.Home else SymOutlined.Work,
         title = label,
-        subtitle = place?.let { it.address ?: it.name } ?: stringResource(R.string.search_shortcut_set_location),
+        subtitle = homeEtaSubtitle(place != null, place?.address, place?.name, stringResource(R.string.search_shortcut_set_location), eta?.seconds),
+        subtitleColor = homeEtaColor(eta?.grade, isAppInDarkTheme()),
         onClick = { if (place != null) onPick(kind) else onAssign(kind) },
         onLongClick = if (place != null) ({ menu = true }) else null,
         menuButtonCd = if (place != null) stringResource(R.string.mapscreen_edit_shortcut, label) else null,
@@ -292,6 +305,8 @@ private fun ShortcutCell(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    /** The traffic color of a travel time; null is the address's gray. */
+    subtitleColor: Color? = null,
     onLongClick: (() -> Unit)? = null,
     /** Set only on a placed Home / Work: the key-driven way to the menu a long press opens. */
     menuButtonCd: String? = null,
@@ -328,7 +343,7 @@ private fun ShortcutCell(
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = SearchHome.SubSp, lineHeight = SearchHome.SubLineSp),
-                    color = SearchHome.dim(dark),
+                    color = subtitleColor ?: SearchHome.dim(dark),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

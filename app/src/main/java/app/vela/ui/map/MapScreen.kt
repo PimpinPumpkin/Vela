@@ -4711,6 +4711,7 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
     val navEndPx = if (ltr) nav.getRight(density, dir) else nav.getLeft(density, dir)
     // Focus on the first or last chip scrolls the row all the way to that end: bringing a chip
     // into view alone stopped once it touched the screen edge, short of where the row rests.
+    HomeEtaChipDriver(true) // the row is composed only on the bare map, so the time is asked only there
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     Row(
@@ -4729,6 +4730,22 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
         // Your lists used to lead this row as a round button. It moved into the search bar beside
         // the settings gear (issue #290): on the far left it competed with the quick-category
         // chips, which are a different kind of control, and the reach was awkward.
+        // "Home . 39 min" leads the row while you are away from home (HomeEtaUi.kt).
+        HomeEtaChipSlot { icon, label, time, timeColor, onClick ->
+            ElevatedAssistChip(
+                onClick = onClick,
+                modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
+                label = {
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append("$label · ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = timeColor ?: Color.Unspecified)); append(time); pop()
+                    })
+                },
+                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                shape = CircleShape,
+                colors = androidx.compose.material3.AssistChipDefaults.elevatedAssistChipColors(leadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            )
+        }
         categories.forEachIndexed { i, (labelRes, query, icon) ->
             ElevatedAssistChip(
                 onClick = { onPick(query) },

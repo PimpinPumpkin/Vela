@@ -7016,6 +7016,18 @@ when the feature ids match. Two requests at most.
   the map's view and shows the transit lines while that search is open (`TransitLayer.searchArmed`,
   `linesWanted`), without writing the Transit layer's own setting. It is left out while the page
   picks Home, Work, a start, an end or a stop.
+- While you are more than 200 m away, the Home and Work cells show the travel time in place of the
+  address, and the map's category row starts with "Home · 39 min" (`HomeEta`, `HomeEtaUi`, `HomeEtaHub`);
+  a tap on it opens Home. It is the time of the fastest route by the last used way of traveling, with the
+  avoid settings, from the source a route's Drive chip uses (`MapDataSource.driveFastest`: Google's reply
+  alone, else the open router; without Google the open router), in the traffic color of the route list. In
+  low data mode and offline the downloaded roads answer, or the address stays. There is none for public
+  transport.
+  - The cells ask as the page opens. The chip asks 2 s after the bare map is up, then only when its time is
+    over 5 minutes old and you have moved 300 m, or it is over 10 minutes old, and never twice in 5 minutes.
+    Nothing is asked in the background, under a sheet or in a drive.
+  - A time is shown for 5 minutes and for the place it was asked for. Settings > Search "Travel times to
+    Home and Work" (`home_work_times`, on) turns both off. The log has times, never a position.
 - With no recent search or place to list, the page offers five ideas instead ("Top restaurants near
   me", hotels, gas, a doctor, activities: `SearchExplore`); a tap searches for the words. A typed text
   that has had no suggestion for 0.6 s (`nothingSuggested`) gets one row, "Search for" and the text.
