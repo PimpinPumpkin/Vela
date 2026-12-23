@@ -155,20 +155,20 @@ internal fun turnCardBitmap(
 }
 
 /** The traffic light's artwork, [LIGHT_ART_W] by [LIGHT_ART_H] units from the canvas origin: a dark
- *  housing in a white [ring] (2 units on the map), and with a [line] a near-black outline around the
+ *  housing with round ends in a white [ring] (2 units on the map), and with a [line] a near-black outline around the
  *  ring, as Google draws its light. A ring or line past 2 units reaches out of the art's box. */
 internal fun drawTrafficLight(c: Canvas, ring: Float = 2f, line: Float = 0f) {
     val w = LIGHT_ART_W
     val h = LIGHT_ART_H
-    fun around(by: Float, paint: Paint) = c.drawRoundRect(3f - by, 3f - by, w - 3f + by, h - 3f + by, 6f + by, 6f + by, paint)
+    fun around(by: Float, paint: Paint) = c.drawRoundRect(3f - by, 3f - by, w - 3f + by, h - 3f + by, LIGHT_ROUND + by, LIGHT_ROUND + by, paint)
     if (line > 0f) around(ring + line, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1C1C22.toInt() })
     around(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }) // white rim for contrast on any basemap
-    around(0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263238.toInt() }) // dark housing
+    around(0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF202124.toInt() }) // dark housing
     val cx = w / 2f
-    val r = 6f
-    c.drawCircle(cx, h * 0.26f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE53935.toInt() })
-    c.drawCircle(cx, h * 0.50f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFB300.toInt() })
-    c.drawCircle(cx, h * 0.74f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF43A047.toInt() })
+    val r = 6.2f
+    c.drawCircle(cx, h * 0.26f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF1F00.toInt() })
+    c.drawCircle(cx, h * 0.50f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE864.toInt() })
+    c.drawCircle(cx, h * 0.74f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF05CB3C.toInt() })
 }
 
 /** The stop sign's artwork, [STOP_ART] units square from the canvas origin: a red field in a white
@@ -190,7 +190,7 @@ internal fun drawStopSign(c: Canvas, ring: Float = STOP_MAP_RING, line: Float = 
     val field = cx - 4f
     if (line > 0f) c.drawPath(octagon(field + (ring + line) / COS_22_5), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB0353A.toInt() })
     c.drawPath(octagon(field + ring / COS_22_5), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }) // rim
-    c.drawPath(octagon(field), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD32F2F.toInt() }) // red field
+    c.drawPath(octagon(field), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD93025.toInt() }) // red field
     val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt(); textSize = 11f; textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
@@ -201,6 +201,8 @@ internal fun drawStopSign(c: Canvas, ring: Float = STOP_MAP_RING, line: Float = 
 internal const val LIGHT_ART_W = 30
 internal const val LIGHT_ART_H = 60
 internal const val STOP_ART = 46
+/** Half the housing's width: its ends are half circles. */
+private const val LIGHT_ROUND = 12f
 /** The light's dark housing, in art units. */
 private const val LIGHT_HOUSING = 54f
 private const val COS_22_5 = 0.9238795f

@@ -5825,6 +5825,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   is about 12% darker at the top and sides and 37% darker under it, fading out over about 13 px
   below and 4 px elsewhere. The name stays the street the turn enters: Google's turn bubbles name
   it with no "at", and its one "at" bubble on that drive named a U-turn's cross street.
+  The housing's ends are half circles and its lamps `#FF1F00`, `#FFE864` and `#05CB3C`; a stop sign's
+  field is `#D93025`. The map, the car's map and the route bar draw the same art (`drawTrafficLight`,
+  `drawStopSign`).
 - The whole bubble is one image drawn for the turn and for each side it reaches
   (`vela-nav-turn-card-<side>`) and shown on `NAV_TURN_CARD_LAYER`, above the plain bubble's
   layer, which leaves that feature out. Its tail's tip is `NAV_TURN_TAIL_DP` (9 dp) in from the
