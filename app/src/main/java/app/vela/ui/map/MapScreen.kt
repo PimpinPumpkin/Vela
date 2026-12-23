@@ -4206,12 +4206,11 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
                     val head = if (off != null) pipOffTitle(off) else roadOnly ?: pipShown(state.maneuverText, state)
                     val bold = off != null || roadOnly != null
-                    Text(
+                    // The glyph's column is 38 dp wide, the padding here 16.
+                    PipFitText(
                         head,
-                        style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (bold) FontWeight.SemiBold else null,
-                        maxLines = if (bold) 1 else 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        if (bold) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
+                        taken = if (glyph != null) 54.dp else 16.dp, maxLines = 2,
                     )
                     Text(
                         listOfNotNull(
@@ -4293,23 +4292,18 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                     Spacer(Modifier.width(8.dp))
                 }
                 Column {
-                    Text(
+                    // The glyph and its gap are 38 dp wide, the card's padding 20.
+                    val taken = if (glyph != null) 58.dp else 20.dp
+                    PipFitText(
                         if (off != null) pipOffTitle(off) else formatDistance(lead.meters ?: 0.0),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), taken,
                     )
                     // The road the turn enters, not the whole sentence: "Turn left o..." said
                     // nothing at the mini map's width; "County Rte E8" does.
                     val roadOnly = (lead as? app.vela.core.nav.CardSteps.Lead.Stop)?.label ?: next?.let { pipRoad(pipShown(it, state)) }
                     val under = if (off != null) off.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) }
                         else roadOnly ?: pipShown(state.maneuverText, state)
-                    if (under != null) Text(
-                        under,
-                        style = if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                        maxLines = if (roadOnly != null) 1 else 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
+                    if (under != null) PipFitText(under, if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall, taken, maxLines = 2)
                 }
             }
         }

@@ -10817,6 +10817,9 @@ reuses it.
 - `sidePanelWidth()` is 0.56 of the screen width, between `SIDE_PANEL_WIDTH_MIN` (400 dp) and
   `SIDE_PANEL_WIDTH_MAX` (600 dp).
 - Picture-in-picture: a 3:4 window, expandable to 9:16 from Android 13 (`setExpandedAspectRatio`).
+  A road name takes a second line there and then shrinks to 80%, a distance to 60%, before it ends
+  in dots (`PipFitText`, sized by the window's width). `PipMode.active` is set before the window
+  shrinks where the app can know: up to Android 11, and from 15 (`onPictureInPictureUiStateChanged`).
   Everything after the map call is inside one `if (!pipUi)` gate. The map's
   compass and all gestures are off in PiP, because the system's taps on the window reach the map
   as gestures and detach the follow camera. No PiP while a car session is up
