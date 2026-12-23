@@ -28,4 +28,23 @@ class MenuSectionsUiTest {
         assertEquals("shop.example.org", menuLinkHost("http://shop.example.org/m"))
         assertNull(menuLinkHost("not a url"))
     }
+
+    @Test
+    fun aLongMenuIsComposedAFewRowsAtATime() {
+        val counts = List(84) { 8 }
+        assertEquals(2, menuSectionsNext(counts, 0, 12)) // whole sections, so 16 rows
+        assertEquals(3, menuSectionsNext(counts, 2, 6))
+        assertEquals("a whole menu, and no further", 84, menuSectionsNext(counts, 83, 6))
+        assertEquals("one that is empty costs nothing", 3, menuSectionsNext(listOf(0, 0, 9), 0, 6))
+    }
+
+    @Test fun `a menu per weekday starts with today's, any other menu stays`() {
+        val week = listOf("Sunday Menu", "Monday Menu", "Tuesday Menu - Specials", "Tuesday Menu", "Saturday Menu").map { app.vela.core.model.MenuSection(it, emptyList()) }
+        val tuesday = java.time.DayOfWeek.TUESDAY
+        assertEquals(listOf("Tuesday Menu - Specials", "Tuesday Menu", "Saturday Menu", "Sunday Menu", "Monday Menu"), menuFromToday(week, tuesday, java.util.Locale.US).map { it.title })
+        assertEquals(week, menuFromToday(week, java.time.DayOfWeek.SUNDAY, java.util.Locale.US))
+        assertEquals(week, menuFromToday(week, java.time.DayOfWeek.FRIDAY, java.util.Locale.US))
+        val plain = listOf("Starters", "Burgers").map { app.vela.core.model.MenuSection(it, emptyList()) }
+        assertEquals(plain, menuFromToday(plain, tuesday, java.util.Locale.GERMANY))
+    }
 }

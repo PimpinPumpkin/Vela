@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.vela.ui.dpadHighlight
 
 /**
@@ -91,7 +92,7 @@ internal fun PinnedSectionChips(pin: SectionPin, ink: Color, modifier: Modifier,
         pin.chips.forEachIndexed { i, label ->
             val shape = RoundedCornerShape(8.dp)
             Box(
-                Modifier.height(40.dp).clip(shape).background(chipFill(ink, i == selected)).dpadHighlight(shape)
+                Modifier.height(32.dp).clip(shape).background(chipFill(ink, i == selected)).dpadHighlight(shape)
                     .clickable { if (pin.hook?.invoke(i) != true) pin.top(i)?.let { onScroll(it - line) } }
                     .onGloballyPositioned {
                         val x = it.positionInParent().x.toInt()
@@ -100,7 +101,7 @@ internal fun PinnedSectionChips(pin: SectionPin, ink: Color, modifier: Modifier,
                     }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1) }
+            ) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 0.sp), color = ink, maxLines = 1) }
         }
     }
 }
