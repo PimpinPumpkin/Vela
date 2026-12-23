@@ -73,7 +73,9 @@ class MainActivity : ComponentActivity() {
                 kotlinx.coroutines.flow.combine(
                     vm.state.map { it.navigating }.distinctUntilChanged(),
                     app.vela.car.CarBridge.liveState,
-                ) { navigating, car -> navigating && !car }.distinctUntilChanged().collect { pip ->
+                    // Leaving the power saving screen for another app makes no mini map: black and that small it reads as a dead window.
+                    androidx.compose.runtime.snapshotFlow { app.vela.ui.PowerSaving.active.value },
+                ) { navigating, car, saving -> navigating && !car && !saving }.distinctUntilChanged().collect { pip ->
                     runCatching { setPictureInPictureParams(pipParams(pip)) }
                         .onFailure { android.util.Log.w("VelaPip", "setPictureInPictureParams failed", it) }
                 }
@@ -86,10 +88,18 @@ class MainActivity : ComponentActivity() {
                 vm.state.map { it.navigating && !it.navPaused }.distinctUntilChanged(),
                 androidx.compose.runtime.snapshotFlow { app.vela.ui.LockScreenNav.on.value },
             ) { driving, on -> driving && on }.distinctUntilChanged().collect { show ->
-                runCatching { app.vela.ui.LockScreenNav.show(this@MainActivity, show) }
+                // The power saving screen stays over the lock screen; its own exit puts this setting back.
+                runCatching { app.vela.ui.LockScreenNav.show(this@MainActivity, show || app.vela.ui.PowerSaving.active.value) }
                     .onFailure { android.util.Log.w("VelaLock", "show when locked failed", it) }
                 if (!show) app.vela.ui.LockScreenNav.driveStopped()
             }
+        }
+        // The power saving screen: armed while a drive runs with the option on (ui/PowerSaving).
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                vm.state.map { it.navigating && it.travelMode == app.vela.core.model.TravelMode.DRIVE }.distinctUntilChanged(),
+                androidx.compose.runtime.snapshotFlow { app.vela.ui.PowerSaving.on.value to app.vela.ui.PowerSaving.powerKey.value },
+            ) { driving, _ -> driving }.collect { driving -> app.vela.ui.PowerSaving.arm(this@MainActivity, driving) }
         }
         // Wake the screen before each turn (Settings > Navigation, on by default): the drive's
         // step whose turn is near, or -1.
@@ -172,7 +182,10 @@ class MainActivity : ComponentActivity() {
         if (event.action == android.view.KeyEvent.ACTION_DOWN && !event.isVolumeKey()) {
             val s = vm.state.value
             app.vela.ui.LockScreenNav.userActive(this, s.navigating && !s.navPaused)
+            app.vela.ui.PowerSaving.noteTouch()
         }
+        // The power saving screen has no map to move: OK goes back to the drive there.
+        if (app.vela.ui.PowerSaving.active.value) return super.dispatchKeyEvent(event)
         val typing = event.isPrintingKey
         if (!typing && app.vela.ui.MapKeys.handle(event)) return true
         if (super.dispatchKeyEvent(event)) return true
@@ -184,7 +197,7 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         // Pre-Android-12 manual PiP entry (12+ auto-enters via the params above).
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S &&
-            vm.state.value.navigating && !app.vela.car.CarBridge.live
+            vm.state.value.navigating && !app.vela.car.CarBridge.live && !app.vela.ui.PowerSaving.active.value
         ) {
             runCatching { enterPictureInPictureMode(pipParams(true)) }
                 .onFailure { android.util.Log.w("VelaPip", "enterPictureInPictureMode failed", it) }
@@ -221,8 +234,14 @@ class MainActivity : ComponentActivity() {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             val s = vm.state.value
             app.vela.ui.LockScreenNav.userActive(this, s.navigating && !s.navPaused)
+            app.vela.ui.PowerSaving.noteTouch()
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        app.vela.ui.PowerSaving.onFocusChanged(this, hasFocus)
     }
 
     private fun android.view.KeyEvent.isVolumeKey() = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||

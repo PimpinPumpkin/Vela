@@ -310,6 +310,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Vibrate on turns", "Keep screen on while navigating" and "Ask before ending navigation".
 - A running drive shows over the lock screen, so the power button wakes the phone to the route.
   "Show the drive on the lock screen" turns that off.
+- "Power saving mode" shows a drive on black: the next turn, the lanes, the road ahead, your speed
+  and the time left. The battery button opens it, or the power button, or a set time without a
+  touch. "Lower map frame rate" draws the normal map 15 times a second.
 - "Wake the screen before each turn" (on by default) lights a dark screen as each turn comes near
   during a drive, with the turn in large type on black; a tap or the power button brings back the
   map.

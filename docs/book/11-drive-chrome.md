@@ -717,6 +717,28 @@ phone's own screen timeout, since an app cannot turn the screen off. A touch, a 
 button brings back the whole drive and its keep-awake. Not on foot, and not while a car screen
 is up.
 
+### The power saving screen
+
+"Power saving mode" (Settings > Navigation, off by default) adds a screen for long drives and OLED
+phones: black, with the next turn, its lanes, the roads around you as plain gray bands, the route,
+your speed with the limit, and the time left. No buildings, no places, no traffic colors, no
+buttons. The map draws at most 15 times a second, and hardly at all at a red light.
+
+- The battery button on the drive opens it. It can also come up by itself after 15 seconds to 2
+  minutes without a touch.
+- The power button opens it too: the screen goes black with the route on it instead of off, over
+  the lock screen. A second press turns the phone off as always, and the next one brings the route
+  back.
+- A tap, OK or Back returns to the map. A locked phone asks for the unlock first.
+- On a long stretch the card says which road to stay on and how far, to the next exit that matters.
+  A fork that keeps you on the same road does not count.
+
+The map is not a second map: it is the drive's own, with a black style (`PowerSavingMap`), so the
+camera, the arrow and the turn's bubble are where they are on the normal screen. How much battery it
+saves has not been measured.
+
+"Lower map frame rate" gives the normal map the same 15 frames a second, while navigating or always.
+
 ### Prompts that close themselves
 
 The faster-route offer, the tap-to-stop offer and the timed heads-up cards (a place closing
