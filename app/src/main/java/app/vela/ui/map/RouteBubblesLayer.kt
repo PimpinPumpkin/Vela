@@ -141,6 +141,9 @@ internal object RouteBubblesLayer {
     private const val MARGIN_DP = 12f
     private const val GAP_DP = 6f
 
+    /** A route runs by itself where every other one is at least this far away on the screen. */
+    private const val APART_DP = 16f
+
     private const val IMAGES_KEPT = 24
 
     /** At most this many points of a line are looked at. */
@@ -238,7 +241,7 @@ internal object RouteBubblesLayer {
             picked.firstOrNull()?.let(::px)?.let { PxBox(it.x - 20 * d, it.y - 20 * d, it.x + 20 * d, it.y + 20 * d) },
             picked.lastOrNull()?.let(::px)?.let { PxBox(it.x - 22 * d, it.y - 52 * d, it.x + 22 * d, it.y + 16 * d) },
         )
-        return fitRouteBubbles(asks, visible, blocked, drawn.indexOfFirst { it.first.selected }, GAP_DP * d)
+        return fitRouteBubbles(asks, visible, blocked, drawn.indexOfFirst { it.first.selected }, GAP_DP * d, APART_DP * d)
             .mapIndexed { i, f -> lines[i][f.at] to f.corner }
     }
 

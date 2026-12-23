@@ -5584,11 +5584,30 @@ a drive, or after the arrival.
   off the trip's two ends, 6 dp from any other bubble, and, for a route not picked, off the other
   routes' lines when a corner allows it. The picked route's is placed first and moves last. With no
   room at all the best place found is taken.
+- A route that runs at least 16 dp from every other one somewhere gets its bubble there and nowhere
+  else (`ownPlace`): the middle of the longest such stretch first, its body turned away from the
+  nearest other route, sideways and up or down. Near the middle a place that covers no line is
+  taken first, then one that covers another route's line, then the rest of the stretch.
 - Placed when the routes, the picked route or the cards over the map change, and when the camera
   comes to rest. Nothing runs per frame.
 - Each is one drawn image with its tail at a corner, on the point; the picked one `#1A73E8` with
   white text and on top, the others white.
 - `RouteBubbleFitTest`, `RouteBubblePointsTest`.
+
+### 4.8c The frame of a planned trip
+
+- The picked route and the other routes on the map are framed whole, however long, with 20 dp
+  (`TripFrame`) on all four sides of the strip that starts 8.5 dp under the endpoints card and ends
+  at the sheet. `fitPadding` still caps the margin on a small screen. The transit list's trips are
+  framed the same way; a started trip's leg keeps its 140 px.
+- `SheetFrame` says when the sheet's height changes the frame. The full sheet (70% of the map or
+  more) and the way back from it move nothing. A sheet that goes down by more than a sixth of the
+  map is the bar: the trip is framed for two fifths of the freed height. Coming up again it is
+  framed for the whole sheet. In the first second a smaller sheet is the measured one in place of
+  the guess and counts in full.
+- On a planned walk or ride, rings run from the end of the route to the place when they are 6 to
+  400 m apart (`RouteDoor`, layer `vela-route-door`).
+- `TripFrameTest`.
 
 ### 4.9 Road furniture, cameras and alerts
 

@@ -33,6 +33,7 @@ object MapLayerOrder {
     const val CONTROLS = "vela-controls"
     const val CONTROLS_CLAIM = "vela-controls-claim"
     const val ROUTE_LIGHTS = "vela-route-lights"
+    const val ROUTE_DOOR = "vela-route-door"
     const val FLOCK = "vela-flock"
     const val TRANSIT_STOPS = "vela-transit-stops"
     const val TRAFFIC = "vela-traffic"
@@ -148,7 +149,7 @@ object MapLayerOrder {
             "tracks and transit preview", 74,
             setOf("vela-gpx-track-casing", "vela-gpx-track", "vela-transit-prev-walk", "vela-transit-prev-ride", "vela-transit-prev-stops"),
         ),
-        Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash", "vela-route-dash-past") + CAR_ROUTE.drop(1)),
+        Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash", "vela-route-dash-past", ROUTE_DOOR) + CAR_ROUTE.drop(1)),
         Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
         Group("route shields", 80, setOf(NAV_SHIELDS, CAR_SHIELDS)),
         Group("traffic controls", 82, setOf(CONTROLS, ROUTE_LIGHTS)),

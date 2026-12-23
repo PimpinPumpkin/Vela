@@ -868,6 +868,7 @@ fun VelaMapView(
     routePolyline: List<LatLng>,
     routeColor: String,
     routeDashed: Boolean = false, // draw the route dashed (walking / biking), Google-style
+    doorTo: LatLng? = null, // a planned walk's or ride's destination: rings run to it from the route's end
     // The transit itinerary whose drill-down is open in the chooser (issue #233): its ride legs
     // draw as agency-colored lines through the stops with white stop dots, walk legs as dotted
     // links. Null = nothing drawn. The caller gates it to the open, non-navigating chooser — or
@@ -1575,6 +1576,8 @@ fun VelaMapView(
     var lastInsetPx by remember { mutableStateOf(if (startFramed) 0 else -1) }
     var lastFittedRouteKey by remember { mutableStateOf<Int?>(null) }
     var lastFittedTransitKey by remember { mutableStateOf<Int?>(null) }
+    val routeFrame = remember { SheetFrame() }
+    val transitFrame = remember { SheetFrame() }
     // Whole-trip coords for the chooser fit; during transit NAV the fit narrows to the guided
     // leg's own coords (falling back to the whole trip when a leg carries no geometry).
     val transitPrevCoords = remember(transitPreview, transitNavLeg) {
@@ -2157,6 +2160,7 @@ fun VelaMapView(
     // busier neighbor. The tile minzoom (bake) already leaves the long tail out of the z13-z16
     // tiles, so this is a cheap second cut on what the tile carries.
     RouteLightsPreviewEffect(styleRef, routePolyline, navMode)
+    RouteDoorEffect(styleRef, routePolyline, doorTo)
     // Their own effect rather than applyData: they change with the route set, the selection, the
     // cards over the map and a camera at rest, never per recomposition.
     RouteBubblesEffect(
@@ -6229,29 +6233,21 @@ fun VelaMapView(
             // condition) so the branches BELOW stay unreachable during nav, same pattern as the
             // nav follow branch's own pre-engage swallow.
             routePolyline.size >= 2 &&
-                (navMode || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
+                (navMode || ((routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
                 if (!navMode) { // in-nav framing is owned by the follow ticker + navOverviewTick
-                    lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
+                    lastFittedRouteKey = (routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
                     val builder = MLLatLngBounds.Builder()
                     routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
+                    // The other routes on the map are part of the choice: they are framed too.
+                    alternates.forEach { alt -> alt.second.forEach { builder.include(MLLatLng(it.lat, it.lng)) } }
                     // Reserve room at the bottom for the directions panel AND at the top for the
                     // endpoints card, so the route's start/end frame in the VISIBLE strip between
-                    // them instead of hiding behind either (user 2026-07-14).
-                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
+                    // them instead of hiding behind either (user 2026-07-14). Null: the sheet's move leaves the map as it is.
+                    val covered = routeFrame.insetFor((routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraLeftInsetPx * 13 + cameraTopInsetPx, cameraBottomInsetPx, map.height.toInt(), android.os.SystemClock.uptimeMillis())
+                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, TripFrame.topPx(cameraTopInsetPx, density.density), covered ?: cameraBottomInsetPx, TripFrame.marginPx(density.density), mapButtonsPx)
                     val bounds = builder.build()
-                    // A continental trip fit zooms out until nothing has context; past ~12 degrees
-                    // of span, frame the DESTINATION area instead - the end point is the part worth
-                    // seeing (user 2026-07-14), and the route line still leads off-screen toward it.
-                    val huge = bounds.latitudeSpan > 12.0 || bounds.longitudeSpan > 14.0
-                    runCatching {
-                        if (huge) {
-                            val end = routePolyline.last()
-                            flightDepth[0]++
-                            map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(),
-                            )
-                            return@runCatching
-                        }
+                    // A trip across a continent is framed whole too: its end alone says nothing about the way.
+                    if (covered != null) runCatching {
                         flightDepth[0]++
                         map.animateCamera(
                             CameraUpdateFactory.newLatLngBounds(bounds, fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
@@ -6269,8 +6265,11 @@ fun VelaMapView(
                 lastFittedTransitKey = transitFitCoords.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraTopInsetPx
                 val builder = MLLatLngBounds.Builder()
                 transitFitCoords.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
-                val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
-                runCatching {
+                // The list is framed like any trip. A started trip's leg keeps its wider margin.
+                val covered = if (transitNavLeg != null) cameraBottomInsetPx else transitFrame.insetFor(transitFitCoords.hashCode() * 31 + cameraLeftInsetPx * 13 + cameraTopInsetPx, cameraBottomInsetPx, map.height.toInt(), android.os.SystemClock.uptimeMillis())
+                val fp = if (transitNavLeg != null) fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
+                else fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, TripFrame.topPx(cameraTopInsetPx, density.density), covered ?: cameraBottomInsetPx, TripFrame.marginPx(density.density), mapButtonsPx)
+                if (covered != null) runCatching {
                     flightDepth[0]++
                     map.animateCamera(
                         CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),

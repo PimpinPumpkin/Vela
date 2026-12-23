@@ -419,7 +419,14 @@ Every route in the list also wears its time on the map; tap one to pick it. The 
 each other's way: each is whole on the screen, beside its own line, clear of the start and the
 destination, and none covers another. When you pan or zoom they settle again once the map rests.
 On foot a walking person stands before the time, a drive names its toll note under it, and a leaf
-marks the route that likely uses the least fuel (`fitRouteBubbles`, SPEC 4.8b).
+marks the route that likely uses the least fuel (`fitRouteBubbles`, SPEC 4.8b). A bubble hangs
+only where its route runs apart from the others, and its body points away from the nearest one, so
+it is plain which route a time belongs to.
+
+The map frames the whole trip, the other routes with it, however long it is. Both ends stand a
+finger's width from the card, the sheet or the sides. Pulling the sheet up to the turn list leaves
+the map alone; pulling it down to its bar brings the trip closer (`TripFrame`, `SheetFrame`, SPEC
+4.8c). A walk or a ride that ends on the street has small rings from there to the door.
 
 ### Lights, stop signs, surface and fuel
 
