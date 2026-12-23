@@ -959,8 +959,8 @@ fun VelaMapView(
     topographyOn: Boolean = false, // terrain-relief hillshade; OFF by default (Google-style)
     previewTarget: LatLng?,
     navOverviewTick: Int = 0, // bumped by the in-nav Overview button — fly the camera out to the whole route
-    navRecenterTick: Int = 0, // bumped by the nav Re-center button — drop the pinch zoom/tilt overrides back to auto
-    // Reports whether a manual pinch/shove override is active during nav (true on set, false on
+    navRecenterTick: Int = 0, // bumped by the nav Re-center button: drop a zoom override back to auto
+    // Reports whether a manual zoom override is active during nav (true on set, false on
     // clear) so the screen can show Re-center for a zoomed-but-still-following camera (issue #238).
     onNavZoomOverride: (Boolean) -> Unit = {},
     /** The drawn puck's position in SCREEN px while navigating, so the caller can hang the
@@ -1209,7 +1209,6 @@ fun VelaMapView(
     // the grab at the start of a pinch out during a drive (2026-10-07). The loops step aside from
     // the second finger down, as they do for a recognized pinch.
     val twoDown = remember { booleanArrayOf(false) }
-    val navUserTilt = remember { doubleArrayOf(Double.NaN) } // shove-set tilt override (like navUserZoom)
     val browseUserTilt = remember { doubleArrayOf(Double.NaN) } // kept until the compass is tapped or a drive starts
     val turnBegan = remember { arrayOf<() -> Unit>({}) } // what a two-finger turn does to the follow, set with the map's listeners
     // The bearing two fingers turned the map to while it follows the dot (NaN = north). Infinite: the follow takes the one it finds
@@ -1303,17 +1302,17 @@ fun VelaMapView(
     val mPerPxHolder = remember { doubleArrayOf(10.0) } // meters/pixel at the camera (scale-bar feed) —
                                                         // sizes the split-update throttle to sub-pixel
     val lastScaleReport = remember { doubleArrayOf(-1.0) } // last mpp PUSHED to compose (gate, see reportScale)
-    // A manual pinch sets a zoom override (navUserZoom) that we keep following at; it's cleared
-    // when you PAN (in the move listener, so a pan→Re-center returns to auto-zoom) and when nav
+    // A zoom by key sets a zoom override (navUserZoom) that we keep following at; it's cleared
+    // when you take the map (a pan or two fingers, so Re-center returns to auto-zoom) and when nav
     // ends. Keyed on navMode, NOT navFollowing — navFollowing flips while panning and would
-    // otherwise nuke a just-set pinch zoom, snapping it back to auto a beat later.
+    // otherwise nuke a just-set zoom, snapping it back to auto a beat later.
     LaunchedEffect(navMode) {
         if (!navMode) {
             navUserZoom[0] = Double.NaN
             zoomOverride.value(false)
         }
     }
-    // Re-center during nav also returns a pinch-zoomed/tilted camera to auto (issue #238: the
+    // Re-center during nav also returns a key-zoomed camera to auto (issue #238: the
     // override kept following, so navCameraDetached stayed false and no Re-center path existed).
     val overviewLive = remember { booleanArrayOf(false) }   // live overview refit loop running (issue #352)
     val overviewTickSeen = remember { intArrayOf(0) }
@@ -1321,9 +1320,16 @@ fun VelaMapView(
         if (navRecenterTick > 0) {
             overviewLive[0] = false
             navUserZoom[0] = Double.NaN
-            navUserTilt[0] = Double.NaN
             zoomOverride.value(false)
         }
+    }
+    /** A finger gesture that zooms, turns or tilts the map takes the camera of a drive until Re-center, as a pan does. */
+    fun freeDriveCamera() {
+        if (!navModeHolder.value || app.vela.ui.PipMode.active.value) return
+        overviewLive[0] = false
+        navPanned.value()
+        navUserZoom[0] = Double.NaN
+        zoomOverride.value(false)
     }
     // The overview also ends without a Re-center tick: a return to the app re-attaches the
     // camera, and a drive can end with the overview up. The loop reads this flag to stop.
@@ -1429,18 +1435,14 @@ fun VelaMapView(
             val zoomHooks = object : MapZoomGestures.Listener {
                 override fun onZoomBegin() {
                     scaling[0] = true
-                    overviewLive[0] = false
+                    freeDriveCamera()
                     browseZoomGoal[0] = Double.NaN // fingers beat a pending locate-tap zoom
                     val turn = map.gesturesManager.rotateGestureDetector
                     if (!smoothZoom && !turn.isInProgress) turn.angleThreshold = TURN_START_PINCHING_DEG // else TwoFingers decides
                 }
-                // Capture the zoom CONTINUOUSLY (not only on end) so the override is set even
-                // if the end callback is missed; we keep FOLLOWING at it and never detach.
                 override fun onZoom() {
                     if (navModeHolder.value) {
                         val cp = map.cameraPosition
-                        navUserZoom[0] = cp.zoom
-                        zoomOverride.value(true)
                         // Flatten as the pinch zooms out, while it is happening: the ticker
                         // stands aside during a gesture, and a tilted view of a whole city is
                         // what stalls (navTiltCap).
@@ -1452,10 +1454,6 @@ fun VelaMapView(
                     }
                 }
                 override fun onZoomEnd() {
-                    if (navModeHolder.value) {
-                        navUserZoom[0] = map.cameraPosition.zoom
-                        zoomOverride.value(true)
-                    }
                     scaling[0] = false
                     if (!smoothZoom) map.gesturesManager.rotateGestureDetector.angleThreshold = TURN_START_DEG
                 }
@@ -1466,7 +1464,10 @@ fun VelaMapView(
                 override fun followedDot(): android.graphics.PointF? =
                     if (navModeHolder.value || browseDot[0].isNaN()) null
                     else map.projection.toScreenLocation(MLLatLng(browseDot[0], browseDot[1]))
-                override fun turnStarted() = turnBegan[0]()
+                override fun turnStarted() {
+                    freeDriveCamera()
+                    turnBegan[0]()
+                }
                 override fun zoomStarted() = zoomHooks.onZoomBegin()
                 override fun zoomed() = zoomHooks.onZoom()
                 override fun zoomEnded() = zoomHooks.onZoomEnd()
@@ -3641,7 +3642,6 @@ fun VelaMapView(
             wasNavRef[0] = false
             navPuck.kalman.reset() // nav ended — don't carry a stale speed into the next trip
             navPuck.speed = 0.0
-            navUserTilt[0] = Double.NaN // shove-set tilt is a per-drive override
             navTiltEase[0] = 55.0 // next drive starts at the default pitch, not wherever this one ended
             navTiltCeiling[0] = Double.NaN // the next drive's padding may differ
             navStartCutMs[0] = 0L
@@ -4035,12 +4035,8 @@ fun VelaMapView(
                     // measured chrome moved a dp or more and held still.
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
                     val navPad = navPuck.framer.pad
-                    // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
-                    val tiltWanted = when {
-                        navNorthUpHolder.value -> 0.0
-                        !navUserTilt[0].isNaN() -> navUserTilt[0]
-                        else -> 55.0
-                    }
+                    // Tilt: north-up = flat, else 55.
+                    val tiltWanted = if (navNorthUpHolder.value) 0.0 else 55.0
                     val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
@@ -5010,6 +5006,7 @@ fun VelaMapView(
                 val turnEnded = booleanArrayOf(false)
                 map.addOnRotateListener(object : MapLibreMap.OnRotateListener {
                     override fun onRotateBegin(detector: org.maplibre.android.gestures.RotateGestureDetector) {
+                        freeDriveCamera() // a drive's camera lets go of a turn too, until Re-center
                         turnBegan[0]()
                     }
                     override fun onRotate(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
@@ -5022,13 +5019,11 @@ fun VelaMapView(
                 })
                 // Pinch zoom and one-finger zoom: set up with the touch listener (MapTwoFingers and MapZoomGestures, or
                 // MapLibre's own with "Smooth zoom" off).
-                // Two-finger TILT (shove). Without this the nav ticker kept writing its own tilt
-                // every frame and the gesture jittered and lost (user 2026-07-15). The shove flag
-                // makes the ticker step aside like a pinch, and the resulting tilt sticks as an
-                // override the same way a pinch zoom does. Cleared when nav ends.
+                // Two-finger TILT (shove). In a drive it frees the camera until Re-center.
                 map.addOnShoveListener(object : MapLibreMap.OnShoveListener {
                     override fun onShoveBegin(detector: ShoveGestureDetector) {
                         shoving[0] = true
+                        freeDriveCamera()
                         if (!navModeHolder.value) {
                             // The compass is the way back to flat, so it shows while a tilt is held.
                             map.uiSettings.setCompassFadeFacingNorth(false)
@@ -5039,18 +5034,10 @@ fun VelaMapView(
                         }
                     }
                     override fun onShove(detector: ShoveGestureDetector) {
-                        if (navModeHolder.value) {
-                            navUserTilt[0] = map.cameraPosition.tilt
-                            zoomOverride.value(true)
-                        } else {
-                            browseUserTilt[0] = map.cameraPosition.tilt
-                        }
+                        if (!navModeHolder.value) browseUserTilt[0] = map.cameraPosition.tilt
                     }
                     override fun onShoveEnd(detector: ShoveGestureDetector) {
-                        if (navModeHolder.value) {
-                            navUserTilt[0] = map.cameraPosition.tilt
-                            zoomOverride.value(true)
-                        } else {
+                        if (!navModeHolder.value) {
                             // A few degrees is a pinch's wobble, not a chosen angle: back to automatic.
                             val t = map.cameraPosition.tilt
                             browseUserTilt[0] = if (t < BROWSE_TILT_KEEP_MIN_DEG) Double.NaN else t

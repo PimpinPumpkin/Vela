@@ -500,8 +500,9 @@ end of a pinch on a Pixel 4a, so that swap sits behind a test dial, off.
 
 The camera follows the arrow, tilted 55 degrees, with the arrow 72.5 percent down the map. Its zoom
 runs from 18.5 at a standstill to 15.8 at 30 m/s. The bearing eases over 1.6 s for a small error and 0.35 s past 25 degrees, so noise in
-the line does not swing the map. A pinch sets a zoom that holds until a pan or Re-center. The
-camera lets go of the map as soon as a second finger touches it.
+the line does not swing the map. A pinch, a two-finger tap, a turn or a tilt by hand frees the camera,
+as a pan does, and Re-center brings it back. The loop that follows stands aside as soon as a second
+finger touches the map.
 What two fingers mean is decided by Vela (`MapTwoFingers`): a zoom or a turn, whichever they do more
 of over their first 8 dp, and the one shuts the other out. The one-finger zoom is Vela's too
 (`MapZoomGestures`): it adds to a pending zoom the camera takes a share of each frame, and a quick
@@ -559,7 +560,7 @@ about z14.4 north, z14.0 east and z14.5 south, and z12 reaches 3.9 to 5.6 km ins
 The slide is worked out again only for a new next turn, when the bearing to the turn has moved
 more than 20 degrees, or when the chrome around the map changes, so the GPS and the line's wiggles
 never move it, and a bearing change in the last stretch before a turn leaves it where it is. It
-glides over about a second and a quarter, and a pinch holds it as it holds the zoom. Landscape
+glides over about a second and a quarter. Landscape
 and picture-in-picture keep the arrow in the middle, and the car screen frames the turn
 heading-up only. The constants and the dials are in SPEC 4.7, Framing.
 

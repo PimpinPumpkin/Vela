@@ -4612,18 +4612,21 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   accelerometer does (Position and speed). The same runs stopped the arrow 4 to 6 m past the car
   at the light, before the stop settle (Position and speed).
 - Zoom runs from 18.5 at a standstill to 15.8 at 30 m/s, on a speed eased over 0.6 s, less the
-  framing's pull-back (below). A pinch sets an override that a pan or Re-center clears. With
+  framing's pull-back (below). A pinch, a two-finger tap, a one-finger zoom, a two-finger turn and
+  a two-finger tilt free the camera until Re-center, as a pan does (`freeDriveCamera`). A zoom by
+  key sets an override that any of these or Re-center clears. With
   "Zoom to the next turn" on (Settings > Navigation, off by default) the zoom is the lesser of
   that and the zoom that frames the next maneuver (Framing, below).
-- Tilt wants 55 degrees heading-up (0 north-up, or the angle a two-finger tilt set), capped by
-  `navTiltCap` at a zoom the user pinched to: the whole tilt from `NAV_TILT_FULL_ZOOM` (15) in,
+- Tilt wants 55 degrees heading-up (0 north-up), capped by
+  `navTiltCap` at a zoom the user chose: the whole tilt from `NAV_TILT_FULL_ZOOM` (15) in,
   flat from `NAV_TILT_FLAT_ZOOM` (12.5) out, linear between. MapLibre holds the pitch under a
   ceiling that follows the top padding (`TransformState::getMaxPitchForEdgeInsets`): with the
   arrow's pad of 0.45 the drive camera sits at 52.6 degrees on a 1080 x 2340 px, 2.75x screen
   (two simulated drives, 400 seconds each), and about 48.5 at 546 dpi. The ticker records that
   ceiling the first time the eased tilt sits 0.3 degrees above the camera (`navTiltCeiling`,
   cleared when the drive ends), and the turn framing below uses it. The cap is applied during the
-  pinch itself (`onZoom`), where the follow ticker stands aside, and by the ticker after it.
+  pinch itself (`onZoom`), where the follow ticker stands aside, and by the ticker to a zoom set
+  by key.
   A view tilted 55 degrees at city-wide zoom reaches the horizon and loads the tiles for all
   of it. Pixel 4a, San Francisco, eight zoom sweeps between z16.7 and z10.6 in a drive:
   4,195 frames and 16 stalls over 250 ms (longest 943 ms) uncapped, 5,178 frames and none
@@ -4832,7 +4835,7 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   slide settled at 160 dp for a turn north and for one south, 106 dp left for one east, and 53 dp
   right for one west, where the road-name pill met the compass. Each turn sat on its box's edge,
   and the zoom came in 0.75, 0.70, 0.73 and 0.42 levels against the dial at 0. Between solves the
-  slide held for minutes of driving, and under a pinch.
+  slide held for minutes of driving.
 - Measured on the 4a over a 13 mile simulated drive with the `VelaFps` framing fields: the
   projection model and MapLibre's own projection agree within 1 dp at every tilt and zoom;
   framed for 55 degrees while the camera held 52.6, the turn sat 27 dp above the aimed row,

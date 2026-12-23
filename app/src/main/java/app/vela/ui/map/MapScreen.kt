@@ -360,10 +360,10 @@ fun MapScreen(
     // ...and ENTERING it re-centers too (user drive 2026-09-16): the home swipe that sends the app
     // to PiP starts as a touch on the map, which reads as a pan and detaches the camera just before
     // the window shrinks, so the mini map came up off the arrow.
-    // The tick alone only clears pinch overrides; re-attaching the follow camera is the VM call the
+    // The tick alone only clears zoom overrides; re-attaching the follow camera is the VM call the
     // Re-center button makes, which this effect was missing.
     LaunchedEffect(pipActiveNow) { if (state.navigating) { vm.recenterNav(); navRecenterTick++ } }
-    // A pinch/shove during nav sets a zoom/tilt override WITHOUT detaching the camera, so
+    // A zoom by key during nav sets a zoom override WITHOUT detaching the camera, so
     // navCameraDetached never flips and no Re-center showed (issue #238); the map reports the
     // override up so the button appears for that case too.
     var navZoomOverride by remember { mutableStateOf(false) }
