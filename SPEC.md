@@ -8414,6 +8414,18 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   px across, in surface pixels like the line. Drawn before the corridor
   glyphs, as the phone stacks them, so a turn's light or stop sign shows on top of its arrow.
 
+#### Edge pin
+
+While a place is open and its own pin is out of view, a pin waits at the edge of the visible map
+with a pointer toward the place (`EdgePinOverlay`); a tap goes back to it, at zoom 15 or more.
+
+- It is a plain view inside the map view, moved by the camera listeners and the sheet's edge: no
+  layout, no allocation and no composition in a frame.
+- The visible map is what the search bar and chips, the button column and the sheet leave
+  (`EdgePinMath.visibleArea`); the pin sits where the line from its middle to the place leaves it.
+- Hidden while any of the place's own pin shows, during a flight, in a drive, with directions or
+  Street View up, and for a town, a region or a country, whose middle leaves with any pan.
+
 #### Rasters
 
 - The traffic raster (`vela-traffic`, opacity 0.6) sits above the top road, bridge or building
