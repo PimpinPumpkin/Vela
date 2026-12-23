@@ -57,21 +57,23 @@ internal fun menuLinkHost(url: String): String? =
 
 /** The "Menu link · site" row under the menu photos: a globe, the words and the site in link blue. */
 @Composable
-internal fun MenuLinkRow(url: String, ink: Color, dark: Boolean, onOpen: () -> Unit) {
+internal fun MenuLinkRow(url: String, dark: Boolean, onOpen: () -> Unit) {
     val host = menuLinkHost(url) ?: return
     val shape = RoundedCornerShape(8.dp)
-    Box(Modifier.fillMaxWidth().height(1.dp).background(ink.copy(alpha = 0.15f)))
+    val ink = menuTitleInk(dark)
+    val link = if (dark) Color(0xFF58B9CA) else Color(0xFF007B8B)
+    Box(Modifier.fillMaxWidth().height(1.dp).background(if (dark) Color(0xFF5F6368) else Color(0xFFDADCE0)))
     Row(
         Modifier.fillMaxWidth().padding(bottom = 14.dp).height(47.dp).dpadHighlight(shape).clickable(onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Sym.Language, contentDescription = null, tint = if (dark) Color(0xFF8AB4F8) else Color(0xFF1A73E8), modifier = Modifier.size(20.dp))
+        Icon(Sym.Language, contentDescription = null, tint = link, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
         Text(
             stringResource(R.string.place_menu_link) + " · ",
             style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1,
         )
-        Text(host, style = MaterialTheme.typography.bodyMedium, color = if (dark) Color(0xFF8AB4F8) else Color(0xFF1A73E8), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(host, style = MaterialTheme.typography.bodyMedium, color = link, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -82,6 +84,9 @@ internal fun menuFromToday(sections: List<MenuSection>, today: java.time.DayOfWe
     val first = sections.indexOfFirst { s -> names.any { s.title.trim().lowercase().startsWith(it) } }
     return if (first <= 0) sections else sections.drop(first) + sections.take(first)
 }
+
+/** The menu's own white (near black by day). */
+private fun menuTitleInk(dark: Boolean) = if (dark) Color.White else Color(0xFF202124)
 
 /** The Menu tab's headings "Highlights" and each section's. */
 internal val MENU_HEADING: TextStyle
@@ -130,8 +135,6 @@ internal fun menuSectionsNext(counts: List<Int>, shown: Int, rows: Int): Int {
 internal fun MenuSectionsBlock(
     sections: List<MenuSection>,
     requesters: List<BringIntoViewRequester>,
-    ink: Color,
-    dim: Color,
     dark: Boolean,
     key: Any,
     pin: SectionPin? = null,
@@ -147,7 +150,7 @@ internal fun MenuSectionsBlock(
     }
     Column(Modifier.fillMaxWidth()) {
         for (si in 0 until minOf(composed, sections.size)) {
-            MenuSectionView(sections[si], requesters[si], ink, dim, dark, key, si, pin, firstIndex + si, last = si == sections.lastIndex)
+            MenuSectionView(sections[si], requesters[si], dark, key, si, pin, firstIndex + si, last = si == sections.lastIndex)
         }
     }
 }
@@ -156,9 +159,11 @@ internal fun MenuSectionsBlock(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MenuSectionView(
-    section: MenuSection, requester: BringIntoViewRequester, ink: Color, dim: Color, dark: Boolean, key: Any, index: Int, pin: SectionPin?, chip: Int, last: Boolean,
+    section: MenuSection, requester: BringIntoViewRequester, dark: Boolean, key: Any, index: Int, pin: SectionPin?, chip: Int, last: Boolean,
 ) {
-    val rule = dim.copy(alpha = 0.3f)
+    val rule = if (dark) Color(0xFF5F6368) else Color(0xFFDADCE0)
+    val ink = menuTitleInk(dark)
+    val dim = if (dark) Color(0xFF9AA0A6) else Color(0xFF70757A)
     var expanded by remember(key, index) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Text(

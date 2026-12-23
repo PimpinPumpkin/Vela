@@ -330,7 +330,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                             } while (event.changes.any { it.pressed })
                             if (mode == 2) {
                                 if (dismiss.value > 240f) onDismiss()
-                                else gestureScope.launch { dismiss.animateTo(0f, spring(stiffness = 500f)) }
+                                else gestureScope.launch { dismiss.ride(0f, removed = false) }
                             }
                             if (mode == 3 && scale < PHOTO_ZOOM_SNAP) settleBack()
                         }
@@ -376,15 +376,22 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
     Box(Modifier.fillMaxSize()) {
         // Gradient under the status bar: white icons read on any photo.
         Box(
+            // 60 percent black at the very top, none from 74 dp.
             Modifier.fillMaxWidth().height(74.dp).align(Alignment.TopCenter)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.42f to Color.Black.copy(alpha = 0.44f), 0.69f to Color.Black.copy(alpha = 0.12f), 1f to Color.Transparent)),
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.6f), 0.06f to Color.Black.copy(alpha = 0.6f), 0.42f to Color.Black.copy(alpha = 0.44f),
+                        0.55f to Color.Black.copy(alpha = 0.3f), 0.63f to Color.Black.copy(alpha = 0.2f), 0.69f to Color.Black.copy(alpha = 0.12f),
+                        0.77f to Color.Black.copy(alpha = 0.07f), 1f to Color.Transparent,
+                    ),
+                ),
         )
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp)) {
             ViewerTopButtons(url, menuOpen, { menuOpen = it }, onDismiss, stringResource(R.string.place_close))
         }
         // The credit and the buttons ride with their page; the two buttons above stand still.
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -turning() * size.width; alpha = pageAlpha(turning()) }) {
-        Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 16.dp)) {
+        Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 8.dp)) {
             TranslateToggleButton(translate.on, onTranslate)
             ViewerColumnButton(SymOutlined.Share, stringResource(R.string.place_share)) { sharePhotoUrl(context, url) }
             ViewerColumnButton(SymOutlined.Download, stringResource(R.string.place_save)) { scope.launch { savePhotoToPictures(context, url) } }
@@ -407,7 +414,8 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
         // A FIXED bottom clearance, because on Android 15/16 the bottom nav strip can be undrawable.
         val credit = if (app.vela.ui.map.photoCredit(url) == null) app.vela.ui.map.PhotoCredits.of(url) else null
         (app.vela.ui.map.photoCredit(url) ?: credit?.captionWith(dates.getOrNull(page)) ?: dates.getOrNull(page))?.let { caption ->
-            ViewerCreditPill(caption, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 20.dp), avatarUrl = credit?.avatarUrl)
+            ViewerCreditPill(caption, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 12.dp), avatarUrl = credit?.avatarUrl)
+        }
         }
         }
     }
