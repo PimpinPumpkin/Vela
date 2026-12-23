@@ -95,7 +95,7 @@ internal object GoogleAreas {
     private enum class Group(val kinds: List<String>) {
         BASE(listOf(GAreaJson.BASE)), WILD(listOf("WOOD", "DRY", "STEPPE", "FOREST", "GRASS", "SHRUB", "SAND", "BARREN", "SNOW")), TOWN(listOf("TOWN")),
         BLOCK(listOf("BUSINESS", "CAMPUS", "HOSPITAL", "AIRPORT")), GREEN(listOf("PARK", "CEMETERY", "THICK")), FIELD(listOf("PITCH", "PARKING", "PAVED")),
-        STREAM(listOf(GAreaJson.STREAM)), WET(listOf("WATER", "RUNWAY")),
+        VEIL(listOf("ZONE", "LIT", "SHADE", "DARK")), STREAM(listOf(GAreaJson.STREAM)), WET(listOf("WATER", "RUNWAY")),
         HOUSE(listOf("HOME", "SHOP")), EDGE(listOf(GAreaJson.EDGE + "HOME", GAreaJson.EDGE + "SHOP"))
     }
 
@@ -330,8 +330,8 @@ internal object GoogleAreas {
                 val filter = Expression.any(*g.kinds.map { Expression.eq(c, Expression.literal(it)) }.toTypedArray())
                 if (layer is FillLayer) layer.setFilter(filter) else (layer as LineLayer).setFilter(filter)
                 when (g) {
-                    // Squares side by side: smoothing their edges would only draw them twice.
-                    Group.BASE -> layer.setProperties(PropertyFactory.fillAntialias(false))
+                    // Squares side by side, and veils: smoothing their edges would only draw them twice.
+                    Group.BASE, Group.VEIL -> layer.setProperties(PropertyFactory.fillAntialias(false))
                     // Google's brooks: half a pixel wide to its zoom 13, 2 at 14, 4 from 16.
                     Group.STREAM -> layer.setProperties(PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
                         Expression.stop(12f, 0.5f), Expression.stop(13f, 2f), Expression.stop(14f, 2f), Expression.stop(15f, 4f))))
@@ -362,13 +362,17 @@ internal object GoogleAreas {
                 else -> AreaInk.browse(k, dark)
             }
         }
+        val veils = !flat && !drive // the shading and reservations are the browse map's alone
         fun at(z: Float): Expression {
-            fun one(s: Ramp) = Expression.color(Ramps.at(s, z) or 0xFF000000.toInt())
-            return if (all.size == 1) one(all[0].second)
-                else Expression.match(Expression.get("c"), one(all[0].second), *all.drop(1).map { (k, s) -> Expression.stop(k, one(s)) }.toTypedArray())
+            fun one(k: String, s: Ramp): Expression {
+                val a = AreaInk.veil(k)?.let { v -> if (veils) v.lastOrNull { it.first <= z }?.second ?: v[0].second else 0f } ?: 1f
+                return Expression.color((Ramps.at(s, z) and 0xFFFFFF) or (Math.round(a * 255) shl 24))
+            }
+            return if (all.size == 1) one(all[0].first, all[0].second)
+                else Expression.match(Expression.get("c"), one(all[0].first, all[0].second), *all.drop(1).map { (k, s) -> Expression.stop(k, one(k, s)) }.toTypedArray())
         }
-        val zooms = all.flatMap { (_, s) -> s.map { it.first } }.distinct().sorted()
-        val ink = if (all.all { it.second.size == 1 }) at(0f)
+        val zooms = all.flatMap { (k, s) -> s.map { it.first } + AreaInk.veil(k).orEmpty().map { it.first } }.distinct().sorted()
+        val ink = if (zooms.size == 1) at(0f)
             else Expression.interpolate(Expression.linear(), Expression.zoom(), *zooms.map { Expression.stop(it, at(it)) }.toTypedArray())
         layer.setProperties(if (layer is LineLayer) PropertyFactory.lineColor(ink) else PropertyFactory.fillColor(ink))
     }

@@ -8648,7 +8648,9 @@ shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, d
 
 **Far out** (tile zoom under 12) Google gives each land cover a type of its own, painted in its own
 green or sand; under zoom 9 a level reaches a third of a screen past the view (closer half a screen),
-comes 0.08 zoom early, and up to tile zoom 12 the two coarser levels are fetched with it.
+comes 0.08 zoom early, and up to tile zoom 12 the two coarser levels are fetched with it. There the tiles
+also carry hill shading (sunny and shaded sides) and reservations: thin veils over the land, cut at the
+tile's border so two tiles never show one twice, on the browse map only (`AreaInk.veil`).
 
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.

@@ -78,6 +78,15 @@ class GAreasTest {
         assertEquals("from tile zoom 12 it is wood again", GAreaKind.WOOD, of(13, 0, 19, 22))
     }
 
+    @Test fun `hill shading comes far out only, cut at the tile's border`() {
+        assertEquals(GAreaKind.SHADE, GAreaKind.of(intArrayOf(0, 49, 52), 6)); assertNull(GAreaKind.of(intArrayOf(0, 49, 52), 14))
+        assertNull("a reservation from tile zoom 6 up", GAreaKind.of(intArrayOf(1783), 5)); assertEquals(GAreaKind.ZONE, GAreaKind.of(intArrayOf(1783), 6))
+        assertTrue(GAreaKind.SHADE.veil && GAreaKind.ZONE.veil && !GAreaKind.WATER.veil)
+        val e = 4096
+        assertEquals(listOf(0, 0, 500, 0, 500, 400, 0, 400).sorted(), GAreaJson.clip(intArrayOf(-10, -10, 500, -10, 500, 400, -10, 400), e).toList().sorted())
+        assertEquals(0, GAreaJson.clip(intArrayOf(-30, 5, -3, 5, -3, 50), e).size)
+    }
+
     @Test fun `the finest known number of a chain decides`() {
         fun of(vararg t: Int) = GAreaKind.of(t)
         assertEquals(GAreaKind.BUSINESS, of(0, 581, 899, 903)); assertEquals(GAreaKind.TOWN, of(0, 581, 899))

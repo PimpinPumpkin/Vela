@@ -15,6 +15,15 @@ internal object AreaInk {
     /** By day water is stronger far out. */
     private val FAR_WATER: Ramp = listOf(4f to "#72D4E9", 7f to "#84D8EC")
 
+    /** How much of a veil's color lies over the ground, by zoom; only the browse map wears them. */
+    fun veil(kind: String): List<Pair<Float, Float>>? = when (kind) {
+        "ZONE" -> listOf(0f to 0.3f)
+        "LIT" -> listOf(6.9f to 0.055f, 7f to 0.035f)
+        "SHADE" -> listOf(6.9f to 0.25f, 7f to 0.19f)
+        "DARK" -> listOf(6.9f to 0.44f, 7f to 0.31f)
+        else -> null
+    }
+
     /** The browse map, dark or light. */
     fun browse(kind: String, dark: Boolean): Ramp = if (dark) when (kind) {
         "STEPPE" -> one("#2F364C")
@@ -25,6 +34,9 @@ internal object AreaInk {
         "BARREN" -> one("#1D2A33")
         "SNOW" -> one("#485876")
         "THICK" -> one("#12313A")
+        "ZONE" -> one("#374255")
+        "LIT" -> one("#FFFFFF")
+        "SHADE", "DARK" -> one("#111110")
         "WOOD" -> DarkGround.FIELD
         "DRY" -> one("#32394E")
         "BUSINESS" -> DarkGround.COMMERCIAL
@@ -52,6 +64,9 @@ internal object AreaInk {
         "BARREN" -> one("#CCD0CB")
         "SNOW" -> one("#FFFFFF")
         "THICK" -> listOf(6.9f to "#8BD5BA", 7f to "#AFEFCA")
+        "ZONE" -> one("#D6D9D6")
+        "LIT" -> one("#000000")
+        "SHADE", "DARK" -> one("#FFFDEB")
         "WOOD" -> one(LightGround.FIELD)
         "DRY" -> one("#F5F0E5")
         "BUSINESS" -> LightGround.COMMERCIAL

@@ -2,6 +2,7 @@ package app.vela.core.gtiles
 
 import kotlin.math.PI
 import kotlin.math.atan
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sinh
 
@@ -11,23 +12,30 @@ enum class GAreaKind {
     LAND,
     /** Land cover far out (tiles under [FAR_TILES]), where Google gives each its own green or purple; from there in they are [WOOD] and [DRY]. */
     STEPPE, FOREST, GRASS, SHRUB, SAND, BARREN, SNOW,
-    WOOD, DRY, TOWN, BUSINESS, CAMPUS, HOSPITAL, AIRPORT, /** Far out: a thicker wood inside another cover. */ THICK, PARK, CEMETERY, PITCH, PARKING, PAVED, WATER, RUNWAY,
+    WOOD, DRY, TOWN, BUSINESS, CAMPUS, HOSPITAL, AIRPORT, /** Far out: a thicker wood inside another cover. */ THICK, PARK, CEMETERY, PITCH, PARKING, PAVED,
+    /** Far out, thin veils over all of it: a reservation or range, and the sunny and shaded sides of the hills. */
+    ZONE, LIT, SHADE, DARK,
+    WATER, RUNWAY,
     /** Building outlines, zoom 17 up: any building, and one with businesses in it. */
     HOME, SHOP;
 
+    /** Drawn half through, so where two tiles overlap it would show twice: cut at the tile's border. */
+    val veil: Boolean get() = this in ZONE..DARK
+
     companion object {
-        /** From this tile zoom the land covers share two colors. */
+        /** From this tile zoom the land covers share two colors and the hill shading is as good as gone. */
         const val FAR_TILES = 12
 
         /** Type number to kind, far out only; the first match counts (38 comes along with another). */
-        private val FAR = listOf(38 to THICK, 20 to STEPPE, 22 to FOREST, 24 to GRASS, 26 to SHRUB, 28 to SAND, 34 to BARREN, 36 to SNOW)
+        private val FAR = listOf(38 to THICK, 20 to STEPPE, 22 to FOREST, 24 to GRASS, 26 to SHRUB, 28 to SAND, 34 to BARREN, 36 to SNOW,
+            50 to LIT, 51 to LIT, 52 to SHADE, 53 to DARK, 1783 to ZONE)
 
         /**
          * The kind of a type chain, as seen on 200 tiles of five cities. Unknown types are null, so a new one leaves a gap in the tint, never a wrong color. [z]: the tile's zoom.
          */
         fun of(type: IntArray, z: Int = FAR_TILES): GAreaKind? {
             fun has(vararg t: Int) = t.any { it in type }
-            if (z < FAR_TILES && has(19, 49)) return FAR.firstOrNull { it.first in type }?.second
+            if (z < FAR_TILES && has(19, 49, 1783)) return FAR.firstOrNull { it.first in type }?.second?.takeIf { it != ZONE || z > 5 } // at 3 to 5 the covers lie over it
             return when {
                 has(3508) -> if (has(3527)) PARK else null // the road family: only its planted verges
                 has(3407) -> if (has(3429)) null else if (has(3408)) SHOP else HOME // 3429: levels of a station, a quarter of their ground lies across streets. 3427 alone is most houses of a Japanese city center (1,205 of them, 0.3 percent over streets)
@@ -87,7 +95,10 @@ object GAreaJson {
         val allTown = byKind.any { it.first == GAreaKind.TOWN && it.second.full }
         for ((kind, a) in byKind) {
             if (if (solid) allTown && kind < GAreaKind.TOWN else kind < GAreaKind.PARK) continue
-            for (p in a.polygons) w.polygon(kind.name, p)
+            for (p in a.polygons) {
+                val shape = if (kind.veil) p.map { clip(it, e) }.filter { it.size >= 6 } else p
+                if (shape.isNotEmpty()) w.polygon(kind.name, shape)
+            }
         }
         for (kind in listOf(GAreaKind.HOME, GAreaKind.SHOP))
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
@@ -97,6 +108,28 @@ object GAreaJson {
 
     fun collection(packs: List<Pack>): String =
         packs.filter { it.json.isNotEmpty() }.joinToString(",", "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { it.json }
+
+    /** A ring cut to the tile's square, one side after the other; empty when nothing is left. */
+    internal fun clip(ring: IntArray, e: Int): IntArray {
+        var r = ring
+        for (side in 0..3) {
+            val axis = side / 2
+            fun depth(i: Int) = if (side % 2 == 0) r[2 * i + axis] else e - r[2 * i + axis] // from the side inward
+            val n = r.size / 2
+            val out = ArrayList<Int>(r.size + 4)
+            for (i in 0 until n) {
+                val j = (i + n - 1) % n
+                val a = depth(j); val b = depth(i)
+                if ((a < 0) != (b < 0)) {
+                    val f = a.toDouble() / (a - b)
+                    for (k in 0..1) out += (r[2 * j + k] + f * (r[2 * i + k] - r[2 * j + k])).roundToInt()
+                }
+                if (b >= 0) { out += r[2 * i]; out += r[2 * i + 1] }
+            }
+            r = out.toIntArray()
+        }
+        return r
+    }
 
     /** A ring as open lines, its sides along or beyond the tile border left out. */
     internal fun edges(r: IntArray, e: Int): List<IntArray> {
