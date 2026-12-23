@@ -2,7 +2,6 @@ package app.vela.ui.camera
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
-import app.vela.core.data.camera.CameraResolver
 import app.vela.core.data.camera.TrafficCamera
 import app.vela.data.CameraCollector
 import app.vela.ui.TrafficCamerasLayer
@@ -32,7 +31,7 @@ object PinnedCameras {
 
     /** Starts or stops the collecting: only still pictures, and only while the Traffic cameras layer is on. */
     fun sync(context: Context) =
-        CameraCollector.syncPinned(context, if (TrafficCamerasLayer.on.value) list.value.filter { it.kind == 's' && CameraResolver.of(it) != CameraResolver.MP4 } else emptyList())
+        CameraCollector.syncPinned(context, if (TrafficCamerasLayer.on.value) list.value.filter { it.motion == TrafficCamera.Motion.STILL } else emptyList())
 
     internal fun text(cameras: List<TrafficCamera>): String = JSONArray().apply {
         for (c in cameras) put(
@@ -49,7 +48,7 @@ object PinnedCameras {
                 val o = all.getJSONObject(i)
                 val kind = o.getString("kind").first()
                 TrafficCamera(
-                    index = -1, lat = o.getDouble("lat"), lng = o.getDouble("lng"), live = kind == 'h' || kind == 'y', refreshS = o.getInt("refresh"),
+                    index = -1, lat = o.getDouble("lat"), lng = o.getDouble("lng"), live = kind == 'h' || kind == 'y' || o.getString("how") == "mjpeg", refreshS = o.getInt("refresh"),
                     source = o.getString("source"), country = o.getString("country"), name = o.getString("name"), url = o.getString("url"),
                     resolver = o.getString("how"), category = o.getString("cat"), kind = kind,
                 )

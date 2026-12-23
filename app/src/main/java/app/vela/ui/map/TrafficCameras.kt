@@ -5,13 +5,13 @@ import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import app.vela.core.config.CalibrationStore
-import app.vela.core.data.camera.CameraCategories
 import app.vela.core.data.camera.CameraThinning
 import app.vela.core.data.camera.TrafficCamera
 import app.vela.core.data.camera.TrafficCameraDataset
 import app.vela.core.model.LatLng
 import app.vela.ui.TrafficCamerasLayer
 import app.vela.ui.camera.CameraBrowse
+import app.vela.ui.camera.CameraHome
 import app.vela.ui.camera.CameraMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,22 +45,26 @@ internal object TrafficCamerasShown {
 internal class TrafficCameras(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<MapUiState>,
+    private val plays: (TrafficCameraDataset) -> (Int) -> Boolean = { { true } },
     private val read: () -> TrafficCameraDataset?,
 ) {
     constructor(context: Context, scope: CoroutineScope, state: MutableStateFlow<MapUiState>) :
-        this(scope, state, { context.assets.open(ASSET).use { TrafficCameraDataset.parse(it) } })
+        this(
+            scope, state, { CameraHome.filter(context, it) },
+            { context.assets.open(ASSET).use { TrafficCameraDataset.parse(it) { why -> Log.e(TAG, "camera list refused: $why") } } },
+        )
 
     init { TrafficCamerasShown.here = { state.value.myLocation } }
 
     /** The last settled view, `[south, west, north, east, zoom]`. */
     private var view: DoubleArray? = null
-    private var views = IntArray(0)
     private var loading: Job? = null
 
     fun bind() {
         scope.launch {
-            combine(snapshotFlow { TrafficCamerasLayer.on.value }, state.map { it.navigating }.distinctUntilChanged()) { on, nav -> on to nav }
-                .distinctUntilChanged()
+            // The kind picked in the browse list narrows the pins to it.
+            val layer = snapshotFlow { TrafficCamerasLayer.on.value to CameraBrowse.pinCategory.value }
+            combine(layer, state.map { it.navigating }.distinctUntilChanged()) { (on, _), nav -> on to nav }
                 .collect { (on, nav) ->
                     if (!on) TrafficCamerasShown.all.value = null
                     if (!on || nav) {
@@ -80,27 +84,31 @@ internal class TrafficCameras(
 
     private fun refresh() {
         val (south, west, north, east, zoom) = view ?: return
-        if (!TrafficCamerasLayer.on.value || state.value.navigating || zoom < VIEWS_MIN_ZOOM) { show(emptyList()); return }
+        if (!TrafficCamerasLayer.on.value || state.value.navigating || zoom < MIN_ZOOM) { show(emptyList()); return }
         val all = TrafficCamerasShown.all.value
         if (all == null) { load(); return }
         val b = BikeShareStations.padded(south, west, north, east)
         val skip = CalibrationStore.latest.trafficCameraSkip.orEmpty().toSet()
-        // The views that are no road are few and never thinned, so a beach is not lost to the road camera beside it.
-        val sights = views.filter { all.lat(it) in b[0]..b[2] && all.lng(it) in b[1]..b[3] }.take(MAX_VIEWS)
-        val roads = if (zoom < MIN_ZOOM) emptyList() else {
-            val inView = all.inBox(b[0], b[1], b[2], b[3]).filter { all.category(it) == "traffic" }.toIntArray()
-            CameraThinning.select(all, inView, zoom.toFloat()).toList()
-        }
-        show((sights + roads).map(all::camera).filter { it.source !in skip })
+        val kind = CameraBrowse.pinCategory.value
+        val here = plays(all)
+        val inView = all.inBox(b[0], b[1], b[2], b[3])
+            .filter { (kind == null || all.category(it) == kind) && here(it) && (skip.isEmpty() || all.camera(it).source !in skip) }.toIntArray()
+        // The pins the user sees now, without the margin around the view: they keep their places.
+        val standing = TrafficCamerasShown.list.value.filter { it.lat in south..north && it.lng in west..east }.map { it.index }.toIntArray()
+        val (roads, sights) = CameraThinning.select(all, inView, zoom.toFloat(), standing, MIN_ZOOM.toFloat()).map(all::camera).partition { it.category == "traffic" }
+        show(sights + roads.sortedByDescending { it.moving })
     }
 
     private fun load() {
         if (loading?.isActive == true) return
         loading = scope.launch {
-            val got = withContext(Dispatchers.IO) { runCatching(read).getOrNull()?.also { it.inBox(0.0, 0.0, 0.0, 0.0) /* builds its grid here */ } }
-            Log.i(TAG, "traffic cameras: ${got?.size ?: "no list"}")
+            val from = System.nanoTime()
+            val got = withContext(Dispatchers.IO) {
+                runCatching(read).onFailure { Log.e(TAG, "camera list failed", it) }.getOrNull()?.also { it.inBox(0.0, 0.0, 0.0, 0.0) /* builds its grid here */ }
+            }
+            // With no list the layer stays empty; the reason is in the line before this one.
+            Log.i(TAG, if (got == null) "traffic cameras: no list" else "traffic cameras: ${got.size} (${got.bytesHeld / 1024} KB) in ${(System.nanoTime() - from) / 1_000_000} ms")
             if (got == null || !TrafficCamerasLayer.on.value) return@launch
-            views = CameraCategories.nonTraffic(got)
             TrafficCamerasShown.all.value = got
             refresh()
         }
@@ -111,11 +119,8 @@ internal class TrafficCameras(
     }
 
     companion object {
-        /** Road cameras are drawn from this zoom, a few city districts on a phone. */
-        const val MIN_ZOOM = 11.0
-        /** Views of cities, beaches, airports and railways, about 2,000 in the world, from this one. */
-        const val VIEWS_MIN_ZOOM = 8.0
-        private const val MAX_VIEWS = 400
+        /** Pins are drawn from this zoom, a region on a phone, spread evenly over the view ([CameraThinning]). */
+        const val MIN_ZOOM = 8.0
         private const val ASSET = "cameras/traffic_cameras.bin"
         private const val TAG = "VelaCameras"
     }

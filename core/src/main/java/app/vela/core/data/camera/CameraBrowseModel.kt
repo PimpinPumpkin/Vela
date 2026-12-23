@@ -38,22 +38,22 @@ object CameraBrowseModel {
     }
 
     /**
-     * Dataset rows within [radiusKm] of the point, live video first and nearest first inside each group. [liveOnly]
-     * keeps live rows only. A circle that would cross the antimeridian is clamped to the box the dataset supports.
+     * Dataset rows within [radiusKm] of the point, moving pictures first and nearest first inside each group. [liveOnly]
+     * keeps those only, [offered] leaves out the cameras that do not play here (`~geo`). A circle that would cross the antimeridian is clamped to the box the dataset supports.
      */
-    fun camerasNear(ds: TrafficCameraDataset, lat: Double, lng: Double, radiusKm: Double = CITY_RADIUS_KM, liveOnly: Boolean = false): List<Int> {
+    fun camerasNear(ds: TrafficCameraDataset, lat: Double, lng: Double, radiusKm: Double = CITY_RADIUS_KM, liveOnly: Boolean = false, offered: (Int) -> Boolean = { true }): List<Int> {
         val dLat = radiusKm / KM_PER_DEG
         val dLng = radiusKm / (KM_PER_DEG * cos(Math.toRadians(lat)).coerceAtLeast(0.05))
         val ids = ds.inBox((lat - dLat).coerceAtLeast(-90.0), (lng - dLng).coerceAtLeast(-180.0), (lat + dLat).coerceAtMost(90.0), (lng + dLng).coerceAtMost(180.0))
         return ids.asSequence()
-            .filter { (!liveOnly || ds.isLive(it)) && distanceKm(lat, lng, ds.lat(it), ds.lng(it)) <= radiusKm }
-            .sortedWith(compareByDescending<Int> { ds.isLive(it) }.thenBy { abs(ds.lat(it) - lat) + abs(ds.lng(it) - lng) })
+            .filter { (!liveOnly || ds.isMoving(it)) && offered(it) && distanceKm(lat, lng, ds.lat(it), ds.lng(it)) <= radiusKm }
+            .sortedWith(compareByDescending<Int> { ds.isMoving(it) }.thenBy { abs(ds.lat(it) - lat) + abs(ds.lng(it) - lng) })
             .toList()
     }
 
     /** A city's cameras, decoded: [camerasNear] around the city's point. */
-    fun cityCameras(ds: TrafficCameraDataset, city: CameraPlace, liveOnly: Boolean = false): List<TrafficCamera> =
-        camerasNear(ds, city.lat, city.lng, CITY_RADIUS_KM, liveOnly).map { ds.camera(it) }
+    fun cityCameras(ds: TrafficCameraDataset, city: CameraPlace, liveOnly: Boolean = false, offered: (Int) -> Boolean = { true }): List<TrafficCamera> =
+        camerasNear(ds, city.lat, city.lng, CITY_RADIUS_KM, liveOnly, offered).map { ds.camera(it) }
 
     /** The cameras whose name or source contains the search text (all of them when it is blank). */
     fun filterByName(cams: List<TrafficCamera>, query: String): List<TrafficCamera> {
@@ -82,7 +82,8 @@ object CameraSearch {
     private val SPLIT = Regex("""[^\p{L}\p{N}]+""")
 
     /** Lower case with accents removed. */
-    fun fold(s: String): String = MARKS.replace(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD), "").lowercase()
+    fun fold(s: String): String =
+        if (s.all { it.code < 128 }) s.lowercase() else MARKS.replace(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD), "").lowercase()
 
     /** The query's folded words; empty for a blank query. */
     fun words(q: String): List<String> = SPLIT.split(fold(q)).filter { it.isNotEmpty() }
@@ -94,6 +95,7 @@ object CameraSearch {
         lng: Double,
         limit: Int = LIMIT,
         category: String? = null,
+        offered: (Int) -> Boolean = { true },
         countryName: (String) -> String = { cc -> if (cc.length == 2) java.util.Locale("", cc).getDisplayCountry(java.util.Locale.ENGLISH) else cc },
     ): List<CameraDistance> {
         val want = words(query)
@@ -101,7 +103,7 @@ object CameraSearch {
         val countries = HashMap<String, List<String>>()
         val hits = ArrayList<Pair<Int, Double>>()
         for (i in 0 until ds.size) {
-            if (category != null && ds.category(i) != category) continue
+            if ((category != null && ds.category(i) != category) || !offered(i)) continue
             val c = ds.camera(i)
             val have = SPLIT.split(fold(c.name + " " + c.source + " " + c.category.replace('_', ' '))).toMutableList()
             have.addAll(countries.getOrPut(c.country) { SPLIT.split(fold(c.country + " " + countryName(c.country))).toList() })

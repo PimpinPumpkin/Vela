@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import app.vela.core.data.camera.TrafficCameraDataset
 import app.vela.ui.TrafficCamerasLayer
+import app.vela.ui.camera.CameraBrowse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ class TrafficCamerasTest {
         TrafficCamerasLayer.on.value = false
         TrafficCamerasShown.list.value = emptyList()
         TrafficCamerasShown.all.value = null
+        CameraBrowse.pinCategory.value = null
     }
 
     @Test fun offReadsNothing() {
@@ -53,13 +55,13 @@ class TrafficCamerasTest {
         assertEquals(1, reads)
     }
 
-    @Test fun farOutOnlyTheViewsStayAndADriveTakesAllAway() {
+    @Test fun farOutThePinsAreSpreadAndADriveTakesAllAway() {
         TrafficCamerasLayer.on.value = true
         val c = cameras()
         c.davis()
         waitForPins()
-        c.davis(zoom = 9.0)
-        assertEquals(listOf("E Street Plaza"), shown())
+        c.davis(zoom = 9.0) // the two stand on one spot of the screen
+        assertEquals(1, shown().size)
         c.davis(zoom = 7.0)
         assertTrue(shown().isEmpty())
         c.davis()
@@ -67,6 +69,15 @@ class TrafficCamerasTest {
         state.value = state.value.copy(navigating = true)
         c.davis()
         assertTrue(shown().isEmpty())
+    }
+
+    @Test fun aKindPickedInTheListNarrowsThePins() {
+        TrafficCamerasLayer.on.value = true
+        CameraBrowse.pinCategory.value = "city_street"
+        val c = cameras()
+        c.davis(zoom = 9.0)
+        waitForPins()
+        assertEquals(listOf("E Street Plaza"), shown())
     }
 
     @Test fun aPinUnderTheSheetMovesIntoTheStripAboveIt() {

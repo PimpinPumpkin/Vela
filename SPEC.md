@@ -5857,20 +5857,23 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 ### 4.9c Traffic cameras
 
 - With "Traffic cameras" on (Layers, or Settings > Map; `TrafficCamerasLayer`, key
-  `traffic_cameras_layer_on`, off by default), the map shows public road cameras from z11: blue with live
-  video, orange with a still picture, gray when its video failed in this session. Views that are no road
-  (cities, beaches and nature, airports, railways) are square pins with their own glyph from z8. Below z13
-  one road camera is drawn per 44 px, live video first (`CameraThinning`); from z14 every pin is. The pins
-  sit over the places and leave the map for a drive. These are not the plate readers of 4.9.
+  `traffic_cameras_layer_on`, off by default), the map shows public cameras from z8: road cameras blue with
+  moving pictures, orange with a still one, gray when the video failed in this session; views that are no road
+  (cities, beaches and nature, airports, railways) as square pins with their own glyph. Below z13 the pins are
+  spread evenly over the view, no two closer than 72 px (44 px at z13), so a border or a thin region is not
+  left bare beside a dense city (`CameraThinning`). A pin on the screen keeps its place while the map is
+  panned; for the rest moving pictures come first and river and nature cameras last. From z13 every camera is
+  drawn, up to 450, which are spread too. The pins sit over the places and leave the map for a drive. These are not the plate readers of 4.9.
 - The list ships with the app: `assets/cameras/traffic_cameras.bin`, a 1.2 MB gzip of about 55,700 cameras,
   8,900 with live video, built by `tools/cameras` ([tools/cameras/README.md](tools/cameras/README.md) names
-  every source). `TrafficCameraDataset` (`core/data/camera`) keeps the text as one byte array and decodes a
-  name only for a camera in view. It is read once, when the layer first comes on, and let go when it goes off.
+  every source). `TrafficCameraDataset` (`core/data/camera`) reads it line by line and decodes a name only for
+  a camera in view. It is read once, when the layer first comes on, and let go when it goes off. A list of more
+  than 256 MB of text, or one that is broken, is refused, and the log says why (`camera list refused`).
 - Drawing the pins asks nobody. A tap opens `CameraViewer`, a sheet over the map that asks the operator's
   own server. The map moves the pin into the strip above the sheet.
   - A still camera shows its newest picture at its own shape, with its time, and asks again only on Refresh.
     `CameraPicture` finds a picture inside JSON (Texas), behind a listing whose addresses change (Singapore)
-    or at the head of an endless stream of pictures. Requests carry `VELA_UA`; the few servers that refuse
+    or at an address a JSON reply names (`jsonurl`). Requests carry `VELA_UA`; the few servers that refuse
     it get a browser's name (`CameraPicture.browserHosts`). A reply that is no JPEG, PNG, GIF or WebP counts
     as none. A picture three cameras of one operator send byte for byte is that operator's "no picture"
     card, and the sheet says so (`CameraPlaceholders`).
@@ -5880,7 +5883,13 @@ Cross-street labels are points Vela places, not line-center labels on the basema
     through `CameraStreamProxy`, a server on 127.0.0.1 with a random token that serves only the stream it
     was opened for. It is what lets the sheet name the reason of a failure, and it blanks a broken index box
     in Colorado's segments that ExoPlayer stops at. 20 s without a picture, or 15 s of buffering, gives up.
-  - A short clip an agency keeps replacing plays in a loop and is asked for again on its refresh interval.
+  - An endless stream of pictures (MJPEG) counts as live video: `MjpegSurface` shows each picture as it comes,
+    ends the stream off screen and opens it again when it breaks off.
+  - A `jsonurl` camera's address answers with the stream's address, which runs out after some minutes. After an
+    error the player asks for it again, once per address, and once more for each that played a minute (`AskAgain`).
+    The request ends in the minute, since a cache on the way can hold an answer longer than the address in it lasts.
+  - A short clip an agency keeps replacing plays in a loop and is asked for again on its refresh interval. It has
+    the blue pin and "Live only" keeps it, but it is never called live: the sheet says "Video clip, loaded 3:40 PM".
     London's cameras have both: the picture, and "Play clip".
   - A view on a web page (worldwatcher.live) names a YouTube broadcast. `CameraEmbedResolver` asks YouTube's
     public player request for its HLS address, with no key and no account, and plays it in the same player;
@@ -5906,8 +5915,11 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   lets its player go. A tile that fails tries again after 10 s, 30 s, then every minute. A tap makes a tile
   large, a second one opens its sheet, a long press asks to unpin it. The screen stays on.
 - A server listed in `region-hosts.tsv` answers only inside its country. When it times out while other hosts
-  answer, its cameras say so and are not asked again in that session (`CameraRegion`). Vela never looks at
+  answer, its cameras say so and are not asked again in that session (`CameraRegion`). Vela does not look at
   where the phone is for this.
+- A row marked `~geo` plays only inside its own country. Such a camera is pinned, listed, found and counted only
+  when the phone's network or SIM names that country, or else the position on the map is in it, which the nearest
+  camera's country tells (`CameraHome`, `countryNear`). Nothing is asked of anyone for this.
 - With low data mode on no picture is asked for. `trafficCameraSkip` in the remote settings hides a source.
 - Four operators have no https; `network_security_config.xml` allows plain http to those four names only.
 

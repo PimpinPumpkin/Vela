@@ -42,11 +42,6 @@ class CameraCategoriesTest {
     }
 
     @Test
-    fun `non traffic rows are the page rows in catalog order`() {
-        assertEquals(listOf(2, 3, 4, 5, 6), CameraCategories.nonTraffic(ds).toList())
-    }
-
-    @Test
     fun `a category lists worldwide nearest to the point first with the country kept`() {
         val rows = CameraCategories.nearest(ds, "beach_nature", 38.5449, -121.7405)
         assertEquals(listOf("North coast", "Lisbon bay", "Bondi"), rows.map { it.camera.name })

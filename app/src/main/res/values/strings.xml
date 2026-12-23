@@ -1400,6 +1400,7 @@
     <string name="camera_loading">Loading camera…</string>
     <string name="camera_state_loading">Loading</string>
     <string name="camera_state_live">Live video</string>
+    <string name="camera_state_clip">Video clip, loaded %1$s</string> <!-- format: the time the clip was fetched -->
     <string name="camera_state_none">Not available</string>
     <string name="camera_updated">Updated %1$s</string>
     <string name="camera_no_picture">No picture right now</string>
@@ -1465,6 +1466,7 @@
     <string name="camera_browse_no_pinned">No pinned cameras yet. Open a camera and tap Pin camera.</string>
     <string name="camera_browse_back">Back</string>
     <string name="camera_browse_kind_live">Live video</string>
+    <string name="camera_browse_kind_clip">Video clip</string>
     <string name="camera_browse_kind_still">Still picture</string>
     <string name="camera_browse_kind_page">Web page</string>
     <string name="camera_browse_cat_all">All</string>
@@ -1484,6 +1486,7 @@
     <string name="camera_monitor_layout_focus">One large camera over a strip</string>
     <string name="camera_monitor_no_signal">Not answering</string>
     <string name="camera_monitor_live">LIVE</string>
+    <string name="camera_monitor_clip">Video clip %1$s</string> <!-- format: the time the clip was fetched -->
     <string name="camera_monitor_unpin_title">Unpin this camera?</string>
     <string name="camera_monitor_unpin_body">%1$s stops collecting pictures and leaves this screen.</string>
     <string name="camera_monitor_unpin">Unpin</string>

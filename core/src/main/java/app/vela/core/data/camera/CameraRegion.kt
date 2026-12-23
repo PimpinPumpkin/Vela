@@ -6,8 +6,9 @@ import javax.net.ssl.SSLException
 
 /**
  * Cameras whose operator answers only from inside its own country (SPEC 4.9c). The hosts come from the `region=<country>` rows of
- * `tools/cameras/host-rules.csv` (written to `region-hosts.tsv` by the build). Nothing here knows where the user is: the only
+ * `tools/cameras/host-rules.csv` (written to `region-hosts.tsv` by the build). For these hosts nothing here knows where the user is: the only
  * signal is a request to a listed host that fails by timeout or connection failure. A listed host that answers is shown normally.
+ * A row marked `~geo` is the other rule, [shownIn].
  */
 object CameraRegion {
     data class Entry(val host: String, val cc: String, val date: String)
@@ -22,6 +23,13 @@ object CameraRegion {
             return byHost[host]
         }
     }
+
+    /**
+     * Whether a camera is offered: [home] is the only country it plays in ("" = anywhere). The phone's network or SIM names the country it
+     * is in, or else its position does; [position] is asked only when neither of the two is [home].
+     */
+    fun shownIn(home: String, network: String?, sim: String?, position: () -> String?): Boolean =
+        home.isEmpty() || home.equals(network, true) || home.equals(sim, true) || home.equals(position(), true)
 
     /** `host<TAB>country<TAB>date` per line; `#` lines and malformed lines are skipped. */
     fun parse(text: String): Table = Table(

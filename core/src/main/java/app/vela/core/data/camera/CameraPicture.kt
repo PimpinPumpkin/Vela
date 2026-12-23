@@ -20,12 +20,14 @@ enum class CameraResolver(val key: String) {
     PLAIN(""),
     /** A short clip the agency keeps replacing: played in a loop, asked for again on the refresh interval. */
     MP4("mp4"),
-    /** An endless multipart stream of pictures: its first one is the picture. */
+    /** An endless multipart stream of pictures: live video, shown frame after frame. */
     MJPEG("mjpeg"),
     /** JSON with the picture in it, `{"snippet": "<base64 JPEG>"}`. */
     B64JSON("b64json"),
     /** `<listing>#id=<camera id>`: the listing names the picture's address, which changes with every picture. */
-    JSONPICK("jsonpick");
+    JSONPICK("jsonpick"),
+    /** JSON that names the address: a stream when the row is `h~jsonurl`, a picture when it is `s~jsonurl` ([CameraPicture.streamIn], [CameraPicture.pictureIn]). */
+    JSONURL("jsonurl");
 
     companion object {
         fun of(camera: TrafficCamera): CameraResolver = entries.firstOrNull { it.key == camera.resolver } ?: PLAIN
@@ -52,8 +54,18 @@ object CameraPicture {
             (starts(0, 0x52, 0x49, 0x46, 0x46) && starts(8, 0x57, 0x45, 0x42, 0x50))
     }
 
-    /** The picture of a camera whose address is not the picture itself ([CameraResolver.MJPEG], `B64JSON`, `JSONPICK`), or null. */
-    fun resolve(http: OkHttpClient, camera: TrafficCamera): ByteArray? = resolve(CameraResolver.of(camera), camera.url) { url ->
+    /** The picture of a camera whose address is not the picture itself ([CameraResolver.B64JSON], `JSONPICK`, `JSONURL`), or null. */
+    fun resolve(http: OkHttpClient, camera: TrafficCamera): ByteArray? = resolve(CameraResolver.of(camera), camera.url, asking(http))
+
+    /** The stream a [CameraResolver.JSONURL] camera answers with right now, or null. Such an address runs out after some minutes. */
+    fun stream(http: OkHttpClient, url: String): String? = stream(freshly(url, System.currentTimeMillis()), asking(http))
+
+    /** [url] with the minute at its end: Texas' cache keeps an answer for twenty minutes and more, twice as long as the stream address in it is good for. */
+    internal fun freshly(url: String, nowMs: Long): String = url + (if ('?' in url) "&" else "?") + "_=" + nowMs / 60_000L
+
+    internal fun stream(url: String, ask: (String) -> Response): String? = runCatching { body(ask(url))?.let { streamIn(it.toString(Charsets.UTF_8)) } }.getOrNull()
+
+    private fun asking(http: OkHttpClient): (String) -> Response = { url ->
         http.newCall(Request.Builder().url(url).header("User-Agent", userAgent(url)).build()).execute()
     }
 
@@ -64,6 +76,7 @@ object CameraPicture {
                 val (listing, id) = url.split("#id=", limit = 2)
                 body(ask(listing))?.let { inListing(it.toString(Charsets.UTF_8), id) }?.takeIf { it.startsWith("https://") }?.let { body(ask(it)) }
             }
+            CameraResolver.JSONURL -> body(ask(url))?.let { pictureIn(it.toString(Charsets.UTF_8)) }?.let { body(ask(it)) }
             CameraResolver.MJPEG -> ask(url).use { r -> if (r.isSuccessful) r.body?.byteStream()?.let { MjpegReader(it).nextFrame() } else null }
             CameraResolver.PLAIN, CameraResolver.MP4 -> body(ask(url))
         }
@@ -86,6 +99,29 @@ object CameraPicture {
         return look(Json.parseToJsonElement(body))
     }
 
+    /** Every web address in a JSON reply, in its order. */
+    private fun addresses(body: String): List<String> {
+        val all = ArrayList<String>()
+        fun look(e: JsonElement) {
+            when (e) {
+                is JsonObject -> e.values.forEach(::look)
+                is JsonArray -> e.forEach(::look)
+                is JsonPrimitive -> if (e.isString && (e.content.startsWith("https://", true) || e.content.startsWith("http://", true))) all += e.content
+            }
+        }
+        look(Json.parseToJsonElement(body))
+        return all
+    }
+
+    private fun String.endsIn(vararg ends: String) = substringBefore('?').substringBefore('#').let { path -> ends.any { path.endsWith(it, true) } }
+
+    /** The stream a `jsonurl` reply names: the first playlist, else the first clip. */
+    internal fun streamIn(body: String): String? = addresses(body).let { all -> all.firstOrNull { it.endsIn(".m3u8") } ?: all.firstOrNull { it.endsIn(".mp4") } }
+
+    /** The picture a `jsonurl` reply names when it names no stream: the last one, the newest of a list. */
+    internal fun pictureIn(body: String): String? =
+        if (streamIn(body) != null) null else addresses(body).lastOrNull { it.endsIn(".jpg", ".jpeg", ".png", ".gif", ".webp") }
+
     private fun body(response: Response): ByteArray? = response.use { r ->
         val src = r.body?.source()
         if (!r.isSuccessful || src == null) return null
@@ -99,7 +135,7 @@ object CameraPicture {
  * comes from `Content-Length` when the part has one, else the picture runs to the next boundary line (`--...`).
  * Anything before the first boundary is ignored; a frame that does not start with the JPEG marker is skipped.
  */
-internal class MjpegReader(private val input: InputStream, private val maxFrame: Int = 4 * 1024 * 1024) {
+class MjpegReader(private val input: InputStream, private val maxFrame: Int = 4 * 1024 * 1024) {
     /** True right after a frame ended at a boundary line that was already consumed: the next bytes are the part's headers. */
     private var atHeaders = false
 

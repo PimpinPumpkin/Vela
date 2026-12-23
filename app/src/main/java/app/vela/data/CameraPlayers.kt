@@ -68,3 +68,24 @@ internal object CameraPlayers {
         return ExoPlayer.Builder(ctx.applicationContext, renderers).setLoadControl(load).build()
     }
 }
+
+/**
+ * When a failed player asks a `jsonurl` camera for its address again: once per address. An address that played for [freshAfterMs] and then
+ * failed has run out, so it earns a new ask; one that never played, or failed at once, does not loop.
+ */
+internal class AskAgain(private val freshAfterMs: Long = 60_000L) {
+    private var since: Long? = null
+    private var spent = false
+
+    fun started(nowMs: Long) { since = nowMs }
+
+    /** A player error: true = ask for a new address, false = show the failure. */
+    fun ask(nowMs: Long): Boolean {
+        val played = since
+        if (played != null && nowMs - played >= freshAfterMs) spent = false
+        since = null
+        if (spent) return false
+        spent = true
+        return true
+    }
+}

@@ -196,6 +196,10 @@ asks around that moment and not all the time.
 "Browse cameras" lists all of them by country, region and city, or one kind of view worldwide, nearest first.
 With two or more cameras pinned, one screen shows them all at once, live video and time-lapse side by side.
 
+A camera is only called live when it is. Some operators put out a clip of a few seconds every few minutes: it
+plays in a loop, and the window says when it was loaded. Some cameras play only inside their own country; Vela
+offers those only to a phone that is there.
+
 Many streams stop Android's own player, so the video plays in Google's open source ExoPlayer, bundled as a
 library, through a small proxy on the phone. The proxy is also what lets the window say why a camera is
 dark: gone, refused, not answering.

@@ -20,13 +20,15 @@ loses its own rows. `python3 sources.py run <name>` runs one again. Nothing here
 A gzip of tab-separated text. The first line is `#vela-cameras 1 <count> <yyyymmdd>`, then one camera a row:
 `lat lng kind refresh source country name url`. `kind` is `s` (a picture), `h` (an HLS playlist) or `p` (a web page with a live view), then
 an optional way to the picture: `~mp4` (a clip the agency keeps replacing), `~mjpeg` (an endless stream of pictures), `~b64json` (JSON with
-the picture in it) or `~jsonpick` (`<listing>#id=<camera>`, a listing that names the picture's current address), then an optional view that is
-no road: `^city_street`, `^beach_nature`, `^airport`, `^rail` or `^other`. `refresh` is how often the agency says it changes, in seconds.
+the picture in it), `~jsonpick` (`<listing>#id=<camera>`, a listing that names the picture's current address) or `~jsonurl` (JSON that names
+the address: with `h` a stream, the first `.m3u8` in it, else the first `.mp4`; with `s` the last picture), then an optional `~geo` (the camera
+plays only inside the row's country, and only a phone there is offered it), then an optional view that is no road: `^city_street`, `^beach_nature`, `^airport`, `^rail` or `^other`. `refresh` is how often the agency says it changes, in seconds.
 `TrafficCameraDataset` reads it. `countries.tsv` has the ISO codes the page lists need.
 
 `camera_places.bin` beside it is `#vela-camindex 1 <count> <yyyymmdd>`, then
-`level id parent name lat lng zoom live still camera` per row: `c` a country, `r` a region or `t` a city, the place it sits under, the zoom that
-shows its pins, how many of its cameras have live video and how many have not, and the row of one live camera in it, -1 for none.
+`level id parent name lat lng zoom live still camera [home]` per row: `c` a country, `r` a region or `t` a city, the place it sits under, the zoom that
+shows its pins, how many of its cameras show moving pictures (video, clips, `~mjpeg`) and how many do not, the row of one live camera in it, -1 for none, and
+where it has any the `~geo` cameras: `TW:12:340` = 12 live and 340 still ones that play only in Taiwan.
 City names and positions are GeoNames' (CC BY 4.0), region outlines Natural Earth's (public domain).
 
 ## Sources

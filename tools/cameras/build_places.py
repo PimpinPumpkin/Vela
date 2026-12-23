@@ -47,7 +47,8 @@ def main():
         rows = [l.split("\t", 7) for l in gzip.decompress(f.read()).decode("utf-8").split("\n")[1:] if l]
     n = len(rows)
     lat = np.array([float(r[0]) for r in rows]); lng = np.array([float(r[1]) for r in rows])
-    live = np.array([r[2][:1] in ("h", "y") for r in rows]); hls = np.array([r[2][:1] == "h" for r in rows]); plain = np.array([("~" not in r[2]) for r in rows])
+    live = np.array([r[2][:1] in ("h", "y") or r[2].startswith(("s~mp4", "s~mjpeg")) for r in rows]); hls = np.array([r[2][:1] == "h" for r in rows]); plain = np.array([("~" not in r[2]) for r in rows])
+    geo = ["~geo" in r[2] for r in rows]  # plays only inside the row's country: counted apart, never the camera a place names
     # regions
     gj = json.load(open(cached("ne50_admin1.geojson", OUTLINES), encoding="utf-8"))
     geoms, meta = [], []
@@ -75,15 +76,19 @@ def main():
     cpts = [Point(x, y) for x, y in zip(clng, clat)]
     chit = tree.query(cpts, predicate="within"); creg = {}
     for pi, gi in zip(chit[0], chit[1]): creg.setdefault(int(pi), meta[int(gi)][1])
-    ccc_arr = np.array(ccc); city_of = [-1] * n
-    for i in range(n):
-        dy = (clat - lat[i]) * 111.32; dx = (clng - lng[i]) * 111.32 * math.cos(math.radians(lat[i]))
-        d = np.hypot(dx, dy)
-        same = ccc_arr == country[i]
-        near = np.where((d <= 30) & same)[0]            # inside a metro area: the biggest city wins (suburbs fold into it)
-        if len(near): city_of[i] = int(near[np.argmax(cpop[near])]); continue
-        far = np.where((d <= 60) & same)[0]
-        if len(far): city_of[i] = int(far[np.argmin(d[far])])
+    ccc_arr = np.array(ccc); country_arr = np.array(country); city_of = [-1] * n
+    for cc in set(country):  # one country at a time, 2,000 cameras against its cities at once (camera by camera took a minute at 115,000)
+        cj = np.where(ccc_arr == cc)[0]
+        if not len(cj): continue
+        ci = np.where(country_arr == cc)[0]
+        for k in range(0, len(ci), 2000):
+            part = ci[k:k + 2000]
+            d = np.hypot((clng[cj] - lng[part, None]) * 111.32 * np.cos(np.radians(lat[part, None])), (clat[cj] - lat[part, None]) * 111.32)
+            big = np.where(d <= 30, cpop[cj], -1); b = big.argmax(1)    # inside a metro area: the biggest city wins (suburbs fold into it)
+            near = d.argmin(1); r = np.arange(len(part))
+            for i, x, isbig, y, far in zip(part, b, big[r, b] >= 0, near, d[r, near]):
+                if isbig: city_of[i] = int(cj[x])
+                elif far <= 60: city_of[i] = int(cj[y])
     ccount = collections.Counter(city_of[i] for i in range(n) if city_of[i] >= 0)
     folded = {k for k, v in ccount.items() if v < MIN_CITY}
     for i in range(n):
@@ -106,12 +111,16 @@ def main():
         z = min(math.log2(562 / lonspan), math.log2(562 * 1.6 * max(math.cos(math.radians(clat_)), 0.2) / latspan))
         return clat_, clng_, max(2.0, min(14.5, math.floor(z * 2) / 2))
     def rep(idx, clat_, clng_):
-        cand = [i for i in idx if hls[i] and plain[i]] or [i for i in idx if hls[i]]
+        cand = [i for i in idx if hls[i] and plain[i]] or [i for i in idx if hls[i] and not geo[i]]
         if not cand: return -1
         return min(cand, key=lambda i: (lat[i] - clat_) ** 2 + (lng[i] - clng_) ** 2)
     def make(level, pid, parent, name, idx):
         c1, c2, z = zoom_center(idx); lv = int(sum(live[i] for i in idx))
-        return (level, pid, parent, name.replace("\t", " "), c1, c2, z, lv, len(idx) - lv, rep(idx, c1, c2))
+        return (level, pid, parent, name.replace("\t", " "), c1, c2, z, lv, len(idx) - lv, rep(idx, c1, c2), home(idx))
+    def home(idx):
+        """`TW:12:340`: of the place's cameras, 12 live and 340 still ones play only inside TW, a comma between countries; empty for most places."""
+        c = collections.Counter((rows[i][5], bool(live[i])) for i in idx if geo[i])
+        return ",".join(f"{cc}:{c[(cc, True)]}:{c[(cc, False)]}" for cc in sorted({k[0] for k in c}))
     out = []
     for cc, idx in sorted(cb.items(), key=lambda kv: -len(kv[1])):
         out.append(make("c", cc, "", cname(cc), idx))
@@ -128,7 +137,7 @@ def main():
     today = datetime.date.today().strftime("%Y%m%d")
     lines = [f"#vela-camindex\t1\t{len(out)}\t{today}"]
     for r in out:
-        lines.append("\t".join([r[0], r[1], r[2], r[3], f"{r[4]:.3f}", f"{r[5]:.3f}", f"{r[6]:g}", str(r[7]), str(r[8]), str(r[9])]))
+        lines.append("\t".join([r[0], r[1], r[2], r[3], f"{r[4]:.3f}", f"{r[5]:.3f}", f"{r[6]:g}", str(r[7]), str(r[8]), str(r[9])] + ([r[10]] if r[10] else [])))
     blob = gzip.compress(("\n".join(lines) + "\n").encode("utf-8"), 9, mtime=0)
     with open(os.path.join(ASSETS, "camera_places.bin"), "wb") as f:
         f.write(blob)

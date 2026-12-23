@@ -91,25 +91,65 @@ object CameraHistory {
     fun clipUrl(url: String): String? = tfl.matchEntire(url)?.let { it.groupValues[1] + ".mp4" }
 }
 
-/** Which cameras the map draws below the street zoom: one per screen cell, live video preferred. */
+/**
+ * Which cameras the map draws. Below the street zoom no two pins stand closer than [gapPx], measured on the screen, so every part of the
+ * view has pins, also at a border and beside a dense city. A pin already on the screen keeps its place; for the rest live pictures come
+ * before stills, and river and nature cameras come last.
+ */
 object CameraThinning {
     const val MIN_ZOOM = 10f
     const val THIN_BELOW_ZOOM = 13f
     const val MAX_PINS = 450
-    private const val CELL_PX = 44.0
 
-    fun select(data: TrafficCameraDataset, ids: IntArray, zoom: Float): IntArray {
-        if (zoom < MIN_ZOOM) return IntArray(0)
-        if (zoom >= THIN_BELOW_ZOOM) return if (ids.size <= MAX_PINS) ids else ids.copyOf(MAX_PINS)
-        val cellDeg = 360.0 * CELL_PX / (512.0 * Math.pow(2.0, zoom.toDouble()))
-        val best = HashMap<Long, Int>()
-        for (i in ids) {
-            val k = (Math.floor(data.lat(i) / cellDeg).toLong() shl 32) xor (Math.floor(data.lng(i) / cellDeg).toLong() and 0xffffffffL)
-            val cur = best[k]
-            if (cur == null || (data.isLive(i) && !data.isLive(cur))) best[k] = i
+    /** The least distance between two pins in map px: about 55 pins fill a phone up to zoom 11, more from there to the street zoom. */
+    fun gapPx(zoom: Float): Double = 72.0 - 14.0 * (zoom - 11f).coerceIn(0f, 2f)
+
+    /**
+     * The rows of [ids] to draw, in row order; none below [fromZoom]. [kept] are the pins on the screen now. From [THIN_BELOW_ZOOM] every
+     * camera is drawn, unless there are more than [MAX_PINS]: then they are spread too, as closely as that number allows.
+     */
+    fun select(data: TrafficCameraDataset, ids: IntArray, zoom: Float, kept: IntArray = IntArray(0), fromZoom: Float = MIN_ZOOM): IntArray {
+        if (zoom < fromZoom) return IntArray(0)
+        val all = zoom >= THIN_BELOW_ZOOM
+        if (all && ids.size <= MAX_PINS) return ids
+        val world = 512.0 * Math.pow(2.0, zoom.toDouble())
+        val x = DoubleArray(ids.size) { data.lng(ids[it]) / 360.0 * world }
+        val y = DoubleArray(ids.size) {
+            val lat = Math.toRadians(data.lat(ids[it]).coerceIn(-85.0, 85.0))
+            -Math.log(Math.tan(Math.PI / 4 + lat / 2)) / (2 * Math.PI) * world
         }
-        val out = best.values.sorted()
-        return (if (out.size > MAX_PINS) out.take(MAX_PINS) else out).toIntArray()
+        val standing = kept.toHashSet()
+        val stands = BooleanArray(ids.size) { ids[it] in standing }
+        // The order in which places are given away: standing pins first, then by kind; inside a class in the order of [ids].
+        val classes = Array(8) { ArrayList<Int>() }
+        for (k in ids.indices) classes[(if (stands[k]) 0 else 4) + (if (data.category(ids[k]) == "beach_nature") 2 else 0) + (if (data.isMoving(ids[k])) 0 else 1)].add(k)
+        val order = classes.flatMap { it }
+        var gap = if (all) 8.0 else gapPx(zoom)
+        var near = 0.9 // standing pins may be a little closer: a pan changes the scale by a hair, and a crowded view its gap by a step
+        while (true) {
+            val out = spread(order, x, y, gap) { if (stands[it]) near else 1.0 }
+            if (out.size <= MAX_PINS) return IntArray(out.size) { ids[out[it]] }.also { it.sort() }
+            gap *= 1.25; near = 0.6
+        }
+    }
+
+    /** Takes the points in [order], leaving out one closer than [gap] (times its [share]) to a point taken before it. */
+    private fun spread(order: List<Int>, x: DoubleArray, y: DoubleArray, gap: Double, share: (Int) -> Double): List<Int> {
+        val cells = HashMap<Long, ArrayList<Int>>()
+        fun key(cx: Long, cy: Long) = (cy shl 32) xor (cx and 0xffffffffL)
+        val out = ArrayList<Int>()
+        for (k in order) {
+            val cx = Math.floor(x[k] / gap).toLong(); val cy = Math.floor(y[k] / gap).toLong()
+            val d = gap * share(k)
+            var free = true
+            for (dx in -1L..1L) for (dy in -1L..1L) {
+                if (free) cells[key(cx + dx, cy + dy)]?.let { c -> if (c.any { (x[it] - x[k]) * (x[it] - x[k]) + (y[it] - y[k]) * (y[it] - y[k]) < d * d }) free = false }
+            }
+            if (!free) continue
+            cells.getOrPut(key(cx, cy)) { ArrayList(1) }.add(k)
+            out.add(k)
+        }
+        return out
     }
 }
 
@@ -167,6 +207,21 @@ object CameraViewerModel {
         frames == 1 -> CameraViewerState.Mode.SINGLE
         else -> CameraViewerState.Mode.PLAYBACK
     }
+
+    /** The label under a playback: "3 frames · last 9 min" (the span is real, first frame to last). */
+    fun spanLabel(frames: Int, spanS: Long): String {
+        val n = if (frames == 1) "1 frame" else "$frames frames"
+        if (frames < 2) return "$n · Collecting frames…"
+        val span = when {
+            spanS < 90 -> "last ${spanS.coerceAtLeast(1)} s"
+            spanS < 90 * 60 -> "last ${(spanS + 30) / 60} min"
+            else -> "last ${"%.1f".format(spanS / 3600.0)} h"
+        }
+        return "$n · $span"
+    }
+
+    /** The pinned camera's label: "Time-lapse · 3 frames · last 9 min", or "Time-lapse · 1 frame · Collecting frames…". */
+    fun lapseLabel(frames: Int, spanS: Long): String = "Time-lapse · " + spanLabel(frames, spanS)
 
     /** Pinned cameras poll in the foreground only: roughly this many megabytes an hour at [frameKb] per picture. */
     fun megabytesPerHour(refreshS: Int, frameKb: Int = 60): Double = 3600_000.0 / CameraCadence.baseMs(refreshS) * frameKb / 1024.0

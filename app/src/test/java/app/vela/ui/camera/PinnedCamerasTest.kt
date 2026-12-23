@@ -12,6 +12,17 @@ class PinnedCamerasTest {
 
     @Test fun aPinnedCameraComesBackWhole() = assertEquals(listOf(mace, beach, clip), PinnedCameras.parse(PinnedCameras.text(listOf(mace, beach, clip))))
 
+    @Test fun eachKindHasItsOwnWord() {
+        val river = mace.copy(resolver = "mjpeg", kind = 's')
+        val still = clip.copy(resolver = "")
+        assertEquals(
+            listOf(TrafficCamera.Motion.LIVE, TrafficCamera.Motion.LIVE, TrafficCamera.Motion.CLIP, TrafficCamera.Motion.PAGE, TrafficCamera.Motion.STILL),
+            listOf(mace, river, clip, beach, still).map { it.motion },
+        )
+        assertEquals(listOf(true, true, true, false, false), listOf(mace, river, clip, beach, still).map { it.moving })
+        assertEquals(river, PinnedCameras.parse(PinnedCameras.text(listOf(river))).single()) // an endless stream of pictures stays live when pinned
+    }
+
     @Test fun aBrokenListIsSkippedNotFatal() {
         assertTrue(PinnedCameras.parse("").isEmpty())
         assertTrue(PinnedCameras.parse("{").isEmpty())

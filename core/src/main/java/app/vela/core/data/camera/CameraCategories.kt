@@ -20,21 +20,11 @@ object CameraCategories {
         return TrafficCameraDataset.CATEGORIES.indices.associate { TrafficCameraDataset.CATEGORIES[it] to n[it] }
     }
 
-    /** Rows whose category is not traffic (about 2,000), in row order. */
-    fun nonTraffic(ds: TrafficCameraDataset): IntArray {
-        var n = 0
-        val out = IntArray(ds.size.coerceAtMost(NON_TRAFFIC_CAP))
-        for (i in 0 until ds.size) if (ds.category(i) != "traffic") { if (n == out.size) break; out[n++] = i }
-        return out.copyOf(n)
-    }
-
-    /** Every camera of [category] in the list, nearest to the point first. Built off the main thread. */
-    fun nearest(ds: TrafficCameraDataset, category: String, lat: Double, lng: Double): List<CameraDistance> {
+    /** Every camera of [category] that is [offered], nearest to the point first. Built off the main thread. */
+    fun nearest(ds: TrafficCameraDataset, category: String, lat: Double, lng: Double, offered: (Int) -> Boolean = { true }): List<CameraDistance> {
         val hits = ArrayList<Pair<Int, Double>>()
-        for (i in 0 until ds.size) if (ds.category(i) == category) hits.add(i to CameraBrowseModel.distanceKm(lat, lng, ds.lat(i), ds.lng(i)))
+        for (i in 0 until ds.size) if (ds.category(i) == category && offered(i)) hits.add(i to CameraBrowseModel.distanceKm(lat, lng, ds.lat(i), ds.lng(i)))
         hits.sortBy { it.second }
         return hits.map { CameraDistance(ds.camera(it.first), it.second) }
     }
-
-    private const val NON_TRAFFIC_CAP = 20_000
 }

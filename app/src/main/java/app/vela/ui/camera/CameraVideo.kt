@@ -38,6 +38,8 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import app.vela.R
+import app.vela.core.data.camera.CameraPicture
+import app.vela.data.AskAgain
 import app.vela.data.CameraPlayers
 import app.vela.data.CameraStreamClient
 import app.vela.data.CameraStreamProxy
@@ -70,16 +72,30 @@ internal fun FadingNote(shown: Boolean) {
 /**
  * One camera's live video, muted, on a TextureView: ExoPlayer first, Android's own player for a stream it cannot read ([CameraPlayers]),
  * both through a [CameraStreamProxy] of their own. Several can stand on screen at once; nothing here is shared. It is paused off
- * screen and let go when it leaves the screen or memory runs short. [onFailed] gets the reason; [logId] names the camera in the log.
+ * screen and let go when it leaves the screen or memory runs short. [onFailed] gets the reason; [logId] names the camera in the log. With
+ * [ask] (a `jsonurl` camera) [url] answers with the stream's address, which is asked for again after a player error ([AskAgain]). An
+ * endless stream of pictures ([mjpeg]) needs no player ([MjpegSurface]).
  */
 @Composable
-internal fun VideoSurface(url: String, onStarted: () -> Unit, onFailed: (StreamFailure) -> Unit, loop: Boolean = false, logId: String = "") {
+internal fun VideoSurface(
+    url: String, onStarted: () -> Unit, onFailed: (StreamFailure) -> Unit, loop: Boolean = false, logId: String = "", ask: Boolean = false, mjpeg: Boolean = false,
+) {
+    if (mjpeg) { MjpegSurface(url, onStarted, onFailed, logId); return }
+    var attempt by remember(url) { mutableStateOf(0) }
+    val again = remember(url) { AskAgain() }
     // produceState keeps its value when its key changes, so without this a second camera would get the first one's closed address.
-    key(url) { VideoSurfaceFor(url, onStarted, onFailed, loop, logId) }
+    key(url, attempt) {
+        VideoSurfaceFor(
+            url, ask,
+            onStarted = { again.started(android.os.SystemClock.elapsedRealtime()); onStarted() },
+            onFailed = { f -> if (ask && f.exception != "MemoryTrim" && again.ask(android.os.SystemClock.elapsedRealtime())) attempt++ else onFailed(f) },
+            loop, logId,
+        )
+    }
 }
 
 @Composable
-private fun VideoSurfaceFor(url: String, onStarted: () -> Unit, onFailed: (StreamFailure) -> Unit, loop: Boolean, logId: String) {
+private fun VideoSurfaceFor(url: String, ask: Boolean, onStarted: () -> Unit, onFailed: (StreamFailure) -> Unit, loop: Boolean, logId: String) {
     val ctx = LocalContext.current
     var started by remember(url) { mutableStateOf(false) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -121,14 +137,15 @@ private fun VideoSurfaceFor(url: String, onStarted: () -> Unit, onFailed: (Strea
     }
     val playUrl by produceState<String?>(null, url) {
         value = withContext(Dispatchers.IO) {
+            val stream = (if (ask) CameraPicture.stream(CameraStreamClient.http, url) else url) ?: return@withContext null
             runCatching {
                 val p = CameraStreamProxy(CameraStreamClient.http)
                 if (!currentCoroutineContext().isActive) { p.close(); return@runCatching null }
                 proxyRef[0] = p
-                p.playUrl(CameraStreamClient.playable(url))
+                p.playUrl(CameraStreamClient.playable(stream))
             }.getOrNull()
         }
-        if (value == null && !failed) fail(StreamFailure(StreamFailure.Kind.CONNECT, host, exception = "ProxyStart"))
+        if (value == null && !failed) fail(StreamFailure(StreamFailure.Kind.CONNECT, host, exception = if (ask) "NoStreamAddress" else "ProxyStart"))
     }
     LaunchedEffect(url) {
         delay(VIDEO_PREPARE_TIMEOUT_MS)

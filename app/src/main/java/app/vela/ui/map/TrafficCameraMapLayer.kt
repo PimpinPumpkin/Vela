@@ -15,7 +15,6 @@ import app.vela.core.data.camera.TrafficCamera
 import app.vela.data.CameraStreamHealth
 import app.vela.ui.AppVisibility
 import app.vela.core.model.LatLng as Place
-import app.vela.ui.camera.CameraBrowse
 import app.vela.ui.camera.CameraBrowseHost
 import app.vela.ui.camera.CameraViewer
 import app.vela.ui.camera.PinnedCameras
@@ -66,10 +65,10 @@ internal object TrafficCameraMapLayer {
         PoiIcons.colorFor(when (category) { "beach_nature" -> "edu"; "city_street" -> "culture"; "airport", "rail" -> "transit"; else -> "civic" }),
     )
 
-    private fun tint(c: TrafficCamera): Int = if (c.category != "traffic") viewTint(c.category) else if (c.live) LIVE_TINT else STILL_TINT
+    private fun tint(c: TrafficCamera): Int = if (c.category != "traffic") viewTint(c.category) else if (c.moving) LIVE_TINT else STILL_TINT
 
     private fun kind(c: TrafficCamera): String =
-        if (c.category != "traffic") c.category else if (CameraStreamHealth.failed(c.url)) "failed" else if (c.live) "live" else "still"
+        if (c.category != "traffic") c.category else if (CameraStreamHealth.failed(c.url)) "failed" else if (c.moving) "live" else "still"
 
     /** An empty list takes the pins off the map. */
     fun apply(style: Style, cameras: List<TrafficCamera>, pinned: Set<String>) {
@@ -83,7 +82,7 @@ internal object TrafficCameraMapLayer {
                 Feature.fromGeometry(Point.fromLngLat(c.lng, c.lat)).apply {
                     addNumberProperty(INDEX_PROP, c.index)
                     addStringProperty(IMG_PROP, image(style, c, c.url in pinned))
-                    addBooleanProperty(LIVE_PROP, c.live)
+                    addBooleanProperty(LIVE_PROP, c.moving)
                     addBooleanProperty(VIEW_PROP, c.category != "traffic")
                 }
             },
@@ -98,14 +97,13 @@ internal object TrafficCameraMapLayer {
                 PropertyFactory.iconSize(SIZE),
                 // Below z14 a pin gives way to one already placed, live video first, so a highway with a camera every few hundred meters stays readable.
                 PropertyFactory.iconAllowOverlap(Expression.step(Expression.zoom(), Expression.literal(false), Expression.stop(14f, true))),
-                PropertyFactory.iconPadding(
-                    Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11f, 30f), Expression.stop(12f, 18f), Expression.stop(13f, 8f), Expression.stop(14f, 3f)),
-                ),
+                // The pins are already spread (CameraThinning.gapPx, 44 px or more below z13): a wide padding would drop every second one again.
+                PropertyFactory.iconPadding(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(13f, 8f), Expression.stop(14f, 3f))),
                 PropertyFactory.symbolSortKey(Expression.switchCase(Expression.get(LIVE_PROP), Expression.literal(0f), Expression.literal(1f))),
             )
         }
         val views = SymbolLayer(VIEWS, SRC).apply {
-            minZoom = TrafficCameras.VIEWS_MIN_ZOOM.toFloat()
+            minZoom = TrafficCameras.MIN_ZOOM.toFloat()
             setFilter(Expression.get(VIEW_PROP))
             setProperties(PropertyFactory.iconImage(Expression.get(IMG_PROP)), PropertyFactory.iconSize(SIZE), PropertyFactory.iconAllowOverlap(true))
         }
@@ -245,9 +243,7 @@ internal fun TrafficCameraEffect(style: Style?, map: MapLibreMap?) {
     LaunchedEffect(style) {
         if (style == null) return@LaunchedEffect
         snapshotFlow {
-            val kind = CameraBrowse.pinCategory.value // a kind picked in the browse list narrows the pins to it
-            val cameras = TrafficCamerasShown.list.value.let { all -> if (kind == null) all else all.filter { it.category == kind } }
-            Triple(cameras, PinnedCameras.list.value.map { it.url }, CameraStreamHealth.changes.intValue)
+            Triple(TrafficCamerasShown.list.value, PinnedCameras.list.value.map { it.url }, CameraStreamHealth.changes.intValue)
         }.collect { (cameras, pinned) -> runCatching { TrafficCameraMapLayer.apply(style, cameras, pinned.toSet()) } }
     }
     val camera = TrafficCamerasShown.opened.value

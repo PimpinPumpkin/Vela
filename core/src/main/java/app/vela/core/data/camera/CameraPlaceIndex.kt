@@ -20,13 +20,18 @@ data class CameraPlace(
     val still: Int,
     /** [TrafficCamera.index] of one live camera in the place (for a thumbnail), -1 when it has none. */
     val repCamera: Int,
+    /** How many of [live] and [still] play only inside one country (`~geo` rows). */
+    val homeOnly: List<HomeOnly> = emptyList(),
 ) {
+    data class HomeOnly(val country: String, val live: Int, val still: Int)
+
     val total: Int get() = live + still
 }
 
 /**
- * The places of the browse list, `assets/cameras/camera_places.bin`: a gzip of tab-separated text built by `tools/cameras/build_index.py`.
- * `#vela-camindex<TAB>1<TAB>count<TAB>YYYYMMDD`, then `level id parent name lat lng zoom live still rep` per row. Rows sit in
+ * The places of the browse list, `assets/cameras/camera_places.bin`: a gzip of tab-separated text built by `tools/cameras/build_places.py`.
+ * `#vela-camindex<TAB>1<TAB>count<TAB>YYYYMMDD`, then `level id parent name lat lng zoom live still camera [home]` per row, `home` = `TW:12:340`: 12 live
+ * and 340 still ones of them play only inside Taiwan. Rows sit in
  * browse order (countries by camera count, then each country's regions and cities by camera count).
  */
 class CameraPlaceIndex private constructor(val version: Int, val places: List<CameraPlace>) {
@@ -36,6 +41,15 @@ class CameraPlaceIndex private constructor(val version: Int, val places: List<Ca
     fun countries(): List<CameraPlace> = places.filter { it.level == 'c' }
     fun children(id: String): List<CameraPlace> = byParent[id].orEmpty()
     fun place(id: String): CameraPlace? = byId[id]
+
+    /** The places without the cameras of a country where they do not play ([plays]); a place left with none is gone. */
+    fun offered(plays: (String) -> Boolean): CameraPlaceIndex {
+        if (places.all { p -> p.homeOnly.all { plays(it.country) } }) return this
+        return CameraPlaceIndex(version, places.mapNotNull { p ->
+            val off = p.homeOnly.filterNot { plays(it.country) }
+            p.copy(live = p.live - off.sumOf { it.live }, still = p.still - off.sumOf { it.still }, homeOnly = p.homeOnly - off.toSet()).takeIf { it.total > 0 }
+        })
+    }
 
     companion object {
         const val MAX_BYTES = 4 * 1024 * 1024
@@ -73,11 +87,16 @@ class CameraPlaceIndex private constructor(val version: Int, val places: List<Ca
                     CameraPlace(
                         level = f[0][0], id = f[1], parent = f[2], name = f[3], lat = lat, lng = lng,
                         zoom = (f[6].toFloatOrNull() ?: 8f).coerceIn(1f, 18f),
-                        live = f[7].toIntOrNull() ?: 0, still = f[8].toIntOrNull() ?: 0, repCamera = f[9].toIntOrNull() ?: -1,
+                        live = f[7].toIntOrNull() ?: 0, still = f[8].toIntOrNull() ?: 0, repCamera = f[9].toIntOrNull() ?: -1, homeOnly = home(f.getOrElse(10) { "" }),
                     ),
                 )
             }
             return if (out.isEmpty()) null else CameraPlaceIndex(version, out)
+        }
+
+        private fun home(text: String): List<CameraPlace.HomeOnly> = if (text.isEmpty()) emptyList() else text.split(',').mapNotNull {
+            val f = it.split(':')
+            if (f.size == 3) CameraPlace.HomeOnly(f[0], f[1].toIntOrNull() ?: 0, f[2].toIntOrNull() ?: 0) else null
         }
     }
 }

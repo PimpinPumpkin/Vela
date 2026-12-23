@@ -42,6 +42,32 @@ class CameraPictureTest {
         assertArrayEquals(jpeg, CameraPicture.resolve(CameraResolver.MJPEG, "https://example.org/s") { reply(it, open) })
     }
 
+    // The replies of Texas' camera table and of Taiwan's water agency, the token and the list shortened.
+    private fun texas(token: String) = """{"success":true,"errors":[],"data":{"data":{"httpsurl":["https://s69.us-east-1.skyvdn.com/rtplive/TX_ELP_209/playlist.m3u8?token=$token"]},"totals":{"Records":1}},"core":"ML"}"""
+    private val river = """[{"SourceId":1,"Name":"A","cameras":[{"id":"2","images":["https://fmg.wra.gov.tw/singlefmg/new/1/1797987051.jpg","https://fmg.wra.gov.tw/singlefmg/new/1/1797987587.jpg"]}]}]"""
+
+    @Test fun aReplyNamesTheStreamOrTheNewestPicture() {
+        assertEquals("https://s69.us-east-1.skyvdn.com/rtplive/TX_ELP_209/playlist.m3u8?token=a", CameraPicture.streamIn(texas("a")))
+        assertEquals("https://fmg.wra.gov.tw/singlefmg/new/1/1797987587.jpg", CameraPicture.pictureIn(river))
+        assertEquals("https://h/a.m3u8", CameraPicture.streamIn("""{"still":"https://h/a.jpg","clip":"https://h/a.mp4","live":"https://h/a.m3u8"}"""))
+        assertEquals("https://h/a.mp4", CameraPicture.streamIn("""["https://h/a.jpg","https://h/a.mp4"]"""))
+        val got = CameraPicture.resolve(CameraResolver.JSONURL, "https://example.org/q") { reply(it, if (it.endsWith("/q")) river.toByteArray() else jpeg) }
+        assertArrayEquals(jpeg, got)
+    }
+
+    @Test fun aStreamAddressIsNeverAskedOutOfAnOldCache() {
+        assertEquals("https://example.org/q?a=1&_=2", CameraPicture.freshly("https://example.org/q?a=1", 179_999L))
+        assertEquals("https://example.org/q?_=3", CameraPicture.freshly("https://example.org/q", 180_000L))
+    }
+
+    @Test fun aReplyWithNoAddressIsNoStreamAndNoError() {
+        assertNull(CameraPicture.stream("https://example.org/q") { reply(it, "<html>blocked</html>".toByteArray()) })
+        assertNull(CameraPicture.stream("https://example.org/q") { reply(it, """["https://h/a.jpg",""".toByteArray()) })
+        assertNull(CameraPicture.stream("https://example.org/q") { reply(it, texas("a").toByteArray(), code = 500) })
+        assertNull(CameraPicture.stream("https://example.org/q") { reply(it, river.toByteArray()) }) // a picture is no stream
+        assertNull(CameraPicture.resolve(CameraResolver.JSONURL, "https://example.org/q") { reply(it, texas("a").toByteArray()) })
+    }
+
     @Test fun anErrorPageIsNoPicture() {
         assertNull(CameraPicture.resolve(CameraResolver.PLAIN, "https://example.org/a.jpg") { reply(it, "<html>gone</html>".toByteArray()) })
         assertNull(CameraPicture.resolve(CameraResolver.PLAIN, "https://example.org/a.jpg") { reply(it, jpeg, code = 404) })

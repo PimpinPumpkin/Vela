@@ -7,6 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraPlayersTest {
+    @Test fun aStreamAddressThatRanOutIsAskedForAgainOnce() {
+        val again = AskAgain(freshAfterMs = 60_000L)
+        again.started(0L)
+        assertTrue(again.ask(600_000L)) // it played ten minutes, then ran out
+        assertFalse(again.ask(601_000L)) // the new one never played
+        again.started(700_000L)
+        assertTrue(again.ask(1_300_000L)) // it played long enough to earn another
+        again.started(1_300_500L)
+        assertFalse(again.ask(1_302_000L)) // failed at once: no loop
+    }
+
     @Test fun aStreamStartsOnExoPlayerUntilAHostFailsThere() {
         CameraPlayers.forgetAll()
         assertEquals(Engine.EXO, CameraPlayers.firstEngine("cotrip.example"))

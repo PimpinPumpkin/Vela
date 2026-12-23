@@ -105,7 +105,8 @@ private fun CameraSheet(cam: TrafficCamera, onSettled: (Float) -> Unit) {
     val dim = SheetPalette.dim(dark)
     val pinned = PinnedCameras.has(cam)
     val lowData = LowDataMode.enabled
-    val clip = remember(cam.url) { CameraResolver.of(cam) == CameraResolver.MP4 }
+    val clip = cam.motion == TrafficCamera.Motion.CLIP
+    val ask = CameraResolver.of(cam) == CameraResolver.JSONURL
 
     var state by remember(cam.url) { mutableStateOf(CameraViewerModel.initial(cam.live && !lowData, hasStill = !cam.live)) }
     fun send(e: CameraViewerEvent) { state = CameraViewerModel.reduce(state, e) }
@@ -149,7 +150,7 @@ private fun CameraSheet(cam: TrafficCamera, onSettled: (Float) -> Unit) {
 
     var liveFailure by remember(cam.url) { mutableStateOf<StreamFailure?>(null) }
     var clipEpoch by remember(cam.url) { mutableStateOf(0) }
-    var clipStarted by remember(cam.url) { mutableStateOf(false) }
+    var clipAt by remember(cam.url) { mutableStateOf(0L) } // when the clip on the screen was fetched, 0 before the first one
     LaunchedEffect(cam.url, clip) {
         while (clip) { delay(maxOf(20_000L, cam.refreshS * 1000L)); AppVisibility.foreground.first { it }; clipEpoch++ }
     }
@@ -158,10 +159,12 @@ private fun CameraSheet(cam: TrafficCamera, onSettled: (Float) -> Unit) {
 
     val placeholder = frames.lastOrNull()?.let { CameraPlaceholders.isPlaceholder(cam.source, it.hash) } == true
     val subtitle = CameraAgency.name(cam.url, cam.source) + " \u00b7 " + when {
+        // A clip is never called live: it says what it is and when it was fetched.
+        clip && liveFailure == null && clipAt > 0L -> stringResource(R.string.camera_state_clip, timeOf(ctx, clipAt))
         cam.live || clip -> stringResource(
             when {
                 liveFailure != null || state.mode == CameraViewerState.Mode.UNAVAILABLE -> R.string.camera_state_none
-                clipStarted || state.mode == CameraViewerState.Mode.VIDEO -> R.string.camera_state_live
+                state.mode == CameraViewerState.Mode.VIDEO -> R.string.camera_state_live
                 else -> R.string.camera_state_loading
             },
         )
@@ -185,14 +188,14 @@ private fun CameraSheet(cam: TrafficCamera, onSettled: (Float) -> Unit) {
                 clip && liveFailure != null -> CameraNote(stringResource(liveFailure!!.words))
                 clip -> key(clipEpoch) {
                     VideoSurface(
-                        cam.url, loop = true, logId = "${cam.source} id=${cam.index}", onStarted = { clipStarted = true },
+                        cam.url, loop = true, logId = "${cam.source} id=${cam.index}", onStarted = { clipAt = System.currentTimeMillis() },
                         onFailed = { f -> liveFailure = f; CameraStreamHealth.markFailed(cam.url) },
                     )
                 }
                 showClip && clipUrl != null -> VideoSurface(clipUrl, onStarted = {}, onFailed = { showClip = false }, loop = true, logId = cam.source)
                 state.mode == CameraViewerState.Mode.VIDEO || (state.live && state.mode == CameraViewerState.Mode.LOADING) ->
                     VideoSurface(
-                        cam.url, logId = "${cam.source} id=${cam.index}",
+                        cam.url, logId = "${cam.source} id=${cam.index}", ask = ask, mjpeg = cam.resolver == CameraResolver.MJPEG.key,
                         onStarted = { CameraStreamHealth.markPlaying(cam.url); send(CameraViewerEvent.VideoStarted) },
                         onFailed = { f -> liveFailure = f; CameraStreamHealth.markFailed(cam.url); send(CameraViewerEvent.VideoFailed) },
                     )
@@ -291,11 +294,11 @@ private fun ageLabel(atMs: Long): String = spanLabel((System.currentTimeMillis()
 
 private fun timeOf(context: Context, atMs: Long): String = DateFormat.getTimeFormat(context).format(Date(atMs))
 
-/** Opens the camera's own address in the browser. */
+/** Opens the camera's own address in the browser. A `jsonurl` address is a data query, no page to read. */
 @Composable
 internal fun SourcePageButton(camera: TrafficCamera) {
     val context = LocalContext.current
-    if (HideExternalLinks.on.value) return
+    if (HideExternalLinks.on.value || CameraResolver.of(camera) == CameraResolver.JSONURL) return
     FilledTonalButton(
         onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(camera.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         modifier = Modifier.dpadHighlight(CircleShape),

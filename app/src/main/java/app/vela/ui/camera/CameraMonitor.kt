@@ -121,7 +121,7 @@ private val NO_OFFLINE = kotlinx.coroutines.flow.MutableStateFlow(false)
 private fun isPageCam(c: TrafficCamera) = c.kind == 'y' || c.kind == 'p'
 
 /** A camera that plays as video in a tile: live HLS, or the short looped clip some operators refresh. */
-private fun isVideoCam(c: TrafficCamera) = !isPageCam(c) && (c.live || CameraResolver.of(c) == CameraResolver.MP4)
+private fun isVideoCam(c: TrafficCamera) = !isPageCam(c) && c.moving
 
 /** The button of the pinned lists that opens the wall; shown only with 2 or more pinned cameras. [onOpened] runs after the screen is requested. */
 @Composable
@@ -346,6 +346,7 @@ private fun MonitorTile(
         if (f != null && session != null) value = decodeScaled(session.file(f)) ?: value
     }
     var started by remember(cam.url) { mutableStateOf(false) }
+    var startedAt by remember(cam.url) { mutableStateOf(0L) }
     LaunchedEffect(started) { onStartedChange(started) }
     // A tile whose stream failed tries again after 10 s, then 30 s, then every 60 s while it is on screen (the clock restarts when it scrolls back in).
     var attempt by remember(cam.url) { mutableStateOf(0) }
@@ -371,7 +372,8 @@ private fun MonitorTile(
                 noSignal -> NoSignal(compact)
                 showVideo -> VideoSurface(
                     cam.url, loop = !cam.live, logId = "${cam.source} wall",
-                    onStarted = { started = true; CameraStreamHealth.markPlaying(cam.url) },
+                    ask = CameraResolver.of(cam) == CameraResolver.JSONURL, mjpeg = CameraResolver.of(cam) == CameraResolver.MJPEG,
+                    onStarted = { started = true; startedAt = System.currentTimeMillis(); CameraStreamHealth.markPlaying(cam.url) },
                     onFailed = { CameraStreamHealth.markFailed(cam.url); onFailed() },
                 )
                 // A tile scrolled out of sight holds no player; one on screen is never left idle with a play button.
@@ -388,7 +390,9 @@ private fun MonitorTile(
         }
         Row(Modifier.fillMaxWidth().height(CAPTION_DP.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val liveNow = showVideo && started
-            if (liveNow) {
+            if (liveNow && !cam.live) {
+                Text(stringResource(R.string.camera_monitor_clip, DateFormat.getTimeFormat(ctx).format(Date(startedAt))), color = Color(0xFFB0B6BE), fontSize = small, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
+            } else if (liveNow) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3B30)))
                 Text(stringResource(R.string.camera_monitor_live), color = Color.White, fontSize = small, maxLines = 1, modifier = Modifier.padding(start = 4.dp, end = 6.dp))
             } else if (!noSignal && !video && !page && last != null) {

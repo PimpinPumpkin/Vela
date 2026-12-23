@@ -101,10 +101,11 @@ internal object CameraBrowse {
         open.value = true
     }
 
-    /** The places that ship with the app, read once; null when they do not read. */
-    suspend fun index(context: Context): CameraPlaceIndex? = index ?: withContext(Dispatchers.IO) {
-        runCatching { context.applicationContext.assets.open("cameras/camera_places.bin").use { CameraPlaceIndex.parse(it) } }.getOrNull()
-    }.also { index = it }
+    /** The places that ship with the app, read once, without the cameras that do not play in this country; null when they do not read. */
+    suspend fun index(context: Context): CameraPlaceIndex? = withContext(Dispatchers.IO) {
+        val all = index ?: runCatching { context.applicationContext.assets.open("cameras/camera_places.bin").use { CameraPlaceIndex.parse(it) } }.getOrNull()?.also { index = it }
+        all?.offered { CameraHome.plays(context, it) }
+    }
 
     /** The camera list, once the layer has read it. */
     suspend fun awaitList(): TrafficCameraDataset = snapshotFlow { TrafficCamerasShown.all.value }.filterNotNull().first()
@@ -155,7 +156,7 @@ private fun CameraBrowseSheet(here: () -> LatLng?, center: () -> LatLng?, goTo: 
     var liveOnlyChip by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(CameraBrowseSort.COUNT) }
     var settled by remember { mutableFloatStateOf(0f) }
-    val index by produceState<CameraPlaceIndex?>(null) { value = CameraBrowse.index(ctx) }
+    val index by produceState<CameraPlaceIndex?>(null) { CameraBrowse.awaitList(); value = CameraBrowse.index(ctx) }
     var chip by remember { mutableStateOf(CameraCategoryChip.ALL) }
     // A chip is shown when the list holds a camera of its kind.
     val counts by produceState<Map<String, Int>>(emptyMap()) {
@@ -226,8 +227,8 @@ private fun CameraBrowseSheet(here: () -> LatLng?, center: () -> LatLng?, goTo: 
                 PinnedList(ink, dim, query, onMonitor = onClose) { openCamera(it) }
             } else if (chip.worldwide) {
                 // The search stays inside the chip's category.
-                if (query.isBlank()) DistanceList(chip, origin, ink, dim, { openCamera(it) }) { ds -> CameraCategories.nearest(ds, chip.key.orEmpty(), origin.lat, origin.lng) }
-                else DistanceList(chip.key.orEmpty() + query.trim(), origin, ink, dim, { openCamera(it) }, SEARCH_DEBOUNCE_MS) { ds -> CameraSearch.search(ds, query, origin.lat, origin.lng, category = chip.key) }
+                if (query.isBlank()) DistanceList(chip, origin, ink, dim, { openCamera(it) }) { ds -> CameraCategories.nearest(ds, chip.key.orEmpty(), origin.lat, origin.lng, CameraHome.filter(ctx, ds)) }
+                else DistanceList(chip.key.orEmpty() + query.trim(), origin, ink, dim, { openCamera(it) }, SEARCH_DEBOUNCE_MS) { ds -> CameraSearch.search(ds, query, origin.lat, origin.lng, category = chip.key, offered = CameraHome.filter(ctx, ds)) }
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tab == 2) {
@@ -256,7 +257,7 @@ private fun CameraBrowseSheet(here: () -> LatLng?, center: () -> LatLng?, goTo: 
                 val idx = index
                 if (query.isNotBlank()) {
                     // A search covers the whole list (name, source, country, category), nearest first; not just this level's places.
-                    DistanceList(query.trim(), origin, ink, dim, { openCamera(it) }, SEARCH_DEBOUNCE_MS) { ds -> CameraSearch.search(ds, query, origin.lat, origin.lng, category = if (chip == CameraCategoryChip.TRAFFIC) "traffic" else null) }
+                    DistanceList(query.trim(), origin, ink, dim, { openCamera(it) }, SEARCH_DEBOUNCE_MS) { ds -> CameraSearch.search(ds, query, origin.lat, origin.lng, category = if (chip == CameraCategoryChip.TRAFFIC) "traffic" else null, offered = CameraHome.filter(ctx, ds)) }
                 } else if (idx == null) {
                     Text(stringResource(R.string.camera_browse_loading), color = dim, modifier = Modifier.padding(20.dp))
                 } else if (place != null && place.level == CITY_LEVEL) {
@@ -418,10 +419,11 @@ private fun CityCameras(
     onShowOnMap: () -> Unit,
     onOpen: (TrafficCamera) -> Unit,
 ) {
+    val ctx = LocalContext.current
     val cams by produceState<List<TrafficCamera>?>(null, city.id, liveOnly) {
         value = null
         val ds = CameraBrowse.awaitList()
-        value = withContext(Dispatchers.Default) { CameraBrowseModel.cityCameras(ds, city, liveOnly) }
+        value = withContext(Dispatchers.Default) { CameraBrowseModel.cityCameras(ds, city, liveOnly, CameraHome.filter(ctx, ds)) }
     }
     val all = cams
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -470,7 +472,14 @@ private fun CameraRow(c: TrafficCamera, ink: Color, dim: Color, modifier: Modifi
     ) {
         Column(Modifier.weight(1f)) {
             Text(c.name.ifBlank { c.source }, fontSize = 16.sp, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val kind = stringResource(if (c.live) R.string.camera_browse_kind_live else if (c.kind == 'p') R.string.camera_browse_kind_page else R.string.camera_browse_kind_still)
+            val kind = stringResource(
+                when (c.motion) {
+                    TrafficCamera.Motion.LIVE -> R.string.camera_browse_kind_live
+                    TrafficCamera.Motion.CLIP -> R.string.camera_browse_kind_clip
+                    TrafficCamera.Motion.PAGE -> R.string.camera_browse_kind_page
+                    TrafficCamera.Motion.STILL -> R.string.camera_browse_kind_still
+                },
+            )
             val regionCc = regionCcFor(c.url)
             Text(if (regionCc != null) regionLine(regionCc) else kind + " \u00b7 " + CameraAgency.name(c.url, c.source), fontSize = 13.sp, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
