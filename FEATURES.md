@@ -66,7 +66,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - A place page with name, category, rating, review count, price level, address, phone, website and
   distance. A long press on the address, phone, website, coordinates or hours copies it.
-- Open or closed status, the week's hours, holiday hours, and department hours in a large store. The hours card also shows extra hour sets such as Kitchen and Drive-through under the main line.
+- Open or closed status, the week's hours, holiday hours, and department hours in a large store. A place with more hour sets, such as Kitchen or Drive-through, says "See more hours" on the closed card.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
 - Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
