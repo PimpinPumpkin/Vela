@@ -86,6 +86,8 @@ internal object GoogleAreas {
     private const val SETTLE_MS = 450L
     /** A camera that has moved by itself this long follows a car; before that it is a flight to a place. */
     private const val FOLLOW_MS = 5_000L
+    /** An older view's pass holds a new view up no longer than this. */
+    private const val STALE_MS = 1_500L
     /** One upload's text: about 4,000 outlines. */
     private const val MAX_CHARS = 1_600_000
     private const val PACKS_CHARS = 4_000_000
@@ -135,6 +137,10 @@ internal object GoogleAreas {
     private var seen: CameraPosition? = null
     private var movingSince = 0L
     private var job: Job? = null
+    private var jobAt = 0L
+    private var jobView: List<GTileKey> = emptyList()
+    /** The newest pass: an older one still under way draws nothing any more. */
+    @Volatile private var pass = 0
     @Volatile private var again = false
     private val tiles get() = GoogleMapDetail.source
 
@@ -217,14 +223,16 @@ internal object GoogleAreas {
         val named = !read || GooglePlaces.has(plan.must, plan.dots)
         if (read && named) GooglePlaces.report(GooglePlaces.latest)
         if (named && (if (plan.must === plan.close) close else far).holds(plan.must)) return
-        if (job?.isActive == true) { again = true; return }
+        if (job?.isActive == true && (plan.must.view == jobView || SystemClock.uptimeMillis() - jobAt < STALE_MS)) { again = true; return }
+        val me = ++pass
+        jobAt = SystemClock.uptimeMillis(); jobView = plan.must.view
         val ask = online() && GoogleMapDetail.source.mayAsk(moving)
         val locale = app.vela.ui.AppLocale.effective()
         val country = locale.country
         val lang = if (country.isNotEmpty() && locale.language in setOf("zh", "pt")) "${locale.language}-$country" else locale.language
         job = scope.launch {
-            runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }, !named) }
-                .onFailure { Log.w(TAG, "pass failed: $it"); if (!named) withContext(Dispatchers.Main) { GooglePlaces.report(null) } }
+            runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }, !named, me) }
+                .onFailure { Log.w(TAG, "pass failed: $it"); if (!named) withContext(Dispatchers.Main) { if (me == pass) GooglePlaces.report(null) } }
             withContext(Dispatchers.Main) {
                 val wait = GoogleMapDetail.source.wait()
                 if (again) { again = false; main.post { soon() } }
@@ -249,9 +257,9 @@ internal object GoogleAreas {
 
     // ---- fetch, keep, build (worker) -----------------------------------------------------------------------------------------------
 
-    private suspend fun work(style: Style, plan: GoogleAreasPlan.Plan, ask: Boolean, lang: String, country: String, names: Boolean) {
+    private suspend fun work(style: Style, plan: GoogleAreasPlan.Plan, ask: Boolean, lang: String, country: String, names: Boolean, me: Int) {
         fun lacks(k: GTileKey) = tiles.lacks(lang, k)
-        fun places() { val found = GooglePlaces.read(tiles, plan.must, plan.dots, lang); main.post { GooglePlaces.report(found) } }
+        fun places() { val found = GooglePlaces.read(tiles, plan.must, plan.dots, lang); main.post { if (me == pass) GooglePlaces.report(found) } }
         var late = false // the view is there, the finer tiles with its dots are not: the pins do not wait for them
         val tid = android.os.Process.myTid()
         val prio = android.os.Process.getThreadPriority(tid)
@@ -262,8 +270,8 @@ internal object GoogleAreas {
             if (names) places()
             listOf(far to plan.far, close to plan.close).mapNotNull { (side, level) -> level?.let { build(side, it, lang) } }
         } finally { android.os.Process.setThreadPriority(tid, prio) }
-        for (up in ready) { withContext(Dispatchers.Main) { upload(style, up) }; delay(250) }
-        if (late) { fetch(plan.ask { !lacks(it) }, lang, country); places() }
+        for (up in ready) { withContext(Dispatchers.Main) { if (me == pass) upload(style, up) }; delay(250) }
+        if (late && me == pass) { fetch(plan.ask { !lacks(it) }, lang, country); places() }
     }
 
     private fun fetch(keys: List<GTileKey>, lang: String, country: String) {
@@ -273,7 +281,8 @@ internal object GoogleAreas {
         Log.i(TAG, "asked ${keys.size} tiles z${keys.first().z}: ${if (came) "answered" else "nothing"}, ${SystemClock.elapsedRealtime() - t0} ms")
     }
 
-    private class Up(val side: Side, val level: GoogleAreasPlan.Level, val tiles: Set<GTileKey>, val kinds: Set<String>, val json: String)
+    /** [solid]: the tiles that bring their own ground; under the others the level below is still seen. */
+    private class Up(val side: Side, val level: GoogleAreasPlan.Level, val tiles: Set<GTileKey>, val solid: Set<GTileKey>, val kinds: Set<String>, val json: String)
 
     /** The upload for one level, or null when it is already drawn or a tile of the view is missing. */
     private fun build(side: Side, level: GoogleAreasPlan.Level, lang: String): Up? {
@@ -288,7 +297,7 @@ internal object GoogleAreas {
             if (chars > MAX_CHARS) break
             got[k] = p
         }
-        return Up(side, level, got.keys.toSet(), got.values.flatMapTo(HashSet()) { it.kinds }, GAreaJson.collection(got.values.toList()))
+        return Up(side, level, got.keys.toSet(), got.filterValues { it.solid }.keys.toSet(), got.values.flatMapTo(HashSet()) { it.kinds }, GAreaJson.collection(got.values.toList()))
     }
 
     private fun pack(k: GTileKey, lang: String): GAreaJson.Pack? {
@@ -313,7 +322,7 @@ internal object GoogleAreas {
         uncover(side, further = false) // until the new tiles are drawn
         style.getSourceAs<GeoJsonSource>(side.src)?.setGeoJson(up.json)
         side.z = up.level.z; side.tiles = up.tiles
-        side.box = GoogleAreasPlan.solid(up.tiles) ?: GoogleAreasPlan.solid(up.level.view.toSet()); side.full = GoogleAreasPlan.fade(up.level).second
+        side.box = GoogleAreasPlan.solid(up.solid) ?: GoogleAreasPlan.solid(up.level.view.toSet()).takeIf { up.solid.containsAll(up.level.view) }; side.full = GoogleAreasPlan.fade(up.level).second
         side.drawnAt = SystemClock.uptimeMillis() + 2000 // by then its tiles are cut and drawn
         main.postDelayed({ cover() }, 2050)
         Log.i(TAG, "${side.name}: ${up.tiles.size} tiles z${up.level.z}, ${up.json.length / 1024} KB, ${(System.nanoTime() - t0) / 1_000_000} ms on main")

@@ -21,7 +21,7 @@ enum class GAreaKind {
             fun has(vararg t: Int) = t.any { it in type }
             return when {
                 has(3508) -> if (has(3527)) PARK else null // the road family: only its planted verges
-                has(3407) -> if (has(3427, 3429)) null else if (has(3408)) SHOP else HOME // 3427, 3429: station and underground levels, they lie across streets
+                has(3407) -> if (has(3429)) null else if (has(3408)) SHOP else HOME // 3429: levels of a station, a quarter of their ground lies across streets. 3427 alone is most houses of a Japanese city center (1,205 of them, 0.3 percent over streets)
                 has(557) -> WATER
                 has(583) -> RUNWAY
                 has(903) -> BUSINESS
@@ -52,8 +52,14 @@ object GAreaJson {
     const val STREAM = "STREAM"
     const val EDGE = "EDGE_"
 
-    /** [json]: features joined by commas, never empty. [kinds]: the `c` values in it. */
-    class Pack(val json: String, val kinds: Set<String>)
+    /** [json]: features joined by commas, empty when there is nothing to draw. [kinds]: the `c` values in it. */
+    class Pack(val json: String, val kinds: Set<String>) {
+        /** It brings its own ground and covers whatever lies under it. */
+        val solid: Boolean get() = BASE in kinds
+    }
+
+    /** The first tiles with building outlines. */
+    private const val HOUSE_TILES = 17
 
     /**
      * Null when the tile has no [GAreaKind.LAND]: all 636 tiles looked at carry it, sea and city alike, so one without it means Google has renumbered
@@ -64,12 +70,14 @@ object GAreaJson {
         if (GAreaKind.LAND !in kinds) return null
         val w = Out(t)
         val e = t.extent
-        w.polygon(BASE, listOf(intArrayOf(0, 0, e, 0, e, e, 0, e)))
+        // Close in, a tile without one building brings no ground: it would cover the houses the map itself has there. The coarse level under them draws the same ground.
+        val solid = t.z < HOUSE_TILES || kinds.any { it == GAreaKind.HOME || it == GAreaKind.SHOP }
+        if (solid) w.polygon(BASE, listOf(intArrayOf(0, 0, e, 0, e, e, 0, e)))
         val byKind = kinds.zip(t.areas).mapNotNull { (k, a) -> if (k == null || k == GAreaKind.LAND) null else k to a }.sortedBy { it.first }
         // In a tile that is all town nothing painted before the town can show.
         val allTown = byKind.any { it.first == GAreaKind.TOWN && it.second.full }
         for ((kind, a) in byKind) {
-            if (allTown && kind < GAreaKind.TOWN) continue
+            if (if (solid) allTown && kind < GAreaKind.TOWN else kind < GAreaKind.PARK) continue
             for (p in a.polygons) w.polygon(kind.name, p)
         }
         for (kind in listOf(GAreaKind.HOME, GAreaKind.SHOP))
@@ -79,7 +87,7 @@ object GAreaJson {
     }
 
     fun collection(packs: List<Pack>): String =
-        packs.joinToString(",", "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { it.json }
+        packs.filter { it.json.isNotEmpty() }.joinToString(",", "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { it.json }
 
     /** A ring as open lines, its sides along or beyond the tile border left out. */
     internal fun edges(r: IntArray, e: Int): List<IntArray> {
