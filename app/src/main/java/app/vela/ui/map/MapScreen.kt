@@ -3785,6 +3785,12 @@ private fun MapSurface(
     // tap picks it, as a row does (#1198).
     val resultPins = !chooserUp || ((state.pickingStop || state.pickingDest || state.pickingOrigin) && state.results.isNotEmpty())
     val chooserDest = if (state.directionsReversed) state.directionsOrigin else state.selected
+    // The transit list on the map: the open row's trip, else the first, and up to two others beside it.
+    val transitTrip = state.transitPreview?.takeIf {
+        state.transitNav == null && chooserUp && !state.replaying && state.travelMode == app.vela.core.model.TravelMode.TRANSIT
+    }
+    val transitShapes = TransitShapes.version.intValue
+    val transitOthers = remember(state.transit, transitTrip, transitShapes) { transitTrip?.let { TransitOverview.others(state.transit, it) }.orEmpty() }
     // Transit lines (the plain highlight and the colored lines) are off while a non-transit route
     // is on screen, chooser or drive: in a big city they buried the route, and the colored lines'
     // orange and red read as traffic (user 2026-10-02).
@@ -3840,12 +3846,7 @@ private fun MapSurface(
         // The expanded transit row's legs (issue #233) while the chooser owns the map, and the
         // WHOLE guided itinerary during step-by-step transit nav (issue #232) — there the camera
         // frames the CURRENT leg and re-frames as Next/auto-advance moves through the trip.
-        transitPreview = when {
-            state.transitNav != null -> state.transitNav!!.itinerary
-            state.directionsOpen && !state.navigating && !state.replaying &&
-                state.travelMode == app.vela.core.model.TravelMode.TRANSIT -> state.transitPreview
-            else -> null
-        },
+        transitPreview = if (state.transitNav != null) state.transitNav!!.itinerary else transitTrip,
         transitNavLeg = state.transitNav?.stepIndex,
         tripEndpoints = if (state.transitNav == null && state.directionsOpen && !state.navigating && !state.replaying &&
             state.travelMode == app.vela.core.model.TravelMode.TRANSIT && state.transitPreview == null) {
@@ -3853,7 +3854,7 @@ private fun MapSurface(
                 state.directionsWaypoints.map { it.location } + listOfNotNull(state.selected?.location)
         } else emptyList(),
         // Grayed, tappable alternates (Google-style) — only off-nav, with a chooser up.
-        alternates = if (state.navigating) emptyList() else run {
+        alternates = if (transitTrip != null) transitOthers else if (state.navigating) emptyList() else run {
             val activeIdx = state.routes.indexOf(state.activeRoute)
             state.routes.mapIndexedNotNull { i, r ->
                 if (i != activeIdx && r.polyline.size >= 2) i to r.polyline else null
@@ -3868,11 +3869,12 @@ private fun MapSurface(
         // inside a route-blue outline, lighter than any road and edged in the one color nothing
         // else on the map uses. AMOLED and light keep the blue fill.
         altColor = when {
+            transitTrip != null -> TransitOverview.OTHER_COLOR
             mapDark && !mapAmoled -> "#DCE7FF|#2F7BF0"
             mapDark -> "#7C9FE0|#0E2247"
             else -> "#7FA9F0|#3566C4"
         },
-        onSelectAlternate = vm::selectRoute,
+        onSelectAlternate = { i -> if (transitTrip != null) vm.openTransitTrip(i) else vm.selectRoute(i) },
         // Every route wears its time on the map, placed where it runs apart from the others;
         // tapping a bubble picks that route. Both choosers (the classic one since 2026-09-17).
         // Once the drive has arrived the route is done: its time would stand at the car.
@@ -3880,7 +3882,8 @@ private fun MapSurface(
             state.travelMode != app.vela.core.model.TravelMode.TRANSIT
         ) {
             rememberRouteBubbles(state.routes, state.activeRoute, state.travelMode, detailed = altsOpen)
-        } else emptyList(),
+        } else if (transitTrip != null) remember(transitTrip, transitOthers) { TransitOverview.bubbles(state.transit, transitTrip, transitOthers) }
+        else emptyList(),
         // ROUTE CHOOSER: only the trip's own points draw. The rest of the search results are
         // noise once you are choosing a route, and they crowd the very pins that matter
         // (user 2026-09-17). The destination keeps its own place pin (2026-09-30: a flag over

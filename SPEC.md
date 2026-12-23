@@ -10132,8 +10132,13 @@ OpenStreetMap's own station objects decide.
   demand. `TransitOrder.byPreference` applies the route preference the planner lacks.
 - Durations Vela formats itself, the planner's included, use the platform's short units in
   every language but English ("6 h 16 min").
-- In the chooser an expanded row frames its legs; with none expanded the camera frames the
-  trip's own points (start, stops, destination). With the Google-style picker on, the transit
+- The transit list is on the map as the drives are (`TransitOverview`): the expanded row's trip, or
+  with none expanded the first, in its lines' colors, up to two of the first six others in gray, and
+  each one's time on its line (4.8b). A trip whose longest ride is one already drawn gets no line. A
+  tap on another line or time opens that row. All of it is framed as in 4.8c; until the list is
+  there, the trip's own points (start, stops, destination) are. An unopened trip is drawn through
+  its stops, since paths are looked up for an expanded one only.
+- With the Google-style picker on, the transit
   tab keeps the classic body under the picker's header.
 - The preview draws a ride along its real path where one is known, else straight lines through
   its stops, and a walk along the open router's foot route between its two ends, else a straight

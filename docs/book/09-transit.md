@@ -513,7 +513,9 @@ any station that takes returns will do.
 Expanding a trip draws its rides in the agency's color (blue when there is none), its stops as
 ringed white dots and its walks as dotted gray links, under the map labels. A bike-share ride
 draws along its own path, teal when its system gives no color, with dots at its two stations.
-The camera frames the expanded trip's legs, or with none expanded every trip's points. In
+With no trip expanded the first one is drawn, and up to two others that ride another line lie
+beside it in gray, each with its time. A tap on one opens its row (`TransitOverview`). The camera
+frames what is drawn. In
 landscape the frame sits beside the side panel, not under it.
 
 The planner's trips carry their own paths. Google's have stops and no track, so a ride first

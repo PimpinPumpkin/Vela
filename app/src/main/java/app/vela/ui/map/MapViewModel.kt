@@ -8532,11 +8532,21 @@ class MapViewModel @Inject constructor(
         _state.update {
             when {
                 expanded -> it.copy(transitPreview = itin)
-                it.transitPreview === itin -> it.copy(transitPreview = null)
+                // The list's own drawing again: its first trip, with the others beside it.
+                it.transitPreview === itin -> it.copy(transitPreview = it.transit.firstOrNull())
                 else -> it
             }
         }
         if (expanded) shapeTransitLegs(itin)
+    }
+
+    /** A tap on another trip's line or time on the map: its row opens, the others close, and it is the one in color. */
+    fun openTransitTrip(index: Int) {
+        val trips = _state.value.transit
+        val picked = trips.getOrNull(index) ?: return
+        for (t in trips) app.vela.ui.TransitExpanded.open.remove(app.vela.ui.TransitExpanded.keyOf(t))
+        app.vela.ui.TransitExpanded.open[app.vela.ui.TransitExpanded.keyOf(picked)] = true
+        onTransitRowExpanded(picked, expanded = true)
     }
 
     private var transitShapeJob: Job? = null
@@ -8645,7 +8655,8 @@ class MapViewModel @Inject constructor(
                 if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
                 // No trips is said in the sheet's transit list. No banner: it stayed over the search
                 // and the map after the sheet closed (issue #1132).
-                else it.copy(transit = trips, transitLoading = false)
+                // The first trip is on the map as soon as the list shows; opening a row moves the drawing to that one.
+                else it.copy(transit = trips, transitLoading = false, transitPreview = trips.firstOrNull())
             }
             if (etaKey != null) {
                 trips.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }

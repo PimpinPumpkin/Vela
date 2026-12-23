@@ -1580,8 +1580,9 @@ fun VelaMapView(
     val transitFrame = remember { SheetFrame() }
     // Whole-trip coords for the chooser fit; during transit NAV the fit narrows to the guided
     // leg's own coords (falling back to the whole trip when a leg carries no geometry).
-    val transitPrevCoords = remember(transitPreview, transitNavLeg) {
-        val all = transitPreviewCoords(transitPreview)
+    val transitPrevCoords = remember(transitPreview, transitNavLeg, alternates) {
+        // In the list the other trips on the map are framed with the picked one.
+        val all = transitPreviewCoords(transitPreview).let { own -> if (own.isEmpty() || transitNavLeg != null) own else own + alternates.flatMap { it.second } }
         val leg = transitNavLeg?.let { transitLegCoords(transitPreview, it) }
         if (!leg.isNullOrEmpty()) leg else all
     }
@@ -2161,10 +2162,13 @@ fun VelaMapView(
     // tiles, so this is a cheap second cut on what the tile carries.
     RouteLightsPreviewEffect(styleRef, routePolyline, navMode)
     RouteDoorEffect(styleRef, routePolyline, doorTo)
+    // The picked line the bubbles stand on: the route, or the transit list's trip.
+    val shapesNow = TransitShapes.version.intValue
+    val bubbleLine = if (routePolyline.size >= 2 || transitPreview == null) routePolyline else remember(transitPreview, shapesNow) { TransitOverview.line(transitPreview) }
     // Their own effect rather than applyData: they change with the route set, the selection, the
     // cards over the map and a camera at rest, never per recomposition.
     RouteBubblesEffect(
-        mapRef, styleRef, if (navMode) emptyList() else routeBubbles, routePolyline, alternates, darkTheme,
+        mapRef, styleRef, if (navMode) emptyList() else routeBubbles, bubbleLine, alternates, darkTheme,
         BubbleInsets(cameraLeftInsetPx, cameraTopInsetPx, mapButtonsPx, cameraBottomInsetPx),
     )
     // The open places source is on but its lookup (the manifest, on a cold start) has not answered:
