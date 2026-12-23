@@ -122,9 +122,12 @@ object PlaceZones {
         synchronized(lock) { rules[id] = zone }
     }
 
-    /** The zone of the place with [featureId] at [lat]/[lng]; null when nothing is known. */
-    fun zoneFor(featureId: String?, lat: Double, lng: Double): PlaceZone? = synchronized(lock) {
-        val id = featureId?.takeIf { it.isNotBlank() }?.let { byFeature[it.lowercase()] } ?: nearest(lat, lng) ?: return null
+    /** How near a described place must be to speak for a point when the question is whether a zone border lies between two points. */
+    const val SURE_M = 15_000.0
+
+    /** The zone of the place with [featureId] at [lat]/[lng]; null when nothing is known within [withinM]. */
+    fun zoneFor(featureId: String?, lat: Double, lng: Double, withinM: Double = NEAR_M): PlaceZone? = synchronized(lock) {
+        val id = featureId?.takeIf { it.isNotBlank() }?.let { byFeature[it.lowercase()] } ?: nearest(lat, lng, withinM) ?: return null
         rules[id] ?: PlaceZone(id, null)
     }
 
@@ -144,9 +147,9 @@ object PlaceZones {
     fun localNow(p: Place, nowMs: Long = System.currentTimeMillis()): LocalDateTime =
         knownZoneFor(p)?.localDateTime(nowMs) ?: LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault())
 
-    private fun nearest(lat: Double, lng: Double): String? {
+    private fun nearest(lat: Double, lng: Double, withinM: Double): String? {
         var best: String? = null
-        var bestD = NEAR_M
+        var bestD = withinM
         val kx = 111_320.0 * Math.cos(Math.toRadians(lat))
         for (s in samples) {
             val dx = (s.lng - lng) * kx

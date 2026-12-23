@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,11 +41,15 @@ import app.vela.core.model.Place
 import app.vela.core.model.Route
 import app.vela.core.model.TransitItinerary
 import app.vela.core.model.TravelMode
+import app.vela.core.nav.RouteCrossings
 import app.vela.ui.SheetPalette
 import app.vela.ui.dpadHighlight
 import app.vela.ui.formatDuration
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The other modes' times for the trip in the route picker, in seconds, and its first public
  *  transport trip: what the mode tabs were filled from. Written by the view model. */
@@ -121,11 +126,25 @@ internal fun AlsoConsiderCard(route: Route, dark: Boolean, ink: Color, dim: Colo
     }
 }
 
+/** The borders on [route] as the phone works them out ([RouteCrossings]), for a route without Google's own remarks. */
+@Composable
+private fun borderNotices(route: Route): List<String> {
+    val found by produceState<RouteCrossings.Found?>(null, route.polyline, route.notes.isEmpty()) {
+        value = if (route.notes.isNotEmpty()) null else withContext(Dispatchers.Default) { runCatching { RouteCrossings.of(route.polyline) }.getOrNull() }
+    }
+    val f = found ?: return emptyList()
+    val names = f.through.map { iso -> Locale("", iso).displayCountry.ifBlank { iso } }
+    return listOfNotNull(
+        if (names.isEmpty()) null else stringResource(R.string.route_through_countries, names.joinToString(", ")),
+        if (f.otherClock) stringResource(R.string.route_other_time_zone) else null,
+    )
+}
+
 /** What a drive's sheet has to say about [route] beyond its line: Google's remarks (a ferry, a border,
- *  another time zone) and level crossings on the way. */
+ *  another time zone), else the borders the phone finds itself, and level crossings on the way. */
 @Composable
 private fun routeNotices(route: Route, info: RouteExtrasInfo?): List<String> =
-    route.notes + listOfNotNull(info?.crossings?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.route_level_crossings, it, it) })
+    route.notes + borderNotices(route) + listOfNotNull(info?.crossings?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.route_level_crossings, it, it) })
 
 /** The notices, one per row, at the top of the open sheet. Folded ([expanded] false): how many there are. */
 @Composable

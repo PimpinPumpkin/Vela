@@ -1734,6 +1734,9 @@
         <item quantity="one">%1$d notice about this route</item>
         <item quantity="other">%1$d notices about this route</item>
     </plurals>
+    <!-- %1$s: the names of the countries a drive passes through on its way, "Austria, Slovenia". -->
+    <string name="route_through_countries">Passes through: %1$s</string>
+    <string name="route_other_time_zone">The destination is in another time zone</string>
     <plurals name="route_level_crossings">
         <item quantity="one">%1$d railroad crossing on the way</item>
         <item quantity="other">%1$d railroad crossings on the way</item>

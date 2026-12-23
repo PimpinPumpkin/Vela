@@ -5942,7 +5942,12 @@ destination, the drive time by departure, places along the way and the steps.
   The limits were fitted to 210 observed car trips in 108 places. The city list is only what was
   seen there, so a city that is missing may not have been tried; one is one entry to add.
 - **Notices** (`Route.notes`, `RouteNotices`): Google's remarks on the route as it words them, such
-  as a ferry, a border or another time zone, without the toll one, which stands in the summary; and
+  as a ferry, a border or another time zone, without the toll one, which stands in the summary. A
+  route that came without remarks gets the borders from the phone (`RouteCrossings`): the countries
+  the line passes through and neither starts nor ends in, and a destination on another clock. The
+  clock at an end is that of a place Google described within `PlaceZones.SURE_M` (15 km) of it, or of
+  a country with one zone; when either is unknown nothing is said, and the phone's own zone never
+  stands in. And
   the railroad crossings on the way, from the road file (4.9a).
 - **The destination** (`DestinationCard`): its name and Google's picture of it from the street, the
   one on its own page, under the same photo settings. A tap opens Street View there. No picture, no
