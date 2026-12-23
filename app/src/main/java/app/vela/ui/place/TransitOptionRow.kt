@@ -1,5 +1,8 @@
 package app.vela.ui.place
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,9 +47,10 @@ import app.vela.ui.icons.Sym
 @Composable
 internal fun TransitOptionRow(t: TransitItinerary, nowSec: Long, also: List<TransitItinerary>, ink: Color, dim: Color, dark: Boolean, onOpen: (TransitItinerary) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        // The row answers a press over the sheet's whole width; its content stands 20 dp in on both sides.
+        Modifier.bleed(20.dp, 8.dp).fillMaxWidth()
             .then(if (t.steps.isNotEmpty()) Modifier.dpadHighlight(RoundedCornerShape(12.dp)).clickable { onOpen(t) } else Modifier)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 9.dp),
     ) { TransitOptionBody(t, nowSec, also, ink, dim, dark) }
 }
 
@@ -70,11 +74,15 @@ private fun TransitOptionBody(
     val delayedColor = if (dark) Color(0xFFF28B82) else Color(0xFFD93025)
     val onTimeColor = if (dark) Color(0xFF81C995) else Color(0xFF188038)
     val amber = if (dark) Color(0xFFFBBC04) else Color(0xFFE37400)
+    val earlyColor = if (dark) Color(0xFFFEEFE3) else dim
+    val fine = if (dark) Color(0xFF9AA0A6) else Color(0xFF70757A)
     Row(verticalAlignment = Alignment.Top) {
-        Column(Modifier.width(GTransit.leftCol), horizontalAlignment = Alignment.Start) {
+        // "26" over "min", both centered: the column reaches 8 dp into the margin.
+        Column(Modifier.width(GTransit.leftCol).offset(x = (-8).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val white = if (dark) Color.White else Color(0xFF202124)
             if (big != null) {
-                Text(big.first, fontSize = GTransit.bigSp, lineHeight = GTransit.bigLineSp, fontWeight = FontWeight.Medium, color = ink)
-                if (big.second.isNotEmpty()) Text(big.second, fontSize = GTransit.subSp, lineHeight = GTransit.subLineSp, fontWeight = FontWeight.Medium, color = ink)
+                Text(big.first, fontSize = GTransit.bigSp, lineHeight = GTransit.bigLineSp, fontWeight = FontWeight.Medium, color = white, maxLines = 1, softWrap = false)
+                if (big.second.isNotEmpty()) Text(big.second, fontSize = GTransit.subSp, lineHeight = GTransit.subLineSp, fontWeight = FontWeight.Medium, color = white, maxLines = 1, softWrap = false)
             } else if (dur.isNotEmpty()) {
                 Text(dur, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = ink)
             }
@@ -87,8 +95,8 @@ private fun TransitOptionBody(
                     val z = tripZone(t)
                     transitRange(epochLocal(dep, z), epochLocal(arr, arrivalZone(t)), epochLocal(nowSec, z).toLocalDate(), clockFormatter(app.vela.ui.Clock24.on.value))
                 } else listOfNotNull(t.departureText, t.arrivalText).joinToString(" – ")
-                Text(range.ifEmpty { dur }, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink, modifier = Modifier.weight(1f))
-                t.fare?.let { Text(it, fontSize = GTransit.bodySp, color = dim, modifier = Modifier.padding(start = 8.dp)) }
+                Text(range.ifEmpty { dur }, fontSize = 14.sp, letterSpacing = 0.1.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = ink, modifier = Modifier.weight(1f))
+                t.fare?.let { Text(it, fontSize = GTransit.bodySp, lineHeight = 22.sp, color = fine, modifier = Modifier.padding(start = 8.dp)) }
             }
             TransitChain(t, ink, dim, dark)
             // The status line: "in N min (delayed|on time|early) from <stop>" when the
@@ -96,7 +104,8 @@ private fun TransitOptionBody(
             // the first line's shape entry by entry, each with its own status word.
             val ride = t.steps.firstOrNull { it.line != null }
             val live = isLiveRide(ride)
-            val inText = departureIn(t.departureEpochSec, nowSec)
+            val boards = boardEpoch(t) // "in 18 min from Davis" is the train's time, not the walk's
+            val inText = departureIn(boards, nowSec)
             val earlyWord = stringResource(R.string.place_transit_early)
             val delayedWord = stringResource(R.string.place_transit_delayed)
             val onTimeWord = stringResource(R.string.place_transit_on_time)
@@ -104,47 +113,25 @@ private fun TransitOptionBody(
             if (inText != null || from != null) {
                 Text(
                     buildAnnotatedString {
-                        val firstClock = t.departureEpochSec?.let { epochClock(it, tripZone(t)) } ?: t.departureText.orEmpty()
+                        val firstClock = boards?.let { epochClock(it, tripZone(t)) } ?: t.departureText.orEmpty()
                         if (live && inText != null) {
-                            append(inText)
-                            append(statusSpan(ride, delayedWord, onTimeWord, earlyWord, delayedColor, onTimeColor, dim))
+                            // From an hour on Google prints the clock: "at 8:13 PM (early)".
+                            if (boards!! - nowSec >= 3600L) append(stringResource(R.string.place_transit_also_at) + " " + firstClock) else append(boldFromDigit(inText))
+                            append(statusSpan(ride, delayedWord, onTimeWord, earlyWord, delayedColor, onTimeColor, earlyColor))
                         } else {
                             append(stringResource(R.string.place_transit_scheduled_at, firstClock))
                         }
                         if (from != null) { if (length > 0) append(' '); append(from) }
                     },
-                    fontSize = GTransit.bodySp, lineHeight = GTransit.bodyLineSp, color = dim,
+                    fontSize = GTransit.bodySp, lineHeight = GTransit.bodyLineSp, color = dim, modifier = Modifier.padding(top = 3.dp),
                 )
             }
-            // "Also ...": the same chain leaving later, from this list, each entry shaped like the first
-            // line. "Also scheduled at ..." when entries are timetable-only (no live data anywhere).
-            if (also.isNotEmpty()) {
-                val alsoWord = stringResource(R.string.place_transit_also)
-                val atWord = stringResource(R.string.place_transit_also_at)
-                val schedWord = stringResource(R.string.place_transit_scheduled).lowercase()
-                val anyLive = isLiveRide(ride) || also.any { isLiveRide(it.steps.firstOrNull { s -> s.line != null }) }
-                // An entry with neither a live countdown nor a clock to read has nothing to say: skipped, not
-                // printed as a dangling "at ".
-                val alsoRows = also.mapNotNull { o ->
-                    val oRide = o.steps.firstOrNull { it.line != null }
-                    val oIn = departureIn(o.departureEpochSec, nowSec)
-                    val oClock = o.departureEpochSec?.let { epochClock(it, tripZone(o)) } ?: o.departureText.orEmpty()
-                    val live = isLiveRide(oRide) && oIn != null
-                    if (!live && oClock.isEmpty()) null else AlsoRow(oRide, oIn.takeIf { live }, oClock)
-                }
-                if (alsoRows.isNotEmpty()) Text(
-                    buildAnnotatedString {
-                        append(alsoWord); append(' ')
-                        if (!anyLive) { append(schedWord); append(' ') }
-                        // Google reads "Also scheduled at 10:03 p.m., 10:33 p.m.": "at" once per run of timetable entries.
-                        var atShown = false
-                        alsoRows.forEachIndexed { i, o ->
-                            if (i > 0) append(", ")
-                            if (o.live != null) { append(o.live); atShown = false } else { if (!atShown) { append(atWord); append(' ') }; atShown = true; append(o.clock) }
-                            append(statusSpan(o.ride, delayedWord, onTimeWord, earlyWord, delayedColor, onTimeColor, dim))
-                        }
-                    },
-                    fontSize = GTransit.bodySp, lineHeight = GTransit.bodyLineSp, color = dim,
+            // "Also scheduled at 8:18 PM, 9:06 PM": the other runs by the timetable's clock, however soon and however late they are.
+            val alsoClocks = also.mapNotNull { o -> (boardPlanned(o)?.let { epochClock(it, tripZone(o)) } ?: o.departureText)?.takeIf { it.isNotBlank() } }.distinct()
+            if (alsoClocks.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.place_transit_also) + " " + stringResource(R.string.place_transit_scheduled).lowercase() + " " + stringResource(R.string.place_transit_also_at) + " " + alsoClocks.joinToString(", "),
+                    fontSize = GTransit.bodySp, lineHeight = GTransit.bodyLineSp, color = dim, modifier = Modifier.offset(y = (-4.5).dp), // the two status lines are one block, 20 sp a line
                 )
             }
             t.alerts.firstOrNull()?.let { alert ->
@@ -157,6 +144,12 @@ private fun TransitOptionBody(
     }
 }
 
+/** "in 4 min" with its "4 min" in the medium weight, like every countdown of the list. */
+private fun boldFromDigit(s: String): androidx.compose.ui.text.AnnotatedString = buildAnnotatedString {
+    val at = s.indexOfFirst { it.isDigit() }
+    if (at < 0) append(s) else { append(s.substring(0, at)); withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(s.substring(at)) } }
+}
+
 /** Whether a trip's chain draws the walk and vehicle glyphs: always up to three rides; with more, only unless the trip lasts [LONG_TRIP_SEC] or more (a
  *  trip of days, where Google's chain is chips alone). A trip with no times keeps its glyphs. */
 internal fun chainKeepsGlyphs(rides: Int, departEpochSec: Long?, arriveEpochSec: Long?): Boolean {
@@ -166,9 +159,6 @@ internal fun chainKeepsGlyphs(rides: Int, departEpochSec: Long?, arriveEpochSec:
 }
 
 private const val LONG_TRIP_SEC = 12L * 3600L
-
-/** One "Also ..." entry: the leg it boards, its live countdown (null = timetable only) and its clock text. */
-private class AlsoRow(val ride: TransitStep?, val live: String?, val clock: String)
 
 /** The chain of a trip: its walks (minutes under the glyph) and its lines (mode glyph and badge in the agency's colors). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -203,7 +193,7 @@ internal fun TransitChain(t: TransitItinerary, ink: Color, dim: Color, dark: Boo
                     // A long chain keeps only the walk's minutes (Google's "7"), the glyph is spoken through the description.
                     if (glyphs) Icon(Sym.DirectionsWalk, contentDescription = stringResource(R.string.place_walk), tint = ink, modifier = Modifier.size(GTransit.walkIcon))
                     val walkDesc = stringResource(R.string.place_walk)
-                    leg.durationText?.let { d -> walkMinutes(d)?.let { Text(it, fontSize = if (glyphs) GTransit.walkSubSp else 12.sp, lineHeight = if (glyphs) GTransit.walkSubLineSp else 14.sp, color = ink, modifier = if (glyphs) Modifier else Modifier.semantics { contentDescription = walkDesc }) } }
+                    leg.durationText?.let { d -> walkMinutes(d)?.let { Text(it, fontSize = if (glyphs) GTransit.walkSubSp else 12.sp, lineHeight = if (glyphs) GTransit.walkSubLineSp else 14.sp, color = ink, modifier = if (glyphs) GTransit.walkSubShift else Modifier.semantics { contentDescription = walkDesc }) } }
                 }
             }
         }
@@ -213,25 +203,26 @@ internal fun TransitChain(t: TransitItinerary, ink: Color, dim: Color, dark: Boo
 /** Sizes of the option row, in one place. */
 private object GTransit {
     val leftCol = 48.dp
-    val bigSp = 28.sp; val bigLineSp = 30.sp
-    val subSp = 16.sp; val subLineSp = 20.sp
-    val bodySp = 14.sp; val bodyLineSp = 20.sp
-    val walkSubSp = 10.sp; val walkSubLineSp = 11.sp
-    val gap = 3.dp
-    val chainGap = 6.dp
-    val vehicleGap = 4.dp
-    val walkIcon = 20.dp
-    val vehicleIcon = 20.dp
-    val chevron = 14.dp
+    val bigSp = 26.3.sp; val bigLineSp = 35.sp
+    val subSp = 14.7.sp; val subLineSp = 20.sp
+    val bodySp = 13.6.sp; val bodyLineSp = 20.sp
+    val walkSubSp = 10.5.sp; val walkSubShift = Modifier.offset(x = (-2.3).dp, y = 2.6.dp) // its foot on the walker's
+    val walkSubLineSp = 10.sp
+    val gap = 4.5.dp
+    val chainGap = 4.dp
+    val vehicleGap = 3.dp
+    val walkIcon = 20.dp // a little larger than the chevron
+    val vehicleIcon = 22.dp
+    val chevron = 16.dp
     val alertIcon = 18.dp
-    val chipSp = 14.sp; val chipLineSp = 16.sp
+    val chipSp = 13.5.sp; val chipLineSp = 16.sp
     val chipMaxWidth = 76.dp
-    val chipCorner = 7.dp
+    val chipCorner = 5.dp
 }
 
 @Composable
 private fun ChainChevron(dim: Color) {
-    Icon(Sym.ChevronRight, contentDescription = null, tint = dim, modifier = Modifier.size(GTransit.chevron))
+    Icon(Sym.NavigateNext, contentDescription = null, tint = dim, modifier = Modifier.size(GTransit.chevron))
 }
 
 @Composable
@@ -254,10 +245,8 @@ internal fun linePillColors(colorHex: String?, textColorHex: String?, dark: Bool
 internal fun GLinePill(line: TransitLine, dark: Boolean) {
     val (bg, fg) = linePillColors(line.colorHex, line.textColorHex, dark)
     Box(
-        Modifier.clip(RoundedCornerShape(GTransit.chipCorner)).background(bg)
-            // A color that would melt into the sheet gets a thin outline, as on the boards.
-            .then(if (BadgeContrast.needsOutline(bg, dark)) Modifier.border(1.dp, app.vela.ui.SheetPalette.dim(dark).copy(alpha = 0.7f), RoundedCornerShape(GTransit.chipCorner)) else Modifier)
-            .padding(horizontal = 6.dp, vertical = 1.5.dp),
+        whatever the font's own line needs (it took 38).
+        Modifier.height((20 * LocalDensity.current.fontScale).dp).clip(RoundedCornerShape(GTransit.chipCorner)).background(bg).chipEdge(bg, dark).padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         // A carrier without a route number is its name: cut with an ellipsis ("FlixBu...") as on Google's.
@@ -268,6 +257,10 @@ internal fun GLinePill(line: TransitLine, dark: Boolean) {
         )
     }
 }
+
+/** A light hairline around a chip too dark for the dark sheet. */
+private fun Modifier.chipEdge(fill: Color, dark: Boolean): Modifier =
+    if (dark && fill.luminance() < 0.1f) border(0.6.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(GTransit.chipCorner)) else this
 
 /** A board stop is live when the feed carries real-time data for it: a signed delay, or a live
  *  time distinct from silence. Timetable-only trips carry neither, so they read as scheduled. */

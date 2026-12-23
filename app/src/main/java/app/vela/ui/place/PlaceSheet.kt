@@ -2482,12 +2482,12 @@ private fun TransitBoard(
                     value = app.vela.ui.DemoClock.nowSec()
                 }
             }
-            val shown = trips.take(6)
+            val shown = (if (googleStyle) transitRows(trips) else trips).take(6)
             Column(verticalArrangement = Arrangement.spacedBy(if (googleStyle) 0.dp else 8.dp)) {
                 shown.forEachIndexed { i, t ->
                     if (googleStyle) {
                         if (i > 0) HorizontalDivider(color = dim.copy(alpha = 0.25f))
-                        TransitOptionRow(t, nowSec, sameChainLater(shown, t), ink, dim, dark, onOpen)
+                        TransitOptionRow(t, nowSec, alsoFrom(trips, t), ink, dim, dark, onOpen)
                     } else TransitRow(t, nowSec, ink, dim, dark, onOpen = onOpen)
                 }
             }
@@ -5338,7 +5338,7 @@ internal fun Place.isListing(): Boolean =
 
 /** Lay a child out wider than its parent's padding allows, by [start] and [end], so a row can run
  *  edge to edge inside a padded column. */
-private fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { m, c ->
+internal fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { m, c ->
     if (!c.hasBoundedWidth) {
         val p = m.measure(c)
         return@layout layout(p.width, p.height) { p.place(0, 0) }

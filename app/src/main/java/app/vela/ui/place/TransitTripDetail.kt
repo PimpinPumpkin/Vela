@@ -1,7 +1,6 @@
 package app.vela.ui.place
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,11 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -61,24 +58,118 @@ import app.vela.ui.SheetPalette
 import app.vela.ui.dpadHighlight
 import app.vela.ui.transitDistanceText
 import app.vela.ui.icons.Sym
+import app.vela.ui.icons.SymOutlined
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 
-// A transit trip's own page (SPEC 8): the chain and a close button on top, then one vertical timeline, a dotted rail for walking and each ride in its line's own color.
+// A transit trip's own page (SPEC 8): the chain and a close button on top, then one vertical timeline, a dotted rail for walking
+// and each ride in its line's own color. The body starts 20 dp in, so the rail's middle is 12 dp from it and the texts are 44 dp from it.
 private val RAIL_W = 44.dp
-private val NODE_Y = 22.dp
+private val RAIL_X = 12.dp
+private val BAR = 18.3.dp
+private val DOT = 9.1.dp
+private val DOT_PITCH = 18.3.dp
+private val STOP_NODE = 12.5.dp
 private val STOP_BLUE = Color(0xFF4285F4)
-private val PIN_RED = Color(0xFFEA4335)
+private fun railDotColor(dark: Boolean) = if (dark) Color(0xFFCCD5D9) else Color(0xFFD0D9DD)
+
+/** Air over a row's stop name: the first stands clear of the header, a stop after a ride clear of the ride row's rule, one after a walk needs none. */
+internal fun stopTopDp(kind: TripRowKind, prev: TripRowKind?): Float = when {
+    kind == TripRowKind.ORIGIN -> 21f
+    prev == TripRowKind.WALK -> if (kind == TripRowKind.BOARD) 8f else 3f
+    else -> 16.5f
+}
+
+/** The page's colors and measures. */
+private object TripLook {
+    fun chip(dark: Boolean) = if (dark) Color(0xFF303030) else Color(0xFFF2F2F2)
+    /** Second lines: fare, agency, status. */
+    fun fine(dark: Boolean) = if (dark) Color(0xFF9AA0A6) else Color(0xFF70757A)
+    fun title(dark: Boolean) = if (dark) Color.White else Color(0xFF202124)
+    fun rowInk(dark: Boolean) = if (dark) Color(0xFFE8EAED) else Color(0xFF3C4043)
+    fun accent(dark: Boolean) = if (dark) Color(0xFF58B9CA) else Color(0xFF007B8B)
+    fun rule(dark: Boolean) = if (dark) Color(0xFF5F6368) else Color(0xFFDADCE0)
+    val CHIP_CORNER = 8.dp
+    val PILL_ICON = 17.7.dp
+
+    /** How full a train is: three people, the first in the full ink (own drawing). */
+    val Crowd: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+        androidx.compose.ui.graphics.vector.ImageVector.Builder(name = "Trip.Crowd", defaultWidth = 29.dp, defaultHeight = 16.5.dp, viewportWidth = 29f, viewportHeight = 16.5f)
+            .apply {
+                CROWD_PATHS.forEach { addPath(pathData = androidx.compose.ui.graphics.vector.addPathNodes(it), fill = androidx.compose.ui.graphics.SolidColor(Color.Black)) }
+            }
+            .build()
+    }
+}
+
+private object TripType {
+    val body: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, lineHeight = 22.9.sp, letterSpacing = 0.sp)
+    val fine: TextStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp)
+    val button: TextStyle @Composable get() = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    val barTitle: TextStyle @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 26.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
+    val line: TextStyle @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
+    val stop: TextStyle @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
+    val chip: TextStyle @Composable get() = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+}
+
+/** The disc a ride starts from on the timeline: white by day, with a soft shadow on the line's bar, the vehicle on it. */
+@Composable
+private fun BoardingNode(vehicle: androidx.compose.ui.graphics.vector.ImageVector, dark: Boolean) {
+    Box(
+        Modifier.requiredSize(24.5.dp).shadow(2.dp, CircleShape).background(if (dark) Color(0xFF303134) else Color.White, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Icon(vehicle, contentDescription = null, tint = TripLook.rowInk(dark), modifier = Modifier.size(16.dp)) }
+}
+
+/** The pin at the end of a trip: a round head that runs out into a point, lighter at the top (own drawing). */
+@Composable
+private fun TripPin(modifier: Modifier = Modifier) {
+    Canvas(modifier.requiredSize(24.dp, 41.7.dp)) {
+        scale(size.width / 42f, pivot = Offset.Zero) {
+            val pin = Path().apply {
+                moveTo(0f, 21f)
+                arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, 42f, 42f), 180f, 180f, false)
+                cubicTo(42f, 30f, 21f, 48f, 21.4f, 73f)
+                lineTo(20.6f, 73f)
+                cubicTo(21f, 48f, 0f, 30f, 0f, 21f)
+                close()
+            }
+            drawPath(pin, Brush.verticalGradient(0f to Color(0xFFF47569), 0.5f to Color(0xFFF15C53), 0.82f to Color(0xFFED4940), 1f to Color(0xFFAF362D), startY = 0f, endY = 73f))
+            drawPath(pin, Color(0x99A0332B), style = Stroke(1.6f)) // the darker rim
+            drawCircle(Color(0xFF822019), 7.5f, Offset(21f, 21f))
+        }
+    }
+}
+
+private val CROWD_PATHS = listOf(
+    "M4.01,4.01C4.01,1.8 5.8,0.01 8.01,0.01C10.22,0.01 12.01,1.8 12.01,4.01C12.01,6.22 10.22,8.01 8.01,8.01C5.8,8.01 4.01,6.22 4.01,4.01ZM0.02,16.12V12.76" +
+    "C0.02,10.65 3.62,9.24 8.01,9.24C12.4,9.24 16,10.65 16,12.76V16.12Z",
+    "M12.71,7.8C13.12,7.94 13.55,8.01 14,8.01C16.21,8.01 18,6.22 18,4.01C18,1.8 16.21,0.01 14,0.01C13.55,0.01 13.12,0.08 12.71,0.22" +
+    "C13.55,1.26 14.05,2.58 14.05,4.01C14.05,5.44 13.55,6.76 12.71,7.8ZM18.04,16.12L21.99,16.12L21.99,12.76C21.99,10.93 19.29,9.63 15.7,9.31" +
+    "C17.11,10.23 18.04,11.4 18.04,12.76L18.04,16.12ZM18.7,7.8C19.11,7.94 19.54,8.01 19.99,8.01C22.2,8.01 23.99,6.22 23.99,4.01" +
+    "C23.99,1.8 22.2,0.01 19.99,0.01C19.54,0.01 19.11,0.08 18.7,0.22C19.54,1.26 20.04,2.58 20.04,4.01C20.04,5.44 19.54,6.76 18.7,7.8ZM24.03,16.12" +
+    "L27.98,16.12L27.98,12.76C27.98,10.93 25.28,9.63 21.69,9.31C23.1,10.23 24.03,11.4 24.03,12.76L24.03,16.12Z",
+)
 
 /** The pinned top of the detail page: the chain of walks and lines, and the button that returns to the list. */
 @Composable
 internal fun TransitDetailHeader(t: TransitItinerary, dark: Boolean, ink: Color, dim: Color, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { TransitChain(t, ink, dim, dark) }
         Box(
-            Modifier.padding(start = 8.dp, end = 12.dp).size(32.dp).clip(CircleShape).background(SheetPalette.row(dark))
+            Modifier.padding(start = 8.dp, end = 12.dp).size(32.dp).clip(CircleShape).background(TripLook.chip(dark))
                 .dpadHighlight(CircleShape).clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
-        ) { Icon(Sym.Close, contentDescription = stringResource(R.string.settings_back), tint = ink, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Sym.Close, contentDescription = stringResource(R.string.settings_back), tint = ink, modifier = Modifier.size(21.7.dp)) }
     }
+    Box(Modifier.bleed(20.dp, 8.dp).fillMaxWidth().height(0.6.dp).background(if (dark) Color(0xFF3C4043) else Color(0xFFDEDEDE)))
 }
 
 /** The timeline, the service alerts and the fare with the agency's phone, in the sheet's scrolling body. */
@@ -118,31 +209,61 @@ internal fun TransitTripDetail(
         val fareUrl = extras?.agencyUrl?.takeIf { !HideExternalLinks.on.value }
         val agencyName = t.agency?.takeIf { it.isNotBlank() }
         val agencyPhone = t.agencyPhone?.takeIf { it.isNotBlank() }
+        // Google's page ends in plain rows between rules: the cost, Add to Calendar, Agency info in the middle. The payment and phone lines are Vela's.
         if (fare != null || agencyPhone != null || agencyName != null) {
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SheetPalette.row(dark)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.place_transit_tickets), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink)
-                fare?.let { Text(stringResource(R.string.transit_trip_cost, it), fontSize = 14.sp, color = ink) }
-                payWith?.let { Text(stringResource(R.string.transit_trip_pay_with, it), fontSize = 14.sp, color = dim) }
+            Column(Modifier.offset(x = (-4).dp).fillMaxWidth().padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                fare?.let { Text(stringResource(R.string.transit_trip_cost, it), style = TripType.body, color = TripLook.fine(dark)) }
+                payWith?.let { Text(stringResource(R.string.transit_trip_pay_with, it), style = TripType.body, color = TripLook.fine(dark)) }
                 val phone = agencyPhone
                 val info = listOfNotNull(agencyName, phone).joinToString("  ·  ")
                 if (info.isNotEmpty()) Text(
-                    info, fontSize = 14.sp,
-                    color = if (phone != null) MaterialTheme.colorScheme.primary else dim,
+                    info, style = TripType.body,
+                    color = if (phone != null) TripLook.accent(dark) else TripLook.fine(dark),
                     modifier = if (phone != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))) } } else Modifier,
                 )
-                if (fareUrl != null) Row(
-                    Modifier.padding(top = 4.dp).dpadHighlight(RoundedCornerShape(6.dp)).clickable {
-                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fareUrl))) }
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.transit_trip_agency_info), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
-                    Icon(Sym.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp).size(14.dp))
-                }
             }
         }
+        val dest = rows.lastOrNull()?.title.orEmpty()
+        TripEndRule(dark, 28.dp, side = 8.dp)
+        if (t.departureEpochSec != null) {
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).dpadHighlight(RoundedCornerShape(6.dp)).clickable { addTripToCalendar(context, t, dest) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(SymOutlined.Event, contentDescription = null, tint = TripLook.accent(dark), modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.transit_add_calendar), style = TripType.button, color = TripLook.accent(dark))
+            }
+            TripEndRule(dark, 0.dp)
+        }
+        if (fareUrl != null) {
+            Box(
+                Modifier.fillMaxWidth().height(53.dp).dpadHighlight(RoundedCornerShape(6.dp)).clickable {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fareUrl))) }
+                },
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(R.string.transit_trip_agency_info), style = TripType.button, color = TripLook.accent(dark)) }
+            TripEndRule(dark, 0.dp)
+        }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun TripEndRule(dark: Boolean, above: Dp, side: Dp = 0.dp) = Box(Modifier.padding(top = above).bleed(20.dp - side, 20.dp - side).fillMaxWidth().height(1.dp).background(TripLook.rule(dark)))
+
+/** "Add to Calendar": the phone's calendar opens on a new event with the trip's times; nothing is stored until the user saves it there. */
+private fun addTripToCalendar(context: android.content.Context, t: TransitItinerary, dest: String) {
+    val from = t.departureEpochSec ?: return
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, from * 1000L)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, (t.arrivalEpochSec ?: from) * 1000L)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, dest)
+                .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, dest)
+                .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, tripShareText(t, dest, Clock24.on.value)),
+        )
     }
 }
 
@@ -188,14 +309,14 @@ private fun OnBoardBlock(level: TransitCrowding, dark: Boolean, ink: Color) {
         TransitCrowding.CROWDED -> R.string.transit_crowd_crowded
     })
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(stringResource(R.string.transit_onboard), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = ink)
+        Text(stringResource(R.string.transit_onboard), style = TripType.line, color = TripLook.title(dark))
         Row(
-            Modifier.padding(top = 8.dp).height(48.dp).clip(CircleShape).background(SheetPalette.row(dark)).padding(horizontal = 16.dp),
+            Modifier.padding(top = 8.dp).height(32.dp).clip(RoundedCornerShape(TripLook.CHIP_CORNER)).background(TripLook.chip(dark)).padding(start = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Sym.Person, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontSize = 15.sp, color = ink, maxLines = 1)
+            Icon(TripLook.Crowd, contentDescription = null, tint = ink, modifier = Modifier.size(16.6.dp, 9.4.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = TripType.chip, color = ink, maxLines = 1)
         }
     }
 }
@@ -219,10 +340,12 @@ internal fun TransitTripBar(t: TransitItinerary, dest: String, dark: Boolean, in
         BarPill(Sym.Share, stringResource(R.string.place_share), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, {
             shareText(context, tripShareText(t, dest, Clock24.on.value))
         }, Modifier.align(Alignment.CenterVertically))
-        Column(Modifier.weight(1f).align(Alignment.CenterVertically), horizontalAlignment = Alignment.End) {
-            tripDurationLabel(t.durationText)?.let { Text(barDuration(it), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ink) }
-            val arrive = feedClock(t.arrivalEpochSec, t.arrivalText, Clock24.on.value, zone = arrivalZone(t))
-            if (arrive != null) Text(arrive, fontSize = 14.sp, color = dim)
+        Box(Modifier.weight(1f).align(Alignment.CenterVertically), contentAlignment = Alignment.CenterEnd) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) { // the two baselines 41 px apart
+                tripDurationLabel(t.durationText)?.let { Text(barDuration(it), style = TripType.barTitle, color = ink) }
+                val arrive = feedClock(t.arrivalEpochSec, t.arrivalText, Clock24.on.value, zone = arrivalZone(t))
+                if (arrive != null) Text(arrive, style = TripType.line.copy(letterSpacing = 0.1.sp), color = dim)
+            }
         }
     }
 }
@@ -234,12 +357,12 @@ private fun BarPill(
 ) {
     Row(
         modifier.height(40.dp).clip(CircleShape).background(bg).dpadHighlight(CircleShape)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(start = 12.dp, end = 16.dp), // Start 152 px, Save 151
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(TripLook.PILL_ICON))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(label, color = fg, style = TripType.chip, maxLines = 1)
     }
 }
 
@@ -261,7 +384,7 @@ private fun TripTimelineRow(
     crowding: TransitCrowding? = null,
 ) {
     val use24 = Clock24.on.value
-    val dotted = dim.copy(alpha = 0.7f)
+    val dotted = railDotColor(dark)
     val line = lineColorOf(row.step)
     // What the rail carries above and below the node: (color, dotted); null = nothing.
     val above: Pair<Color, Boolean>?
@@ -276,67 +399,79 @@ private fun TripTimelineRow(
     }
     val centered = row.kind == TripRowKind.WALK || row.kind == TripRowKind.RIDE
     val bg = SheetPalette.bg(dark)
-    // The rail scales with the screen's width.
-    val sw = LocalConfiguration.current.screenWidthDp.dp
-    val railW = sw * 0.154f
-    val bar = sw * 0.0426f
-    val dotDia = sw * 0.021f
-    val dotPitch = sw * 0.044f
-    val node = sw * 0.047f
+    val top = stopTopDp(row.kind, prev).dp
+    val nodeY = top + 12.5.dp // the middle of the stop's name
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(
-            Modifier.width(railW).fillMaxHeight().drawBehind {
-                val ny = if (centered) size.height / 2f else NODE_Y.toPx()
-                above?.let { (c, d) -> railSegment(c, d, 0f, ny, bar.toPx(), dotDia.toPx(), dotPitch.toPx()) }
-                below?.let { (c, d) -> railSegment(c, d, ny, size.height, bar.toPx(), dotDia.toPx(), dotPitch.toPx()) }
+            Modifier.width(RAIL_W).fillMaxHeight().drawBehind {
+                // A walk's row has 24.5 dp over its rules and 17.5 under them, so its middle is not the row's.
+                val ny = if (row.kind == TripRowKind.WALK) size.height / 2f + 3.5.dp.toPx() else if (centered) size.height / 2f else nodeY.toPx()
+                // The bar runs 5 px past the last stop's node and ends round.
+                val end = if (row.kind == TripRowKind.ALIGHT) ny + (STOP_NODE / 2f + 3.dp).toPx() else ny
+                val clear = (if (row.kind == TripRowKind.WALK) 24.6.dp else 22.3.dp).toPx() // from a node's middle to the first dot's
+                above?.let { (c, d) -> if (d) railDots(c, ny - clear, 0f) else railBar(c, 0f, end, roundEnd = row.kind == TripRowKind.ALIGHT) }
+                below?.let { (c, d) -> if (d) railDots(c, ny + clear, size.height) else railBar(c, ny, size.height, roundEnd = false) }
             },
-            contentAlignment = if (centered) Alignment.Center else Alignment.TopCenter,
         ) {
-            Box(if (centered) Modifier else Modifier.padding(top = NODE_Y - 14.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.width(RAIL_X * 2).then(if (centered) Modifier.fillMaxHeight().padding(top = if (row.kind == TripRowKind.WALK) 7.dp else 0.dp) else Modifier.padding(top = nodeY - 12.dp).height(24.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
                 when (row.kind) {
-                    TripRowKind.ORIGIN -> Box(Modifier.size(20.dp).clip(CircleShape).background(bg).border(4.dp, STOP_BLUE, CircleShape))
-                    TripRowKind.DEST -> Icon(Sym.Place, contentDescription = null, tint = PIN_RED, modifier = Modifier.size(28.dp))
-                    TripRowKind.WALK -> Icon(Sym.DirectionsWalk, contentDescription = null, tint = ink, modifier = Modifier.background(bg).padding(vertical = 3.dp).size(22.dp))
-                    TripRowKind.BOARD -> Box(Modifier.size(28.dp).clip(CircleShape).background(line), contentAlignment = Alignment.Center) {
-                        val fg = parseHexColor(row.step?.line?.textColorHex) ?: if (line.luminance() > 0.5f) Color(0xFF202124) else Color.White
-                        Icon(transitModeIcon(row.step?.mode ?: TransitMode.GENERIC), contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+                    // The pale halo, the white ring and the blue middle: 42, 23 and 19 px.
+                    TripRowKind.ORIGIN -> Box(Modifier.size(24.dp).clip(CircleShape).background(if (dark) Color(0xFF42536D) else Color(0xFFD9E7FD)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(11.dp).clip(CircleShape).background(if (dark) Color(0xFF1D75E8) else STOP_BLUE))
+                        }
                     }
-                    TripRowKind.ALIGHT -> Box(Modifier.size(node).clip(CircleShape).background(Color.White))
+                    TripRowKind.DEST -> TripPin(Modifier.offset(y = 13.85.dp)) // its top 2 px over the name's
+                    TripRowKind.WALK -> Icon(Sym.DirectionsWalk, contentDescription = null, tint = TripLook.rowInk(dark), modifier = Modifier.background(bg).padding(vertical = 6.dp).size(20.dp))
+                    TripRowKind.BOARD -> BoardingNode(transitModeIcon(row.step?.mode ?: TransitMode.GENERIC), dark)
+                    TripRowKind.ALIGHT -> Box(Modifier.size(STOP_NODE).clip(CircleShape).background(Color.White))
                     TripRowKind.RIDE -> Unit
                 }
             }
         }
-        Column(Modifier.weight(1f).padding(bottom = if (row.kind == TripRowKind.RIDE || row.kind == TripRowKind.BOARD) 4.dp else 14.dp)) {
+        Column(Modifier.weight(1f).padding(top = if (centered) 0.dp else top, bottom = if (row.kind == TripRowKind.BOARD) 16.dp else 2.dp)) {
             when (row.kind) {
                 TripRowKind.ORIGIN, TripRowKind.DEST, TripRowKind.ALIGHT -> {
-                    NameLine(row.title.orEmpty(), tripClock(row.time, use24), ink)
+                    NameLine(row.title.orEmpty(), tripClock(row.time, use24), TripLook.title(dark))
                     row.step?.takeIf { row.kind == TripRowKind.ALIGHT && it.mode == TransitMode.BIKE_SHARE }?.let { BikeShareStopCount(it, pickup = false, dim) }
                 }
-                TripRowKind.WALK -> WalkBody(row, ink, dim, onWalkDirections)
+                TripRowKind.WALK -> WalkBody(row, TripLook.title(dark), dim, onWalkDirections)
                 TripRowKind.BOARD -> BoardBody(row, also, ink, dim, dark, crowding)
-                TripRowKind.RIDE -> RideBody(row.step, ink, dim)
+                TripRowKind.RIDE -> RideBody(row.step, TripLook.title(dark), dim)
             }
         }
     }
 }
 
-private fun DrawScope.railSegment(color: Color, dotted: Boolean, y0: Float, y1: Float, bar: Float, dotDia: Float, dotPitch: Float) {
-    val x = size.width / 2f
-    if (dotted) drawLine(
-        color, Offset(x, y0), Offset(x, y1), strokeWidth = dotDia, cap = StrokeCap.Round,
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, dotPitch), 0f),
-    ) else drawLine(color, Offset(x, y0), Offset(x, y1), strokeWidth = bar)
+/** The dots of a walk, from the one nearest the node at [first] outward until their middle would pass [limit]; short rows have none. */
+private fun DrawScope.railDots(color: Color, first: Float, limit: Float) {
+    val step = DOT_PITCH.toPx() * if (limit < first) -1 else 1
+    if (first < 0f || first > size.height) return
+    var y = first
+    while (if (step < 0) y >= limit else y <= limit) { drawCircle(color, DOT.toPx() / 2f, Offset(RAIL_X.toPx(), y)); y += step }
+}
+
+private fun DrawScope.railBar(color: Color, y0: Float, y1: Float, roundEnd: Boolean) {
+    val x = RAIL_X.toPx()
+    val bar = BAR.toPx()
+    if (roundEnd) {
+        drawLine(color, Offset(x, y0), Offset(x, y1 - bar / 2f), strokeWidth = bar)
+        drawCircle(color, bar / 2f, Offset(x, y1 - bar / 2f))
+    } else drawLine(color, Offset(x, y0), Offset(x, y1), strokeWidth = bar)
 }
 
 /** The thin line above and below the walk and ride rows. */
 @Composable
-private fun RowDivider(dim: Color) = Box(Modifier.fillMaxWidth().height(1.dp).background(dim.copy(alpha = 0.35f)))
+private fun RowDivider() = Box(Modifier.fillMaxWidth().height(1.dp).background(TripLook.rule(app.vela.ui.theme.isAppInDarkTheme())))
 
 @Composable
 private fun NameLine(name: String, time: String?, ink: Color) {
-    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Top) {
-        Text(name, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, color = ink, modifier = Modifier.weight(1f))
-        if (time != null) Text(time, fontSize = 15.sp, color = ink, modifier = Modifier.padding(start = 12.dp, top = 3.dp))
+    Row(verticalAlignment = Alignment.Top) {
+        Text(name, style = TripType.stop, color = ink, modifier = Modifier.weight(1f))
+        if (time != null) Text(time, style = TripType.line.copy(lineHeight = 25.sp), color = ink, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -356,19 +491,21 @@ private fun WalkBody(row: TripRow, ink: Color, dim: Color, onWalkDirections: sus
     // "Walk 2 min (70 m), then wait for up to 4 min" on one line; a change of vehicle inside a station has no distance.
     val walkText = if (dist != null) stringResource(R.string.transit_trip_walk_dist, dur, dist) else stringResource(R.string.transit_trip_walk_about, dur)
     val text = row.waitMin?.let { stringResource(R.string.transit_trip_walk_then_wait, walkText, it) } ?: walkText
-    RowDivider(dim)
+    Spacer(Modifier.height(24.5.dp))
+    RowDivider()
     Row(
-        Modifier.fillMaxWidth().then(if (canOpen) Modifier.dpadHighlight(RoundedCornerShape(8.dp)).clickable { open = !open } else Modifier).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().then(if (canOpen) Modifier.dpadHighlight(RoundedCornerShape(8.dp)).clickable { open = !open } else Modifier).heightIn(min = 51.5.dp).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 16.sp, color = ink, modifier = Modifier.weight(1f))
-        if (canOpen) Icon(if (open) Sym.ExpandLess else Sym.ChevronRight, contentDescription = stringResource(R.string.place_show_steps), tint = dim, modifier = Modifier.size(22.dp))
+        Text(text, style = TripType.body.copy(lineHeight = 20.sp), color = ink, modifier = Modifier.weight(1f))
+        if (canOpen) Icon(if (open) Sym.ExpandLess else Sym.NavigateNext, contentDescription = stringResource(R.string.place_show_steps), tint = TripLook.fine(app.vela.ui.theme.isAppInDarkTheme()), modifier = Modifier.size(23.4.dp))
     }
-    RowDivider(dim)
+    RowDivider()
+    Spacer(Modifier.height(17.5.dp))
     if (open && canOpen) Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         when (val list = steps) {
             null -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            else -> list.forEach { Text("•  $it", fontSize = 13.sp, color = dim) }
+            else -> list.forEach { Text("•  $it", style = TripType.fine, color = dim) }
         }
     }
 }
@@ -381,22 +518,23 @@ private fun BoardBody(row: TripRow, also: List<TransitItinerary>, ink: Color, di
     val (face, meridiem) = splitClockText(tripClock(row.time, use24))
     val live = s.delayText != null || s.boardStop?.realtime == true
     val late = s.delayText?.endsWith("late") == true
-    Text(row.title.orEmpty(), fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, color = ink, modifier = Modifier.padding(top = 10.dp))
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val fine = TripLook.fine(dark)
+    Text(row.title.orEmpty(), style = TripType.stop, color = TripLook.title(dark))
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.5.dp)) {
                 s.line?.let { GLinePill(it, dark) }
-                s.headsign?.let { Text(it, fontSize = 16.sp, color = ink, maxLines = 2, modifier = Modifier.weight(1f, fill = false)) }
+                s.headsign?.let { Text(it, style = TripType.body.copy(lineHeight = 20.sp), color = TripLook.rowInk(dark), maxLines = 2, modifier = Modifier.weight(1f, fill = false)) }
             }
+            // Late and early in the list's colors; a plain "Live" is gray.
             if (s.mode != TransitMode.BIKE_SHARE) Text(
                 s.delayText ?: stringResource(if (live) R.string.place_transit_live else R.string.place_transit_scheduled),
-                fontSize = 16.sp,
-                color = if (late) SheetPalette.TrafficRed else if (live) SheetPalette.statusGreen(dark) else dim,
+                style = TripType.line, color = if (late) (if (dark) Color(0xFFF28B82) else Color(0xFFD93025)) else fine,
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(face, fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, color = ink)
-            if (meridiem != null) Text(meridiem, fontSize = 14.sp, color = dim)
+            Text(face, style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Normal), color = TripLook.title(dark), modifier = Modifier.offset(y = 1.2.dp))
+            if (meridiem != null) Text(meridiem, style = TripType.fine.copy(fontSize = 11.sp, lineHeight = 14.sp), color = fine)
         }
     }
     if (s.mode == TransitMode.BIKE_SHARE) BikeShareStopCount(s, pickup = true, dim)
@@ -404,7 +542,15 @@ private fun BoardBody(row: TripRow, also: List<TransitItinerary>, ink: Color, di
     val alsoTimes = alsoAtTimes(also, use24)
     if (alsoTimes.isNotEmpty()) {
         val times = alsoTimes.joinToString(", ")
-        Text(stringResource(R.string.transit_trip_also_at, times), fontSize = 14.sp, color = dim, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+        val full = stringResource(R.string.transit_trip_also_at, times)
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(full)
+                val at = full.indexOf(times)
+                if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Medium), at, at + times.length)
+            },
+            style = TripType.body, color = TripLook.title(dark), modifier = Modifier.padding(top = 16.dp),
+        )
     }
 }
 
@@ -418,24 +564,24 @@ private fun RideBody(s: TransitStep?, ink: Color, dim: Color) {
     val dur = tripDurationLabel(s.durationText)
     val stops = s.numStops?.let { pluralStringResource(R.plurals.place_transit_stops, it, it) }
     val canOpen = s.intermediateStops.isNotEmpty()
-    RowDivider(dim)
+    RowDivider()
     Row(
-        Modifier.fillMaxWidth().then(if (canOpen) Modifier.dpadHighlight(RoundedCornerShape(8.dp)).clickable { open = !open } else Modifier).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().then(if (canOpen) Modifier.dpadHighlight(RoundedCornerShape(8.dp)).clickable { open = !open } else Modifier).heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (canOpen) Icon(if (open) Sym.ExpandLess else Sym.ExpandMore, contentDescription = stringResource(R.string.place_show_steps), tint = ink, modifier = Modifier.padding(end = 12.dp).size(22.dp))
+        if (canOpen) Icon(if (open) Sym.ExpandLess else Sym.ExpandMore, contentDescription = stringResource(R.string.place_show_steps), tint = ink, modifier = Modifier.padding(end = 4.dp).offset(x = (-6).dp).size(24.dp))
         val label = when {
             stops != null && dur != null -> stringResource(R.string.transit_trip_ride, stops, dur)
             else -> (stops ?: dur)?.let { stringResource(R.string.transit_trip_ride_time, it) } ?: ""
         }
-        Text(label, fontSize = 16.sp, color = ink)
+        Text(label, style = TripType.body, color = ink)
     }
-    if (!open) RowDivider(dim)
+    if (!open) RowDivider()
     if (open && canOpen) Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         s.intermediateStops.forEach { st ->
             Row(verticalAlignment = Alignment.Top) {
-                Text(st.name, fontSize = 15.sp, color = ink, modifier = Modifier.weight(1f))
-                tripClock(st.timeText, use24)?.let { Text(it, fontSize = 14.sp, color = dim, modifier = Modifier.padding(start = 12.dp)) }
+                Text(st.name, style = TripType.body, color = ink, modifier = Modifier.weight(1f))
+                tripClock(st.timeText, use24)?.let { Text(it, style = TripType.line, color = dim, modifier = Modifier.padding(start = 12.dp)) }
             }
         }
     }

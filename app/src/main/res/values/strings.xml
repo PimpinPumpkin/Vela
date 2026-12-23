@@ -1000,6 +1000,7 @@
     <string name="place_transit_leaves_now">now</string>
     <string name="place_transit_on_time">on time</string>
     <string name="place_transit_scheduled_at">Scheduled at %1$s</string> <!-- format: clock time -->
+    <string name="transit_add_calendar">Add to Calendar</string>
     <string name="transit_alert_more">More info</string>
     <string name="transit_crowd_crowded">Crowded</string>
     <string name="transit_crowd_not">Not crowded</string>

@@ -8625,17 +8625,17 @@ class MapViewModel @Inject constructor(
         val timeEpochSec = if (timeModeIn == 0 && demo != null) demo else timeEpochSecIn
         val google = if (googleOff()) emptyList() else runCatching { webDirections.transit(origin, dest, timeMode, timeEpochSec, prefer, routePref) }.getOrDefault(emptyList())
         val walkOnly = app.vela.core.data.transit.TransitOrder.walkOnly(google)
-        if (google.isNotEmpty() && !walkOnly) return google
+        if (google.isNotEmpty() && !walkOnly) return google.map { app.vela.ui.place.withLiveTimes(it) }
         val planned = withContext(Dispatchers.IO) {
             runCatching { app.vela.core.data.transit.Transitous.plan(http, origin, dest, timeMode, timeEpochSec, prefer) }.getOrDefault(emptyList())
         }
         if (walkOnly) {
             val out = app.vela.core.data.transit.TransitOrder.ridesBeforeWalk(google, planned, routePref)
             android.util.Log.i("VelaTransit", "google walk only: planner rides ${out.size - google.size}")
-            return out
+            return out.map { app.vela.ui.place.withLiveTimes(it) }
         }
         // The open planner has no such flag here: order its answers by the same preference.
-        return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
+        return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref).map { app.vela.ui.place.withLiveTimes(it) }
     }
 
     private var transitJob: Job? = null
