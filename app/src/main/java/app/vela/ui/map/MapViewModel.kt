@@ -417,6 +417,8 @@ data class MapUiState(
     val resultsCollapsed: Boolean = false,
     val recents: List<RecentQuery> = emptyList(),
     val recentPlaces: List<RecentPlace> = emptyList(),
+    /** What was done with places, newest first: the Saved sheet's Recent activity. */
+    val placeActivity: List<app.vela.core.data.PlaceActivity> = emptyList(),
     val saved: List<SavedPlace> = emptyList(),
     /** The user's saved routes (issue #622), newest first. */
     val savedRoutes: List<app.vela.core.model.SavedRoute> = emptyList(),
@@ -521,6 +523,7 @@ class MapViewModel @Inject constructor(
     private val navSession: NavSession,
     private val recentStore: RecentSearchStore,
     private val recentPlaceStore: RecentPlaceStore,
+    private val activityStore: app.vela.core.data.PlaceActivityStore,
     private val savedStore: SavedPlaceStore,
     private val parkingStore: app.vela.core.data.ParkingStore,
     private val listStore: app.vela.core.data.PlaceListStore,
@@ -998,6 +1001,7 @@ class MapViewModel @Inject constructor(
                 voiceSpeed = savedSpeed,
                 recents = recentStore.recent(), saved = savedStore.saved(), savedRoutes = savedRouteStore.all(),
                 recentPlaces = recentPlaceStore.recent(),
+                placeActivity = activityStore.activity(),
                 home = shortcutStore.get(ShortcutKind.HOME), work = shortcutStore.get(ShortcutKind.WORK),
             )
         }
@@ -2017,6 +2021,8 @@ class MapViewModel @Inject constructor(
     fun clearRecents() {
         recentStore.clear()
         recentPlaceStore.clear()
+        activityStore.clear()
+        _state.update { it.copy(placeActivity = emptyList()) }
         _state.update { it.copy(recents = emptyList(), recentPlaces = emptyList()) }
     }
 
@@ -2240,7 +2246,21 @@ class MapViewModel @Inject constructor(
         // A business that hides its address would come back from the recents at Google's stand-in point.
         if (app.vela.core.search.UnlocatedPlaces.has(sp.featureId)) return
         recentPlaceStore.add(sp)
-        _state.update { it.copy(recentPlaces = recentPlaceStore.recent()) }
+        _state.update { it.copy(recentPlaces = recentPlaceStore.recent(), placeActivity = activityStore.record(sp, app.vela.core.data.PlaceActivityStore.KIND_VIEWED)) }
+    }
+
+    init { app.vela.ui.place.PlaceActivityLog.record = ::recordActivity }
+
+    /** One line of the Saved sheet's Recent activity: on the phone only, emptied by Clear history. */
+    fun recordActivity(place: Place, kind: String) {
+        if (app.vela.core.search.UnlocatedPlaces.has(place)) return
+        val list = activityStore.record(SavedPlace.of(place), kind)
+        _state.update { it.copy(placeActivity = list) }
+    }
+
+    fun removeActivity(entry: app.vela.core.data.PlaceActivity) {
+        val list = activityStore.remove(entry)
+        _state.update { it.copy(placeActivity = list) }
     }
 
     // --- Home / Work shortcuts -------------------------------------------------
@@ -2386,6 +2406,7 @@ class MapViewModel @Inject constructor(
         // its id (SavedPlace.awaitsListing): that one is looked up when it is next opened online.
         savedStore.toggle(held ?: SavedPlace.of(p).copy(bare = !p.isListing()))
         _state.update { it.copy(saved = savedStore.saved()) }
+        if (held == null) recordActivity(p, app.vela.core.data.PlaceActivityStore.KIND_SAVED)
     }
 
     fun selectSaved(sp: SavedPlace) {
@@ -6757,7 +6778,10 @@ class MapViewModel @Inject constructor(
         if (!picking) routeToSelected()
     }
 
-    fun routeToSelected() = routeToSelectedFrom(null)
+    fun routeToSelected() {
+        _state.value.selected?.let { recordActivity(it, app.vela.core.data.PlaceActivityStore.KIND_DIRECTIONS) }
+        routeToSelectedFrom(null)
+    }
 
     /** Directions to the selected place from [from], null for your location. */
     private fun routeToSelectedFrom(from: Place?) {
@@ -6868,6 +6892,7 @@ class MapViewModel @Inject constructor(
 
     fun addPlaceToList(listId: String, place: Place) {
         _state.update { it.copy(lists = listStore.addPlace(listId, app.vela.core.model.ListPlace.of(place))) }
+        recordActivity(place, app.vela.core.data.PlaceActivityStore.KIND_SAVED)
     }
 
     fun removePlaceFromList(listId: String, place: Place) {

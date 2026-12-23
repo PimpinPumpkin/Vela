@@ -1099,6 +1099,7 @@ fun PlaceSheet(
                 place.phone?.let { ph ->
                     ActionPill(Sym.Call, stringResource(R.string.place_call)) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
+                        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }
                 }
@@ -1304,6 +1305,7 @@ fun PlaceSheet(
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
+                        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2715,6 +2717,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
                             color = if (phone != null) MaterialTheme.colorScheme.primary else dim,
                             modifier = if (phone != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable {
                                 val dialable = "tel:" + phone.filter { it.isDigit() || it == '+' }
+                                PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                                 runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                             } else Modifier,
                         )
@@ -3854,7 +3857,10 @@ internal fun shareText(context: Context, text: String) {
 }
 
 /** A result card's Share. */
-internal fun sharePlace(context: Context, place: Place) = shareText(context, sharePlaceText(place))
+internal fun sharePlace(context: Context, place: Place) {
+    PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_SHARED)
+    shareText(context, sharePlaceText(place))
+}
 
 /** The Menu tab: the menu-tagged gallery photos as a browsable 2-up grid (tap → full-screen).
  *  Only mounted when the place HAS menu photos, so no empty state is needed. Plain Column of
@@ -4725,6 +4731,7 @@ private fun SharePill(place: Place) {
     val lng = place.location.lng
 
     fun share(text: String) {
+        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_SHARED)
         shareText(context, text)
         open = false
     }
@@ -5394,4 +5401,9 @@ private fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.com
     val w = c.maxWidth + s + end.roundToPx()
     val p = m.measure(c.copy(minWidth = w, maxWidth = w))
     layout(c.maxWidth, p.height) { p.place(-s, 0) }
+}
+
+/** Calls and shares start in the sheet's own intents; the view model sets [record] to log them in Recent activity. Null = nobody listening. */
+object PlaceActivityLog {
+    @Volatile var record: ((app.vela.core.model.Place, String) -> Unit)? = null
 }
