@@ -183,8 +183,9 @@ object BingStreetside {
         return (255 shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
+    /** Asked uncompressed: the list's gzip reply ends without its closing bytes, which OkHttp takes for a broken one, so no picture was ever found. */
     private fun get(http: OkHttpClient, url: String): ByteArray? = runCatching {
-        val req = Request.Builder().url(url).header("User-Agent", source().userAgent).build()
+        val req = Request.Builder().url(url).header("User-Agent", source().userAgent).header("Accept-Encoding", "identity").build()
         http.newBuilder().cookieJar(CookieJar.NO_COOKIES).build().newCall(req).execute().use { r ->
             r.body?.takeIf { r.isSuccessful && it.contentLength() < MAX_BYTES }?.bytes()
         }
