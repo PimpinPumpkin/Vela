@@ -1131,6 +1131,9 @@ the page fills it after load, and a small stub sits beside it.
   link. The credit at the bottom left is the reviewer's name, picture and the review's age when a loaded
   review has the photo (`PhotoCredits`, no request), else the photo's month, and the source of a photo
   that is not Google's.
+  Behind a photo lies its own middle, enlarged (`backdropScale`), blurred and at 60 percent brightness, from Android
+  12 on. In a swipe each page brings its backdrop, credit and buttons with it and is as bright as the share of it
+  on screen (`pageShift`, `pageAlpha`).
 - A photo's date is kept as a day (`PhotoAge`). The strip labels photos from the last month ("22 days
   ago"); the viewer and the Menu tab show the month.
 - Business posts from `paths.updates` land in `Place.updates` with no extra request. Overview
