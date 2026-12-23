@@ -7525,6 +7525,20 @@ the shared 12 s timeout cuts it off.
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
+- A drive that starts at the parked car (`core/nav/CarWalk`): with a parking spot saved 100 m to 1.5 km away
+  (`MIN_WALK_M`, `MAX_WALK_M`), the drive is planned from the car and the walk to it is added to its time
+  (`Route.walkToCarSeconds`, `doorToDoorSeconds`), when walk, drive (8 m/s) and 2 min to the door beat walking
+  straight there (1.3 m/s), the destination is over 400 m away and over 300 m from the car. The distance to
+  the car is taken from where you plan. A spot the car has left does not count (`ParkingStore.carSpot`; `CarWalk.left`
+  marks it at 4 m/s in a guided drive, or at 7 m/s within 400 m of it without one); it stays on the map and in the
+  history, and saving a spot or putting one back takes the mark away. The walk is the foot
+  router's, else the straight line. Both choosers say "Includes a 5 min walk to your car" under the time
+  (`CarWalkRow`), and a tap plans that destination from here instead. The arrival clock counts the walk. Not for a
+  start picked by hand, a reversed trip, a link's own route, a one-tap Start, or while moving over 3 m/s: then you
+  are in the car. Start pressed over 150 m from the car (`START_FROM_ME_M`) plans the drive from where you are, as a
+  start picked elsewhere does.
+- A drive that ended over 40 m from its destination (`WALK_ON_M`) offers "Walk the last 350 ft" on its arrival card
+  (`ParkingActions.walkOn`): guidance on foot to the same place. The mode picked last stays the default.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix

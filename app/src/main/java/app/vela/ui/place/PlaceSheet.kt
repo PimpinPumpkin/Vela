@@ -2001,17 +2001,18 @@ fun DirectionsPanel(
                     // Fastest ETA across the alternates (list is sorted fastest-first, but take the min
                     // so the "+N min" deltas are robust even if two tie) → each slower route shows how much
                     // longer it is, Google-style, so you can weigh the alternates at a glance.
-                    val fastestEta = routes.minOf { it.durationInTrafficSeconds ?: it.durationSeconds }
+                    val fastestEta = routes.minOf { it.doorToDoorSeconds }
                     // The tag follows the ETA, not the position: with avoid-cameras on, the
                     // low-camera pick leads the list and the true fastest can sit below it -
                     // tagging row 0 called a slower route "Fastest" (screenshot-caught 2026-07-14).
-                    val fastestIdx = routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastestEta }
+                    val fastestIdx = routes.indexOfFirst { it.doorToDoorSeconds == fastestEta }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         routes.forEachIndexed { i, r ->
                             val selected = r === activeRoute || (activeRoute == null && i == 0)
                             RouteOption(r, selected, fastestEtaSeconds = fastestEta, isFastest = i == fastestIdx, dark = dark, ink = ink, dim = dim, flockCount = flockOnRoute.getOrElse(i) { 0 }) { onSelectRoute(i) }
                         }
                     }
+                    app.vela.ui.CarWalkRow(activeRoute ?: routes.first(), dim)
                     Spacer(Modifier.height(14.dp))
                     Text(stringResource(R.string.place_search_along_route), style = MaterialTheme.typography.labelMedium, color = dim)
                     Spacer(Modifier.height(6.dp))
@@ -2168,8 +2169,8 @@ internal fun DepartTimeChooser(
     LaunchedEffect(pickKey) { if (kept == null && DepartPick.dropped()) onTimeSelected(0, null) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-    val nowDur = route?.let { it.durationInTrafficSeconds ?: it.durationSeconds } ?: 0.0
-    val range = route?.typicalRangeSeconds
+    val nowDur = route?.let { it.doorToDoorSeconds } ?: 0.0
+    val range = route?.typicalRangeSeconds?.let { (lo, hi) -> (route.walkToCarSeconds ?: 0.0).let { lo + it to hi + it } }
     val fmt = app.vela.ui.clockTimeFormatter()
     val dateFmt = java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d")
 
@@ -2335,7 +2336,7 @@ private fun PickerDialog(onConfirm: () -> Unit, onDismiss: () -> Unit, content: 
  *  alternate shows how much longer it is ("+5 min") so the choice is legible at a glance. */
 @Composable
 private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, isFastest: Boolean, dark: Boolean, ink: Color, dim: Color, flockCount: Int = 0, onClick: () -> Unit) {
-    val etaSeconds = r.durationInTrafficSeconds ?: r.durationSeconds
+    val etaSeconds = r.doorToDoorSeconds
     val eta = formatDuration(etaSeconds)
     val etaColor = trafficEtaColor(r) ?: ink
     // Delta vs the fastest, rounded to the nearest minute. Only ONE route wears the "Fastest" tag
