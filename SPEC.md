@@ -7074,6 +7074,15 @@ when the feature ids match. Two requests at most.
   Photon weighs a place's importance against its distance from the user, so "Berlin" typed near
   Munich lists the city first; Vela's own places match any name or address that carries the
   typed word, and led with them the city was off the list.
+- A row named as typed whose kind is not the one the name says goes last (`OpenRank.kindsLast`,
+  `NameKind`): a library in the "Northwestern Memorial Hospital" is not the hospital. Kinds only
+  (hospital, beach, museum, airport, university, library, theater, stadium, church, zoo), in a few
+  languages; a row without a kind, an area and a landmark are never judged.
+- While typing, the open search's rows are ordered by `OpenRank.order`: how the text fits the name
+  (whole, its beginning, every word, only with the address), then how much of a place it is
+  (Photon's order, a landmark or an area before a shop, a stop, a car park or a part of a place,
+  other rows named after it), then the distance. A house number goes by number, street and distance
+  alone. Rows of one name within 300 m are one row, unless their house numbers differ.
 - Switch `openNameLead` (on). Off: Photon is asked after Vela's own places, a name that Vela's
   own data finds within the view span of the view's center (at least `GOOGLE_FREE_NEAR_M`, 3 km,
   and at most `GOOGLE_FREE_NEAR_CAP_M`, 25 km) is answered by them alone, and Vela's own places
