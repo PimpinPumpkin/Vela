@@ -1814,6 +1814,12 @@
     <string name="settings_page_transitions">Page transitions</string>
     <string name="settings_page_transitions_hint">Animate pages and bottom sheets as they open and close, and preview the previous page as you swipe back.</string>
     <string name="place_avoid_label">Avoid</string>
+    <!-- The page the options button of a drive's route sheet opens, a switch for each. -->
+    <string name="trip_options_title">Trip options</string>
+    <string name="trip_options_tolls">Avoid tolls</string>
+    <string name="trip_options_highways">Avoid highways</string>
+    <string name="trip_options_ferries">Avoid ferries</string>
+    <string name="trip_options_cameras">Avoid surveillance cameras</string>
     <string name="place_avoid_short_tolls">Tolls</string>
     <string name="place_avoid_short_highways">Highways</string>
     <string name="place_avoid_short_ferries">Ferries</string>
