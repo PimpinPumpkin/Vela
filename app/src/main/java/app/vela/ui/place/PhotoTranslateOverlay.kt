@@ -45,26 +45,11 @@ internal fun TranslateToggleButton(on: Boolean, onClick: () -> Unit) {
         if (on) MaterialTheme.colorScheme.primary else null, onClick)
 }
 
-/** The Convert prices toggle beside Translate: same 48 dp target, 40 dp dark scrim disc when off, primary fill when on. */
+/** The Convert prices toggle beside Translate, in the same form. */
 @Composable
 internal fun CurrencyToggleButton(on: Boolean, onClick: () -> Unit) {
-    val description = stringResource(R.string.place_photo_currency)
-    val bg = if (on) MaterialTheme.colorScheme.primary else TOGGLE_OFF_SCRIM
-    Box(
-        Modifier
-            .size(48.dp)
-            .semantics { contentDescription = description }
-            .dpadHighlight(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(bg).border(1.dp, TOGGLE_RIM, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SymOutlined.LocalAtm, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
-    }
+    ViewerColumnButton(SymOutlined.LocalAtm, stringResource(R.string.place_photo_currency),
+        if (on) MaterialTheme.colorScheme.primary else null, onClick)
 }
 
 /**
