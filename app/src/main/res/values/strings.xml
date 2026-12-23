@@ -1824,4 +1824,15 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <string name="place_viewer_more">More options</string>
+    <string name="place_viewer_copy_link">Copy link</string>
+    <string name="place_viewer_link_copied">Link copied</string>
+    <plurals name="timeline_age_years">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
+    <plurals name="timeline_age_months">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
 </resources>

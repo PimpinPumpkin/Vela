@@ -3,6 +3,13 @@ package app.vela.ui.place
 import app.vela.ui.icons.Sym
 
 import android.graphics.Bitmap
+import app.vela.core.model.distanceTo
+import app.vela.core.model.bearingTo
+import app.vela.ui.item
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -94,17 +101,34 @@ fun StreetViewScreen(
     onMove: (StreetViewLink) -> Unit,
     onTimeTravel: (StreetViewTime) -> Unit,
     onPose: (lat: Double, lng: Double, yawDeg: Float) -> Unit = { _, _, _ -> },
+    /** The place it was opened from: its sheet stays under the picture until the first step, its name stands in the picture. */
+    place: StreetViewPlace? = StreetViewFrom.place.value,
 ) {
-    var full by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(true) }
+    var datesOpen by remember { mutableStateOf(false) }
+    var sheetPx by remember { mutableIntStateOf(0) }
+    // The pane's share of the screen; the map slides in under it (and out again).
+    val share = remember { androidx.compose.animation.core.Animatable(1f) }
+    var showsFull by remember { mutableStateOf(true) } // which way the split button points: changes at the tap
+    // The place's sheet leaves with the first step; the sheet of the spot takes over.
+    var steppedTo by remember { mutableStateOf<String?>(null) }
+    val away = if (place == null || pano == null) 0.0 else app.vela.core.model.LatLng(pano.lat, pano.lng).distanceTo(place.at)
+    val atPlace = place != null && steppedTo == null && away < BUBBLE_MAX_M
+    // Live camera yaw / pitch / fov, polled each frame so the arrows track where you look.
+    var yaw by remember { mutableFloatStateOf(0f) }
+    var pitch by remember { mutableFloatStateOf(SV_PITCH_DEG) }
+    var fov by remember { mutableFloatStateOf(SV_FOV_DEG) }
+    // How many degrees the picture shows top to bottom: the same in both pane sizes, a pinch changes it.
+    var vDeg by remember { mutableFloatStateOf(SV_FOV_DEG) }
     // D-pad focus ring (fork-only): pano look-around <-> the overlay controls. Predictable
     // ORDER, not spatial - the controls overlap the fullscreen pano box, so directional focus
     // movement can't separate them (docs/dpad.md).
     val rPano = remember { androidx.compose.ui.focus.FocusRequester() }
     val rClose = remember { androidx.compose.ui.focus.FocusRequester() }
     val rFull = remember { androidx.compose.ui.focus.FocusRequester() }
+    val rMenu = remember { androidx.compose.ui.focus.FocusRequester() }
     val rTime = remember { androidx.compose.ui.focus.FocusRequester() }
-    val hasTime = (pano?.history?.size ?: 0) > 1
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val hasTime = !atPlace && (pano?.history?.size ?: 0) > 1
     // Arrow cycling for a control in the ring: forward -> next, back -> prev. OK falls
     // through (the Surface's own onClick activates it); BACK closes the whole viewer.
     fun ringKey(ev: androidx.compose.ui.input.key.KeyEvent, prev: androidx.compose.ui.focus.FocusRequester, next: androidx.compose.ui.focus.FocusRequester): Boolean {
@@ -120,21 +144,21 @@ fun StreetViewScreen(
     // the new pane, covers them.
     var still by remember { mutableStateOf<Bitmap?>(null) }
     val resize = remember { mutableStateOf<(Boolean) -> Unit>({ full = it }) }
-    // Back backs out of full screen first, then closes the viewer.
-    BackHandler(onBack = { if (full) resize.value(false) else onClose() })
+    // Back closes the dates, then the split, then the viewer.
+    BackHandler(onBack = { if (datesOpen) datesOpen = false else if (!full) resize.value(true) else onClose() })
     // At full screen the pano covers the whole map, which then draws nothing under it.
     app.vela.ui.map.CoversWholeMap(on = full)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val screenH = constraints.maxHeight
+    val aspectFull = (constraints.maxWidth.toFloat() / screenH.coerceAtLeast(1)).coerceAtLeast(0.2f)
+    fun aspectOf(f: Boolean) = if (f) aspectFull else aspectFull / HALF_SHARE
     BoxWithConstraints(
-        Modifier.fillMaxWidth().fillMaxHeight(if (full) 1f else HALF_SHARE).coversMap().background(Color.Black),
+        Modifier.fillMaxWidth().fillMaxHeight(share.value).coversMap().background(Color.Black),
     ) {
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
 
-            // Live camera yaw / pitch / fov, polled each frame so the arrows track where you look.
-            var yaw by remember { mutableFloatStateOf(0f) }
-            var pitch by remember { mutableFloatStateOf(0f) }
-            var fov by remember { mutableFloatStateOf(75f) }
             // A step toward a neighbor is under way: the view is moving forward, the arrows are
             // down, and the next pano keeps the direction you were looking (as Google's does).
             var walking by remember { mutableStateOf(false) }
@@ -142,6 +166,8 @@ fun StreetViewScreen(
             fun walk(link: StreetViewLink) {
                 if (walking) return
                 walking = true
+                steppedTo = link.panoId
+                datesOpen = false
                 panoView?.beginWalk()
                 onMove(link)
             }
@@ -152,14 +178,18 @@ fun StreetViewScreen(
                 resize.value = resize@{ toFull ->
                     if (resizing || toFull == full) return@resize
                     val eq = bitmap?.takeUnless { it.isRecycled }
-                    if (pano == null || eq == null) { full = toFull; return@resize }
+                    showsFull = toFull
+                    val to = if (toFull) 1f else HALF_SHARE
+                    if (pano == null || eq == null) { full = toFull; scope.launch { share.snapTo(to) }; return@resize }
                     resizing = true
-                    val aspect = wPx / (hPx * if (toFull) 1f / HALF_SHARE else HALF_SHARE)
+                    val aspect = aspectOf(false)
                     scope.launch {
                         try {
                             still = withContext(Dispatchers.Default) {
-                                cutView(eq, pano.headingDeg, yaw.toDouble(), pitch.toDouble(), topToBottomDeg(fov, aspect), (STILL_H * aspect).toInt().coerceIn(1, 900), STILL_H)
+                                cutView(eq, pano.headingDeg, yaw.toDouble(), pitch.toDouble(), vDeg.toDouble(), (STILL_H * aspect).toInt().coerceIn(1, 900), STILL_H)
                             }
+                            if (!toFull) full = false // the smaller picture is made ready under the still
+                            share.animateTo(to, androidx.compose.animation.core.tween(SPLIT_MS, easing = SPLIT_EASING))
                             full = toFull
                             kotlinx.coroutines.delay(NEW_VIEW_MS)
                         } finally { still = null; resizing = false }
@@ -176,8 +206,8 @@ fun StreetViewScreen(
                 // half-screen hole, reading as "fullscreen just zoomed"). key(view) makes
                 // AndroidView actually swap instances; the effects below are view-keyed so the
                 // fresh view gets the texture and the CURRENT look direction re-fed.
-                // The new view looks as far up or down and is zoomed as the old one was.
-                val view = remember(full) { PanoramaView(ctx).apply { setLook(pitch, fov) } }
+                // The new view looks as far up or down as the old one did and shows as much from top to bottom.
+                val view = remember(full) { PanoramaView(ctx).apply { setLook(pitch, acrossDeg(vDeg, aspectOf(full))) } }
                 DisposableEffect(view) { panoView = view; onDispose { view.onPause() } }
                 // Aim and texture land together, when the picture is in: aiming the new pano's
                 // heading at the OLD picture swung it at every corner while the next one loaded.
@@ -214,6 +244,7 @@ fun StreetViewScreen(
                         yaw = view.currentYawDeg()
                         pitch = view.currentPitchDeg()
                         fov = view.currentFovDeg()
+                        vDeg = topToBottomDeg(fov, aspectOf(full)).toFloat()
                         if (sentYaw.isNaN() || abs(normDeg(yaw - sentYaw)) > 1f) {
                             sentYaw = yaw
                             onPose(posPano.lat, posPano.lng, yaw)
@@ -355,109 +386,97 @@ fun StreetViewScreen(
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
             }
 
-            // Attribution: place label, the shown capture date, and the Google copyright. The
-            // copyright's year is set to the SHOWN capture year (not Google's current-year field),
-            // so it matches the imagery and updates when you go back in time - "© 2026 Google" over
-            // a May 2024 pano read wrong (user 2026-07-15).
-            val label = pano?.addressLabel
-            // Non-breaking spaces INSIDE the date and copyright tokens so they never split across a
-            // wrap - the end-cap was breaking "© 2024 Google" onto two lines, leaving the "©" stranded
-            // above "Google" (user 2026-07-15). Wraps now only happen at the " · " separators.
-            val date = monthYear(shownYear, shownMonth)?.replace(' ', '\u00A0')
-            val copy = run {
-                val base = pano?.copyright ?: "© Google"
-                val withYear = if (shownYear != null && Regex("\\d{4}").containsMatchIn(base))
-                    base.replaceFirst(Regex("\\d{4}"), shownYear.toString())
-                else base
-                withYear.replace(' ', '\u00A0')
+            if (pano != null && bitmap != null && !loading && place != null && away in 3.0..BUBBLE_MAX_M) {
+                PlaceBubble(place.name, app.vela.core.model.LatLng(pano.lat, pano.lng).bearingTo(place.at), { yaw }, { pitch }, { fov })
             }
-            Text(
-                text = listOfNotNull(label?.takeIf { it.isNotBlank() }, date, copy).joinToString("  ·  "),
-                color = Color.White.copy(alpha = 0.85f),
-                // End-cap so a long attribution wraps on the left rather than running under the
-                // bottom-right time-machine chip (user 2026-07-15: they collided).
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 20.dp, end = 84.dp),
-            )
+    }
 
-            // Time machine: a chip bottom-right when the spot has more than one capture. Tapping it
-            // reveals the dates (newest first) above it as pictures; picking one goes to that capture.
-            if (pano != null && pano.history.size > 1) {
-                var open by remember(pano.panoId) { mutableStateOf(false) }
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    // Raised clear of the attribution row so the chip and its expanded date list
-                    // never sit on top of the copyright text (user 2026-07-15).
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 56.dp),
-                ) {
-                    if (open) StreetViewDates(
-                        pano, bitmap, shownYear, shownMonth, { yaw }, onPick = { open = false; onTimeTravel(it) },
-                        onBack = { open = false; runCatching { rTime.requestFocus() } },
-                    )
-                    Surface(
-                        onClick = { open = !open },
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.Black.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .padding(end = 16.dp)
-                            .focusRequester(rTime)
-                            .onKeyEvent { ev ->
-                                if (open && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp) {
-                                    focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up); true
-                                } else ringKey(ev, rFull, rPano)
-                            }
-                            .dpadHighlight(RoundedCornerShape(20.dp)),
-                    ) {
-                        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                            Icon(
-                                Sym.History,
-                                contentDescription = stringResource(R.string.street_view_dates),
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+    // Who took it, and when the shown capture was taken (it follows the date picked).
+    if (pano != null) {
+        val date = monthYear(shownYear, shownMonth)
+        Surface(shape = CircleShape, color = OVER_PICTURE, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 8.dp).height(32.dp)) {
+            Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(listOfNotNull("Google", date).joinToString(" \u00B7 "), color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        }
+    }
+
+    val ctx = LocalContext.current
+    val link = pano?.let { streetViewShareLink(it.panoId, it.lat, it.lng) }
+    val sendLink: () -> Unit = {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, link)
+        if (link != null) runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null)) }
+    }
+    // The menu and the way out.
+    Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp)) {
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            PictureButton(stringResource(R.string.place_viewer_more), Modifier.focusRequester(rMenu).onKeyEvent { ringKey(it, rClose, rFull) }, { menu = true }) {
+                Icon(Sym.MoreVert, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            app.vela.ui.VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                item(stringResource(R.string.place_share)) { menu = false; sendLink() }
+                item(stringResource(R.string.place_viewer_copy_link)) {
+                    menu = false
+                    if (link != null) runCatching {
+                        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("street view", link))
+                        android.widget.Toast.makeText(ctx, R.string.place_viewer_link_copied, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             }
+        }
+        PictureButton(stringResource(R.string.steps_close_cd), Modifier.focusRequester(rClose).onKeyEvent { ringKey(it, if (hasTime) rTime else rFull, rMenu) }, onClose) {
+            Icon(Sym.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+    }
 
-            // Close.
-            Surface(
-                onClick = onClose,
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.45f),
-                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp)
-                    .focusRequester(rClose)
-                    .onKeyEvent { ringKey(it, if (hasTime) rTime else rFull, rFull) }
-                    .dpadHighlight(CircleShape).size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Sym.Close, contentDescription = stringResource(R.string.steps_close_cd), tint = Color.White)
+    // Split / full screen: the bottom right of the picture, above the sheet. The dates row covers it.
+    if (!(full && datesOpen)) {
+        PictureButton(
+            stringResource(R.string.street_view_fullscreen),
+            Modifier.align(Alignment.TopEnd).padding(end = 12.dp)
+                .offset {
+                    val paneEnd = (screenH * share.value).toInt()
+                    val end = if (pano != null || place != null) minOf(paneEnd, screenH - sheetPx) else paneEnd
+                    androidx.compose.ui.unit.IntOffset(0, end - 60.dp.roundToPx())
                 }
-            }
+                .focusRequester(rFull).onKeyEvent { ringKey(it, rMenu, if (hasTime) rTime else rPano) },
+            { resize.value(!full) },
+        ) { androidx.compose.foundation.Canvas(Modifier.size(40.dp)) { drawSplitArrows(inward = showsFull) } }
+    }
 
-            // Fullscreen toggle (Google-style: half-screen over the map by default).
-            Surface(
-                onClick = { resize.value(!full) },
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.45f),
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
-                    .focusRequester(rFull)
-                    .onKeyEvent { ringKey(it, rClose, if (hasTime) rTime else rPano) }
-                    .dpadHighlight(CircleShape).size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (full) Sym.FullscreenExit else Sym.Fullscreen,
-                        contentDescription = stringResource(R.string.street_view_fullscreen),
-                        tint = Color.White,
-                    )
-                }
-            }
+    // The sheet stays at the foot of the screen, under the map of the split view too.
+    val sheet = Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetPx = it.height }
+    if (atPlace && place != null) {
+        StreetViewPlaceSheet(place, sendLink, onClose, sheet)
+    } else if (pano != null) {
+        StreetViewSheet(
+            pano, shownYear, shownMonth, datesOpen, onDates = { datesOpen = it }, onTimeTravel = onTimeTravel, onShare = sendLink,
+            picture = bitmap, yawDeg = { yaw }, linkModifier = Modifier.focusRequester(rTime).onKeyEvent { ringKey(it, rFull, rPano) }, modifier = sheet,
+        )
+    }
     }
 }
 
+/** A 40 dp disc over the picture in a 48 dp touch box. */
+@Composable
+private fun PictureButton(label: String, modifier: Modifier, onClick: () -> Unit, glyph: @Composable () -> Unit) {
+    Box(
+        modifier.size(48.dp).dpadHighlight(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(40.dp).background(OVER_PICTURE, CircleShape), contentAlignment = Alignment.Center) { glyph() } }
+}
+
+private val OVER_PICTURE = Color.Black.copy(alpha = 0.55f)
+/** The map sliding in under the picture. */
+private const val SPLIT_MS = 125
+private val SPLIT_EASING = androidx.compose.animation.core.CubicBezierEasing(0.62f, 0f, 0.33f, 1f)
+/** Farther than this the place is not what you are looking at any more. */
+private const val BUBBLE_MAX_M = 150.0
+
 /** The pane's share of the screen over the map. */
-private const val HALF_SHARE = 0.55f
+private const val HALF_SHARE = 0.5f
 /** Lines of the still that covers a pane changing size, and how long a new view needs before its first picture. */
 private const val STILL_H = 320
 private const val NEW_VIEW_MS = 140L
