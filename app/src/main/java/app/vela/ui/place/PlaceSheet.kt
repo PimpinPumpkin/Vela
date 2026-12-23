@@ -1140,6 +1140,7 @@ fun PlaceSheet(
                 }
             }
 
+            OverviewSimilarHotels(place, dark, onOpenPlace)
             // "People also search for": related places (Google-style). Filled by the
             // detail re-fetch (root [2][11][0]); a horizontal row of tappable cards.
             if (place.similarPlaces.isNotEmpty()) {
@@ -1225,7 +1226,11 @@ fun PlaceSheet(
             val site = place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }
             val address = place.fullAddress()
             val hoursShown = place.hours.isNotEmpty() || showDepartments
-            val card = infoCards(listOf(hoursShown, address != null, site != null, place.phone != null))
+            val rows = rememberPlaceRows(place)
+            val table = rows.tableUrl?.takeIf { !app.vela.ui.HideExternalLinks.on.value }
+            val speech = remember(rows.country) { PlaceSpeaker.foreign(rows.country) }
+            val local = rows.localAddress?.takeIf { address != null }
+            val card = infoCards(listOf(hoursShown, address != null, local != null, table != null, site != null, place.phone != null))
             if (hoursShown) InfoCard(card[0], dark) {
                 HoursSection(
                     place.hours, ink, PlaceLook.fine(dark), dark, sheetKey,
@@ -1236,21 +1241,24 @@ fun PlaceSheet(
             address?.let { addr ->
                 InfoCard(card[1], dark) { PlaceInfoRow(Sym.Place, dark, Modifier.copyOnLongPress(addr, R.string.place_address_copied) { copyText(context, addr, R.string.place_address_copied) }) { Text(addr, style = PlaceType.body, color = PlaceLook.rowInk(dark)) } }
             }
+            local?.let { InfoCard(card[2], dark) { LocalAddressRow(it, speech, dark) } }
+            table?.let { InfoCard(card[3], dark) { SiteRow(Sym.Event, stringResource(R.string.place_find_table), it, dark) } }
             site?.let {
-                InfoCard(card[2], dark) {
+                InfoCard(card[4], dark) {
                     PlaceInfoRow(Sym.Language, dark, Modifier.copyOnLongPress(it, R.string.place_link_copied) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }) {
                         Text(websiteLabel(it), style = PlaceType.body, color = PlaceLook.rowInk(dark), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             place.phone?.let { ph ->
-                InfoCard(card[3], dark) {
+                InfoCard(card[5], dark) {
                     PlaceInfoRow(Sym.Call, dark, Modifier.copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }) { Text(ph, style = PlaceType.body, color = PlaceLook.rowInk(dark)) }
                 }
             }
+            HotelAmenitiesCard(place, dark)
             if (!hoursShown && place.category != null && !place.permanentlyClosed && !place.temporarilyClosed && !isTransitStop && !resolving) {
                 // Not while the listing is still being looked up: the map's data lacking hours
                 // says nothing about Google's, which usually has them.
@@ -1294,6 +1302,8 @@ fun PlaceSheet(
                 Spacer(Modifier.height(10.dp)) // clear air between the rows above and the chart
                 PopularTimesSection(it, ink, dim)
             }
+            OverviewParking(place, dark)
+            OverviewLgbtq(place, dark)
             // While the (slow, ~10–20 s) detail fetch is in flight and popular times
             // haven't landed yet, show a subtle indicator so it reads as "loading", not
             // "missing": it clears to the chart, or to nothing if this place has none. Not after

@@ -10770,6 +10770,14 @@ reuses it.
     ends of the group and 4 dp inside it. The hours row says "Open · Closes 9 PM" and unfolds the week; a
     place with schedules of its departments adds "See more hours". A long press copies a row.
   - Once the pills have scrolled away they stand again at the bottom edge, Directions and Start as circles.
+- More rows come from the place's record in the replies the page already loads (`PlaceRowsParser`,
+  `PlaceRowsStore`, `ui/place/OverviewRows.kt`), with no request of their own. The slots are in `[1]`:
+  "Find a table" with its site `[46][0][0]`; the address in the place's own language `[183][0]`, kind 5; the
+  country `[183][1][6]`; a lot or garage of the place `[100][1]`, else named in About; a hotel's amenities
+  `[64][2]` and the hotels near it `[35][29][0]`; "LGBTQ+ friendly" `[196][3]`. A list's reply has fewer of
+  them than the place's own, and what is known is kept.
+  - A name or an address in a language other than the reader's has a speaker (`PlaceSpeaker`): the phone's
+    own voice in the main language of the country, or a notice when it has none.
 - Nothing above the place sheet's action pills moves after the first frame. The photo strip and
   the rating row reserve their space while `detailsLoading` is true and the place has a non-blank
   `category`. The test is on the category because a place tapped on the open places layer has no

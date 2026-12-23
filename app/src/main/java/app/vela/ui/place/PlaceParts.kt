@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -96,8 +97,10 @@ internal fun PlaceHeader(
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (parked) Icon(Sym.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        val speech = rememberTitleSpeech(place)
         Text(
-            title,
+            buildAnnotatedString { append(title); if (speech != null) { append("\u2060"); appendInlineContent("speak", " ") } },
+            inlineContent = if (speech == null) emptyMap() else mapOf("speak" to titleSpeaker(title, speech)),
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 30.3.sp),
             fontWeight = FontWeight.Medium,
             color = ink,
