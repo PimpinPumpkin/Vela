@@ -1210,6 +1210,13 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
 
 `GoogleMapsDataSource.directions` serves every route request from five sources.
 
+**Asked with the place page** (`DriveAhead`): 0.4 s after a place page opens, when the last
+directions were by car, one Google request is made for the drive there (not offline, without Google,
+under Low data, at 5 m/s or more, or for 500 km in a straight line). It is kept 5 minutes or 150 m.
+A tap on Directions paints it at once as provisional routes (a line of over 2,000 points thinned
+for this first paint), and the full request takes that answer in place of asking Google again
+(`ReadyDrive`); the named turns replace the first paint when they are in.
+
 | Source | What it is |
 | --- | --- |
 | Open router | FOSSGIS OSRM, `routing.openstreetmap.de/{routed-car,routed-bike,routed-foot}/route/v1`, `steps=true`, `geometries=polyline6`, `alternatives=3` on a trip without stops |

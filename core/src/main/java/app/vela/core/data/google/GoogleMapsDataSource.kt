@@ -2761,6 +2761,12 @@ class GoogleMapsDataSource @Inject constructor(
         )
     }
 
+    /** Google's own routes for a drive in one request, no open router: what a place page asks ahead of Directions. */
+    suspend fun googleDrive(origin: LatLng, destination: LatLng, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean): List<Route> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            googleDirectionsRetried(origin, destination, TravelMode.DRIVE, 1, avoidTolls, avoidHighways, avoidFerries)
+        }
+
     /** [googleDirections] with the same transient-blip retry the OSRM path has (routeOsrm goes
      *  3x with backoff; Google got ONE shot). The keyless endpoint intermittently hands back a
      *  degraded or empty reply — worst right after a burst of requests, e.g. ending a route and
@@ -2774,6 +2780,12 @@ class GoogleMapsDataSource @Inject constructor(
      *  the next try gets the same answer and adds to the count that caused it. */
     private suspend fun googleDirectionsRetried(origin: LatLng, destination: LatLng, mode: TravelMode, tries: Int, avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false, waypoints: List<LatLng> = emptyList()): List<Route> {
         if (!app.vela.core.data.RoutingPrefs.googleTraffic) return emptyList()
+        // The place page may have asked for this very drive already ([ReadyDrive]): its answer, and no second request.
+        val ready = kotlin.coroutines.coroutineContext[app.vela.core.data.ReadyDrive]?.google
+        if (ready != null && mode == TravelMode.DRIVE && waypoints.isEmpty()) {
+            val had = try { ready.await() } catch (e: Exception) { kotlin.coroutines.coroutineContext.ensureActive(); emptyList() }
+            if (had.isNotEmpty()) return had
+        }
         val asked = DirectionsDials.retried(tries, DirectionsDials.retryMs(calibration.current())) {
             googleDirections(origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, waypoints)
         }

@@ -4294,6 +4294,7 @@ class MapViewModel @Inject constructor(
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
             )
         }
+        askDriveAheadSoon(p.location)
         if (lookup) {
             requestReviews(p)
             fetchPhotos(p)
@@ -7937,6 +7938,29 @@ class MapViewModel @Inject constructor(
         else if (_state.value.travelMode == TravelMode.BICYCLE) researchBikeShare()
     }
 
+    /** The drive to the open place page's place, one Google request ahead of the tap. */
+    private val driveAhead = DriveAhead(viewModelScope, { android.os.SystemClock.elapsedRealtime() }) { from, to, avoid ->
+        (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.googleDrive(from, to, avoid and 1 != 0, avoid and 2 != 0, avoid and 4 != 0).orEmpty()
+    }
+    private var driveAheadJob: Job? = null
+
+    /** The page at [at] has stood for a moment: ask for its drive, so the tap on Directions finds the figures there. */
+    private fun askDriveAheadSoon(at: LatLng) {
+        driveAheadJob?.cancel()
+        driveAheadJob = viewModelScope.launch {
+            delay(400)
+            val s = _state.value
+            val dest = s.selected?.location ?: return@launch
+            val me = s.myLocation?.takeUnless { s.myLocationStale } ?: return@launch
+            if (dest.distanceTo(at) > 30.0 || s.directionsOpen || s.navigating) return@launch
+            if (!DriveAhead.allowed(stickyTravelMode(), app.vela.core.data.LowDataMode.enabled, app.vela.core.data.RoutingPrefs.googleTraffic && !googleOff(), offlineNow(), me, dest, s.mySpeed ?: 0f)) return@launch
+            val (tolls, highways, ferries) = stickyAvoid()
+            // The same place record the tap's request will carry.
+            s.selected?.let { p -> app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId) }
+            driveAhead.get(me, dest, DriveAhead.avoidKey(tolls, highways, ferries))
+        }
+    }
+
     private fun route(mode: TravelMode) {
         val s = _state.value
         val place = s.selected?.location ?: return
@@ -7985,10 +8009,22 @@ class MapViewModel @Inject constructor(
         // Guard: this reply is only applied if directions is still open for the SAME mode (the user hasn't
         // backed out or switched away while it was fetching). Mirrors routeTransit's stale-load guard.
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
+        // The drive the place page asked for: a plain drive from where the user stands, same avoid choices.
+        val ahead = if (mode == TravelMode.DRIVE && stops.isEmpty() && plan == null && s.directionsOrigin == null && !s.directionsReversed && !offlineNow() && !googleOff())
+            driveAhead.find(origin, dest, DriveAhead.avoidKey(s.avoidTolls, s.avoidHighways, s.avoidFerries)) else null
         routeJob = viewModelScope.launch {
             try {
-                val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
-                    else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
+                // Its figures and line are shown first; the full answer with named turns replaces them when it is in.
+                var landed = false
+                if (ahead != null) launch {
+                    val first = firstLook(ahead.routes ?: try { ahead.reply.await() } catch (e: Exception) { ensureActive(); emptyList() })
+                    if (first.isEmpty() || landed || !stillWanted()) return@launch
+                    _state.update { it.copy(routes = first, activeRoute = first.first(), flockOnRoute = emptyList(), transit = emptyList(), transitLoading = false, status = null) }
+                }
+                val routes = if (plan == null) withContext(ahead?.let { app.vela.core.data.ReadyDrive(it.reply) } ?: kotlin.coroutines.EmptyCoroutineContext) {
+                    dataSource.directions(ahead?.origin ?: origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                } else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
+                landed = true
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
                 _state.update {
@@ -8030,6 +8066,16 @@ class MapViewModel @Inject constructor(
             }
         }
     }
+
+    /** Google's routes fit to show while the full answer is out: a real line each, provisional (named when picked or started), fastest first. A long line is drawn thinned. */
+    private fun firstLook(google: List<app.vela.core.model.Route>): List<app.vela.core.model.Route> =
+        google.filter { it.polyline.size >= 5 && it.durationSeconds > 0.0 }.map { r ->
+            val step = r.polyline.size / 2000 + 1
+            r.copy(
+                provisional = true, source = app.vela.core.model.RouteSource.GOOGLE_PROVISIONAL,
+                drawPolyline = if (step == 1) r.drawPolyline else r.polyline.filterIndexed { i, _ -> i % step == 0 || i == r.polyline.lastIndex },
+            )
+        }.sortedBy { it.durationInTrafficSeconds ?: it.durationSeconds }
 
     /**
      * Bike-share trips beside the bike routes (SPEC 8, Bike share in directions): asked for on the
