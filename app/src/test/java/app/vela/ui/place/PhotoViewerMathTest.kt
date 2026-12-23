@@ -3,6 +3,7 @@ package app.vela.ui.place
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The photo viewer's pan bounds and the sheet hand-off's corner radius. */
@@ -39,5 +40,22 @@ class PhotoViewerMathTest {
         val o = zoomAbout(Offset.Zero, Offset(100f, 0f), 2f, Offset.Zero)
         assertEquals(-100f, o.x, 0.01f)
         assertEquals(0f, o.y, 0.01f)
+    }
+
+    /** A page rides with its backdrop, credit and buttons, as bright as the share of it on screen. */
+    @Test
+    fun aPageIsAsBrightAsItsShareOnScreen() {
+        assertEquals(1f, pageAlpha(pageShift(3, 3, 0f)), 0f)
+        assertEquals(0.55f, pageAlpha(pageShift(4, 3, 0.55f)), 0.001f)
+        assertEquals(0f, pageAlpha(pageShift(5, 3, 0f)), 0f)
+    }
+
+    @Test
+    fun theBackdropReachesPastThePageForEveryShape() {
+        val page = Size(720f, 1600f)
+        for (photo in listOf(Size(1280f, 960f), Size(960f, 1280f), Size(4000f, 300f), Size(300f, 4000f))) {
+            val k = backdropScale(photo, page)
+            assertTrue("$photo", photo.width * k >= page.width && photo.height * k >= page.height)
+        }
     }
 }
