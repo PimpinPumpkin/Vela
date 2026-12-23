@@ -7090,6 +7090,14 @@ class MapViewModel @Inject constructor(
     }
 
     init {
+        // The street pictures on a walk's or ride's steps. Offline it fails, so a step is asked again later.
+        app.vela.ui.nav.StepPictures.lookUp = { at -> check(!_state.value.offline); dataSource.streetView(at) }
+        viewModelScope.launch {
+            _state.map { it.travelMode == TravelMode.WALK || it.travelMode == TravelMode.BICYCLE }.distinctUntilChanged()
+                .collect { app.vela.ui.nav.StepPictures.shown.value = it }
+        }
+    }
+    init {
         app.vela.ui.ParkingActions.saveHere = ::saveParkingSpot
         app.vela.ui.ParkingActions.saveAt = ::saveParkingAt
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }

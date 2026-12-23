@@ -738,6 +738,12 @@ each one (20 to 110% longer on Davis, Sacramento and Dhaka walks).
 A walk or a ride that crosses water on a ferry has a "Take the ferry" step where it boards. The
 open routers include passenger ferries, which run on their own timetable.
 
+Each step of a walk or a ride shows a small Street View picture looking the way the step goes, so you
+know the corner when you get there (`StepPicture`). A picture is asked for when its row has been on
+screen for a moment, and never with photos off or on tap, without Google, in Low data mode or offline.
+This sends the step's point to Google, which otherwise does not learn a walk planned by the open foot
+router ([PRIVACY.md](../../PRIVACY.md)).
+
 ### Bikes
 
 With Settings > Navigation > "Bike routes prefer bike lanes and quiet streets" on (the
