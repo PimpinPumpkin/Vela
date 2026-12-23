@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -47,22 +48,30 @@ internal object PlaceLook {
     val ROW_MIN = 48.dp
     val ROW_PAD = 11.dp
     val ICON = 18.dp
+    /** The icon of a pill and of a round header button, a hair smaller than a row's. */
+    val PILL_ICON = 17.7.dp
     val ICON_GAP = 16.dp
+    val SHEET_CORNER = 28.dp
+    val TAB_ROW = 52.dp
+    val TAB_MIN = 72.dp
     val PHOTO_CORNER = 16.dp
     val CHIP_CORNER = 8.dp
 }
 
+/** The words of a gray header line stand half a pixel under its middle, so that an odd pixel of the line goes above them. */
+private val HEADER_LINE = LineHeightStyle(LineHeightStyle.Alignment(0.58f), LineHeightStyle.Trim.None)
+
 internal object PlaceType {
     /** Rows, cards, review text, wide pills. */
-    val body: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.3.sp, lineHeight = 22.9.sp, letterSpacing = 0.sp)
+    val body: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, lineHeight = 22.9.sp, letterSpacing = 0.sp)
     /** The gray lines under the name. */
-    val header: TextStyle @Composable get() = body.copy(lineHeight = 21.7.sp)
-    val fine: TextStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.3.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
+    val header: TextStyle @Composable get() = body.copy(lineHeight = 21.7.sp, lineHeightStyle = HEADER_LINE)
+    val fine: TextStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp)
     /** The title and the large text of a review opened as a page of its own . */
-    val pageTitle: TextStyle @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 22.4.sp, lineHeight = 28.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Normal)
-    val pageBody: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 23.8.sp, lineHeight = 33.1.sp, letterSpacing = 0.sp)
+    val pageTitle: TextStyle @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Normal)
+    val pageBody: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 33.1.sp, letterSpacing = 0.sp)
     /** "Review summary", "Rate and review", "Reviews", "Menu", "When to visit". */
-    val title: TextStyle @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 15.7.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
+    val title: TextStyle @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
     /** "Where to stay", "Fan favorite attractions", "About" on a city, region or country page. */
     val areaTitle: TextStyle @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
     /** Teal links and tonal pills. */

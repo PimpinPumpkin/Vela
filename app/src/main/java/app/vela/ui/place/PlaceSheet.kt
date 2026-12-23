@@ -691,8 +691,8 @@ fun PlaceSheet(
                 val p = measurable.measure(constraints.copy(minHeight = floorPx, maxHeight = cap))
                 layout(p.width, p.height) { p.place(0, 0) }
             },
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(topStart = PlaceLook.SHEET_CORNER, topEnd = PlaceLook.SHEET_CORNER),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = if (dark) SheetDark else SheetLight),
     ) {
         // Card background fills to the screen bottom; pad the content up off the nav bar.
@@ -737,7 +737,7 @@ fun PlaceSheet(
                 place = place, sheetKey = sheetKey, parked = isParking, ink = ink, dark = dark,
                 oneLine = expandedState.value && !landscapeSheet && tabKeys.size > 1 && tabRowY < bodyY,
                 marked = marked, onSave = if (app.vela.core.search.UnlocatedPlaces.has(place)) null else { { saveMenu = true } }, saveMenu = saveItems,
-                share = { SharePill(place, circle = true) }, onClose = onClose,
+                share = { SharePill(place, circle = true) }, onClose = onClose, full = landscapeSheet || expandedState.value,
                 modifier = Modifier.pointerInput(singleDetent) {
                     if (!singleDetent) sheetDragGestures(dragBy = { dragSheetBy(it) }, settle = { settleFromVelocity(it) })
                 },
@@ -4592,7 +4592,7 @@ private fun AboutTab(
     val dark = isAppInDarkTheme()
     Column {
         // The one-line description first, then the owner's own words, then the attributes, a line between their groups.
-        editorialSummary?.let { Text(it, style = PlaceType.body, color = ink, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)) }
+        editorialSummary?.let { Text(it, style = PlaceType.body.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph), color = ink, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)) }
         ownerDescription?.let {
             Text(stringResource(R.string.place_from_the_owner), style = PlaceType.title, color = PlaceLook.title(dark), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
             Text(it, style = PlaceType.body, color = ink, modifier = Modifier.padding(bottom = 10.dp))

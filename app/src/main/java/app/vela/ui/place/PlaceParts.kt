@@ -1,12 +1,17 @@
 package app.vela.ui.place
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,30 +22,37 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -49,9 +61,13 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -83,12 +99,12 @@ internal fun Modifier.bleed(h: Dp): Modifier = layout { m, c ->
 /**
  * The name with Save, Share and Close as circles beside its first line. A tap on the name shows all of it, a long press copies
  * it (issue #169); on a D-pad it is a focus stop whose OK shows it, and copying is in the Share menu (docs/dpad.md). [oneLine]
- * once the page has scrolled to its tabs. [onSave] is null for a place that cannot be saved.
+ * once the page has scrolled to its tabs. [onSave] is null for a place that cannot be saved. The speaker comes with the [full] sheet.
  */
 @Composable
 internal fun PlaceHeader(
     title: String, place: Place, sheetKey: Any?, parked: Boolean, ink: Color, dark: Boolean, oneLine: Boolean, marked: Boolean,
-    onSave: (() -> Unit)?, saveMenu: @Composable () -> Unit, share: @Composable () -> Unit, onClose: () -> Unit, modifier: Modifier,
+    onSave: (() -> Unit)?, saveMenu: @Composable () -> Unit, share: @Composable () -> Unit, onClose: () -> Unit, modifier: Modifier, full: Boolean = true,
 ) {
     val context = LocalContext.current
     var open by remember(sheetKey) { mutableStateOf(false) }
@@ -97,11 +113,11 @@ internal fun PlaceHeader(
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (parked) Icon(Sym.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-        val speech = rememberTitleSpeech(place)
+        val speech = rememberTitleSpeech(place).takeIf { full }
         Text(
             buildAnnotatedString { append(title); if (speech != null) { append("\u2060"); appendInlineContent("speak", " ") } },
             inlineContent = if (speech == null) emptyMap() else mapOf("speak" to titleSpeaker(title, speech)),
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 30.3.sp),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 30.2.sp),
             fontWeight = FontWeight.Medium,
             color = ink,
             maxLines = if (oneLine) 1 else if (open) Int.MAX_VALUE else 2,
@@ -123,13 +139,13 @@ internal fun PlaceHeader(
             saveMenu()
         }
         if (!parked) share()
-        PlaceHeaderCircle(Sym.Close, stringResource(R.string.place_close), dark, iconSize = 21.dp, onClick = onClose)
+        PlaceHeaderCircle(Sym.Close, stringResource(R.string.place_close), dark, iconSize = 21.7.dp, onClick = onClose)
     }
 }
 
 /** A 32 dp circle in the header; [on] is a saved place's. */
 @Composable
-internal fun PlaceHeaderCircle(icon: ImageVector, label: String, dark: Boolean, iconSize: Dp = 18.dp, on: Boolean = false, onClick: () -> Unit) {
+internal fun PlaceHeaderCircle(icon: ImageVector, label: String, dark: Boolean, iconSize: Dp = PlaceLook.PILL_ICON, on: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.size(32.dp).clip(CircleShape).background(if (on) TealButtons.tonal(dark) else PlaceLook.chip(dark)).dpadHighlight(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -148,7 +164,7 @@ internal fun ActionPill(icon: ImageVector, label: String, emphasized: Boolean = 
         return
     }
     Row(shaped.padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(PlaceLook.PILL_ICON))
         Spacer(Modifier.width(8.dp))
         Text(label, style = PlaceType.button, color = ink, maxLines = 1)
     }
@@ -247,35 +263,58 @@ internal fun HoursSection(
     }
 }
 
-/** The tabs, each as wide as its label (issue #692), over a line to both edges; the one in use in the accent over a bar as wide as its word. */
+/**
+ * The tabs over a line to both edges, [PlaceLook.TAB_ROW] high: each as wide as its label (issue #692) and at least [PlaceLook.TAB_MIN], so a short word
+ * stands in the middle of its tab. The one in use wears the accent over a 3 dp bar, 2 dp short of the word at both ends, which slides to the next.
+ */
 @Composable
 internal fun PlaceTabRow(tabs: List<String>, selected: Int, menuTabName: String?, ink: Color, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val dark = isAppInDarkTheme()
     val accent = PlaceLook.accent(dark)
-    ScrollableTabRow(
-        selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink, edgePadding = 4.dp, modifier = modifier,
-        indicator = { at ->
-            if (selected < at.size) Box(
-                Modifier.tabIndicatorOffset(at[selected]).padding(horizontal = 16.dp).height(3.dp)
-                    .background(accent, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
-            )
-        },
-        divider = { HorizontalDivider(color = PlaceLook.line(dark)) },
-    ) {
-        tabs.forEachIndexed { i, key ->
-            val label = when (key) {
-                "Overview" -> stringResource(R.string.place_tab_overview)
-                "Reviews" -> stringResource(R.string.place_tab_reviews)
-                "Photos" -> stringResource(R.string.place_tab_photos)
-                "Updates" -> stringResource(R.string.place_updates)
-                "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
-                else -> key
+    val line = PlaceLook.line(dark)
+    val words = remember(tabs) { mutableStateMapOf<Int, Pair<Float, Float>>() } // each word's left edge and width in the row, px
+    val scroll = rememberScrollState()
+    val at = words[selected]
+    val stands = remember(tabs) { booleanArrayOf(false) } // the bar slides between tabs and does not slide in with the page
+    val slide = if (stands[0]) tween<Float>(200) else snap<Float>()
+    val left by animateFloatAsState(at?.first ?: 0f, slide, label = "tabBarLeft")
+    val width by animateFloatAsState(at?.second ?: 0f, slide, label = "tabBarWidth")
+    BoxWithConstraints(modifier.fillMaxWidth().drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }) {
+        val view = constraints.maxWidth
+        LaunchedEffect(at, view) { at?.let { stands[0] = true; scroll.animateScrollTo((it.first + it.second / 2 - view / 2f).toInt().coerceAtLeast(0)) } }
+        Row(
+            Modifier.horizontalScroll(scroll).padding(horizontal = 4.dp).drawBehind {
+                val bar = 3.dp.toPx()
+                val short = 2.dp.toPx()
+                if (width > 2 * short) clipRect { drawRoundRect(accent, Offset(left + short, size.height - bar), Size(width - 2 * short, 2 * bar), CornerRadius(bar, bar)) }
+            }.selectableGroup(),
+        ) {
+            tabs.forEachIndexed { i, key ->
+                val label = when (key) {
+                    "Overview" -> stringResource(R.string.place_tab_overview)
+                    "Reviews" -> stringResource(R.string.place_tab_reviews)
+                    "Photos" -> stringResource(R.string.place_tab_photos)
+                    "Updates" -> stringResource(R.string.place_updates)
+                    "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
+                    else -> key
+                }
+                var word by remember { mutableIntStateOf(0) }
+                Box(
+                    Modifier.height(PlaceLook.TAB_ROW).widthIn(min = PlaceLook.TAB_MIN).dpadHighlight(RoundedCornerShape(8.dp))
+                        .selectable(selected = i == selected, role = Role.Tab) { onSelect(key) }
+                        .onGloballyPositioned { c ->
+                            val now = c.positionInParent().x + (c.size.width - word) / 2f to word.toFloat()
+                            if (word > 0 && words[i] != now) words[i] = now
+                        }
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label, style = PlaceType.button, color = if (i == selected) accent else PlaceLook.fine(dark), maxLines = 1, softWrap = false,
+                        modifier = Modifier.onSizeChanged { word = it.width },
+                    )
+                }
             }
-            Tab(
-                selected = i == selected, onClick = { onSelect(key) }, selectedContentColor = accent, unselectedContentColor = PlaceLook.fine(dark),
-                modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
-                text = { Text(label, style = PlaceType.button, maxLines = 1, softWrap = false) },
-            )
         }
     }
 }

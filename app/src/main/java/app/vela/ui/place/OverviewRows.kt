@@ -135,11 +135,11 @@ internal fun rememberTitleSpeech(place: Place): Locale? {
     return remember(place.id, place.category, country) { if (place.id.startsWith("pin:") || !place.isListing()) null else PlaceSpeaker.foreign(country) }
 }
 
-/** The speaker after the last word of the title: 11 dp on, a 26 dp symbol in the accent. */
+/** The speaker after the last word of the title: 11 dp on, a 24 dp symbol in the accent. */
 internal fun titleSpeaker(title: String, language: Locale) = androidx.compose.foundation.text.InlineTextContent(
     androidx.compose.ui.text.Placeholder(37.sp, 20.sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter),
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { SpeakerButton(title, language, 26.dp, PlaceLook.accent(isAppInDarkTheme())) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { SpeakerButton(title, language, 24.dp, PlaceLook.accent(isAppInDarkTheme())) }
 }
 
 // ---- rows of the info group ----
@@ -260,7 +260,7 @@ internal fun OverviewSimilarHotels(place: Place, dark: Boolean, onOpenPlace: (Pl
     val hotels = rememberPlaceRows(place).similarHotels
     if (hotels.isEmpty()) return
     Text(
-        stringResource(R.string.hotel_similar), style = PlaceType.areaTitle.copy(fontWeight = FontWeight.Normal), color = PlaceLook.rowInk(dark),
+        stringResource(R.string.hotel_similar), style = PlaceType.areaTitle, color = PlaceLook.title(dark),
         modifier = Modifier.padding(top = 32.dp),
     )
     Row(
@@ -278,7 +278,7 @@ private fun SimilarHotelCard(h: SimilarHotel, dark: Boolean, onOpen: () -> Unit)
             if (h.photoUrl != null && app.vela.ui.LoadPhotos.on.value) coil.compose.AsyncImage(model = h.photoUrl, contentDescription = h.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             h.price?.let {
                 Text(
-                    it, fontSize = 16.sp, lineHeight = 20.sp, color = if (dark) Color.White else Color(0xFF202124),
+                    it, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = PlaceLook.title(dark),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).clip(RoundedCornerShape(8.dp)).background(if (dark) Color(0xFF131314) else Color.White).padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
