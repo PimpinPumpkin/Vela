@@ -4524,6 +4524,8 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
         typedRows = SearchGates.typedRows(state),
         savedRoutes = state.savedRoutes.filter { it.pinned },
         onPickSavedRoute = { focusManager.clearFocus(); vm.openSavedRoute(it) },
+        typed = state.query,
+        metersTo = { suggestMeters(state.myLocation, state.myLocationStale, it) },
         suggestions = state.suggestions,
         localSuggestions = state.localSuggestions,
         onPickLocal = {
@@ -4795,6 +4797,10 @@ private fun ChooseOnMapOverlay(
 private fun SearchEntryContent(
     /** The box holds text and has rows for it ([SearchGates.typedRows]): they replace the page. */
     typedRows: Boolean,
+    /** The text in the box: a row's title draws that part quietly. */
+    typed: String = "",
+    /** How far a place is, for the rows of the typed page ([suggestMeters]). */
+    metersTo: (app.vela.core.model.LatLng?) -> Double? = { null },
     suggestions: List<Place>,
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
@@ -4863,6 +4869,8 @@ private fun SearchEntryContent(
                     },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = s.label,
+                    typed = typed,
+                    meters = if (isContact) null else metersTo(place?.location),
                     sublabel = s.sublabel,
                     // A contact reads as a person, not a search: their photo (or a person on the
                     // same tinted disc Home and Work use) and a "Contact · Home" chip, so the row
@@ -4894,6 +4902,8 @@ private fun SearchEntryContent(
                     icon = Sym.Search,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = p.name,
+                    typed = typed,
+                    meters = metersTo(p.location),
                     sublabel = p.address ?: p.category,
                     onClick = { onPickSuggestion(p) },
                     // The primary line only (the name, or the street line of an address): the
@@ -4924,6 +4934,7 @@ private fun SearchEntryContent(
                     icon = Sym.Search,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = q,
+                    typed = typed,
                     onClick = { onPickQuery(q) },
                     onFill = { onFillQuery(q) },
                 )
@@ -5507,22 +5518,32 @@ private fun SuggestionRow(
     /** Google's "put it in the box" arrow: the row's text goes into the search field without
      *  searching, so a long address or a name can be finished by hand (user 2026-09-22). */
     onFill: (() -> Unit)? = null,
+    /** A row of the typed page: what is in the box, drawn quietly in [label] ([suggestTitle]), at one height for every row. */
+    typed: String? = null,
+    /** The place's distance, under the icon. */
+    meters: Double? = null,
 ) {
     val hasTrailing = onRemove != null || trailing != null || onFill != null
+    val title = suggestTitle(label, typed.orEmpty(), MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant)
+    val vertical = if (typed == null) 12.dp else 8.dp
     Row(
         Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(6.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 16.dp, end = if (hasTrailing) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+            .then(if (typed == null) Modifier else Modifier.heightIn(min = SUGGEST_ROW_H))
+            .padding(start = 16.dp, end = if (hasTrailing) 4.dp else 16.dp, top = vertical, bottom = vertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
             Box(Modifier.padding(end = 12.dp)) { leading() }
         } else {
-            Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 12.dp), tint = tint)
+            // On the typed page the icon keeps the width a distance needs, so the titles stand in one line.
+            Box(Modifier.padding(end = 12.dp).then(if (typed == null) Modifier else Modifier.width(48.dp)), contentAlignment = Alignment.Center) {
+                if (meters == null) Icon(icon, contentDescription = null, tint = tint) else SuggestLead(icon, tint, app.vela.ui.formatDistance(meters))
+            }
         }
         if (sublabel == null) {
             Text(
-                label,
+                title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -5533,7 +5554,7 @@ private fun SuggestionRow(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        label,
+                        title,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,

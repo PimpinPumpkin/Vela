@@ -7002,7 +7002,10 @@ when the feature ids match. Two requests at most.
 - Local suggestions (recent queries and places, saved and list places, opted-in contacts) are
   computed synchronously per keystroke and are all that shows offline. Contacts load into
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.
-- Every row except a contact has a fill-in arrow.
+- Every row except a contact has a fill-in arrow. Rows are 64 dp high with one line or two
+  (`SUGGEST_ROW_H`). The part of a title already typed is gray, the rest in full ink
+  (`SuggestHighlight`: a prefix, else each typed word at the start of a word of the title). A place's
+  distance stands under its icon while there is a live fix (`suggestMeters`).
 - The search page lists these rows only while the box holds text (`SearchGates.typedRows`).
   With the box empty it is the entry page: Home and Work, the pinned routes and places, then the
   recent searches and places, newest first. Picking a start, an end or a stop puts Choose on map
