@@ -40,9 +40,10 @@ drive), [SPEC 6.4](../../SPEC.md#64-the-building-overlay-gate) (the building che
 
 `ManeuverBanner` (`ui/nav/NavOverlays.kt`) shows the maneuver's glyph, its distance and the
 instruction, and pulls up to three shields out of the step: the exit tab, the maneuver's route
-number and route numbers in the text. Lane arrows appear within `max(800 m, speed x 30 s)` of
-the turn, so a highway exit shows its lanes about a kilometer out. The "Then" tab needs the same
-distance, and also a next step within 500 m of this one, as Google's compound turns do. Neither
+number and route numbers in the text. Lane arrows appear 30 seconds before
+the turn and 450 m before one in town, so a highway exit shows its lanes about a kilometer out, also
+in slow traffic, where the posted limit counts. The "Then" tab needs a next turn within 300 m of this
+one, shows the arrival from 700 m, and gives way to the lanes. Neither
 shows off the route, and a swiped-ahead step has no "Then". Off route the headline reads
 "Rerouting". In landscape the banner and the bar are a column on the left, or on the right in a
 right-to-left language.
@@ -96,12 +97,11 @@ which English and Romanian have. Other languages, the first and last steps, and 
 rule fits keep the distance row and the sentence. The first step shows Google's straight arrow
 with a dashed tail.
 
-On a short screen (under 500 dp tall, as in landscape) the card is compact: a smaller arrow, the
+On a small screen (under 500 dp both ways) the card is compact: a smaller arrow, the
 large line in a smaller type, and lane arrows 24 dp tall against 37 dp on the full card.
 
-The "Then" tab names the next step in its short form (`NavStrings.cue`), as Android Auto does:
-"Ramp toward I 80 E" for "Take the ramp on the right toward I 80 East: Sacramento". The arrow
-beside it shows the side. A roundabout's own exit step repeats the roundabout, so the tab after a
+The "Then" tab is the word and the next step's arrow; the step list and the voice say the rest, and a
+screen reader hears the step's short form from the arrow. Android Auto writes it out. A roundabout's own exit step repeats the roundabout, so the tab after a
 roundabout names the step past it, and swiping ahead or back skips it; the glance screen and the
 car do the same (`CardSteps`).
 

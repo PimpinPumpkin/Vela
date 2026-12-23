@@ -163,6 +163,7 @@ import app.vela.ui.formatDuration
 import app.vela.ui.Units
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.vela.ui.nav.ArrivalSummary
 import app.vela.ui.nav.ManeuverBanner
@@ -4463,9 +4464,8 @@ private fun BoxScope.NavTurnBanner(
     // suppressed true exit-then-merge compounds whose merge had a long following leg.
     val cardNextDistance = if (first != null) mans?.firstOrNull()?.distanceMeters else stopLead?.thenM
         ?: shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
-    // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
-    // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
-    val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())
+    // The approach gate for lanes and the "Then" tab: 450 m in town, 30 s of travel on a freeway.
+    val cardLaneShow = app.vela.core.nav.TurnCard.phoneLaneShowM(state.mySpeed?.toDouble(), state.speedLimitKmh ?: state.speedLimitOverlayKmh)
     val cardBanned = shown?.mayBeBanned == true && !stopCard
     androidx.compose.runtime.SideEffect {
         app.vela.diag.CardLog.phone(
@@ -4518,7 +4518,7 @@ private fun BoxScope.NavTurnBanner(
             .align(if (landscapeChrome) Alignment.TopStart else Alignment.TopCenter)
             .landscapeColumn(landscapeChrome, sidePanelWidthDp)
             .statusBarsPadding()
-            .padding(start = if (landscapeChrome) NAV_LAND_EDGE_DP else 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+            .padding(8.dp)
             .coversMap() // docs/dpad.md, map keys
             // Report the banner's bottom edge so the compass can drop just below it (any height),
             // and to the drive camera, which keeps the road ahead out from under it.
@@ -6815,7 +6815,7 @@ internal val navFabTopPx = androidx.compose.runtime.mutableIntStateOf(0)
 private fun RoadPillText(name: String) {
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    val style = MaterialTheme.typography.titleMedium
+    val style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.4.sp, lineHeight = 20.sp, letterSpacing = (-0.045).em)
     // Its height (the tallest at this density and font scale) is what the drive camera leaves
     // under the arrow for it.
     val dens = LocalDensity.current

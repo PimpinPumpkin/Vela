@@ -16,6 +16,14 @@ class CardSwipeTest {
         assertEquals(0, swipeStep(400f, hasPrev = false, hasNext = true))
     }
 
+    @Test fun aRoadsCompassLetterAndStreetWordAreItsSmallWords() {
+        assertEquals(Triple("E", "8th", "St"), roadNameParts("E 8th St"))
+        assertEquals(Triple("N", "Broadway", null), roadNameParts("N Broadway"))
+        assertEquals(Triple(null, "E", "St"), roadNameParts("E St"))
+        assertEquals(Triple(null, "Russell", "Blvd"), roadNameParts("Russell Blvd"))
+        assertEquals(Triple(null, "Sacramento", null), roadNameParts("Sacramento"))
+    }
+
     @Test fun theArrivalNamesThePlaceOverItsStreet() {
         assertEquals("Farmers Market" to "301 C St", destinationLines("Farmers Market", "301 C St, Davis, CA 95616"))
         assertEquals("301 C St" to null, destinationLines("301 C St", "301 C St, Davis, CA 95616"))

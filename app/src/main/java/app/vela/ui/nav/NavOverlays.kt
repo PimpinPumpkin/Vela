@@ -197,8 +197,8 @@ fun ManeuverBanner(
     val container = when {
         material -> if (previewing) scheme.surfaceVariant else scheme.primaryContainer
         previewing -> NavPreviewGray
-        night -> NavBannerTeal
-        else -> NavBannerGreen
+        // Waiting for a route, not guiding: a paler green.
+        else -> (if (night) NavBannerTeal else NavBannerGreen).let { if (offRoute) androidx.compose.ui.graphics.lerp(it, androidx.compose.ui.graphics.Color.White, 0.19f) else it }
     }
     val content = if (material) (if (previewing) scheme.onSurfaceVariant else scheme.onPrimaryContainer)
     else androidx.compose.ui.graphics.Color.White
@@ -218,15 +218,14 @@ fun ManeuverBanner(
     // The rules are TurnCard's, which a trip's card lines and their replay use too.
     val offLine = app.vela.core.nav.TurnCard.offLine(offRoute, backToRoute != null, previewing)
     // A swiped-ahead step shows no "Then" tab, as Google's does not.
-    val thenShown = app.vela.core.nav.TurnCard.thenShown(nextText, nextType, nextDistanceMeters, distanceMeters, laneShowM, previewing, offLine)
-    // A long next step can make the tab as wide as the card: then the right corner squares off too.
-    var cardW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var tabW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val tabSpans = thenShown && tabW > 0 && tabW >= cardW - 2
+    // Lanes only on the approach: earlier the arrows tell you to pick a lane for an exit way ahead. Always for a step you look at.
+    val laneOn = app.vela.core.nav.TurnCard.lanesShown(distanceMeters, laneShowM, previewing || peeking, offLine, lanes, laneHint)
+    val thenShown = app.vela.core.nav.TurnCard.thenShown(type, nextText, nextType, nextDistanceMeters, distanceMeters, laneShowM, laneOn, previewing, offLine)
     // COMPACT mode on very short screens (ported from alltechdev/vela-dpad, credit ars18):
     // the 54dp glyph + full paddings buried the map on sub-500dp-tall displays, so the banner
-    // shrinks its chrome there. Ordinary phones and tall head units never trip the gate.
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
+    // shrinks its chrome there. Ordinary phones and tall head units never trip the gate, nor does a phone on its side:
+    // it is as wide as it is long, and its card keeps the upright sizes.
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 500 && it.screenWidthDp < 500 }
     // LARGE TEXT: in portrait the card and its "Then" tab stay within BANNER_MAX_FRACTION of the
     // screen. Past it the card's text steps down, never below the default size, and tries one step
     // back up at each new maneuver (never within one, so it cannot flip between two sizes).
@@ -257,15 +256,14 @@ fun ManeuverBanner(
     Card(
         Modifier
             .fillMaxWidth()
-            .onSizeChanged { cardW = it.width }
             .then(swipe.modifier)
             // One focus stop: the tap below, and LEFT and RIGHT for the steps (in CardSwipe).
             .dpadHighlight(RoundedCornerShape(12.dp))
             // The gray says it is a preview, as on Google's card; a screen reader hears it.
             .then(if (previewing) Modifier.semantics { stateDescription = previewSaid } else Modifier)
             .clickable(onClick = onTap),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = if (tabSpans) 0.dp else 24.dp, bottomStart = if (thenShown) 0.dp else 24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = if (thenShown) 0.dp else 16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         val noSignal = backToRoute != null && !previewing
@@ -295,13 +293,8 @@ fun ManeuverBanner(
         val cur = app.vela.core.nav.TurnCard.currentShield(currentRef, rerouting, signs, previewing)
         val padV = when {
             compact -> 8.dp
-            glance -> 12.dp
-            else -> 16.dp
+            else -> 12.dp
         }
-        // Only show lane guidance when you're actually APPROACHING the maneuver (Google-style):
-        // otherwise the arrows sit there for miles telling you to pick a lane for an exit way
-        // ahead. In step preview (swiping ahead) always, since you're inspecting a step.
-        val laneOn = app.vela.core.nav.TurnCard.lanesShown(distanceMeters, laneShowM, previewing || peeking, offLine, lanes, laneHint)
         // At a glance the arrow is as large as Google's and sits nearer the card's edge, so the
         // text starts where Google's does.
         val padStart = when {
@@ -315,10 +308,10 @@ fun ManeuverBanner(
                 start = padStart,
                 end = if (compact) 12.dp else 18.dp,
                 top = padV,
-                bottom = if (laneOn) 8.dp else padV,
+                bottom = if (compact) 8.dp else 11.dp,
             ),
         ) {
-            Row(verticalAlignment = if (glance) Alignment.Top else Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = if (compact) 40.dp else 64.dp), verticalAlignment = if (glance) Alignment.Top else Alignment.CenterVertically) {
                 Column(swap, horizontalAlignment = Alignment.CenterHorizontally) {
                     // The refresh glyph SPINS while rerouting (user 2026-07-16: nothing moved, so a
                     // slow fetch read as frozen). The angle is read in graphicsLayer - a draw-phase
@@ -356,7 +349,7 @@ fun ManeuverBanner(
                         ),
                     )
                 }
-                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 6.dp else 16.dp))
+                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 10.dp else 16.dp)) // the words 88 dp from the edge
                 Column(Modifier.weight(1f).then(swap)) {
                     // The first card has no distance: nothing is counted yet.
                     if (firstLine == null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -372,13 +365,12 @@ fun ManeuverBanner(
                         // the regular weight, as on Google's card.
                         val distStyle = when {
                             glance && compact -> MaterialTheme.typography.titleMedium
-                            glance -> MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp)
                             compact -> MaterialTheme.typography.titleLarge
-                            else -> MaterialTheme.typography.headlineMedium
+                            else -> MaterialTheme.typography.titleLarge.copy(fontSize = 25.sp, lineHeight = 28.sp)
                         }
                         FitText(
                             distText,
-                            style = distStyle.copy(fontWeight = if (glance) FontWeight.Normal else FontWeight.Bold),
+                            style = distStyle.copy(fontWeight = FontWeight.Normal),
                             color = LocalContentColor.current,
                             modifier = Modifier.weight(1f),
                             resetKey = distText.length,
@@ -416,6 +408,7 @@ fun ManeuverBanner(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (signs.isEmpty() && signRoads.isEmpty() && !compact) Spacer(Modifier.height(4.dp))
                     if (firstLine != null) FirstCardLine(firstLine, compact)
                     else if (parts != null && showInstructionText) Column(Modifier.clearAndSetSemantics { }) {
                         if (isRoundabout(type) && parts.lead.isNotEmpty()) Text(
@@ -428,7 +421,7 @@ fun ManeuverBanner(
                         // Empty when the sign named only the route the chips already show.
                         // Google's sizes: the road in medium, a sign's towns in the regular weight.
                         if (parts.main.isNotEmpty()) {
-                            val mainStyle = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp))
+                            val mainStyle = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 33.sp))
                                 .copy(fontWeight = if (parts.towns) FontWeight.Normal else FontWeight.Medium)
                             if (parts.towns && " / " in parts.main) {
                                 // A sign's towns keep to one line, as Google's card does: as many as fit,
@@ -458,7 +451,7 @@ fun ManeuverBanner(
                     } else if (!rerouting && showInstructionText) {
                         Text(
                             headline,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 29.sp),
                             fontWeight = FontWeight.Medium,
                             maxLines = BANNER_HEADLINE_LINES,
                             overflow = TextOverflow.Ellipsis,
@@ -495,35 +488,25 @@ fun ManeuverBanner(
         }
         }
     }
-        // Detached Google-style "then" strip: its own smaller, darker tab under the main
-        // card - just "then <arrow> <full instruction>", no shield chip, no distance.
-        // Same compound + approach gates as the old inline row.
+        // The "Then" tab: just the word and the next arrow (TurnCard.thenShown). What the step is stands in the step list and in the voice.
         GrowIn(if (thenShown && nextText != null && nextType != null) Triple(nextText, nextType, nextRoundabout) else null) { (nextText, nextType, nextRoundabout) ->
             // Google's "Then" tab: hangs off the card's lower left, a shade darker than the card.
             Card(
-                // As wide as its text needs, up to the whole card.
-                Modifier.fillMaxWidth().wrapContentWidth(Alignment.Start).onSizeChanged { tabW = it.width },
+                Modifier.fillMaxWidth().wrapContentWidth(Alignment.Start),
                 shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = thenContainer, contentColor = content),
             ) {
                 Row(
-                    Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 8.dp),
+                    Modifier.padding(start = 20.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.nav_compound_then).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.nav_compound_then).replaceFirstChar { it.uppercase() }, fontSize = if (compact) 16.sp else 22.sp)
+                    Spacer(Modifier.width(10.dp))
                     Icon(
                         if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else maneuverIcon(nextType),
-                        contentDescription = if (showInstructionText) null else nextText,
-                        modifier = Modifier.size(24.dp),
+                        contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),
+                        modifier = Modifier.size(if (compact) 24.dp else 34.dp),
                     )
-                    if (showInstructionText) {
-                        Spacer(Modifier.width(8.dp))
-                        // Vela says what the next step is; Google's tab shows the arrow alone. The short
-                        // form ("Exit 72B toward CA 113 N"), in two lines so a long street name wraps
-                        // instead of running off the tab (issue #799).
-                        Text(app.vela.core.nav.TurnCard.thenRow(nextText), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
                 }
             }
         }
@@ -580,19 +563,33 @@ internal fun backToRouteRes(side: app.vela.core.nav.BackToRoute.Side?): Int = wh
     null -> R.string.nav_back_to_route_away
 }
 
-/** Names as the turn card writes them: each name's closing street word ("St", "Blvd") smaller,
- *  as Google's card does. Names are split at the card's " / ". */
+private val COMPASS_WORDS = setOf("N", "S", "E", "W", "NE", "NW", "SE", "SW")
+/** The small words of a road name against its large ones: 15 to 28 sp. */
+private val SMALL_WORD = 0.54.em
+
+/** A name's compass letter, the name proper and its closing street word: "E 8th St" is ("E", "8th", "St"). The letter of "E St" is its name. */
+internal fun roadNameParts(name: String): Triple<String?, String, String?> {
+    val type = app.vela.core.util.RoadNameShort.trailingType(name)
+    val rest = if (type == null) name else name.dropLast(type.length).trimEnd()
+    val lead = rest.substringBefore(' ').takeIf { it in COMPASS_WORDS && rest.length > it.length }
+    return Triple(lead, if (lead == null) rest else rest.substring(lead.length).trimStart(), type)
+}
+
+/** Names as the turn card writes them: each name's closing street word ("St", "Blvd") and the
+ *  compass letter before it ("E" in "E 8th St") smaller, as Google's card does. Names are split at
+ *  the card's " / ". */
 private fun roadNames(text: String): androidx.compose.ui.text.AnnotatedString =
     androidx.compose.ui.text.buildAnnotatedString {
         text.split(" / ").forEachIndexed { i, name ->
             if (i > 0) append(" / ")
-            val t = app.vela.core.util.RoadNameShort.trailingType(name)
-            if (t == null) append(name)
+            val (lead, body, t) = roadNameParts(name)
+            if (lead != null) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = SMALL_WORD)); append(lead); append('\u00A0'); pop() }
+            if (t == null) append(body)
             else {
                 // A no-break space keeps the small word on the line with the last word of the name:
                 // a wrap left "Hwy" alone under "Dwight D. Eisenhower".
-                append(name.substring(0, name.length - t.length).trimEnd()); append('\u00A0')
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 0.6.em)); append(t); pop()
+                append(body); append('\u00A0')
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = SMALL_WORD)); append(t); pop()
             }
         }
     }
@@ -600,12 +597,12 @@ private fun roadNames(text: String): androidx.compose.ui.text.AnnotatedString =
 /** The first card's line: "toward" in the street word's size, then the road ([app.vela.core.nav.FirstCard]). */
 @Composable
 private fun FirstCardLine(first: app.vela.core.nav.FirstCard.Face, compact: Boolean) {
-    val style = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)).copy(fontWeight = FontWeight.Medium)
+    val style = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 33.sp)).copy(fontWeight = FontWeight.Medium)
     val toward = stringResource(R.string.nav_first_toward)
     RoadHeadline(
         androidx.compose.ui.text.buildAnnotatedString {
             if (first.toward) {
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 0.6.em)); append(toward); append('\u00A0'); pop()
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = SMALL_WORD)); append(toward); append('\u00A0'); pop()
             }
             append(roadNames(first.road))
         },
@@ -629,7 +626,7 @@ private fun RoadHeadline(name: androidx.compose.ui.text.AnnotatedString, style: 
 /** The arrival step: the place's name in the road's size, its street under it. */
 @Composable
 private fun DestinationLines(lines: Pair<String, String?>, compact: Boolean) {
-    val big = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)).copy(fontWeight = FontWeight.Medium)
+    val big = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 33.sp)).copy(fontWeight = FontWeight.Medium)
     Text(if (lines.second == null) roadNames(app.vela.core.util.RoadNameShort.shorten(lines.first)) else androidx.compose.ui.text.AnnotatedString(lines.first), style = big, maxLines = 2, overflow = TextOverflow.Ellipsis)
     lines.second?.let {
         Text(roadNames(app.vela.core.util.RoadNameShort.shorten(it)), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -768,7 +765,7 @@ private fun FitDuration(text: String, style: androidx.compose.ui.text.TextStyle,
     val styled = remember(text) {
         androidx.compose.ui.text.buildAnnotatedString {
             text.forEach { ch ->
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = if (ch.isDigit() || ch == '<') FontWeight.SemiBold else FontWeight.Normal))
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = if (ch.isDigit() || ch == '<') FontWeight.Medium else FontWeight.Normal))
                 append(ch); pop()
             }
         }
@@ -1281,6 +1278,9 @@ fun NavRecenterPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Between the distance and the arrival in the drive's bar. */
+private const val FIGURES_SEP = "  \u2022  "
+
 /** The nav bar's surface, shared with the step sheet it opens into: near black in every theme. */
 val NavBarColor = androidx.compose.ui.graphics.Color(0xFF101214)
 
@@ -1361,8 +1361,8 @@ fun NavBarTop(
                 // A flat grab bar, as on Google's: plainer to see on the black than the thin chevron.
                 val handleCd = stringResource(if (handleUp) R.string.nav_steps_handle_cd else R.string.steps_close_cd)
                 Box(
-                    Modifier.size(width = 40.dp, height = 5.dp)
-                        .background(barInk.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                    Modifier.size(width = 24.dp, height = 4.dp)
+                        .background(barDim, CircleShape)
                         .semantics { contentDescription = handleCd },
                 )
             } else {
@@ -1423,7 +1423,7 @@ fun NavBarTop(
                 // Both lines SHRINK to fit rather than wrap or ellipsize: the 54dp buttons (and
                 // any Interface-size scale) squeezed the column and "1 hr 25 min" wrapped rough,
                 // while ellipsis on the second line cut off the arrival TIME (user 2026-07-11).
-                FitDuration(formatDuration(shownSeconds), style = MaterialTheme.typography.headlineSmall, color = etaColor)
+                FitDuration(formatDuration(shownSeconds), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.5.sp, lineHeight = 34.sp), color = etaColor)
                 // While PAUSED nothing updates the nav state, so nothing would recompose this and
                 // the arrival clock would sit frozen at whatever minute the stop began - the one
                 // figure that should keep moving while you stand still, because it is what the stop
@@ -1434,14 +1434,14 @@ fun NavBarTop(
                     // Each figure isolated: in a right-to-left language "15.3 mi · 20:45" came out
                     // "mi · 20:45 15.3", the unit cut from its number (Hebrew).
                     bidiIsolate(formatDistance(shownMeters)) +
-                        " · " + bidiIsolate(formatArrivalClock(shownSeconds).also { pausedTick }) +
+                        FIGURES_SEP + bidiIsolate(formatArrivalClock(shownSeconds).also { pausedTick }) +
                         when {
-                            paused -> " · " + stringResource(R.string.nav_paused)
-                            offRoute -> " · " + stringResource(R.string.nav_rerouting)
+                            paused -> FIGURES_SEP + stringResource(R.string.nav_paused)
+                            offRoute -> FIGURES_SEP + stringResource(R.string.nav_rerouting)
                             else -> ""
                         },
                     // A size up and nearly white: this line is read at a glance too.
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.3.sp),
                     color = if (paused) MaterialTheme.colorScheme.primary else if (look.onDark) androidx.compose.ui.graphics.Color(0xFFDADCE0) else barDim,
                 )
                 // Which stop the figures above are for; a long name is cut, never the figures.
@@ -1536,7 +1536,9 @@ fun ArrivalSummary(
                 Icon(Sym.CheckCircle, contentDescription = null, modifier = Modifier.padding(end = 12.dp))
                 Column {
                     Text(stringResource(R.string.nav_arrived), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (destinationLabel.isNotBlank()) {
+                    // A dropped pin has no name of its own: its address stands alone.
+                    val noName = destinationAddress.isNotBlank() && destinationLabel == stringResource(R.string.mapvm_dropped_pin)
+                    if (destinationLabel.isNotBlank() && !noName) {
                         Text(destinationLabel, style = MaterialTheme.typography.bodyLarge)
                     }
                     if (destinationAddress.isNotBlank() && !destinationAddress.equals(destinationLabel, ignoreCase = true)) {

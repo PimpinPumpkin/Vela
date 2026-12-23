@@ -10966,9 +10966,17 @@ or last chip scrolls the row all the way to that end.
   While paused, one tap resumes. A long press steps the voice (on, alerts only, off). The
   slide-out is the key path to the voice. The glyph shows pause or resume, the accent fill a held
   drive, a crossed speaker a muted one, a bell "Alerts only" (4.9).
-- The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and
-  names the next step in its short form (`NavStrings.cue`, 9.1), in up to two lines. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
-  the tab is as wide as the card. Both widths are measured.
+- The "Then" tab hangs off the live turn card's lower left, a shade darker than the card: the word at
+  22 sp and the next step's arrow at 34 dp, with the step's short form (`NavStrings.cue`, 9.1) as the
+  arrow's content description. It shows (`TurnCard.thenShown`) for a next step with something to do
+  within `PHONE_THEN_M` (300 m) of this one, once this one is as near (at freeway speed, once the lanes
+  would show); for the arrival from `PHONE_THEN_ARRIVE_M` (700 m) before the last turn; and after a merge
+  for the exit that follows it. Not beside the lane strip, nor on a swiped-ahead step. The card's
+  lower-left corner is square while the tab shows. The car and the glance screen keep their own rule
+  (`isCompoundNext`, `carThenShown`).
+- The phone's lanes show from `phoneLaneShowM`: `PHONE_LANE_S` (30 s) of travel before the turn, at the
+  car's speed or, on a road posted 88 km/h (55 mph) or more, at the limit when that is higher, and from
+  `PHONE_LANE_MIN_M` (450 m) in town. The car keeps `laneShowM`.
 - The turn card under the finger (`CardSwipe`): it follows a sideways drag, and past `SWIPE_PX` (110 px)
   the step changes as the finger lifts, so the camera leaves at once. The new card slides in beside
   the leaving one over 250 ms, the leaving one drawn from its last picture, and a second swipe can
@@ -11000,12 +11008,16 @@ or last chip scrolls the row all the way to that end.
   (3) lines.
 - Glance layout (`TurnCardText.of`, `core/nav`): when the step can be taken apart, the card is
   placed as Google's card is (compared step by step on a Davis to Sacramento route, 2026-11-25):
-  a 72 dp glyph near the card's edge (6 dp start padding and gap), then a column of the distance
-  (`titleLarge` at 26 sp, regular weight) with the current road's shield beside it (not on a
+  a 72 dp glyph near the card's edge (6 dp start padding, 10 dp gap, so the words begin at 88 dp), then
+  a column of the distance (25 sp, regular weight) with the current road's shield beside it (not on a
   swiped-ahead step, whose card is about a turn down the road: `currentShield`), the chips
   row, and one large line (28 sp; a road in medium weight, a sign's towns regular,
   `TurnCardText.towns`; `titleLarge` when compact; at most 2 lines) for where you are going: the
-  sizes of Google's text, measured on a 4a. Each name's closing street word is drawn at 0.6 em
+  sizes of Google's text, measured on a 720 px phone. The card has 16 dp corners, 12 dp over and 11 dp
+  under its words, 8 dp of map around it, and goes 19 percent paler while rerouting. The distance over
+  the sentence layout is 25 sp too, the sentence 24 sp. The compact card is for screens under 500 dp
+  both ways: a phone on its side keeps the full one. Each name's closing street word and its compass
+  letter ("E" in "E 8th St") are drawn at 0.54 em
   (`RoadNameShort.trailingType`: "Russell Blvd"), tied to the name's last word by a no-break space
   so a wrap never leaves it alone. For a turn whose text contains
   `Maneuver.road` whole-word, that line is the road, with the words after it small below (at
