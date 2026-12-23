@@ -75,6 +75,14 @@ internal fun MenuLinkRow(url: String, ink: Color, dark: Boolean, onOpen: () -> U
     }
 }
 
+/** A menu written per weekday ("Tuesday Menu") starts with today's, the days before it follow at the end; any other menu stays as it is.
+ *  The day is read in English and in [locale]. */
+internal fun menuFromToday(sections: List<MenuSection>, today: java.time.DayOfWeek, locale: java.util.Locale = java.util.Locale.getDefault()): List<MenuSection> {
+    val names = listOf(java.util.Locale.ENGLISH, locale).map { today.getDisplayName(java.time.format.TextStyle.FULL, it).lowercase(it) }
+    val first = sections.indexOfFirst { s -> names.any { s.title.trim().lowercase().startsWith(it) } }
+    return if (first <= 0) sections else sections.drop(first) + sections.take(first)
+}
+
 /** The Menu tab's headings "Highlights" and each section's. */
 internal val MENU_HEADING: TextStyle
     @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)

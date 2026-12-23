@@ -1173,7 +1173,8 @@ the page fills it after load, and a small stub sits beside it.
   food place walks the page for them once (`loadPhotoCategories`). "Add a photo" opens Google's page.
 - Menu tab (`MenuTab.kt`), right after Overview: chips (View menu, Highlights, each section), the photos of
   Google's Menu tab in a row, 20 more as it scrolls, the popular dishes as tiles, then the menu as text by
-  section with its prices, a long section folded after 8 items. While the page scrolls the chips stay under
+  section with its prices, a long section folded after 8 items. A menu written per weekday ("Tuesday
+  Menu") starts with today's on the place's clock, the days before it follow at the end (`menuFromToday`). While the page scrolls the chips stay under
   the tab row and mark the section on screen (`SectionPin`). The text is the listing's own menu
   (`paths.menus`, `paths.menuHighlights`, which only the details reply has, so a food place without a menu
   asks for its details), else one request when the tab opens (`placeMenu`, `placeMenuProto`, none with "Use

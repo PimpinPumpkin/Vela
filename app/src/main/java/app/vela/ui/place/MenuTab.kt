@@ -191,7 +191,8 @@ internal fun MenuTab(
     val menuUrl = extra?.link?.takeIf { !app.vela.ui.HideExternalLinks.on.value }
     // The listing's own text menu comes with the place; else one request, made only because this tab is open.
     LaunchedEffect(fid, place.menu.isEmpty()) { if (place.menu.isEmpty()) PhotoTabs.ensureText(fid) }
-    val sections = place.menu.ifEmpty { entry.text.orEmpty() }.ifEmpty { extra?.sections.orEmpty() }
+    val written = place.menu.ifEmpty { entry.text.orEmpty() }.ifEmpty { extra?.sections.orEmpty() }
+    val sections = remember(written) { menuFromToday(written, app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()).dayOfWeek) }
     val sectionAt = remember(sections) { sections.map { BringIntoViewRequester() } }
     var allDishes by remember(place.id) { mutableStateOf(false) }
     // The chips also pin under the stuck tab row ([SectionPin]): same labels, same order; "View menu" opens the menu, the rest scroll.
