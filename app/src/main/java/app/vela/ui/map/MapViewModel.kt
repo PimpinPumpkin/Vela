@@ -1565,6 +1565,22 @@ class MapViewModel @Inject constructor(
     }
 
     private var suggestJob: Job? = null
+    private val railStations = app.vela.core.search.RailStations.Kept()
+
+    /** Rows that name a stop like [term]: the search endpoint, which knows kinds, is asked once for a rail
+     *  station of that name, after a pause in typing, and it goes ahead of the bus stop. */
+    private suspend fun addRailStations(term: String, near: LatLng?, spanM: Double?, shown: List<Place>, ownNames: Set<String>, ownFids: Set<String>) {
+        if (!app.vela.core.search.RailStations.wantsLookup(term, shown)) return
+        val hits = railStations.get(term) ?: run {
+            delay(RAIL_LOOKUP_PAUSE_MS)
+            try {
+                dataSource.search(term, near, spanM, rankFrom = rankBias(near)).places.also { railStations.put(term, it) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
+        }
+        val fresh = hits.filterNot { nameLocKey(it) in ownNames || (it.featureId != null && it.featureId in ownFids) }
+        val rows = app.vela.core.search.RailStations.join(term, shown, fresh)
+        if (rows.size != shown.size) _state.update { if (it.query.trim() == term) it.copy(suggestions = rows.take(8)) else it }
+    }
     // Single-flight the search so a slow earlier query can't land AFTER (and overwrite) a newer query's
     // results. Shared by runSearch + searchAlongRoute so a plain and an along-route search cancel each
     // other (audit 2026-07-06). Both cancel it and rethrow CancellationException before their generic catch,
@@ -1747,6 +1763,7 @@ class MapViewModel @Inject constructor(
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
                     _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3)) }
+                    addRailStations(term, near, spanM0, deduped.take(8), localNameLoc, localFids)
                 }
                 return@launch
             }
@@ -13036,6 +13053,7 @@ class MapViewModel @Inject constructor(
         const val FLOCK_MIN_ZOOM = 11.0
         val CIVIC_GROUPS = setOf("park", "edu", "civic") // the "not really a business" ambient tier
         const val SUGGEST_NEAR_M = 80_000.0 // ~a metro radius: suggestions inside it rank first
+        const val RAIL_LOOKUP_PAUSE_MS = 400L
         /** The automatic region update pass: a minute after start, at most once in 20 hours. */
         const val AUTO_PATCH_DELAY_MS = 60_000L
         const val AUTO_PATCH_EVERY_MS = 20 * 60 * 60 * 1000L
