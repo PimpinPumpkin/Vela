@@ -140,7 +140,11 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
                         runCatching { PavementLayer.update(style, got.ways, cam.zoom, t.lat, t.lng, dark) { pace.rest(lookedAt) } }
                             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                         if (veil.closed) veil.hang(style)
-                        if (veil.closed && !pace.fast()) runCatching { veil.look(map, style, got.ways, got.marks) }
+                        if (veil.closed && !pace.fast()) {
+                            runCatching { veil.look(map, style, got.ways, got.marks) }
+                            // And on the map's own frames from here, until the streets are there.
+                            if (veil.closed) veil.ask = { if (!pace.fast()) runCatching { veil.look(map, style, got.ways, got.marks) } }
+                        }
                     }
                     // The place the map is moving to, before it is there.
                     if (url.isEmpty()) map.cameraPosition.target?.let { feed.readyNext(it.latitude, it.longitude) }?.let { next ->
