@@ -77,7 +77,8 @@ internal object TextTranslator {
 internal object MenuTranslatePolicy {
     const val MAX_STRINGS = 200
     private val URLISH = Regex("""^(https?://|www\.)\S+$|^\S+@\S+\.\S+$""", RegexOption.IGNORE_CASE)
-    private val WORD = Regex("""\p{L}+""")
+    /** Enough text to tell a menu's language; a real one had 144,000 characters. */
+    internal const val SAMPLE_CHARS = 12_000
 
     private val MENU_FOREIGN_WORDS = setOf(
         // French
@@ -117,6 +118,17 @@ internal object MenuTranslatePolicy {
     fun select(all: List<String>, to: String = "en"): List<String> =
         all.map { it.trim() }.filter { translatable(it) && !(to == "en" && BingTranslator.looksEnglish(it)) }.distinct().take(MAX_STRINGS)
 
+    /** The first [SAMPLE_CHARS] of the menu's texts, whole strings, joined by spaces. */
+    internal fun sampleOf(texts: List<String>): String = buildString {
+        for (t in texts) {
+            val s = t.trim()
+            if (s.isEmpty()) continue
+            if (isNotEmpty()) append(' ')
+            append(s)
+            if (length >= SAMPLE_CHARS) break
+        }
+    }
+
     /**
      * Whether the menu reads as another language than [to]. For an English reader:
      * - Passes [PageTranslatePolicy.looksForeign], OR
@@ -125,7 +137,7 @@ internal object MenuTranslatePolicy {
      * - Contains >= 2 foreign menu/culinary words and at least as many foreign hits as English hits.
      */
     fun looksForeign(texts: List<String>, to: String = "en"): Boolean {
-        val sample = texts.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+        val sample = sampleOf(texts)
         if (sample.isEmpty()) return false
         if (PageTranslatePolicy.looksForeign(sample, "", to)) return true
         if (to != "en") return false
@@ -134,7 +146,7 @@ internal object MenuTranslatePolicy {
         val nonLatin = letters.count { it.code > 0x24F && it.code !in 0x1E00..0x1EFF }
         if (nonLatin * 100 >= letters.length * 15) return true
 
-        val words = WORD.findAll(sample.lowercase()).map { it.value }.toList()
+        val words = PageTranslatePolicy.letterRuns(sample.lowercase())
         if (words.isEmpty()) return false
         val foreign = words.count { it in MENU_FOREIGN_WORDS }
         val english = words.count { it in MENU_ENGLISH_WORDS }

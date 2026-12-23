@@ -1186,6 +1186,8 @@ the page fills it after load, and a small stub sits beside it.
   (`PageTranslation.engine`): Bing, then Google's public translator (never with "Use Vela without Google"), then, for
   an English reader, a language downloaded for photos. That third engine serves the Order page too. Answers are kept
   in the cache folder (`TranslatedLines`, 2,000 lines, filed under a hash). Prices and links are not sent.
+  Its language is read from the first 12,000 characters in one pass (`MenuTranslatePolicy.sampleOf`,
+  `PageTranslatePolicy.letterRuns`): a regular expression over a menu of 903 items held the screen for seconds.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

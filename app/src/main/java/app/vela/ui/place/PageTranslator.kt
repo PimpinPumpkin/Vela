@@ -71,6 +71,21 @@ internal object PageTranslatePolicy {
     )
 
     /**
+     * The runs of letters in [s], in order, in one pass. Not `Regex.findAll`: it starts a new matcher for every match, and Android's
+     * matcher copies the whole text each time. The 23,000 words of a menu with 903 items made that 13 GB of copies on the main thread.
+     */
+    fun letterRuns(s: String): List<String> {
+        val out = ArrayList<String>()
+        var start = -1
+        for (i in 0..s.length) {
+            val letter = i < s.length && s[i].isLetter()
+            if (letter && start < 0) start = i
+            if (!letter && start >= 0) { out.add(s.substring(start, i)); start = -1 }
+        }
+        return out
+    }
+
+    /**
      * Whether the page reads as another language than [to]. Its language attribute decides first: a
      * different one offers translation, the same one does not (unless the text is overwhelmingly in
      * a non-Latin script while [to] is written in Latin letters, a page that kept the default). With
@@ -88,7 +103,7 @@ internal object PageTranslatePolicy {
         if (to in NON_LATIN) return !declaredSame && !nonLatin
         if (nonLatin) return true
         if (declaredSame || to != "en") return false
-        val words = Regex("""\p{L}+""").findAll(sample.lowercase()).map { it.value }.toList()
+        val words = letterRuns(sample.lowercase())
         val foreign = words.count { it in FOREIGN_WORDS }
         val english = words.count { it in ENGLISH_WORDS }
         return foreign >= 3 && foreign * 2 >= english

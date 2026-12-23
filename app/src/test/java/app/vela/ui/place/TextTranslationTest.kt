@@ -112,4 +112,13 @@ class TextTranslationTest {
         assertTrue(tt.failed)
         assertFalse(tt.on)
     }
+
+    @Test fun `a long menu is read in one pass over its first part`() {
+        assertEquals(listOf("cr\u00e8me", "br\u00fbl\u00e9e", "x", "tarte"), PageTranslatePolicy.letterRuns("cr\u00e8me br\u00fbl\u00e9e x2, (tarte)"))
+        assertEquals(emptyList<String>(), PageTranslatePolicy.letterRuns("12 / 3"))
+        val long = List(3000) { "Grilled chicken with fresh cheese and garlic sauce" }
+        assertTrue(MenuTranslatePolicy.sampleOf(long).length in 12_000..12_100)
+        assertFalse(MenuTranslatePolicy.looksForeign(long))
+        assertTrue(MenuTranslatePolicy.looksForeign(List(3000) { "Hauptgerichte mit Beilagen und Schnitzel" }))
+    }
 }
