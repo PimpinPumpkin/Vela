@@ -45,16 +45,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.vela.R
@@ -136,7 +144,8 @@ private fun OnePanel(panel: FilterPanel, results: List<Place>, dark: Boolean, cl
         FilterPanel.PRICE -> R.string.filters_price_person
         else -> R.string.filters_sort_by
     }
-    Label(stringResource(title), dark, 56f, 16.2f)
+    // 56 dp of title, the 48 dp row and 16 dp under it.
+    Label(stringResource(title), dark, 56f, 16f)
     when (panel) {
         FilterPanel.CUISINE -> CuisineGrid(cuisineOptions(f.searchKey, results), c.cuisine, dark) { f.pick(c.copy(cuisine = it)); close() }
         FilterPanel.PRICE -> PriceSlider(c, results, dark) { f.pick(it) }
@@ -184,6 +193,8 @@ private fun FullFilters(results: List<Place>, dark: Boolean, modifier: Modifier,
                 Spacer(Modifier.height(16.dp))
             }
         }
+        // The list ends 5 dp over the buttons, on a soft edge.
+        Box(Modifier.fillMaxWidth().height(5.dp).background(Brush.verticalGradient(listOf(FOOT_EDGE.copy(alpha = 0f), FOOT_EDGE.copy(alpha = 0.155f)))))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SheetButton(stringResource(R.string.settings_clear_history_action), TealButtons.tonal(dark), TealButtons.onTonal(dark), Modifier.weight(1f)) { c = FilterChoice() }
             SheetButton(stringResource(R.string.filters_apply), TealButtons.primary(dark), TealButtons.onPrimary(dark), Modifier.weight(1f)) { ResultFilters.pick(c); close() }
@@ -197,8 +208,8 @@ internal fun SheetTitleRow(title: String, closeLabel: String, dark: Boolean, clo
     Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            modifier = Modifier.weight(1f).padding(top = 4.6.dp),
-            style = PlaceType.pageTitle.copy(fontWeight = FontWeight.Medium),
+            modifier = Modifier.weight(1f).padding(top = 4.dp),
+            style = PlaceType.pageTitle.copy(fontSize = 22.sp, fontWeight = FontWeight.Medium),
             color = SheetPalette.ink(dark),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -208,15 +219,17 @@ internal fun SheetTitleRow(title: String, closeLabel: String, dark: Boolean, clo
             Modifier.size(32.dp).clip(CircleShape).background(PlaceLook.chip(dark)).then(closeModifier).dpadHighlight(CircleShape).clickable { onClose() },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Sym.Close, contentDescription = closeLabel, tint = SheetPalette.ink(dark), modifier = Modifier.size(22.dp))
+            Icon(Sym.Close, contentDescription = closeLabel, tint = SheetPalette.ink(dark), modifier = Modifier.size(21.7.dp)) // an even number of pixels stands in the disc's middle
         }
     }
 }
 
 @Composable
-private fun Label(text: String, dark: Boolean, heightDp: Float = 32f, sizeSp: Float = 14.2f) {
+private fun Label(text: String, dark: Boolean, heightDp: Float = 32f, sizeSp: Float = 14f) {
     Box(Modifier.fillMaxWidth().height(heightDp.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-        Text(text, style = PlaceType.button.copy(fontSize = sizeSp.sp), color = PlaceLook.title(dark), maxLines = 1)
+        // The sort panel's larger one keeps the plain 20 sp box.
+        val style = PlaceType.button.copy(fontSize = sizeSp.sp, letterSpacing = 0.sp).let { if (sizeSp > 14f) it.copy(lineHeight = 20.sp) else it }
+        Text(text, style = style, color = PlaceLook.title(dark), maxLines = 1)
     }
 }
 
@@ -235,7 +248,7 @@ private fun Segments(dark: Boolean, segs: List<Seg>, offFill: Color = Color.Tran
     val line = lineColor(dark)
     val ink = SheetPalette.ink(dark)
     val shape = RoundedCornerShape(8.dp)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(32.dp).clip(shape).border(1.dp, line, shape)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(32.dp).clip(shape).border(1.dp, line, shape).padding(horizontal = 1.dp)) {
         segs.forEachIndexed { i, s ->
             if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(line))
             Row(
@@ -244,11 +257,29 @@ private fun Segments(dark: Boolean, segs: List<Seg>, offFill: Color = Color.Tran
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (s.on) Icon(Sym.Check, contentDescription = null, tint = ink, modifier = Modifier.padding(end = 5.dp).size(20.dp))
-                Text(s.label, style = PlaceType.button, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (s.star) Icon(Sym.Star, contentDescription = null, tint = StarGold, modifier = Modifier.size(18.3.dp))
+                if (s.on) Icon(Sym.Check, contentDescription = null, tint = ink, modifier = Modifier.padding(end = 4.dp).size(20.dp))
+                Text(s.label, style = PlaceType.button.copy(fontSize = 14.sp), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (s.star) Icon(Sym.Star, contentDescription = null, tint = StarGold, modifier = Modifier.padding(horizontal = 1.4.dp).size(15.4.dp))
             }
         }
+    }
+}
+
+private val FOOT_EDGE = Color(0xFF5F6368)
+
+/** The amount's bubble: 5.3 dp corners and a tail under the middle that narrows from 12.4 dp to a point 5.7 dp down, its sides hollow. */
+private val PriceBubble = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        val x = size.width / 2f
+        val y = size.height
+        Outline.Generic(Path().apply {
+            addRoundRect(RoundRect(0f, 0f, x * 2f, y, cornerRadius = CornerRadius(5.3.dp.toPx())))
+            moveTo(x + 6.2.dp.toPx(), y)
+            quadraticBezierTo(x + 1.7.dp.toPx(), y + 1.15.dp.toPx(), x + 0.45.dp.toPx(), y + 5.7.dp.toPx())
+            lineTo(x - 0.45.dp.toPx(), y + 5.7.dp.toPx())
+            quadraticBezierTo(x - 1.7.dp.toPx(), y + 1.15.dp.toPx(), x - 6.2.dp.toPx(), y)
+            close()
+        })
     }
 }
 
@@ -261,19 +292,17 @@ private fun PriceSlider(c: FilterChoice, results: List<Place>, dark: Boolean, on
     val card = PlaceLook.card(dark)
     val label = remember(c.priceLo, c.priceHi, results) { PriceFilter.label(c, PriceFilter.sign(results), PriceFilter.unit(results)) }
     val span = (PriceFilter.TOP - 1).toFloat()
-    val handle: @Composable () -> Unit = { Box(Modifier.size(12.5.dp).clip(CircleShape).background(accent)) }
+    // The slider gives a handle at least 16 dp and centres that on the line: a smaller one hung at its top, 3 px high.
+    val handle: @Composable () -> Unit = {
+        Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(12.5.dp).shadow(2.dp, CircleShape).background(accent, CircleShape)) }
+    }
     Box(Modifier.fillMaxWidth().height(54.5.dp)) {
         Text(
             label,
             style = PlaceType.body,
             color = SheetPalette.ink(dark),
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-6.9).dp).height(25.dp)
-                .drawBehind {
-                    val x = size.width / 2f
-                    val w = 4.dp.toPx()
-                    drawPath(Path().apply { moveTo(x - w, size.height); lineTo(x + w, size.height); lineTo(x, size.height + 5.dp.toPx()); close() }, card)
-                }
-                .background(card, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp).wrapContentHeight(),
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-6.9).dp).height(25.5.dp)
+                .shadow(2.dp, PriceBubble, clip = false).background(card, PriceBubble).padding(horizontal = 12.dp).wrapContentHeight(),
         )
         RangeSlider(
             value = c.priceLo.toFloat()..c.priceHi.toFloat(),
