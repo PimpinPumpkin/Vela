@@ -333,7 +333,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                             } while (event.changes.any { it.pressed })
                             if (mode == 2) {
                                 if (dismiss.value > 240f) onDismiss()
-                                else gestureScope.launch { dismiss.ride(0f, removed = false) }
+                                else gestureScope.launch { dismiss.animateTo(0f, spring(stiffness = 500f)) }
                             }
                             if (mode == 3 && scale < PHOTO_ZOOM_SNAP) settleBack()
                         }
@@ -438,7 +438,6 @@ private fun ViewerChromeLayer(
         val credit = if (app.vela.ui.map.photoCredit(url) == null) app.vela.ui.map.PhotoCredits.of(url) else null
         (app.vela.ui.map.photoCredit(url) ?: credit?.captionWith(dates.getOrNull(page)) ?: dates.getOrNull(page))?.let { caption ->
             ViewerCreditPill(caption, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 12.dp), avatarUrl = credit?.avatarUrl)
-        }
         }
         }
     }
