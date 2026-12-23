@@ -1,5 +1,7 @@
 package app.vela.ui.map
 
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
 import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
@@ -59,4 +61,19 @@ internal class DriveAhead(private val scope: CoroutineScope, private val now: ()
         fun allowed(lastMode: TravelMode, lowData: Boolean, google: Boolean, offline: Boolean, origin: LatLng?, dest: LatLng, speedMps: Float): Boolean =
             lastMode == TravelMode.DRIVE && !lowData && google && !offline && origin != null && speedMps < MOVING_MPS && origin.distanceTo(dest) < FAR_M
     }
+}
+
+/** "Get the drive as a place opens" (Settings > Places, on by default). */
+object DriveAheadPref {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) { on.value = prefs(context).getBoolean(KEY, true) }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "route_with_place"
 }

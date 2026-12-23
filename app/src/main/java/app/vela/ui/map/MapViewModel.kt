@@ -7950,10 +7950,13 @@ class MapViewModel @Inject constructor(
         driveAheadJob = viewModelScope.launch {
             delay(400)
             val s = _state.value
-            val dest = s.selected?.location ?: return@launch
+            val place = s.selected ?: return@launch
+            val dest = place.location
+            // Off by the user, or no place to drive to (the parked car, a drawn shape).
+            if (!DriveAheadPref.on.value || place.id.startsWith("parking:") || place.id.startsWith("shape:")) return@launch
             val me = s.myLocation?.takeUnless { s.myLocationStale } ?: return@launch
             if (dest.distanceTo(at) > 30.0 || s.directionsOpen || s.navigating) return@launch
-            if (!DriveAhead.allowed(stickyTravelMode(), app.vela.core.data.LowDataMode.enabled, app.vela.core.data.RoutingPrefs.googleTraffic && !googleOff(), offlineNow(), me, dest, s.mySpeed ?: 0f)) return@launch
+            if (!DriveAhead.allowed(stickyTravelMode(), app.vela.core.data.LowDataMode.enabled, !app.vela.ui.RouteTrafficOnTap.on.value && !googleOff(), offlineNow(), me, dest, s.mySpeed ?: 0f)) return@launch
             val (tolls, highways, ferries) = stickyAvoid()
             // The same place record the tap's request will carry.
             s.selected?.let { p -> app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId) }

@@ -1327,6 +1327,8 @@
     <string name="notif_ask_skip">Skip</string>
     <string name="place_time_past_toast">That time has passed. Set to now.</string>
     <string name="settings_ui_scale">Interface size</string>
+    <string name="settings_route_with_place">Get the drive as a place opens</string>
+    <string name="settings_route_with_place_hint">Directions then show at once. Asks Google for the route to each place you open while driving is your last way to travel. Not on low data.</string>
     <string name="settings_map_look">Map look</string>
     <string name="settings_map_look_liberty">Vela</string>
     <string name="settings_map_look_bright">Bright</string>
