@@ -13243,7 +13243,10 @@ recomposition. Neither can be parallelized, so the rules send each less work.
 - Gate high-frequency writes to `MapUiState`. The scale bar reports past a 1 percent change
   during and after native camera changes (`MapView.addOnCameraIsChangingListener` and
   `addOnCameraDidChangeListener`). Double-tap zoom sets the native zoom without animation on
-  each frame. The compass heading reports past 2 degrees and at most every 200 ms.
+  each frame. The compass is read on a thread of its own (`HeadingProvider`): a sample every 45 ms,
+  buffered by the sensor hub for up to 100 ms, handed on when it moved half a degree; the
+  acceleration for the arrow (`MotionProvider.worldAccel`) likewise, 25 times a second at most. The
+  compass heading reports past 2 degrees and at most every 200 ms.
 - A `queryRenderedFeatures` call in a dense view costs 37 to 55 ms even when it returns nothing.
   Debounce it, gate it on camera stillness, and never run it unthrottled from an idle event.
 - A dense GeoJSON source needs a high `maxzoom` (section 5.3). Ambient places, traffic controls
