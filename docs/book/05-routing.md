@@ -887,9 +887,9 @@ Australia, New Zealand and Asia. Where no agency has one, nothing shows, which d
 roads are open. Closures and crashes show from a metro-area zoom, roadworks closer in, since there are
 many. A tap shows the agency's own words, until when, and which feed said it.
 
-The layer is separate from the traffic overlay: it asks nothing of Google and works without it. It
-does not change a route. Google's line already goes around the closures Google knows, and a drive
-hides the signs. [SPEC 4.9a](../../SPEC.md#49a-road-incident-feeds) lists the feeds and the zooms.
+The signs also come with the traffic overlay, though they ask nothing of Google and work without it. A drive
+you plan is looked at once along its whole line: what lies on it is marked at every zoom and listed under the
+routes. It does not change the route. Google's line already goes around the closures Google knows. [SPEC 4.9a](../../SPEC.md#49a-road-incident-feeds) lists the feeds and the zooms.
 
 ### Checking the steps
 
