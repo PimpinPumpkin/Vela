@@ -4718,6 +4718,7 @@ class MapViewModel @Inject constructor(
 
     private var streetViewJob: kotlinx.coroutines.Job? = null
     private val bingAhead by lazy { app.vela.streetview.BingPicture.ahead(viewModelScope, http) }
+    private val localStreet by lazy { app.vela.streetview.LocalStreetPictures(http, viewModelScope) } // national sites (SPEC 10.7)
 
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
@@ -4729,10 +4730,10 @@ class MapViewModel @Inject constructor(
         // the fallback for places whose response ships no thumbnail.
         val pid = place.svPanoId
         if (pid != null) {
-            loadStreetView(faceHeading = place.svYawDeg, panoIdHint = pid, nearLocation = place.location) { dataSource.streetViewByPano(pid) }
+            loadStreetView(faceHeading = place.svYawDeg, panoIdHint = pid, nearLocation = place.location, fresh = true) { dataSource.streetViewByPano(pid) }
             return
         }
-        loadStreetView(faceToward = place.location, nearLocation = place.location) {
+        loadStreetView(faceToward = place.location, nearLocation = place.location, fresh = true) {
             dataSource.streetView(place.location, preferStreet = svStreet(place))
         }
     }
@@ -4750,18 +4751,21 @@ class MapViewModel @Inject constructor(
      *  walking. Face the way you walked (the link's bearing) so it reads as moving forward. */
     fun moveStreetView(link: app.vela.core.model.StreetViewLink) =
         loadStreetView(faceHeading = link.bearingDeg, panoIdHint = link.panoId, nearLocation = LatLng(link.lat, link.lng)) {
-            if (app.vela.core.data.BingStreetside.isBing(link.panoId)) null else dataSource.streetViewByPano(link.panoId)
+            if (app.vela.core.data.BingStreetside.isBing(link.panoId)) null
+            else if (app.vela.core.source.StreetShot.isLocal(link.panoId)) localStreet.pano(LatLng(link.lat, link.lng), link.panoId)
+            else dataSource.streetViewByPano(link.panoId)
         }
 
     /** Tap on the mini-map while Street View is open: jump the viewer to the nearest pano at the
      *  tapped point (pegman-drop), looking toward what was tapped. */
     fun moveStreetViewTo(location: LatLng) =
-        loadStreetView(faceToward = location, nearLocation = location) { dataSource.streetView(location) }
+        loadStreetView(faceToward = location, nearLocation = location, fresh = true) { dataSource.streetView(location) }
 
     /**
      * @param faceToward when set, the initial camera faces from the resolved pano TOWARD this point
      *   (the place we opened Street View on), so you look at the address, not the pano's capture
      *   heading. @param faceHeading an explicit initial heading (used when walking).
+     *   @param fresh not a step of a walk: a national site's picture two years newer than Google's opens instead.
      */
     private fun loadStreetView(
         faceToward: app.vela.core.model.LatLng? = null,
@@ -4771,6 +4775,7 @@ class MapViewModel @Inject constructor(
         // cached pano. Both are just hints - a miss falls through to the fetch.
         panoIdHint: String? = null,
         nearLocation: app.vela.core.model.LatLng? = null,
+        fresh: Boolean = false,
         fetch: suspend () -> app.vela.core.model.StreetViewPano?,
     ) {
         streetViewJob?.cancel()
@@ -4789,9 +4794,13 @@ class MapViewModel @Inject constructor(
                 ?.let { at -> panoIdHint?.let(bingAhead::pano) ?: app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
             // In Google's limited view Bing is asked first, and Google only where Bing has nothing.
             val bingFirst = app.vela.web.GoogleStanding.limited.value
-            val fetched = (if (bingFirst) bingPano() else null)
+            val usual = (if (bingFirst) bingPano() else null)
                 ?: runCatching { fetch() }.getOrNull()
                 ?: (if (bingFirst) null else bingPano())
+            // A national site: where neither has a picture, or one over two years newer than Google's at the same spot.
+            val fetched = if (usual == null) nearLocation?.let { localStreet.pano(it, panoIdHint) }
+                else if (fresh && nearLocation != null && !app.vela.core.data.BingStreetside.isBing(usual.panoId)) localStreet.newerThan(usual, nearLocation) ?: usual
+                else usual
             val cachedMeta = if (fetched != null) null else withContext(Dispatchers.IO) {
                 val dir = svCacheDir()
                 panoIdHint?.let { app.vela.core.data.StreetViewCache.loadMeta(dir, it) }
@@ -4824,6 +4833,7 @@ class MapViewModel @Inject constructor(
             val pano = if (facing != null) raw.copy(initialFacingDeg = facing) else raw
             // Bing's pictures are built ahead of you: a ready one goes on screen with the step itself.
             val bing = fetched != null && app.vela.core.data.BingStreetside.isBing(pano.panoId)
+            val local = app.vela.core.source.StreetShot.isLocal(pano.panoId)
             val ready = if (bing) bingAhead.ready(pano.panoId) else null
             _state.update {
                 it.copy(streetView = pano, streetViewBitmap = ready, streetViewLoading = ready == null,
@@ -4838,6 +4848,7 @@ class MapViewModel @Inject constructor(
                 else if (bing) savedStreetViewImage(pano.panoId)
                     ?.takeIf { it.width == app.vela.streetview.BingPicture.sharpWidth() }?.also { fromDisk = true }
                     ?: app.vela.streetview.BingPicture.load(http, pano.panoId, quick = false)
+                else if (local) localStreet.picture(pano.panoId, quick)
                 else if (quick) app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W)
                 else app.vela.streetview.StreetViewTiles.load(dataSource, pano)
             }.getOrNull()
@@ -4926,7 +4937,8 @@ class MapViewModel @Inject constructor(
             val histLive = if (time.panoId == base.panoId) base else runCatching { dataSource.streetViewByPano(time.panoId) }.getOrNull()
             val hist = histLive ?: withContext(Dispatchers.IO) { app.vela.core.data.StreetViewCache.loadMeta(svCacheDir(), time.panoId) }
             val live = runCatching {
-                if (hist != null) app.vela.streetview.StreetViewTiles.load(dataSource, hist)
+                if (app.vela.core.source.StreetShot.isLocal(time.panoId)) localStreet.picture(time.panoId, quick = false)
+                else if (hist != null) app.vela.streetview.StreetViewTiles.load(dataSource, hist)
                 else app.vela.streetview.StreetViewTiles.load(dataSource, time.panoId, base.tileSize, base.levelDims)
             }.getOrNull()
             val bmp = live ?: savedStreetViewImage(time.panoId)

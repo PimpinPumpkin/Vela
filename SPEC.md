@@ -12589,6 +12589,31 @@ nothing. No key and no cookie is sent.
 - The picture above the place card stays Google's alone.
 - `bingStreetOff` stops the requests for everyone.
 
+#### Sites of one country
+
+Four sites have street pictures where Google and Bing have none, or old ones (`core/source/StreetSources`,
+`streetview/LocalStreetPictures`), on the rules, pauses and switches of 5.15.
+
+| Site (its switch) | Where | Picture | Requests for one spot |
+| --- | --- | --- | --- |
+| Naver Map (`naver`) | South Korea | six cube faces of 1,024 px, first a small strip of all six | 2, then 1 and 24 tiles |
+| KakaoMap (`kakao`) | South Korea | one picture 1,280 px wide | 1 and 1 |
+| Yandex Maps (`yandex`) | Turkey, Russia to Central Asia, Belarus | 21 tiles of a level 1,792 px wide | 1 and 21 |
+| Panoramax (`panoramax`) | France | one picture 2,048 px wide, by the person who took it | 1 and 1 |
+
+- They come after Google and Bing: only where neither has a picture for the spot.
+- **Newest first.** When Street View opens, not on a walk, and Google's picture is over two years old, the
+  site of the country is asked. Its picture opens instead when it is over two years newer, both are dated
+  and it stands within 30 m. Google's waits 3.5 s at most for the site's word, before anything is
+  shown; a later answer is kept for the next opening. The dates row then has the
+  site's date before Google's, and a tap switches both ways.
+- The spot must be within 60 m. A newer picture counts like a nearer one, a year as five meters. The arrows
+  are chosen as for Bing's. One tile that does not come means no picture, never one with a hole.
+- Nothing is loaded ahead, nothing is asked before Street View opens, and nothing with "Use less data".
+  The credit names the site. The picture above the place card stays Google's.
+- Naver's and KakaoMap's addresses are asked with the site's own page as `Referer`, as its map does.
+- `StreetSourcesTest`: recorded replies, then cut, refused and far away ones.
+
 ### 10.8 Content gating
 
 `ShowReviews` and `LoadPhotos` (`ui/PlaceContent.kt`) gate the fetch as well as the render, so

@@ -406,6 +406,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.source_fresha to SettingsSection.PLACES,
     R.string.source_naver to SettingsSection.PLACES,
     R.string.source_kakao to SettingsSection.PLACES,
+    R.string.source_panoramax to SettingsSection.PLACES,
     R.string.source_affluences to SettingsSection.PLACES,
     R.string.source_crunch to SettingsSection.PLACES,
     R.string.source_magicline to SettingsSection.PLACES,

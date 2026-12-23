@@ -163,5 +163,5 @@ internal object LiveDefaults {
 
     val FUEL_KEYS: List<String> = FUEL.keys.toList()
     val PARKING_KEYS: List<String> = PARKING.keys.toList()
-    val ALL: Map<String, Map<String, String>> = BUSY + FUEL + PARKING
+    val ALL: Map<String, Map<String, String>> = BUSY + FUEL + PARKING + StreetDefaults.ALL
 }

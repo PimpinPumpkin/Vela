@@ -15,6 +15,7 @@ import app.vela.core.source.SourceAsk
 import app.vela.core.source.SourceLog
 import app.vela.core.source.SourceNeed
 import app.vela.core.source.SourcePlace
+import app.vela.core.source.street
 import app.vela.core.source.week
 import app.vela.ui.GoogleFree
 import app.vela.ui.LoadPhotos
@@ -59,6 +60,7 @@ object OtherSiteSwitches {
         OtherSite("fresha", R.string.source_fresha, R.string.source_fresha_hint),
         OtherSite("naver", R.string.source_naver, R.string.source_naver_hint),
         OtherSite("kakao", R.string.source_kakao, R.string.source_kakao_hint),
+        OtherSite("panoramax", R.string.source_panoramax, R.string.source_panoramax_hint),
     )
 
     /** The sites with live numbers (SPEC 5.16), under "Live numbers". Yandex Maps' busy hours go with its switch above. */
@@ -178,7 +180,10 @@ object OtherSiteInfo {
 @Singleton
 class OtherSites @Inject constructor(private val places: PlaceSources, private val live: LiveSources) {
 
-    init { LiveSites.live = live }
+    init {
+        LiveSites.live = live
+        app.vela.streetview.LocalStreetPictures.find = { at, id -> live.street(at, id, OtherSiteSwitches::on) }
+    }
 
     fun follow(scope: CoroutineScope, state: StateFlow<MapUiState>) {
         scope.launch {

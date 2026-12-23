@@ -1471,7 +1471,7 @@
     <string name="source_wanderlog" translatable="false">Wanderlog</string>
     <string name="source_wanderlog_hint">Google\'s rating, hours, photos and newest reviews, read through Wanderlog. Off with \"Use Vela without Google\".</string>
     <string name="source_yandex" translatable="false">Yandex Maps</string>
-    <string name="source_yandex_hint">Ratings, reviews, photos, hours and phone numbers.</string>
+    <string name="source_yandex_hint">Ratings, reviews, photos, hours, phone numbers and street pictures.</string>
     <string name="source_tripadvisor" translatable="false">Tripadvisor</string>
     <string name="source_tripadvisor_hint">Rating and reviews of a place whose own links name its Tripadvisor page.</string>
     <string name="source_kayak" translatable="false">KAYAK</string>
@@ -1483,9 +1483,11 @@
     <string name="source_fresha" translatable="false">Fresha</string>
     <string name="source_fresha_hint">Salons that take bookings there: rating, reviews and hours.</string>
     <string name="source_naver" translatable="false">Naver Map</string>
-    <string name="source_naver_hint">South Korea: rating, phone and photo.</string>
+    <string name="source_naver_hint">South Korea: rating, phone, photo and street pictures.</string>
     <string name="source_kakao" translatable="false">KakaoMap</string>
-    <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
+    <string name="source_kakao_hint">South Korea: rating, reviews, photos, hours and street pictures.</string>
+    <string name="source_panoramax" translatable="false">Panoramax</string>
+    <string name="source_panoramax_hint">France: street pictures people took, where nobody else has any or they are much newer.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">

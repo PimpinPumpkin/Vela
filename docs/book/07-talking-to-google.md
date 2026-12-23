@@ -572,7 +572,8 @@ page shorter. With it on:
   on: then the button opens Bing's picture ([SPEC 10.7](../../SPEC.md#107-street-view)). Walking
   there is a picture swap: the next 6 along the way you face are already built small (1,024 px wide,
   6 tiles each), and the sharp one (96 tiles) comes once you stand still. In Google's limited view
-  Bing is asked before Google.
+  Bing is asked before Google. South Korea, Turkey, Russia to Central Asia and France have sites of their
+  own, asked where neither has a picture or Google's is over two years old.
 - The traffic overlay is off, and satellite stops falling back to Google's imagery for the
   close zooms: where Esri's imagery ends early (often z17 or z18 outside towns), its last level
   is stretched instead.
