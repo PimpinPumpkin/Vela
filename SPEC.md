@@ -5927,6 +5927,28 @@ destination, the drive time by departure, places along the way and the steps.
   "Use less data", without Google, or with live traffic only on a tap. Dial `departureChart`.
 - `AlsoConsiderTest`, `DepartureTimesTest`, `DirectionsPbTest`, `RouteNotesTest`.
 
+### 4.9c The route picker's three heights
+
+The Google-style picker's sheet (`RouteSheet`, `RouteStop`) stands at one of three heights and
+opens at the middle one.
+
+- BAR: one line with the time, the distance and the round buttons over Start and Add stops.
+- SUMMARY: the mode tabs and the picked route's lines. The height is what they measure.
+- FULL: the notices, the departure time, what to avoid and the turn list as well, up to the room
+  under the endpoints card (`bodyMaxDp`) or the end of a shorter list.
+- The finger moves the sheet 1:1 through all three. The tabs, the lines and the list are laid out
+  once and only covered or uncovered (`aboveBar`, `uncovered`), so a drag measures nothing again.
+- A release (`routeSheetRelease`): over 400 dp/s the stop nearest to where 0.3 s at that speed would
+  end, else the nearest stop, or the neighbor once 20% of the way there is done. It settles in
+  500 ms on a quintic ease-out. A tap or the app moves the sheet in 150 ms on the same curve.
+- A tap on the handle goes one stop up, and from FULL to SUMMARY. A map pan goes one stop down, a
+  step tapped in the list and Back at the bar go to SUMMARY.
+- While the route is looked up the sheet has its full summary height: the mode tab's time when it is
+  known, gray bars for the lines (`RouteWaiting`), the action bar with Start off.
+- At rest at the bar the covered part is not composed, so a D-pad finds nothing that is not on the
+  screen.
+- The transit list and the classic panel keep their own sheet. `DirectionsSheetTest`.
+
 ### 4.10 Trips, replay and demo mode
 
 - The trip format is `core/replay/TripLog`: a `META` header, then route blocks and
@@ -11238,8 +11260,8 @@ or last chip scrolls the row all the way to that end.
 - On: `GoogleStyleDirectionsPanel` (`ui/place/GoogleChooser.kt`). The mode is the title, the mode
   tabs carry each mode's time, one summary shows the selected route with the alternates behind an
   "other routes" line and as time bubbles on the map, and a bottom bar has Start and Add stops
-  (Share is the header's round button alone, issue #814). It has three states: minimized,
-  summary and list. Tapping a step in the list drops
+  (Share is the header's round button alone, issue #814). It has three heights: bar,
+  summary and list (4.9c). Tapping a step in the list drops
   the picker to the summary, so the map shows the step, and `startNav` clears the previewed
   step.
 - Off: the classic `DirectionsPanel`, which lists every route. Transit always uses it.

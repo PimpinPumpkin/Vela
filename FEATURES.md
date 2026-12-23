@@ -163,6 +163,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
   least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the
   lights still ahead.
+- The route sheet has three heights and follows your finger between them: one line with the time and
+  Start, the route's summary, the turn list.
 - A drive's sheet shows how long the drive takes if you leave at other times, a picture of the
   destination, and remarks such as a ferry, a border, another time zone or railroad crossings.
 - "Also consider" suggests public transport or a short walk instead of a drive inside large cities,
