@@ -87,6 +87,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
   UK station's last report is.
+- An address, a dropped pin or a stop without photos shows one large picture of its street on its page.
+  A tap opens Street View there.
 - "Street pictures from Bing" (on by default) opens Bing's picture where Google has no Street View,
   or with Google off, or first while Google gives its limited view, and you can walk on from it,
   with arrows to the pictures around you. The window above a place card shows Bing's picture of

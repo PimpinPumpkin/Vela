@@ -4712,6 +4712,32 @@ class MapViewModel @Inject constructor(
     suspend fun bingPlacePicture(at: LatLng): android.graphics.Bitmap? =
         if (isOnline()) app.vela.streetview.BingPicture.place(http, at) else null
 
+    init { app.vela.ui.place.StreetStills.load = ::streetStill }
+
+    /** The large picture of a place's street (SPEC 10.7): Bing's first, so a place it covers sends Google nothing. Google's
+     *  looks from the place's own street, not from an alley behind the building. */
+    private suspend fun streetStill(p: Place): app.vela.ui.place.StreetStill {
+        val none = app.vela.ui.place.StreetStill(null)
+        if (!isOnline()) return none
+        val w = app.vela.ui.place.StreetStills.W; val h = app.vela.ui.place.StreetStills.H
+        if (app.vela.ui.BingStreetPref.on.value) {
+            runCatching { app.vela.streetview.BingPicture.large(http, p.location, w, h) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull()?.let { return app.vela.ui.place.StreetStill(it, bing = true) }
+        }
+        if (googleOff() || !isOnline()) return none
+        val street = listOfNotNull(p.address, p.name).firstOrNull { app.vela.core.data.google.StreetViewParser.streetOf(it) != null }
+        val pano = runCatching {
+            withContext(Dispatchers.IO) { p.svPanoId?.let { dataSource.streetViewByPano(it) } ?: dataSource.streetView(p.location, preferStreet = street) }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return none
+        val from = LatLng(pano.lat, pano.lng)
+        if (from.distanceTo(p.location) > app.vela.core.data.BingPlaceShot.MAX_DISTANCE_M) return none
+        val facing = p.svYawDeg ?: if (from.distanceTo(p.location) > 3.0) from.bearingTo(p.location) else pano.headingDeg
+        val picture = runCatching {
+            withContext(Dispatchers.Default) { app.vela.streetview.StreetViewTiles.still(dataSource, pano, facing, w, h, app.vela.core.data.BingPlaceShot.LARGE_FOV) }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+        return app.vela.ui.place.StreetStill(picture)
+    }
+
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
      *  viewer. Two-stage state so the viewer can show a spinner while tiles load. */

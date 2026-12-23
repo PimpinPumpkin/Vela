@@ -63,4 +63,22 @@ class BingPlaceShotTest {
         assertEquals(listOf(1, 2, 3, 4), listOf(seen(40.0), seen(130.0), seen(220.0), seen(310.0)))
         assertEquals(1, seen(400.0))
     }
+
+    @Test fun theLargePictureIsTheSharpOneAndNoneFarAway() = runBlocking {
+        val px = BingPlaceShot.large(http, LatLng(38.54352, -121.74044), 2, 40, 30) { IntArray(tile) { -1 } }
+        assertEquals(40 * 30, px!!.size)
+        assertEquals(1 + 96, sent.size)
+        sent.clear()
+        assertNull(BingPlaceShot.large(http, LatLng(38.5460, -121.7380), 2, 40, 30) { IntArray(tile) })
+        assertTrue(sent.all { "MetaData" in it })
+    }
+
+    @Test fun thePhotoLooksWhereItIsTurned() {
+        val faces = (1..6).map { n -> IntArray(64 * 64) { (255 shl 24) or n } }
+        fun middle(turn: Double) = BingStreetside.photo(faces, turn, 9, 7, 80.0)[3 * 9 + 4] and 255
+        assertEquals(listOf(1, 2, 3, 4, 1), listOf(0.0, 90.0, 180.0, 270.0, 360.0).map(::middle))
+        // Between two faces the left half shows the first and the right half the next one clockwise.
+        val row = BingStreetside.photo(faces, 45.0, 9, 7, 80.0).slice(3 * 9 until 4 * 9).map { it and 255 }
+        assertEquals(1, row.first()); assertEquals(2, row.last())
+    }
 }

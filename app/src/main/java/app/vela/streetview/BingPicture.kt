@@ -52,6 +52,11 @@ object BingPicture {
         return picture
     }
 
+    /** The large picture on an address's or a stop's page, or null where Bing has none close by. */
+    suspend fun large(http: OkHttpClient, at: LatLng, w: Int, h: Int): Bitmap? = withContext(Dispatchers.Default) {
+        BingPlaceShot.large(http, at, if (MemoryPressure.lowRam) 1 else 2, w, h, ::pixels)?.let { Bitmap.createBitmap(it, w, h, Bitmap.Config.ARGB_8888) }
+    }
+
     /** The quick pictures of the way ahead, kept for the next steps. */
     fun ahead(scope: CoroutineScope, http: OkHttpClient) = BingAhead<Bitmap>(
         scope,

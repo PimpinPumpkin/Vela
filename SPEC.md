@@ -12473,6 +12473,13 @@ nothing. No key and no cookie is sent.
   place and a dropped pin are asked about like any other. With Google off the window is Bing's picture or the 360 button. It
   follows the photo settings. 48 answers are kept, a miss for one minute. A tap opens the viewer as
   the card's button does, so it can show Google's picture where the window showed Bing's.
+- An address or a dropped pin has one large picture of its street where a business has photos, and a
+  stop without photos has it under its departures (`ui/place/StreetStill.kt`): 760 by 640 px, 80 degrees
+  wide, straight lines straight, looking at the place. Bing's first (`BingPlaceShot.large`, 96 tiles, 24
+  on a low-memory phone), and Google's (`StreetViewTiles.still`: the panorama's details and the few tiles
+  the view covers) only where Bing has none within 60 m; Google's stands on the address's own street. The
+  slot is held while it loads. Not for areas, a parked car, in landscape, in low data mode, offline or
+  with photos off or on tap. Four are kept. A tap opens the viewer.
 - `bingStreetOff` stops the requests for everyone.
 
 ### 10.8 Content gating

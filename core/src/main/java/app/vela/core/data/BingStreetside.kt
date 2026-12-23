@@ -154,19 +154,38 @@ object BingStreetside {
         val line = IntArray(width)
         for (j in 0 until height) {
             val lat = PI / 2 - (j + 0.5) / height * PI
-            val flat = cos(lat); val y = sin(lat); val ay = abs(y)
-            for (i in 0 until width) {
-                val x = sinLon[i] * flat; val z = cosLon[i] * flat
-                val ax = abs(x); val az = abs(z)
-                line[i] = when {
-                    ay > ax && ay > az -> if (y > 0) sample(faces[4], side, x / ay, -z / ay) else sample(faces[5], side, x / ay, z / ay)
-                    az >= ax -> if (z > 0) sample(faces[0], side, x / z, y / z) else sample(faces[2], side, x / z, y / -z)
-                    x > 0 -> sample(faces[1], side, -z / x, y / x)
-                    else -> sample(faces[3], side, z / -x, y / -x)
-                }
-            }
+            val flat = cos(lat); val y = sin(lat)
+            for (i in 0 until width) line[i] = colorAt(faces, side, sinLon[i] * flat, y, cosLon[i] * flat)
             row(j, line)
         }
+    }
+
+    /** The color in the direction ([x] right, [y] up, [z] the way the car drove). */
+    private fun colorAt(faces: List<IntArray>, side: Int, x: Double, y: Double, z: Double): Int {
+        val ax = abs(x); val ay = abs(y); val az = abs(z)
+        return when {
+            ay > ax && ay > az -> if (y > 0) sample(faces[4], side, x / ay, -z / ay) else sample(faces[5], side, x / ay, z / ay)
+            az >= ax -> if (z > 0) sample(faces[0], side, x / z, y / z) else sample(faces[2], side, x / z, y / -z)
+            x > 0 -> sample(faces[1], side, -z / x, y / x)
+            else -> sample(faces[3], side, z / -x, y / -x)
+        }
+    }
+
+    /** A photo of the cube as a camera takes it, straight lines straight: [w] by [h] pixels, [fovDeg] wide, level, turned
+     *  [turnDeg] clockwise from the way the car drove. */
+    fun photo(faces: List<IntArray>, turnDeg: Double, w: Int, h: Int, fovDeg: Double): IntArray {
+        val side = kotlin.math.sqrt(faces[0].size.toDouble()).toInt()
+        val half = kotlin.math.tan(Math.toRadians(fovDeg / 2))
+        val s = sin(Math.toRadians(turnDeg)); val c = cos(Math.toRadians(turnDeg))
+        val out = IntArray(w * h)
+        for (j in 0 until h) {
+            val y = (1 - 2 * (j + 0.5) / h) * half * h / w
+            for (i in 0 until w) {
+                val x = (2 * (i + 0.5) / w - 1) * half
+                out[j * w + i] = colorAt(faces, side, x * c + s, y, c - x * s)
+            }
+        }
+        return out
     }
 
     /** The color at ([u], [v]) of a face, each from -1 to 1, right and up, between its four pixels. */

@@ -48,6 +48,20 @@ object BingPlaceShot {
         return cut(faces, pano.headingDeg, if (away > MIN_AIM_M) from.bearingTo(place) else pano.headingDeg)
     }
 
+    /** The large picture on the page of an address or a stop: the nearest one as a photo [w] by [h] pixels and
+     *  [LARGE_FOV] degrees wide, or null. [level] 2 is 96 tiles, 1 is 24. */
+    suspend fun large(http: OkHttpClient, place: LatLng, level: Int, w: Int, h: Int, decode: (ByteArray) -> IntArray?): IntArray? {
+        val pano = BingStreetside.pano(http, place) ?: return null
+        val from = LatLng(pano.lat, pano.lng)
+        val away = from.distanceTo(place)
+        if (away > MAX_DISTANCE_M) return null
+        val faces = BingStreetside.faces(http, pano.panoId, level, decode) ?: return null
+        BingCubeBlend.equalize(faces)
+        return BingStreetside.photo(faces, if (away > MIN_AIM_M) from.bearingTo(place) - pano.headingDeg else 0.0, w, h, LARGE_FOV)
+    }
+
+    const val LARGE_FOV = 80.0
+
     /** The view toward [facingDeg] out of a cube whose first face looks along [headingDeg]. */
     internal fun cut(faces: List<IntArray>, headingDeg: Double, facingDeg: Double): IntArray {
         val out = IntArray(WIDTH * HEIGHT)
