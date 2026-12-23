@@ -834,7 +834,6 @@
     <string name="settings_places_source_open">Dados do Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Ambos</string>
-    <string name="settings_places_source_open_hint">Os ícones vêm dos dados do próprio Vela. Arrastar o mapa nunca consulta o Google, e funciona off-line.</string>
     <string name="settings_places_source_google_hint">Os ícones vêm do Google. Cada movimento envia a sua posição no mapa ao Google, e nada é desenhado off-line.</string>
     <string name="settings_places_source_both_hint">Os ícones do Vela, mais o que o Google tiver a mais quando você para de arrastar.</string>
     <string name="settings_places_source_more">Saiba mais</string>
