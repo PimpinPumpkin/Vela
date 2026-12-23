@@ -5226,12 +5226,12 @@ fun VelaMapView(
                     idleTrail[0]?.let { mv.removeCallbacks(it) }
                     val sinceWork = android.os.SystemClock.elapsedRealtime() - idleWorkAt[0]
                     if (sinceWork < IDLE_WORK_GAP_MS) {
-                        val trail = Runnable { idleTrail[0] = null; idleWork[0]?.invoke() }
+                        val trail = Runnable { TouchGate.whenFree(mv, idleTrail) { idleWork[0]?.invoke() } }
                         idleTrail[0] = trail
                         mv.postDelayed(trail, IDLE_WORK_TRAIL_MS)
                         return
                     }
-                    idleWork[0]?.invoke()
+                    TouchGate.whenFree(mv, idleTrail) { idleWork[0]?.invoke() }
                 }
                 map.addOnCameraIdleListener { onCameraRest() }
                 dpadHolder.value?.onMoveEnd = { onCameraRest() }
@@ -11753,9 +11753,9 @@ private fun applyData(
                 val hidden = MapHidden.now && AmbientDials.holdHidden()
                 if (hidden) twinHiddenMs[0] = now
                 val still = now - maxOf(lastCameraMoveMs[0], twinHiddenMs[0])
-                if (still >= TWIN_PASS_STILL_MS) return true
+                if (still >= TWIN_PASS_STILL_MS && TouchGate.free(now)) return true
                 slot[0] = self
-                ambientRedoHandler.postDelayed(self, if (hidden) TWIN_PASS_HIDDEN_POLL_MS else TWIN_PASS_STILL_MS - still)
+                ambientRedoHandler.postDelayed(self, if (hidden) TWIN_PASS_HIDDEN_POLL_MS else (TWIN_PASS_STILL_MS - still).coerceAtLeast(TouchGate.AFTER_UP_MS))
                 return false
             }
             lateinit var early: Runnable

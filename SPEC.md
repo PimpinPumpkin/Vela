@@ -13102,6 +13102,9 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   at most every 200 ms.
 - A `queryRenderedFeatures` call in a dense view costs 37 to 55 ms even when it returns nothing.
   Debounce it, gate it on camera stillness, and never run it unthrottled from an idle event.
+  Camera stillness is not enough: the camera rests between two strokes and while a sheet over the
+  map is dragged. The idle work and the pass that hides an open place's Google copy also wait for
+  `TouchGate`: no finger on the window, and none in the last 250 ms.
 - A dense GeoJSON source needs a high `maxzoom` (section 5.3). Ambient places, traffic controls
   (up to 800 on a route), transit stops and result markers are 18, the camera layers 16, the
   accuracy circle 14, and the puck, parking, saved places and Street View 12.
