@@ -4467,6 +4467,13 @@ private fun BoxScope.NavTurnBanner(
     // The approach gate for lanes and the "Then" tab: 450 m in town, 30 s of travel on a freeway.
     val cardLaneShow = app.vela.core.nav.TurnCard.phoneLaneShowM(state.mySpeed?.toDouble(), state.speedLimitKmh ?: state.speedLimitOverlayKmh)
     val cardBanned = shown?.mayBeBanned == true && !stopCard
+    val junction = if (!app.vela.ui.nav.JunctionPicture.on.value || shown == null || cardLanes.isEmpty()) null
+        else remember(shown, mans) {
+            val freeway = !shown.ref.isNullOrBlank() || app.vela.core.nav.TurnCard.roadSigns(shown.instruction).isNotEmpty()
+            app.vela.core.junction.JunctionSketcher.build(
+                shown.type, shown.lanes, shown.roundabout, freeway, app.vela.core.junction.JunctionGate.leftHand(mans.orEmpty(), app.vela.ui.Units.region),
+            )
+        }
     androidx.compose.runtime.SideEffect {
         app.vela.diag.CardLog.phone(
             state.activeRoute, if (first != null) 0 else shownIdx, cardType, cardText, cardRoad, cardRef, cardLanes, cardLaneHint,
@@ -4509,6 +4516,8 @@ private fun BoxScope.NavTurnBanner(
         peeking = peeking,
         onTap = { if (peeking) vm.clearPreview() else if (mans != null && toTrack == null && !stopCard) vm.previewStep(if (first != null) maxOf(liveStep, 1) else liveStep) },
         onMic = onMic,
+        junction = junction,
+        speedMps = state.mySpeed?.toDouble(),
         first = first?.let { it.copy(road = navRomanize(app.vela.core.util.RoadNameShort.shorten(it.road))) },
         // Landscape: the turn card becomes a LEFT column rather than a full-width banner
         // (issue #297). Spanning the width, it and the ETA bar left a thin horizontal

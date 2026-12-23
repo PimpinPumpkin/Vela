@@ -59,6 +59,12 @@ start with one, else the road you start on, or the first turn's road when that t
 first turn is the "Then" under it. It goes after 26 meters. The last step names the place you are
 going to over its street.
 
+"Junction picture" (Settings > Navigation, off by default) draws the junction under the card in the last
+200 to 300 meters: your lanes with their arrows, and a yellow arrow from the lanes to take into the
+road to take. It is made from the step (its lanes, its turn, a roundabout's shape), so it answers
+"which lane, which way" and does not show the real place's other roads. A tap hides it for that turn.
+Turns with no lane data have none.
+
 The microphone on the card is voice search. It answers "what is my ETA", and anything else is looked
 for along the road ahead, to add as a stop.
 

@@ -234,7 +234,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `Buildings3d`, `CategoryChipsPref`, `ContactsSearch`, `DetailsRetry`, `DynamicColor`,
   `FasterRouteAuto`, `Flock`, `FlockDetour`, `FlockNavAlert`, `FlockRouteAlert`,
   `FullPlaceLoad`, `GoogleFree`, `HideAdult`, `HideExternalLinks`, `HouseNumbers`,
-  `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
+  `JunctionPicture`, `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
@@ -1145,6 +1145,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > Junction picture | `JunctionPicture.on`, `junction_picture`, false | a drawing of the junction ahead under the turn card (10.2, Junction picture) |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
@@ -10993,6 +10994,17 @@ or last chip scrolls the row all the way to that end.
   departure step as `Maneuver.departToward` when both routes leave the start the same way); else the
   road the route starts on when the first turn is over `CLOSE_TURN_M` (300 m) away; else "toward" and
   the road the first turn enters. None when the departure and the first turn name no road.
+- Junction picture (`JunctionPanel`, `core/junction`; "Junction picture", off by default): a drawing of the
+  junction ahead under the turn card, one panel with it, 0.66 of its width tall (180 dp or 40 percent of the
+  screen in landscape), with the lane strip at its foot in place of the card's.
+  - From what: the step alone. `JunctionSketcher.build` takes a turn, fork, keep, ramp or roundabout with lane
+    data and at least three lanes, one lane that only turns, or a numbered road's exit or fork; a roundabout
+    needs its measured shape. Never a merge, straight on, a U-turn or the arrival. The road ahead and the
+    cross street are drawn as such a junction has them, not surveyed: other roads of the real junction are
+    missing.
+  - When (`JunctionGate`): 12 s before the turn at the car's speed, within 200 to 300 m. Not for a step you
+    look at, not off the route, not on the compact card. A tap hides it for that turn.
+  - Side of the road: the way a roundabout of the trip turns, else the phone's region.
 - The arrival step shows the place's name in the road's size over its street (`destinationLines`), or the
   street alone when the place has no name of its own. An arrival at a stop on the way keeps the sentence.
 - The card's microphone is voice search (hidden with it off, and on a swiped-ahead step). During a

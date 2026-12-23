@@ -123,6 +123,13 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         )
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_junction_picture),
+            checked = app.vela.ui.nav.JunctionPicture.on.value,
+            onCheckedChange = { app.vela.ui.nav.JunctionPicture.set(context, it) },
+            hint = stringResource(R.string.settings_junction_picture_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_route_bar),
             checked = app.vela.ui.RouteBarPref.on.value,
             onCheckedChange = { vm.setRouteBar(it) },

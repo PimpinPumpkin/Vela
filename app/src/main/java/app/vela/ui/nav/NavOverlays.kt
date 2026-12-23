@@ -178,6 +178,9 @@ fun ManeuverBanner(
     onMic: (() -> Unit)? = null,
     // The card before the car has moved: which way to set off (FirstCard).
     first: app.vela.core.nav.FirstCard.Face? = null,
+    // The junction ahead, for the picture under the card (JunctionPanel), and the car's speed, which says when. Null = none.
+    junction: app.vela.core.junction.JunctionSketch? = null,
+    speedMps: Double? = null,
     modifier: Modifier = Modifier,
 ) {
     // Swiping the banner left/right walks the upcoming steps (Google-style): the
@@ -221,11 +224,15 @@ fun ManeuverBanner(
     // Lanes only on the approach: earlier the arrows tell you to pick a lane for an exit way ahead. Always for a step you look at.
     val laneOn = app.vela.core.nav.TurnCard.lanesShown(distanceMeters, laneShowM, previewing || peeking, offLine, lanes, laneHint)
     val thenShown = app.vela.core.nav.TurnCard.thenShown(type, nextText, nextType, nextDistanceMeters, distanceMeters, laneShowM, laneOn, previewing, offLine)
+    // Tapped away for one turn. Its key names the turn.
+    var junctionHidden by remember { mutableStateOf<String?>(null) }
     // COMPACT mode on very short screens (ported from alltechdev/vela-dpad, credit ars18):
     // the 54dp glyph + full paddings buried the map on sub-500dp-tall displays, so the banner
     // shrinks its chrome there. Ordinary phones and tall head units never trip the gate, nor does a phone on its side:
     // it is as wide as it is long, and its card keeps the upright sizes.
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 500 && it.screenWidthDp < 500 }
+    val junctionUp = junction != null && !compact &&
+        app.vela.core.junction.JunctionGate.visible(previewing || peeking, offRoute || backToRoute != null, distanceMeters, speedMps, junctionHidden == junction.key)
     // LARGE TEXT: in portrait the card and its "Then" tab stay within BANNER_MAX_FRACTION of the
     // screen. Past it the card's text steps down, never below the default size, and tries one step
     // back up at each new maneuver (never within one, so it cannot flip between two sizes).
@@ -262,7 +269,7 @@ fun ManeuverBanner(
             // The gray says it is a preview, as on Google's card; a screen reader hears it.
             .then(if (previewing) Modifier.semantics { stateDescription = previewSaid } else Modifier)
             .clickable(onClick = onTap),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = if (thenShown) 0.dp else 16.dp),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = if (junctionUp) 0.dp else 16.dp, bottomStart = if (thenShown || junctionUp) 0.dp else 16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
@@ -472,7 +479,7 @@ fun ManeuverBanner(
         // Lanes on a darker strip across the card's foot, centered, as on Google's card: the real
         // per-lane diagram from OSRM (a cell per lane, the arrows for THIS turn lit) when we have
         // it, else the count-based hint from Google's markup.
-        GrowIn((lanes to laneHint).takeIf { laneOn }) { (lanes, laneHint) ->
+        GrowIn((lanes to laneHint).takeIf { laneOn && !junctionUp }) { (lanes, laneHint) ->
             Box(
                 // The per-lane diagram brings its own margins, Google's: the strip is 56 dp.
                 Modifier.fillMaxWidth().background(if (previewing && !material) NavPreviewStrip else Color.Black.copy(alpha = 0.22f))
@@ -488,6 +495,7 @@ fun ManeuverBanner(
         }
         }
     }
+        GrowIn(junction?.takeIf { junctionUp }) { j -> JunctionPanel(j, lanes, type, night, container, content) { junctionHidden = j.key } }
         // The "Then" tab: just the word and the next arrow (TurnCard.thenShown). What the step is stands in the step list and in the voice.
         GrowIn(if (thenShown && nextText != null && nextType != null) Triple(nextText, nextType, nextRoundabout) else null) { (nextText, nextType, nextRoundabout) ->
             // Google's "Then" tab: hangs off the card's lower left, a shade darker than the card.
