@@ -5331,6 +5331,9 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
   mode too, parked included. A recorded-trip replay mounts no streamed archive and keeps no
   streamed limit. Mounted as an invisible layer, every tile the tilted view covered was requested.
+- A `maxspeed` that is a country's code reads as the number the law gives it (`MaxspeedZones`:
+  "FR:rural" 80 km/h, "GB:nsl_single" 60 mph), 28 countries and Great Britain. A code with more
+  than one number behind it stays blank: "DE:motorway", "BE:rural", "NL:motorway".
 - The streamed archive carries `maxspeed:conditional`. `OsmMaxspeed.conditionalKmh` applies its
   time rules at the phone's local time on every lookup: hour ranges, past midnight included,
   optionally after weekdays. The last rule in force wins. Weather, weight, date ranges and a rule
