@@ -129,8 +129,9 @@ fun VelaTheme(
     val family = app.vela.ui.AppFont.family.value
     val displayFamily = app.vela.ui.AppFont.displayFamily.value
     val ownSpacing = app.vela.ui.AppFont.choice.value == app.vela.ui.FontChoice.GOOGLE_SANS
-    val typography = androidx.compose.runtime.remember(family, displayFamily, ownSpacing) {
-        velaTypography(family, displayFamily, ownSpacing)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val typography = androidx.compose.runtime.remember(family, displayFamily, ownSpacing, density) {
+        velaTypography(family, displayFamily, ownSpacing, density.takeIf { ownSpacing })
     }
     MaterialTheme(colorScheme = colorScheme, typography = typography, content = content)
 }
