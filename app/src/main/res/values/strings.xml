@@ -1484,6 +1484,22 @@
     <string name="source_naver_hint">South Korea: rating, phone and photo.</string>
     <string name="source_kakao" translatable="false">KakaoMap</string>
     <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
+    <string name="source_arcgis" translatable="false">ArcGIS</string>
+    <string name="source_arcgis_hint">Places and addresses worldwide while you search, when Google does not answer or is off. It learns what you type.</string>
+    <string name="source_gelbeseiten" translatable="false">Gelbe Seiten</string>
+    <string name="source_gelbeseiten_hint">Opening hours in Germany.</string>
+    <string name="source_yellowpages" translatable="false">YellowPages.ca</string>
+    <string name="source_yellowpages_hint">Opening hours in Canada.</string>
+    <string name="source_localch" translatable="false">local.ch</string>
+    <string name="source_localch_hint">Opening hours in Switzerland, as the shop gave them.</string>
+    <string name="source_openingstijden" translatable="false">Openingstijden.nl</string>
+    <string name="source_openingstijden_hint">Opening hours in the Netherlands, with this week\'s holidays.</string>
+    <string name="source_registerus">San Francisco business register</string>
+    <string name="source_registerus_hint">A hint when a shop there may have closed.</string>
+    <string name="source_registerca">City of Vancouver licenses</string>
+    <string name="source_registerca_hint">A hint when a shop there may have closed.</string>
+    <!-- "May have closed · San Francisco business register": the register that says so -->
+    <string name="place_maybe_closed">May have closed · %1$s</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">

@@ -52,7 +52,7 @@ object SourceDefaults {
     val ALL: Map<String, Map<String, String>> = mapOf(
         SHARED to mapOf(
             "order.RATING" to "fresha,naver,kakao,kayak,wanderlog,tripadvisor,yandex,trip", "order.REVIEWS" to "fresha,kakao,wanderlog,kayak,trip,tripadvisor,komoot,yandex",
-            "order.HOURS" to "wanderlog,kakao,fresha,yandex", "order.PHONE" to "wanderlog,naver,kakao,yandex,trip,kayak,fresha",
+            "order.HOURS" to "wanderlog,kakao,fresha,yandex,localch,gelbeseiten,yellowpages,openingstijden", "order.PHONE" to "wanderlog,naver,kakao,yandex,trip,kayak,fresha",
             "order.PHOTOS" to "wanderlog,yandex,kakao,komoot,trip,kayak,naver", "order.AMENITIES" to "wanderlog",
             "timeoutMs" to "4000",
             // Only looked for in a reply that lacks its source's own marker, so a review that says "captcha" does no harm.
@@ -181,6 +181,49 @@ object SourceDefaults {
             "rows" to "_embedded.items", "id" to "id", "name" to "name", "lat" to "mid_point.lat", "lng" to "mid_point.lng", "front" to "_embedded.front_image.src", "photo" to "src",
             "reviewText" to "text", "reviewLanguage" to "text_language", "reviewTranslation" to "translated_text", "reviewTranslated" to "translated_text_language",
             "reviewTime" to "created_at", "reviewName" to "_embedded.creator.display_name", "reviewId" to "id",
+        ),
+        // Search and typing without Google or when it refuses ([SearchSources]). Answers without a key; a 498 or 499 one day would ask for one.
+        "arcgis" to mapOf(
+            "hosts" to "geocode.arcgis.com", "none" to "\"code\":400", "markSuggest" to "\"suggestions\":", "mark" to "\"candidates\":", "markReverse" to "\"address\":",
+            "urlSuggest" to "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest?text={TEXT}&location={LNG},{LAT}&maxSuggestions=5&f=json",
+            "urlFind" to "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?singleLine={TEXT}&magicKey={KEY}&location={LNG},{LAT}" +
+                "&maxLocations=8&outFields=PlaceName,Place_addr,Phone,URL,Type,Addr_type,City,Country&f=json",
+            "urlReverse" to "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location={LNG},{LAT}&langCode={LANG}&f=json",
+            "suggestions" to "suggestions", "suggestion" to "text", "key" to "magicKey", "many" to "isCollection",
+            "rows" to "candidates", "lat" to "location.y", "lng" to "location.x", "box" to "extent.xmin,extent.ymin,extent.xmax,extent.ymax", "score" to "score", "minScore" to "90",
+            "name" to "attributes.PlaceName", "address" to "attributes.Place_addr", "phone" to "attributes.Phone", "web" to "attributes.URL", "type" to "attributes.Type",
+            "kind" to "attributes.Addr_type", "country" to "attributes.Country", "loose" to "road,boulevard,highway,parkway,square,court,expressway",
+        ),
+        // Directories, for opening hours only. `town` finds what they search by in the place's address, `tableRow` the rows of the visible table.
+        "gelbeseiten" to mapOf(
+            "boxes" to "47.2,5.85,55.1,15.05", "hosts" to "www.gelbeseiten.de", "mark" to "www.gelbeseiten.de", "town" to "\\b(\\d{5})\\b", "days" to "Mo,Di,Mi,Do,Fr,Sa,So",
+            "urlFind" to "https://www.gelbeseiten.de/suche/{NAME}/{WHERE}", "urlPlace" to "https://www.gelbeseiten.de/gsbiz/{ID}",
+            "row" to "<article class=\"mod mod-Treffer\"[^>]*data-realid=\"([0-9a-f-]{36})\"[\\s\\S]*?mod-Treffer__name\"[^>]*>([^<]+)<[\\s\\S]*?adress-text\">([\\s\\S]*?)</div>([\\s\\S]*?)</article>",
+            "rowHours" to "oeffnungszeitKompakt__text", "rowPhone" to "mod-TelefonnummerKompakt__phoneNumber[\\s\\S]*?>([^<]+)</a>",
+            "name" to "name", "lat" to "latitude", "lng" to "longitude", "hours" to "openingHours", "tableRow" to "Oeffnungszeiten__tag\">([^<]+)</span>([\\s\\S]*?)</div>",
+        ),
+        "yellowpages" to mapOf(
+            "boxes" to "41.6,-141.1,83.2,-52.6", "hosts" to "www.yellowpages.ca", "mark" to "\"@graph\"", "days" to "Mo,Tu,We,Th,Fr,Sa,Su",
+            "town" to "([^,]+), *(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|" +
+                "Prince Edward Island|Quebec|Québec|Saskatchewan|Yukon)\\b",
+            "urlFind" to "https://www.yellowpages.ca/search/si/1/{NAME}/{WHERE}", "urlPlace" to "https://www.yellowpages.ca",
+            "rows" to "itemListElement", "rowItem" to "item", "rowLink" to "url", "link" to "yellowpages\\.ca(/bus/[^?#\"\\s]+\\.html)",
+            "name" to "name", "lat" to "geo.latitude", "lng" to "geo.longitude", "address" to "address.streetAddress", "phone" to "telephone",
+            "hours" to "openingHoursSpecification", "tableRow" to "class ?=\"timeOpen\"[^>]*datetime=\"(\\w\\w) ([^\"]+)\"",
+        ),
+        "localch" to mapOf(
+            "boxes" to "45.8,5.9,47.85,10.55", "abroad" to "\\b\\d{5}\\b", "hosts" to "www.local.ch", "mark" to "searchInformation", "markPlace" to "application/ld+json",
+            "urlFind" to "https://www.local.ch/en/q?what={PHONE}", "urlPlace" to "https://www.local.ch", "link" to "(/en/d/[^\"\\\\?# ]+-{ID})(?![\\w-])",
+            "entry" to "\"entry\":\\{\"id\":\"[\\w-]+\"", "entryMark" to "\"entry\":", "id" to "id", "name" to "title", "address" to "address.streetLine",
+            "lat" to "location.coordinates.latitude", "lng" to "location.coordinates.longitude", "contacts" to "contacts", "contact" to "value",
+            "kind" to "openingHours.__typename", "kindGiven" to "CustomerProvidedOpeningHours", "hours" to "openingHoursSpecification", "week" to "\"dailyOpeningHours\":",
+            "day" to "day", "spans" to "intervals", "spanKind" to "intervalType", "spanOpen" to "OPEN", "clock" to "start.hour,start.minute,end.hour,end.minute",
+        ),
+        "openingstijden" to mapOf(
+            "boxes" to "50.7,3.3,53.6,7.25", "hosts" to "www.openingstijden.nl", "mark" to "www.openingstijden.nl/build/", "town" to "\\b\\d{4} ?[A-Z]{2},? +([\\p{L}' -]+)",
+            "urlPlace" to "https://www.openingstijden.nl/{NAME}/{TOWN}/{STREET}/", "days" to "Ma,Di,Wo,Do,Vr,Za,Zo",
+            "name" to "name", "lat" to "geo.latitude", "lng" to "geo.longitude", "address" to "address.streetAddress", "phone" to "telephone",
+            "hours" to "openingHoursSpecification", "tableRows" to "7", "tableRow" to "class=\"day\">\\s*(\\w+)[\\s\\S]*?class=\"hours--block is-time\">([\\s\\S]*?)</div>",
         ),
     )
 }

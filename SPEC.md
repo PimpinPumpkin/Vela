@@ -7868,7 +7868,7 @@ screen, theirs are added below, each site under its name.
   else the name and the spot within 75 m, or the name and the street or phone. A sight, a mall or a hotel
   may be 250 m apart. The place's own kind and town may stand in one name only ("India Gate Indian
   Restaurant - Istanbul"). Any doubt is no match.
-- **At most two sites** for the details and two for the reviews, in the order of `order.<need>`, each at
+- **At most two sites** for the details (three when the hours are missing, 5.17) and two for the reviews, in the order of `order.<need>`, each at
   most three requests of 4 s. Never for a pin, an address, a street, a stop or a closed place,
   in a drive, or with "Use less data". Settings > Places > "Other sites" has a switch for each (`source_<site>`, on).
 - **A refusal is never read or gone around.** A sign-in, a human check, a 403 or a 429 is no data. The site
@@ -7921,6 +7921,47 @@ rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data an
   minutes old. A car park two sites have is shown once, at the lower price.
 - Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
   history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
+
+### 5.17 A second geocoder, and opening hours from directories
+
+On the readers and rules of 5.15: a switch each under Settings > Places > "Other sites", four seconds a
+request unless a site's rules say otherwise, a pause after a refusal, nothing with "Use less data".
+
+**ArcGIS** (`SearchSources`, `geocode.arcgis.com`) stands beside Photon when Google is off, refuses or finds
+nothing. Its documents ask for a token; it answers without one today, and if that ends it pauses itself.
+
+- Typing: 120 ms after the list is shown, one request for names and one for the position of the first three.
+  Their rows go below what is there, never twice, and no shown row moves. A position that comes back for
+  another name is dropped.
+- A sent search asks it beside Photon (`OpenSearchWait.backup`), below Photon's rows, and waits for it only
+  when Photon has nothing. Every typed word must be in the answer. A kind of place ("coffee") is not asked.
+- A dropped pin nobody could name gets its street address, never a shop's name or a district. This answer
+  is not kept. The other answers are not kept either, but a place you open goes into your history.
+- It learns the text and the middle of the map to two decimals, about a kilometer; for a pin, the pin.
+
+**Opening hours**, when Google has none, in this order:
+
+1. Vela's own places archive (AllThePlaces and OpenStreetMap, baked weekly), the nine map tiles around the
+   place (`OtherSites.ownHours`). No other site is asked.
+2. The sites of 5.15 that have hours.
+3. The directory of the country (`HoursDirectory`), so a card without hours may ask three sites, not two:
+
+| Directory (`source_<key>`) | Where | Found by | Requests | Shops found in a sample |
+| --- | --- | --- | --- | --- |
+| local.ch (`localch`) | Switzerland | the shop's phone number | 2 | 6 of 16 with hours the shop gave; hours the site guessed are left out |
+| Gelbe Seiten (`gelbeseiten`) | Germany | name and postal code | 2 | 6 of 23 |
+| YellowPages.ca (`yellowpages`) | Canada | name and town | 2 | 5 of 11 in one city, 3 of 16 in two others found at all |
+| Openingstijden.nl (`openingstijden`) | Netherlands | name, town and street | 1 | 5 of 16; the hours are this week's, holidays included |
+
+A page states its week twice, for machines and in the table people read; both must agree. A day of 0:00 to
+23:59 beside other hours is how a directory says "by appointment": that week counts as not known.
+
+**A closed shop** (`closedBy`, switches `source_registerus` and `source_registerca`): the license registers of San Francisco and
+Vancouver, one request, kept a week. When no source has hours or a status for the place and every license
+of that name at that spot has ended, the status line says "May have closed" and names the register. One
+license still running, a new owner's for example, and nothing is said.
+
+`HoursAndSearchTest`, on recorded replies, then cut, renamed and refused ones.
 
 ## 6. Map rendering
 

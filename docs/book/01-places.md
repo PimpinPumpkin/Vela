@@ -78,6 +78,13 @@ A site must have the very same place: the name, and the spot, the street or the 
 is left alone for a while and never asked to make an exception. Each site has a switch in Settings >
 Places > "Other sites" (SPEC 5.15).
 
+### Finding things without Google
+
+Photon knows OpenStreetMap's names. ArcGIS knows more shops and more half-typed words, so when Google is
+off or silent Vela asks both, and ArcGIS's rows go below. For opening hours Vela first looks in its own
+places data. Then it asks other sites, and last the directory of the country. A directory's page says the
+week twice; if the two do not agree, no hours are shown (SPEC 5.17).
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

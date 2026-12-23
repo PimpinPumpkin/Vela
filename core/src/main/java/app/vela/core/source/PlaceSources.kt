@@ -127,6 +127,7 @@ class PlaceSources internal constructor(
         const val KEEP_MS = 6 * 86_400_000L
         val READERS: List<PlaceReader> = listOf(
             WanderlogSource, YandexMapsSource, KayakSource, TripadvisorSource, FreshaSource, NaverSource, KakaoSource, TripSource, KomootSource,
+            LocalChSource, GelbeSeitenSource, YellowPagesSource, OpeningstijdenSource,
         )
     }
 }

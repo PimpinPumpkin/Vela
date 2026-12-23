@@ -120,6 +120,8 @@ internal object SourceHours {
     private val CLOCK = Regex("([01][0-9]|2[0-4]):?([0-5][0-9])")
     private const val KOREAN_DAYS = "월화수목금토일"
     private const val DAY = 86_400
+    private val ROUND_THE_CLOCK = HoursText.range(0, DAY - 60)
+    private val SPAN = Regex("""(\d{1,2})[:.](\d\d) ?(am|pm)?\s*[-\u2013]\s*(\d{1,2})[:.](\d\d) ?(am|pm)?""", RegexOption.IGNORE_CASE)
 
     /** Two readings of one week: the one there is, or null when they contradict each other. */
     fun agree(a: List<String>?, b: List<String>?): List<String> = if (a == null || b == null) a ?: b ?: emptyList() else if (a == b) a else emptyList()
@@ -127,8 +129,10 @@ internal object SourceHours {
     private fun clean(s: String): String =
         s.replace(Regex("[\\u202F\\u00A0\\u2009]"), " ").replace(Regex(" *[\u2013\u2014] *"), "–").replace(Regex("""(\d{1,2}):00\b"""), "$1").trim()
 
-    /** A week without one open day is "not known" in these sources, not a place that never opens. */
-    private fun week(perDay: List<List<String>>): List<String>? = if (perDay.all { it.isEmpty() }) null else HoursText.lines(perDay)
+    /** A week without one open day is "not known" in these sources, not a place that never opens. 0:00 to 23:59 on some days only is how a
+     *  directory fills "by appointment": such a week is not known either. */
+    private fun week(perDay: List<List<String>>): List<String>? =
+        if (perDay.all { it.isEmpty() } || perDay.count { ROUND_THE_CLOCK in it } in 1..6) null else HoursText.lines(perDay)
 
     /** Google's own lines, "2–9:30 PM" written out as "2 PM–9:30 PM". */
     fun ofGoogleText(lines: List<String>): List<String>? {
@@ -164,6 +168,44 @@ internal object SourceHours {
             }
         }
         week(days.map { d -> d.distinct().sortedBy { it.first }.map { HoursText.range(it.first, it.second) } })
+    }
+
+    /** A page's own table, a day's word and its times a row ("Montag" to "08:30 – 13:00 15:00 – 18:30", "Mo" to "9:00am-6:00pm"); [days] are the
+     *  words' beginnings from Monday. A day without a row or without times is closed, a day it words otherwise makes the week unknown. */
+    fun ofTable(rows: List<Pair<String, String>>, days: List<String>): List<String>? {
+        val out = List(7) { ArrayList<Pair<Int, Int>>() }
+        for ((word, times) in rows) {
+            val day = days.indexOfFirst { word.trim().startsWith(it, ignoreCase = true) }.takeIf { it in 0..6 } ?: return null
+            for (m in SPAN.findAll(times.replace("&nbsp;", " ").replace("&ndash;", "\u2013").replace('\u00a0', ' '))) {
+                val v = m.groupValues
+                val from = seconds(v[1], v[2], v[3]) ?: return null; val to = seconds(v[4], v[5], v[6]) ?: return null
+                out[day].add(from to if (to <= from) to + DAY else to)
+            }
+        }
+        return week(out.map { d -> d.distinct().sortedBy { it.first }.map { HoursText.range(it.first, it.second) } })
+    }
+
+    private fun seconds(hour: String, minute: String, half: String): Int? {
+        val h = hour.toInt(); val m = minute.toInt()
+        if (m > 59 || (if (half.isEmpty()) h > 24 else h !in 1..12)) return null
+        return (if (half.isEmpty()) h else h % 12 + if (half.equals("pm", ignoreCase = true)) 12 else 0) * 3_600 + m * 60
+    }
+
+    /** local.ch's week: days by their English names, spans with an hour and a minute; a day it leaves out is closed, a span of another kind
+     *  ("by appointment") makes this reading unknown. */
+    fun ofClockWeek(days: List<JsonElement>, r: SourceRules): List<String>? = with(SourceText) {
+        if (days.size !in 1..7) return null
+        val out = List(7) { ArrayList<Pair<Int, Int>>() }
+        for (d in days) {
+            val day = HoursText.DAYS.indexOfFirst { it.equals(d.text(r.text("day")), ignoreCase = true) }.takeIf { it >= 0 } ?: return null
+            for (s in d.rows(r.text("spans"))) {
+                if (s.text(r.text("spanKind")) != r.text("spanOpen")) return null
+                val (h, m, toH, toM) = r.list("clock").map { s.number(it)?.toInt()?.takeIf { n -> n in 0..59 } ?: return null }
+                val from = h * 3_600 + m * 60; val to = toH * 3_600 + toM * 60
+                out[day].add(from to if (to <= from) to + DAY else to)
+            }
+        }
+        week(out.map { d -> d.sortedBy { it.first }.map { HoursText.range(it.first, it.second) } })
     }
 
     /** Kakao's seven days from today: "수(12/23)" with "10:30 ~ 21:00", or with the word that it is closed. */
