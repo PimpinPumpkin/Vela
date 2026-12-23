@@ -2798,11 +2798,13 @@ fun VelaMapView(
     }
 
     // The plain two-color highlight steps aside for a kind once that kind has colored lines in
-    // view (two drawings of one track, a few meters apart, read as a smear).
-    val accentMetro = transitMetro && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.METRO }
-    val accentTrains = transitTrains && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.TRAIN }
+    // view (two drawings of one track, a few meters apart, read as a smear). It also waits while the
+    // lines are still being asked for, or every track of a city flashes up in it first.
+    val linesSettled = app.vela.ui.TransitLayer.settled.value
+    val accentMetro = transitMetro && linesSettled && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.METRO }
+    val accentTrains = transitTrains && linesSettled && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.TRAIN }
     val driveNavNow = driveLive && navDriveMode
-    LaunchedEffect(transitLines, transitOn, transitMetro, transitTrains, styleRef, driveNavNow, darkTheme) {
+    LaunchedEffect(transitLines, transitOn, transitMetro, transitTrains, accentMetro, accentTrains, styleRef, driveNavNow, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
@@ -5498,6 +5500,7 @@ fun VelaMapView(
                 }
                 map.addOnCameraMoveListener {
                     lastCameraMoveMs[0] = android.os.SystemClock.uptimeMillis()
+                    map.cameraPosition.target?.let { app.vela.ui.TransitLayer.moved(it.latitude, it.longitude) }
                     ovlRenderSettled[0] = false
                     val tiltNow = map.cameraPosition.tilt
                     if (!tilted3d.value && tiltNow >= B3D_TILT_ON) tilted3d.value = true

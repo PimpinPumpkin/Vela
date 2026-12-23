@@ -172,14 +172,30 @@ object Transitous {
      * the map keeps its plain rail highlight.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    fun linesInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double, zoom: Int): List<MapLine>? = if (off()) null else runCatching {
+    fun linesInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double, zoom: Int, status: IntArray? = null): List<MapLine>? = if (off()) null else runCatching {
         http.newCall(Request.Builder().url("${base()}/api/experimental/map/routes?min=$south,$west&max=$north,$east&zoom=$zoom").header("User-Agent", UA).build()).execute().use { resp ->
-            if (!resp.isSuccessful) return null
+            if (!resp.isSuccessful) {
+                status?.let { it[0] = resp.code; if (it.size > 1) it[1] = resp.header("Retry-After")?.trim()?.toIntOrNull()?.coerceIn(1, 3600) ?: 60 } // seconds to stay away
+                return null
+            }
             val body = resp.body ?: return null
             // Read as a stream: a city's answer is tens of megabytes of text once unpacked.
             linesOf(json.decodeFromStream(RoutesReply.serializer(), body.byteStream()), doubleArrayOf(south, west, north, east))
         }
     }.getOrNull()
+
+    /**
+     * A box the service refuses for its size is split in four. The service answers HTTP 422 `{"error":"too many routes"}` for a dense box (the central
+     * London cell, 0.05 degrees, at service zoom 12 or 13; shifting the box by 0.001 degree, or asking zoom 11, still fails; a half of it, or the
+     * same box at zoom 8, answers) so only a 4xx other than 404 (no such thing) and 429 (rate limit: asking four times more would be worse) splits.
+     */
+    fun shouldSplit(httpStatus: Int): Boolean = httpStatus in 400..499 && httpStatus != 404 && httpStatus != 429
+
+    /** The four quarters of a box as (south, west, north, east): SW, SE, NW, NE. */
+    fun quarters(south: Double, west: Double, north: Double, east: Double): List<DoubleArray> {
+        val ms = (south + north) / 2; val mw = (west + east) / 2
+        return listOf(doubleArrayOf(south, west, ms, mw), doubleArrayOf(south, mw, ms, east), doubleArrayOf(ms, west, north, mw), doubleArrayOf(ms, mw, north, east))
+    }
 
     /** Public for the parser test. [box] is the request's (south, west, north, east). */
     fun parseLines(text: String, box: DoubleArray? = null): List<MapLine> =
