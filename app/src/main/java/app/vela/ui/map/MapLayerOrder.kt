@@ -43,6 +43,10 @@ object MapLayerOrder {
     const val TURN_ARROWS_CASING = "vela-turn-arrows-casing"
     const val ROAD_SHIELD_US = "road_shield_us"
     const val EXIT_SHIELD = "vela-exit-shield"
+    /** Place names Vela adds to its own look ([MapNameLayers]). */
+    const val TOWN_AHEAD = "vela-town-ahead"
+    const val COUNTRY_LATE = "vela-country-late"
+    const val REGION_EARLY = "vela-region-early"
     const val SATELLITE = "vela-sat"
     const val SATELLITE_ROADS = "vela-sat-roads"
 
@@ -77,6 +81,10 @@ object MapLayerOrder {
 
     /** Water names, under Liberty's ids (Bright and Positron share them) and Fiord's and Black's. */
     val WATER_LABELS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")
+
+    /** The names of the Vela look that place before the icons of shops and places, bottom to top: a country's name is placed first, then
+     *  a capital's, a city's, a town's ([placeNames]). */
+    val PLACE_NAMES = listOf("airport", "label_town", COUNTRY_LATE, "label_city", "label_city_capital", "label_country_3", "label_country_2", "label_country_1")
 
     /** One-way arrows, under Liberty's ids and Bright's and Black's. A drive hides them all. */
     val ONE_WAY_ARROWS = setOf("road_one_way_arrow", "road_one_way_arrow_opposite", "road_oneway", "road_oneway_opposite")
@@ -158,7 +166,10 @@ object MapLayerOrder {
         ),
         Group("shields", 115, BASEMAP_SHIELDS.toSet()),
         Group("exit numbers", 115, setOf(EXIT_SHIELD)),
-        Group("place labels", 120, setOf("airport"), listOf("label_", "place_")),
+        Group("place labels", 120, setOf(TOWN_AHEAD, REGION_EARLY, "vela-county-labels"), listOf("label_", "place_", "vela-neighborhood-")),
+        // The Vela look raises them over its place icons, right under the search results ([placeNames]); the other
+        // looks keep them among their labels.
+        Group("city and country names", 120, PLACE_NAMES.toSet(), highest = 169),
         // MapLibre's own, for the annotation API Vela does not use; added with the style.
         Group("MapLibre annotations", 125, prefixes = listOf("org.maplibre.annotations.")),
         Group("house numbers", 130, setOf("vela-housenumber"), listOf("vela-addr-")),
@@ -279,6 +290,20 @@ object MapLayerOrder {
         val road = layers.indexOfFirst { it.sourceLayer == "transportation" && !it.id.contains("tunnel") }
         if (road < 0) return null
         return WaterSink(layers[road].id, layers.drop(road + 1).filter { it.id in WATER_LABELS }.map { it.id })
+    }
+
+    /** Where the names of [PLACE_NAMES] go, each in turn at [slot], or null when they are there already. A higher
+     *  layer places first, so a city keeps its name over a shop's icon, and a search result or the pin of a trip's end
+     *  keeps its place over the city's name. */
+    class NameLift(val ids: List<String>, val slot: Slot)
+
+    fun placeNames(stack: LayerStack): NameLift? {
+        val ids = stack.layers.map { it.id }
+        val want = PLACE_NAMES.filter { it in ids }
+        if (want.isEmpty()) return null
+        val results = ids.indexOf(MARKERS)
+        if ((if (results >= 0) ids.subList(0, results) else ids).takeLast(want.size) == want) return null
+        return NameLift(want, if (results >= 0) Slot.Below(MARKERS) else Slot.Top)
     }
 
     /** With imagery on, the water names go just above [above], the imagery's top layer, each of
