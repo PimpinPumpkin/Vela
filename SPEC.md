@@ -8616,14 +8616,18 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 under Vela's own roads from zoom 9: woods and fields, dry ground, built-up ground, shop streets,
 campus, hospital, airport ground and runways, parks, sports ground, parking lots, paved squares,
 water and brooks, and from zoom 16 the building outlines, shops apart from homes. Roads, rails and
-street names stay OpenStreetMap's. Station and underground levels are left out, because they lie
-across whole streets. Only the Vela look has it, and not under satellite imagery.
+street names stay OpenStreetMap's. Levels of a station (type 3429) are left out, because a quarter of
+their ground lies across streets; type 3427 alone stays, since it is most houses of a Japanese city
+center. Only the Vela look has it, and not under satellite imagery.
 
 **It covers, it never hides.** Every delivered tile brings its own square in the land color, painted
 under its areas, so the basemap's ground shows exactly where no tile lies and nothing is drawn
 twice. A tile counts as understood only when it holds Google's own ground type (all 636 tiles
 looked at do); any other is thrown away, so a renumbering of the types cannot lay bare land over the
-map. An unknown type is left out. A level is uploaded when every tile of the view is there. Zoomed out
+map. An unknown type is left out. Close in (tile zoom 17 up) a tile without one building brings no
+square of its own, so the houses the map has there stay seen and the coarse level under it gives the
+ground. A level is uploaded when every tile of the view is there. A newer view does not wait more than
+1.5 s for an older one's pass, and the older one then draws nothing. Zoomed out
 past the point where it fills the screen it fades over 0.2 zoom levels, so its border is not seen.
 
 **Layers.** Two GeoJSON sources, `vela-garea-far-src` (tiles to zoom 16, maxzoom 14) and
