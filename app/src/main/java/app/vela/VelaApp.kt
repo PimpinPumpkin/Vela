@@ -231,6 +231,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         }
         app.vela.ui.SimLocation.init(this)
         app.vela.ui.UiScale.init(this)
+        app.vela.ui.theme.SmallerText.init(this) // off by default
         app.vela.ui.PageTransitions.init(this)
         app.vela.ui.AppFont.init(this) // user-supplied UI font (issue #252)
         app.vela.ui.MapColors.init(this)
