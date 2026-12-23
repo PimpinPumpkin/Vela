@@ -6930,8 +6930,8 @@ when the feature ids match. Two requests at most.
   or the zoom buttons: `ResultCamera.movedByHand`), or when the results changed meanwhile (the
   same `markerFitKey` test the results fit uses). The results fit is held while a place is open
   (`holdMarkerFit`), so closing never frames the whole cluster again.
-- Result markers are red circles; rated food results get a rating bubble. Pins collide by
-  result order, and losers draw as small dots.
+- Result markers are red circles; rated food results get a rating bubble, a 24 dp pill with a short
+  tail. Pins collide by result order, and losers draw as plain 7 dp dots in the result red.
 - Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three
   photos from the search reply, and buttons that act without opening the place (Directions,
   Call, Website, Share, Menu). Share sends the name, the address and the link, one to a line
@@ -8456,11 +8456,14 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 #### Attribution
 
-A tappable "© OpenStreetMap" label sits bottom-left under the scale bar in every map state. It is
+A tappable "© OpenStreetMap" label sits bottom-left in every map state. It is
 lifted over the nav bar, the minimized results bar and the free-drive speed box, and moves into
-the map strip in landscape. The scale bar (`ScaleBarReader`) is never hidden for the speed box:
-both rise by `SPEED_BOX_LIFT_DP` (78 dp) only while the box is drawn, moving without a route
-with Show speed on (`speedBoxLift`), so the corner is never left empty (issue #848). It opens `openstreetmap.org/copyright`. Never gate it on a chrome
+the map strip in landscape. It rises by `SPEED_BOX_LIFT_DP` (78 dp) only while the box is drawn,
+moving without a route with Show speed on (`speedBoxLift`), and is never hidden for it (issue
+#848). The scale bar has the other corner, beside the locate button (`ScaleBar`): one line ending
+at the right, feet or miles over it and meters or kilometers under it, each with a notch where its
+round distance starts. It comes with a zoom, not with a pan, stays 1.5 s and fades in 1 s
+(`ScaleBarZoom`, `ScaleBarLook`). The credit opens `openstreetmap.org/copyright`. Never gate it on a chrome
 state: the ODbL asks for the credit wherever the map shows. MapLibre's own info button and logo
 are off. The satellite credit is a separate centered line, which adds Google where the Google
 deep layer shows. The label is `OsmCredit` in MapScreen.kt; driving mode draws its own above the
@@ -10883,7 +10886,7 @@ reuses it.
   `mapButtonRing`: a gray circle (`#3C4043`) with a white glyph and a faint ring in the dark
   themes, white with a gray ring in light, `primaryContainer` and no ring under wallpaper colors.
   The locate glyph is blue. A saved parking spot tints the glyph, not the button. Their centers all sit 44 dp from the screen's end
-  (a 56 dp button at 16 dp; the 42 dp layers button at 23 dp, the 48 dp parking button at 20
+  (a 56 dp button at 16 dp; the 40 dp layers button at 24 dp, the 48 dp parking button at 20
   dp, the compass at 44 dp less half the stock image), so the four line up when they stack
   in landscape. The compass view is 48 dp whatever image it shows, so the drive compass, whose
   56 dp image is scaled into it, sits at 20 dp under the drive's column, on the same line.
@@ -10902,6 +10905,10 @@ reuses it.
   slides in, so the buttons do not ride the slide. With the layers button on, the compass sits
   72 dp below the button's top, 66 dp in landscape; with it off, the compass takes the
   button's place. The move is not animated.
+- The browse compass is a 40 dp disc as the layers button is, white by day and gray by night, with a
+  flat red and gray needle (`browseCompassBitmap`). The layers button turns teal with a pale glyph
+  while satellite, traffic, transit, terrain or bike share is on (`LayersInk`), except with wallpaper
+  colors or on true black, where only the glyph changes.
 - The layers button (`LayersCorner`, `ui/map/LayersPanel.kt`) opens a `VelaMenu` of picture
   tiles, four to a row, with a label under each. Three groups: Map type has the five looks
   (`MapStyle`, the same pick as Settings > Appearance > Map look) and Satellite; Map details has
@@ -10914,8 +10921,7 @@ reuses it.
   turns satellite off, and the satellite tile toggles. A look's picture is drawn in Compose from
   that look's own land, water, park, building and road colors (the Vela look's follow the map
   theme: light, dark or AMOLED); satellite is a drawn green and gray patch; a detail tile is the
-  app's glyph for it on a disc that fills `primary` while on. The button takes `primary` while
-  satellite, traffic, transit or terrain is on. The gate that shows the button stays in
+  app's glyph for it on a disc that fills `primary` while on. The gate that shows the button stays in
   `MapScreen`: on the browse map, and beside a place sheet whose measured top edge clears the
   button (`SheetEdge`, in landscape always); never with search, directions, the area picker, a
   drive, a replay, driving mode, Choose on map or Street View (open or loading, from a place, a

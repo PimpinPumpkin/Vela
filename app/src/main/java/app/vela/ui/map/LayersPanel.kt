@@ -79,6 +79,7 @@ import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 import app.vela.ui.rememberDpadAutoFocus
 import app.vela.ui.search.SEARCH_BAR_HEIGHT
+import app.vela.ui.theme.isAppInAmoled
 import app.vela.ui.theme.isMapAmoled
 import app.vela.ui.theme.isMapDark
 import kotlin.math.roundToInt
@@ -97,6 +98,9 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
     val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    // Teal with a pale glyph while a layer is on. With wallpaper colors or on true black the glyph alone says it.
+    val lit = anyLayerOn && !app.vela.ui.theme.wallpaperColorsInUse() && !isAppInAmoled()
+    val face by androidx.compose.animation.animateColorAsState(if (lit) LayersInk.face(darkTheme) else mapButtonColor(darkTheme), androidx.compose.animation.core.tween(120), label = "layersFace")
     val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
@@ -104,17 +108,17 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
             // Beside a navigation bar on the side (landscape on Android 8 head units and older
             // phones), the button sat half under it; the other map buttons already keep clear.
             .navigationBarsPadding()
-            // 23 dp from the end puts this 42 dp button's center on the line the other map
+            // 24 dp from the end puts this 40 dp button's center on the line the other map
             // buttons share (#778).
-            .padding(end = 23.dp)
+            .padding(end = 24.dp)
             // Under the chips, or under the bar while they are hidden (TopButtons). Read in
             // layout, so the move costs no recomposition.
             .offset { IntOffset(0, TopButtons.topPx(this, statusBars.getTop(this))) },
     ) {
         Surface(
-            color = mapButtonColor(darkTheme),
+            color = face,
             shape = CircleShape,
-            border = mapButtonRing(darkTheme),
+            border = if (lit) null else mapButtonRing(darkTheme),
             shadowElevation = 3.dp,
             modifier = Modifier.size(LAYERS_BUTTON_SIZE).dpadHighlight(CircleShape),
         ) {
@@ -122,7 +126,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
                 Icon(
                     SymOutlined.Layers,
                     contentDescription = stringResource(R.string.map_layers),
-                    tint = if (anyLayerOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (lit) LayersInk.glyph(darkTheme) else if (anyLayerOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(2.dp),
                 )
             }
@@ -135,7 +139,13 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     }
 }
 
-private val LAYERS_BUTTON_SIZE = 42.dp
+private val LAYERS_BUTTON_SIZE = 40.dp
+
+/** The layers button while a layer is on. */
+private object LayersInk {
+    fun face(dark: Boolean) = if (dark) Color(0xFF014F5A) else Color(0xFFA9DDE9)
+    fun glyph(dark: Boolean) = if (dark) Color(0xFFD2F7FF) else Color(0xFF002025)
+}
 
 /**
  * Where the browse map's right-hand buttons start: the layers button, and the compass under it
