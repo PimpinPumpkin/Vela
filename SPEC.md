@@ -1104,8 +1104,9 @@ page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
 - How busy the place is right now is the seventh slot of the current hour, `[percent, "Busier than
   usual"]`, or the "Live:" label and bar of the drawn chart (`extractDomLive`). `LiveBusyness` keeps
   the hour, the percent, Google's words and the time it was read, and is drawn for 15 minutes. The
-  page also says how long people stay ("People typically spend 30 min to 2.5 hr here"), read only
-  from an English page.
+  page also says how long people stay ("People typically spend 30 min to 2.5 hr here", or "up to 1.5
+  hours"), read only from an English page. An hour of the week can carry its own wait wording
+  ("No wait"), kept with the hour.
 - `PopularLiveMerge` decides when a live bar is asked for: the place is open now, the shown week has
   no fresh one, and the last ask is 15 minutes old. Not with "Use less data" and not during a drive.
   Only the live value is taken; the hours already on the page stay.
@@ -1202,11 +1203,13 @@ the page fills it after load, and a small stub sits beside it.
   an empty block through a 10 to 20 second fetch that brings no chart.
 - The popular times card (`PopularTimesUi.kt`) shows one day at a time, Sunday first, from the day
   menu or by a swipe. "Now" is the place's own clock, and before 4 a.m. it is still the day before,
-  as in Google's data. The axis runs over the hours that have a bar on some day of the week. The line
+  as in Google's data. The axis is every hour of the longest day, open or not, with no label on its
+  two ends. The line
   over the chart reads the current hour, or the bar that was tapped (left and right on a keypad); the
-  same bar again clears it. With a fresh live value today's chart draws that bar over the usual one
+  same bar again clears it. The hour's wait wording follows behind a middle dot. With a fresh live value today's chart draws that bar over the usual one
   and the line reads "Live 4 p.m." and Google's words. Below are a dot per day and the time people
-  usually spend. A day without bars reads "Closed today" or "Closed on Mondays".
+  usually spend. A day without bars reads "Closed Mondays" and "Pick another day", with no axis. A
+  phone set to US English reads "9 AM" and "9a", other English "9 a.m." and "9am".
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
 - Photos tab (`PhotosTab.kt`): a row of picture tiles for the photo browser's tabs and dishes, then the
