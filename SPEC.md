@@ -8383,15 +8383,18 @@ z14.2. The sizes and which road has which line were measured on the street paint
   1.4 km at 38 degrees), long the way the map goes; only squares the phone holds are drawn in it, and only
   the 3 by 3 around the view are asked for. A place with no paint gets a box of 3 by 3 at once. The box
   gives way when its edge comes nearer than 100 m plus the way made in 0.35 s, else only when the map has
-  been still for 300 ms, so a finger going back and forth changes nothing. The next box is made on a
-  background thread when the edge is 1.5 s away (at most 750 m) and lies ahead: the screen stands in its
-  rear part. New squares of the same box go up when the camera is under 120 dp/s, after 0.8 s at the
+  been still for 300 ms, so a finger going back and forth changes nothing. The next box is made, with
+  the squares held, when the edge is 1.5 s away (at most 900 m) and lies ahead, at background priority
+  unless it is needed within a second: the screen stands in its rear part. With the edge near and nothing
+  ready the box is at most 5 squares long. A start makes the small box of the last place first. Crossings
+  are read against the roads near them (`RoadIndex`, cells of 0.001 degree), so a long box costs little
+  more than its squares. New squares of the same box go up when the camera is under 120 dp/s, after 0.8 s at the
   latest (`MapPace`), and the lines and the crosswalks on different frames. The features are made off the
   main thread and the last three sets are kept (`PaintedRoadsLayer.prepare`). The paint that stood last is
   made again while the map opens. After a start, a new style or a jump (`StreetVeil`) the browse map's paint is
   laid out at opacity 0.001 and shows, in one step, once the basemap has a street at 70 percent of up to eight
-  streets of the paint on the screen, asked every 0.1 s for 5 s and then every 0.8 s, or once every frame has been
-  fully drawn for 150 ms. A move by hand never hides it. While a drive's route is looked at the first square of the drive is
+  streets of the paint on the screen, asked on the map's own frames (at most every 30 ms) and every 0.1 s for
+  5 s, then every 0.8 s, or once every frame has been fully drawn for 60 ms. A move by hand never hides it. While a drive's route is looked at the first square of the drive is
   made; on the way the next is made while the road 700 m ahead is still in the last (`DrivePaint`).
 - **On the map.** Ground paint lies above the roads and under the bridges, the paint of a bridge
   (OpenStreetMap's `layer` 1 and up) above them, its crosswalks too, all of it under the route line and every label. In a

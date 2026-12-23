@@ -71,6 +71,16 @@ class PaintSquaresTest {
         }
     }
 
+    @Test fun `the marks are the same with every crossing read against all roads`() {
+        for ((city, country) in listOf("davis" to "US", "london" to "GB", "tokyo" to "JP")) {
+            val r = saved(city); val ways = r.ways.map { it.way }; val nodes = r.nodes.map { it.node }
+            fun build() = PaintedRoads.build(ways, nodes, country = country)
+            val fast = build()
+            val all = try { PaintedRoads.indexed = false; build() } finally { PaintedRoads.indexed = true }
+            assertEquals(city, all, fast)
+        }
+    }
+
     @Test fun `squares last thirty days unasked, older ones stay to be shown, a damaged file is dropped`() {
         val ids = block(10604, 25151); val large = saved("davis")
         val a = store(); a.put(ids[5], PaintSquares.cut(large, -90.0, -180.0, 90.0, 180.0))
