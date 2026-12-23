@@ -7065,6 +7065,8 @@ when the feature ids match. Two requests at most.
   near Munich (places archive streamed, two place packs installed) Vela's own data took 2.6 to
   3.6 s with the archive and the packs read in turn, and 1.4 s side by side; Photon's two
   requests take 2.5 to 5 s (When Google refuses a search, below).
+- After a 429, a 5xx or a timeout Photon is not asked for two minutes (`PhotonGeocoder.Rest`); the
+  phone's own places answer alone meanwhile. No network does not start it.
 - A category query is answered by Vela's own places alone when they have any; Photon is asked
   after them only when they have none, and its hits keep to the area searched.
 - Close in, a name lists Photon's first hit and its other hits named as typed (`PlaceNames`

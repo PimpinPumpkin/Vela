@@ -31,6 +31,7 @@ object PhotonGeocoder {
 
     /** Address suggestions near [near], nearest-biased by Photon itself. Empty on any failure. */
     fun suggest(http: OkHttpClient, q: String, near: LatLng?, lang: String = "en", limit: Int = 4, hardBox: Boolean = true): List<Place> {
+        if (Rest.on()) return emptyList()
         val url = buildString {
             append(BASE).append("?q=").append(URLEncoder.encode(q, "UTF-8")).append("&limit=").append(limit)
             // A HARD metro bbox (~±60 km), not the soft lat/lon bias: probed live, the bias still
@@ -53,8 +54,8 @@ object PhotonGeocoder {
         }
         val body = runCatching {
             http.newCall(Request.Builder().url(url).header("User-Agent", app.vela.core.VelaConfig.VELA_UA).build())
-                .execute().use { if (it.isSuccessful) it.body?.string() else null }
-        }.getOrNull() ?: return emptyList()
+                .execute().use { if (it.isSuccessful) it.body?.string() else { Rest.answered(it.code); null } }
+        }.onFailure(Rest::failed).getOrNull() ?: return emptyList()
         val parsed = runCatching { json.decodeFromString<PhotonResp>(body) }.getOrNull() ?: return emptyList()
         return parsed.features.mapNotNull { f ->
             val c = f.geometry?.coordinates ?: return@mapNotNull null
@@ -85,6 +86,23 @@ object PhotonGeocoder {
                 osmKind = app.vela.core.model.OsmKind(p.osm_key, p.osm_value, p.type, extentOf(p.extent)),
             )
         }
+    }
+
+    /**
+     * Photon is a free public server with a fair-use limit. After a 429, a 5xx or a timeout nothing is asked of it for [MS]: a search
+     * then answers from what the phone has at once instead of waiting for it again, and the server is left alone.
+     */
+    internal object Rest {
+        const val MS = 120_000L
+        @Volatile var clock: () -> Long = { System.nanoTime() / 1_000_000 }
+        @Volatile private var from: Long? = null
+
+        fun on(): Boolean = from?.let { clock() - it < MS } == true
+        fun answered(code: Int) { if (code == 429 || code in 500..599) from = clock() }
+
+        /** A timeout only. No network is not the server's doing, and a thread stopped by us says "interrupted". */
+        fun failed(e: Throwable) { if (e is java.io.InterruptedIOException && e.message != "interrupted") from = clock() }
+        fun end() { from = null }
     }
 
     /** Photon's `extent`, `[west, north, east, south]`, as bounds; null when absent or malformed. */
