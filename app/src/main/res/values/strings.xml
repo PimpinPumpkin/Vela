@@ -1421,6 +1421,24 @@
     <string name="source_magicline_hint">Their gyms in Germany and beyond: how full now.</string>
     <string name="source_fitx" translatable="false">FitX</string>
     <string name="source_fitx_hint">FitX gyms in Germany: how full now.</string>
+    <string name="source_boardat" translatable="false">Wiener Linien</string>
+    <string name="source_boardat_hint">Vienna: live times for the U-Bahn, trams and buses.</string>
+    <string name="source_boardse" translatable="false">SL</string>
+    <string name="source_boardse_hint">Stockholm: live times and platforms.</string>
+    <string name="source_boardbe" translatable="false">iRail</string>
+    <string name="source_boardbe_hint">Trains in Belgium: live times, platforms and how full.</string>
+    <string name="source_boardch" translatable="false">transport.opendata.ch</string>
+    <string name="source_boardch_hint">Switzerland: live times, platforms and how full.</string>
+    <string name="source_boardsg" translatable="false">busrouter.sg</string>
+    <string name="source_boardsg_hint">Buses in Singapore: live times and how full, from the LTA.</string>
+    <string name="source_boardhkbus" translatable="false">KMB</string>
+    <string name="source_boardhkbus_hint">Buses in Hong Kong: live times.</string>
+    <string name="source_boardmtr" translatable="false">MTR</string>
+    <string name="source_boardmtr_hint">Trains in Hong Kong: live times and platforms.</string>
+    <string name="source_boardus" translatable="false">Amtraker</string>
+    <string name="source_boardus_hint">Amtrak trains: live times.</string>
+    <string name="source_boardgb" translatable="false">Transport for London</string>
+    <string name="source_boardgb_hint">The Tube, the DLR and buses: live times, platforms and destinations.</string>
     <string name="source_fuelit" translatable="false">Osservaprezzi</string>
     <string name="source_fuelit_hint">Fuel prices: Italy.</string>
     <string name="source_fuelfr" translatable="false">prix-carburants.gouv.fr</string>

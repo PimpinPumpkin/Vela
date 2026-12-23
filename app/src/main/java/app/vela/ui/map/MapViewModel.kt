@@ -4453,10 +4453,10 @@ class MapViewModel @Inject constructor(
 
     /** The Transitous stop or station a place at [at] stands for, with its board; null when
      *  Transitous has no board there. The stop goes to [startBoardRefresh], which asks it again. */
-    private suspend fun transitousBoardAt(at: LatLng, station: Boolean): Pair<app.vela.core.data.transit.Transitous.MapStop, app.vela.core.model.StopDepartures>? =
+    private suspend fun transitousBoardAt(at: LatLng, station: Boolean, name: String? = null): Pair<app.vela.core.data.transit.Transitous.MapStop, app.vela.core.model.StopDepartures>? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val stop = app.vela.core.data.transit.Transitous.stopAt(http, at.lat, at.lng, station)
+                val stop = app.vela.core.data.transit.Transitous.stopAt(http, at.lat, at.lng, station, name)
                 stop?.let { s -> app.vela.core.data.transit.Transitous.boardFor(http, s, app.vela.ui.DemoClock.epochSec())?.let { s to it } }
             }.getOrNull()
         }
@@ -4523,14 +4523,24 @@ class MapViewModel @Inject constructor(
      * empty, has a route without a color, or fewer than 30 percent of the next hour's departures are
      * live (`StopBoardPolicy`). Never without Google or in low data mode. [fid] is the stop's own
      * Google listing; without one it is looked up by name at its point and kept for 30 days
-     * ([app.vela.data.StopGoogleRefs]).
+     * ([app.vela.data.StopGoogleRefs]). Where the operator has a live board of its own ([app.vela.data.LiveBoards]),
+     * that one is asked first, and Google only when it adds nothing; [askGoogle] false never asks Google.
      */
-    private fun fillBoardFromGoogle(parts: BoardParts, fid: String?, stopId: String, name: String, at: LatLng) {
+    private fun fillBoardFromGoogle(parts: BoardParts, fid: String?, stopId: String, name: String, at: LatLng, askGoogle: Boolean = true) {
         val open = parts.open
         val nowSec = app.vela.ui.DemoClock.nowSec()
         fun done() = _state.update { if (it.selected?.id == parts.ownerId) it.copy(stopDeparturesLoading = false) else it }
-        if (!tuneOn("stopGoogleFill") || googleOff() || app.vela.core.data.LowDataMode.enabled || !app.vela.core.data.transit.StopBoardPolicy.needsGoogle(open, nowSec)) { done(); return }
+        if (app.vela.core.data.LowDataMode.enabled || !app.vela.core.data.transit.StopBoardPolicy.needsGoogle(open, nowSec)) { done(); return }
+        val google = askGoogle && tuneOn("stopGoogleFill") && !googleOff()
+        if (!google && !app.vela.data.LiveBoards.covers(at)) { done(); return }
         boardMergeJob = viewModelScope.launch {
+            val live = open?.let { app.vela.data.LiveBoards.onto(http, it, at, name) }
+            if (live != null) {
+                if (boardParts === parts) { parts.open = live; publishBoard(parts, live) }
+                done()
+                return@launch
+            }
+            if (!google) { done(); return@launch }
             // A bus stop and the station it stands at share a name and are two listings.
             val modes = open?.lines?.map { it.mode }?.toSet().orEmpty()
             val bus = if (modes.isEmpty()) null else if (modes == setOf(app.vela.core.model.TransitMode.BUS)) true
@@ -4577,7 +4587,7 @@ class MapViewModel @Inject constructor(
      *  board opened with. Ends itself the moment the selection changes. Google-page boards are NOT
      *  refreshed - that path is a full WebView load, and its realtime drift is the price of the
      *  fallback. */
-    private fun startBoardRefresh(selId: String, stop: app.vela.core.data.transit.Transitous.MapStop) {
+    private fun startBoardRefresh(selId: String, stop: app.vela.core.data.transit.Transitous.MapStop, at: LatLng, name: String?) {
         boardRefreshJob?.cancel()
         boardRefreshJob = viewModelScope.launch {
             while (true) {
@@ -4593,7 +4603,7 @@ class MapViewModel @Inject constructor(
                 android.util.Log.i("VelaDepartures", "refresh lines=${fresh?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")
                 if (fresh != null && fresh.lines.isNotEmpty()) {
                     val parts = boardParts?.takeIf { it.ownerId == selId } ?: return@launch
-                    parts.open = fresh
+                    parts.open = app.vela.data.LiveBoards.onto(http, fresh, at, name) ?: fresh
                     publishBoard(parts, withContext(Dispatchers.Default) { runCatching { parts.merged() }.getOrNull() } ?: fresh)
                 }
             }
@@ -4622,7 +4632,7 @@ class MapViewModel @Inject constructor(
         _state.update { if (owns(it)) it.copy(stopDeparturesLoading = true, stopDeparturesFor = p.id) else it }
         viewModelScope.launch {
             // A stop named for its corner can be Google's "Intersection": a street stop, never a station.
-            val found = transitousBoardAt(p.location, station = isTransit && isStationCategory(cat))
+            val found = transitousBoardAt(p.location, station = isTransit && isStationCategory(cat), name = p.name)
             val board = found?.second
             android.util.Log.i("VelaDepartures", "transitous lines=${board?.lines?.size ?: -1} ids=${found?.first?.let { app.vela.core.data.transit.Transitous.boardIds(it).size } ?: 0}")
             if (found != null && board != null && board.lines.isNotEmpty()) {
@@ -4633,8 +4643,8 @@ class MapViewModel @Inject constructor(
                 }
                 if (boardParts !== parts) return@launch // the person is at another stop already
                 parts.open = board
-                startBoardRefresh(p.id, found.first)
-                if (fid != null) fillBoardFromGoogle(parts, fid, p.id, p.name, p.location)
+                startBoardRefresh(p.id, found.first, p.location, p.name)
+                if (fid != null || app.vela.data.LiveBoards.covers(p.location)) fillBoardFromGoogle(parts, fid, p.id, p.name, p.location, askGoogle = fid != null)
                 return@launch
             }
             // The Google fallbacks need a Google listing and Google itself.
@@ -6488,7 +6498,7 @@ class MapViewModel @Inject constructor(
                     } else it
                 }
                 if (found != null && board != null && board.lines.isNotEmpty()) {
-                    startBoardRefresh(placeholder.id, found.first)
+                    startBoardRefresh(placeholder.id, found.first, location, null)
                 }
             }
           } finally {
@@ -12239,7 +12249,7 @@ class MapViewModel @Inject constructor(
             android.util.Log.i("VelaDepartures", "stop icon lines=${board?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")
             if (boardParts !== parts) return@launch
             parts.open = rows
-            if (rows != null) startBoardRefresh(placeholder.id, stop)
+            if (rows != null) startBoardRefresh(placeholder.id, stop, placeholder.location, stop.name)
             fillBoardFromGoogle(parts, null, stop.stopId, stop.name, placeholder.location)
         }
     }

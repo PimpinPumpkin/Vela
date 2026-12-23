@@ -9741,6 +9741,32 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   (`StopGoogleRefs`, `stop_google_refs.json`, 256 stops) and its board for 60 s.
 - Google's board comes from two plain requests, the stop's page and the place data the page names
   (`MapDataSource.stopBoard`), and from the hidden page only when either is not what a browser gets.
+- The operator's own board (`BoardSources`, `LiveBoards`), before Google is asked, where the open feed has
+  the timetable and few live times by the rule above. Each has a switch under Settings > Places > "Live
+  numbers" (`source_<key>`) and the limits and pauses of 5.15; nothing with "Use less data".
+
+  | Operator (`source_<key>`) | Where | Adds |
+  | --- | --- | --- |
+  | Wiener Linien (`boardat`) | Vienna | live times, platform |
+  | SL (`boardse`) | Stockholm | live times, platform |
+  | iRail (`boardbe`) | Belgian trains | live times, platform, crowding |
+  | transport.opendata.ch (`boardch`) | Switzerland | live times, platform, crowding |
+  | busrouter.sg (`boardsg`) | buses in Singapore | live times, crowding |
+  | KMB (`boardhkbus`), MTR (`boardmtr`) | Hong Kong | live times, for the MTR the platform |
+  | Amtraker (`boardus`) | Amtrak | live times |
+  | Transport for London (`boardgb`) | the Tube, the DLR, buses | live times, platform, the destination on the front of the bus |
+
+  - A live run goes to one line of the board: the same line name, and one destination must contain the
+    other, or the board has that line in one direction only. Else the timetable stays. The timetable's own
+    run beside it keeps its trip, so the list of stops still opens.
+  - The board is on the screen first. It is asked again with the board's 30 s refresh, one or two requests.
+    Google is asked only when the operator adds nothing. With Google off the operator is still asked.
+- One stand of a stop (`StopBoardPick`). The service answers for every stop of a name when one is asked: Stop
+  E of Euston listed night buses of the stands across the road and none of its own. A place whose name says
+  which stand it is ("(Stop E)", "Stand 3", "Bay 2") is matched by that letter, then by the full name, then
+  by distance, and asked with `exactRadius`; its rows carry the letter. Where only rail stops, only rail is
+  asked for (`mode`): at 1 am Baker Street's Underground was answered with 100 buses. If the narrower
+  question brings nothing, the wide one is asked as before.
 - What a row says. A feed that gives every run the stop's own name as its destination names none, and
   the run's last stop is shown (Davis: every Capitol Corridor train read "Davis"). A long distance
   train goes by its name, not its number. A metro or train line with a code and a name shows both

@@ -133,6 +133,10 @@ the gaps: lines the open feed does not have, live times, delays, crowding and co
 row even where the two sources name it differently, and nothing of either source is dropped
 (`StopBoardMerge`; [SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
 
+In nine networks Vela asks the operator itself first, Transport for London or Wiener Linien for example,
+because the open data there has the timetable but no live times. Their times are put on the rows that are
+already there. Google is asked only when that brings nothing (SPEC 8).
+
 A stop opened from its own icon has no Google listing in hand. One search for its name at its point
 finds it, and the answer is kept for 30 days. The board itself takes two plain requests
 (`stopBoard`). When those do not bring it, `WebStopDeparturesFetcher` loads the stop's place page

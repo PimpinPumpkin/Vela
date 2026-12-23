@@ -364,6 +364,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   yours.
 - Tap a stop on the map for its departure board: all lines in one list by time, with minutes, delays,
   platforms and each run's stop list. Filter it by line, or look back at what has left.
+- Live times straight from the operator in Vienna, Stockholm, Switzerland, Singapore, Hong Kong and London,
+  for trains in Belgium and for Amtrak. A lettered stop, such as "Euston Station (Stop E)", lists its own
+  buses only.
 - The board comes from open transit data at once, and Google fills what that lacks: missing lines, live
   times, crowding and line colors.
 - A station served by several transit feeds, or listed one platform per direction, is one icon

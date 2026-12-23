@@ -62,6 +62,9 @@ object Transitous {
         // The other stops and stations folded into this icon, each by its parent station's id or
         // its own (never on the wire - filled by stopIcons). Their boards merge into this one.
         val siblingIds: List<String> = emptyList(),
+        // The letter of the one stand of a larger stop this is, when a place's name says so ([StopBoardPick.stand],
+        // never on the wire): its board is that stand's alone.
+        val stand: String? = null,
     )
 
     @Serializable
@@ -722,19 +725,25 @@ object Transitous {
     fun stopsNear(http: OkHttpClient, lat: Double, lng: Double, radiusM: Double = 200.0): List<MapStop> {
         val dLat = radiusM / 111_320.0
         val dLng = radiusM / (111_320.0 * Math.cos(Math.toRadians(lat)))
-        return stopsInBox(http, lat - dLat, lng - dLng, lat + dLat, lng + dLng).orEmpty()
-            .sortedBy { distM(lat, lng, it.lat, it.lon) }
+        return StopBoardPick.stopsNear("$lat,$lng,$radiusM") {
+            stopsInBox(http, lat - dLat, lng - dLng, lat + dLat, lng + dLng).orEmpty()
+                .sortedBy { distM(lat, lng, it.lat, it.lon) }
+        }
     }
 
     /** The board for a KNOWN stop or station: a tapped map icon, or the icon [stopAt] picked. It
      *  asks for every id the icon stands for ([boardIds]) in parallel. A station's board is all the
      *  service answers for them, the stops it links to them included. A stop with no metro or train
-     *  mode shows its own departures only ([ownTimes]). */
+     *  mode shows its own departures only ([ownTimes]). Where only rail stops, only rail is asked for, and a
+     *  lettered stand ([MapStop.stand]) is asked alone: the service answers for every stop of a name. */
     fun boardFor(http: OkHttpClient, stop: MapStop, timeEpochSec: Long? = null): StopDepartures? {
         val ids = boardIds(stop)
-        val all = timesFor(http, ids, timeEpochSec)
-        val times = (if (isStation(stop)) all else ownTimes(all, ids)).ifEmpty { return null }
-        return buildBoard(times, stationName = stop.name)
+        val rail = stop.modes.isNotEmpty() && stop.modes.all { kindOf(it) == Kind.METRO || kindOf(it) == Kind.TRAIN }
+        val only = StopBoardPick.query(rail, exact = stop.stand != null)
+        fun own(all: List<StopTime>) = if (isStation(stop)) all else ownTimes(all, ids)
+        // Nothing under the narrower question: the wide one, as before, so a service that drops it costs no board.
+        val times = own(timesFor(http, ids, timeEpochSec, only)).ifEmpty { if (only.isEmpty()) emptyList() else own(timesFor(http, ids, timeEpochSec)) }.ifEmpty { return null }
+        return buildBoard(times, stationName = stop.name)?.let { StopBoardPick.lettered(it, stop.stand) }
     }
 
     /**
@@ -804,7 +813,7 @@ object Transitous {
     /** The ids a stop's board asks for: its parent station's id or its own, then its siblings', at
      *  most [BOARD_MAX_IDS]. */
     fun boardIds(stop: MapStop): List<String> =
-        (listOf(stop.parentId ?: stop.stopId) + stop.siblingIds).distinct().take(BOARD_MAX_IDS)
+        (listOf(stop.parentId?.takeIf { stop.stand == null } ?: stop.stopId) + stop.siblingIds).distinct().take(BOARD_MAX_IDS)
 
     /** The calls in [times] at the stops [ids] name, by stop or by parent station. The service links
      *  stops it takes for one place, and a reply for one carries the others' departures: London's
@@ -818,16 +827,16 @@ object Transitous {
     private val pool = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "transitous").apply { isDaemon = true } }
 
     /** Departures for every id, fetched in parallel, in id order. */
-    private fun timesFor(http: OkHttpClient, ids: List<String>, timeEpochSec: Long? = null): List<StopTime> =
-        if (ids.size <= 1) ids.flatMap { stopTimes(http, it, timeEpochSec = timeEpochSec) }
-        else ids.map { id -> pool.submit<List<StopTime>> { stopTimes(http, id, timeEpochSec = timeEpochSec) } }
+    private fun timesFor(http: OkHttpClient, ids: List<String>, timeEpochSec: Long? = null, only: String = ""): List<StopTime> =
+        if (ids.size <= 1) ids.flatMap { stopTimes(http, it, timeEpochSec = timeEpochSec, only = only) }
+        else ids.map { id -> pool.submit<List<StopTime>> { stopTimes(http, id, timeEpochSec = timeEpochSec, only = only) } }
             .flatMap { runCatching { it.get() }.getOrDefault(emptyList()) }
 
     /** The next [n] departures at [stopId] (a parent-station id aggregates all its child stops),
      *  from now or from [timeEpochSec]. */
-    fun stopTimes(http: OkHttpClient, stopId: String, n: Int = 50, timeEpochSec: Long? = null): List<StopTime> {
+    fun stopTimes(http: OkHttpClient, stopId: String, n: Int = 50, timeEpochSec: Long? = null, only: String = ""): List<StopTime> {
         val url = "${base()}/api/v1/stoptimes?stopId=${URLEncoder.encode(stopId, "UTF-8")}&n=$n" +
-            (timeEpochSec?.let { "&time=" + java.time.Instant.ofEpochSecond(it) } ?: "")
+            (timeEpochSec?.let { "&time=" + java.time.Instant.ofEpochSecond(it) } ?: "") + only
         val body = get(http, url) ?: return emptyList()
         return runCatching { json.decodeFromString<StopTimesResp>(body).stopTimes }.getOrDefault(emptyList())
     }
@@ -838,9 +847,18 @@ object Transitous {
      * [station] (a basemap station, a listing that is not a bus stop), else of the nearest other
      * stop. With none of that kind, the nearest stop's group. Its board is [boardFor], and the open
      * sheet's refresh asks the same icon again. Null when Transitous has no stop here or failed.
+     * A place whose [name] says which stand it is ("Euston Station (Stop E)") is that stand alone.
      */
-    fun stopAt(http: OkHttpClient, lat: Double, lng: Double, station: Boolean): MapStop? =
-        pickStop(stopsNear(http, lat, lng), lat, lng, station)
+    fun stopAt(http: OkHttpClient, lat: Double, lng: Double, station: Boolean, name: String? = null): MapStop? {
+        val stops = stopsNear(http, lat, lng)
+        return (if (station) null else standAt(stops, lat, lng, name)) ?: pickStop(stops, lat, lng, station)
+    }
+
+    internal fun standAt(stops: List<MapStop>, lat: Double, lng: Double, name: String?): MapStop? {
+        val road = stops.filter { !isStation(it) }
+        val stand = StopBoardPick.stand(road, lat, lng, name) ?: return null
+        return road.first { it.stopId == stand.ids.first() }.copy(siblingIds = stand.ids.drop(1), stand = stand.code)
+    }
 
     /** Pure half of [stopAt]. */
     internal fun pickStop(stops: List<MapStop>, lat: Double, lng: Double, station: Boolean): MapStop? {

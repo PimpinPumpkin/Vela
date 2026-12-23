@@ -188,7 +188,7 @@ object StopBoardMerge {
 
     private val GENERIC_WORDS = setOf("line", "route", "bus", "train", "rail", "service", "express", "local")
 
-    private fun sameDestination(a: String?, b: String?): Boolean {
+    internal fun sameDestination(a: String?, b: String?): Boolean {
         val wa = words(a)
         val wb = words(b)
         return wa.isNotEmpty() && wb.isNotEmpty() && (wa.containsAll(wb) || wb.containsAll(wa))

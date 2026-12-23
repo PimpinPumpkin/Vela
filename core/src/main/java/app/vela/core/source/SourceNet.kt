@@ -49,7 +49,7 @@ class SourceNet(private val http: SourceHttp, val rules: SourceRules, private va
     /** The body behind [url], which must carry [mark]; null only for "no such place" (404) when it [mayMiss]. @throws SourceStop for anything else. */
     suspend fun page(url: String, mark: String, mayMiss: Boolean = false, json: String? = null): String? {
         if (left-- <= 0) throw SourceStop(SourceTrouble.ENOUGH)
-        val headers = mapOf("User-Agent" to userAgent, "Accept-Language" to "en-US,en;q=0.9", "Accept" to "text/html,application/json;q=0.9,*/*;q=0.8") +
+        val headers = mapOf("User-Agent" to rules.text("agent").ifEmpty { userAgent }, "Accept-Language" to "en-US,en;q=0.9", "Accept" to "text/html,application/json;q=0.9,*/*;q=0.8") +
             rules.text("referer").let { if (it.isEmpty()) emptyMap<String, String>() else mapOf("Referer" to it) }
         val a = withTimeoutOrNull(shared.number("timeoutMs", 4_000L)) { http.get(url, SourceCall(headers, json)) } ?: throw SourceStop(SourceTrouble.BROKEN)
         val page = a as? SourceAnswer.Page ?: throw SourceStop(if (a == SourceAnswer.Offline) SourceTrouble.OFFLINE else SourceTrouble.BROKEN)
