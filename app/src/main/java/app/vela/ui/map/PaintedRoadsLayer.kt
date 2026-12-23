@@ -86,10 +86,10 @@ internal object PaintedRoadsLayer {
     private var zebraSrc: GeoJsonSource? = null
     private var zebraKey = 0
 
-    private fun meters(prop: Expression): Expression = Expression.interpolate(
+    private fun meters(prop: Expression, scale: Double = 1.0): Expression = Expression.interpolate(
         Expression.exponential(2f), Expression.zoom(),
-        Expression.stop(14, Expression.product(prop, Expression.literal(Math.pow(2.0, 14.0) / M_PER_DP_Z0))),
-        Expression.stop(22, Expression.product(prop, Expression.literal(Math.pow(2.0, 22.0) / M_PER_DP_Z0))),
+        Expression.stop(14, Expression.product(prop, Expression.literal(scale * Math.pow(2.0, 14.0) / M_PER_DP_Z0))),
+        Expression.stop(22, Expression.product(prop, Expression.literal(scale * Math.pow(2.0, 22.0) / M_PER_DP_Z0))),
     )
     /** [M_PER_DP_Z0] holds at 40 degrees; at another latitude a dp is cos(lat) / cos(40) as wide. The browse marks' widths and offsets are divided by
      *  this ratio, so the layers are not made again when the latitude changes. A drive's lanes are fitted to the map's own road width, which has the
@@ -113,10 +113,10 @@ internal object PaintedRoadsLayer {
     private fun geoJson(id: String, buffer: Int = 16) = GeoJsonSource(id, GeoJsonOptions().withMaxZoom(16).withBuffer(buffer).withTolerance(0.1f))
 
     /** What the sources get for one list of marks: thousands of features, which cost a moving map its frames when made on the main thread. */
-    private class Made(val marks: List<PaintedRoads.Mark>) {
+    private class Made(val marks: List<PaintedRoads.Mark>, val scale: Double) {
         val lines by lazy { lines(marks) }
         val boxes by lazy { boxes(marks) }
-        val bars by lazy { bars(marks) }
+        val bars by lazy { bars(marks, scale) }
     }
     /** The last few, so a pan back and forth makes nothing. */
     @Volatile private var made: List<Made> = emptyList()
@@ -133,9 +133,10 @@ internal object PaintedRoadsLayer {
     fun shows(marks: List<PaintedRoads.Mark>) = marks === lastMarks
 
     /** Makes what [apply] and [updateZebra] will need, for a drive ([applyDrive]) the crosswalks alone. Any thread but the main one. */
-    fun prepare(marks: List<PaintedRoads.Mark>, drive: Boolean = false) { madeOf(marks).run { bars; if (!drive) { lines; boxes } } }
+    fun prepare(marks: List<PaintedRoads.Mark>, scale: Double = 1.0, drive: Boolean = false) { madeOf(marks, scale).run { bars; if (!drive) { lines; boxes } } }
 
-    private fun madeOf(marks: List<PaintedRoads.Mark>): Made = made.firstOrNull { it.marks === marks } ?: Made(marks).also { made = (listOf(it) + made).take(3) }
+    private fun madeOf(marks: List<PaintedRoads.Mark>, scale: Double = 1.0): Made =
+        made.firstOrNull { it.marks === marks && it.scale == scale } ?: Made(marks, scale).also { made = (listOf(it) + made).take(3) }
 
     fun clear(style: Style) {
         style.layers.map { it.id }.filter { it.startsWith("vela-paint-") && !it.startsWith("vela-paint-drive-") }.forEach { runCatching { style.removeLayer(it) } }
@@ -148,14 +149,15 @@ internal object PaintedRoadsLayer {
 
     private fun forgetZebra() { zebraKey = 0; zebraFrom = null; zebraSrc = null }
 
-    /** The crosswalks as polygons, one a bar, made again only when the marks changed: the live ones, or the bake's tiles around the view. */
-    fun updateZebra(style: Style) {
+    /** The crosswalks as polygons, one a bar, made again only when the marks changed: the live ones, or the bake's tiles around the view. [scale]:
+     *  of the 3D drive's roads. */
+    fun updateZebra(style: Style, scale: Double = 1.0) {
         val src = style.getSourceAs<GeoJsonSource>(ZEBRA_SRC) ?: return
         val baked = style.getSourceAs<VectorSource>(BAKED_SRC)
         if (baked == null) {
             val marks = lastMarks.orEmpty()
             if (zebraFrom === marks && src === zebraSrc) return
-            src.setGeoJson(madeOf(marks).bars)
+            src.setGeoJson(madeOf(marks, scale).bars)
             zebraKey = 0; zebraSrc = src; zebraFrom = marks
             return
         }
@@ -170,7 +172,7 @@ internal object PaintedRoadsLayer {
         val key = unique.sumOf { l -> l[0].longitude().hashCode() * 31 + l.last().latitude().hashCode() } xor unique.size
         val same = key == zebraKey && src === zebraSrc
         zebraKey = key; zebraSrc = src; zebraFrom = null
-        if (!same) src.setGeoJson(FeatureCollection.fromFeatures(unique.flatMap { zebraBars(it, false) }))
+        if (!same) src.setGeoJson(FeatureCollection.fromFeatures(unique.flatMap { zebraBars(it, false, 1.0) }))
     }
 
     /** The same walk comes back from two tiles of the bake. */
@@ -178,23 +180,24 @@ internal object PaintedRoadsLayer {
         .distinctBy { l -> listOf(l[0].longitude(), l[0].latitude(), l.last().longitude(), l.last().latitude()).map { Math.round(it * 1e6) } }
 
     /** The bars of all crosswalks. Those of a raised street carry `b`: it is drawn over the ground's paint, so they need a layer above it. */
-    private fun bars(marks: List<PaintedRoads.Mark>): FeatureCollection {
+    private fun bars(marks: List<PaintedRoads.Mark>, scale: Double): FeatureCollection {
         val walks = marks.filter { it.kind == PaintedRoads.Kind.CROSSWALK }
         fun line(m: PaintedRoads.Mark) = m.points.map { Point.fromLngLat(it.lng, it.lat) }
         val raised = walks.filter { it.layer >= 1 }.mapTo(HashSet()) { line(it)[0] }
-        return FeatureCollection.fromFeatures(unique(walks.map(::line)).flatMap { zebraBars(it, it[0] in raised) })
+        return FeatureCollection.fromFeatures(unique(walks.map(::line)).flatMap { zebraBars(it, it[0] in raised, scale) })
     }
 
     /** The bars along one walk, curb to curb ([PaintedRoads.zebraBars]): a line pattern is not scaled to the line's width, so it left dotted edges. */
-    private fun zebraBars(line: List<Point>, raised: Boolean): List<Feature> =
-        PaintedRoads.zebraBars(line.map { app.vela.core.model.LatLng(it.latitude(), it.longitude()) }, fit = true).map { ring ->
+    private fun zebraBars(line: List<Point>, raised: Boolean, scale: Double): List<Feature> =
+        PaintedRoads.zebraBars(line.map { app.vela.core.model.LatLng(it.latitude(), it.longitude()) }, scale, fit = true).map { ring ->
             val pts = ring.map { Point.fromLngLat(it.lng, it.lat) }
             Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(pts + pts[0]))).apply { if (raised) addNumberProperty("b", 1) }
         }
 
-    /** The paint of a drive: crosswalks, lane lines, the freeway's edges, center lines and an arrow a lane, under the route line. */
-    fun applyDrive(style: Style, marks: List<PaintedRoads.Mark>, dark: Boolean) {
-        val key = "drive|$dark"
+    /** The paint of a drive: crosswalks, lane lines, the freeway's edges, center lines and an arrow a lane, under the route line. [scale]: the 3D
+     *  view draws its roads this much wider, so lines and walks lie as much farther out; arrows and the bars' width stay. */
+    fun applyDrive(style: Style, marks: List<PaintedRoads.Mark>, dark: Boolean, scale: Double = 1.0) {
+        val key = "drive|$dark|$scale"
         val src = style.getSourceAs<GeoJsonSource>(DRIVE_SRC)
         if (driveGate.unchanged(marks, key) && src != null && src === lastDriveSrc && style.getLayer(DRIVE_LANE) != null) return
         ensureArrowImages(style, if (dark) "-d" else "-l", if (dark) 0xFF9AA7BD.toInt() else 0xFFFFFFFF.toInt())
@@ -215,7 +218,7 @@ internal object PaintedRoadsLayer {
             if (style.getSource(ZEBRA_SRC) == null) style.addSource(geoJson(ZEBRA_SRC))
             val white = if (dark) DRIVE_DARK else "#FFFFFF"
             val fade = Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(DRIVE_MIN_ZOOM, 0f), Expression.stop(DRIVE_MIN_ZOOM + 0.6f, 1f))
-            val offset = PropertyFactory.lineOffset(meters(Expression.coalesce(Expression.get("off"), Expression.literal(0))))
+            val offset = PropertyFactory.lineOffset(meters(Expression.coalesce(Expression.get("off"), Expression.literal(0)), scale))
             fun line(id: String, k: PaintedRoads.Kind, color: Expression) = LineLayer(id, DRIVE_SRC).apply {
                 setFilter(Expression.eq(Expression.get("k"), Expression.literal(k.name)))
                 setProperties(
@@ -237,7 +240,7 @@ internal object PaintedRoadsLayer {
             place(style, layers, MapLayerOrder.bridgePaint(StyleStack(style))) { if (it == DRIVE_ZEBRA) DRIVE_ZEBRA_TILE_ZOOM else DRIVE_MIN_ZOOM }
         } else src.setGeoJson(fc)
         lastMarks = marks
-        updateZebra(style)
+        updateZebra(style, scale)
         driveGate.note(marks, key); lastDriveSrc = style.getSourceAs(DRIVE_SRC)
     }
 
@@ -343,6 +346,29 @@ internal object PaintedRoadsLayer {
             if (m.kind == PaintedRoads.Kind.CENTER || m.kind == PaintedRoads.Kind.EDGE) addStringProperty("col", m.color.name)
             if (m.icon.isNotEmpty()) { addStringProperty("icon", m.icon); addNumberProperty("rot", m.rotDeg) }
         }
+    }
+
+    /** The boxes inside the crossings of divided roads. */
+    private fun boxes(marks: List<PaintedRoads.Mark>) =
+        FeatureCollection.fromFeatures(marks.filter { it.kind == PaintedRoads.Kind.INTERSECTION && it.points.size >= 3 }.map { m ->
+            val pts = m.points.map { Point.fromLngLat(it.lng, it.lat) }
+            Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(pts + pts[0])))
+        })
+
+    /** The line and arrow layers by name: the kind each draws, on freeways (true), off them (false) or both (null). */
+    private val KIND_LAYERS: List<Triple<String, PaintedRoads.Kind, Boolean?>> = listOf(
+        Triple("casing", PaintedRoads.Kind.CASING, null), Triple("surface", PaintedRoads.Kind.SURFACE, null), Triple("median", PaintedRoads.Kind.MEDIAN, null),
+        Triple("lane", PaintedRoads.Kind.LANE, false), Triple("lane-fw", PaintedRoads.Kind.LANE, true), Triple("edge", PaintedRoads.Kind.EDGE, null),
+        Triple("center", PaintedRoads.Kind.CENTER, null), Triple("arrow", PaintedRoads.Kind.ARROW, null), Triple("zebra", PaintedRoads.Kind.CROSSWALK, null),
+    )
+
+    /** The one road color of a look that has one (Classic, AMOLED); the Modern look's ramp cannot be read back and gives null. */
+    fun flatRoad(style: Style): Int? = ((style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
+        ?.let { c -> runCatching { org.maplibre.android.utils.ColorUtils.rgbaToColor(c) }.getOrNull() ?: runCatching { android.graphics.Color.parseColor(c) }.getOrNull() }
+
+    /** Shows or hides the paint's own street surface, which the pavement stands in for. */
+    fun showSurface(style: Style, on: Boolean) {
+        style.getLayer("vela-paint-surface")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
     }
 
     private fun addLayers(style: Style, src: String, sourceLayer: String?, dark: Boolean) {

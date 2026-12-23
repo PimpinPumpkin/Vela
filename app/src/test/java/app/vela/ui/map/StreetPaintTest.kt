@@ -27,8 +27,8 @@ class StreetPaintTest {
             "secondary" to "secondary_tertiary", "tertiary" to "secondary_tertiary", "residential" to "minor", "unclassified" to "minor", "service" to "service_track",
         )
         for ((highway, c) in cls) for (oneway in listOf(false, true)) {
-            val drawn = RoadWidths.ONEWAY_WIDTH_M[c]?.takeIf { oneway } ?: RoadWidths.WIDTH_M.getValue(c)
-            assertEquals("$highway oneway=$oneway", drawn, PaintedRoads.basemapWidth40M(mapOf("highway" to highway), oneway), 1e-9)
+            for (drive in listOf(false, true)) assertEquals("$highway oneway=$oneway drive=$drive", RoadWidths.meters(c, oneway, drive),
+                PaintedRoads.basemapWidth40M(mapOf("highway" to highway), oneway, wide = drive), 1e-9)
         }
     }
 

@@ -16,6 +16,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the streets up close and along a drive, from OpenStreetMap, in each country's own way.
 - Up close the streets are pavement with rounded corners and sidewalks, made on the phone from OpenStreetMap
   (with "Street paint").
+- A drive draws its streets wider than the browse map, so the road you are on is easy to see; the paint
+  on them follows, in the 3D drive view too.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
   Google, or Both. Without Google it draws Vela data and keeps the pick for when Google is back.
 - Vela data shows a business listed at several points once, and leaves out a business that only

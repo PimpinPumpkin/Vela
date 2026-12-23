@@ -64,6 +64,18 @@ internal object RoadWidths {
         return meters + (minOf(to, meters) - meters) * ((z - 16.5) / 0.5).coerceIn(0.0, 1.0)
     }
 
+    /** Streets in a drive seen flat, two-way and one-way, meters: wider than on the browse map, as Google draws its drives (measured side by
+     *  side at the same scale). Freeways, their ramps and service roads keep [WIDTH_M]. */
+    val DRIVE_WIDTH_M: Map<String, Pair<Double, Double>> = mapOf(
+        "minor" to (13.5 to 13.5), "secondary_tertiary" to (17.5 to 12.0), "trunk_primary" to (22.0 to 15.0),
+    )
+
+    /** Real width of class [cls], meters; [drive]: in a drive seen flat. */
+    fun meters(cls: String, oneway: Boolean, drive: Boolean): Double {
+        if (drive) DRIVE_WIDTH_M[cls]?.let { return if (oneway) it.second else it.first }
+        return ONEWAY_WIDTH_M[cls]?.takeIf { oneway } ?: WIDTH_M.getValue(cls)
+    }
+
     /** Past z18 the widths stop at these, dp, in the same order as the classes. */
     val CAP_DP: Map<String, Double> = mapOf(
         "minor" to 64.0, "service_track" to 20.0, "link" to 40.0, "motorway_link" to 40.0,

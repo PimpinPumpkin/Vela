@@ -407,22 +407,22 @@ object PaintedRoads {
     private const val SLIDE_MAX_M = 2.0
 
     /** The width a road is drawn at on the map, in the app's meters at 40 degrees latitude ([mapWidthM] turns them into meters on the ground). The
-     *  same table as the app's `RoadWidths`, which `StreetPaintTest` holds together. */
-    fun basemapWidth40M(t: Map<String, String>, oneway: Boolean): Double {
+     *  same tables as the app's `RoadWidths`, which `StreetPaintTest` holds together. [wide]: in a drive seen flat, whose streets are wider. */
+    fun basemapWidth40M(t: Map<String, String>, oneway: Boolean, wide: Boolean = false): Double {
         val hw = t["highway"].orEmpty()
         return when {
             hw == "motorway" -> if (oneway) 12.0 else 22.0
             hw.endsWith("_link") -> if (oneway) 6.0 else 8.0
-            hw == "trunk" || hw == "primary" -> if (oneway) 10.0 else 20.0
-            hw == "secondary" || hw == "tertiary" -> if (oneway) 9.0 else 16.0
+            hw == "trunk" || hw == "primary" -> if (wide) (if (oneway) 15.0 else 22.0) else if (oneway) 10.0 else 20.0
+            hw == "secondary" || hw == "tertiary" -> if (wide) (if (oneway) 12.0 else 17.5) else if (oneway) 9.0 else 16.0
             hw in SIDE_ROADS -> 3.5
-            else -> 11.5
+            else -> if (wide) 13.5 else 11.5
         }
     }
 
     /** [basemapWidth40M] of [w] on the ground: the map sizes a road for 40 degrees and draws it so at every latitude. */
-    private fun mapWidthM(w: Way, l: Layout?): Double =
-        basemapWidth40M(w.tags, l?.oneway ?: false) * Math.cos(Math.toRadians(w.points[0].lat)) / Math.cos(Math.toRadians(40.0))
+    private fun mapWidthM(w: Way, l: Layout?, wide: Boolean = false): Double =
+        basemapWidth40M(w.tags, l?.oneway ?: false, wide) * Math.cos(Math.toRadians(w.points[0].lat)) / Math.cos(Math.toRadians(40.0))
 
     /** A motorway, or a ramp on a bridge: the crossing belongs to the street under it. A ramp on the ground (a ramp end, a slip lane) is crossed like any street. */
     private fun neverCrossed(t: Map<String, String>): Boolean {
@@ -980,8 +980,9 @@ object PaintedRoads {
      * ([mainlineArrows] false) follow the measured lane-line rules of [PaintedRoadRules]; the drive keeps its own. [mapRoads]: the marks lie on the
      * map's own road lines ([basemapWidth40M]), so a crosswalk runs from edge to edge of those and a road gets a surface only where it is wider.
      * [pavement]: the browse map draws the streets' own pavement (`RoadSurface`), and the marks reach its curbs.
+     * [wide]: a drive's crosswalks reach the edges of its wider streets; the lanes keep their width.
      */
-    fun build(ways0: List<Way>, nodes0: List<Node> = emptyList(), mainlineArrows: Boolean = false, country: String? = null, mapRoads: Boolean = false, pavement: Boolean = false): List<Mark> {
+    fun build(ways0: List<Way>, nodes0: List<Node> = emptyList(), mainlineArrows: Boolean = false, country: String? = null, mapRoads: Boolean = false, pavement: Boolean = false, wide: Boolean = false): List<Mark> {
         // Deterministic: every map that is iterated keeps insertion order and ties between equal candidates fall to the first in input order;
         // with [canonicalOrder] the input order itself is made a content order first.
         val ways = if (canonicalOrder) ways0.sortedWith(WAY_ORDER) else ways0
@@ -1020,7 +1021,7 @@ object PaintedRoads {
         val crossingWidthOf: (Way) -> Double = { w ->
             if (mainlineArrows) {
                 // The width the map draws the road at, less a little, so bars never hang over its edge.
-                (mapWidthM(w, layouts[w]) - 0.4).coerceAtLeast(3.0)
+                (mapWidthM(w, layouts[w], wide) - 0.4).coerceAtLeast(3.0)
             } else if (pavement) PavementWidths.widthM(w.tags) else {
                 val l = layouts[w]
                 if (l == null) SERVICE_M else { // a side road

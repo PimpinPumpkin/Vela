@@ -29,10 +29,11 @@ internal class PaintRoute(val length: Int, val pointAt: (Double) -> LatLng, val 
 /**
  * Keeps the street paint on the map ([PaintedRoadsLayer]): of the view on the browse map, of the road ahead in a drive ([driving]). The
  * squares held on the phone are drawn at once and the missing ones asked for beside them; their arrival wakes the loop, and so does the
- * camera when it comes to a new place ([StreetPaintFeed.looked]). [planned]: a drive's route is on the map with no drive running.
+ * camera when it comes to a new place ([StreetPaintFeed.looked]). [planned]: a drive's route is on the map with no drive running. [view3d]: the
+ * drive is seen in 3D, whose roads are [DriveLook3d.ROAD_SCALE] times as wide, and so is their paint.
  */
 @Composable
-internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, dark: Boolean, navMode: Boolean, driving: Boolean, planned: Boolean, route: PaintRoute, car: LatLng?, lifecycle: Lifecycle) {
+internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, dark: Boolean, navMode: Boolean, driving: Boolean, planned: Boolean, view3d: Boolean, route: PaintRoute, car: LatLng?, lifecycle: Lifecycle) {
     val context = LocalContext.current
     val now by rememberUpdatedState(route)
     val fix by rememberUpdatedState(car)
@@ -68,10 +69,12 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
         val at = now.pointAt(DrivePaint.LEAD_M)
         if (!DrivePaint.holds(feed.shown?.box, now.pointAt(0.0), at)) DrivePaint.warm(feed, DrivePaint.boxAround(at))
     }
-    LaunchedEffect(style, map, dark, navMode, driving) {
+    LaunchedEffect(style, map, dark, navMode, driving, view3d) {
         if (style == null || map == null) return@LaunchedEffect
         val feed = StreetPaintFeed.browse(context)
         val driveFeed = StreetPaintFeed.drive(context)
+        driveFeed.wide = !view3d
+        val scale = if (view3d) DriveLook3d.ROAD_SCALE else 1.0
         var box: DoubleArray? = null
         var painted: DoubleArray? = null // the box whose paint is on the map
         var mode = -1 // whatever an earlier run of this left on the map goes first
@@ -100,8 +103,8 @@ internal fun StreetPaintEffect(style: Style?, map: MapLibreMap?, view: MapView, 
                 driveBox = b
                 val (soon, later) = DrivePaint.ahead(::ahead)
                 driveFeed.step(b, soon, later)?.let { got ->
-                    if (!PaintedRoadsLayer.shows(got.marks)) withContext(Dispatchers.Default) { runCatching { PaintedRoadsLayer.prepare(got.marks, drive = true) } }
-                    runCatching { PaintedRoadsLayer.applyDrive(style, got.marks, dark) }
+                    if (!PaintedRoadsLayer.shows(got.marks)) withContext(Dispatchers.Default) { runCatching { PaintedRoadsLayer.prepare(got.marks, scale, drive = true) } }
+                    runCatching { PaintedRoadsLayer.applyDrive(style, got.marks, dark, scale) }
                 }
             }
             if (dial == 1) runCatching { PaintedRoadsLayer.applyBaked(style, dark); PaintedRoadsLayer.updateZebra(style) }

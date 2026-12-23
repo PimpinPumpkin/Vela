@@ -32,6 +32,9 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
     @Volatile var shown: Shown? = null
         private set
     private var seen = -1
+    /** Whether a drive's crosswalks are cut to the wider streets it has seen flat ([RoadWidths.DRIVE_WIDTH_M]) or to the map's own widths. */
+    @Volatile var wide = drive
+    private var madeWide = wide
 
     /** Counts up when squares came, or the map stands where nothing was laid out yet ([looked]). */
     val arrivals: Int get() = supply.arrivals.value + moves.value
@@ -186,14 +189,15 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
         val old = shown
         if (!drive && old != null && old.box !== box && old.marks.isNotEmpty()) keep(old) // the way back finds it
         val n = supply.arrivals.value // a move alone changes nothing in the squares
-        if (old == null || old.box !== box || n != seen) {
+        if (old == null || old.box !== box || n != seen || wide != madeWide) {
             val v = withContext(Dispatchers.IO) {
                 if (url.isEmpty()) supply.view(box)
                 else runCatching { PaintedRoads.fetchFrom(http, url) }.getOrNull()?.let { PaintSupply.View(it.first, it.second, 0) }
             }
             if (v != null) {
-                shown = if (old != null && v.ways == old.ways && v.nodes == old.nodes) Shown(box, old.ways, old.nodes, old.marks, v.missing)
+                shown = if (old != null && wide == madeWide && v.ways == old.ways && v.nodes == old.nodes) Shown(box, old.ways, old.nodes, old.marks, v.missing)
                 else {
+                    madeWide = wide
                     val marks = withContext(Dispatchers.Default) { marks(box, v) }
                     Log.i(TAG, "${if (drive) "drive: " else ""}${v.ways.size} ways, ${v.nodes.size} nodes, ${marks.size} marks, ${v.missing} squares missing")
                     if (!drive && ask && marks.isNotEmpty()) last?.edit()?.putString(LAST, box.joinToString(","))?.apply()
@@ -207,7 +211,7 @@ internal class StreetPaintFeed private constructor(private val supply: PaintSupp
     }
 
     private fun marks(box: DoubleArray, v: PaintSupply.View): List<PaintedRoads.Mark> =
-        PaintedRoads.build(v.ways, v.nodes, mainlineArrows = drive, country = DrivingConvention.countryAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), mapRoads = drive, pavement = !drive)
+        PaintedRoads.build(v.ways, v.nodes, mainlineArrows = drive, country = DrivingConvention.countryAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), mapRoads = drive, pavement = !drive, wide = wide)
 
     companion object {
         private const val TAG = "VelaPaint"

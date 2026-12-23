@@ -8395,7 +8395,7 @@ z14.2. The sizes and which road has which line were measured on the street paint
   made; on the way the next is made while the road 700 m ahead is still in the last (`DrivePaint`).
 - **On the map.** Ground paint lies above the roads and under the bridges, the paint of a bridge
   (OpenStreetMap's `layer` 1 and up) above them, its crosswalks too, all of it under the route line and every label. In a
-  drive it is brighter, and the lanes are fitted to the width the drive's road has.
+  drive it is brighter.
 - **The pavement** (`core/roadsurface/RoadSurface`, `ui/map/PavementLayer`). On the browse map from z16.5
   the streets are pavement: one outline with corners rounded at 4.5 m, a 2 m sidewalk beside it (dotted from
   z18.5) and, by night, a hairline curb. It is made from the ways the paint holds, for one window of the map 40
@@ -8412,6 +8412,15 @@ z14.2. The sizes and which road has which line were measured on the street paint
     surface line is hidden. Where the streets are not on the phone yet the map is as without it. It is made
     again when the map has moved 60 percent of the margin or half a zoom, and waits for the basemap with the paint. It goes with the Street paint setting;
     a drive and the other OpenFreeMap looks do not have it. logcat `VelaPavement`.
+- **The drive's wider streets.** A drive seen flat draws its streets wider than the browse map
+  (`RoadWidths.DRIVE_WIDTH_M`): local streets 13.5 m, secondary and tertiary roads 17.5 m or 12 one-way,
+  primary and trunk roads 22 or 15; freeways, ramps and service roads stay. Google's drives do the same, measured beside
+  Vela's at the same scale. Starting or ending a drive changes the widths on the loaded style. The
+  crosswalks are cut to these edges (`PaintedRoads.build`, `wide`), the lanes keep the width they have.
+- **The 3D drive view** (4.7c) draws its roads 1.4 times the browse map's widths, so there the lines lie 1.4
+  times as far from the middle of the road and the crosswalks are as much longer and deeper. Arrows and the
+  bars' own width stay (`PaintedRoadsLayer.applyDrive`, `scale`). Its lane close-up reads the browse map's
+  paint and the bake only, so in a drive with this paint it stays away.
 - `debug.vela.tune.paintedRoads` 1 draws the California bake instead, 2 the paint of the phone in a
   drive too, 0 nothing; `debug.vela.paintUrl` reads a saved Overpass reply. logcat `VelaPaint`.
 

@@ -79,4 +79,16 @@ class RoadWidthsTest {
         }
         assertEquals(m("motorway"), RoadWidths.underPavement("motorway", false, m("motorway"), 18.0), 0.0)
     }
+
+    /** Seen flat, a drive's streets are wider than the browse map's, in the same order; freeways, ramps and service roads are the same. */
+    @Test fun `a drive's streets are wider and keep their order`() {
+        for (oneway in listOf(false, true)) {
+            for (cls in RoadWidths.BASE.keys) {
+                val browse = RoadWidths.meters(cls, oneway, drive = false); val drive = RoadWidths.meters(cls, oneway, drive = true)
+                if (cls in RoadWidths.DRIVE_WIDTH_M) assertTrue("$cls $oneway", drive in browse * 1.05..browse * 1.55) else assertEquals(cls, browse, drive, 0.0)
+            }
+            assertTrue(RoadWidths.meters("secondary_tertiary", oneway, true) < RoadWidths.meters("trunk_primary", oneway, true))
+        }
+        assertEquals(RoadWidths.WIDTH_M.getValue("minor"), RoadWidths.meters("minor", true, false), 0.0) // a one-way local street is a whole street
+    }
 }

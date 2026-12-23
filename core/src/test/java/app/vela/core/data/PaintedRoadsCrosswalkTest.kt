@@ -59,6 +59,19 @@ class PaintedRoadsCrosswalkTest {
         assertEquals(app.vela.core.roadsurface.PavementWidths.widthM(road.tags), m.points.first().distanceTo(m.points.last()), 0.3)
     }
 
+    @Test fun `a drive's crosswalk reaches the edges of its wider street, the lanes stay`() {
+        val lanes = PaintedRoads.Way(road.tags + ("lanes" to "4"), road.points)
+        val walk = PaintedRoads.Way(xwTags, listOf(LatLng(38.5450, -121.7403), LatLng(38.5450, -121.7397)))
+        fun marks(wide: Boolean) = PaintedRoads.build(listOf(lanes, walk), emptyList(), mainlineArrows = true, mapRoads = true, wide = wide)
+        fun walked(wide: Boolean) = marks(wide).single { it.kind == Kind.CROSSWALK }.let { it.points.first().distanceTo(it.points.last()) }
+        val onGround = Math.cos(Math.toRadians(38.545)) / Math.cos(Math.toRadians(40.0)) // the map sizes its roads for 40 degrees
+        assertEquals(16.0 * onGround - 0.4, walked(false), 0.3)
+        assertEquals(17.5 * onGround - 0.4, walked(true), 0.3)
+        fun offsets(wide: Boolean) = marks(wide).filter { it.kind == Kind.LANE }.map { it.offsetM }.toSet()
+        assertEquals(offsets(false), offsets(true))
+        assertTrue(offsets(true).isNotEmpty())
+    }
+
     @Test fun `a partial end bar is kept down to 0_2 m and dropped below`() {
         // 9.5 m walk: bar edges at +-(4.5 + 0.43) = 4.93 > 4.75, so the end bars are cut to 4.75 - 4.07 = 0.68 m.
         val a = mid.destinationPoint(4.75, 270.0); val b = mid.destinationPoint(4.75, 90.0)
