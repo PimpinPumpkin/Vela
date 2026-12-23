@@ -670,6 +670,12 @@ recheck whose route does not turn the car round. When going on costs more than t
 way, the best route stands and the car is told to turn around. The limit keeps a forward route
 20 minutes longer from replacing the best one.
 
+Where a freeway runs over a street, the car's position fits both roads. Google, asked without a
+heading, can start the new route on the street below, and the car is off it again seconds later.
+At 43 km/h or more a Google route is set aside when it parts from the open router's within the
+first 250 m and sets off across the car's course, or along a road much slower than the car. The
+open router's route then leads, on Google's clock (`StartRoad`).
+
 A route that backs up counts as setting off against the car too: one whose first 60 m reach
 more than 12 m behind where it starts, as a U-turn to the street just passed does before it
 turns up that street (`RouteGeometry.startsBehind`).

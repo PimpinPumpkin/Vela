@@ -43,6 +43,10 @@ object DirectionsDials {
      *  through the stops is taken whichever way it starts. */
     fun stopsTurnRound(c: Calibration = CalibrationStore.latest): Boolean = c.dial("stopsTurnRound", 1.0) >= 0.5
 
+    /** Switch `rerouteStartRoad`, on: a reroute sets a Google route aside that starts on a road the
+     *  car cannot be on at its speed and course ([app.vela.core.nav.StartRoad]). */
+    fun rerouteStartRoad(c: Calibration = CalibrationStore.latest): Boolean = c.dial("rerouteStartRoad", 1.0) >= 0.5
+
     /** Switch `lineNamedFallback`, on: with the open router silent, Google's top route has its
      *  turns named from the map tiles (`GOOGLE_LINE_NAMED`, marked short of names); off, it goes
      *  out with Google's abbreviated steps. */

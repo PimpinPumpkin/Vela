@@ -1290,6 +1290,10 @@ class GoogleMapsDataSource @Inject constructor(
                 // (a template without the waypoint groups, or a drift) and gets the old direct-trip
                 // handling, never adopted as if it called at the stops.
                 val gHonors = g?.takeIf { it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints) }
+                // Nor does it start on a road the car is not on (StartRoad), as below.
+                val gOffRoad = gHonors != null && mode == TravelMode.DRIVE && DirectionsDials.rerouteStartRoad() &&
+                    app.vela.core.nav.StartRoad.offTheRoad(gHonors, via, departBearingDeg, turnRound?.speedMps)
+                if (gOffRoad) diag.record("directions", "$stage: google's route through the stops starts on a road the car is not on, set aside")
                 // A REROUTE THROUGH STOPS GOES THE WAY THE CAR IS GOING, as one without does: Google
                 // is asked with no heading, so its route through the stops can begin back the way the
                 // car came. Judged up to the first stop (a stop off the road is driven to and back
@@ -1303,10 +1307,10 @@ class GoogleMapsDataSource @Inject constructor(
                 }
                 val stopsRank = { r: Route -> RouteGeometry.turnRank(r, stopsBack, turnsNow) }
                 val stopsJudged = judged && mode == TravelMode.DRIVE && DirectionsDials.stopsTurnRound()
-                val gStops = if (stopsJudged && gHonors != null && via != null) {
+                val gStops = if (gOffRoad) null else if (stopsJudged && gHonors != null && via != null) {
                     RouteGeometry.forwardChoice(listOf(gHonors), stopsRank, stopsRank(via), via.durationSeconds, via.distanceMeters).firstOrNull()
                 } else gHonors
-                if (stopsJudged && gHonors != null && via != null) {
+                if (!gOffRoad && stopsJudged && gHonors != null && via != null) {
                     val lead = gStops ?: via
                     turnRound?.lessCostsMore = stopsRank(lead) > 0 && listOf(gHonors, via).any { stopsRank(it) < stopsRank(lead) }
                     if (gStops == null) diag.record("directions", "$stage: google's route through the stops turns the car round, set aside for the open router's, on google's clock")
@@ -1590,8 +1594,15 @@ class GoogleMapsDataSource @Inject constructor(
             // route that goes on leads while it costs little more (RouteGeometry.forwardPick),
             // then one that turns round further on (round a block), then one that turns round
             // where the car is. With no open route, Google's alternates are weighed the same way.
+            // ...AND STARTS ON THE ROAD THE CAR IS ON (StartRoad): from a freeway over a street Google,
+            // asked with no heading, can start on the street, and the car is off that route at once.
+            val offRoad: (Route) -> Boolean = { r ->
+                mode == TravelMode.DRIVE && DirectionsDials.rerouteStartRoad() && app.vela.core.nav.StartRoad.offTheRoad(r, openRaw.firstOrNull(), departBearingDeg, turnRound?.speedMps)
+            }
+            val googleOn = googleAll.filterNot(offRoad)
+            if (googleOn.size < googleAll.size) diag.record("directions", "reroute: ${googleAll.size - googleOn.size} of ${googleAll.size} google route(s) start on a road the car is not on, set aside")
             val (google, open) = if (judged) {
-                val (kept, ordered) = RouteGeometry.forwardPick(googleAll, openRaw, turnsBack, turnsNow)
+                val (kept, ordered) = RouteGeometry.forwardPick(googleOn, openRaw, turnsBack, turnsNow)
                 val lead = kept.firstOrNull() ?: ordered.firstOrNull()
                 val lessCostsMore = lead != null && turnRank(lead) > 0 && (googleAll + openRaw).any { turnRank(it) < turnRank(lead) }
                 turnRound?.lessCostsMore = lessCostsMore

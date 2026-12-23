@@ -28,6 +28,10 @@ class TurnRoundVerdict {
      *  much more. Turning round is then the way, and asking again a moment later does not
      *  change that. */
     @Volatile var lessCostsMore: Boolean = false
+
+    /** The car's speed when the reroute was asked for, m/s, or null: which of two roads lying on top
+     *  of each other it is on ([app.vela.core.nav.StartRoad]). */
+    @Volatile var speedMps: Double? = null
 }
 
 interface MapDataSource {

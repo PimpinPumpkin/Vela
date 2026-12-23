@@ -4176,6 +4176,16 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   than the one picked is put back in front (`leadFirst`), or a route that turns off or round
   where the car is led by a few seconds, the car drove on, and the next reroute did it again.
   The dial `rerouteKeepsLead` at 0 leaves the sort as it is and gives each route its own factor.
+- Where two roads lie on top of each other (a freeway over a street, a ramp over a cross street)
+  the position fits both, and Google, asked with no heading, can start on the wrong one: the car
+  is off that route seconds later and the next reroute starts there again. `StartRoad.offTheRoad`
+  sets such a Google route aside before the ranking above, with or without stops, under four
+  conditions: the car does 12 m/s or more (slower it may turn into any street); the open route
+  starts along the car's course on a road that fits its speed; the two part by more than 15 m in
+  their first 250 m; and Google's sets off more than 60 degrees across the course, or on a road
+  whose own speed in the reply is far below the car's (over 1.5 times it and 4 m/s). A route
+  that turns off soon from the same road fails the last one and stays. The open route keeps the
+  set-aside one's clock. Dial `rerouteStartRoad`.
 - A reroute's answer that leads with the open router's own route, not Google's line, is a
   stand-in for it (`Route.standIn`, `RouteHeal.reroutesStandIn`, the `RD` flag `standIn`) when
   Google gave no route in time, when Google's best route goes another way (`HybridRoute`
@@ -13047,6 +13057,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `renameSlightQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | the map matcher's slight bend onto a road of another name, with no road going on ahead, is a silent rename (4.2); 0 says "Turn slight left onto" |
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
 | `rerouteKeepsLead` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | a reroute's answer leads with the route picked for going on, not the soonest in the time sort (4.6); 0 lets the sort decide |
+| `rerouteStartRoad` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute sets a Google route aside that starts on a road the car cannot be on at its speed and course (4.6, Rerouting); 0 takes it |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
 | `roadHeading` | 0 | switch | remote+adb | `RoadHeadingDials.kt` | with no route, the direction of the road the fix snaps onto turns the view and the arrow on the phone and the car screen in place of the GPS course (4.7, Free-drive follow, Road heading; 10.6) |
