@@ -51,6 +51,8 @@ object OtherSiteSwitches {
         OtherSite("fresha", R.string.source_fresha, R.string.source_fresha_hint),
         OtherSite("naver", R.string.source_naver, R.string.source_naver_hint),
         OtherSite("kakao", R.string.source_kakao, R.string.source_kakao_hint),
+        OtherSite("amap", R.string.source_amap, R.string.source_amap_hint),
+        OtherSite("hkspeeds", R.string.source_hkspeeds, R.string.source_hkspeeds_hint),
     )
 
     private val off = mutableStateOf<Set<String>>(emptySet())

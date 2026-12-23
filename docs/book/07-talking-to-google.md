@@ -573,6 +573,9 @@ page shorter. With it on:
 - Street View answers "no coverage" and its button is hidden.
 - The traffic overlay takes its colors from Bing's tiles instead of Google's. "Traffic colors from
   Bing" under the switch (`Traffic.bing`, on) turns that off, and then there is no overlay.
+- With or without Google, the overlay has no colors of its own in mainland China, Russia, Kazakhstan and
+  Hong Kong. There Amap, Yandex Maps and Hong Kong's Transport Department fill the empty tiles
+  ([SPEC 6.3](../../SPEC.md)).
 - Satellite stops falling back to Google's imagery for the
   close zooms: where Esri's imagery ends early (often z17 or z18 outside towns), its last level
   is stretched instead.

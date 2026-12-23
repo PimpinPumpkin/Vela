@@ -400,6 +400,8 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.source_fresha to SettingsSection.PLACES,
     R.string.source_naver to SettingsSection.PLACES,
     R.string.source_kakao to SettingsSection.PLACES,
+    R.string.source_amap to SettingsSection.PLACES,
+    R.string.source_hkspeeds to SettingsSection.PLACES,
     R.string.settings_hide_external_links to SettingsSection.PLACES,
     // Navigation
     R.string.settings_keep_screen_on to SettingsSection.NAVIGATION,

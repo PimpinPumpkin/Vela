@@ -8490,6 +8490,17 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
     each) and 16 basemap tiles; memory pressure drops both. The lines are uploaded only when they
     changed. Nothing runs in the background or on a constrained link (`LowDataMode`), where
     the lines go.
+  - **Countries the pictures leave empty.** A tile that came without any color, or did not come, is asked of
+    another source there (`TrafficElsewhere`, `HongKongSpeeds`): Amap in mainland China, Yandex Maps in
+    Russia and Kazakhstan, the Transport Department's road speeds in Hong Kong. Amap's and Yandex's grids
+    are not the web's (China's shifted positions, the ellipsoid), so a tile is put together from up to four
+    of theirs; against OpenStreetMap's roads at zoom 14 the fit is 2 px in Beijing and 4 px in Moscow.
+    Each of their pictures is asked for once, six at a time, and kept for 4 minutes. Hong
+    Kong's feed is one file for the whole city, new every two minutes, with a speed for each of 4,539
+    numbered road pieces; their shapes are in `hk_speed_roads.txt` (`scripts/build-hk-speed-roads.py`).
+    Under 25 km/h a numbered route is red, under 50 yellow; in town streets 15 and 25. A file older than 15
+    minutes colors nothing. Switches in Settings > Places > "Other sites" (`source_amap`, `source_yandex`,
+    `source_hkspeeds`); a refusal pauses a source as in 5.15. The pictures of the car map stay Google's.
 - When pictures came but no pass has finished within 10 s, or with the dial `trafficLines` at 0, the
   pictures themselves are drawn (`vela-traffic`) until the layer is next switched on. With no signal
   the lines are tried again every 10 s. Google's stop at z16

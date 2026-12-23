@@ -37,6 +37,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   a drive the route line carries the traffic and the overlay is hidden.
 - Live traffic is drawn as sharp lines on the roads, as wide as the zoom asks for: main roads when
   zoomed out, smaller ones as you come closer.
+- Traffic colors in mainland China, Russia, Kazakhstan and Hong Kong too, from Amap, Yandex Maps and Hong
+  Kong's Transport Department.
 - Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
   stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
   you zoom in; with Google off, Esri's last level is enlarged instead.

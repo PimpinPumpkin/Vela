@@ -1368,7 +1368,7 @@
     <string name="source_wanderlog" translatable="false">Wanderlog</string>
     <string name="source_wanderlog_hint">Google\'s rating, hours, photos and newest reviews, read through Wanderlog. Off with \"Use Vela without Google\".</string>
     <string name="source_yandex" translatable="false">Yandex Maps</string>
-    <string name="source_yandex_hint">Ratings, reviews, photos, hours and phone numbers.</string>
+    <string name="source_yandex_hint">Ratings, reviews, photos, hours and phone numbers; in Russia and Kazakhstan the colors of the Traffic layer.</string>
     <string name="source_tripadvisor" translatable="false">Tripadvisor</string>
     <string name="source_tripadvisor_hint">Rating and reviews of a place whose own links name its Tripadvisor page.</string>
     <string name="source_kayak" translatable="false">KAYAK</string>
@@ -1383,6 +1383,10 @@
     <string name="source_naver_hint">South Korea: rating, phone and photo.</string>
     <string name="source_kakao" translatable="false">KakaoMap</string>
     <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
+    <string name="source_amap" translatable="false">Amap</string>
+    <string name="source_amap_hint">Mainland China: the colors of the Traffic layer.</string>
+    <string name="source_hkspeeds">Hong Kong road speeds</string>
+    <string name="source_hkspeeds_hint">The colors of the Traffic layer there, from the Transport Department.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">

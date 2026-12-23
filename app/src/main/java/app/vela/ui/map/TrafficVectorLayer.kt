@@ -10,7 +10,10 @@ import app.vela.core.config.CalibrationStore
 import app.vela.core.data.LowDataMode
 import app.vela.core.data.naming.RoadNameTiles
 import app.vela.core.tiles.BingTraffic
+import app.vela.core.source.SourceHealth
 import app.vela.core.tiles.ColorField
+import app.vela.core.tiles.HongKongSpeeds
+import app.vela.core.tiles.TrafficElsewhere
 import app.vela.core.tiles.TrafficRoads
 import app.vela.core.tiles.TrafficRun
 import app.vela.core.tiles.TrafficSampler
@@ -20,6 +23,7 @@ import app.vela.ui.AppVisibility
 import app.vela.ui.MemoryPressure
 import app.vela.ui.Traffic
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -76,6 +80,7 @@ internal object TrafficVectorLayer {
     private const val FALLBACK_MS = 10_000L
     private const val MAX_PASS_TILES = 30
     private const val SETTLE_MS = 450L
+    private val REFUSALS = setOf("401", "402", "403", "407", "429", "451", "503")
     private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
 
     /** Set by the picture layer's owner, so the fallback can build that layer. */
@@ -99,6 +104,7 @@ internal object TrafficVectorLayer {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gate = Semaphore(4)
+    private val siteGate = Semaphore(6)
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS)
         // As on the map's own client, which fetched these pictures before.
@@ -109,6 +115,11 @@ internal object TrafficVectorLayer {
     private class Tile(val w: Int, val cls: ByteArray?, val at: Long)
     private val tiles = object : LinkedHashMap<String, Tile>(64, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Tile>?) = size > MAX_TILES
+    }
+    /** Pictures of the sites in [TrafficElsewhere], being fetched or here: one of ours is cut out of up to four of theirs, and its neighbors need the same ones. */
+    private class Piece(val at: Long, val tile: Deferred<Tile?>)
+    private val pieces = object : LinkedHashMap<String, Piece>(64, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Piece>?) = size > MAX_TILES
     }
     private val vectors = object : LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ByteArray>?) = size > MAX_VECTOR
@@ -285,27 +296,91 @@ internal object TrafficVectorLayer {
                 if (isBing) BingTraffic.url(it.bingTrafficPath, z, x, y)
                 else it.trafficTileUrl.replace("{z}", "$z").replace("{x}", "$x").replace("{y}", "$y")
             }
-            val t = runCatching {
+            val own = runCatching {
                 http.newCall(Request.Builder().url(url).header("User-Agent", VelaConfig.VELA_UA).build()).execute().use { r ->
                     val body = if (r.isSuccessful) r.body?.bytes() else null
-                    if (body == null || body.size > 1_000_000) Tile(0, null, SystemClock.elapsedRealtime()) else decode(body, isBing)
+                    if (body == null || body.size > 1_000_000) Tile(0, null, SystemClock.elapsedRealtime()) else decode(body, if (isBing) TrafficSampler.BING else TrafficSampler.GOOGLE)
                 }
             }.getOrElse { Tile(0, null, SystemClock.elapsedRealtime()) }
-            if (t.cls != null) gotPicture = true
+            if (own.cls != null) gotPicture = true
+            val t = if (own.cls?.any { it.toInt() != 0 } == true) own else elsewhere(z, x, y) ?: own
             synchronized(tiles) { tiles[key] = t }
             t
         }
     }
 
+    private var hkSpeeds: Pair<Long, Map<String, Double>>? = null
+
+    /** Hong Kong's official speeds, one download for all tiles of two minutes. */
+    @Synchronized
+    private fun hongKong(): Map<String, Double>? {
+        hkSpeeds?.takeIf { SystemClock.elapsedRealtime() - it.first < 120_000L }?.let { return it.second }
+        val source = SourceHealth.Site.HKSPEEDS
+        if (!app.vela.data.OtherSiteSwitches.on("hkspeeds") || !SourceHealth.canTry(source, System.currentTimeMillis())) return null
+        return try {
+            val got = http.newCall(Request.Builder().url(HongKongSpeeds.URL).header("User-Agent", VelaConfig.VELA_UA).build()).execute().use { r -> if (r.isSuccessful) r.body?.string()?.let { HongKongSpeeds.speeds(it, System.currentTimeMillis()) } else null }
+            if (got == null) SourceHealth.recordFailure(source, System.currentTimeMillis()) else { SourceHealth.recordSuccess(source); hkSpeeds = SystemClock.elapsedRealtime() to got }
+            got
+        } catch (e: java.io.IOException) {
+            if (e !is java.net.UnknownHostException && e !is java.net.ConnectException) SourceHealth.recordFailure(source, System.currentTimeMillis())
+            null
+        }
+    }
+
+    /** The same tile from Amap (China) or Yandex (Russia, Kazakhstan) when the usual source has no color in it; cut out of up to four of theirs. */
+    private suspend fun elsewhere(z: Int, x: Int, y: Int): Tile? {
+        if (HongKongSpeeds.covers(z, x, y)) return hongKong()?.let { Tile(256, HongKongSpeeds.paint(z, x, y, it), SystemClock.elapsedRealtime()) }
+        val site = TrafficElsewhere.siteFor(z, x, y)?.takeIf { app.vela.data.OtherSiteSwitches.on(it.switch) && SourceHealth.canTry(it.breaker, System.currentTimeMillis()) } ?: return null
+        val (px, py) = site.corner(z, x, y)
+        val out = ByteArray(256 * 256)
+        val theirs = (Math.floorDiv(py, 256)..Math.floorDiv(py + 255, 256)).flatMap { ty -> (Math.floorDiv(px, 256)..Math.floorDiv(px + 255, 256)).map { tx -> tx to ty } }
+        val asked = theirs.map { (tx, ty) -> piece(site, z, tx, ty) } // all at once
+        for ((k, at) in theirs.withIndex()) {
+            val (tx, ty) = at
+            val part = (asked[k].await() ?: return null).cls ?: continue
+            for (j in 0 until 256) for (i in 0 until 256) {
+                val sx = px + i - tx * 256; val sy = py + j - ty * 256
+                if (sx in 0..255 && sy in 0..255) out[j * 256 + i] = part[sy * 256 + sx]
+            }
+        }
+        return Tile(256, out, SystemClock.elapsedRealtime())
+    }
+
+    /** One picture of [site], asked for once however many of ours it is part of. A tile without classes = nothing driven there, null = no answer. It outlives the pass, so a pan keeps it. */
+    private fun piece(site: TrafficElsewhere.Site, z: Int, x: Int, y: Int): Deferred<Tile?> {
+        val key = "${site.switch}/$z/$x/$y"; val now = SystemClock.elapsedRealtime()
+        return synchronized(pieces) {
+            pieces[key]?.takeIf { now - it.at < MAX_AGE_MS }?.tile ?: scope.async<Tile?> {
+                val got = siteGate.withPermit { if (SourceHealth.canTry(site.breaker, System.currentTimeMillis())) fetchPiece(site, z, x, y) else null }
+                if (got == null) synchronized(pieces) { pieces.remove(key) } // no answer is not kept
+                got
+            }.also { pieces[key] = Piece(now, it) }
+        }
+    }
+
+    private fun fetchPiece(site: TrafficElsewhere.Site, z: Int, x: Int, y: Int): Tile? = try {
+        http.newCall(Request.Builder().url(site.tile(z, x, y)).header("User-Agent", VelaConfig.VELA_UA).build()).execute().use { r ->
+            if (r.code == 204 || r.code == 404) Tile(256, null, SystemClock.elapsedRealtime()) // nothing driven there
+            else {
+                val body = r.body?.bytes()?.takeIf { r.isSuccessful && it.size in 1..1_000_000 }
+                decode(body ?: throw java.io.IOException("traffic ${r.code}"), site.palette).takeIf { it.w == 256 && it.cls != null } ?: throw java.io.IOException("traffic: no picture")
+            }
+        }.also { SourceHealth.recordSuccess(site.breaker) }
+    } catch (e: Exception) {
+        android.util.Log.i(TAG, "${site.switch} z=$z failed ${e.message?.takeIf { it.startsWith("traffic") } ?: e.javaClass.simpleName}")
+        // A phone without a network says nothing about the site.
+        if (e !is java.net.UnknownHostException && e !is java.net.ConnectException) SourceHealth.recordFailure(site.breaker, System.currentTimeMillis(), hardBlock = e.message?.let { it.startsWith("traffic ") && it.takeLast(3) in REFUSALS } == true)
+        null
+    }
+
     /** Decoded at full size (the lines are 3 to 6 px wide, a reduced sample size would lose them) into one class byte per pixel. */
-    private fun decode(body: ByteArray, isBing: Boolean): Tile {
+    private fun decode(body: ByteArray, pal: TrafficSampler.Palette): Tile {
         val o = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
         val bmp = BitmapFactory.decodeByteArray(body, 0, body.size, o) ?: return Tile(0, null, SystemClock.elapsedRealtime())
         try {
             val w = bmp.width
             if (w != bmp.height || w !in 64..1024) return Tile(0, null, SystemClock.elapsedRealtime())
             val px = IntArray(w * w); bmp.getPixels(px, 0, w, 0, 0, w, w)
-            val pal = if (isBing) TrafficSampler.BING else TrafficSampler.GOOGLE
             return Tile(w, ByteArray(w * w) { TrafficSampler.classify(px[it], pal).toByte() }, SystemClock.elapsedRealtime())
         } finally { bmp.recycle() }
     }
@@ -402,6 +477,7 @@ internal object TrafficVectorLayer {
 
     private fun release() {
         synchronized(tiles) { tiles.clear() }
+        synchronized(pieces) { pieces.clear() }
         synchronized(vectors) { vectors.clear() }
     }
 

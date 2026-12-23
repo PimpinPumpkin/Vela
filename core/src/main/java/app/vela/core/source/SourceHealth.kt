@@ -8,7 +8,10 @@ import java.io.File
  * day, until it answers again; one that refuses for an hour at least, then a day. The record is kept in a file, so a restart does not start over.
  */
 object SourceHealth {
-    enum class Site { WANDERLOG, YANDEX, KAYAK, TRIPADVISOR, FRESHA, NAVER, KAKAO, TRIP, KOMOOT }
+    enum class Site {
+        WANDERLOG, YANDEX, KAYAK, TRIPADVISOR, FRESHA, NAVER, KAKAO, TRIP, KOMOOT,
+        AMAPTRAFFIC, YANDEXTRAFFIC, HKSPEEDS,
+    }
 
     private data class State(val failures: Int = 0, val openUntilMs: Long = 0L, val pauses: Int = 0)
 
