@@ -28,22 +28,23 @@ class BingTranslator(
     @Volatile private var session: Session? = null
     private val seq = AtomicInteger()
 
-    /** [text] in the language [to] ("en"), or null when it is longer than [MAX_CHARS] or Bing did not answer. */
-    suspend fun translate(text: String, to: String): String? {
+    /** [text] in the language [to] ("en"), or null when it is longer than [MAX_CHARS] or Bing did not answer. [onLanguage] hears the code
+     *  of the language it was in. */
+    suspend fun translate(text: String, to: String, onLanguage: (String) -> Unit = {}): String? {
         if (text.isBlank() || text.length > MAX_CHARS) return null
         return withContext(Dispatchers.IO) {
-            try { ask(text, code(to)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            try { ask(text, code(to), onLanguage) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         }
     }
 
-    private fun ask(text: String, to: String): String? {
+    private fun ask(text: String, to: String, onLanguage: (String) -> Unit): String? {
         // A token Bing ended early gets one fresh session and one more try.
         repeat(2) {
             val s = session?.takeIf { clock() - it.at < SESSION_MS } ?: openSession()?.also { session = it } ?: return null
             val path = CalibrationStore.latest.bingTranslatePath.replace("{IG}", s.ig).replace("{IID}", s.iid + "." + seq.incrementAndGet())
             val form = FormBody.Builder().add("fromLang", "auto-detect").add("text", text).add("to", to).add("token", s.token).add("key", s.key).build()
             val reply = send(Request.Builder().url(HOST + path).header("Referer", "$HOST/translator").post(form))
-            reply?.let { parseReply(it) }?.let { return it }
+            reply?.let { parseReply(it) }?.let { t -> parseLanguage(reply)?.let(onLanguage); return t }
             session = null
         }
         return null
@@ -92,6 +93,12 @@ class BingTranslator(
             val first = (json.parseToJsonElement(reply) as? JsonArray)?.firstOrNull() as? JsonObject
             val text = ((first?.get("translations") as? JsonArray)?.firstOrNull() as? JsonObject)?.get("text")
             text?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+
+        /** The language the text was in, `"detectedLanguage":{"language":"fr"}` beside the translations. */
+        internal fun parseLanguage(reply: String): String? = runCatching {
+            val first = (json.parseToJsonElement(reply) as? JsonArray)?.firstOrNull() as? JsonObject
+            (first?.get("detectedLanguage") as? JsonObject)?.get("language")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         }.getOrNull()
 
         private val WORD = Regex("""[A-Za-z']+""")

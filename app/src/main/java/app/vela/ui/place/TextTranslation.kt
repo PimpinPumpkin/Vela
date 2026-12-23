@@ -67,7 +67,11 @@ internal object TextTranslator {
     @Volatile var http: OkHttpClient? = null
     @Volatile var kept: TranslatedLines? = null
 
-    fun engine(): PageEngine? = http?.let { h -> PageTranslation.engine(h) { android.util.Log.i("VelaTextTr", it) } }
+    fun engine(): PageEngine? = engine {}
+
+    /** [onLanguage] hears the code of the language a text was in, when the engine says so. */
+    fun engine(onLanguage: (String) -> Unit): PageEngine? =
+        http?.let { h -> PageTranslation.engine(h, { android.util.Log.i("VelaTextTr", it) }, onLanguage) }
 }
 
 /**
@@ -156,7 +160,7 @@ internal class TextTranslation(
     val texts: List<String>,
     private val to: String,
     menu: Boolean,
-    private val newEngine: () -> PageEngine? = TextTranslator::engine,
+    private val newEngine: () -> PageEngine? = { TextTranslator.engine() },
     private val kept: TranslatedLines? = TextTranslator.kept,
 ) {
     var on by mutableStateOf(false)

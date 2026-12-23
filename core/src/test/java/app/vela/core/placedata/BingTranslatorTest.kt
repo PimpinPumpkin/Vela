@@ -18,6 +18,7 @@ class BingTranslatorTest {
 
     @Test fun `the reply gives the text, an error gives nothing`() {
         assertEquals("Open every day", BingTranslator.parseReply("""[{"translations":[{"text":" Open every day ","to":"en"}],"detectedLanguage":{"language":"fr"}}]"""))
+        assertEquals("fr", BingTranslator.parseLanguage("""[{"translations":[{"text":" Open every day ","to":"en"}],"detectedLanguage":{"language":"fr"}}]"""))
         assertNull(BingTranslator.parseReply("""{"statusCode":400,"errorMessage":""}"""))
         assertNull(BingTranslator.parseReply("<html>"))
     }

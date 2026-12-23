@@ -535,6 +535,7 @@ fun PlaceSheet(
     // scroll handler watches the body — when it's at the top, a downward drag first
     // collapses an expanded sheet, then dismisses it. Upward / mid-list drags scroll.
     val bodyScroll = rememberScrollState()
+    LaunchedEffect(bodyScroll) { PlaceDescriptions.scrolling = { bodyScroll.isScrollInProgress } } // a translation waits for the finger
     // The open tab, and where its in-flow tab row sits, for the pinned copy.
     var placeTab by remember(place.id, initialTab) { mutableStateOf(initialTab) }
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
@@ -3984,7 +3985,7 @@ private fun PlaceTabs(
                     // The newest post only; the Updates tab has them all (Google's layout).
                     if (place.updates.isNotEmpty()) {
                         UpdatesSection(
-                            place.updates.take(1), ink, dim, title = true, total = place.updates.size,
+                            place.id, place.updates.take(1), ink, dim, title = true, total = place.updates.size,
                             onShowAll = if ("Updates" in tabs) { { onSelect("Updates") } } else null,
                         )
                     }
@@ -3994,7 +3995,7 @@ private fun PlaceTabs(
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink,
                             modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
                         )
-                        AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim)
+                        AboutTab(place.id, place.about, place.editorialSummary, place.ownerDescription, ink, dim)
                     }
                     overviewTail()
                 }
@@ -4048,7 +4049,7 @@ private fun PlaceTabs(
                         PhotoGallery(urls, dates.map { d -> d?.let { stringResource(R.string.place_photo_caption, photoMonthYear(it)) } }, start) { open = null }
                     }
                 }
-                "Updates" -> UpdatesSection(place.updates, ink, dim, title = false)
+                "Updates" -> UpdatesSection(place.id, place.updates, ink, dim, title = false)
                 "Menu" -> if (place.menu.isNotEmpty() || menuIndices.isEmpty() || menuTabHasContent(place, menuEntry)) {
                     var open by remember(place.id) { mutableStateOf<Pair<List<String>, Int>?>(null) }
                     MenuTab(place, ink, dim) { urls, i -> open = urls to i }
@@ -4506,24 +4507,29 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
 
 @Composable
 private fun AboutTab(
+    placeId: String,
     sections: List<AboutSection>,
     editorialSummary: String?,
     ownerDescription: String?,
     ink: Color,
     dim: Color,
 ) {
-    val tt = rememberTextTranslation("about", remember(sections, editorialSummary, ownerDescription) { listOfNotNull(editorialSummary, ownerDescription) + sections.flatMap { listOf(it.title) + it.items } })
+    val tt = rememberTextTranslation("about", remember(sections) { sections.flatMap { listOf(it.title) + it.items } })
     Column {
-        TextTranslateRow(tt, dim)
         // Google's editorial one-liner first, then the owner's "From the owner" blurb,
         // then the attribute sections — the description before the rest, per request.
         editorialSummary?.let {
-            Text(tt.show(it), style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            val shown = rememberPlaceText(placeId, it)
+            Text(shown.text, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            PlaceTextLine(shown, dim)
         }
         ownerDescription?.let {
             Text(stringResource(R.string.place_from_the_owner), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = dim, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            Text(tt.show(it), style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            val shown = rememberPlaceText(placeId, it)
+            Text(shown.text, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            PlaceTextLine(shown, dim)
         }
+        TextTranslateRow(tt, dim)
         tt.about(sections).forEach { sec ->
             Text(
                 sec.title,
@@ -5012,6 +5018,7 @@ private fun InfoDivider(dim: Color) {
  *  [total] updates". */
 @Composable
 private fun UpdatesSection(
+    placeId: String,
     updates: List<app.vela.core.model.PlaceUpdate>,
     ink: Color,
     dim: Color,
@@ -5043,10 +5050,9 @@ private fun UpdatesSection(
             }
         }
     }
-    val tt = rememberTextTranslation("updates", remember(updates) { updates.flatMap { listOfNotNull(it.text, it.linkLabel) } })
-    if (!title) TextTranslateRow(tt, dim)
     updates.forEach { u ->
         var open by remember(u) { mutableStateOf(false) }
+        val shown = rememberPlaceText(placeId, u.text)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 u.postedEpochSec?.let {
@@ -5056,16 +5062,17 @@ private fun UpdatesSection(
                     )
                 }
                 Text(
-                    tt.show(u.text).let { t -> remember(t) { t.replace(Regex("\\n\\s*\\n+"), "\n") } }, style = MaterialTheme.typography.bodyMedium, color = ink,
+                    shown.text.let { t -> remember(t) { t.replace(Regex("\\n\\s*\\n+"), "\n") } }, style = MaterialTheme.typography.bodyMedium, color = ink,
                     maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.dpadHighlight(RoundedCornerShape(4.dp)).clickable { open = !open },
                 )
+                PlaceTextLine(shown, dim)
                 if (u.url != null && !app.vela.ui.HideExternalLinks.on.value) {
                     TextButton(
                         onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) } },
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
-                    ) { Text(u.linkLabel?.let(tt::show) ?: stringResource(R.string.place_open)) }
+                    ) { Text(u.linkLabel?.let { rememberPlaceText(placeId, it).text } ?: stringResource(R.string.place_open)) }
                 }
             }
             if (u.imageUrl != null && app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value) {

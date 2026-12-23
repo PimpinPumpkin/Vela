@@ -142,13 +142,13 @@ internal object PageTranslation {
     @Volatile var appContext: android.content.Context? = null
 
     /** Bing's web translator, then Google's public one (never with "Use Vela without Google"), then a language that was
-     *  downloaded for photos, which needs no connection. */
-    fun engine(http: OkHttpClient, log: (String) -> Unit): PageEngine {
+     *  downloaded for photos, which needs no connection. [onLanguage] hears the language Bing or Google says a text was in. */
+    fun engine(http: OkHttpClient, log: (String) -> Unit, onLanguage: (String) -> Unit = {}): PageEngine {
         val to = AppLocale.effective().language
         val bing = BingTranslator(http)
-        val list = mutableListOf(LineEngine("bing", BingTranslator.MAX_CHARS - 50, 40, BING_TIMEOUT_MS) { bing.translate(it, to) })
+        val list = mutableListOf(LineEngine("bing", BingTranslator.MAX_CHARS - 50, 40, BING_TIMEOUT_MS) { bing.translate(it, to, onLanguage) })
         if (!GoogleFree.on.value) {
-            list += LineEngine("google", 3500, 80) { text -> withContext(Dispatchers.IO) { google(http, text, to) } }
+            list += LineEngine("google", 3500, 80) { text -> withContext(Dispatchers.IO) { google(http, text, to, onLanguage) } }
         }
         appContext?.let { app ->
             if (to == "en" && OfflinePhotoAddon.installedTranslators(app).isNotEmpty()) list += LineEngine("phone", 2000, 40) { onPhone(app, it) }
@@ -165,13 +165,13 @@ internal object PageTranslation {
         return out.takeIf { it.size == lines.size }?.joinToString("\n")
     }
 
-    private fun google(http: OkHttpClient, text: String, to: String): String? {
+    private fun google(http: OkHttpClient, text: String, to: String, onLanguage: (String) -> Unit): String? {
         GoogleUsage.record("translate")
         val url = CalibrationStore.latest.translateUrl.replace("{TO}", if (to == "he") "iw" else to)
         val request = Request.Builder().url(url).header("User-Agent", CalibrationStore.latest.userAgent)
             .post(FormBody.Builder().add("q", text).build()).build()
         val reply = http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return null
-        return parseGoogle(reply)
+        return parseGoogle(reply)?.also { parseGoogleLanguage(reply)?.let(onLanguage) }
     }
 
     /** `[[["Our brunch is back","Notre brunch est de retour",..],..],null,"fr"]`: the joined segments. */
@@ -179,4 +179,8 @@ internal object PageTranslation {
         val segments = JSONArray(reply).getJSONArray(0)
         buildString { for (i in 0 until segments.length()) append(segments.optJSONArray(i)?.optString(0).orEmpty()) }
     }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    internal fun parseGoogleLanguage(reply: String): String? = runCatching { JSONArray(reply).optString(2) }.getOrNull()?.takeIf { LANGUAGE.matches(it) }
+
+    private val LANGUAGE = Regex("[a-zA-Z]{2,3}(-[A-Za-z]{2,4})?")
 }
