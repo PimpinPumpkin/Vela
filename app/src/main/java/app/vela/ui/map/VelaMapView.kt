@@ -1373,6 +1373,7 @@ fun VelaMapView(
         }
         MapView(context, opts).apply {
             onCreate(null)
+            MapThreads.attach(this)
             isFocusable = false
             isFocusableInTouchMode = false
             descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
