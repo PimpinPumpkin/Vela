@@ -410,6 +410,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.source_crunch to SettingsSection.PLACES,
     R.string.source_magicline to SettingsSection.PLACES,
     R.string.source_fitx to SettingsSection.PLACES,
+    R.string.source_chargepoint to SettingsSection.PLACES,
     R.string.source_fuelit to SettingsSection.PLACES,
     R.string.source_fuelfr to SettingsSection.PLACES,
     R.string.source_fuelat to SettingsSection.PLACES,

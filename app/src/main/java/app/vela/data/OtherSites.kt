@@ -67,6 +67,7 @@ object OtherSiteSwitches {
         OtherSite("crunch", R.string.source_crunch, R.string.source_crunch_hint),
         OtherSite("magicline", R.string.source_magicline, R.string.source_magicline_hint),
         OtherSite("fitx", R.string.source_fitx, R.string.source_fitx_hint),
+        OtherSite("chargepoint", R.string.source_chargepoint, R.string.source_chargepoint_hint),
         OtherSite("fuelit", R.string.source_fuelit, R.string.source_fuelit_hint),
         OtherSite("fuelfr", R.string.source_fuelfr, R.string.source_fuelfr_hint),
         OtherSite("fuelat", R.string.source_fuelat, R.string.source_fuelat_hint),

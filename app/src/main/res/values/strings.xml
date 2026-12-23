@@ -1401,6 +1401,11 @@
     </plurals>
     <string name="crowd_full">%1$d%% full</string>
     <string name="crowd_wait">Wait about %1$d min</string>
+    <string name="charger_title">Plugs right now</string>
+    <!-- "J1772, 6.6 kW": the plug and its power -->
+    <string name="charger_plug">%1$s, %2$s kW</string>
+    <!-- "3 of 4 free" -->
+    <string name="charger_free">%1$d of %2$d free</string>
     <string name="settings_live_numbers">Live numbers</string>
     <string name="source_affluences" translatable="false">Affluences</string>
     <string name="source_affluences_hint">Libraries, museums and pools in western Europe: how full, or how long the line is.</string>
@@ -1410,6 +1415,8 @@
     <string name="source_magicline_hint">Their gyms in Germany and beyond: how full now.</string>
     <string name="source_fitx" translatable="false">FitX</string>
     <string name="source_fitx_hint">FitX gyms in Germany: how full now.</string>
+    <string name="source_chargepoint" translatable="false">ChargePoint</string>
+    <string name="source_chargepoint_hint">Charging stations in North America and western Europe: which plugs are free now.</string>
     <string name="source_fuelit" translatable="false">Osservaprezzi</string>
     <string name="source_fuelit_hint">Fuel prices: Italy.</string>
     <string name="source_fuelfr" translatable="false">prix-carburants.gouv.fr</string>

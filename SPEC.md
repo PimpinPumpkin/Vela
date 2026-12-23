@@ -7922,6 +7922,20 @@ rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data an
 - Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
   history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
 
+### 5.20 Free plugs at charging stations
+
+Google's keyless replies carry only a charging station's type. ChargePoint's own map (`source_chargepoint`,
+`ChargerSources`, `ChargerCard`) says for its posts and its roaming partners' which plugs are free, on the
+rules and pauses of 5.15 and 5.16: 74 of 82 stations around five cities of North America and Europe did.
+
+- Asked when a place whose category is a charging station is opened in North America or western Europe:
+  one request for the posts within about 400 m, again every minute while the page is on the screen.
+- The post is the station's when the street and number agree, or when the company's name stands in the
+  place's name within 60 m; then every post of that company at that address counts.
+- The card has a line per plug and power, "3 of 4 free", counted over the plugs that say either free or in
+  use; a station whose plugs say neither has no card. ChargePoint and the time stand below.
+- `ChargerSourcesTest`.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
