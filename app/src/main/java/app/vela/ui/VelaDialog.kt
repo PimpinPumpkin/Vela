@@ -43,6 +43,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.vela.ui.motion.VelaMotion
+import app.vela.ui.motion.growLayer
+import app.vela.ui.motion.rememberGrowIn
 
 /**
  * Drop-in replacement for a two-button `AlertDialog` that is **D-pad-first**: it auto-focuses the
@@ -68,7 +71,9 @@ fun VelaDialog(
     text: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties()) {
+        val grow = rememberGrowIn(VelaMotion.DIALOG_IN_MS, VelaMotion.QUINTIC)
         Surface(
+            modifier = Modifier.growLayer(grow, VelaMotion.DIALOG_SCALE),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,

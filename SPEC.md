@@ -10720,12 +10720,30 @@ reuses it.
   integrated drag deltas, because `change.position` is local to a node that moves as the sheet
   resizes and reads as zero. The release velocity is the larger of the tracked value and travel
   over time.
-- Release projects the fling with `exponentialDecay(frictionMultiplier = 1.6f)` and takes the
-  detent nearest the projected end. A release faster than `FLING_COMMIT_DPS` (180 dp/s) moves at
-  least one detent in its direction.
-- When the coast reaches the detent, the sheet rides `animateDecay` with the `Animatable` bounds
-  clamped there, so the detent stops the coast. Otherwise it settles on a spring. The
-  Google-style picker always settles on the spring.
+- Where a release goes is `sheetSettleTarget` (`ui/place/SheetPhysics.kt`), for the place sheet, the results list, both route
+  pickers and the step list. Faster than 400 dp/s: the stop nearest to where 0.3 s at that speed would take the sheet. Slower:
+  the nearest stop, and when that is the one the drag began at, its neighbor once 20 % of the way there is done (27 % on the
+  results list). The sheet then rides there in 500 ms on `1 - (1 - t)^5` (`ride`), whatever the distance. A tap or the app
+  moves it in 150 ms on the same curve. There is no spring and no decay, but for a sheet that drops because the map under it
+  was dragged (`MAP_DROP`).
+- Above a sheet the screen darkens over the last fifth of the way from its middle stop to full, to 12 % black (`dimAbove`). Not in
+  landscape, where the sheet is a side panel.
+- The times, curves and thresholds of sheets, pages, menus and dialogs are in one table, `ui/motion/VelaMotion.kt`:
+
+  | Movement | In | Out |
+  |---|---|---|
+  | A sheet opens or closes (`SheetTransition`) | 150 ms, `1 - (1 - t)^5` | 180 ms, bezier (.05, .85, .95, 1) |
+  | Bars and cards of a drive, the step list | 250 ms, bezier (0, 0, .2, 1) | 250 ms, bezier (.4, 0, 1, 1) |
+  | Settings over the map | 33 dp down into place in 500 ms, bezier (.25, 0, 0, 1), fading in over 250 | on down, fading out in 250 ms |
+  | One settings page to another | 30 dp sideways in 300 ms, fading in from 90 ms on | fades out in 90 ms |
+  | A menu, from the corner at its button | 100 ms, scale .75, alpha .1 | 75 ms |
+  | A dialog | 220 ms, scale .9 | at once |
+  | Loaded content over its gray blocks | 150 ms, even | at once |
+  | The gray blocks' pulse | 370 ms | 370 ms |
+
+  They are the values Google Maps uses for the same movements, or fitted to screen recordings of it; the dialog and the
+  page beside a page are Android's own. Compose's clock follows the system's animator scale, so "Remove animations" makes
+  them instant.
 - The animated value is read in a layout or `graphicsLayer` block, never in composition, so a
   frame re-measures the sheet without recomposing it.
 - A scrollable region with zero scroll range never starts a drag. A minimized card whose content
@@ -11393,7 +11411,8 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
 - `PageTransitions` (pref `page_transitions` in `vela_settings`, default on, Settings >
   Appearance) switches off every animation in this list. Back still works, and dragging and
   detent settling are unaffected.
-- Settings pages slide in over 250 ms while the outgoing page moves a quarter width. Back
+- Settings comes down into place over the map, and one of its pages follows another sideways, by the table in 10.1. An
+  opaque page stands behind them between two pages and never behind the hub at rest (`pageBehind`). Back
   reverses it, mirrored for RTL. Navigation Compose owns predictive back progress, completion and
   cancellation.
 - `BottomOverlay.of` maps `MapUiState` to one stable key: `ARRIVAL`, `NAV_STOPS`, `STEPS`,
@@ -11402,7 +11421,7 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   the screen reads `directionsOpen`. With the offline area picker open (`areaPicking`) every
   key after `NAV_CONTROLS` is `NONE`: the sheet left open stays in the state and comes back when
   the picker closes. `SheetTransition` keeps the outgoing `MapUiState` snapshot
-  (`BottomOverlayFrame`) until its exit ends. Content slides up over 250 ms and down over 200 ms,
+  (`BottomOverlayFrame`) until its exit ends. Content slides up over 150 ms and down over 180 ms,
   by its measured height. A detail fetch or a place change under the same key does not replay
   the entrance.
 - `AnimatedContent` in both transitions is given the key alone (the overlay, or `navigating`),

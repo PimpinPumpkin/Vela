@@ -173,10 +173,12 @@ whatever the head unit's is. [SPEC 9.4](../../SPEC.md#94-interface-language) has
 
 ### Motion
 
-A Settings page slides in over 250 ms while the page under it moves a quarter of the width the
-other way. Back reverses it, and a right-to-left language mirrors it.
+Settings comes down a little into place over the map while it fades in, and goes on down when it
+closes. Inside Settings the old page fades out, then the next one slides in from the side by 30 dp. Back
+reverses it, and a right-to-left language mirrors it. The times and curves of all of this, and of sheets,
+menus and dialogs, are in one table, `VelaMotion`.
 
-Map sheets go through `SheetTransition`, 250 ms up and 200 ms down. It keeps a snapshot of the
+Map sheets go through `SheetTransition`, 150 ms up and 180 ms down. It keeps a snapshot of the
 outgoing sheet until the slide ends, because the state that sheet showed is already cleared.
 Each kind of sheet has one stable key (`BottomOverlay`), so place details that arrive late do
 not replay the entrance. The animation is handed that key and nothing else, and one snapshot per

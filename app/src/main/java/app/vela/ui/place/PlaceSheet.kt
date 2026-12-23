@@ -1,6 +1,7 @@
 package app.vela.ui.place
 
 import app.vela.ui.icons.Sym
+import app.vela.ui.motion.VelaMotion
 import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -18,11 +19,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.calculateTargetValue
-import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -373,8 +371,7 @@ fun PlaceSheet(
     val minimizedState = remember(sheetKey) { mutableStateOf(false) }
     val screenH = LocalConfiguration.current.screenHeightDp
     // The sheet height is a hand-driven Animatable (dp), not animateDpAsState: dragging moves it
-    // 1:1 WITH THE FINGER, and releasing coasts on the fling velocity to whichever detent the
-    // projected landing point is closest to - Google's feel. The old three-state spring hopped a
+    // 1:1 WITH THE FINGER, and a release rides to the detent sheetSettleTarget picks. The old three-state spring hopped a
     // whole detent the moment a drag crossed a pixel threshold, which read as staccato steps
     // (user 2026-07-10). State flips from taps / the reviews panel / auto-expand still animate,
     // via the LaunchedEffect below.
@@ -414,21 +411,18 @@ fun PlaceSheet(
         else -> peekH
     }
     val heightAnim = remember(sheetKey) { Animatable(detentFor(expandedState.value, minimizedState.value)) }
-    val settleSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
     // landscapeSheet + screenH in the keys: ROTATING kept the other orientation's pixel height
     // (the effect never re-ran, its keys hadn't changed), so a sheet expanded in portrait came
     // into landscape taller than the landscape cap and sat over the search bar (user 2026-07-23).
     // Re-running on a geometry change snaps to the detent the new orientation computes.
     LaunchedEffect(sheetKey, expandedState.value, minimizedState.value, landscapeSheet, screenH) {
         val target = detentFor(expandedState.value, minimizedState.value)
-        // Skip when a drag-release settle is already animating to this exact detent - restarting
-        // would zero the coast velocity mid-glide.
-        if (heightAnim.targetValue != target) heightAnim.animateTo(target, settleSpec)
+        // Skip when a drag-release settle is already animating to this exact detent.
+        if (heightAnim.targetValue != target) heightAnim.ride(target, VelaMotion.STEP_MS)
     }
-    // The user grabbed the map: glide down to the minimized card on a SOFT spring (the settle
-    // stiffness reads as a blink for this unprompted drop). Runs after the state-flip effect
+    // The user grabbed the map: glide down to the minimized card on a SOFT spring (at the sheets'
+    // own pace this unprompted drop reads as a blink). Runs after the state-flip effect
     // above, so animating on VALUE (not targetValue) deliberately replaces its quicker settle.
-    val glideSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 140f) }
     // Consume-once guard: seenTick INITIALIZES to the tick's CURRENT value, so a fresh mount
     // (picking a place from the results list re-mounts the sheet) never treats a STALE tick as
     // a new pan - a LaunchedEffect fires on first composition too, and without this the next
@@ -442,7 +436,7 @@ fun PlaceSheet(
         // (The old glide-then-flip order existed for the swap-based mini card, since removed.)
         expandedState.value = false
         minimizedState.value = true
-        if (heightAnim.value > minH + 0.5f) heightAnim.animateTo(minH, glideSpec)
+        if (heightAnim.value > minH + 0.5f) heightAnim.animateTo(minH, VelaMotion.MAP_DROP)
     }
     // NOTE: heightAnim.value is deliberately NOT read here in composition - the height is applied
     // in the layout modifier on the Card below, so an animation frame only re-LAYOUTS the sheet
@@ -455,7 +449,7 @@ fun PlaceSheet(
     // HEIGHT: their height/alpha scale by how far the sheet sits between the minimized
     // floor and peek, read in the layout/render phase each frame. Whatever drives the
     // height (pan glide, a slow drag, the release settle) drives the fold identically -
-    // a separately-clocked exit animation could never stay in step with a spring and
+    // a separately-clocked exit animation could never stay in step with the sheet and
     // read as staccato (user 2026-07-11). A parked car (singleDetent) keeps its extras:
     // nothing to minimize into. (Declared up here because the Card's height layout also
     // reads the fraction: the card floors at the minimized detent while the fold is engaged.)
@@ -470,62 +464,21 @@ fun PlaceSheet(
     val extrasComposed by remember(sheetKey, singleDetent, minH) {
         derivedStateOf { singleDetent || !minimizedState.value || heightAnim.value > minH + 1f }
     }
-    // Release: project where the fling would coast to, snap the STATES to the nearest detent (so
-    // everything keyed on them stays honest), and glide there carrying the finger's velocity. A
-    // hard fling projects past the middle detent and lands on MINIMIZED from anywhere; a gentle
-    // drop settles back where it came from. A swipe still never CLOSES the sheet (X / back do).
-    //
-    // Friction 1.6 keeps the tuned eagerness: an exponential decay's total coast is
-    // v / (4.2 * friction), so 1.6 reproduces the same landing points as the earlier
-    // linear projection factor of 0.15 - it's the one knob for "how hard must I throw it".
-    val flingDecay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
+    // Release: sheetSettleTarget picks the stop, the STATES flip to it at once (so everything keyed
+    // on them stays honest) and the sheet rides there. A swipe never CLOSES the sheet (X / back do).
+    val dragFrom = remember { floatArrayOf(Float.NaN) } // the height this drag began at, NaN between drags
     fun settleFromVelocity(velocityPxPerSec: Float) {
-        if (singleDetent) { settleScope.launch { heightAnim.animateTo(peekH, settleSpec) }; return }
+        val from = dragFrom[0]
+        dragFrom[0] = Float.NaN
+        if (singleDetent) { settleScope.launch { heightAnim.ride(peekH) }; return }
         val vDp = with(density) { velocityPxPerSec.toDp().value }
-        // Where the throw would naturally coast to, then the nearest detent to THAT point.
-        val naturalEnd = flingDecay.calculateTargetValue(heightAnim.value, -vDp)
-        // A real FLICK (>450 dp/s) commits AT LEAST one detent in its direction - the pure
-        // projection needed the coast to cross half the gap, which made short flicks feel
-        // dead (user 2026-07-11). A hard throw still crosses two detents via the projection.
-        val detents = listOf(minH, peekH, expH)
-        val target = when {
-            vDp < -FLING_COMMIT_DPS -> {
-                val up = detents.filter { it > heightAnim.value + 1f }
-                maxOf(up.minOrNull() ?: expH, up.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: expH)
-            }
-            vDp > FLING_COMMIT_DPS -> {
-                val down = detents.filter { it < heightAnim.value - 1f }
-                minOf(down.maxOrNull() ?: minH, down.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: minH)
-            }
-            else -> detents.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: peekH
-        }
+        val target = sheetSettleTarget(listOf(minH, peekH, expH), from, heightAnim.value, vDp)
         expandedState.value = target == expH
         minimizedState.value = target == minH
-        settleScope.launch {
-            val towardTarget = (naturalEnd - heightAnim.value) * (target - heightAnim.value) > 0f
-            if (towardTarget && kotlin.math.abs(naturalEnd - heightAnim.value) >= kotlin.math.abs(target - heightAnim.value)) {
-                // Google's feel: no spring snap - the sheet RIDES THE THROW'S OWN INERTIA and the
-                // detent simply stops it (Animatable bounds clamp the decay exactly there). Only
-                // a throw whose natural coast reaches the detent qualifies, so the stop never
-                // looks magnetic.
-                try {
-                    heightAnim.updateBounds(
-                        lowerBound = minOf(heightAnim.value, target),
-                        upperBound = maxOf(heightAnim.value, target),
-                    )
-                    heightAnim.animateDecay(-vDp, flingDecay)
-                } finally {
-                    heightAnim.updateBounds(lowerBound = null, upperBound = null)
-                }
-                if (kotlin.math.abs(heightAnim.value - target) > 0.5f) heightAnim.animateTo(target, settleSpec)
-            } else {
-                // The throw doesn't carry to the detent (gentle drop, or released between
-                // detents against the velocity): glide there with a soft spring instead.
-                heightAnim.animateTo(target, settleSpec, initialVelocity = -vDp)
-            }
-        }
+        settleScope.launch { heightAnim.ride(target) }
     }
     fun dragSheetBy(dyPx: Float) {
+        if (dragFrom[0].isNaN()) dragFrom[0] = heightAnim.value
         val dyDp = with(density) { dyPx.toDp().value }
         settleScope.launch { heightAnim.snapTo((heightAnim.value - dyDp).coerceIn(minH, expH)) }
     }
@@ -656,6 +609,7 @@ fun PlaceSheet(
         modifier
             .coversMap() // docs/dpad.md, map keys
             .fillMaxWidth()
+            .dimAbove { if (singleDetent || landscapeSheet) 0f else sheetDim(heightAnim.value, peekH, expH) }
             .layout { measurable, constraints ->
                 // Layout-phase read (see the note above): recompose-free height animation.
                 val maxHPx = heightAnim.value.dp.roundToPx().coerceAtLeast(1)
@@ -1404,8 +1358,8 @@ fun PlaceSheet(
             // Pinned copy of the tab row once the in-flow one scrolls under the top edge.
             androidx.compose.animation.AnimatedVisibility(
                 visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabKeys.size > 1 && tabRowY < bodyY,
-                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
-                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(VelaMotion.SMALL_MS)),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(VelaMotion.SMALL_MS)),
             ) {
                 PlaceTabRow(
                     tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
@@ -1460,10 +1414,6 @@ fun PlaceSheet(
         )
     }
 }
-
-/** A release faster than this (dp/s) counts as a FLICK and commits at least one detent in
- *  its direction, however short the drag - the shared sheet-fling grammar. */
-internal const val FLING_COMMIT_DPS = 180f
 
 /**
  * The shared sheet drag: moves the sheet 1:1 with the finger via [dragBy] (finger px, +down)
@@ -1661,54 +1611,35 @@ fun DirectionsPanel(
     val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTollsThisTrip, onStartNav)
     // The body height is HAND-DRIVEN, the place/results sheets' exact grammar (user 2026-07-11:
     // the old collapse was a 6px threshold flip - no finger tracking, no inertia): drags move it
-    // 1:1, release projects the throw's decay to the nearest end (0 = minimized, bodyMax = open)
-    // and rides the coast there. The body and the minimized Start bar both fold WITH this height
+    // 1:1, a release rides to the end sheetSettleTarget picks (0 = minimized, bodyMax = open). The body and the minimized Start bar both fold WITH this height
     // (SheetFold), so the collapsed flip changes nothing visible.
     val bodyMax = (LocalConfiguration.current.screenHeightDp * 0.58f).let { cap -> bodyMaxDp?.let { minOf(cap, it) } ?: cap }
     val dirH = remember(destinationName) { Animatable(if (collapsed.value) 0f else bodyMax) }
     RoutePanelBack(collapsed.value) { collapsed.value = false }
-    val dirSettle = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
-    val dirDecay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
+    val dirDragFrom = remember { floatArrayOf(Float.NaN) } // the height this drag began at, NaN between drags
     val dirScope = rememberCoroutineScope()
     val dirDensity = LocalDensity.current
     val dirBodyScroll = rememberScrollState()
     LaunchedEffect(collapsed.value) {
         onCollapsedChange(collapsed.value)
         val target = if (collapsed.value) 0f else bodyMax
-        // Skip when a drag-release settle already targets this end - restarting would zero
-        // the coast velocity mid-glide (same guard as the place sheet's detent effect).
-        if (dirH.targetValue != target) dirH.animateTo(target, dirSettle)
+        // Skip when a drag-release settle already targets this end (same guard as the place
+        // sheet's detent effect).
+        if (dirH.targetValue != target) dirH.ride(target, VelaMotion.STEP_MS)
     }
     fun dragDirBy(dyPx: Float) {
+        if (dirDragFrom[0].isNaN()) dirDragFrom[0] = dirH.value
         val dyDp = with(dirDensity) { dyPx.toDp().value }
         dirScope.launch { dirH.snapTo((dirH.value - dyDp).coerceIn(0f, bodyMax)) }
     }
     fun settleDir(velocityPxPerSec: Float) {
         val vDp = with(dirDensity) { velocityPxPerSec.toDp().value }
-        val naturalEnd = dirDecay.calculateTargetValue(dirH.value, -vDp)
-        // Flick = commit (see settleFromVelocity): with only two detents 58% of a screen apart,
-        // the coast test needed a huge throw - the "can't quite flick it up" report.
-        val target = when {
-            vDp < -FLING_COMMIT_DPS -> bodyMax
-            vDp > FLING_COMMIT_DPS -> 0f
-            else -> if (kotlin.math.abs(naturalEnd) < kotlin.math.abs(bodyMax - naturalEnd)) 0f else bodyMax
-        }
+        val target = sheetSettleTarget(listOf(0f, bodyMax), dirDragFrom[0], dirH.value, vDp)
+        dirDragFrom[0] = Float.NaN
         dirScope.launch {
-            val towardTarget = (naturalEnd - dirH.value) * (target - dirH.value) > 0f
-            if (towardTarget && kotlin.math.abs(naturalEnd - dirH.value) >= kotlin.math.abs(target - dirH.value)) {
-                // The throw carries: ride its own inertia and let the end just stop it.
-                try {
-                    dirH.updateBounds(lowerBound = minOf(dirH.value, target), upperBound = maxOf(dirH.value, target))
-                    dirH.animateDecay(-vDp, dirDecay)
-                } finally {
-                    dirH.updateBounds(lowerBound = null, upperBound = null)
-                }
-                if (kotlin.math.abs(dirH.value - target) > 0.5f) dirH.animateTo(target, dirSettle)
-            } else {
-                dirH.animateTo(target, dirSettle, initialVelocity = -vDp)
-            }
+            dirH.ride(target)
             // Flip the state AFTER the glide (glide first, flip after). Flipping BEFORE fired the
-            // LaunchedEffect(collapsed) into a SECOND animateTo racing this decay - the "bounces
+            // LaunchedEffect(collapsed) into a SECOND animateTo racing this one - the "bounces
             // off the top" on a swipe-up-to-reopen (user 2026-07-11). dirH is at target now, so
             // that effect's targetValue guard skips it.
             collapsed.value = target == 0f
@@ -1736,12 +1667,11 @@ fun DirectionsPanel(
     // Grab the map: glide the OPEN chooser down to its Start bar, then flip collapsed - the same
     // pan-minimize the place + results sheets do (user 2026-07-11). Consume-once guard so a
     // remount can't replay a stale tick.
-    val glideSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 140f) }
     var seenDirTick by remember { mutableStateOf(minimizeTick) }
     LaunchedEffect(minimizeTick) {
         if (minimizeTick == seenDirTick || collapsed.value) return@LaunchedEffect
         seenDirTick = minimizeTick
-        if (dirH.value > 0.5f) dirH.animateTo(0f, glideSpec)
+        if (dirH.value > 0.5f) dirH.animateTo(0f, VelaMotion.MAP_DROP)
         collapsed.value = true
     }
     Card(
@@ -3531,12 +3461,12 @@ private fun parseHexColor(hex: String?): Color? {
 }
 
 /** A fade-in for a sheet section that was a loading skeleton: transparent while [skeleton], then
- *  280 ms to opaque when the listing lands. A section that never was a skeleton stays opaque. */
+ *  [VelaMotion.CONTENT_IN_MS] to opaque when the listing lands. A section that never was a skeleton stays opaque. */
 @Composable
 private fun rememberReveal(key: String, skeleton: Boolean): Modifier {
     val a = remember(key) { Animatable(if (skeleton) 0f else 1f) }
     LaunchedEffect(key, skeleton) {
-        if (skeleton) a.snapTo(0f) else if (a.value < 1f) a.animateTo(1f, tween(280))
+        if (skeleton) a.snapTo(0f) else if (a.value < 1f) a.animateTo(1f, tween(VelaMotion.CONTENT_IN_MS, easing = androidx.compose.animation.core.LinearEasing))
     }
     return Modifier.graphicsLayer {
         alpha = a.value
@@ -3558,7 +3488,7 @@ private fun SheetSkeleton(
     val alpha by transition.animateFloat(
         initialValue = 0.12f,
         targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(VelaMotion.SKELETON_MS, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Reverse),
         label = "sheetSkeletonAlpha",
     )
     Column(Modifier.padding(top = top), verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -3582,7 +3512,7 @@ private fun PhotoShimmerTile(base: Color) {
     val alpha by transition.animateFloat(
         initialValue = 0.12f,
         targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(VelaMotion.SKELETON_MS, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Reverse),
         label = "photoShimmerAlpha",
     )
     Box(
@@ -4304,7 +4234,7 @@ private fun FullScreenReviewsContent(featureId: String, place: Place, ink: Color
                         // tripped on the release jerk of a medium pull and read as a hair
                         // trigger next to the photo viewer.
                         if (pull.value > with(density) { 120.dp.toPx() }) onClose()
-                        else pullScope.launch { pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) }
+                        else pullScope.launch { pull.ride(0f) }
                     },
                 )
             }

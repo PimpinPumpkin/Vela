@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.vela.ui.HeldSnapshots
 import app.vela.ui.PageTransitions
+import app.vela.ui.motion.VelaMotion
 
 /** Animate chrome only; MapView and the guidance session remain live across mode changes. */
 @Composable
@@ -38,8 +39,8 @@ internal fun NavigationChromeTransition(state: MapUiState, content: @Composable 
         targetState = navigating,
         modifier = Modifier.fillMaxSize(),
         transitionSpec = {
-            val enter = if (motion) fadeIn(tween(220)) + slideInVertically(tween(220)) { -it / 12 } else EnterTransition.None
-            val exit = if (motion) fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 12 } else ExitTransition.None
+            val enter = if (motion) fadeIn(tween(VelaMotion.BAR_MS, easing = VelaMotion.STANDARD_IN)) + slideInVertically(tween(VelaMotion.BAR_MS, easing = VelaMotion.STANDARD_IN)) { -it / 12 } else EnterTransition.None
+            val exit = if (motion) fadeOut(tween(VelaMotion.BAR_MS, easing = VelaMotion.STANDARD_OUT)) + slideOutVertically(tween(VelaMotion.BAR_MS, easing = VelaMotion.STANDARD_OUT)) { -it / 12 } else ExitTransition.None
             (enter togetherWith exit).using(sizeTransform = null)
         },
         label = "navigation chrome",
