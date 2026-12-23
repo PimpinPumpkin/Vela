@@ -91,12 +91,12 @@ internal fun PinSkeleton(dim: Color) {
     Column(Modifier.fillMaxWidth()) { listOf(170.dp, 240.dp).forEach { InfoRow(it, dim, pulse) } }
 }
 
-/** The height of a row with a copy button, which is what the address and phone rows are. */
+/** The height of a row in a card, which is what the address and phone rows are. */
 @Composable
 private fun InfoRow(width: Dp, dim: Color, pulse: State<Float>) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(18.dp).pulsing(dim, pulse, CircleShape))
-        Spacer(Modifier.width(8.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = PlaceLook.ROW_GAP).height(PlaceLook.ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(PlaceLook.ICON).pulsing(dim, pulse, CircleShape))
+        Spacer(Modifier.width(PlaceLook.ICON_GAP))
         Bar(width, dim, pulse)
     }
 }
