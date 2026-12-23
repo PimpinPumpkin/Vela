@@ -2302,7 +2302,11 @@ through what the plan avoided. They apply to DRIVE.
   (`Route.tolls`) and the avoiding row says "No tolls": an existing row when one runs the same way,
   else the avoiding route added at the END of the list, since other lists index into it, and the
   flock counts run again. A route set that changed while the request ran is left alone. An
-  avoiding route tagged `avoidNotHonored` says nothing. A drive started on the "No tolls" row
+  avoiding route tagged `avoidNotHonored` says nothing. When Google does not answer the second
+  request the open router does, with no live time. Such an answer is the same way as a route on
+  offer when 97 percent of each line runs along the other (`SAME_SHARE`), and as a row of its own
+  its time carries the fastest route's delay (`onTheTripsClock`), so it is not the fastest only
+  for lack of traffic. A drive started on the "No tolls" row
   avoids tolls in its own reroutes and rechecks (`RoutingPrefs.tripAvoidsTolls`), as "Avoid tolls
   this trip" does, so a recheck never offers the tolled route back as faster. The open route's
   summary in the chooser carries its toll note too ("Fastest · via I-80 · May have tolls"), as
