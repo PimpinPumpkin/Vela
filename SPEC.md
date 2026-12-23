@@ -7657,7 +7657,10 @@ are not in the saved-places export.
   the destination, each with a drag handle and a remove button. A removed row goes at once and
   the trip is rerouted on Done. A trip keeps two points, so while only the start and the
   destination are left their remove buttons are not shown (`TripRows.canRemove`), and their
-  space stays.
+  space stays. Stops are lettered A, B and so on (`stopLetter`). The trip's time and length stand
+  under the rows until something is changed.
+- A drive's stops editor (`StopsEditorSheet`) draws the same card (`EditorCard`) with the start and
+  the destination fixed.
 - "Back to start" in the trip editor (issue #929) adds a copy of the first row as the
   destination. Like every edit there it applies on Done. It is hidden when the last row is
   already the first and when the old destination would be an eleventh stop, and with key input
