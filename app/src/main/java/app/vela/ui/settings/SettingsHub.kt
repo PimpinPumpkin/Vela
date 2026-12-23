@@ -359,6 +359,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_flock_nav_card to SettingsSection.NAVIGATION,
     R.string.settings_flock_nav_voice to SettingsSection.NAVIGATION,
     R.string.settings_buildings_3d to SettingsSection.MAP,
+    R.string.settings_street_paint to SettingsSection.MAP,
     R.string.settings_building_overlay to SettingsSection.MAP,
     R.string.settings_map_places to SettingsSection.PLACES,
     R.string.settings_show_pois to SettingsSection.PLACES,

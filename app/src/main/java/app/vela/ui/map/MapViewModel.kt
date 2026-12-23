@@ -11145,6 +11145,8 @@ class MapViewModel @Inject constructor(
                 ),
             )
         }
+        // The streets' paint of the area, kept on the phone beside its tiles.
+        if (app.vela.ui.StreetPaint.on.value) viewModelScope.launch(Dispatchers.IO) { StreetPaintFeed.supply(appContext).saveArea(doubleArrayOf(s, w, n, e)) }
         // The region part: routing, places, the region's map and building outlines only come
         // whole, so it is the user's choice on the picker's card, not a silent extra.
         if (withRegion) {

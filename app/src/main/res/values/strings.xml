@@ -167,6 +167,8 @@
 
     <string name="settings_read_all_reviews">“Read all reviews” button</string>
     <string name="settings_read_all_reviews_hint">Adds a “Read all reviews” button that opens Google\'s full reviews page inside the app, with every review. Off = Vela\'s own review list only.</string>
+    <string name="settings_street_paint">Street paint</string>
+    <string name="settings_street_paint_hint">Draws crosswalks, lane lines, center lines and turn arrows on the streets up close, from OpenStreetMap. The streets you look at are fetched once and kept on the phone. Turn off for a plainer map.</string>
     <string name="settings_buildings_3d">3D buildings</string>
     <string name="settings_buildings_3d_hint">Raised buildings at close zoom when the map is tilted. Turning this off can make panning smoother on older phones.</string>
     <string name="settings_building_overlay">Fill missing buildings</string>

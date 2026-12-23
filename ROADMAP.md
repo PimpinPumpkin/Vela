@@ -1436,11 +1436,9 @@ algorithm, and the branch is where to read it.
 Google's street detail without the 3D. Roads at their real width and street names on every
 block shipped. What is left:
 
-- Road markings. A developer test draws center lines, lane lines, bike lanes, crosswalks,
-  stop lines, turn arrows and medians from OSM tags (`core/data/PaintedRoads`, dial
-  `paintedRoads`, a California bake by `scripts/bake-painted-roads.sh`). Open before
-  shipping: arrows sized by eye, lane counts where OSM has none, painted islands and gores,
-  stop lines at give-way signs, and a bake for every region.
+- Road markings. Street paint draws center lines, lane lines, crosswalks, turn arrows and medians
+  from OSM tags (SPEC 6.3). Open: lane counts where OSM has none, painted islands and gores, stop
+  lines, bike lanes, and a bake for every region in place of the requests to Overpass.
 - Lanes and medians in the basemap. The OpenMapTiles schema has no lane count, so width by
   lanes needs a basemap baked with an extended schema (a planetiler profile with `lanes` and
   `divider`). Downloaded regions could get it first. Online needs our own tiles.
