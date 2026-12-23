@@ -948,11 +948,18 @@ fun PlaceSheet(
                 place.priceText,
                 place.category,
             )
+            // Not for a stop, whose page is its departures, nor for a town or a dropped pin.
+            val driveMin = DriveTime.minutes(place, wanted = !isParking && !resolving && stopDepartures == null && !stopDeparturesLoading && place.category != null && !app.vela.core.search.OpenFarName.isArea(place.osmKind))
+            val driveText = driveMin?.let { DriveTime.text(it) }
             if (rest.isNotEmpty()) {
                 Text(
                     // Each part isolated, so "496 m" and an English category keep their order in
                     // a right-to-left language.
-                    rest.joinToString("  ·  ") { app.vela.ui.nav.bidiIsolate(it) },
+                    buildAnnotatedString {
+                        driveText?.let { append(it); append("  ·  ") }
+                        append(rest.joinToString("  ·  ") { app.vela.ui.nav.bidiIsolate(it) })
+                    },
+                    inlineContent = if (driveText != null) DriveTime.glyph(dim) else emptyMap(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = dim,
                     maxLines = 1,

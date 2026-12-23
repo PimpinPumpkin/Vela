@@ -193,6 +193,10 @@
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>
     <string name="settings_hide_external_links_hint">On = place pages don’t show the Website, Street View, or Book / Reserve / Order buttons (no launching arbitrary external sites).</string>
+    <string name="settings_drive_time">Drive time on a place\'s page</string>
+    <string name="settings_drive_time_hint">Shows how long the drive from where you are takes, without traffic. Asks an open routing server once for each place.</string>
+    <!-- Read aloud in place of the car icon before the minutes. -->
+    <string name="place_drive_time_cd">Driving time</string>
     <string name="settings_offline">Offline maps</string>
     <string name="settings_offline_hint">Saving the area around you is usually all you need: the full map, addresses and places nearby, plus routing. Whole states and countries are for long trips with no signal, and they are large.</string>
     <string name="settings_offline_map_area">This area (full map)</string>
