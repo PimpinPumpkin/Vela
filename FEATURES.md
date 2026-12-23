@@ -59,6 +59,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the local script instead where there is no English name, local names only, or local and
   English together.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
+- The locate, parking and layers buttons, the scale bar and the map credits fade in and out
+  instead of cutting.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.
 

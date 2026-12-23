@@ -67,6 +67,12 @@ internal object VelaMotion {
     /** The bars and cards of a drive and the step list, in on [STANDARD_IN], out on [STANDARD_OUT] (Google). */
     const val BAR_MS = 250
 
+    // ---- Map buttons (Google) ----
+
+    /** Map buttons only fade: in as long as the bars take, out fast and even. Nothing slides or scales. */
+    const val CHROME_IN_MS = BAR_MS
+    const val CHROME_OUT_MS = 100
+
     // ---- Full pages ----
 
     /** The page over the map comes down [PAGE_SHIFT_DP] into place and goes on down when it leaves (Google). */

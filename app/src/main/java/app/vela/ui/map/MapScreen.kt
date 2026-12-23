@@ -2309,7 +2309,7 @@ fun MapScreen(
         // bottom-LEFT chrome (scale bar) yields to it and the attribution centers in the strip.
         val sidePanelUp = landscapeChrome &&
             (placeSheetUp || (state.results.isNotEmpty() && state.selected == null && !searchOpen))
-        if (fabChromeOk && (landscapeChrome || (state.selected == null && !resultsShown))) {
+        MapButtonFade(fabChromeOk && (landscapeChrome || (state.selected == null && !resultsShown))) {
             // Stock M3 FAB, deliberately: a Google-style flat circle was tried (2026-07-08)
             // and reverted — every surface tone melted into the dark tiles.
             FloatingActionButton(
@@ -2378,8 +2378,9 @@ fun MapScreen(
             // flag while the card never grows, so the button vanished with the card unmoved
             // (the same phantom-expanded class as the search-bar/layers hides).
             // Landscape needs none of this: the side panel leaves the normal FABs standing.
-            if (fabChromeOk && !landscapeChrome && state.selected != null &&
-                state.pickOnMap == null && sheetEdge.below55.value
+            MapButtonFade(
+                fabChromeOk && !landscapeChrome && state.selected != null &&
+                    state.pickOnMap == null && sheetEdge.below55.value,
             ) {
                 FloatingActionButton(
                     onClick = onRecenter,
@@ -2422,10 +2423,11 @@ fun MapScreen(
             // Not over the route chooser either (issue #405): the endpoints card owns that corner
             // and a map-style button beside a route list is noise.
             // Not in driving mode either (issue #727): the mode's X is the way back to this button.
-            if (app.vela.ui.LayersButton.on.value && !searchOpen && !state.directionsOpen && !state.areaPicking &&
-                !state.navigating && !state.replaying && !app.vela.ui.DrivingMode.on.value &&
-                (!resultsShown || landscapeChrome) &&
-                clearOfPlaceSheet
+            MapButtonFade(
+                app.vela.ui.LayersButton.on.value && !searchOpen && !state.directionsOpen && !state.areaPicking &&
+                    !state.navigating && !state.replaying && !app.vela.ui.DrivingMode.on.value &&
+                    (!resultsShown || landscapeChrome) &&
+                    clearOfPlaceSheet,
             ) {
                 // The button and its tile panel (LayersPanel.kt); the gate above is the one thing
                 // MapScreen keeps.

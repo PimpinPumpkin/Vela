@@ -10734,6 +10734,7 @@ reuses it.
   |---|---|---|
   | A sheet opens or closes (`SheetTransition`) | 150 ms, `1 - (1 - t)^5` | 180 ms, bezier (.05, .85, .95, 1) |
   | Bars and cards of a drive, the step list | 250 ms, bezier (0, 0, .2, 1) | 250 ms, bezier (.4, 0, 1, 1) |
+  | Locate, parking, layers, scale bar and map credits (`MapButtonFade`) | a fade, 250 ms, bezier (0, 0, .2, 1) | 100 ms, even |
   | Settings over the map | 33 dp down into place in 500 ms, bezier (.25, 0, 0, 1), fading in over 250 | on down, fading out in 250 ms |
   | One settings page to another | 30 dp sideways in 300 ms, fading in from 90 ms on | fades out in 90 ms |
   | A menu, from the corner at its button | 100 ms, scale .75, alpha .1 | 75 ms |

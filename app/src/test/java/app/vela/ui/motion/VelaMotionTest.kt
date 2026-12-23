@@ -9,6 +9,7 @@ import org.junit.Test
 class VelaMotionTest {
     @Test fun `nothing takes longer to leave than to come`() {
         assertTrue(VelaMotion.MENU_OUT_MS <= VelaMotion.MENU_IN_MS)
+        assertTrue(VelaMotion.CHROME_OUT_MS <= VelaMotion.CHROME_IN_MS)
         assertTrue(VelaMotion.PAGE_FADE_MS <= VelaMotion.PAGE_FORWARD_MS)
         assertTrue(VelaMotion.SHARED_AXIS_OUT_MS < VelaMotion.SHARED_AXIS_MS)
     }
