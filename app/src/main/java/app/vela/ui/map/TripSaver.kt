@@ -507,17 +507,10 @@ internal class TripSaver(
      * waits for Wi-Fi (every other piece is still saved).
      */
     private suspend fun saveMap(id: String, req: Request, drives: List<Route>, walk: Route?, onPieces: (List<TripPiece>) -> Unit): TripPiece {
-        val lines = drives.map { it.polyline } + listOfNotNull(walk?.polyline)
-        val corridor = corridorOf(lines, req.dest.location)
-        val all = lines.flatten() + req.dest.location + listOfNotNull(req.origin)
-        val s = all.minOf { it.lat }; val n = all.maxOf { it.lat }
-        val w = all.minOf { it.lng }; val e = all.maxOf { it.lng }
-        val overview = listOf(doubleArrayOf(s, w, n, e))
+        val plan = mapPlan(drives.map { it.polyline } + listOfNotNull(walk?.polyline), req.dest.location, req.origin)
+        val (corridor, overview, maxZ, tiles) = plan
+        val estMb = plan.estMb
         val ovMax = OVERVIEW_MAX_Z
-        val ovTiles = TripBundles.tiles(overview, OVERVIEW_MIN_Z, ovMax)
-        val maxZ = TripBundles.fitMaxZoom(corridor, ovMax + 1, STREET_MAX_Z, TripBundles.MAX_TILES - ovTiles)
-        val tiles = ovTiles + TripBundles.tiles(corridor, ovMax + 1, maxZ)
-        val estMb = tiles * TILE_KB / 1024.0
         log("map: ${corridor.size} corridor boxes, z${OVERVIEW_MIN_Z}-$ovMax overview + z${ovMax + 1}-$maxZ corridor = $tiles tiles (~${estMb.toInt()} MB est)")
         if (tiles > TripBundles.MAX_TILES) {
             val p = TripPiece(TripPieceKind.MAP, TripPieceStatus.SKIPPED, count = tiles, reason = TripPieceReason.TOO_LARGE)
@@ -583,8 +576,26 @@ internal class TripSaver(
 
         /** The street-zoom map area of a trip: a band along its routes and the destination's
          *  neighborhood (also what the offline map pick tests a view against). */
-        fun corridorOf(lines: List<List<LatLng>>, dest: LatLng): List<DoubleArray> =
-            TripBundles.corridorBoxes(lines, CORRIDOR_HALF_M, CORRIDOR_STEP_M) + listOf(TripBundles.boxAround(dest, DEST_HALF_M))
+        fun corridorOf(lines: List<List<LatLng>>, dest: LatLng): List<DoubleArray> {
+            // The boxes may touch but not part: with the default 400 a 565 km drive (5 lines with its alternates and way back) got one
+            // 1.4 km box every 7 km, and half of the road had no street map offline.
+            val touching = kotlin.math.ceil(lines.sumOf { TripBundles.pathLength(it) } / (2 * CORRIDOR_HALF_M)).toInt()
+            return TripBundles.corridorBoxes(lines, CORRIDOR_HALF_M, CORRIDOR_STEP_M, maxBoxes = maxOf(400, touching)) + listOf(TripBundles.boxAround(dest, DEST_HALF_M))
+        }
+
+        /** What a trip's map would take: the tiles along [lines] and of the whole trip's rectangle, and about how many MB they are. */
+        data class MapPlan(val corridor: List<DoubleArray>, val overview: List<DoubleArray>, val maxZ: Int, val tiles: Int) {
+            val estMb: Double get() = tiles * TILE_KB / 1024.0
+        }
+
+        fun mapPlan(lines: List<List<LatLng>>, dest: LatLng, origin: LatLng?): MapPlan {
+            val corridor = corridorOf(lines, dest)
+            val all = lines.flatten() + dest + listOfNotNull(origin)
+            val overview = listOf(doubleArrayOf(all.minOf { it.lat }, all.minOf { it.lng }, all.maxOf { it.lat }, all.maxOf { it.lng }))
+            val ovTiles = TripBundles.tiles(overview, OVERVIEW_MIN_Z, OVERVIEW_MAX_Z)
+            val maxZ = TripBundles.fitMaxZoom(corridor, OVERVIEW_MAX_Z + 1, STREET_MAX_Z, TripBundles.MAX_TILES - ovTiles)
+            return MapPlan(corridor, overview, maxZ, ovTiles + TripBundles.tiles(corridor, OVERVIEW_MAX_Z + 1, maxZ))
+        }
 
         fun corridorOf(b: TripBundle): List<DoubleArray> =
             corridorOf((b.drives + b.returnRoutes).map { it.polyline } + listOfNotNull(b.walkRoute?.polyline), b.destPlace.location)
