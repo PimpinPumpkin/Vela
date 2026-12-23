@@ -82,4 +82,10 @@ class CameraSpreadTest {
         assertEquals("JP", ds.countryNear(24.5, 123.8))
         assertEquals("", ds.countryNear(38.5, -121.7))
     }
+
+    @Test
+    fun `a source is credited where its license asks for it`() {
+        assertEquals("ALERTCalifornia | UC San Diego", CameraAgency.name("https://cameras.alertcalifornia.org/public-camera-data/x/latest-frame.jpg", "alertcalifornia"))
+        assertEquals("cam.example.at, \u00a9 OpenStreetMap", CameraAgency.name("https://www.cam.example.at/1.jpg", "osm-webcams"))
+    }
 }

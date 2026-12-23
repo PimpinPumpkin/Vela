@@ -32,9 +32,9 @@ the same kind, unless both names state a direction and the two differ. A stream 
 but one that plays only in its own country never takes a picture everybody can see. Two addresses of one source are two views of one
 pole, but a stream or a clip also takes the place of a still picture that its own source had in the list before.
 
-The list of 2026-12-22 was written without `trafikoa`, `les-trafficvision`, `les-atcs-bandung`, `les-atcs-palembang`, `les-cctv-wonosobo`,
-`les-iowa_dot`, `les-caltrans` and `les-deldot`: none of the three asked worked that day. `kytc` answers only inside the United States, so it was
-kept without a check.
+The list of 2026-12-22 was written with `--without trafikoa,les-trafficvision,les-atcs-bandung,les-atcs-palembang,les-cctv-wonosobo,les-iowa_dot`:
+none or almost none of the six asked worked that day. `verify.py` found 188 of the other sources working, 12 with one camera in three that did
+not answer, and 5 that play only in Taiwan. `kytc` answers only inside the United States, so it was kept without a check.
 
 ## File
 
@@ -95,6 +95,53 @@ The license is the one the agency states for its camera data, where it states on
 | `nsw-livetraffic` | Australia | Transport for NSW, Live Traffic | none stated |
 | `nzta` | New Zealand | NZ Transport Agency | none stated |
 | `kytc` | United States | Kentucky Transportation Cabinet and TRIMARC | none stated |
+
+### Added on 2026-12-22
+
+`robots` = the server's robots file asks machines to stay away from the list or the pictures. Vela keeps no copy: a phone asks for one picture
+when its owner opens that camera. The adapters read each list once.
+
+| Source | Country | Operator | License or terms |
+|---|---|---|---|
+| `alertcalifornia` | United States | ALERTCalifornia, UC San Diego (lookout cameras) | **CC BY-NC-ND 4.0: non-commercial, no changes**, credit "ALERTCalifornia, UC San Diego" |
+| `hko` | Hong Kong | Hong Kong Observatory, weather photos | **free with credit, non-commercial**; robots |
+| `foto-webcam.eu` | Alps | foto-webcam.eu | **imprint: links welcome, content is not to be copied** |
+| `gieat` | France | motorway clips of the State's program, on viewsurf.com | none for the clips; **viewsurf.com forbids reuse of its site**; robots |
+| `webcamera.pl` | Poland, Slovakia | WebCamera.pl (its own pages, with their player) | its terms do not speak about links |
+| `feratel`, `southtyrol-odh` | Alps, Spain | Open Data Hub, South Tyrol | CC0 for the feratel and Dolomiti Superski records, others as listed; robots on feratel's picture server |
+| `osm-webcams` | Europe, South Africa | the operators OpenStreetMap names, found by [open-webcam-atlas](https://github.com/jaydenbarnescs-tech/open-webcam-atlas) | ODbL, (c) OpenStreetMap contributors |
+| `usgs-river`, `noaa-buoycam` | United States | US Geological Survey, NOAA buoys | public domain |
+| `txdot-live`, `msdot`, `ny511`, `cars-in`, `cars-ks`, `cars-ne`, and more rows of `la511`, `nvroads`, `cars-co`, `mt511`, `sd511`, `pe511` | United States, Canada | the road agencies of Texas, Mississippi, New York, Indiana, Kansas, Nebraska and others | none stated |
+| `itsvideo.arlingtonva`, `arlingtontx.gov`, `houstontranstar.org`, `info.kingcounty.gov`, `its.kirklandwa.gov`, `gis.redmond.gov`, `maps.cityofloveland.`, `nps.gov` and 13 more with a server's name | United States | cities, counties and parks with a public camera layer on ArcGIS Online, found once and without an adapter | none stated |
+| `mlit-river`, `mlit-river2` | Japan | river cameras of the ministry (MLIT) and the prefectures | the government's standard terms, with credit |
+| `kr-gits`, `kr-asan`, `kr-yeosu`, `kr-gumi`, `kr-gwangyang`, `kr-jecheon` | South Korea | Gyeonggi province and five cities | none stated |
+| `tw-thb`, `tw-freeway`, `tw-wra`, `tw-taipei`, `tw-newtaipei`, `tw-tainan`, `tw-kaohsiung`, `tw-taichung` and 7 counties | Taiwan | Highway Bureau, Freeway Bureau, Water Resources Agency, cities and counties | Taiwan's Open Government Data License |
+| `bpjt`, `bandung`, `id-*` | Indonesia | toll road authority, Bandung, Cirebon, Indramayu, Kuningan, Rembang, Temanggung | none stated |
+| `qld-flood`, `nsw-maritime` | Australia | QLDTraffic, Transport for NSW | CC BY 4.0 |
+| `nz-horizons` | New Zealand | Horizons Regional Council | none stated |
+| `cl-dgac` | Chile | civil aviation authority (its own pages) | none stated |
+| `dopravniinfo`, `plzen` | Czechia | national traffic information, City of Pilsen | none found |
+| `autostrade-video`, `astm-motorways`, `infoviaggiando` | Italy | motorway companies | none found |
+| `lombardia-pc` | Italy | the operators listed by Lombardy's civil protection | none stated |
+| `arpa-fvg` | Italy and neighbors | ARPA FVG, OSMER | CC BY 4.0 |
+| `bison-fute` | France | Bison Fute, the State's road information | none found |
+| `essex-highways` | United Kingdom | Essex County Council | none stated |
+| `tfl-jamcam` (clips now) | United Kingdom | Transport for London | "Powered by TfL Open Data" |
+| `vegvesen`, `vegvesen-video` | Norway | Statens vegvesen | NLOD, with credit |
+| `hak` | Croatia | HAK, Croatian Auto Club | none stated; positions from OpenStreetMap (ODbL) |
+| `amsbih` | Bosnia and Herzegovina | AMSBIH auto club | none stated |
+| `zdw-krakow` | Poland | regional roads of Lesser Poland | none stated |
+| `itraffic` | South Africa | SANRAL, i-traffic | none stated |
+| `meteogalicia`, `fgc`, `euskadi`, `la-palma` | Spain | Galicia's weather office, Catalonia's railways, Basque Country, La Palma | open data with credit, CC BY 4.0, CC BY 4.0, open data; robots on the lists of the first two |
+| `dwd` | Germany | Deutscher Wetterdienst | open data, with credit |
+| `oulu`, `oebb`, `geneve-infomob`, `afbn`, `cita-live`, `netmadeira` | Finland, Austria, Switzerland, Luxembourg, Portugal | City of Oulu, OeBB, Geneva, Gotthard road, CITA, netmadeira.com (its frame for other sites) | none stated |
+| `kahramanmaras`, `kabaduz`, `uludag`, `ordu`, `afyon`, `nevsehir`, `denizli`, `kayseri`, `erzincan`, `kastamonu`, `resadiye`, `tr-towns`, `enka-istanbul` | Turkey | municipalities, a resort, a company | none stated; robots on ENKA's. In June 2026 the data protection authority told cities to take down live views that show faces or plates, so some of these may go |
+| `kyrgyztelecom`, `elcat-kg`, `saima-kg` | Kyrgyzstan | telecom companies' public camera pages | none stated |
+| `oi-qaragai`, `amirsoy`, `az-resorts`, `gudauri`, `paralimni-beaches`, `eg-redsea`, `ma-surf`, `kuredu` | Kazakhstan, Uzbekistan, Azerbaijan, Georgia, Cyprus, Egypt, Morocco, Maldives | resorts, beaches and a municipality, on their own pages | none stated |
+| `iraq-shrines`, `qom-shrine`, `dagdusheth`, `sa-haramain` | Iraq, Iran, India, Saudi Arabia | shrines' and a temple's public broadcasts; the two mosques as shown by the State's channels, on a contractor's server | none stated; the contractor's terms were not found |
+
+Places in Turkey, Kyrgyzstan and a few resorts have no published position: the camera stands at the named place in OpenStreetMap, up to some
+hundred meters off, for junctions in Kahramanmaras up to 2 km. `astm-motorways` and `hak` are placed by kilometer or junction, about 1 km.
 
 Lists made by others. The addresses in them are the operators' own.
 

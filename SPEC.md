@@ -5864,8 +5864,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   left bare beside a dense city (`CameraThinning`). A pin on the screen keeps its place while the map is
   panned; for the rest moving pictures come first and river and nature cameras last. From z13 every camera is
   drawn, up to 450, which are spread too. The pins sit over the places and leave the map for a drive. These are not the plate readers of 4.9.
-- The list ships with the app: `assets/cameras/traffic_cameras.bin`, a 1.2 MB gzip of about 55,700 cameras,
-  8,900 with live video, built by `tools/cameras` ([tools/cameras/README.md](tools/cameras/README.md) names
+- The list ships with the app: `assets/cameras/traffic_cameras.bin`, a 2 MB gzip of about 89,000 cameras
+  in 99 countries and territories, 22,300 with moving pictures, built by `tools/cameras` ([tools/cameras/README.md](tools/cameras/README.md) names
   every source and the rules of the merge; `verify.py` asks a sample of each as the app does). `TrafficCameraDataset` (`core/data/camera`) reads it line by line and decodes a name only for
   a camera in view. It is read once, when the layer first comes on, and let go when it goes off. A list of more
   than 256 MB of text, or one that is broken, is refused, and the log says why (`camera list refused`).
@@ -5905,7 +5905,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   or turning the layer off, deletes them. An unpinned camera's picture goes when its sheet closes.
 - "Browse cameras" (the round camera button over the parking button while the layer is on, and a row in Layers)
   opens a list over the map, which narrows the pins to the kind picked (`CameraBrowse`). It goes from
-  countries to regions to cities with their counts (`assets/cameras/camera_places.bin`, 980 places, built by
+  countries to regions to cities with their counts (`assets/cameras/camera_places.bin`, 1,581 places, built by
   `tools/cameras/build_places.py`); a city's cameras are those within 30 km. Chips pick live video, one kind of
   view worldwide, nearest first, or the pinned ones. The search takes every word of the name, source,
   country and kind, blind to case and accents, and gives the 100 nearest (`CameraSearch`). Distances run from
@@ -5921,7 +5921,10 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   when the phone's network or SIM names that country, or else the position on the map is in it, which the nearest
   camera's country tells (`CameraHome`, `countryNear`). Nothing is asked of anyone for this.
 - With low data mode on no picture is asked for. `trafficCameraSkip` in the remote settings hides a source.
-- Four operators have no https; `network_security_config.xml` allows plain http to those four names only.
+- 25 servers have no https; `network_security_config.xml` allows plain http to those names only, and
+  `tools/cameras/http_hosts.py` writes them there from the list.
+- The sheet credits a source the way its license asks (`CameraAgency`: "ALERTCalifornia | UC San Diego", "Powered by
+  TfL Open Data"); a camera listed by OpenStreetMap names its server and OpenStreetMap.
 
 ### 4.10 Trips, replay and demo mode
 

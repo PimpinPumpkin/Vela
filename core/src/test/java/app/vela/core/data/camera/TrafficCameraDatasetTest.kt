@@ -56,13 +56,15 @@ class TrafficCameraDatasetTest {
     @Test
     fun `the shipped list reads whole`() {
         val d = java.io.File("../app/src/main/assets/cameras/traffic_cameras.bin").inputStream().use { TrafficCameraDataset.parse(it) }!!
-        assertTrue(d.size > 50_000)
-        val http = setOf("ss.nmroads.com", "streaming.neotel.net.mk", "www.raika.it", "www.rolbox.it")
+        assertTrue(d.size > 85_000)
+        // The servers Android may ask over plain http, by name.
+        val http = Regex("<domain [^>]*>([^<]+)</domain>").findAll(java.io.File("../app/src/main/res/xml/network_security_config.xml").readText()).map { it.groupValues[1] }.toSet()
         for (i in 0 until d.size) {
             val c = d.camera(i)
             assertTrue(c.toString(), c.url.startsWith("https://") || c.url.substringAfter("http://").substringBefore('/').substringBefore(':') in http)
             assertTrue(c.toString(), c.country.length == 2 && c.source.isNotBlank() && c.kind in "shp")
-            assertTrue(c.toString(), c.resolver in setOf("", "mp4", "mjpeg", "b64json", "jsonpick"))
+            assertTrue(c.toString(), c.resolver in setOf("", "mp4", "mjpeg", "b64json", "jsonpick", "jsonurl"))
+            assertTrue(c.toString(), d.homeCountry(i) in setOf("", c.country))
         }
     }
 
