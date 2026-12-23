@@ -245,9 +245,10 @@ data class Department(
 @Serializable
 data class DayBusyness(val dayOfWeek: Int, val hours: List<HourBusyness>)
 
-/** [hour] is 0..23; [occupancy] is the typical busyness 0..100. */
+/** [hour] is 0..23; [occupancy] is the typical busyness 0..100. [wait] is Google's wording for the hour's wait
+ *  ("No wait", "Up to 15 min wait"), where the Search page carries one. */
 @Serializable
-data class HourBusyness(val hour: Int, val occupancy: Int)
+data class HourBusyness(val hour: Int, val occupancy: Int, val wait: String? = null)
 
 /** One section of Google's "About" panel, e.g. title="Service options",
  *  items=["Outdoor seating","Takeout","Dine-in"]. */
