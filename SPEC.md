@@ -12687,7 +12687,8 @@ nothing. No key and no cookie is sent.
 - The list. One request to `tiles.virtualearth.net` (`bingStreetListPath`) names the pictures in a
   box of 40 m to each side, then of 200 m when that has none, at most 300 rows. A reply is cut at
   its limit in no order, so in a town the wide box alone can miss the nearest picture. The nearest
-  one is taken.
+  one is taken. It is asked for uncompressed
+  (`Accept-Encoding: identity`): its gzip form ends without the closing bytes, and OkHttp throws such a reply away.
 - The picture. Six cube faces from `t0.ssl.ak.tiles.virtualearth.net` (`bingStreetTilePath`) in
   256 px tiles: 6 tiles for the quick first picture, 96 for the sharp one (faces of 1,024 px). A
   tile's key is the picture's number in base 4 on 16 digits, the face (`01`, `02`, `03`, `10`
