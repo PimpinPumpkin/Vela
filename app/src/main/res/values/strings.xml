@@ -1392,7 +1392,60 @@
     </plurals>
     <!-- "HK$22 an hour" -->
     <string name="parking_nearby_hourly">%1$s an hour</string>
+    <!-- What a booked stay costs: "from $24.71 for 2 h" -->
+    <string name="parking_nearby_booking">from %1$s for %2$d h</string>
+    <string name="crowd_title">Right now</string>
+    <plurals name="crowd_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="crowd_full">%1$d%% full</string>
+    <string name="crowd_wait">Wait about %1$d min</string>
     <string name="settings_live_numbers">Live numbers</string>
+    <string name="source_affluences" translatable="false">Affluences</string>
+    <string name="source_affluences_hint">Libraries, museums and pools in western Europe: how full, or how long the line is.</string>
+    <string name="source_crunch" translatable="false">Crunch Fitness</string>
+    <string name="source_crunch_hint">Crunch gyms: people in the club now.</string>
+    <string name="source_magicline" translatable="false">McFIT, John Reed</string>
+    <string name="source_magicline_hint">Their gyms in Germany and beyond: how full now.</string>
+    <string name="source_fitx" translatable="false">FitX</string>
+    <string name="source_fitx_hint">FitX gyms in Germany: how full now.</string>
+    <string name="source_fuelit" translatable="false">Osservaprezzi</string>
+    <string name="source_fuelit_hint">Fuel prices: Italy.</string>
+    <string name="source_fuelfr" translatable="false">prix-carburants.gouv.fr</string>
+    <string name="source_fuelfr_hint">Fuel prices: France.</string>
+    <string name="source_fuelat" translatable="false">E-Control</string>
+    <string name="source_fuelat_hint">Fuel prices: Austria.</string>
+    <string name="source_fuelhr" translatable="false">mzoe-gor.hr</string>
+    <string name="source_fuelhr_hint">Fuel prices: Croatia.</string>
+    <string name="source_fuelsi" translatable="false">goriva.si</string>
+    <string name="source_fuelsi_hint">Fuel prices: Slovenia.</string>
+    <string name="source_fuelcl" translatable="false">Bencina en Línea</string>
+    <string name="source_fuelcl_hint">Fuel prices: Chile.</string>
+    <string name="source_fueldk" translatable="false">OK</string>
+    <string name="source_fueldk_hint">Fuel prices: Denmark, OK stations.</string>
+    <string name="source_fuelwa" translatable="false">FuelWatch</string>
+    <string name="source_fuelwa_hint">Fuel prices: Western Australia.</string>
+    <string name="source_fuelmx" translatable="false">CNE</string>
+    <string name="source_fuelmx_hint">Fuel prices: Mexico.</string>
+    <string name="source_petrolspy" translatable="false">PetrolSpy</string>
+    <string name="source_petrolspy_hint">Fuel prices: Australia and New Zealand.</string>
+    <string name="source_parkwhiz" translatable="false">ParkWhiz</string>
+    <string name="source_parkwhiz_hint">Parking in the US and Canada: what a booked stay costs.</string>
+    <string name="source_spothero" translatable="false">SpotHero</string>
+    <string name="source_spothero_hint">Parking in the US and Canada: what a booked stay costs.</string>
+    <string name="source_parkparis" translatable="false">Ville de Paris</string>
+    <string name="source_parkparis_hint">Parking in Paris: the price of an hour.</string>
+    <string name="source_parkgent" translatable="false">Stad Gent</string>
+    <string name="source_parkgent_hint">Parking in Ghent: free spaces.</string>
+    <string name="source_parkbasel" translatable="false">Kanton Basel-Stadt</string>
+    <string name="source_parkbasel_hint">Parking in Basel: free spaces.</string>
+    <string name="source_parkbologna" translatable="false">Comune di Bologna</string>
+    <string name="source_parkbologna_hint">Parking in Bologna: free spaces.</string>
+    <string name="source_parknantes" translatable="false">Nantes Métropole</string>
+    <string name="source_parknantes_hint">Parking in Nantes: free spaces.</string>
+    <string name="source_parkstrasbourg" translatable="false">Strasbourg</string>
+    <string name="source_parkstrasbourg_hint">Parking in Strasbourg: free spaces.</string>
     <string name="settings_feed_theme_parks">Ride waits from ThemeParks.wiki</string>
     <string name="settings_feed_queue_times">Ride waits from Queue-Times</string>
     <string name="settings_feed_rides_hint">Asked when you open a theme park. It learns which park.</string>
@@ -1408,6 +1461,7 @@
     <string name="source_field_hours">hours</string>
     <string name="source_field_phone">phone</string>
     <string name="source_field_photos">photos</string>
+    <string name="source_field_busy">busy hours</string>
     <!-- "KAYAK: rating, photos" -->
     <string name="source_credit">%1$s: %2$s</string>
     <string name="source_reviews_on">On %1$s</string>

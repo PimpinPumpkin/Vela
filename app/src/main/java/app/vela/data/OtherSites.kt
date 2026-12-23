@@ -7,12 +7,15 @@ import androidx.compose.runtime.remember
 import app.vela.R
 import app.vela.core.data.LowDataMode
 import app.vela.core.model.Place
+import app.vela.core.model.PopularTimes
 import app.vela.core.model.Review
+import app.vela.core.source.LiveSources
 import app.vela.core.source.PlaceSources
 import app.vela.core.source.SourceAsk
 import app.vela.core.source.SourceLog
 import app.vela.core.source.SourceNeed
 import app.vela.core.source.SourcePlace
+import app.vela.core.source.week
 import app.vela.ui.GoogleFree
 import app.vela.ui.LoadPhotos
 import app.vela.ui.PhotosOnTap
@@ -39,6 +42,11 @@ import kotlin.math.roundToInt
 /** One switch of Settings > Places > "Other sites"; [key] is the site's name in `core/source`. */
 class OtherSite(val key: String, val label: Int, val hint: Int)
 
+/** The numbers that are only true now, for the cards that ask for them themselves; set by [OtherSites] (SPEC 5.16). */
+object LiveSites {
+    @Volatile var live: LiveSources? = null
+}
+
 /** The sites' own switches (prefs `source_<key>`), ON by default. "Use less data" turns every site off, whatever they say. */
 object OtherSiteSwitches {
     val ALL = listOf(
@@ -53,11 +61,37 @@ object OtherSiteSwitches {
         OtherSite("kakao", R.string.source_kakao, R.string.source_kakao_hint),
     )
 
+    /** The sites with live numbers (SPEC 5.16), under "Live numbers". Yandex Maps' busy hours go with its switch above. */
+    val LIVE = listOf(
+        OtherSite("affluences", R.string.source_affluences, R.string.source_affluences_hint),
+        OtherSite("crunch", R.string.source_crunch, R.string.source_crunch_hint),
+        OtherSite("magicline", R.string.source_magicline, R.string.source_magicline_hint),
+        OtherSite("fitx", R.string.source_fitx, R.string.source_fitx_hint),
+        OtherSite("fuelit", R.string.source_fuelit, R.string.source_fuelit_hint),
+        OtherSite("fuelfr", R.string.source_fuelfr, R.string.source_fuelfr_hint),
+        OtherSite("fuelat", R.string.source_fuelat, R.string.source_fuelat_hint),
+        OtherSite("fuelhr", R.string.source_fuelhr, R.string.source_fuelhr_hint),
+        OtherSite("fuelsi", R.string.source_fuelsi, R.string.source_fuelsi_hint),
+        OtherSite("fuelcl", R.string.source_fuelcl, R.string.source_fuelcl_hint),
+        OtherSite("fueldk", R.string.source_fueldk, R.string.source_fueldk_hint),
+        OtherSite("fuelwa", R.string.source_fuelwa, R.string.source_fuelwa_hint),
+        OtherSite("fuelmx", R.string.source_fuelmx, R.string.source_fuelmx_hint),
+        OtherSite("petrolspy", R.string.source_petrolspy, R.string.source_petrolspy_hint),
+        OtherSite("parkwhiz", R.string.source_parkwhiz, R.string.source_parkwhiz_hint),
+        OtherSite("spothero", R.string.source_spothero, R.string.source_spothero_hint),
+        OtherSite("parkparis", R.string.source_parkparis, R.string.source_parkparis_hint),
+        OtherSite("parkgent", R.string.source_parkgent, R.string.source_parkgent_hint),
+        OtherSite("parkbasel", R.string.source_parkbasel, R.string.source_parkbasel_hint),
+        OtherSite("parkbologna", R.string.source_parkbologna, R.string.source_parkbologna_hint),
+        OtherSite("parknantes", R.string.source_parknantes, R.string.source_parknantes_hint),
+        OtherSite("parkstrasbourg", R.string.source_parkstrasbourg, R.string.source_parkstrasbourg_hint),
+    )
+
     private val off = mutableStateOf<Set<String>>(emptySet())
 
     fun init(context: Context) {
         val p = prefs(context)
-        off.value = ALL.map { it.key }.filterNot { p.getBoolean("source_$it", true) }.toSet()
+        off.value = (ALL + LIVE).map { it.key }.filterNot { p.getBoolean("source_$it", true) }.toSet()
     }
 
     fun on(key: String): Boolean = key !in off.value
@@ -75,7 +109,7 @@ object OtherSiteSwitches {
  * places, where these values would pass for Google's. The sheet draws [filled], and a value Google gives later wins by itself.
  */
 object OtherSiteInfo {
-    data class Shown(val placeId: String, val details: List<SourcePlace> = emptyList(), val reviews: List<SourcePlace> = emptyList())
+    data class Shown(val placeId: String, val details: List<SourcePlace> = emptyList(), val reviews: List<SourcePlace> = emptyList(), val week: PopularTimes? = null)
 
     /** What the sheet shows that is not the place's own, and from whom: "rating" to "KAYAK". */
     class Filled(val place: Place, val credits: Map<String, String>)
@@ -119,6 +153,8 @@ object OtherSiteInfo {
                 out = out.copy(photoUrls = s.photos, photoDates = emptyList(), photoCategories = emptyList()); by["photos"] = credit
             }
         }
+        // Google's own busy hours win; a chart of another site's says so.
+        shown.week?.takeIf { out.popularTimes?.days.isNullOrEmpty() }?.let { out = out.copy(popularTimes = it); by["busy"] = "Yandex Maps" }
         return Filled(out, by)
     }
 
@@ -140,7 +176,9 @@ object OtherSiteInfo {
  * with it. Nothing waits for it: an answer that never comes leaves no trace on the page.
  */
 @Singleton
-class OtherSites @Inject constructor(private val places: PlaceSources) {
+class OtherSites @Inject constructor(private val places: PlaceSources, private val live: LiveSources) {
+
+    init { LiveSites.live = live }
 
     fun follow(scope: CoroutineScope, state: StateFlow<MapUiState>) {
         scope.launch {
@@ -159,7 +197,7 @@ class OtherSites @Inject constructor(private val places: PlaceSources) {
     }
 
     /** "Clear history" in Settings. */
-    fun clear() { places.clear(); OtherSiteInfo.current.value = null }
+    fun clear() { places.clear(); live.clear(); OtherSiteInfo.current.value = null }
 
     private suspend fun ask(id: String, state: StateFlow<MapUiState>): Unit = coroutineScope<Unit> {
         fun place() = state.value.selected?.takeIf { it.id == id }
@@ -177,6 +215,10 @@ class OtherSites @Inject constructor(private val places: PlaceSources) {
             else places.details(question(p, need, every = false)).collect { s -> untilTop(); put(id) { it.copy(details = it.details.plusNew(s)) } }
             untilTop()
             OtherSiteInfo.room.value = null
+        }
+        launch {
+            val p = place()?.takeIf { it.popularTimes?.days.isNullOrEmpty() } ?: return@launch
+            live.week(p, OtherSiteSwitches::on)?.let { w -> put(id) { it.copy(week = w) } }
         }
         launch {
             OtherSiteInfo.reviewsOpen.first { it == id }

@@ -9,9 +9,12 @@ import app.vela.core.util.PlaceNames
 import kotlinx.serialization.json.JsonElement
 import kotlin.math.cos
 
-/** The free spaces of one car park, as [feed] counted them at [atMs]. [hourly] is its price for an
- *  hour as the feed gives it, only when one price holds at all times. */
-class SpaceCount(val name: String, val at: LatLng, val free: Int?, val total: Int?, val atMs: Long?, val hourly: String?, val feed: Feed)
+/** The free spaces of one car park, as [feed], or another [site], counted them at [atMs]. [hourly] is its price for an
+ *  hour as the feed gives it, only when one price holds at all times; [booking] what a stay booked at [site] costs. */
+class SpaceCount(
+    val name: String, val at: LatLng, val free: Int?, val total: Int?, val atMs: Long?, val hourly: String?, val feed: Feed? = null,
+    val site: String? = null, val booking: String? = null,
+)
 
 /** A car park of the "Parking nearby" list with its count, when there is one. */
 class LotNow(val lot: ParkingLot, val now: SpaceCount?)

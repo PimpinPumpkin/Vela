@@ -1226,6 +1226,7 @@ fun PlaceSheet(
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
             RideWaitsCard(place, ink, dim, dark)
+            CrowdCard(place, ink, dim)
             // Gas stations: the fuel price, bold, first in the body like Google's gas prices card
             // ("$5.34/Regular" from Google, "172.9p/E10 · 199.9p/B7" in the UK). Below the action
             // pills, so a price that lands after the sheet opened moves nothing above them. A UK
@@ -1234,7 +1235,7 @@ fun PlaceSheet(
                 val source = place.fuelSource
                 val context = LocalContext.current
                 // A price with a named source has the time of its report in full.
-                val age = if (source != null) place.fuelPriceAt?.let { stringResource(R.string.place_fuel_source_at, source, app.vela.ui.formatDateTime(context, it * 1000, withYear = false)) } else place.fuelPriceAt?.let { at ->
+                val age = if (source != null) place.fuelPriceAt?.let { stringResource(R.string.place_fuel_source_at, source, app.vela.ui.formatDateTime(context, it * 1000, withYear = false)) } ?: source else place.fuelPriceAt?.let { at ->
                     val days = app.vela.core.data.FuelGb.daysAgo(at, System.currentTimeMillis() / 1000, java.time.ZoneId.systemDefault())
                     when (days) {
                         0 -> stringResource(R.string.place_fuel_updated_today)

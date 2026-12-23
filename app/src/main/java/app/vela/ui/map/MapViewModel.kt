@@ -664,6 +664,7 @@ class MapViewModel @Inject constructor(
     private val openFeeds = app.vela.core.feed.OpenFeeds(http, java.io.File(appContext.cacheDir, "feeds"), app.vela.ui.FeedSwitches::isOn)
         .also { app.vela.ui.FeedSwitches.feeds = it }
     private val ptFuel = PtFuelPrices(openFeeds, viewModelScope, _state)
+    private val siteFuel = SiteFuelPrices(viewModelScope, _state)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
     private val bikeShare = BikeShareStations(appContext, viewModelScope, _state, http)
     // Bike-share trips beside the bike routes while the Bike tab's chip is on (SPEC 8).
@@ -1067,6 +1068,7 @@ class MapViewModel @Inject constructor(
         nav.bind()
         ukFuel.bind()
         ptFuel.bind()
+        siteFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.

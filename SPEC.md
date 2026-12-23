@@ -7888,6 +7888,40 @@ screen, theirs are added below, each site under its name.
   a reader to another host.
 - `PlaceSourcesTest`: recorded replies of all nine, then cut, renamed, refused and offline ones.
 
+### 5.16 More live numbers from other sites
+
+What 5.14 does with open feeds, for more places, on the readers and the rules of 5.15 (`LiveSources`,
+rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data and pauses the site.
+
+| Site (`source_<key>`) | What | Where it is asked | It learns |
+| --- | --- | --- | --- |
+| Affluences (`affluences`) | how full a library, museum or pool is, or the wait at its door | western Europe, not the British Isles | the place to three decimals |
+| Crunch Fitness (`crunch`) | people in the club and its room | the Americas | which club |
+| McFIT, John Reed, Heimat (`magicline`), FitX (`fitx`) | how full the gym is | Europe | which gym |
+| Yandex Maps (the switch of 5.15) | the usual busy hours of a week | Turkey, Russia to Central Asia, the Caucasus, Belarus, Serbia, the Emirates; elsewhere malls | the place's name and position |
+| Osservaprezzi (`fuelit`), prix-carburants.gouv.fr (`fuelfr`), goriva.si (`fuelsi`), PetrolSpy (`petrolspy`) | fuel prices | Italy, France, Slovenia, Australia and New Zealand | the station's area, two decimals |
+| E-Control (`fuelat`) | fuel prices, the ten nearest stations | Austria | the station, four decimals |
+| mzoe-gor.hr (`fuelhr`), Bencina en Línea (`fuelcl`), OK (`fueldk`), FuelWatch (`fuelwa`), CNE (`fuelmx`) | fuel prices, one list for all | Croatia, Chile, Denmark (OK stations), Western Australia, Mexico | nothing about the place |
+| ParkWhiz (`parkwhiz`), SpotHero (`spothero`) | what a stay of two hours costs, booked there | the US and Canada | the point to three decimals and the hours |
+| Paris (`parkparis`) | the price of an hour | Paris | the area, two decimals |
+| Ghent, Basel, Bologna, Nantes, Strasbourg (`parkgent`, `parkbasel`, `parkbologna`, `parknantes`, `parkstrasbourg`) | free spaces | those cities | nothing about the point |
+
+- **How full** (`crowd`, `CrowdCard`): the club or library must match as in 5.15, a chain's club also by
+  street, phone or spot. The number and the site's own word for it ("moderate") must agree. Counted within
+  30 minutes, else nothing; asked again every five minutes while the page is open and on the screen.
+- **Busy hours** (`week`) only when Google gave none. Seven days of 24 shares; a week that is busy while the
+  place is closed is dropped.
+- **Fuel** (`pumps`, `pumpAt`, `SiteFuelPrices`): stations within 5 km of the first one without a price,
+  matched by name or brand and street or spot; several that fit equally well are no match. A price must be
+  possible in its currency, not older than the site's limit (10 to 35 days), and within a quarter of the
+  middle one around it. The sheet shows the first grade and diesel, the site, and the time where the list
+  has one (Austria, Croatia, Slovenia, Western Australia and Mexico have none). The car screen does not
+  have them.
+- **Parking** (`parking`) joins the "Parking nearby" list as in 5.14: at most 800 m away, a count at most 30
+  minutes old. A car park two sites have is shown once, at the lower price.
+- Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
+  history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

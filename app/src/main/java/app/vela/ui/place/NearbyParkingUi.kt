@@ -47,6 +47,10 @@ import app.vela.core.feed.ParkingSpaces
 import app.vela.core.feed.SpaceCount
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import app.vela.core.source.PARKING_HOURS
+import app.vela.core.source.parking
+import app.vela.data.LiveSites
+import app.vela.data.OtherSiteSwitches
 import app.vela.ui.FeedSwitches
 import app.vela.ui.SheetPalette
 import app.vela.ui.dpadHighlight
@@ -127,7 +131,8 @@ private fun ParkingNearbyList(at: LatLng, load: suspend (LatLng) -> List<Parking
     // Free spaces, where a city or a state counts them. The rows wait for them a moment, so that no row grows under a finger; a late count still comes.
     val counts by produceState<List<SpaceCount>?>(null, at) {
         val late = launch { delay(COUNTS_MS); if (value == null) value = emptyList() }
-        value = FeedSwitches.feeds?.let { ParkingSpaces(it).around(at) }.orEmpty()
+        val feeds = FeedSwitches.feeds?.let { ParkingSpaces(it).around(at) }.orEmpty()
+        value = feeds + LiveSites.live?.parking(at, OtherSiteSwitches::on).orEmpty()
         late.cancel()
     }
     val lots = remember(answer, counts) { counts?.let { ParkingSpaces.join(answer?.lots.orEmpty(), it, at) }.orEmpty() }
@@ -172,6 +177,10 @@ private fun ParkingNearbyList(at: LatLng, load: suspend (LatLng) -> List<Parking
                 }
                 val credits = lots.mapNotNull { it.now?.feed }
                 if (credits.isNotEmpty()) FeedCredits(credits, dim, Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+                val sites = lots.mapNotNull { it.now?.site }.distinct()
+                if (sites.isNotEmpty()) {
+                    Text(sites.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = dim, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+                }
             }
         }
     }
@@ -197,6 +206,7 @@ private fun LotRow(lot: ParkingLot, now: SpaceCount?, name: String, ink: Color, 
             val live = listOfNotNull(
                 now?.free?.let { pluralStringResource(R.plurals.parking_nearby_free_now, it, it) },
                 now?.hourly?.let { stringResource(R.string.parking_nearby_hourly, it) },
+                now?.booking?.let { stringResource(R.string.parking_nearby_booking, it, PARKING_HOURS) },
             )
             if (live.isNotEmpty()) {
                 Text(live.joinToString(" \u00B7 "), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -64,6 +64,10 @@ use, and each asks to be named, so its name stands under the numbers and is a li
 you open the card, and a number that is too old is not shown. Each feed has a switch in Settings >
 Places > "Live numbers" (SPEC 5.14).
 
+More places have such a number from other sites: how full a gym or a library is, fuel prices in ten more
+countries, free spaces and prices of car parks. They follow the same rules, and the page names the site
+(SPEC 5.16).
+
 ### What other sites add
 
 Sometimes Google's page of a place has no rating, no hours or no photos. Vela then asks other sites, two
