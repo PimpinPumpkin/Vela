@@ -1,18 +1,23 @@
 package app.vela.ui.place
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.vela.R
 import app.vela.data.OtherSiteInfo
+import app.vela.ui.dpadHighlight
 
 private val FIELDS = mapOf(
     "rating" to R.string.source_field_rating, "hours" to R.string.source_field_hours, "phone" to R.string.source_field_phone,
@@ -35,7 +40,14 @@ internal fun OtherSiteCredits(credits: Map<String, String>, dim: Color) {
 internal fun OtherSiteReviews(placeId: String, ink: Color, row: @Composable (app.vela.core.model.Review) -> Unit) {
     OtherSiteInfo.of(placeId)?.reviews.orEmpty().forEach { s ->
         Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            Text(stringResource(R.string.source_reviews_on, OtherSiteInfo.creditOf(s)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
+            val page = s.page
+            val uri = LocalUriHandler.current
+            // A site with a page for the place opens it there.
+            Text(
+                stringResource(R.string.source_reviews_on, OtherSiteInfo.creditOf(s)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink,
+                textDecoration = if (page != null) TextDecoration.Underline else null,
+                modifier = if (page == null) Modifier else Modifier.dpadHighlight(RoundedCornerShape(4.dp)).clickable { runCatching { uri.openUri(page) } },
+            )
             OtherSiteInfo.reviewsOf(s).forEach { row(it) }
         }
     }

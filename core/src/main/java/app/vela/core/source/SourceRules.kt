@@ -51,9 +51,9 @@ object SourceDefaults {
 
     val ALL: Map<String, Map<String, String>> = mapOf(
         SHARED to mapOf(
-            "order.RATING" to "fresha,naver,kakao,kayak,wanderlog,tripadvisor,yandex,trip", "order.REVIEWS" to "fresha,kakao,wanderlog,kayak,trip,tripadvisor,komoot,yandex",
-            "order.HOURS" to "wanderlog,kakao,fresha,yandex", "order.PHONE" to "wanderlog,naver,kakao,yandex,trip,kayak,fresha",
-            "order.PHOTOS" to "wanderlog,yandex,kakao,komoot,trip,kayak,naver", "order.AMENITIES" to "wanderlog",
+            "order.RATING" to "fresha,naver,kakao,kayak,wanderlog,tripadvisor,openrice,justeat,firmy,caloo,jalan,greatschools,cms,onthesnow,safaribookings,yandex,trip", "order.REVIEWS" to "fresha,kakao,justeat,caloo,greatschools,onthesnow,wanderlog,kayak,trip,tripadvisor,komoot,yandex",
+            "order.HOURS" to "wanderlog,kakao,fresha,yandex", "order.PHONE" to "wanderlog,naver,kakao,yandex,trip,kayak,fresha,openrice,caloo,jalan,firmy,cms",
+            "order.PHOTOS" to "wanderlog,yandex,kakao,komoot,trip,kayak,naver,openrice,commons", "order.AMENITIES" to "wanderlog", "order.FACTS" to "masstimes,beachsafe",
             "timeoutMs" to "4000",
             // Only looked for in a reply that lacks its source's own marker, so a review that says "captcha" does no harm.
             "walls" to "captcha,whaleguard,trip.com-verification,cf-chl,challenge-platform,just a moment,px-cloud,not a robot,are you a robot,are you human,you are human," +
@@ -182,5 +182,5 @@ object SourceDefaults {
             "reviewText" to "text", "reviewLanguage" to "text_language", "reviewTranslation" to "translated_text", "reviewTranslated" to "translated_text_language",
             "reviewTime" to "created_at", "reviewName" to "_embedded.creator.display_name", "reviewId" to "id",
         ),
-    )
+    ) + DirectoryDefaults.ALL
 }

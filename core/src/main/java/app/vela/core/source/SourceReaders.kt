@@ -48,7 +48,7 @@ object WanderlogSource : PlaceReader {
     override val servesGoogle = true
     override val heavy = false
     override val whole = true
-    override val gives = SourceNeed.values().toSet()
+    override val gives = SourceNeed.values().toSet() - SourceNeed.FACTS
     private val FTID = Regex("ftid=(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)")
 
     override suspend fun read(place: Place, need: Set<SourceNeed>, net: SourceNet, nowMs: Long): SourcePlace? {

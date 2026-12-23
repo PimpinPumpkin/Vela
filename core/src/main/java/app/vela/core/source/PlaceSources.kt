@@ -96,8 +96,9 @@ class PlaceSources internal constructor(
         val key = listOf(reader.key, ask.language, ask.place.featureId ?: "${ask.place.name}@${ask.place.location.lat},${ask.place.location.lng}").joinToString("|")
         val kept = cache.get(key)
         val age = now() - (kept?.at ?: 0L)
-        val old = kept?.place?.let { if (it.hoursOfWeek && age !in 0..KEEP_MS) it.copy(hours = emptyList()) else it }
-        if (kept != null && age in 0..KEEP_MS && kept.asked.containsAll(wanted)) return@withLock say(old, held(old))
+        val over = kept?.place?.until?.let { it <= now() } == true
+        val old = kept?.place?.let { if (it.hoursOfWeek && age !in 0..KEEP_MS) it.copy(hours = emptyList()) else it }?.let { if (over) it.copy(facts = null) else it }
+        if (kept != null && age in 0..KEEP_MS && !over && kept.asked.containsAll(wanted)) return@withLock say(old, held(old))
         if (!SourceHealth.canTry(reader.breaker, now())) return@withLock say(old, "paused, " + held(old))
         val net = SourceNet(http, rules(reader.key), rules(SourceDefaults.SHARED), ask.language, calibration().userAgent, ask.links)
         try {
@@ -127,7 +128,7 @@ class PlaceSources internal constructor(
         const val KEEP_MS = 6 * 86_400_000L
         val READERS: List<PlaceReader> = listOf(
             WanderlogSource, YandexMapsSource, KayakSource, TripadvisorSource, FreshaSource, NaverSource, KakaoSource, TripSource, KomootSource,
-        )
+        ) + Directories.ALL
     }
 }
 

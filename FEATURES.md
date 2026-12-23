@@ -150,6 +150,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - What a place page lacks (a rating, hours, photos, a phone number) can come from other
   sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
   Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
+- Places without a rating can get one from the sites that know them best: Just Eat, Jalan, Caloo,
+  OpenRice, Firmy.cz, GreatSchools, Medicare's stars, OnTheSnow and SafariBookings.
+- Catholic churches show their service times, beaches in Australia today's patrol, water and hazards.
+- A sight without photos shows free pictures from Wikimedia Commons, with their authors.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a

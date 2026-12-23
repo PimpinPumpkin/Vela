@@ -1484,6 +1484,30 @@
     <string name="source_naver_hint">South Korea: rating, phone and photo.</string>
     <string name="source_kakao" translatable="false">KakaoMap</string>
     <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
+    <string name="source_justeat" translatable="false">Just Eat</string>
+    <string name="source_justeat_hint">Takeaways in the UK: rating and reviews.</string>
+    <string name="source_jalan" translatable="false">Jalan</string>
+    <string name="source_jalan_hint">Sights in Japan: rating and phone.</string>
+    <string name="source_caloo" translatable="false">Caloo</string>
+    <string name="source_caloo_hint">Hospitals and clinics in Japan: rating, reviews and phone.</string>
+    <string name="source_openrice" translatable="false">OpenRice</string>
+    <string name="source_openrice_hint">Restaurants in Hong Kong: rating, photos and phone.</string>
+    <string name="source_firmy" translatable="false">Firmy.cz</string>
+    <string name="source_firmy_hint">Czechia: rating and phone of every kind of place.</string>
+    <string name="source_greatschools" translatable="false">GreatSchools</string>
+    <string name="source_greatschools_hint">Schools in the US: the parents\' rating and reviews.</string>
+    <string name="source_cms">Medicare stars</string>
+    <string name="source_cms_hint">Hospitals and nursing homes in the US: the government\'s quality rating.</string>
+    <string name="source_onthesnow" translatable="false">OnTheSnow</string>
+    <string name="source_onthesnow_hint">Ski areas in the US and Canada: rating and reviews.</string>
+    <string name="source_safaribookings" translatable="false">SafariBookings</string>
+    <string name="source_safaribookings_hint">Parks and reserves in Africa: rating.</string>
+    <string name="source_masstimes" translatable="false">MassTimes</string>
+    <string name="source_masstimes_hint">Catholic churches: service times on the About tab.</string>
+    <string name="source_beachsafe" translatable="false">BeachSafe</string>
+    <string name="source_beachsafe_hint">Beaches in Australia: patrol hours, water temperature and hazards on the About tab.</string>
+    <string name="source_commons" translatable="false">Wikimedia Commons</string>
+    <string name="source_commons_hint">Sights without any other photo: free pictures, each with its author and license.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">

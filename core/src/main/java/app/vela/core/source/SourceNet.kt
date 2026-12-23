@@ -14,6 +14,7 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
+import java.nio.charset.Charset
 import kotlin.coroutines.resume
 
 /** What came back for one address. [Offline] = this phone reached nobody, which says nothing about the source. */
@@ -23,8 +24,8 @@ sealed interface SourceAnswer {
     object Failed : SourceAnswer
 }
 
-/** What goes along with an address; with a [json] body it is a POST. */
-class SourceCall(val headers: Map<String, String>, val json: String? = null)
+/** What goes along with an address; with a [json] body it is a POST. The reply is read as UTF-8 unless the source has another [charset] (Jalan). */
+class SourceCall(val headers: Map<String, String>, val json: String? = null, val charset: String? = null)
 
 /** The network seam: tests pass a fake, the app passes [OkHttpSourceHttp]. */
 fun interface SourceHttp {
@@ -49,9 +50,9 @@ class SourceNet(private val http: SourceHttp, val rules: SourceRules, private va
     /** The body behind [url], which must carry [mark]; null only for "no such place" (404) when it [mayMiss]. @throws SourceStop for anything else. */
     suspend fun page(url: String, mark: String, mayMiss: Boolean = false, json: String? = null): String? {
         if (left-- <= 0) throw SourceStop(SourceTrouble.ENOUGH)
-        val headers = mapOf("User-Agent" to userAgent, "Accept-Language" to "en-US,en;q=0.9", "Accept" to "text/html,application/json;q=0.9,*/*;q=0.8") +
+        val headers = mapOf("User-Agent" to rules.text("agent").ifEmpty { userAgent }, "Accept-Language" to "en-US,en;q=0.9", "Accept" to "text/html,application/json;q=0.9,*/*;q=0.8") +
             rules.text("referer").let { if (it.isEmpty()) emptyMap<String, String>() else mapOf("Referer" to it) }
-        val a = withTimeoutOrNull(shared.number("timeoutMs", 4_000L)) { http.get(url, SourceCall(headers, json)) } ?: throw SourceStop(SourceTrouble.BROKEN)
+        val a = withTimeoutOrNull(rules.number("timeoutMs", shared.number("timeoutMs", 4_000L))) { http.get(url, SourceCall(headers, json, rules.text("charset").ifEmpty { null })) } ?: throw SourceStop(SourceTrouble.BROKEN)
         val page = a as? SourceAnswer.Page ?: throw SourceStop(if (a == SourceAnswer.Offline) SourceTrouble.OFFLINE else SourceTrouble.BROKEN)
         if (page.host.isNotEmpty() && page.host !in rules.list("hosts")) throw SourceStop(SourceTrouble.REFUSED) // sent on to a sign-in or check page
         if (page.status in REFUSALS) throw SourceStop(SourceTrouble.REFUSED)
@@ -85,6 +86,7 @@ class OkHttpSourceHttp(client: OkHttpClient, private val maxBytes: Long = 4L * 1
         val b = Request.Builder().url(url)
         call.headers.forEach { (k, v) -> b.header(k, v) }
         call.json?.let { b.post(it.toRequestBody("application/json".toMediaType())) }
+        val charset = call.charset?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
         val request = client.newCall(b.build())
         cont.invokeOnCancellation { request.cancel() }
         request.enqueue(object : Callback {
@@ -99,7 +101,7 @@ class OkHttpSourceHttp(client: OkHttpClient, private val maxBytes: Long = 4L * 1
                         val src = r.body?.source()
                         src?.request(maxBytes + 1)
                         if (src == null || src.buffer.size > maxBytes) SourceAnswer.Failed
-                        else SourceAnswer.Page(r.code, r.request.url.host, src.readUtf8())
+                        else SourceAnswer.Page(r.code, r.request.url.host, src.readString(charset))
                     }
                 } catch (e: IOException) { SourceAnswer.Failed }
                 if (cont.isActive) cont.resume(a)

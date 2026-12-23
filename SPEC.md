@@ -7922,6 +7922,41 @@ rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data an
 - Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
   history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
 
+### 5.18 Ratings and reviews from the sites of one country or one kind of place
+
+Eleven directories and Wikimedia Commons, on the readers and rules of 5.15 and after its sites. One reader
+(`DirectorySource`) reads them all; where each may be asked (`boxes`), for which kinds of places
+(`kinds`), its addresses and its fields are rules in `DirectoryDefaults`, which the signed calibration can
+replace one by one.
+
+| Site (`source_<key>`) | Asked for | Gives | Found in a sample of ordinary places |
+| --- | --- | --- | --- |
+| Just Eat (`justeat`) | takeaways in the UK | rating, 30 newest reviews | 55 of 200 |
+| Jalan (`jalan`) | sights in Japan | rating, phone | 3 of 9 |
+| Caloo (`caloo`) | hospitals and clinics in Japan | rating, reviews, phone | 1 of 7 |
+| OpenRice (`openrice`) | restaurants in Hong Kong | rating, photos, phone | 2 of 8 |
+| Firmy.cz (`firmy`) | every kind of place in Czechia | rating, phone | 3 of 11 |
+| GreatSchools (`greatschools`) | schools in the US | the parents' rating, 3 reviews | 3 of 5 |
+| data.cms.gov (`cms`) | hospitals and nursing homes in the US | the government's stars, named as that, no count | 4 of 8 |
+| OnTheSnow (`onthesnow`) | ski areas in the US and Canada | rating, 10 reviews without stars | 6 of 11 |
+| SafariBookings (`safaribookings`) | parks in Africa | rating | 9 of 12 |
+| MassTimes (`masstimes`) | Catholic churches | service times and the month the parish confirmed them, on the About tab | not counted |
+| BeachSafe (`beachsafe`) | beaches in Australia | today's patrol, water, hazards, on the About tab | 2 of 6 |
+| Wikimedia Commons (`commons`) | sights, hospitals, schools, churches | photos taken within 200 m that name the place | 4 of 13 |
+
+- The 60 rows of a list nearest to the place are compared, not the first 60: Just Eat's list of a postcode has
+  hundreds. The match is 5.15's, and stricter where a site has no position: Jalan needs the town or the phone,
+  OnTheSnow the state, SafariBookings the country. 700 m away under the same name is another branch.
+- Only what is missing is asked for, except a church's times and a beach's facts, which no other source
+  has: one request when such a page opens. A beach's facts are true for three hours and are never shown
+  later, offline either.
+- Commons is asked only when nobody else has a photo. A picture without a stated author and license is
+  not taken; both stand in the full-screen viewer where a photo's date stands. It is asked under Vela's
+  own name, as Wikimedia wants.
+- "On Caloo" above a site's reviews opens the place's page there.
+- `DirectorySourcesTest`: recorded replies of all, then cut, renamed and refused ones, other countries,
+  other kinds and other branches.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

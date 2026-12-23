@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import app.vela.R
 import app.vela.core.data.LowDataMode
+import app.vela.core.model.AboutSection
 import app.vela.core.model.Place
 import app.vela.core.model.PopularTimes
 import app.vela.core.model.Review
@@ -59,6 +60,18 @@ object OtherSiteSwitches {
         OtherSite("fresha", R.string.source_fresha, R.string.source_fresha_hint),
         OtherSite("naver", R.string.source_naver, R.string.source_naver_hint),
         OtherSite("kakao", R.string.source_kakao, R.string.source_kakao_hint),
+        OtherSite("justeat", R.string.source_justeat, R.string.source_justeat_hint),
+        OtherSite("jalan", R.string.source_jalan, R.string.source_jalan_hint),
+        OtherSite("caloo", R.string.source_caloo, R.string.source_caloo_hint),
+        OtherSite("openrice", R.string.source_openrice, R.string.source_openrice_hint),
+        OtherSite("firmy", R.string.source_firmy, R.string.source_firmy_hint),
+        OtherSite("greatschools", R.string.source_greatschools, R.string.source_greatschools_hint),
+        OtherSite("cms", R.string.source_cms, R.string.source_cms_hint),
+        OtherSite("onthesnow", R.string.source_onthesnow, R.string.source_onthesnow_hint),
+        OtherSite("safaribookings", R.string.source_safaribookings, R.string.source_safaribookings_hint),
+        OtherSite("masstimes", R.string.source_masstimes, R.string.source_masstimes_hint),
+        OtherSite("beachsafe", R.string.source_beachsafe, R.string.source_beachsafe_hint),
+        OtherSite("commons", R.string.source_commons, R.string.source_commons_hint),
     )
 
     /** The sites with live numbers (SPEC 5.16), under "Live numbers". Yandex Maps' busy hours go with its switch above. */
@@ -134,11 +147,11 @@ object OtherSiteInfo {
     @Composable
     fun filled(place: Place): Filled {
         val shown = of(place.id)
-        return remember(place, shown) { if (shown == null) Filled(place, emptyMap()) else fill(place, shown) }
+        return remember(place, shown) { if (shown == null) Filled(place, emptyMap()) else fill(place, shown, System.currentTimeMillis()) }
     }
 
     /** [p] with what it lacks out of [shown]. Nothing [p] has is touched. */
-    internal fun fill(p: Place, shown: Shown): Filled {
+    internal fun fill(p: Place, shown: Shown, nowMs: Long = 0L): Filled {
         var out = p
         val by = LinkedHashMap<String, String>()
         for (s in shown.details) {
@@ -150,8 +163,12 @@ object OtherSiteInfo {
             if (out.hours.size < 2 && s.hours.size >= 2) { out = out.copy(hours = s.hours); by["hours"] = credit }
             s.phone?.takeIf { out.phone.isNullOrBlank() }?.let { out = out.copy(phone = it); by["phone"] = credit }
             if (out.photoUrls.isEmpty() && s.photos.isNotEmpty()) {
-                out = out.copy(photoUrls = s.photos, photoDates = emptyList(), photoCategories = emptyList()); by["photos"] = credit
+                // The author and the license of a picture stand where its date would: the full-screen viewer shows them.
+                out = out.copy(photoUrls = s.photos, photoDates = if (s.credits.isEmpty()) emptyList() else s.photos.map { url -> s.credits[url]?.let { "$it, ${s.label}" } }, photoCategories = emptyList())
+                by["photos"] = credit
             }
+            // Not Google's own list, so it stands behind it, under a title that names the site.
+            s.facts?.takeIf { (s.until ?: Long.MAX_VALUE) > nowMs }?.let { out = out.copy(about = out.about + AboutSection(it.title, it.lines)) }
         }
         // Google's own busy hours win; a chart of another site's says so.
         shown.week?.takeIf { out.popularTimes?.days.isNullOrEmpty() }?.let { out = out.copy(popularTimes = it); by["busy"] = "Yandex Maps" }
@@ -212,7 +229,9 @@ class OtherSites @Inject constructor(private val places: PlaceSources, private v
             val p = place() ?: return@launch
             val need = missing(p, photos = wantsPhotos() && !state.value.photosLoading)
             if (need.isEmpty()) SourceLog.skipped("details", p.category, listOf("all=nothing is missing"))
-            else places.details(question(p, need, every = false)).collect { s -> untilTop(); put(id) { it.copy(details = it.details.plusNew(s)) } }
+            else details(p, need)
+            details(p, setOf(SourceNeed.FACTS)) // no request unless it is a church or an Australian beach
+            if (SourceNeed.PHOTOS in need && OtherSiteInfo.of(id)?.details.orEmpty().none { it.photos.isNotEmpty() }) details(p, setOf(SourceNeed.PHOTOS), only = "commons")
             untilTop()
             OtherSiteInfo.room.value = null
         }
@@ -227,6 +246,9 @@ class OtherSites @Inject constructor(private val places: PlaceSources, private v
         }
     }
 
+    private suspend fun details(p: Place, need: Set<SourceNeed>, only: String? = null) =
+        places.details(question(p, need, every = false, only)).collect { s -> untilTop(); put(p.id) { it.copy(details = it.details.plusNew(s)) } }
+
     private fun List<SourcePlace>.plusNew(s: SourcePlace) = if (any { it.label == s.label }) map { if (it.label == s.label) s else it } else this + s
 
     private fun put(id: String, change: (OtherSiteInfo.Shown) -> OtherSiteInfo.Shown) {
@@ -237,11 +259,11 @@ class OtherSites @Inject constructor(private val places: PlaceSources, private v
 
     private fun wantsPhotos() = LoadPhotos.on.value && !PhotosOnTap.on.value
 
-    private fun question(p: Place, need: Set<SourceNeed>, every: Boolean): SourceAsk {
-        val why = { key: String -> if (OtherSiteSwitches.on(key)) "Google has it" else "switch" }
+    private fun question(p: Place, need: Set<SourceNeed>, every: Boolean, only: String? = null): SourceAsk {
+        val why = { key: String -> if (only != null && key != only) null else if (OtherSiteSwitches.on(key)) "Google has it" else "switch" }
         return SourceAsk(p, need, GoogleFree.on.value, false, Locale.getDefault().language, listOfNotNull(p.website, p.actionUrl), MOST_SITES, every, why) { key ->
             // Wanderlog hands out Google's own data: beside a full answer of Google's it can add nothing.
-            OtherSiteSwitches.on(key) && (key != "wanderlog" || p.reviewCount == null)
+            OtherSiteSwitches.on(key) && (key != "wanderlog" || p.reviewCount == null) && (only == null || key == only)
         }
     }
 
