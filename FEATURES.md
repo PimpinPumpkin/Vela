@@ -411,6 +411,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   small. An "Update all" button does every region with an update in turn. Each installed region
   shows the date of its newest data, and an update to any part of it moves that date.
 - "Store downloaded regions on" moves offline data to an SD card or back.
+- The map keeps up to 256 MB of what you looked at, so places you know open without a download.
 - A storage breakdown, "Clear map cache" and "Delete all offline data".
 - "Include places with downloads" adds place data to a region. "Keep viewed places for offline"
   keeps the places you opened.
