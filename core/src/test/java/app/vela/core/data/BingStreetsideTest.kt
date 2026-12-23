@@ -35,6 +35,7 @@ class BingStreetsideTest {
     private fun answering(body: (String) -> ByteArray?) = OkHttpClient.Builder().addInterceptor { chain ->
         val url = chain.request().url.toString()
         assertNull(chain.request().header("Cookie"))
+        assertEquals("a gzip list comes without its end", "identity", chain.request().header("Accept-Encoding"))
         sent += url
         val b = body(url)
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (b == null) 404 else 200).message("")
