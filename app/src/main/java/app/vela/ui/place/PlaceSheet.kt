@@ -1458,7 +1458,6 @@ fun PlaceSheet(
                 }
             }
             }
-            }
         }
     }
 
