@@ -93,8 +93,8 @@ internal object GoogleAreas {
 
     /** The layers of a level, bottom first: kinds in one layer never overlap, or lie in the right order in the tile. */
     private enum class Group(val kinds: List<String>) {
-        BASE(listOf(GAreaJson.BASE)), WILD(listOf("WOOD", "DRY")), TOWN(listOf("TOWN")),
-        BLOCK(listOf("BUSINESS", "CAMPUS", "HOSPITAL", "AIRPORT")), GREEN(listOf("PARK", "CEMETERY")), FIELD(listOf("PITCH", "PARKING", "PAVED")),
+        BASE(listOf(GAreaJson.BASE)), WILD(listOf("WOOD", "DRY", "STEPPE", "FOREST", "GRASS", "SHRUB", "SAND", "BARREN", "SNOW")), TOWN(listOf("TOWN")),
+        BLOCK(listOf("BUSINESS", "CAMPUS", "HOSPITAL", "AIRPORT")), GREEN(listOf("PARK", "CEMETERY", "THICK")), FIELD(listOf("PITCH", "PARKING", "PAVED")),
         STREAM(listOf(GAreaJson.STREAM)), WET(listOf("WATER", "RUNWAY")),
         HOUSE(listOf("HOME", "SHOP")), EDGE(listOf(GAreaJson.EDGE + "HOME", GAreaJson.EDGE + "SHOP"))
     }

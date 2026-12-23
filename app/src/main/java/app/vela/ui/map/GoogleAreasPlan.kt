@@ -15,8 +15,15 @@ import kotlin.math.tan
 
 /** The pure part of [GoogleAreas]: which tiles a view needs and in what order they are asked for. Zooms named `zoom` are MapLibre's, one under Google's. */
 internal object GoogleAreasPlan {
-    /** Further out the map keeps its own far ground ([MapGround.FAR_LAYER]). */
-    const val MIN_ZOOM = 9.0
+    /** The furthest out that Google's tiles are read (its zoom 3); the map's own far ground ([MapGround.FAR_LAYER]) is under it and beyond. */
+    const val MIN_ZOOM = 2.0
+    /** Up to these tiles a level reaches a third of a screen past the view, closer in half a screen: a far tile is up to five times the shapes. */
+    private const val FAR_TILES = 9
+    /** From these tiles outward the next two levels out are fetched ahead, down to the last one there is. */
+    private const val OUT_TILES = 12
+    private const val OUTERMOST_TILES = 3
+    /** Far out a level comes this much early: Google changes on the whole zoom, and a view just under it would stand on the level without a single town. */
+    private const val STEP_EARLY = 0.08
     /** The tiles from here in carry building outlines and no shop-street tint. They are drawn from [MapGround.BUILDINGS_FROM], where the map's own footprints start. */
     const val CLOSE_TILES = 17
     /** The coarse level a drive, and the map behind a close view, are drawn from: one tile is 1.2 km at the equator. */
@@ -73,6 +80,7 @@ internal object GoogleAreasPlan {
 
     fun tileZoom(zoom: Double): Int? = when {
         zoom < MIN_ZOOM -> null
+        zoom < 8.9 -> floor(zoom + 1 + STEP_EARLY).toInt()
         else -> floor(zoom + 1).toInt().coerceAtMost(FINEST_TILES)
     }
 
@@ -92,13 +100,16 @@ internal object GoogleAreasPlan {
     fun plan(zoom: Double, view: Box, moving: Boolean): Plan? {
         val z = tileZoom(zoom) ?: return null
         fun level(z: Int, margin: Double) = Level(z, cover(view, z), cover(view.grown(margin), z), zoom - log2(1 + 2 * margin))
-        if (moving) return level(minOf(z, COARSE_TILES), 1.0).let { Plan(it, it, null, emptyList()) }
+        val margin = if (z <= FAR_TILES) 0.3 else 0.5
+        if (moving) return level(minOf(z, COARSE_TILES), if (z <= FAR_TILES) margin else 1.0).let { Plan(it, it, null, emptyList()) }
         if (z >= CLOSE_TILES) {
             val close = level(z, 0.5)
             return Plan(close, level(COARSE_TILES, (2.0.pow(zoom - BACK_ZOOM) - 1) / 2), close, if (z < FINEST_TILES) cover(view, z + 1) else emptyList())
         }
-        val far = level(z, 0.5)
-        return if (z == CLOSE_TILES - 1) Plan(far, far, level(CLOSE_TILES, 0.0), emptyList()) else Plan(far, far, null, cover(view, z + 1))
+        val far = level(z, margin)
+        // Far out the two coarser levels ride along, a handful of tiles: zooming out from a town to the country asked once at every rest.
+        val back = if (z > OUT_TILES) emptyList() else (1..2).filter { z - it >= OUTERMOST_TILES }.flatMap { cover(view.grown(if (it == 1) 0.5 else 1.5), z - it) }
+        return if (z == CLOSE_TILES - 1) Plan(far, far, level(CLOSE_TILES, 0.0), emptyList()) else Plan(far, far, null, back + cover(view, z + 1))
     }
 
     /** Between these zooms a drawn level fades in: it is gone where it would no longer fill the screen, so its border is not seen; the map's own ground shows there. */

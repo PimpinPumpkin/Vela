@@ -8613,7 +8613,8 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 ### 6.5 Google's ground under Vela's roads
 
 `ui/map/GoogleAreas` ("Detailed map from Google", 3.9) draws the areas of Google's vector tiles
-under Vela's own roads from zoom 9: woods and fields, dry ground, built-up ground, shop streets,
+under Vela's own roads from zoom 2: far out the land covers (forest, grass, shrub,
+steppe, sand, bare rock, snow), from zoom 11 in woods and fields, dry ground, built-up ground, shop streets,
 campus, hospital, airport ground and runways, parks, sports ground, parking lots, paved squares,
 water and brooks, and from zoom 16 the building outlines, shops apart from homes. Roads, rails and
 street names stay OpenStreetMap's. Levels of a station (type 3429) are left out, because a quarter of
@@ -8644,6 +8645,10 @@ ground beside it agree. The kinds the map has no layer for were read off Google'
 shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, dry ground `#f5f0e5` and
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.
+
+**Far out** (tile zoom under 12) Google gives each land cover a type of its own, painted in its own
+green or sand; under zoom 9 a level reaches a third of a screen past the view (closer half a screen),
+comes 0.08 zoom early, and up to tile zoom 12 the two coarser levels are fetched with it.
 
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.

@@ -72,6 +72,12 @@ class GAreasTest {
         assertNull(GAreaKind.of(intArrayOf(3406, 3407, 3429)))
     }
 
+    @Test fun `far out each land cover is a kind of its own`() {
+        fun of(z: Int, vararg t: Int) = GAreaKind.of(t, z)
+        assertEquals(GAreaKind.FOREST, of(6, 0, 19, 22)); assertEquals(GAreaKind.SAND, of(6, 0, 19, 28)); assertEquals(GAreaKind.THICK, of(6, 0, 19, 22, 38))
+        assertEquals("from tile zoom 12 it is wood again", GAreaKind.WOOD, of(13, 0, 19, 22))
+    }
+
     @Test fun `the finest known number of a chain decides`() {
         fun of(vararg t: Int) = GAreaKind.of(t)
         assertEquals(GAreaKind.BUSINESS, of(0, 581, 899, 903)); assertEquals(GAreaKind.TOWN, of(0, 581, 899))

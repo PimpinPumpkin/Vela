@@ -12,8 +12,19 @@ internal object AreaInk {
     private const val EDGE_HOME = GAreaJson.EDGE + "HOME"
     private const val EDGE_SHOP = GAreaJson.EDGE + "SHOP"
 
+    /** By day water is stronger far out. */
+    private val FAR_WATER: Ramp = listOf(4f to "#72D4E9", 7f to "#84D8EC")
+
     /** The browse map, dark or light. */
     fun browse(kind: String, dark: Boolean): Ramp = if (dark) when (kind) {
+        "STEPPE" -> one("#2F364C")
+        "FOREST" -> one("#122F3B")
+        "GRASS" -> listOf(8.9f to "#1C4854", 9f to DarkGround.FIELD.last().second)
+        "SHRUB" -> one("#143D48")
+        "SAND" -> one("#292F42")
+        "BARREN" -> one("#1D2A33")
+        "SNOW" -> one("#485876")
+        "THICK" -> one("#12313A")
         "WOOD" -> DarkGround.FIELD
         "DRY" -> one("#32394E")
         "BUSINESS" -> DarkGround.COMMERCIAL
@@ -32,17 +43,26 @@ internal object AreaInk {
         else -> one(DarkGround.LAND)
     } else when (kind) {
         // By day built-up ground is a breath darker than open land until the streets are close.
-        "TOWN" -> listOf(12f to "#F6F5F5", 14f to "#F5F3F3", 15f to "#F7F5F5", 16f to LightGround.LAND)
+        "TOWN" -> listOf(10f to "#F7F7F7", 12f to "#F6F5F5", 14f to "#F5F3F3", 15f to "#F7F5F5", 16f to LightGround.LAND)
+        "STEPPE" -> one("#FBF8F3")
+        "FOREST" -> listOf(6.9f to "#90E0BE", 7f to "#AFEFCA", 8.9f to "#AFEFCA", 9f to LightGround.FIELD)
+        "GRASS" -> listOf(6.9f to "#BBECD8", 7f to "#CFF6E0", 8.9f to "#CFF6E0", 9f to LightGround.FIELD)
+        "SHRUB" -> listOf(6.9f to "#A7E6CC", 7f to "#BFF2D5", 8.9f to "#BFF2D5", 9f to LightGround.FIELD)
+        "SAND" -> one("#F5F0E4")
+        "BARREN" -> one("#CCD0CB")
+        "SNOW" -> one("#FFFFFF")
+        "THICK" -> listOf(6.9f to "#8BD5BA", 7f to "#AFEFCA")
         "WOOD" -> one(LightGround.FIELD)
         "DRY" -> one("#F5F0E5")
         "BUSINESS" -> LightGround.COMMERCIAL
         "CAMPUS" -> one(LightGround.CAMPUS)
         "HOSPITAL" -> one("#FCE8E6")
         "AIRPORT" -> listOf(11f to "#CBD9F5", 13f to "#E6EDF7")
-        "PARK", "CEMETERY" -> one(LightGround.PARK)
+        "PARK" -> listOf(6.9f to "#8BD5BA", 7f to "#AFEFCA", 9.9f to "#AFEFCA", 10f to LightGround.PARK)
+        "CEMETERY" -> one(LightGround.PARK)
         "PITCH" -> one("#A9EAC2")
         "PARKING", "PAVED" -> one("#FFFFFF")
-        "WATER", GAreaJson.STREAM -> one(LightGround.WATER)
+        "WATER", GAreaJson.STREAM -> FAR_WATER + (10f to LightGround.WATER)
         "RUNWAY" -> one("#F3F6FF")
         "HOME" -> one(LightGround.BUILDING)
         "SHOP" -> one("#FDF9EF")
@@ -55,7 +75,7 @@ internal object AreaInk {
     fun drive(kind: String, dark: Boolean): Ramp {
         val c = DriveColors.of(dark)
         return when (kind) {
-            "WOOD" -> one(c.grass)
+            "WOOD", "FOREST", "GRASS", "SHRUB", "THICK" -> one(c.grass)
             "PARK", "CEMETERY" -> c.park
             "PITCH" -> one(if (dark) "#0D4956" else "#A9EAC2")
             "WATER", GAreaJson.STREAM -> c.water
@@ -67,7 +87,7 @@ internal object AreaInk {
 
     /** The looks with flat colors of their own (Classic, Black, Contrast by night): four colors, as the caller reads them off the map's layers. */
     fun flat(kind: String, land: String, green: String, water: String, building: String): Ramp = one(when (kind) {
-        "WOOD", "PARK", "CEMETERY", "PITCH" -> green
+        "WOOD", "FOREST", "GRASS", "SHRUB", "THICK", "PARK", "CEMETERY", "PITCH" -> green
         "WATER", GAreaJson.STREAM -> water
         "HOME", "SHOP", EDGE_HOME, EDGE_SHOP -> building
         else -> land

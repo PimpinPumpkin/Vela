@@ -9,16 +9,25 @@ import kotlin.math.sinh
 enum class GAreaKind {
     /** The ground under everything: Vela paints it itself, so it never leaves the tile. */
     LAND,
-    WOOD, DRY, TOWN, BUSINESS, CAMPUS, HOSPITAL, AIRPORT, PARK, CEMETERY, PITCH, PARKING, PAVED, WATER, RUNWAY,
+    /** Land cover far out (tiles under [FAR_TILES]), where Google gives each its own green or purple; from there in they are [WOOD] and [DRY]. */
+    STEPPE, FOREST, GRASS, SHRUB, SAND, BARREN, SNOW,
+    WOOD, DRY, TOWN, BUSINESS, CAMPUS, HOSPITAL, AIRPORT, /** Far out: a thicker wood inside another cover. */ THICK, PARK, CEMETERY, PITCH, PARKING, PAVED, WATER, RUNWAY,
     /** Building outlines, zoom 17 up: any building, and one with businesses in it. */
     HOME, SHOP;
 
     companion object {
+        /** From this tile zoom the land covers share two colors. */
+        const val FAR_TILES = 12
+
+        /** Type number to kind, far out only; the first match counts (38 comes along with another). */
+        private val FAR = listOf(38 to THICK, 20 to STEPPE, 22 to FOREST, 24 to GRASS, 26 to SHRUB, 28 to SAND, 34 to BARREN, 36 to SNOW)
+
         /**
-         * The kind of a type chain, as seen on 200 tiles of five cities. Unknown types are null, so a new one leaves a gap in the tint, never a wrong color.
+         * The kind of a type chain, as seen on 200 tiles of five cities. Unknown types are null, so a new one leaves a gap in the tint, never a wrong color. [z]: the tile's zoom.
          */
-        fun of(type: IntArray): GAreaKind? {
+        fun of(type: IntArray, z: Int = FAR_TILES): GAreaKind? {
             fun has(vararg t: Int) = t.any { it in type }
+            if (z < FAR_TILES && has(19, 49)) return FAR.firstOrNull { it.first in type }?.second
             return when {
                 has(3508) -> if (has(3527)) PARK else null // the road family: only its planted verges
                 has(3407) -> if (has(3429)) null else if (has(3408)) SHOP else HOME // 3429: levels of a station, a quarter of their ground lies across streets. 3427 alone is most houses of a Japanese city center (1,205 of them, 0.3 percent over streets)
@@ -66,7 +75,7 @@ object GAreaJson {
      * its types, and painting it would lay bare ground over the map.
      */
     fun pack(t: GTile): Pack? {
-        val kinds = t.areas.map { GAreaKind.of(it.type) }
+        val kinds = t.areas.map { GAreaKind.of(it.type, t.z) }
         if (GAreaKind.LAND !in kinds) return null
         val w = Out(t)
         val e = t.extent
@@ -112,9 +121,9 @@ object GAreaJson {
         val sb = StringBuilder(8 * 1024)
         val kinds = HashSet<String>()
         private val n = (1L shl t.z).toDouble()
-        /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter. */
-        private val decimals = if (t.z <= 17) 6 else 7
-        private val scale = if (t.z <= 17) 1_000_000L else 10_000_000L
+        /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter; far out 11 m are a seventh of one. */
+        private val decimals = if (t.z <= 9) 4 else if (t.z <= 17) 6 else 7
+        private val scale = if (t.z <= 9) 10_000L else if (t.z <= 17) 1_000_000L else 10_000_000L
 
         private fun open(kind: String, form: String) {
             if (sb.isNotEmpty()) sb.append(',')
