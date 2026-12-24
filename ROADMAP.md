@@ -1181,7 +1181,7 @@ Each says what a check would look at. Take one off the list when it has been see
   F-Droid index then offers that nightly; the first Monday promotion makes one release here on
   the nightly's commit with its five files and no `commit:` line; an older build on nightly is
   offered that stable, and a build from it is offered the next nightly; an older canary build is
-  offered the next canary push. Then set `CANARY_IN_MAIN` to `false`.
+  offered the `canary` release here, which stopped at a build that reads the canary repository.
 - Blind travel in a tunnel holds short of where the engine says the turn (#745, SPEC 4.6,
   Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
   drive through a tunnel with a turn soon after its end says nothing of the turn until a fix

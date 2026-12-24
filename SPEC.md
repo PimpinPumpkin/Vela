@@ -13573,15 +13573,16 @@ and in `location-guard.yml`.
   publishes nothing. Its notes carry the `versionName:` and `versionCode:` lines the updater
   reads, and the `commit:` line.
 - The `canary` release in `PimpinPumpkin/Vela`, which builds from before the move read, is
-  still updated in place on each push while the repository variable `CANARY_IN_MAIN` is not
-  `false`: its tag moves to the pushed commit (`git/refs`, forced), the APKs are uploaded with
+  updated in place on each push while the repository variable `CANARY_IN_MAIN` is not `false`. It
+  is `false`, and the release stays as it is, on a build that reads the canary repository. While
+  updated, its tag moves to the pushed commit (`git/refs`, forced), the APKs are uploaded with
   `--clobber` and a file the build no longer makes is deleted, and one edit sets the title, the
   notes (without the `commit:` line, which older builds would show) and `target_commitish`.
   GitHub lists releases by the UTC date of the tag's commit, then by tag name, so the moved tag
   keeps it at the top. It keeps its first `published_at`. With no release, a draft one, a tag
   that cannot be moved (other than for the API limit) or a `target_commitish` that GitHub does
-  not take, the step deletes and creates it, with a warning for the last two. Once
-  `CANARY_IN_MAIN` is `false` it stays as it is, and is never deleted.
+  not take, the step deletes and creates it, with a warning for the last two. It is never
+  deleted otherwise.
 - Never create a `v0.*` tag in `PimpinPumpkin/Vela` without a release. Builds from before the
   move read the newest three app tags there on the nightly channel and offer nothing when none of
   them has a release.
@@ -13628,11 +13629,10 @@ and holds canary's commit. None is stranded:
   at once, and not with that stable, because the older nightly channel already takes stables,
   a week more would keep the daily feed items, and a promotion then never meets one tag in both
   repositories.
-- Canary: the `canary` release in `PimpinPumpkin/Vela` is still updated while `CANARY_IN_MAIN`
-  is not `false`, so an older build on canary takes the next canary push, which reads the canary
-  repository. Once the first stable that knows the release repositories is out, set
-  `CANARY_IN_MAIN` to `false`. An older canary build that checks later is offered that last
-  release (a build that knows), or the stable once it holds that build's commit.
+- Canary: the `canary` release in `PimpinPumpkin/Vela` stopped at a build that reads the canary
+  repository (`CANARY_IN_MAIN` `false`, set once a stable that knows the release repositories was
+  out). An older canary build that checks is offered that release, or the stable once it holds
+  that build's commit, and either moves it on.
 
 The overlap runs from the push that brings this to `main` to the first Monday promotion after
 the first nightly in the nightly repository: at most eight days. Older canary builds move with
