@@ -745,8 +745,9 @@ Each says what a check would look at. Take one off the list when it has been see
   Google draws it, the map's own glyph at that corner left out while it shows (SPEC 4.9, Street
   callouts; off with the `lightInBubble` dial): seen on an Android 14 emulator in a simulated
   Davis drive, a light at a left turn with the bubble flipped to the other side at the screen's
-  edge. Check on a phone and a real drive, with a stop sign, a right-to-left name, a camera on
-  the corner, and a bubble centered over its tail.
+  edge. On a Pixel 4a, a stop sign at a left turn with the spoken cues off. Check on a real drive,
+  with a slight turn at a light, two corners close together, a right-to-left name, a camera on the
+  corner, and a bubble centered over its tail.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles

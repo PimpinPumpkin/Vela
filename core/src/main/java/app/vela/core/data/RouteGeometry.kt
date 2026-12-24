@@ -1523,7 +1523,12 @@ object RouteGeometry {
                 }
                 var stopsBefore = emptyList<Double>()
                 var stopAtTurn = false
-                val turnAlong = if (stops.isEmpty()) 0.0 else cum[toIdx]
+                // At the step's own point on the line, which can lie between two vertices: measured
+                // from the nearest vertex, a sign on the corner read as past it and was left out.
+                val turnAlong = if (stops.isEmpty()) 0.0 else {
+                    val lo = maxOf(fromIdx, toIdx - 1); val up = minOf(poly.size - 1, toIdx + 1)
+                    app.vela.core.nav.RouteProjection.alongMeters(poly.subList(lo, up + 1), cum.copyOfRange(lo, up + 1), m.location, STEP_PLACE_OFF_M) ?: cum[toIdx]
+                }
                 // From STOP_AT_TURN_M past the step before: a sign just past a corner the car has
                 // turned at holds the traffic coming the other way, or is that corner's.
                 val fromAlong = if (stops.isEmpty()) 0.0 else maxOf(cum[fromIdx] + STOP_AT_TURN_M, turnAlong - LIGHT_APPROACH_M)

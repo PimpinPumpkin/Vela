@@ -3625,7 +3625,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
     line, its road running the way the car comes in), one per junction, as
     `Maneuver.stopsBeforeM`. One within `STOP_AT_TURN_M` (30 m) before the turn or
     `STOP_PAST_TURN_M` (5 m) past it, judged against the approach's heading, sets
-    `Maneuver.stopAtTurn`. The sign holding the street turned onto, and a junction node's sign
+    `Maneuver.stopAtTurn`. The turn is measured at its own point on the line, not the nearest
+    vertex, which can be several meters off and put a sign on the corner past the limit. The sign holding the street turned onto, and a junction node's sign
     holding the minor road the car turns onto, run across the approach and are left out. Signs
     less than `STOP_AT_TURN_M` past the step before's corner are that corner's, or hold the
     traffic coming the other way, and do not count: a lot entrance just round a corner said "at
@@ -5854,10 +5855,16 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   `stopAtTurn`, the voice's order) that the map also draws within `TURN_CALLOUT_CONTROL_M` (30 m,
   the radius that makes a light the turn's own) of the corner. A mark with nothing of its kind
   drawn there shows nothing: on the Davis fixture, 2nd St at H St is marked at a light and at a
-  stop sign, the map draws only the stop sign, and the bubble shows the sign. The marks exist
-  only with Lights and stop signs in directions on and in a language that has a light phrase
-  (4.6, Guidance), so the sign does too. The `lightInBubble` dial at 0 turns it off: the bubble is
-  the plain one, the map keeps the sign, and the bubble moves off it as off any other furniture.
+  stop sign, the map draws only the stop sign, and the bubble shows the sign.
+- With no such mark, a left or right turn, slight and sharp ones too, shows the light, else the
+  stop sign, that the map draws in that radius. The marks are the voice's (4.6, Guidance): there
+  are none with Lights and stop signs in directions off, in a language with no light phrase, on a
+  slight turn or in a parking lot, and the sign drawn at such a corner sat half under the bubble.
+  One nearer the corner of the step before or after belongs to that corner. A stop sign past the
+  corner by more than `TURN_CALLOUT_STOP_PAST_M` (5 m) stands on the new street. Both stay on the
+  map. A roundabout's exit shows only a marked one.
+- The `lightInBubble` dial at 0 turns the sign off: the bubble is the plain one, the map keeps the
+  sign, and the bubble moves off it as off any other furniture.
 - That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`): a white callout holds
   the sign in a square tile at the tail's end, over the corner it marks, and the blue pill with the
   name beside it. A bubble reaching right has its tail and tile on the left, one reaching left on
@@ -5896,8 +5903,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - That drawn light or stop sign, the nearest of its kind to the corner, is
   `TurnCallout.controlAt`. The controls layer leaves it out while the bubble shows it
   (`navTurnHiddenControl`, `uploadControls`), so a corner never draws the same light twice, and
-  the bubble does not move off it. A level crossing or hump beside it keeps its offset. A light
-  the route does not mark at the turn stays on the map and the bubble stays plain.
+  the bubble does not move off it. A level crossing or hump beside it keeps its offset.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge
   (`navBarTopPx`) or off either side, checked every `NAV_XLABEL_TICK_MS` (80 ms), with
   `NAV_XLABEL_DROP_BEHIND_M` (600 m) as the backstop.

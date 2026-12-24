@@ -265,9 +265,12 @@ the turn arrow.
 When the route marks the turn at a light or a stop sign and the map draws one of that kind within
 30 m of the corner, the bubble shows it, the light first, and the map leaves that sign out until
 the turn is passed. A mark with nothing drawn there shows nothing, so the bubble never shows a
-light on a corner the map gives a stop sign. The route's marks come from "Lights and stop signs in
-directions", so with it off, or in a language with no light phrase, the bubble is plain. The
-`lightInBubble` dial at 0 puts the plain bubble back for everyone.
+light on a corner the map gives a stop sign.
+
+The marks are the voice's: a slight turn, a turn in a parking lot and a drive with "Lights and stop
+signs in directions" off have none. There the bubble shows the light or stop sign the map draws at
+the corner, unless it stands nearer the corner before or after, or is a stop sign more than 5 m
+into the new street. The `lightInBubble` dial at 0 puts the plain bubble back for everyone.
 
 That bubble copies Google's layout: a white callout carries the tail, the sign stands in a square
 white tile at the tail's end, right over the corner it marks, and the blue pill with the name sits
