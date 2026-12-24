@@ -282,8 +282,8 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
 | Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
-| Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews` and the `qv9Egd` feed behind `nativeReviewFeed`, both off (3.7) |
-| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, off (3.7); the details page as last resort |
+| Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews`, on in the published bundle, and the `qv9Egd` feed behind `nativeReviewFeed`, off (3.7) |
+| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, on for canary builds (`tuningCanary`) and off for the others (3.7); the details page as last resort |
 | Shared list | `/maps/preview/entitylist/getlist`, the request built from the list id in the share link, or lifted from the share page for a link without one (3.5) |
 | My Maps | `GET /maps/d/kml?mid=<id>&forcekml=1` (`myMapsKmlUrl`), then the viewer page (`myMapsViewerUrl`) (5.6) |
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
@@ -950,7 +950,8 @@ reviews with no paging. A full session answers a native request with an empty li
 [true]`: it requires the single-use `X-maps-bgkey` BotGuard token that Google's page script mints
 for each request. The page scrape on that session sends the token and gets the full list.
 
-Google Search's review feed is the other one-request path (dial `searchReviews`, default 0). It is
+Google Search's review feed is the other one-request path (dial `searchReviews`, default 0, 1 in the
+published bundle). It is
 a GET of Search's `GetLocalBoqProxy` endpoint (`searchReviewsUrl` and `searchReviewsPayload`,
 `SearchReviewParser`) with the session's cookies. Search is not in Maps' signed-out limited view:
 it pages 20 reviews per request to the end of the list (`[1][10][2]` reviews, `[1][10][6]` next-page
@@ -1074,7 +1075,7 @@ results stream whenever the set grows. Per-photo dates are read from the page's
 `WebPopularTimesFetcher` needs a specific query, name plus address. A bare-name search returns
 a 20-result list without `[84]`; name plus address resolves to one focused result that has it.
 
-With `searchPopularTimes` on (default 0), the fetcher reads the week from Google Search's result
+With `searchPopularTimes` on (default 0, 1 in the published bundle for canary builds), the fetcher reads the week from Google Search's result
 page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
 
 - The week is the array that starts `[[1,[[[` (Monday with hours) or `[[1,[null,1]],[2,[[[`

@@ -470,10 +470,10 @@ the place page, up to `FIRST_REVIEWS = 10`, and read again up to twice when fewe
 or the place's review count, whichever is smaller. The list is kept for 6 hours, so a reopened
 place shows it without the page. The rest are on the All reviews page.
 
-Two one-request feeds are built and off. Maps' feed (`qv9Egd`, `nativeReviewFeed`) gives a new
+There are two one-request feeds. Maps' feed (`qv9Egd`, `nativeReviewFeed`) gives a new
 session about five reviews with no paging, and for a session with the full view Google expects a
-single-use token that only its own page creates. Google Search's feed (`GetLocalBoqProxy`,
-`searchReviews`) is outside Maps' limited view and pages 20 reviews at a time to the end. With
+single-use token that only its own page creates, so it is off. Google Search's feed
+(`GetLocalBoqProxy`, `searchReviews`, on in the published settings) is outside Maps' limited view and pages 20 reviews at a time to the end. With
 either on, the tab asks the feed once, and the page runs only when the feed comes back empty or
 limited. Search's page token goes back to Search only, and a refusal from Search holds every
 search for `searchRefusalHoldS`, the page included.
@@ -486,7 +486,7 @@ The details page loads only when no try returned popular times or a review count
 during a drive or with the route chooser open.
 
 Since Google's signed-out Maps view dropped popular times, a reply with a review count and no
-week is the usual answer. With `searchPopularTimes` on, such a reply is final for the retries, and
+week is the usual answer. With `searchPopularTimes` on (canary builds), such a reply is final for the retries, and
 the week is read from Google Search's result page for the place instead
 (`WebPopularTimesFetcher.fetch(p, popularOnly = true)`, `SearchPopularTimesParser`). That view
 skips images, fonts and media, and the answer is kept for 7 days (1 day for a place with none).
