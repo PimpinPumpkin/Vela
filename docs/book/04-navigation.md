@@ -859,8 +859,8 @@ happens next depends on the candidate:
   a heading, so from a corner its route can begin on the cross street the other way; it is asked
   again 6 s later, up to four times.
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
-  steps, passes every remaining stop, saves at least 10% of the time left without claiming to
-  save more than 60%, and does not start against you or behind
+  steps, passes every remaining stop, saves at least 10% of the time left or 5 minutes,
+  whichever is less, without claiming to save more than 60%, and does not start against you or behind
   you. The saving is Google's time for the road you are on less its time for the new one, both
   from the same reply (`drivenRoad`). When the reply has no route on your road, only the stretches
   the two do not share count (`apart`): your own time left can be minutes old, and in a crawl it

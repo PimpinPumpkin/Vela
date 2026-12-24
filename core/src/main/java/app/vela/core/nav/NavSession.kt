@@ -1896,7 +1896,7 @@ class NavSession @Inject constructor(
             // the same trip to a fraction of the time left is a bad route, not a real faster path. And only
             // when its ETA is traffic-aware and its steps are real (never trade a healthy route for an
             // abbreviated one on the strength of an incomparable ETA).
-            val plausible = candidateEta >= baseline * MIN_PLAUSIBLE_ETA_FRACTION && saving >= baseline * FASTER_MIN_SHARE
+            val plausible = candidateEta >= baseline * MIN_PLAUSIBLE_ETA_FRACTION && enoughSaved(saving, baseline)
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
                 // Under the least saving picked in Settings, and smaller offers not wanted (#1029).
                 if (!app.vela.core.data.RoutingPrefs.offersFaster(saving)) {
@@ -2980,6 +2980,15 @@ class NavSession @Inject constructor(
         const val FASTER_THRESHOLD_S = 90.0        // only offer if it saves real time
         /** ...and this share of the time left on the road being driven. */
         const val FASTER_MIN_SHARE = 0.1
+        /** ...or this much, when the share is more: a tenth of a long drive is a lot of minutes. */
+        const val FASTER_ENOUGH_S = 300.0
+        /** Whether [savingS] is enough of the [leftS] left to offer a route for: [FASTER_MIN_SHARE] of
+         *  it, or [FASTER_ENOUGH_S] if that is less (dial `fasterEnoughS`: 0 for the share alone). */
+        fun enoughSaved(savingS: Double, leftS: Double): Boolean {
+            val v = app.vela.core.config.CalibrationStore.latest.tune("fasterEnoughS", FASTER_ENOUGH_S)
+            val enough = if (!v.isFinite()) FASTER_ENOUGH_S else if (v <= 0.0) Double.MAX_VALUE else v.coerceIn(FASTER_THRESHOLD_S, 3600.0)
+            return savingS >= minOf(leftS * FASTER_MIN_SHARE, enough)
+        }
         /** The road being driven and Google's route on it may lie apart this far in all: the way out
          *  of a lot, the last meters to the door. */
         const val DRIVEN_APART_M = 100.0

@@ -210,6 +210,13 @@ class TrafficRecheckTest {
         s.stop()
     }
 
+    @Test fun `a tenth of the time left is enough to offer, and so are five minutes`() {
+        assertTrue(NavSession.enoughSaved(100.0, 1000.0))
+        assertTrue(!NavSession.enoughSaved(99.0, 1000.0))
+        assertTrue("five minutes on a long drive", NavSession.enoughSaved(300.0, 6000.0))
+        assertTrue(!NavSession.enoughSaved(299.0, 6000.0))
+    }
+
     @Test fun `what two routes do not share is measured in meters and seconds`() {
         val a = route(road(0.0), 360.0, 720.0, RouteSource.GOOGLE_HYBRID)
         val b = route(jog(0.0), 440.0, 440.0, RouteSource.GOOGLE_HYBRID)

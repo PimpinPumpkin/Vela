@@ -4252,6 +4252,7 @@ MIN_RECHECK_DISTANCE_M         1_500   no recheck this near the destination
 SAME_COURSE_M                    250   a candidate within this of the current line is the same course
 FASTER_THRESHOLD_S                90   minimum saving before a route is offered
 FASTER_MIN_SHARE                 0.1   ...and this share of the time left on the road being driven
+FASTER_ENOUGH_S                  300   ...or this much, whichever is less
 DRIVEN_APART_M                   100   Google's route on this road and the drive's own lie apart no more than this in all
 MIN_PLAUSIBLE_ETA_FRACTION       0.4   a candidate under this share of the time left is not offered
 STAND_IN_RETRY_MS             15_000   a stand-in whose new first turn was out of reach asks again after this
@@ -4411,7 +4412,8 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   up to `STAND_IN_TURN_WAITS` times per stand-in: a re-check asks without a heading, and from a
   corner its route can begin on the cross street the other way.
 - Different course: offered when it has traffic and real steps, covers every remaining stop,
-  saves more than `FASTER_THRESHOLD_S` and at least `FASTER_MIN_SHARE` of the time left, takes no
+  saves more than `FASTER_THRESHOLD_S` and at least `FASTER_MIN_SHARE` of the time left or `FASTER_ENOUGH_S`,
+  whichever is less (`NavSession.enoughSaved`), takes no
   less than `MIN_PLAUSIBLE_ETA_FRACTION` of it (Google's time for the current road when it came
   back, above), and in
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
@@ -12902,6 +12904,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
 | `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line, at 15 m/s or the car's speed when faster, is not said, and the near line is the step's one approach line (4.6, Guidance) |
+| `fasterEnoughS` | 300 (`FASTER_ENOUGH_S`) | 0, or 90 to 3600 | remote+adb | `NavSession.kt` | a faster route that saves this many seconds is offered even when that is under 10% of the time left; 0 for the 10% alone |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |
 | `fasterSameReply` | 1 | switch | remote+adb | `NavSession.kt` | a faster route's saving is measured against Google's time for the road being driven in the same reply, else only where the two routes differ (4.6); 0 measures it against the drive's own time left |
 | `fasterTurnOff` | 1 | switch | remote+adb | `NavSession.kt` | a faster route is offered only with its turn off the road being driven far enough ahead, and an offer up goes when the car reaches that turn (4.6, Rechecks and faster routes); 0 offers and takes it wherever the turn is |

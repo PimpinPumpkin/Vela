@@ -754,7 +754,8 @@ Each says what a check would look at. Take one off the list when it has been see
   car drove. Check on a real missed turn.
 - A faster route's saving measured against Google's time for the road being driven in the same reply
   (SPEC 4.6; off with the `fasterSameReply` dial). Check on a drive in traffic that an accepted offer
-  shortens the arrival time by about what it said.
+  shortens the arrival time by about what it said, and that a long drive offers a saving of 5 minutes
+  or more (dial `fasterEnoughS`).
 - Creek and river names left out of a drive where the route would cover them (SPEC 6.3; off with
   the `waterNamesClear` dial): seen on a Pixel 4a in simulated drives over the American River in
   Sacramento. Check that a name does not blink as the road's edge nears it. The
