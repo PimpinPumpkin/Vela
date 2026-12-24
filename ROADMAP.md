@@ -752,6 +752,10 @@ Each says what a check would look at. Take one off the list when it has been see
   turns off or round at once (SPEC 4.6; off with the `rerouteKeepsLead` dial): on the recorded
   answers of a drive that rerouted three times in 16 seconds, the route it now picks is the one the
   car drove. Check on a real missed turn.
+- Creek and river names left out of a drive where the route would cover them (SPEC 6.3; off with
+  the `waterNamesClear` dial): seen on a Pixel 4a in simulated drives over the American River in
+  Sacramento. Check that a name does not blink as the road's edge nears it. The
+  car screen still draws them under the roads.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles

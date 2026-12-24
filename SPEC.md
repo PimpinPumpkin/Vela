@@ -8287,6 +8287,15 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   reading down with each small turn of the camera (MapLibre behavior, above). The drive's layer
   effect sets it when the mode or the style changes, never per frame, so a style reloaded
   mid-drive (a theme flip, a basemap mount) gets it again.
+- In a drive a water name shows only where it clears the route; under it, the name of a creek the
+  route crosses was mostly road. `DriveWaterLabels` adds a layer of unseen icons along the route
+  (`MapLayerOrder.WATER_CLAIM`), 36 dp square (about both sides of a freeway), one every 40 dp,
+  from z13, between the water names and the roads. They place just before the names, always, and a
+  name that meets one is left out. A river still shows the names along it that stand clear. The
+  layer exists only while driving, and not with imagery on. Other roads have no icons and can still
+  cover a name: on the basemap's motorway, trunk, primary and secondary lines, one icon every 30 dp,
+  they took a simulated San Francisco drive on a Pixel 4a from 27 fps to 14, because a z14 tile
+  carries over 2 km of them and each is placed again every frame. Dial `waterNamesClear`.
 - In a packed area a low-ranked generic open place is not drawn, dot included. The rule applies to
   a row whose tile carries `mark` 0 and no `landmark`, in group default or health, with prominence
   under `openGenericMinProminence` (4.0) and rank in its ~400 m cell past `openGenericHideRank`
@@ -13130,6 +13139,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `walkStartPass` | 1 | switch | remote+adb | `WalkDials.kt` | a walk's first fix passes, without a word, the turns the walker already stands past (4.3, Walking); 0 says the line at the turn for them |
 | `walkStartPassM` | 100 | 20 to 300 | remote+adb | `WalkDials.kt` | how far along the walk its first fix is looked for, meters |
 | `walkStartPassMinM` | 5 | 0 to 30 | remote+adb | `WalkDials.kt` | a turn counts as passed only this far behind the first fix, meters |
+| `waterNamesClear` | 1 | switch | remote+adb | `VelaMapView.kt` | in a drive a creek's or river's name shows only where it clears the route (6.3, Symbol order); 0 lets the route cover it. Read when a drive starts |
 | `webProxy` | 0 | switch | remote+adb | `WebProxy.kt` | 1 sends a hidden Google page's requests from the app (3.6) |
 | `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
 | `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |

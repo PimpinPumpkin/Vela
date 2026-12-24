@@ -336,6 +336,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   this light, then turn left" when one light comes just before a turn with none of its own. On by
   default, in English, and "go past this light" in a few other languages. A turn into a parking
   lot names no stop sign. A walk says no lights or stop signs.
+- Creek and river names show during a drive where your route does not cover them.
 
 ## Transit
 

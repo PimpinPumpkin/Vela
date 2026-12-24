@@ -628,6 +628,10 @@ flip between reading up and reading down with every small turn of the camera. Th
 puts them back along their lines. Water names draw under the roads and the route line at all times,
 drive or not, so a road crossing a river covers the name the way a bridge would.
 
+In a drive a name that the route would cross is not drawn at all. Unseen 36 dp boxes run along the
+route, one every 40 dp, and MapLibre leaves out a water name that touches one. A river keeps the
+names that stand clear of the route, and a creek whose name only fits under the freeway shows none.
+
 In a turn, `TurnDeclutter` hides every symbol layer except street names, shields, exit numbers,
 the callouts, the arrow and the turn arrows' heads, because symbol placement re-runs on every
 frame the camera rotates. The names and shields are kept under every look's layer ids.

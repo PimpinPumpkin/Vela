@@ -8183,6 +8183,13 @@ private fun liftWaterLabels(style: Style) {
  * downward with every small turn of the camera. A level name has no such test.
  * The value read before the change belongs to that style; a reload brings the style's own back
  * by itself, so a new style starts the record over.
+ *
+ * The names draw under the roads and the route ([sinkWaterLabels]), so in a drive the name of a creek
+ * the route crosses was mostly road. A layer of unseen boxes (`MapLayerOrder.WATER_CLAIM`) runs along
+ * the route and places just before the names, and a name that would touch one is left out. The other
+ * roads have none: the basemap's tiles are over 2 km wide at a drive's zooms, and a box every few
+ * meters of every big road in them halved the frame rate. Not with imagery on, where the names draw
+ * over the roads.
  */
 private object DriveWaterLabels {
     private var style = java.lang.ref.WeakReference<Style>(null)
@@ -8193,6 +8200,7 @@ private object DriveWaterLabels {
             this.style = java.lang.ref.WeakReference(style)
             own.clear()
         }
+        claims(style, driving)
         if (driving) {
             for (id in LINE_PLACED_LABEL_LAYERS) {
                 val l = style.getLayer(id) as? SymbolLayer ?: continue
@@ -8206,7 +8214,42 @@ private object DriveWaterLabels {
             own.clear()
         }
     }
+
+    private fun claims(style: Style, driving: Boolean) {
+        val id = MapLayerOrder.WATER_CLAIM
+        val on = driving && style.getLayer(MapLayerOrder.SATELLITE) == null && app.vela.ui.AppTune.on("waterNamesClear", true)
+        if (!on) {
+            if (style.getLayer(id) != null) style.removeLayer(id)
+            return
+        }
+        if (style.getLayer(id) != null || style.getSource(ROUTE_SRC) == null) return
+        val slot = MapLayerOrder.waterClaim(StyleStack(style)) ?: return
+        if (style.getImage(WATER_CLAIM_IMG) == null) {
+            val px = (WATER_CLAIM_DP * android.content.res.Resources.getSystem().displayMetrics.density).toInt().coerceAtLeast(1)
+            style.addImage(WATER_CLAIM_IMG, android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888))
+        }
+        val boxes = SymbolLayer(id, ROUTE_SRC).withProperties(
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+            PropertyFactory.symbolSpacing(WATER_CLAIM_SPACING),
+            PropertyFactory.iconImage(WATER_CLAIM_IMG),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconOpacity(0f),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(false),
+            PropertyFactory.iconPadding(0f),
+        )
+        boxes.setMinZoom(WATER_CLAIM_MIN_ZOOM)
+        style.place(boxes, slot)
+    }
 }
+
+/** The unseen box a water name keeps off: this many dp square, about a freeway's two sides at the
+ *  drive's zooms, one every [WATER_CLAIM_SPACING] dp along the route. A name is about 17 dp tall, so
+ *  one that crosses the route always meets a box. */
+private const val WATER_CLAIM_DP = 36f
+private const val WATER_CLAIM_SPACING = 40f
+private const val WATER_CLAIM_MIN_ZOOM = 13f
+private const val WATER_CLAIM_IMG = "vela-water-claim"
 
 /** The road name layers, under Liberty's ids and under Fiord's and Dark's. */
 private val ROAD_LABEL_LAYERS = listOf("highway-name-path", "highway-name-minor", "highway-name-major", "highway_name_other", "highway_name_motorway")
