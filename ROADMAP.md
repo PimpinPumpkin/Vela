@@ -748,6 +748,10 @@ Each says what a check would look at. Take one off the list when it has been see
   edge. On a Pixel 4a, a stop sign at a left turn with the spoken cues off. Check on a real drive,
   with a slight turn at a light, two corners close together, a right-to-left name, a camera on the
   corner, and a bubble centered over its tail.
+- After a missed turn, a reroute that keeps the route going on in front of a shorter one that
+  turns off or round at once (SPEC 4.6; off with the `rerouteKeepsLead` dial): on the recorded
+  answers of a drive that rerouted three times in 16 seconds, the route it now picks is the one the
+  car drove. Check on a real missed turn.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles

@@ -4168,7 +4168,13 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   held to 0.5 to 3), because its own free-flow time runs fast. The open router's route taken
   that way keeps the set-aside best route's clock and traffic (`applyTraffic` with `speedCal`,
   spans carried where the roads are shared), as a trip through stops does when Google's detour
-  is not taken. Without them its ETA stayed short until the recheck's heal.
+  is not taken. Without them its ETA stayed short until the recheck's heal. Its alternates take
+  the same factor, so the open router's own times order them: with a factor each, all ran at
+  Google's average speed and the shortest came first whatever its roads.
+  The answer is then sorted by time, and the first route in it that turns the car round no more
+  than the one picked is put back in front (`leadFirst`), or a route that turns off or round
+  where the car is led by a few seconds, the car drove on, and the next reroute did it again.
+  The dial `rerouteKeepsLead` at 0 leaves the sort as it is and gives each route its own factor.
 - A reroute's answer that leads with the open router's own route, not Google's line, is a
   stand-in for it (`Route.standIn`, `RouteHeal.reroutesStandIn`, the `RD` flag `standIn`) when
   Google gave no route in time, when Google's best route goes another way (`HybridRoute`
@@ -13010,6 +13016,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `renameSlightMaxDeg` | 45 | 10 to 59 | remote+adb | `RouteGeometry.kt` | the most that slight bend may turn and still be a rename (4.2) |
 | `renameSlightQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | the map matcher's slight bend onto a road of another name, with no road going on ahead, is a silent rename (4.2); 0 says "Turn slight left onto" |
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
+| `rerouteKeepsLead` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | a reroute's answer leads with the route picked for going on, not the soonest in the time sort (4.6); 0 lets the sort decide |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
 | `roadHeading` | 0 | switch | remote+adb | `RoadHeadingDials.kt` | with no route, the direction of the road the fix snaps onto turns the view and the arrow on the phone and the car screen in place of the GPS course (4.7, Free-drive follow, Road heading; 10.6) |

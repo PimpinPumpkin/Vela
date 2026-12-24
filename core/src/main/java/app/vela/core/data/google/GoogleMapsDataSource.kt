@@ -1419,6 +1419,7 @@ class GoogleMapsDataSource @Inject constructor(
                 RouteGeometry.doublesBack(r.polyline, firstLegM) || RouteGeometry.loopsBack(r, firstLegM)
         }
         val turnRank = { r: Route -> RouteGeometry.turnRank(r, turnsBack, turnsNow) }
+        val keepsLead = judged && mode == TravelMode.DRIVE && calibration.current().tune("rerouteKeepsLead", 1.0) >= 0.5
         fun turnFlags(r: Route): List<String> = when (if (judged) turnRank(r) else 0) { 0 -> emptyList(); 2 -> listOf("back"); else -> listOf("back", "later") }
         // One router's answers alone (Google's with the open router out, the phone's): the one
         // that turns the car round least leads while it costs little more (RouteGeometry.leastTurning).
@@ -1857,6 +1858,10 @@ class GoogleMapsDataSource @Inject constructor(
                     if (bounded && mode == TravelMode.DRIVE && !avoidWanted && !snapWorthIt &&
                         app.vela.core.nav.RouteHeal.reroutesStandIn(r, googleBack = googleAll.isNotEmpty(), googleElsewhere = gTop != null && hybridStretches.isNotEmpty())
                     ) r.copy(standIn = true) else r
+                // One factor for every open route when Google's were all set aside, the lead's: each
+                // route's own put them all at Google's average speed, so the shortest read as the
+                // fastest and a short way round led over the road ahead.
+                val asideCal = setAside?.let { speedCal(open.first(), it) }
                 val primary = if (snapWorthIt) (listOf(applyTraffic(trafficRoute!!, gRef, if (hybrid != null) 1.0 else freeFlowCal)) + openOffered.map { applyTraffic(it, gTop, freeFlowCal) })
                     // Avoid on and the open router's top route already follows Google's avoiding
                     // course: that one route IS the avoiding route, but the open router's OTHER
@@ -1864,7 +1869,7 @@ class GoogleMapsDataSource @Inject constructor(
                     // not offered, the same rule as the snapped branch. Before this they were, and
                     // with Google having honored the avoid, without the "may still use" note.
                     else (if (avoidWanted && gTop != null) open.take(1) else open).map {
-                        standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
+                        standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = if (keepsLead) asideCal else speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
                     }
                 // ALTERNATES to choose from = Google's OWN alternate routes (the real, traffic-aware ones you
                 // miss). Kept PROVISIONAL: their polyline + live ETA are shown now, but turn-by-turn is named
@@ -1885,16 +1890,17 @@ class GoogleMapsDataSource @Inject constructor(
                 // in-traffic ratio), and Google's own alternates carry their real per-route duration_in_traffic
                 // — so a route only falls back to raw durationSeconds when there's genuinely no traffic signal
                 // for it, and then showing/sorting that free-flow time is the honest, self-consistent fallback.
+                // A reroute's answer keeps the lead forwardPick chose over a faster route that turns
+                // the car round more (RouteGeometry.leadFirst).
                 // Dedupe by path (keeps the fastest of look-alikes) + cap so the picker stays short.
-                dedupeRoutes(
-                    (listOf(primary.first()) + googleAlts + primary.drop(1))
-                        .sortedWith(
-                            compareBy(
-                                { it.durationInTrafficSeconds ?: it.durationSeconds },
-                                { it.provisional }, // stable tie-break: a fully-named route leads over a provisional look-alike
-                            ),
+                val sorted = (listOf(primary.first()) + googleAlts + primary.drop(1))
+                    .sortedWith(
+                        compareBy(
+                            { it.durationInTrafficSeconds ?: it.durationSeconds },
+                            { it.provisional }, // stable tie-break: a fully-named route leads over a provisional look-alike
                         ),
-                ).take(MAX_ROUTES)
+                    )
+                dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted).take(MAX_ROUTES)
             }
         }
         // The open router's turn names, checked against the road pieces under its line: a turn

@@ -2528,6 +2528,15 @@ object RouteGeometry {
     internal fun turnRank(r: Route, back: (Route) -> Boolean, now: (Route) -> Boolean): Int =
         if (!back(r)) 0 else if (now(r)) 2 else 1
 
+    /** A reroute's [sorted] routes with the first of them that turns the car round no more than
+     *  [lead], the route [forwardPick] chose, moved to the front. The sort is by time alone, and put
+     *  a route that turns round a minute sooner ahead of the one that goes on. */
+    internal fun leadFirst(sorted: List<Route>, lead: Route, rank: (Route) -> Int): List<Route> {
+        val most = rank(lead)
+        val first = sorted.firstOrNull { rank(it) <= most } ?: return sorted
+        return if (first === sorted.first()) sorted else listOf(first) + sorted.filter { it !== first }
+    }
+
     /** Going on instead of turning around may cost this much over Google's best route... */
     const val FORWARD_MAX_EXTRA_S = 180.0
     /** ...or this share of the best route's time, when that is more. */
