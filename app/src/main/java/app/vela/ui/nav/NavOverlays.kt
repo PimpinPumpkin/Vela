@@ -1152,8 +1152,12 @@ fun NavControls(
     // The preview's natural height (set in the well's layout pass): the drag never opens the
     // well past the rows it has, or the card would stand taller than the sheet that replaces it.
     val previewNaturalPx = remember { floatArrayOf(0f) }
+    // The media strip rides above the bar, inside the measured modifier: everything stacked
+    // over the bar and the camera's framing keep clear of it too.
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    MediaStrip()
     Card(
-        modifier
+        Modifier
             .coversMap() // docs/dpad.md, map keys
             .fillMaxWidth()
             // dpad-ok: OK on NavBarTop's handle opens the step list, the same as this drag.
@@ -1232,6 +1236,7 @@ fun NavControls(
             ) { Column { preview() } }
         }
         if (navBarFlush()) Spacer(Modifier.navigationBarsPadding())
+    }
     }
 }
 

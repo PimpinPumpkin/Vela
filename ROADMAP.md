@@ -733,6 +733,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### The drive's map
 
+- Media controls during a drive (SPEC 10.2, `MediaStrip`): unit tests for which session and which
+  buttons. Check on a phone that the strip follows a video app and a music app, that a paused
+  player stays and a starting one takes over, that the speed button shows only for a player that
+  takes speed, that the title opens the player on Android 14 and later, and that the drive
+  buttons and the arrow move up with the strip.
 - The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
   Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
   emulator, light and dark, with the missing-voice card staying until answered. Check on a phone

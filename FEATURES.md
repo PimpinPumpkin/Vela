@@ -235,6 +235,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
+- "Media controls during a drive" (off by default): above the bar, what a music, video or podcast
+  app is playing, as in the phone's own media controls, with play, pause, previous and next, and
+  a speed button when the app takes speed changes. A tap on the title opens the app. It needs
+  notification access, and Vela reads no notification.
 - Drive options at the top of the step list, one row that opens on a tap and names what is set:
   avoid tolls, highways, ferries or cameras, which replans at once (for this drive, or saved with
   "Remember for next time"), the map look, satellite, traffic, the guidance volume, and a way into

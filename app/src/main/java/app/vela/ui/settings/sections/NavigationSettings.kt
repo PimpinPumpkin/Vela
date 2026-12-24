@@ -139,6 +139,8 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             )
         }
         GroupDivider()
+        MediaControlsRow()
+        GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_nav_north_up),
             checked = app.vela.ui.NavNorthUp.on.value,
@@ -647,5 +649,46 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             )
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * The drive's media strip ([app.vela.media.NowPlaying]). Turning it on opens Android's notification
+ * access page when Vela lacks access; while it is on and access is off, a line says so with a
+ * button to that page. The state is read again each time the screen resumes.
+ */
+@Composable
+private fun MediaControlsRow() {
+    val context = LocalContext.current
+    var access by remember { mutableStateOf(app.vela.media.NowPlaying.hasAccess(context)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                access = app.vela.media.NowPlaying.hasAccess(context)
+                app.vela.media.NowPlaying.refresh(context)
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    val openAccess = { app.vela.media.NowPlaying.openAccessSettings(context) }
+    ToggleRow(
+        label = stringResource(R.string.settings_media_controls),
+        checked = app.vela.media.NowPlaying.on.value,
+        onCheckedChange = {
+            app.vela.media.NowPlaying.set(context, it)
+            if (it && !access) openAccess()
+        },
+        hint = stringResource(R.string.settings_media_controls_hint),
+    )
+    if (app.vela.media.NowPlaying.on.value && !access) {
+        Hint(stringResource(R.string.settings_media_controls_no_access))
+        androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            androidx.compose.material3.FilledTonalButton(
+                modifier = Modifier.dpadHighlight(androidx.compose.material3.ButtonDefaults.filledTonalShape),
+                onClick = { openAccess() },
+            ) { Text(stringResource(R.string.settings_media_controls_open_access)) }
+        }
     }
 }

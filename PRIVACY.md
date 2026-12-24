@@ -225,6 +225,14 @@ when the car's Bluetooth drops with Vela closed, Vela can take one location fix 
 spot. Vela uses location in the background for nothing else. Turning the option off stops it;
 Android's settings take the permissions back.
 
+**Media controls during a drive (off by default).** With Settings > Navigation > "Media controls
+during a drive" on, Vela shows what another app is playing, from the media session Android
+shares with apps that have notification access: the title, the artist, the cover and whether it
+plays. Android's access page says such an app can read all notifications. Vela reads none: its
+listener only tells it when the access starts and ends. The track and its cover stay on the
+phone and are sent nowhere. With the switch off Vela stops reading the sessions; Android's
+settings take the access back.
+
 ## No tracking
 
 Vela has no analytics, no advertising, no crash reporting, and no telemetry of its own that

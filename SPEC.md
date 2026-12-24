@@ -174,6 +174,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
                   AheadAlerts, LimitDrops, ExitLabel
   voice/          VoiceGuide, NeuralSynth, SpokenScript, SpeechText
   feedback/       Haptics
+  media/          MediaControls   the drive's media strip: which session, which buttons (10.2)
   config/         Calibration, CalibrationStore, BundleSignature, JsSandbox, JsTransforms
   search/         QueryIntents, VoiceCommandExamples
   replay/         TripLog, TripScrub, TripShareBatch
@@ -217,6 +218,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   update/         SelfUpdater, ApkChoice, InstallSource, KeepUpdating
   diag/           DiagExporter, DiagScrub, NavTrace, CrashCatcher
   replay/         TripStore
+  media/          NowPlaying, MediaListener   the drive's media strip (10.2)
   streetview/     PanoramaView, StreetViewTiles
 ```
 
@@ -235,7 +237,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `FasterRouteAuto`, `Flock`, `FlockDetour`, `FlockNavAlert`, `FlockRouteAlert`,
   `FullPlaceLoad`, `GoogleFree`, `HideAdult`, `HideExternalLinks`, `HouseNumbers`,
   `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
-  `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
+  `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `NowPlaying`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RouteBarPref`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
@@ -11104,6 +11106,26 @@ or last chip scrolls the row all the way to that end.
   While paused, one tap resumes. A long press steps the voice (on, alerts only, off). The
   slide-out is the key path to the voice. The glyph shows pause or resume, the accent fill a held
   drive, a crossed speaker a muted one, a bell "Alerts only" (4.9).
+- Media controls (`MediaStrip`, issue #986): Settings > Navigation > "Media controls during a
+  drive" (`NowPlaying`, pref `media_controls`, off by default) puts a card 8 dp over the bar and 8
+  dp in from its sides, in the bar's colors: the cover (44 dp: the session's art, album art or
+  display icon, else a note glyph), the title and the artist, then speed, previous, play or pause
+  and next. It is inside `NavControls`' measured box, so the drive buttons, the speed box and the
+  camera's framing keep clear of it as they do of the bar. It reads the media sessions Android
+  lists to an app with notification access (`MediaSessionManager.getActiveSessions`, keyed on
+  `MediaListener`), the ones the phone's own media controls show, and listens to all of them.
+  It follows the first that is playing, else the first that names a track and is not in the none
+  or error state, in Android's order (`core/media/MediaControls.pick`), so a player that starts
+  takes over from a paused one. Play or pause is always there. Previous, next and speed show only
+  when the session's actions include `ACTION_SKIP_TO_PREVIOUS`, `ACTION_SKIP_TO_NEXT` and
+  `ACTION_SET_PLAYBACK_SPEED`. Speed steps through `MediaControls.SPEEDS` (1, 1.25, 1.5, 1.75 and
+  2, then 1 again); a speed set in the player between two steps goes to the next one up. A tap
+  on the title sends the session's activity intent (from Android 14 with the sender's background
+  start allowed), else the app's launcher intent. `MediaListener` reads no notification. With the
+  switch off it asks Android to unbind it (`requestUnbind`), so Vela is not kept running for it,
+  and turning the switch on asks to bind it again (`requestRebind`). With the switch on and no
+  access, Settings says so and has a button to Android's notification access page. The car
+  screen has no strip.
 - The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and
   names the next step in its short form (`NavStrings.cue`, 9.1), in up to two lines. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
   the tab is as wide as the card. Both widths are measured.
