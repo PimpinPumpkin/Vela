@@ -1660,9 +1660,9 @@ class MapViewModel @Inject constructor(
         }
         suggestJob = viewModelScope.launch {
             delay(SuggestDials.debounceMs()) // only fire once typing pauses (dial `suggestDebounceMs`)
-            val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) // suggestions near the viewport, like search
-            val vp0 = viewport
-            val spanM0 = vp0?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
+            val from = suggestWindow() // around the user, or a view dragged to by hand
+            val near = from.at
+            val spanM0 = from.spanM
             // ADDRESS queries ("123 main st") get a parallel Photon (OSM) lookup: it honors the
             // location bias properly, which is where Google's keyless suggest falls down. The two
             // fetches race concurrently; Photon's nearby addresses lead, Google's places follow.
@@ -2892,10 +2892,29 @@ class MapViewModel @Inject constructor(
     private fun shownFromYou(st: MapUiState, places: List<Place>): List<Place> =
         app.vela.core.search.ShownDistance.of(places, app.vela.core.search.ShownDistance.from(st.myLocation, st.myLocationStale))
 
+    /** Where the bare map was last dragged to, and when ([SuggestFrom.byHand]). */
+    private var draggedTo: LatLng? = null
+    private var draggedAtMs = 0L
+
+    /** The point and window the suggestions are asked for ([SuggestFrom]). */
+    private fun suggestWindow(): SuggestFrom.Window {
+        val vp = viewport
+        val span = vp?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
+        val view = plausibleBias(mapCenter)
+        val you = plausibleBias(_state.value.myLocation)
+        val inView = vp != null && you != null && you.lat in vp[0]..vp[2] && you.lng in vp[1]..vp[3]
+        val byHand = SuggestFrom.byHand(view, span, draggedTo, android.os.SystemClock.elapsedRealtime() - draggedAtMs, SuggestDials.dragMs())
+        return SuggestFrom.window(view, span, you, inView, byHand, SuggestDials.fromYou())
+    }
+
     /** Map settled after a user pan: offer "Search this area" while results show. */
     fun onCameraIdle(center: LatLng) {
         mapCenter = center
         idleTarget = center
+        if (_state.value.selected == null && _state.value.results.isEmpty()) {
+            draggedTo = center
+            draggedAtMs = android.os.SystemClock.elapsedRealtime()
+        }
         maybeOfferRouting()
         if (_state.value.results.isNotEmpty() && _state.value.selected == null) {
             _state.update { it.copy(showSearchThisArea = true) }

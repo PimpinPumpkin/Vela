@@ -7049,7 +7049,15 @@ when the feature ids match. Two requests at most.
 #### Suggestions and addresses
 
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
-  the keyless `/s?tbm=map&suggest=p` call biased to the viewport). Its pb's leading `!2i` is the
+  the keyless `/s?tbm=map&suggest=p` call biased to a point and a window height). The point is the
+  user when they are within 50 km of the view's center (`SuggestFrom.FAR_M`, the distance inside
+  which a submitted search ranks from them too), with the view's height, or at least 20 km
+  (`AROUND_YOU_M`) when they are not in the view. It is the view's center when the user is farther
+  off, and when they dragged the bare map (no place or results open) to it in the last
+  `suggestDragMin` (10) minutes and are not in it. The map keeps the view of the last place opened,
+  and the autocomplete lists a chain's branches around the point it gets: from Davis with the map
+  left over Sacramento, "starbucks" around the view gave four branches 22 to 26 km away, and
+  around the user the one at 0.9 km first. Dial `suggestFromYou` 0 always takes the view. Its pb's leading `!2i` is the
   cursor's place in the text and is always the text's length (`SuggestPb`): Google suggests for
   the text up to the cursor, so a shorter one suggests for the wrong words. It goes out once typing has
   paused for `suggestDebounceMs` (320 ms, 150 to 1,500) and only from `suggestMinChars`
@@ -13103,6 +13111,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
+| `suggestDragMin` | 10 | 0 to 120 | remote+adb | `MapAskDials.kt` | minutes a view the user dragged the bare map to stays the point the suggestions look around (5.6, Suggestions and addresses) |
+| `suggestFromYou` | 1 | switch | remote+adb | `MapAskDials.kt` | suggestions look around the user within 50 km of the view (`SuggestFrom`, 5.6); 0 looks around the view |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
 | `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |
