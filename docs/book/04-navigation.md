@@ -859,9 +859,12 @@ happens next depends on the candidate:
   a heading, so from a corner its route can begin on the cross street the other way; it is asked
   again 6 s later, up to four times.
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
-  steps, passes every remaining stop, takes between 40% and 90% of the time left (your road's
-  time from Google's alternate, when there is one), and does not start against you or behind
-  you. Accepted, such a route would have you off it at once. Its turn off your road must also be
+  steps, passes every remaining stop, saves at least 10% of the time left without claiming to
+  save more than 60%, and does not start against you or behind
+  you. The saving is Google's time for the road you are on less its time for the new one, both
+  from the same reply (`drivenRoad`). When the reply has no route on your road, only the stretches
+  the two do not share count (`apart`): your own time left can be minutes old, and in a crawl it
+  made the same road look slower than it was. Accepted, such a route would have you off it at once. Its turn off your road must also be
   at least 12 seconds ahead at your speed, or 150 m, when the answer lands, and an offer goes once
   that turn is 4 seconds away: taken past it, you were off the new route at once and heard
   "Rerouting" right after the line that announced it. A candidate without traffic never

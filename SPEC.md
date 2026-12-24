@@ -4251,6 +4251,8 @@ NETWORK_BACK_MIN_GAP_MS       10_000   NavSession.onNetworkBack at most this oft
 MIN_RECHECK_DISTANCE_M         1_500   no recheck this near the destination
 SAME_COURSE_M                    250   a candidate within this of the current line is the same course
 FASTER_THRESHOLD_S                90   minimum saving before a route is offered
+FASTER_MIN_SHARE                 0.1   ...and this share of the time left on the road being driven
+DRIVEN_APART_M                   100   Google's route on this road and the drive's own lie apart no more than this in all
 MIN_PLAUSIBLE_ETA_FRACTION       0.4   a candidate under this share of the time left is not offered
 STAND_IN_RETRY_MS             15_000   a stand-in whose new first turn was out of reach asks again after this
 STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the car round asks again after this
@@ -4332,6 +4334,19 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   `eta:` note all read the route's spans, so all of them show the held set and a jam that
   formed after the route was fetched. The trip notes `recheck: traffic ahead updated from the
   re-check` with the count of stretches ahead (`Route.stretchesAhead`), before and after.
+- What a saving is measured against. The re-check asks for every route Google gave (`googleSaid`),
+  before the look-alikes of a faster one are dropped from the answer, and takes the one on the very
+  road being driven (`NavSession.drivenRoad`: live traffic, from the car to the destination, and
+  neither line off the other, past `PART_TOL_M`, for more than `DRIVEN_APART_M` in all). Its time is
+  the baseline of the saving, recalibrates `etaScale`, and its spans and typical time are the road's,
+  whether the candidate counts as the same course or not. When the reply has no route on this road,
+  the baseline is the near alternate below, and without that the drive's own time left; then the
+  saving is no more than the two routes' own times differ by on the stretches they do not share
+  (`NavSession.apart`). The drive's own time is as old as the last re-check on this road and does not
+  move while the car crawls, so the same traffic read later looked like a saving: on recorded drives
+  three of four offers claimed 125 to 498 s where Google's times for the two roads were 29 to 42 s
+  apart. The notes end `measured against` with which of these it was. Dial `fasterSameReply`, 0 for
+  the drive's own time as before.
 - Different course, with traffic: the road being driven is read from Google's own alternate in
   the same reply that keeps to it (`NavSession.onCourseAlternate`: `GOOGLE_PROVISIONAL`, live
   traffic, ends within `REACH_TOLERANCE_M` of the destination, starts at the car, not
@@ -4396,8 +4411,9 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   up to `STAND_IN_TURN_WAITS` times per stand-in: a re-check asks without a heading, and from a
   corner its route can begin on the cross street the other way.
 - Different course: offered when it has traffic and real steps, covers every remaining stop,
-  saves more than `FASTER_THRESHOLD_S`, its ETA is between 0.4 and 0.9 of the time left (Google's
-  time for the current road when an alternate on it came back, above), and in
+  saves more than `FASTER_THRESHOLD_S` and at least `FASTER_MIN_SHARE` of the time left, takes no
+  less than `MIN_PLAUSIBLE_ETA_FRACTION` of it (Google's time for the current road when it came
+  back, above), and in
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
   it at once. Nor does a same-course gain take one. Nor is one offered whose turn off the road
   being driven (`partsAtM`) is, against where the car is when the answer lands, less than
@@ -6012,7 +6028,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   included, as the re-check notes count them) and the route's source.
 - A faster-route offer's notes: `recheck: offering faster route` with the saving, where the car
   is along the route (meters and step), how far ahead the offer's turn off the road is, and both
-  routes' distance and time left; then how it was answered, `accepted faster route by` or
+  routes' distance and time left, and what the saving was measured against; then how it was answered, `accepted faster route by` or
   `dismissed faster route by` a tap on the phone, the countdown, a tap on the car screen, or no
   answer before it expired (`fasterOfferTtlS`), with the same figures and how long the offer was
   up (`NavSession.FasterBy`). The place is the fix at the note's time. A taken offer's route
@@ -12887,6 +12903,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
 | `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line, at 15 m/s or the car's speed when faster, is not said, and the near line is the step's one approach line (4.6, Guidance) |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |
+| `fasterSameReply` | 1 | switch | remote+adb | `NavSession.kt` | a faster route's saving is measured against Google's time for the road being driven in the same reply, else only where the two routes differ (4.6); 0 measures it against the drive's own time left |
 | `fasterTurnOff` | 1 | switch | remote+adb | `NavSession.kt` | a faster route is offered only with its turn off the road being driven far enough ahead, and an offer up goes when the car reaches that turn (4.6, Rechecks and faster routes); 0 offers and takes it wherever the turn is |
 | `fasterTurnOffDropS` | 4 (`FASTER_TURN_OFF_DROP_S`) | 0 to 30 | remote+adb | `NavSession.kt` | an offer up is withdrawn once its turn off this road is this many seconds ahead at the car's speed (at least 40 m) |
 | `fasterTurnOffLeadS` | 12 (`FASTER_TURN_OFF_LEAD_S`) | 0 to 60 | remote+adb | `NavSession.kt` | a faster route is offered only when its turn off this road is at least this many seconds ahead at the car's speed, or `fasterTurnOffMinM` |

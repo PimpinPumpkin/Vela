@@ -171,6 +171,9 @@ interface MapDataSource {
         behind: List<LatLng> = emptyList(),
         // Filled in when the routes were judged against [departBearingDeg] or [behind].
         turnRound: TurnRoundVerdict? = null,
+        // Filled with every route Google gave, before the look-alikes of a faster one go: a drive's
+        // re-check reads the time of the road being driven from it.
+        googleSaid: MutableList<Route>? = null,
     ): List<Route>
 
     /** The open router's own routes from [origin] to [destination], best first, for a reroute's

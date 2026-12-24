@@ -1022,6 +1022,7 @@ class GoogleMapsDataSource @Inject constructor(
         budgetMs: Long?,
         behind: List<LatLng>,
         turnRound: app.vela.core.data.TurnRoundVerdict?,
+        googleSaid: MutableList<Route>?,
     ): List<Route> {
         // A GPX track being ridden answers bicycle trips to its end, reroutes included (TrackRide).
         if (mode == TravelMode.BICYCLE) app.vela.core.data.TrackRide.routeFor(http, destination, waypoints)?.let { return it }
@@ -1033,7 +1034,7 @@ class GoogleMapsDataSource @Inject constructor(
         if (!app.vela.core.data.LowDataMode.enabled) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             runCatching { app.vela.core.data.naming.RoadNameTiles.roadsAlong(listOf(destination)) }
         }
-        val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound)
+        val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound, googleSaid)
         // Off the caller's thread (the view model calls from Main): the tiles' protobuf is
         // decoded here. Every route at once, so a tile host that does not answer costs one wait.
         return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(onLine(r), urgent)) } }.awaitAll() } }.also { rs ->
@@ -1131,6 +1132,7 @@ class GoogleMapsDataSource @Inject constructor(
         budgetMs: Long?,
         behind: List<LatLng> = emptyList(),
         turnRound: app.vela.core.data.TurnRoundVerdict? = null,
+        googleSaid: MutableList<Route>? = null,
     ): List<Route> = io {
         // Mid-drive reroutes are URGENT: one shot per source, no divergence snap, no alternates
         // polish. The retry ladders below (3x OSRM + 3x Google with backoff) are right for a
@@ -1573,6 +1575,7 @@ class GoogleMapsDataSource @Inject constructor(
                 }
                 else -> googleD.await()
             }
+            googleSaid?.addAll(googleAll)
             // A REROUTE GOES THE WAY THE CAR IS GOING. Google's request has no heading, so from a
             // car that has just passed a turn its route often starts back the way the car came,
             // and since the driven line is Google's wherever it differs, the reroute said "turn

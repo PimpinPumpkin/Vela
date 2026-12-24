@@ -1675,7 +1675,8 @@ class NavSession @Inject constructor(
         val remainingStops = synchronized(stopLock) { stops.drop(passedStops) }
         val gen = sessionGen
         recheckJob = scope.launch {
-            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighwaysNow, avoidFerries = RoutingPrefs.avoidFerriesNow) }.getOrNull()
+            val googleSaid = ArrayList<Route>()
+            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, googleSaid = googleSaid, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighwaysNow, avoidFerries = RoutingPrefs.avoidFerriesNow) }.getOrNull()
                 .orEmpty()
             val candidate = replies.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
                 ?: run { note("recheck: no usable candidate"); return@launch }
@@ -1716,25 +1717,35 @@ class NavSession @Inject constructor(
             }
             val sameCourse = candidateEta > 0.0 &&
                 !app.vela.core.data.RouteGeometry.divergent(current, candidate, SAME_COURSE_M)
+            // Google's own route on the very road being driven, from the same reply, however alike
+            // the candidate is: a faster route that shares most of the road put it out of [replies],
+            // and the candidate was then measured against a time minutes old.
+            val sameReply = fasterSameReplyOn()
+            val driven = if (sameReply && trafficAware) drivenRoad(googleSaid + replies.filter { it.source == app.vela.core.model.RouteSource.GOOGLE_PROVISIONAL }, current, _state.value.nav.traveledM, car, dest) else null
+            val drivenEta = driven?.durationInTrafficSeconds?.takeIf { it > 0.0 }
+            // Before the time left is recalibrated: what the two routes take where they differ.
+            val byStretch = if (!sameReply || drivenEta != null) null else
+                apart(current, candidate, _state.value.nav.traveledM).seconds * etaScale - apart(candidate, current, 0.0).seconds
             if (sameCourse && remaining > 120.0 && trafficAware) {
-                etaScale = (etaScale * candidateEta / remaining).coerceIn(0.5, 2.5)
+                etaScale = (etaScale * (drivenEta ?: candidateEta) / remaining).coerceIn(0.5, 2.5)
             }
             // A route from the car on the line being driven: its live and typical times are the
             // trip's ahead, and they color the time left while fresh (TripTraffic).
-            if (sameCourse && trafficAware) aheadFrom(current, candidate)
+            if (sameCourse && trafficAware) aheadFrom(current, driven ?: candidate)
             // A candidate that goes another way most often goes round a jam on the road being
             // driven. Google's own alternate in the same reply that keeps to this road carries
             // this road's time and traffic now, jam included: the arrival time follows it, and a
             // faster route is measured against it, both times from one answer. Without it the
             // arrival time stayed at the last same-course re-check and the stale, shorter time
             // could hide a faster way round the jam.
-            val courseAlt = if (!sameCourse && trafficAware) onCourseAlternate(replies, current, car, dest) else null
+            val courseAlt = if (!sameCourse && trafficAware) driven ?: onCourseAlternate(replies, current, car, dest) else null
             val courseEta = courseAlt?.let { it.durationInTrafficSeconds ?: it.durationSeconds }?.takeIf { it > 0.0 }
             if (courseEta != null && remaining > 120.0) {
                 etaScale = (etaScale * courseEta / remaining).coerceIn(0.5, 2.5)
             }
             if (courseAlt != null && courseEta != null) aheadFrom(current, courseAlt)
-            val baseline = courseEta ?: remaining
+            val baseline = drivenEta ?: courseEta ?: remaining
+            val apartSaving = byStretch.takeIf { courseEta == null }
             // ABBREVIATED-STEPS SELF-HEAL: an OSRM blip mid-drive makes a reroute fall back to
             // Google's abbreviated steps (complete polyline, a fraction of the turns - the banner
             // and voice disagree with the blue line, user real-drive report 2026-07-14), and an
@@ -1838,7 +1849,7 @@ class NavSession @Inject constructor(
             // (TrafficHold), longer while the car itself crawls.
             if (trafficAware) {
                 val traveled = _state.value.nav.traveledM
-                val read = if (sameCourse || courseAlt == null) candidate else courseAlt
+                val read = driven ?: if (sameCourse || courseAlt == null) candidate else courseAlt
                 val until = if (sameCourse || courseAlt != null) Double.POSITIVE_INFINITY else partsAtM(current, candidate, traveled)
                 val slow = slowNow
                 val live = until?.let {
@@ -1857,7 +1868,15 @@ class NavSession @Inject constructor(
                     note("recheck: traffic ahead kept from $from, ${current.stretchesAhead(traveled)} congestion stretches$near")
                 }
             }
-            val saving = baseline - candidateEta
+            // With no time for this road in the reply, no more than the two routes differ by where
+            // they are apart: on the road they share, a lower time is only fresher traffic.
+            val saving = (baseline - candidateEta).let { if (apartSaving != null) minOf(it, apartSaving) else it }
+            val against = when {
+                drivenEta != null -> "Google's ${drivenEta.toInt()} s for this road in the same reply"
+                courseEta != null -> "Google's ${courseEta.toInt()} s for near this road in the same reply"
+                apartSaving != null -> "the stretches they do not share (${(baseline - candidateEta).toInt()} s on the whole trip)"
+                else -> "the time left"
+            }
             // The same roads are not a faster route: a lower time for them is fresher traffic, and
             // the arrival time above has already taken it. Offered, it was the road being driven.
             if (sameCourse && app.vela.core.data.RouteGeometry.sameRoad(current.polyline, candidate.polyline)) {
@@ -1877,7 +1896,7 @@ class NavSession @Inject constructor(
             // the same trip to a fraction of the time left is a bad route, not a real faster path. And only
             // when its ETA is traffic-aware and its steps are real (never trade a healthy route for an
             // abbreviated one on the strength of an incomparable ETA).
-            val plausible = candidateEta in (baseline * MIN_PLAUSIBLE_ETA_FRACTION)..(baseline * 0.9)
+            val plausible = candidateEta >= baseline * MIN_PLAUSIBLE_ETA_FRACTION && saving >= baseline * FASTER_MIN_SHARE
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
                 // Under the least saving picked in Settings, and smaller offers not wanted (#1029).
                 if (!app.vela.core.data.RoutingPrefs.offersFaster(saving)) {
@@ -1898,7 +1917,7 @@ class NavSession @Inject constructor(
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps), at ${nowAt.toInt()} m " +
                     "along the route (step ${_state.value.nav.stepIndex}), its turn off this road ${partAt?.let { "${(it - nowAt).toInt()} m ahead" } ?: "unknown"}; " +
                     "this route ${_state.value.remainingDistance.toInt()} m / ${_state.value.remainingDuration.toInt()} s left, " +
-                    "faster ${candidate.distanceMeters.toInt()} m / ${(candidate.durationInTrafficSeconds ?: candidate.durationSeconds).toInt()} s")
+                    "faster ${candidate.distanceMeters.toInt()} m / ${(candidate.durationInTrafficSeconds ?: candidate.durationSeconds).toInt()} s; measured against $against")
                 fasterPartAtM = partAt ?: Double.NaN
                 fasterOfferedAtMs = SystemClock.elapsedRealtime()
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
@@ -1912,7 +1931,7 @@ class NavSession @Inject constructor(
                 note(
                     "recheck: kept current route (candidate saves ${saving.toInt()} s, traffic=$trafficAware, " +
                         "abbreviated=${candidate.abbreviatedSteps}, plausible=$plausible, sameCourse=$sameCourse, " +
-                        "named ${candidate.namedTurns} of ${candidate.turns} turns against ${current.namedTurns} of ${current.turns})",
+                        "named ${candidate.namedTurns} of ${candidate.turns} turns against ${current.namedTurns} of ${current.turns}), measured against $against",
                 )
             }
         }
@@ -2847,6 +2866,41 @@ class NavSession @Inject constructor(
                 !app.vela.core.data.RouteGeometry.divergent(current, alt, SAME_COURSE_M)
         }
 
+        /** Google's route among [said] on the very road being driven, from [traveledM] on: with live
+         *  traffic, from the car to [dest], neither line leaving the other for more than
+         *  [DRIVEN_APART_M]. The fastest of them when Google gave two. */
+        fun drivenRoad(said: List<Route>, current: Route, traveledM: Double, car: LatLng, dest: LatLng): Route? = said.filter { r ->
+            r.hasLiveTraffic && r.polyline.size >= 2 && r.polyline.last().distanceTo(dest) <= REACH_TOLERANCE_M && startsAtCar(r.polyline, car) &&
+                apart(r, current, 0.0).meters <= DRIVEN_APART_M && apart(current, r, traveledM).meters <= DRIVEN_APART_M
+        }.minByOrNull { it.durationInTrafficSeconds ?: Double.MAX_VALUE }
+
+        /** How much of a route lies on road another does not run on, and how long it takes there. */
+        data class Apart(val meters: Double, val seconds: Double)
+
+        /** [route] past [fromM], read against [other]'s line every [PART_STEP_M]: what lies farther
+         *  than [PART_TOL_M] from it. The seconds are the route's own ([NavEngine.secondsBeyond]). */
+        fun apart(route: Route, other: Route, fromM: Double): Apart {
+            if (route.polyline.size < 2 || other.polyline.size < 2) return Apart(0.0, 0.0)
+            val grid = app.vela.core.data.RouteGeometry.SegmentGrid(other.polyline, RouteProjection.cumulative(other.polyline))
+            val cum = RouteProjection.cumulative(route.polyline)
+            var meters = 0.0
+            var seconds = 0.0
+            var off = Double.NaN // where the stretch being read began
+            var m = fromM.coerceAtLeast(0.0)
+            fun close(at: Double) {
+                if (off.isNaN()) return
+                meters += at - off
+                seconds += NavEngine.secondsBeyond(route, off) - NavEngine.secondsBeyond(route, at)
+                off = Double.NaN
+            }
+            while (m < cum.last()) {
+                if (grid.along(RouteProjection.pointAt(route.polyline, cum, m), PART_TOL_M) != null) close(m) else if (off.isNaN()) off = m
+                m += PART_STEP_M
+            }
+            close(cum.last())
+            return Apart(meters, seconds.coerceAtLeast(0.0))
+        }
+
         /** How finely, and how close, a fresh route is read against the current line for where
          *  it parts from it ([partsAtM]); the same step and tolerance as `transferSpans`. */
         private const val PART_STEP_M = 25.0
@@ -2924,6 +2978,15 @@ class NavSession @Inject constructor(
             return perp <= CAR_ON_CANDIDATE_M
         }
         const val FASTER_THRESHOLD_S = 90.0        // only offer if it saves real time
+        /** ...and this share of the time left on the road being driven. */
+        const val FASTER_MIN_SHARE = 0.1
+        /** The road being driven and Google's route on it may lie apart this far in all: the way out
+         *  of a lot, the last meters to the door. */
+        const val DRIVEN_APART_M = 100.0
+        /** The dial `fasterSameReply`: a faster route's saving is measured against Google's time for
+         *  this road in the same reply, or against the stretches the two routes do not share. 0
+         *  measures it against the drive's own time left, as before. */
+        fun fasterSameReplyOn(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("fasterSameReply", 1.0) >= 0.5
         /** An offer nobody answered is dropped after this long (dial `fasterOfferTtlS`). The
          *  phone's card counts down 10 s; this is for when no card is counting. */
         const val FASTER_OFFER_TTL_S = 45.0
