@@ -239,7 +239,9 @@ signs and verifies its own output) and commit both files to main. A new field ne
 `tuning` is a flat name-to-number map read through `Calibration.tune(key, default)`. A missing
 key means the compiled default, so adding a dial needs no schema change. `tune` reads
 `adb shell setprop debug.vela.tune.<key> <n>` first, then the bundle, then the default, so any
-dial can be tried on one phone without a push. Dials that open the app up for inspection read
+dial can be tried on one phone without a push. A second map, `tuningCanary`, is read only by
+canary builds and wins over `tuning` there, so a dial can be turned on for canary alone before
+the fleet gets it. Dials that open the app up for inspection read
 the adb property alone, so a bundle cannot turn them on. A push is undone only by a newer one,
 so a dial that sizes or times something is held to a safe range where it is read.
 
@@ -470,10 +472,10 @@ the place page, up to `FIRST_REVIEWS = 10`, and read again up to twice when fewe
 or the place's review count, whichever is smaller. The list is kept for 6 hours, so a reopened
 place shows it without the page. The rest are on the All reviews page.
 
-Two one-request feeds are built and off. Maps' feed (`qv9Egd`, `nativeReviewFeed`) gives a new
+There are two one-request feeds. Maps' feed (`qv9Egd`, `nativeReviewFeed`) gives a new
 session about five reviews with no paging, and for a session with the full view Google expects a
-single-use token that only its own page creates. Google Search's feed (`GetLocalBoqProxy`,
-`searchReviews`) is outside Maps' limited view and pages 20 reviews at a time to the end. With
+single-use token that only its own page creates, so it is off. Google Search's feed
+(`GetLocalBoqProxy`, `searchReviews`, on in the published settings) is outside Maps' limited view and pages 20 reviews at a time to the end. With
 either on, the tab asks the feed once, and the page runs only when the feed comes back empty or
 limited. Search's page token goes back to Search only, and a refusal from Search holds every
 search for `searchRefusalHoldS`, the page included.
@@ -486,7 +488,7 @@ The details page loads only when no try returned popular times or a review count
 during a drive or with the route chooser open.
 
 Since Google's signed-out Maps view dropped popular times, a reply with a review count and no
-week is the usual answer. With `searchPopularTimes` on, such a reply is final for the retries, and
+week is the usual answer. With `searchPopularTimes` on (canary builds), such a reply is final for the retries, and
 the week is read from Google Search's result page for the place instead
 (`WebPopularTimesFetcher.fetch(p, popularOnly = true)`, `SearchPopularTimesParser`). That view
 skips images, fonts and media, and the answer is kept for 7 days (1 day for a place with none).

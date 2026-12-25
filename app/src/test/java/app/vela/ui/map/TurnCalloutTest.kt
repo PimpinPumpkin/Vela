@@ -6,6 +6,7 @@ import app.vela.core.data.TrafficControl
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
+import app.vela.core.model.Route
 import app.vela.core.model.distanceTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,12 +34,13 @@ class TurnCalloutTest {
         assertEquals(TurnCallout.LEFT, turnCalloutFor(turn(ManeuverType.SHARP_RIGHT), line(left = false), "Oak Avenue", emptyList(), emptyList())!!.side)
     }
 
-    @Test fun `a light on the corner keeps the tail there and nudges the bubble along the cross street away from the turn`() {
-        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
+    @Test fun `a camera on the corner keeps the tail there and nudges the bubble along the cross street away from the turn`() {
+        val cam = listOf(AlprCamera(pt(0.0, 300.0)))
+        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList(), cam)!!
         // The new street runs west; the bubble is moved east on screen, a few dp, at any zoom.
         assertTrue(c.at.distanceTo(pt(0.0, 300.0)) < 1.0)
         assertEquals(90.0, c.nudgeDeg!!, 1.0)
-        val r = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
+        val r = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", emptyList(), cam)!!
         assertEquals(270.0, r.nudgeDeg!!, 1.0)
         // Clear of anything, no nudge.
         assertEquals(null, turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList(), emptyList())!!.nudgeDeg)
@@ -70,11 +72,41 @@ class TurnCalloutTest {
         assertEquals(pt(0.0, 290.0), c.controlAt)
     }
 
-    @Test fun `a light on the corner the route does not call the turn's keeps the bubble plain`() {
-        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
+    @Test fun `a light or stop sign drawn on the corner shows in the bubble with no mark on the route, a slight turn's too`() {
+        for (type in listOf(ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT)) {
+            val c = turnCalloutFor(turn(type), line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
+            assertEquals(TurnCallout.LIGHT, c.control)
+            assertEquals(pt(0.0, 300.0), c.controlAt)
+            assertEquals(null, c.nudgeDeg)
+        }
+        // A stop sign a few meters short of the corner, and one on its node.
+        for (n in listOf(289.0, 303.0)) {
+            val s = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", listOf(stop(0.0, n)), emptyList())!!
+            assertEquals(TurnCallout.STOP, s.control)
+            assertEquals(pt(0.0, n), s.controlAt)
+        }
+    }
+
+    @Test fun `an unmarked stop sign past the corner is the new street's and stays on the map`() {
+        val c = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", listOf(stop(12.0, 300.0)), emptyList())!!
         assertEquals(null, c.control)
         assertEquals(null, c.controlAt)
-        assertEquals(90.0, c.nudgeDeg!!, 1.0)
+        assertEquals(270.0, c.nudgeDeg!!, 1.0)
+    }
+
+    @Test fun `an unmarked light nearer the step before's corner is that corner's`() {
+        fun route(prevN: Double) = Route(
+            line(left = true),
+            listOf(app.vela.core.model.RouteLeg(500.0, 50.0, null, listOf(
+                Maneuver(ManeuverType.DEPART, "Head north", pt(0.0, 0.0), prevN, 5.0),
+                Maneuver(ManeuverType.TURN_RIGHT, "Turn right", pt(0.0, prevN), 300.0 - prevN, 5.0, road = "Elm Street"),
+                turn(ManeuverType.TURN_LEFT),
+            ))),
+            500.0, 50.0, null,
+        )
+        val near = listOf(light(0.0, 278.0))
+        assertEquals(null, turnCalloutFor(route(275.0), 2, "Oak Avenue", near, emptyList())!!.control)
+        assertEquals(TurnCallout.LIGHT, turnCalloutFor(route(100.0), 2, "Oak Avenue", near, emptyList())!!.control)
     }
 
     @Test fun `a stop sign at the turn shows in the bubble, and a light wins over it`() {

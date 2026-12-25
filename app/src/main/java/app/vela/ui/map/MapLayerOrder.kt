@@ -84,6 +84,9 @@ object MapLayerOrder {
     /** Water names, under Liberty's ids (Bright and Positron share them) and Fiord's and Black's. */
     val WATER_LABELS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")
 
+    /** The unseen boxes along the route that the water names keep off in a drive. */
+    const val WATER_CLAIM = "vela-water-claim"
+
     /** One-way arrows, under Liberty's ids and Bright's and Black's. A drive hides them all. */
     val ONE_WAY_ARROWS = setOf("road_one_way_arrow", "road_one_way_arrow_opposite", "road_oneway", "road_oneway_opposite")
 
@@ -123,6 +126,9 @@ object MapLayerOrder {
         // imagery on they draw above the photo, where the look puts them, or it covers them
         // ([waterLift]).
         Group("water labels", 30, WATER_LABELS, highest = 35, withImagery = 63..120),
+        // Unseen boxes along the route in a drive, right above the water names, which keep off
+        // them (`DriveWaterLabels`).
+        Group("water label claim", 30, setOf(WATER_CLAIM), highest = 38),
         Group(
             "roads", 40,
             setOf("vela-plaza", "vela-trails", "vela-bikeroutes"),
@@ -286,6 +292,10 @@ object MapLayerOrder {
         if (road < 0) return null
         return WaterSink(layers[road].id, layers.drop(road + 1).filter { it.id in WATER_LABELS }.map { it.id })
     }
+
+    /** The claim the water names keep off: over the sunk names and under the roads, so it places
+     *  just before the names and after everything else. Null on a style with no road layer. */
+    fun waterClaim(stack: LayerStack): Slot? = waterSink(stack)?.let { Slot.Below(it.under) }
 
     /** With imagery on, the water names go just above [above], the imagery's top layer, each of
      *  [move] (those under it, bottom to top) in its own order, or the photo covers them. */
