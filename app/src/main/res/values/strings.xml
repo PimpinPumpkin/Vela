@@ -568,6 +568,7 @@
     <string name="place_origin_unlinked">From %1$s · not matched on Google</string>
     <string name="place_origin_plain">From %1$s</string>
     <string name="place_also_at_location">Also at this location</string>
+    <string name="place_at_this_place">At this place</string>
     <string name="place_open">Open</string>
     <string name="place_people_also_search">People also search for</string>
     <string name="place_photo_caption">Photo · %1$s</string> <!-- format -->
@@ -1223,6 +1224,8 @@
     <string name="settings_voice_volume_louder">Louder</string>
     <string name="settings_voice_volume_loudest">Loudest</string>
     <string name="settings_voice_volume_hint">How loud spoken directions play over your media, with the Vela voice or a voice from your phone.</string>
+    <string name="settings_voice_bluetooth">Play voice over Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Off, directions play from the phone while a car or headset is connected over Bluetooth. Calls and Android Auto are not affected.</string>
     <string name="place_avoid_not_honored">These routes may still use tolls, highways, or ferries: Google could not be reached to route around them, and the open router cannot. In a downloaded area Vela avoids them offline.</string>
     <string name="settings_lists_export_hint">Back up your lists to a file, or restore them on another device. Import also takes a list from Google Takeout\'s Saved folder (one CSV per list); each place in it is looked up, so it needs a connection.</string>
     <string name="settings_backup_title">Settings backup</string>
