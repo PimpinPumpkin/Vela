@@ -1,6 +1,6 @@
 {
   "_comment": "Vela scraper calibration — remotely updatable. The app fetches this file from the repo at launch and adopts it when 'version' is HIGHER than the version compiled into the installed build (Calibration.DEFAULT). To ship a fix without an app update: edit the drifted field(s) below, BUMP 'version', and commit to main. Endpoint hosts must stay on google.com (the app rejects anything else). Field-index paths the parsers read are still compiled in (a later phase).",
-  "version": 31,
+  "version": 32,
   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36",
   "secChUa": "\"Chromium\";v=\"160\", \"Google Chrome\";v=\"160\", \"Not)A;Brand\";v=\"99\"",
   "chromeFullVersion": "160.0.8195.45",
@@ -282,6 +282,7 @@
     "searchReviews": 1
   },
   "tuningCanary": {
-    "bridgeReroute": 1
+    "bridgeReroute": 1,
+    "searchPopularTimes": 1
   }
 }
