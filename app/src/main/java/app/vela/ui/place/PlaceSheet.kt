@@ -1177,10 +1177,12 @@ fun PlaceSheet(
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
-            // this location". Tap to open one.
+            // this location". On an address or a point they are the businesses at it,
+            // under Google's "At this place" (AddressBusinesses). Tap to open one.
             if (placesHere.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.place_also_at_location), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
+                val hereTitle = if (!place.isListing() && app.vela.core.search.AddressBusinesses.on()) R.string.place_at_this_place else R.string.place_also_at_location
+                Text(stringResource(hereTitle), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
                 placesHere.forEach { other ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpenPlace(other) }.padding(vertical = 10.dp),
@@ -3094,7 +3096,7 @@ fun RouteDetailSheet(
                 }
                 step?.line?.let { LinePill(it) }
                 Text(
-                    title ?: step?.headsign ?: step?.line?.name.orEmpty(),
+                    routeDetailHeader(title, step?.headsign, step?.line?.name),
                     style = MaterialTheme.typography.titleMedium,
                     color = ink,
                     maxLines = 2,
@@ -3493,6 +3495,16 @@ private fun BikeShareTripSummary(t: TransitItinerary, dim: Color) {
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/** The stop list's title beside the line pill: the board's "line · headsign" without the line
+ *  name the pill already shows, else the run's headsign, else the line name. */
+internal fun routeDetailHeader(title: String?, headsign: String?, pillName: String?): String {
+    val t = title ?: headsign ?: pillName.orEmpty()
+    if (pillName.isNullOrBlank()) return t
+    val rest = t.removePrefix("$pillName · ")
+    if (rest != t) return rest
+    return if (t == pillName && !headsign.isNullOrBlank()) headsign else t
 }
 
 /** A color-filled line badge (e.g. a blue "Amtrak Thruway"), mirroring Google's
