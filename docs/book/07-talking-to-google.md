@@ -545,7 +545,10 @@ not carry the browser identity.
 
 One switch in Settings > Privacy (`ui/GoogleFree`, pref `google_free`, off by default),
 mirrored into the core module's `NoGoogle` flag and checked wherever a Google request would
-start. A new install is asked first: the page after the welcome screen (`GoogleChoice` in
+start. While it is on, "Driving times from Bing" (`ui/BingDrivingTimes`, pref
+`bing_driving_times`, on by default) asks Bing Maps once per direct planned drive for live
+traffic time so the open router's route list still carries traffic times and colors
+([SPEC 4.2](../../SPEC.md#live-driving-times-without-google-bing)). A new install is asked first: the page after the welcome screen (`GoogleChoice` in
 `WelcomeScreen.kt`) offers "Use Google", preselected, and "No Google", each with a line on what
 it gives and what Google sees, and sets the switch before the map is composed. "Choose what
 Google is used for" on that page opens the per-feature switches, the same list Settings >

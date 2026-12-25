@@ -6,6 +6,7 @@ import android.content.Context
 import app.vela.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
 import app.vela.core.config.CalibrationStore
 import app.vela.core.config.Notice
 import app.vela.core.data.CalibrationNeededException
@@ -7996,8 +7997,16 @@ class MapViewModel @Inject constructor(
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
         routeJob = viewModelScope.launch {
             try {
-                val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                // Under "Use Vela without Google", ask Bing once beside the open router for live
+                // driving traffic, laid over every alternative as a ratio (SPEC 4.2).
+                val trafficAsk = if (RouteListTraffic.wanted(mode, app.vela.ui.GoogleFree.on.value, stops.isNotEmpty(), offlineNow())) {
+                    async { RouteListTraffic.ask(origin, dest) }
+                } else null
+                val rawRoutes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
+                val live = if (rawRoutes.isEmpty()) { trafficAsk?.cancel(); null }
+                    else trafficAsk?.let { ask -> kotlinx.coroutines.withTimeoutOrNull(RouteListTraffic.WAIT_MS) { ask.await() } }
+                val routes = RouteListTraffic.apply(rawRoutes, live)
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
                 _state.update {

@@ -1105,6 +1105,8 @@
     <string name="settings_google_uses_hint">Turn one off and Vela stops asking Google for it. Each switch is also on its own page.</string>
     <string name="settings_google_uses_traffic">Traffic and routes</string>
     <string name="settings_google_free_links">Open shared Google Maps links</string>
+    <string name="settings_bing_driving_times">Driving times from Bing</string>
+    <string name="settings_bing_driving_times_hint">With Google off, a planned drive asks Bing Maps once for live traffic time so the route list still shows traffic times and colors. Microsoft receives your IP and the trip\'s start and end.</string>
     <string name="settings_maps_links">Google Maps links</string>
     <string name="settings_storage">Store downloaded regions on</string>
     <string name="settings_storage_internal">Internal storage</string>
