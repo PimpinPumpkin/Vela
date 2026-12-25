@@ -59,7 +59,7 @@ class AreaCityTypedRegionTest {
         override suspend fun directions(
             origin: LatLng, destination: LatLng, mode: TravelMode, waypoints: List<LatLng>,
             avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, urgent: Boolean,
-            departBearingDeg: Double?, budgetMs: Long?, behind: List<LatLng>, turnRound: app.vela.core.data.TurnRoundVerdict?,
+            departBearingDeg: Double?, budgetMs: Long?, behind: List<LatLng>, turnRound: app.vela.core.data.TurnRoundVerdict?, googleSaid: MutableList<app.vela.core.model.Route>?,
         ): List<Route> = emptyList()
     }
 }
