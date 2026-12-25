@@ -172,7 +172,7 @@ open walk its whole gallery and up to 50 reviews, which means more page loads.
 
 Popular times come from Google Search: a hidden `google.com/search` page for the place, asked when
 its details came without a week, and once in 15 minutes for a place that is open now, for how busy it
-is at the moment. A remote setting, off, takes reviews from Search too, 20 at a time. Both send the
+is at the moment. A remote setting, on, takes reviews from Search too, 20 at a time. Both send the
 same things as the Maps pages: the place's name and address or Google's id for it, and the session
 cookie. Popular times are kept on the phone for 7 days (15 minutes with a live value, 1 day for a
 place with none) and deleted by Android's Clear cache, "Clear history" and "Clear map cache".
