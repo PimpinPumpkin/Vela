@@ -498,7 +498,7 @@ The details page loads only when no try returned popular times or a review count
 during a drive or with the route chooser open.
 
 Since Google's signed-out Maps view dropped popular times, a reply with a review count and no
-week is the usual answer. With `searchPopularTimes` on (canary builds), such a reply is final for the retries, and
+week is the usual answer. With `searchPopularTimes` on, such a reply is final for the retries, and
 the week is read from Google Search's result page for the place instead
 (`WebPopularTimesFetcher.fetch(p, popularOnly = true)`, `SearchPopularTimesParser`). That view
 skips images, fonts and media, and the answer is kept for 7 days (1 day for a place with none).
