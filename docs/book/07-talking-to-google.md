@@ -529,6 +529,16 @@ off gives every piece a single try. The method table is in
 [SPEC 3.7](../../SPEC.md#37-hidden-webview-scrapes). `VelaPlaceLoad` logcat lines say which
 path each piece took.
 
+Some places come back with no hours, phone or website from Google, and with Google off most do. Vela
+asks Apple Maps, Bing and DuckDuckGo about an opened place at the same time and fills the empty
+fields, each with a note saying whose it is. Settings > Privacy > "Fill missing place details from"
+has a switch per company, all on by default. A candidate counts only when its name agrees and it
+stands at the same address, has the same phone number, or is within 75 m. Google's value always wins,
+also when it comes later. None of the three needs a key in the code: Apple's page gives every visitor
+a token, and Vela reads it there when it is needed. With Google off the same three also give search results
+their ratings, hours and photos
+([SPEC 5.9](../../SPEC.md#59-details-from-apple-maps-bing-and-duckduckgo)).
+
 ### The request counter
 
 `core/net/GoogleUsage` counts every request the phone sends to a Google host, by purpose and by

@@ -1141,6 +1141,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Load reviews only when I tap | `ReviewsOnTap`, `reviews_on_tap`, off | a Show reviews button replaces the scroll trigger (`reviewsAwaitingTapFor`, `loadReviewsNow`); the rating card's Show reviews on the overview counts as that tap and opens the tab loading (issue #845); overrides `FullPlaceLoad` for reviews |
 | Places > Load photos only when I tap | `PhotosOnTap`, `photos_on_tap`, off | the photo request waits for a Show photos button (`photosAwaitingTapFor`, `loadPhotosNow`) |
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
+| Privacy > Fill missing place details from | `PlaceSourcePrefs`; `apple_details`, `bing_details`, `duck_details`; on | one switch each for Apple Maps, Bing Maps and DuckDuckGo, which fill what Google leaves empty on a place page and, with Google off, in the results (5.9) |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
 | Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the zoom gestures and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
@@ -7904,6 +7905,60 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.9 Details from Apple Maps, Bing and DuckDuckGo
+
+A place page takes the fields Google leaves empty from three other sources
+(`core/placedata`, `MapViewModel.requestFallbackDetails`). Settings > Privacy > "Fill missing place
+details from" has one switch per company, all on by default (`PlaceSourcePrefs`, prefs
+`apple_details`, `bing_details`, `duck_details`, mirrored into `PlaceSources.allowed`), and a pushed
+dial can stop each for everyone (`applePlacesOff`, `bingPlacesOff`, `duckPlacesOff`).
+
+- When. At once beside Google when a place is opened, and with Google off too. A place that stays on
+  Vela's own data (Google off, "Look up tapped places on Google" off, or no Google match) is asked
+  about as well (`FallbackEntry.subject`). Never offline, in low data mode, for a dropped pin, a bare
+  address, a transit stop's label, or the name of a town, a district or an island (`FallbackGate`).
+- What is asked (`fetchFallbackDetails`). The three at the same time, each with 7 s, and one Overpass
+  request for the place's OpenStreetMap tags when Google gave no feature groups. After two failures
+  in a row a source rests for 2 minutes, then 10, then 30 (`ProviderCircuitBreaker`).
+  - Apple Maps (`AppleMapsPlaces`): `/data/search` on `maps.apple.com` with the name and the street
+    line. When it refuses, the place's own page, `/place?place-id=`, whose HTML has the same data. The
+    id comes from Apple's map search (`api.apple-mapkit.com/v1/search`), which wants a token. The
+    pass for that token is read from Apple's home page, which gives it to every visitor, when it is
+    needed. No key or token is in the code. The token stays in memory until 2 minutes before its half
+    hour ends.
+  - Bing (`BingPlaceCard`): one page, `bingPlacePath`, with one `data-entity` JSON per candidate and
+    the full card of the first.
+  - DuckDuckGo (`DuckDuckGoPlaces`): `duckPlacePath`, one JSON reply. It also names Apple's id for
+    the place, and the place's page opens by that id (`/place?auid=`) in one request without a token,
+    so Apple's search is not needed.
+- The match (`PlaceMatcher`). A candidate is the place when its name agrees and it stands at the same
+  house number and street, has the same local phone number, or is within 75 m; never more than 1 km
+  away (`RowReach`). A longer name that ends in a department ("Pharmacy", "Parking") is another place.
+- What is taken (`PlaceFallbackMerge`). Only fields that are empty: category, address, phone,
+  website, the week's hours, menu link, star rating with its count, price range, description (Bing),
+  closed for good or for now (only while Google shows no status and no hours), a holiday week within
+  7 days, an emergency room's own hours (Apple), and the groups of the About block. Apple's own 0 to
+  100 score is not stars and is not shown. An item of the About block shows a check when a source
+  says yes, a cross when one says no, and nothing when two sources disagree (`AboutFromSources`). A
+  Monday first week is turned to start today, as Google's does.
+- Google's value wins. When it lands later it takes the place of the filled one (`reclaim`). The rating
+  a page was opened with from a result row stays, so row and page show one figure.
+- The credit. `Place.fallbackSources` holds the source per field. The page says "From Apple Maps"
+  under the hours, the contact rows, the rating card and the About block.
+- The clock. Apple and DuckDuckGo name the place's time zone (`PlaceZones`), and the open or closed
+  line is worked out in it.
+- With Google off, or no Google listing: photos from the first source that has any, and buttons for
+  Reserve, Order, Book a room and Tickets that open the partner's page (`withPartners`).
+- Search with Google off (`AppleListEnrich`): one Apple Maps list for the same words over the view (at
+  least 0.02 degrees wide), or DuckDuckGo's when Apple refuses. Rows take the fields of their own
+  match, places Vela's data lacks are added for a kind of place, and rows with a rating and a photo
+  come first. The page waits 3 s at most. A row still without a rating or photo asks by name when it
+  comes on screen (`ResultRowLookup`), four at a time, kept 24 hours. A row found closed for good
+  leaves once the list is still (`ClosedRowExit`). Not on a phone with little memory.
+- Kept: 15 minutes per place, 1 minute when only one source knew it (`FallbackCacheTtl`).
+- The hosts are compiled in; the paths are in the calibration bundle (section 11).
+- The reviews the replies carry are read and merged but not shown here.
+
 ---
 
 ## 6. Map rendering
@@ -12644,6 +12699,11 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingPlacePath`, `duckPlacePath`, `appleBootstrapPath`, `appleSearchPath`, `applePlacePath`: the
+  paths and queries of the pages the other place sources answer on (5.9), with `{QUERY}`, `{LAT}`,
+  `{LNG}` or `{ID}`, and `{N}`, `{S}`, `{E}`, `{W}` for Bing's box. The hosts are compiled in. One that
+  misses a part, does not start with `/`, or is longer than 1,000 characters is dropped and the
+  compiled path stands.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12841,6 +12901,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientSlimRefetch` | 1 | switch | remote+adb | `FanoutDials.kt` | the one refetch of a cold session's stripped pool |
 | `ambientTerms` | 15 | 1 to 15 | remote+adb | `FanoutDials.kt` | cap on the nearby-places fan-out's category searches; keeps places, school, park first (cap 8 = the lean set) |
 | `ambientZoomDelta` | 0.8 | 0.3 to 3 | remote+adb | `MapAskDials.kt` | a zoom change this large asks again |
+| `applePlacesOff` | 0 | switch | remote+adb | `PlaceSources.kt` | no request to Apple Maps for place details (5.9) |
 | `arriveAheadDeg` | 35 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line, its direction over the last 8 m, has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
 | `arriveAheadRouterDeg` | 20 (`NavEngine.ARRIVE_AHEAD_ROUTER_DEG`) | 0 keeps every such side, else up to `arriveAheadDeg` | remote+adb | `NavEngine.kt` | the same for a side the router read against its own line (an OSRM, Valhalla or on-phone route): taken away only this near straight on |
 | `arriveDetourM` | 5 (`NavEngine.ARRIVE_DETOUR_M`) | 0 to 40 | remote+adb | `NavEngine.kt` | the straight-line arrivals (40 m moving, 60 m stopped) count on the line only when the line left to the arrival is at most this longer than the straight line to it: no arriving before a last corner, such as the turn into a lot (4.6, Guidance) |
@@ -12849,6 +12910,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bingPlacesOff` | 0 | switch | remote+adb | `PlaceSources.kt` | no request to Bing for place details (5.9) |
 | `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
 | `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
 | `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |
@@ -12899,6 +12961,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
 | `driveCameraShare` | 0.25 | 0 to 1 | remote+adb | `DriveOptions.kt` | the most a Drive options camera replan's pick may add, as a share of the fastest answer's time; the lesser of this and `driveCameraMaxS` counts |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
+| `duckPlacesOff` | 0 | switch | remote+adb | `PlaceSources.kt` | no request to DuckDuckGo for place details (5.9) |
 | `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
 | `exitEarlyM` | 3200 (`EXIT_EARLY_M`) | 1600 to 5000 | remote+adb | `VoiceDials.kt` | meters before the exit the two-mile line is said |
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |

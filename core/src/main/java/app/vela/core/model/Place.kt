@@ -36,6 +36,8 @@ data class Place(
     val website: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
+    /** Booking and ordering buttons with a page of their own (SPEC 5.9): Reserve, Order, Book a room, Tickets. */
+    val actions: List<PlaceAction> = emptyList(),
     val openNow: Boolean? = null,
     val statusText: String? = null, // Google's own status, e.g. "Open · Closes 9 PM"
     val permanentlyClosed: Boolean = false, // dead POI — still searchable, hidden from the map
@@ -44,6 +46,13 @@ data class Place(
                                             // Google-style ("resilient when the owner updates the notice")
 
     val hours: List<String> = emptyList(),
+    /** Extra hours sets beside the weekly hours: a hospital's emergency room, a holiday week. */
+    val specialHours: List<SpecialHoursRow> = emptyList(),
+    /** A web page with the menu, from Apple Maps, Bing or DuckDuckGo. */
+    val menuUrl: String? = null,
+    /** Field name to the source that filled it ("Apple Maps", "Bing") because Google left it empty
+     *  (SPEC 5.9). A field not listed came from Google or the place's own data. */
+    val fallbackSources: Map<String, String> = emptyMap(),
     // In-store departments with their OWN schedules (a grocery store's pharmacy, fuel
     // station, liquor counter, delivery/pickup windows) — Google's [118] list. Names have
     // the redundant store prefix stripped ("Safeway Pharmacy" → "Pharmacy").
@@ -108,6 +117,33 @@ data class Place(
     @kotlinx.serialization.Transient
     val locationHidden: Boolean = false,
 )
+
+/** One extra hours set of a place: [label] ("Emergency room", "Special hours") and [lines], one per day. */
+@Serializable
+data class SpecialHoursRow(val label: String, val lines: List<String>) {
+    /** The one text every line shares ("Open 24 hours"), or null when the days differ, there are fewer
+     *  than seven (a dated holiday keeps its dates) or the text is blank. */
+    val uniformText: String?
+        get() = if (lines.size < 7) null
+        else lines.map { it.substringAfter(": ", it).trim() }.distinct().singleOrNull()?.takeIf { it.isNotEmpty() }
+}
+
+/** A booking or ordering button: [kind] as in [app.vela.core.placedata.PartnerKinds], [label] its full
+ *  text, [shortLabel] the one on a pill ("Reserve"). */
+@Serializable
+data class PlaceAction(
+    val kind: Int,
+    val label: String,
+    val shortLabel: String? = null,
+    val url: String,
+    /** The partner behind it by name ("OpenTable"), when known. */
+    val provider: String? = null,
+    /** The partner's own page, when [url] is Google's. */
+    val directUrl: String? = null,
+)
+
+/** A review site's own average and count for a place. */
+data class ProviderTotal(val provider: String, val rating: Double?, val count: Int?)
 
 /** A Photon hit's main OpenStreetMap tag, [key]=[value] (`place=city`, `boundary=administrative`,
  *  `shop=supermarket`), Photon's own [type] for it (`city`, `state`, `house`, `street`), and the
@@ -237,7 +273,16 @@ data class HourBusyness(val hour: Int, val occupancy: Int)
 /** One section of Google's "About" panel, e.g. title="Service options",
  *  items=["Outdoor seating","Takeout","Dine-in"]. */
 @Serializable
-data class AboutSection(val title: String, val items: List<String>)
+data class AboutSection(
+    val title: String,
+    val items: List<String>,
+    /** The same items with whether the place offers each. Empty when the source lists only what it offers. */
+    val entries: List<AboutItem> = emptyList(),
+)
+
+/** One feature of a place and whether it is offered ("Delivery", false). */
+@Serializable
+data class AboutItem(val label: String, val offered: Boolean = true)
 
 /** A single user review. [rating] is 1..5; [text] is null for rating-only reviews;
  *  [photos] are user-attached photo URLs (thumbnail-sized), empty when none. */

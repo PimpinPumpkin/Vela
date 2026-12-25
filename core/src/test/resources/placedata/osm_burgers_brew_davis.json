@@ -1,0 +1,73 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-11-30T16:11:31Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 575303927,
+  "lat": 38.5444325,
+  "lon": -121.7435071,
+  "tags": {
+    "addr:city": "Davis",
+    "addr:housenumber": "493",
+    "addr:postcode": "95616",
+    "addr:state": "CA",
+    "addr:street": "B Street",
+    "amenity": "restaurant",
+    "cuisine": "burger;fries;drinks",
+    "delivery": "no",
+    "name": "Burgers and Brew",
+    "outdoor_seating": "yes",
+    "smoking": "no",
+    "takeaway": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 45208377,
+  "center": {
+    "lat": 38.5447847,
+    "lon": -121.7435324
+  },
+  "tags": {
+    "addr:housenumber": "316",
+    "amenity": "restaurant",
+    "building": "commercial"
+  }
+},
+{
+  "type": "way",
+  "id": 45208382,
+  "center": {
+    "lat": 38.5444027,
+    "lon": -121.7434970
+  },
+  "tags": {
+    "addr:housenumber": "403",
+    "addr:street": "Restaurant",
+    "amenity": "restaurant",
+    "building": "commercial",
+    "name": "Burgers and Brew"
+  }
+},
+{
+  "type": "way",
+  "id": 45208388,
+  "center": {
+    "lat": 38.5446491,
+    "lon": -121.7434479
+  },
+  "tags": {
+    "addr:housenumber": "310",
+    "amenity": "restaurant",
+    "building": "commercial"
+  }
+}
+
+  ]
+}
