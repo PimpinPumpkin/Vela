@@ -1856,7 +1856,7 @@ fun MapScreen(
             BottomOverlay.NAV_CONTROLS -> Column(
                 Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
-                    .landscapeColumn(landscapeChrome, sidePanelWidthDp)
+                    .navColumn(landscapeChrome, sidePanelWidthDp)
                     .navBarHost(landscapeChrome),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -4516,7 +4516,7 @@ private fun BoxScope.NavTurnBanner(
         // exactly what you need to see while driving.
         modifier = Modifier
             .align(if (landscapeChrome) Alignment.TopStart else Alignment.TopCenter)
-            .landscapeColumn(landscapeChrome, sidePanelWidthDp)
+            .navColumn(landscapeChrome, sidePanelWidthDp)
             .statusBarsPadding()
             .padding(8.dp)
             .coversMap() // docs/dpad.md, map keys
@@ -7011,6 +7011,20 @@ private fun androidx.compose.foundation.layout.BoxScope.ScaleBarReader(
  */
 private fun speedBoxLift(movingFree: Boolean): androidx.compose.ui.unit.Dp =
     if (movingFree && app.vela.ui.SpeedDisplay.on.value) SPEED_BOX_LIFT_DP else 0.dp
+
+/** The landscape turn card's width: as wide as Google's on the same screen. */
+internal val NAV_CARD_LANDSCAPE_DP = 396.dp
+
+/** [landscapeColumn] for the turn card and the bar under it: [NAV_CARD_LANDSCAPE_DP] plus 8 dp a side, plus the display
+ *  cutout the column pads in by first, never wider than the side panel. */
+@Composable
+private fun Modifier.navColumn(landscape: Boolean, panelDp: androidx.compose.ui.unit.Dp): Modifier =
+    landscapeColumn(
+        landscape,
+        minOf(panelDp, NAV_CARD_LANDSCAPE_DP + 16.dp + with(LocalDensity.current) {
+            WindowInsets.displayCutout.getLeft(this, androidx.compose.ui.unit.LayoutDirection.Ltr).toDp()
+        }),
+    )
 
 /**
  * Route and nav chrome in landscape is a LEFT column (issue #297): width-capped to the side panel

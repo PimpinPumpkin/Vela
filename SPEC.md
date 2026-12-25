@@ -11041,10 +11041,9 @@ or last chip scrolls the row all the way to that end.
   list. Beside a route shield the direction is the language's word (`NavStrings.shieldDirection`:
   "NORTH" in English, the letter where a language has none). On the card both take the card's
   text color, the direction word too (it is 70 percent in the step list).
-- The live card is Google's green (`NavBannerGreen`, #00654F), or its night teal
-  (`NavBannerTeal`, #015F61) while the map is dark (`isMapDark`), and its "Then" tab is #005643 by
-  day and #005153 at night (the night tab sampled off Google Maps, the day one the day green
-  darkened by the same ratio). A swiped-ahead step is Google's preview gray (`NavPreviewGray`,
+- The live card is one green by day and night (`NavBannerGreen`, #015F61), and its "Then" tab
+  is #005153 (both sampled off Google Maps). In landscape the card and the bar under it are 396 dp
+  wide (`NAV_CARD_LANDSCAPE_DP`), never wider than the side panel. A swiped-ahead step is Google's preview gray (`NavPreviewGray`,
   #5F6368) with no "Preview" line, as on Google's card; a screen reader hears "Preview, tap to
   resume" as the card's state. All of them carry white text in Vela's own light, dark and AMOLED
   themes. With Material You colors in use (`wallpaperColorsInUse`) the card takes the

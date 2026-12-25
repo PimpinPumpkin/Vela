@@ -186,25 +186,23 @@ fun ManeuverBanner(
     // live card shows the coming turn.
     // Google's banner is a DARK FREEWAY GREEN (#00654F, pixel-sampled off the
     // app): white ink, Roboto (the app font - no brand font on the banner).
-    // Vela's own theme draws Google's card: the day green, the night teal while the map is dark,
-    // and a swiped-ahead step in Google's preview gray, all with white ink. With the wallpaper's
+    // Vela's own theme draws Google's card: one green by day and night, and a swiped-ahead step
+    // in Google's preview gray, all with white ink. With the wallpaper's
     // colors on, the card takes them: the live card the scheme's primary container and a
     // swiped-ahead step its surface variant, each with its own ink. The "Then" tab under the live
     // card is a shade darker than the card either way.
-    val night = app.vela.ui.theme.isMapDark()
     val material = app.vela.ui.theme.wallpaperColorsInUse()
     val scheme = MaterialTheme.colorScheme
     val container = when {
         material -> if (previewing) scheme.surfaceVariant else scheme.primaryContainer
         previewing -> NavPreviewGray
         // Waiting for a route, not guiding: a paler green.
-        else -> (if (night) NavBannerTeal else NavBannerGreen).let { if (offRoute) androidx.compose.ui.graphics.lerp(it, androidx.compose.ui.graphics.Color.White, 0.19f) else it }
+        else -> NavBannerGreen.let { if (offRoute) androidx.compose.ui.graphics.lerp(it, androidx.compose.ui.graphics.Color.White, 0.19f) else it }
     }
     val content = if (material) (if (previewing) scheme.onSurfaceVariant else scheme.onPrimaryContainer)
     else androidx.compose.ui.graphics.Color.White
     val thenContainer = when {
         material -> androidx.compose.ui.graphics.lerp(container, androidx.compose.ui.graphics.Color.Black, 0.15f)
-        night -> NavThenTeal
         else -> NavThenGreen
     }
     val previewSaid = stringResource(R.string.nav_preview_tap_resume)
@@ -531,14 +529,9 @@ internal const val LANE_SHOW_M = app.vela.core.nav.TurnCard.LANE_SHOW_M
  *  their order and stay together inside a line in a right-to-left language. */
 internal fun bidiIsolate(text: String): String = "\u2068" + text + "\u2069"
 
-/** Google's nav-banner freeway green, pixel-sampled off the Maps app (#00654F). */
-internal val NavBannerGreen = androidx.compose.ui.graphics.Color(0xFF00654F)
-
-/** Google's night teal for the live card, and the darker "Then" tab under each card: the night tab
- *  is sampled off Google Maps; the day tab is the day green darkened by the same ratio. */
-internal val NavBannerTeal = androidx.compose.ui.graphics.Color(0xFF015F61)
-internal val NavThenTeal = androidx.compose.ui.graphics.Color(0xFF005153)
-internal val NavThenGreen = androidx.compose.ui.graphics.Color(0xFF005643)
+/** The live card's green, by day and night, and the darker "Then" tab under it. */
+internal val NavBannerGreen = androidx.compose.ui.graphics.Color(0xFF015F61)
+internal val NavThenGreen = androidx.compose.ui.graphics.Color(0xFF005153)
 
 /** Google's card for a swiped-ahead step and the lane strip under it, sampled off Google Maps. */
 internal val NavPreviewGray = androidx.compose.ui.graphics.Color(0xFF5F6368)
