@@ -5,6 +5,7 @@ import app.vela.core.data.TrafficControl
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
+import app.vela.core.model.Route
 import app.vela.core.model.distanceTo
 import app.vela.core.nav.RouteProjection
 import app.vela.ui.AppTune
@@ -65,52 +66,83 @@ private const val TURN_CALLOUT_SIDE_CLEAR_M = 15.0
  *  `STOP_AT_TURN_M`). */
 private const val TURN_CALLOUT_CONTROL_M = 30.0
 
+/** A stop sign the route does not mark counts for a turn up to this far past its corner: on the
+ *  junction's own node, which the route's corner can miss by a couple of meters
+ *  (`RouteProjection.STOP_JUNCTION_NODE_M`). Further on it stands on the new street. */
+private const val TURN_CALLOUT_STOP_PAST_M = 5.0
+
 /**
- * The light or stop sign turn [m] is at, for its bubble: the first the route marks
+ * The light or stop sign turn [m] is at, for its bubble. First the ones the route marks
  * (`Maneuver.lightAtTurn`, then `stopAtTurn`, the voice's order in `NavEngine.lightCue`) that the
  * map also draws within [TURN_CALLOUT_CONTROL_M] of [corner], with the nearest such drawn one. A
  * mark with nothing of its kind drawn there shows nothing: a signal node the route counts beside
  * the junction can sit where the map draws only the stop sign, and the bubble must not show a
- * light on a corner with a stop sign. None while the `lightInBubble` dial is 0.
+ * light on a corner with a stop sign.
+ *
+ * Then, on a turn to a side, a light or stop sign the map draws at the corner with no mark: the
+ * marks are the voice's, which has none on a slight turn, in a parking lot or in a language with no
+ * light phrase, and the sign drawn there would sit half under the bubble. It must be nearer this
+ * corner than the steps' before and after ([others]), and a stop sign not past the corner
+ * ([past]), where it holds other traffic. None while the `lightInBubble` dial is 0.
  */
-private fun turnControl(m: Maneuver, corner: LatLng, controls: List<TrafficControl>): Pair<String, TrafficControl>? {
+private fun turnControl(
+    m: Maneuver, corner: LatLng, controls: List<TrafficControl>, others: List<LatLng> = emptyList(), past: (LatLng) -> Boolean = { false },
+): Pair<String, TrafficControl>? {
     // The dial puts the bubble back as it was: plain, and stepping off the corner's light.
     if (!AppTune.on("lightInBubble", true)) return null
-    val marks = listOfNotNull(
-        (TurnCallout.LIGHT to TrafficControl.Kind.SIGNAL).takeIf { m.lightAtTurn },
-        (TurnCallout.STOP to TrafficControl.Kind.STOP).takeIf { m.stopAtTurn },
-    )
-    for ((control, kind) in marks) {
-        val drawn = controls.filter { it.kind == kind }.minByOrNull { it.loc.distanceTo(corner) } ?: continue
-        if (drawn.loc.distanceTo(corner) < TURN_CALLOUT_CONTROL_M) return control to drawn
+    fun drawn(kind: TrafficControl.Kind) = controls.filter { it.kind == kind && it.loc.distanceTo(corner) < TURN_CALLOUT_CONTROL_M }
+    val light = TurnCallout.LIGHT to TrafficControl.Kind.SIGNAL
+    val stop = TurnCallout.STOP to TrafficControl.Kind.STOP
+    for ((control, kind) in listOfNotNull(light.takeIf { m.lightAtTurn }, stop.takeIf { m.stopAtTurn })) {
+        drawn(kind).minByOrNull { it.loc.distanceTo(corner) }?.let { return control to it }
+    }
+    if (sideOf(m) == TurnCallout.CENTER) return null
+    for ((control, kind) in listOf(light, stop)) {
+        drawn(kind).filter { c ->
+            val d = c.loc.distanceTo(corner)
+            others.none { it.distanceTo(c.loc) < d } && (kind != TrafficControl.Kind.STOP || d <= TURN_CALLOUT_STOP_PAST_M || !past(c.loc))
+        }.minByOrNull { it.loc.distanceTo(corner) }?.let { return control to it }
     }
     return null
 }
 
+/** Which way turn [m]'s bubble reaches from its tail: away from the turn, or over it. */
+private fun sideOf(m: Maneuver): String = when (m.type) {
+    ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> TurnCallout.RIGHT
+    ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> TurnCallout.LEFT
+    else -> TurnCallout.CENTER
+}
+
+/** The callout for [route]'s step [step], with the corners of the steps either side of it, so a
+ *  light that belongs to one of them stays on the map. */
+internal fun turnCalloutFor(route: Route?, step: Int, label: String, controls: List<TrafficControl>, cameras: List<AlprCamera>): TurnCallout? {
+    val steps = route?.maneuvers ?: return null
+    val others = listOfNotNull(steps.getOrNull(step - 1)?.takeIf { it.type != ManeuverType.DEPART }, steps.getOrNull(step + 1)).map { it.location }
+    return turnCalloutFor(steps.getOrNull(step), route.polyline, label, controls, cameras, others)
+}
+
 /**
  * The callout for turn [m] on route line [poly], named [label], kept clear of the drawn [controls]
- * and [cameras]. A turn at a light or a stop sign shows it in the bubble ([turnControl],
- * [TurnCallout.control]); its drawn glyph is [TurnCallout.controlAt], which the map leaves out and
- * the bubble does not dodge. A left or right turn's tail stays on the corner; with other furniture
+ * and [cameras]. A turn at a light or a stop sign shows it in the bubble ([turnControl], which
+ * leaves the ones nearer [others], the corners either side, alone; [TurnCallout.control]); its
+ * drawn glyph is [TurnCallout.controlAt], which the map leaves out and the bubble does not dodge. A left or right turn's tail stays on the corner; with other furniture
  * there it gets [TurnCallout.nudgeDeg], the new street's direction mirrored through the corner,
  * along which the map moves the bubble a few dp, so it never lands on the arrow. Any other turn
  * steps into the new street, as before.
  */
-internal fun turnCalloutFor(m: Maneuver?, poly: List<LatLng>, label: String, controls: List<TrafficControl>, cameras: List<AlprCamera>): TurnCallout? {
+internal fun turnCalloutFor(m: Maneuver?, poly: List<LatLng>, label: String, controls: List<TrafficControl>, cameras: List<AlprCamera>, others: List<LatLng> = emptyList()): TurnCallout? {
     if (m == null) return null
-    val side = when (m.type) {
-        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> TurnCallout.RIGHT
-        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> TurnCallout.LEFT
-        else -> TurnCallout.CENTER
-    }
+    val side = sideOf(m)
     val cum = if (poly.size < 2) null else RouteProjection.cumulative(poly)
     val at = cum?.let { RouteProjection.alongMeters(poly, it, m.location, 120.0) }
     if (cum == null || at == null) {
-        val c = turnControl(m, m.location, controls)
+        val c = turnControl(m, m.location, controls, others)
         return TurnCallout(m.location, label, side, control = c?.first, controlAt = c?.second?.loc)
     }
     val corner = RouteProjection.pointAt(poly, cum, at)
-    val c = turnControl(m, corner, controls)
+    val before = RouteProjection.pointAt(poly, cum, at - TURN_CALLOUT_SIDE_CLEAR_M)
+    val after = RouteProjection.pointAt(poly, cum, at + TURN_CALLOUT_SIDE_CLEAR_M)
+    val c = turnControl(m, corner, controls, others) { it.distanceTo(after) < it.distanceTo(before) }
     val control = c?.first
     val shown = c?.second?.loc
     val furniture = controls.mapNotNull { f -> f.loc.takeIf { f !== c?.second } } + cameras.map { it.loc }

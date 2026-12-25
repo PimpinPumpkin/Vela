@@ -165,11 +165,11 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 Settings > Performance > "Load all photos and reviews" (off by default) makes every place you
 open walk its whole gallery and up to 50 reviews, which means more page loads.
 
-Two remote settings, both off, take reviews and popular times from Google Search instead: the
-reviews 20 at a time from Search's review feed, and the week from a hidden `google.com/search`
-page for the place. They send the same things as the Maps pages: the place's name and address or
-Google's id for it, and the session cookie. Popular times read that way are kept on the phone for
-7 days (1 day for a place with none) and deleted by Android's Clear cache, "Clear history" and
+Two remote settings take reviews and popular times from Google Search instead: the reviews 20 at
+a time from Search's review feed (on), and the week from a hidden `google.com/search` page for
+the place (on in canary builds, off in the others). They send the same things as the Maps pages:
+the place's name and address or Google's id for it, and the session cookie. Popular times read
+that way are kept on the phone for 7 days (1 day for a place with none) and deleted by Android's Clear cache, "Clear history" and
 "Clear map cache".
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but

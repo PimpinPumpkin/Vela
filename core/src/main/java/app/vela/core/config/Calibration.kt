@@ -132,6 +132,9 @@ data class Calibration(
     // call site, so an old bundle can never break a new app (and vice versa). SPEC 11.5 lists
     // every dial; `TuningDialsTest` keeps that table and the code in step.
     val tuning: Map<String, Double> = emptyMap(),
+    /** Dials for canary builds only ([TuneOverride.canaryBuild]), read ahead of [tuning] there and
+     *  never elsewhere, so a pushed value reaches canary builds alone. */
+    val tuningCanary: Map<String, Double> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly
     // the kind of thing that should be a config edit, not an app release (the transit gate had no
@@ -223,10 +226,12 @@ data class Calibration(
     /** Full Chrome build for the client hints; see VelaConfig.CHROME_FULL_VERSION. */
     val chromeFullVersion: String = app.vela.core.VelaConfig.CHROME_FULL_VERSION,
 ) {
-    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then the
-     *  bundle's value, then [def]. A value that is not a finite number is skipped. */
+    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then in a
+     *  canary build the bundle's [tuningCanary], then the bundle's [tuning], then [def]. A value
+     *  that is not a finite number is skipped. */
     fun tune(key: String, def: Double): Double =
         TuneOverride.reader?.invoke(key)?.takeIf { it.isFinite() }
+            ?: (if (TuneOverride.canaryBuild) tuningCanary[key]?.takeIf { it.isFinite() } else null)
             ?: tuning[key]?.takeIf { it.isFinite() }
             ?: def
 
@@ -591,4 +596,8 @@ data class Calibration(
  */
 object TuneOverride {
     @Volatile var reader: ((String) -> Double?)? = null
+
+    /** This build is a canary (its version name ends in `-canary`), set by `:app` at start:
+     *  [Calibration.tuningCanary] applies. */
+    @Volatile var canaryBuild = false
 }
