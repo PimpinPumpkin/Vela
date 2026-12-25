@@ -200,6 +200,8 @@ class MapLayerOrderTest {
                 slot = MapLayerOrder.Slot.Above(id)
             }
             place(L(MapLayerOrder.NAV_SHIELDS, "symbol"), MapLayerOrder.routeShields(stack))
+            // DriveWaterLabels: the boxes the water names keep off, none with imagery on.
+            if (!sat) MapLayerOrder.waterClaim(stack)?.let { place(L(MapLayerOrder.WATER_CLAIM, "symbol"), it) }
             return this
         }
 
@@ -316,6 +318,20 @@ class MapLayerOrderTest {
             problems.isEmpty(),
         )
         assertTrue("KNOWN entries that no longer happen, remove them: ${stale.map { it.why }}", stale.isEmpty())
+    }
+
+    @Test fun `in a drive the water names' claim draws above every water name and under the route`() {
+        var seen = 0
+        for (look in looks.keys) for ((name, ids) in scenarios(look)) {
+            val claim = ids.indexOf(MapLayerOrder.WATER_CLAIM)
+            if (claim < 0) continue
+            seen++
+            val top = ids.indices.filter { ids[it] in MapLayerOrder.WATER_LABELS }.maxOrNull()
+            if (top != null) assertTrue("$look $name: a water name above its claim", claim > top)
+            val route = ids.indices.filter { ids[it] in MapLayerOrder.ROUTE_PIECES }.minOrNull()
+            if (route != null) assertTrue("$look $name: the claim above the route", claim < route)
+        }
+        assertTrue("no drive with a claim", seen >= looks.size)
     }
 
     @Test fun `water names draw under the roads and the route`() {
