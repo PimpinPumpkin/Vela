@@ -688,7 +688,7 @@ class MapViewModel @Inject constructor(
      *  collector below adds to it. */
     private var routeLatin: Map<String, String> = emptyMap()
 
-    init {
+    private fun startUp() {
         // The route on screen brings its Latin names, in the preview as on the drive, so the step
         // list, the card and the prepared opener show and say them from the start.
         viewModelScope.launch {
@@ -13265,6 +13265,10 @@ class MapViewModel @Inject constructor(
         // to an arbitrary address across the surrounding metro, not just the blocks that were on screen.
         const val GEOCODE_PAD_DEG = 0.09
     }
+
+    // Last on purpose: startUp() reaches background threads, and a property declared below an init block
+    // is still null to them (a `by lazy` one throws). Here every property is set.
+    init { startUp() }
 }
 
 /** Smallest absolute angle between two compass bearings, in degrees (0..180). */
