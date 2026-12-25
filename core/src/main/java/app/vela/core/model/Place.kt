@@ -183,6 +183,9 @@ data class PlaceDetails(
     /** The place's category and a closure Google marked: a map label's first reply may lack both. */
     val category: String? = null,
     val temporarilyClosed: Boolean = false,
+    /** An address's reply: the businesses Google lists "At this place" on it
+     *  (`AddressBusinesses.fromReply`). Empty for a business. */
+    val atThisPlace: List<Place> = emptyList(),
     /** The name in the app's language, the one in the place's own script and Google's type, for a place opened with the map's words. */
     val name: String? = null,
     val nativeName: String? = null,
@@ -192,7 +195,7 @@ data class PlaceDetails(
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed
+        category == null && !temporarilyClosed && atThisPlace.isEmpty()
 }
 
 /** How Google's map draws a place (`core.gtiles.GPlaces`): its icon ([look]), its text as broken into lines ([text]; [local] the same in the place's script), its
