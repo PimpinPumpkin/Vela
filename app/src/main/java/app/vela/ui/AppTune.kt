@@ -14,6 +14,7 @@ object AppTune {
      *  `VelaApp` calls it before anything is injected. */
     fun install() {
         TuneOverride.reader = ::local
+        TuneOverride.canaryBuild = app.vela.BuildConfig.VERSION_NAME.endsWith("-canary")
     }
 
     fun value(key: String, default: Double): Double = CalibrationStore.latest.tune(key, default)
