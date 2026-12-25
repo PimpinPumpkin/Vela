@@ -2730,7 +2730,6 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
                             color = if (phone != null) MaterialTheme.colorScheme.primary else dim,
                             modifier = if (phone != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable {
                                 val dialable = "tel:" + phone.filter { it.isDigit() || it == '+' }
-                                PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                                 runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                             } else Modifier,
                         )
