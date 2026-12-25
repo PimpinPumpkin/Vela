@@ -337,6 +337,19 @@ class WorldAreaTablesTest {
         assertEquals("my-district", SafetyProfiles.at(LatLng(1.4927, 103.7414))?.id)
     }
 
+    @Test fun `western australia districts carry overlay residents and perth resolves by outline`() = runBlocking {
+        val t = AreaTables.load("au_wa_districts.json")
+        assertEquals(15, t.rows.size)
+        assertEquals(t.rows.keys, t.rings.keys)
+        assertTrue(t.ref!!.residents in 2_500_000..3_300_000)
+        assertTrue(t.rows.values.all { it.violence != null && it.robbery != null && it.vehicle != null && it.theft != null && it.person == null })
+        val d = source("au-wa", Http { null }).load(req(LatLng(-31.9505, 115.8605))) as AreaData
+        assertEquals("Perth District", d.areaName)
+        assertTrue(d.generalTheft)
+        assertEquals("au-wa", SafetyProfiles.at(LatLng(-31.9505, 115.8605))?.id)
+        assertEquals("au-sa", SafetyProfiles.at(LatLng(-34.9285, 138.6007))?.id)
+    }
+
     @Test fun `act suburbs come before new south wales and a place outside them is handed to it`() = runBlocking {
         val t = AreaTables.load("au_act_suburbs.json")
         assertTrue(t.rows.size in 100..140)

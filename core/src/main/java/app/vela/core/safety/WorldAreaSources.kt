@@ -58,7 +58,7 @@ object WorldAreaProfiles {
         SafetyProfile("co-municipality", "Colombia", 53_000_000, AreaTables.load("co_municipalities.json").outlineBoxes(0.03), "co-municipality", fixedBaseline = true),
         SafetyProfile("pe-district", "Peru", 34_000_000, AreaTables.load("pe_districts.json").outlineBoxes(0.03), "pe-district", fixedBaseline = true),
         SafetyProfile("cl-comuna", "Chile", 20_000_000, AreaTables.load("cl_comunas.json").outlineBoxes(0.03), "cl-comuna", fixedBaseline = true),
-        SafetyProfile("au-wa", "Western Australia", 2_980_000, listOf(b(-35.5, 112.8, -13.5, 129.0)), "au-wa", fixedBaseline = true),
+        SafetyProfile("au-wa", "Western Australia", 2_980_000, AreaTables.load("au_wa_districts.json").outlineBoxes(0.0), "au-wa", fixedBaseline = true),
         SafetyProfile("ar-ba-comuna", "Buenos Aires", 3_100_000, AreaTables.load("ar_ba_comunas.json").outlineBoxes(0.003), "ar-ba-comuna", fixedBaseline = true),
         SafetyProfile("au-nt", "Northern Territory", 260_000, AreaTables.load("au_nt_areas.json").outlineBoxes(0.0), "au-nt", fixedBaseline = true),
         p("tw-township", "Taiwan", 23_400_000, b(21.8, 119.3, 25.4, 122.1), "tw-township"),
@@ -150,7 +150,10 @@ object WorldAreaSources {
             "sg-npc", "Singapore Police Force, offences by neighbourhood police centre (Singapore Open Data Licence); SingStat population by planning area overlaid on the centre boundaries",
             "sg_npc.json", AreaUnit.NEIGHBOURHOOD, AreaTableSource.POLYGONS, fetcher,
         ),
-        WaPoliceSource(fetcher),
+        AreaTableSource(
+            "au-wa", "WA Police Force crime time series (personal use under the site terms); WAPOL-002 district boundaries; ABS estimated resident population by SA2",
+            "au_wa_districts.json", AreaUnit.REGION, AreaTableSource.POLYGONS, fetcher,
+        ),
         AreaTableSource(
             "au-act", "ACT Policing crime statistics by suburb (CC BY 4.0); ABS Census 2021 population and suburb boundaries",
             "au_act_suburbs.json", AreaUnit.NEIGHBOURHOOD, AreaTableSource.POLYGONS, fetcher, otherwise = NswBocsSource(fetcher),
