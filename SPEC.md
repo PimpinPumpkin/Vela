@@ -5865,7 +5865,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   box (the Korean call only for a view under one degree across); the Castle Rock 511 sites take layer names;
   every other feed is one fixed URL cached whole and cut to the view.
 - Formats: WZDx work zones, Open511, Castle Rock 511, Digitraffic, Transport for London, NSW Live Traffic,
-  NZTA, DATEX II (v2 and v3 GML), Quebec, South Australia and the Korean UTIC. Taiwan's
+  NZTA, DATEX II (v2 and v3 GML), Quebec, Calgary, South Australia and the Korean UTIC. Taiwan's
   events need a key of their own, so they are not here. Each parser in `IncidentParsers` takes the raw reply and returns the
   `RoadIncident`s inside the box that are active at the given time; a reply that does not parse gives an empty list.
 - `IncidentKind` ranks closure, lane closure, crash, weather hazard, construction and hazard. A feed's closure

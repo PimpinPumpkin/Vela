@@ -8,7 +8,7 @@ import app.vela.core.data.OpenServiceDials
  * catalog: it is what the app asks when no official feed covers the view or has nothing in it.
  */
 object IncidentFeeds {
-    enum class Format { WZDX, OPEN511, DIGITRAFFIC, TFL, NSW, NZTA, CASTLE, DATEX, QUEBEC, SA, UTIC }
+    enum class Format { WZDX, OPEN511, DIGITRAFFIC, TFL, NSW, NZTA, CASTLE, DATEX, QUEBEC, SA, UTIC, CALGARY }
 
     class Feed(
         val id: String,
@@ -52,6 +52,10 @@ object IncidentFeeds {
             "https://ws.mapserver.transports.gouv.qc.ca/swtq?service=wfs&version=2.0.0&request=getfeature&typename=ms:chantiers_mtmdet&srsname=EPSG:4326&outputformat=geojson",
         ), ttlMs = 3 * 60_000L),
         castle("511on.ca", box(41.6, -95.2, 56.9, -74.3), "Incidents", "Closures", "ConstructionClosures", "CurrentRoadwork"),
+        castle("511.alberta.ca", box(49.0, -120.0, 60.0, -110.0), "Incidents", "Closures", "Construction", "WeatherIncidents", "WeatherAlerts", "WindWarnings"),
+        Feed("data.calgary.ca", Format.CALGARY, box(50.80, -114.35, 51.25, -113.85), listOf(
+            "https://data.calgary.ca/resource/35ra-9556.json?\$where=modified_dt_utc%20IS%20NOT%20NULL&\$order=modified_dt_utc%20DESC&\$limit=80",
+        ), ttlMs = 3 * 60_000L),
         // United States: Castle Rock 511 sites
         castle("511ga.org", box(30.3, -85.7, 35.0, -80.8), "Incidents", "IncidentClosures", "Construction", "ConstructionClosures"),
         castle("fl511.com", box(24.4, -87.7, 31.1, -79.9), "Incidents", "Closures", "RoadConditionIncident"),

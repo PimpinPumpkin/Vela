@@ -413,6 +413,33 @@ object IncidentParsers {
         return out
     }
 
+    /** City of Calgary traffic incidents (open data, Socrata JSON). The feed keeps old rows, so one not touched for 6 hours is dropped. */
+    fun calgary(body: String, source: String, box: IncidentBox?, now: Long): List<RoadIncident> {
+        val out = ArrayList<RoadIncident>()
+        val maxAgeMs = 6L * 3_600_000L
+        for (i in parse(body).arr().orEmpty()) {
+            val lat = i["latitude"].s()?.toDoubleOrNull() ?: i["latitude"].d() ?: continue
+            val lng = i["longitude"].s()?.toDoubleOrNull() ?: i["longitude"].d() ?: continue
+            val mod = i["modified_dt_utc"].s()?.let { s ->
+                val iso = if (s.endsWith("Z") || s.contains("+")) s else "${s}Z"
+                timeMs(iso)
+            }
+            if (mod != null && now - mod > maxAgeMs) continue
+            val info = i["incident_info"].s().orEmpty().trim()
+            val desc = i["description"].s().orEmpty().trim()
+            val combined = "$info $desc"
+            val kind = when {
+                Regex("\\b(?:snow|ice|icy|unplowed|drifting|blizzard|sleet|freezing)\\b", RegexOption.IGNORE_CASE).containsMatchIn(combined) -> IncidentKind.WEATHER
+                Regex("\\b(?:blocking|blocked)\\b.*\\blane", RegexOption.IGNORE_CASE).containsMatchIn(combined) -> IncidentKind.LANE_CLOSURE
+                Regex("\\b(?:vehicle|collision|crash|pedestrian|ems|multi-vehicle)\\b", RegexOption.IGNORE_CASE).containsMatchIn(combined) -> IncidentKind.ACCIDENT
+                else -> kindOf(combined, IncidentKind.HAZARD)
+            }
+            val id = i["id"].s()?.ifBlank { null } ?: "$lat,$lng"
+            add(out, box, RoadIncident("calgary:$id", kind, lat, lng, info.take(90), desc.take(200), source))
+        }
+        return out
+    }
+
     /** CityAlert `api/incidents?format=json` (infra category): official 511 items only, never news or police rows. */
     fun cityAlert(body: String, box: IncidentBox?): List<RoadIncident> {
         val out = ArrayList<RoadIncident>()

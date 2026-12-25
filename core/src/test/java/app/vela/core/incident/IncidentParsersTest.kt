@@ -224,4 +224,15 @@ class IncidentParsersTest {
         assertEquals(IncidentKind.ACCIDENT, a.kind); assertEquals("Main North Rd", a.title)
         assertEquals(IncidentKind.CLOSURE, c.kind); assertEquals(2, c.line.size)
     }
+
+    @Test fun calgaryReadsActiveRowsAndDropsStaleOnes() {
+        val body = """[
+          {"id":"1","incident_info":"2nd Street at B Street","description":"Two vehicle incident. Blocking right lane","latitude":"38.5440","longitude":"-121.7440","modified_dt_utc":"2026-11-29T11:30:00.000"},
+          {"id":"2","incident_info":"I-80","description":"Drifting snow and icy road surface","latitude":"38.5400","longitude":"-121.7300","modified_dt_utc":"2026-11-29T11:10:00.000"},
+          {"id":"3","incident_info":"5th Street","description":"Multi-vehicle collision","latitude":"38.5460","longitude":"-121.7400","modified_dt_utc":"2026-11-29T10:00:00.000"},
+          {"id":"4","incident_info":"Old row","description":"Old crash","latitude":"38.5400","longitude":"-121.7400","modified_dt_utc":"2026-11-27T01:00:00.000"}]"""
+        val r = IncidentParsers.calgary(body, "city-test", davis, now)
+        assertEquals(listOf(IncidentKind.LANE_CLOSURE, IncidentKind.WEATHER, IncidentKind.ACCIDENT), r.map { it.kind })
+        assertEquals("2nd Street at B Street", r[0].title)
+    }
 }
