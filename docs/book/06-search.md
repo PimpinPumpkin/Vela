@@ -13,8 +13,9 @@ Press Enter and you get a results list with pins on the map. For a kind of place
 places next to you lead, and a chain's branches near you are the ones the map frames; its
 branches in other cities wait further down the list. A name keeps Google's order. A "More
 results" row can extend the list, and a typed house address resolves to that house even when the
-search itself only knew businesses. Pan the map while results show and "Search this area"
-appears.
+search itself only knew businesses. An address's card lists the businesses at it under "At this
+place", as Google's card does, and a tap opens one. Pan the map while results show and "Search
+this area" appears.
 
 The list opens with a spinner before the answer is there. Its first row holds the filters: sort, Open
 now, Cuisine, Price and more, each a chip, and all of them on one page behind the tune icon. The search
@@ -219,7 +220,7 @@ If nothing geocodes, the address runs as a plain search.
 
 A saved pin or address opens as itself and never turns into a listing. Online with Google on,
 its address is searched once at its point, and the businesses within
-`SAVED_ENRICH_SAME_SPOT_M` (30 m) show under "Also at this location". A saved business looks up its listing
+`SAVED_ENRICH_SAME_SPOT_M` (30 m) show under "At this place". A saved business looks up its listing
 for photos and reviews. It accepts a hit within `SAVED_ENRICH_SAME_SPOT_M` (30 m), or within
 `SAVED_ENRICH_MAX_M` (250 m) when the names agree, and keeps a name you gave it.
 
@@ -444,6 +445,22 @@ Rows that are the address come first, ordered by how well they agree with the wh
 ```
 on-device address hits + address rows + Google's pages (nearby pass first) + ambient extras
 ```
+
+For an address with businesses at it, Google's reply carries the address and the list its own
+card shows under "At this place" (11 at the fixture address 1451 W Covell Blvd, Davis, the
+supermarket first). The search shows the first of them as the result. The address's own card,
+opened from a results row or a suggestion, lists up to six under the same heading, each a tap
+from its card, and asks nothing more for them (`AddressBusinesses`):
+
+- At once, the rows of the search it came from that stand at the address: a business that carries
+  the same house number and street within 300 m (a big lot puts the pin far from the address), or
+  one with no house number of its own within 60 m. A business next door with its own number is
+  left out, however close.
+- Then the card's details request, which every address card sends, answers with Google's own
+  list. It counts when the reply's address is the card's (the same feature id, or within 60 m),
+  and its rows go first.
+
+Dial `addressBusinesses` turns this off ([SPEC 5.6](../../SPEC.md#56-search-and-results)).
 
 ### Which point a search is about
 
