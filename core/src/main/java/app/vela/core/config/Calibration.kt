@@ -126,6 +126,9 @@ data class Calibration(
     // call site, so an old bundle can never break a new app (and vice versa). SPEC 11.5 lists
     // every dial; `TuningDialsTest` keeps that table and the code in step.
     val tuning: Map<String, Double> = emptyMap(),
+    /** Dials for canary builds only ([TuneOverride.canaryBuild]), read ahead of [tuning] there and
+     *  never elsewhere, so a pushed value reaches canary builds alone. */
+    val tuningCanary: Map<String, Double> = emptyMap(),
     // The other place sites (SPEC 5.15): per site the addresses, field paths and markers that differ from
     // [app.vela.core.source.SourceDefaults], and "off": "1" to switch one off for everybody.
     val sources: Map<String, Map<String, String>> = emptyMap(),
@@ -220,10 +223,12 @@ data class Calibration(
     /** Full Chrome build for the client hints; see VelaConfig.CHROME_FULL_VERSION. */
     val chromeFullVersion: String = app.vela.core.VelaConfig.CHROME_FULL_VERSION,
 ) {
-    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then the
-     *  bundle's value, then [def]. A value that is not a finite number is skipped. */
+    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then in a
+     *  canary build the bundle's [tuningCanary], then the bundle's [tuning], then [def]. A value
+     *  that is not a finite number is skipped. */
     fun tune(key: String, def: Double): Double =
         TuneOverride.reader?.invoke(key)?.takeIf { it.isFinite() }
+            ?: (if (TuneOverride.canaryBuild) tuningCanary[key]?.takeIf { it.isFinite() } else null)
             ?: tuning[key]?.takeIf { it.isFinite() }
             ?: def
 
@@ -577,4 +582,8 @@ data class Calibration(
  */
 object TuneOverride {
     @Volatile var reader: ((String) -> Double?)? = null
+
+    /** This build is a canary (its version name ends in `-canary`), set by `:app` at start:
+     *  [Calibration.tuningCanary] applies. */
+    @Volatile var canaryBuild = false
 }
