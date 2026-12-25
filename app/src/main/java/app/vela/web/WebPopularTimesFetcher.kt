@@ -126,7 +126,7 @@ class WebPopularTimesFetcher @Inject constructor(
             }
         }
         val d = if (raw.isNullOrEmpty()) null
-        else runCatching { PopularTimesParser.parse(raw, place.featureId, cal.paths) }.getOrNull()
+        else runCatching { PopularTimesParser.parse(raw, place.featureId, cal.paths, at = place.location) }.getOrNull()
         Log.i(TAG, "popular: raw=${raw?.length ?: -1} parsed=${d != null} times=${d?.popularTimes != null}")
         return d
     }
