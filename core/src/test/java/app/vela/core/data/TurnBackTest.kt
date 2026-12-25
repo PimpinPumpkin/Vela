@@ -135,6 +135,19 @@ class TurnBackTest {
         assertSame(gHere, RouteGeometry.forwardPick(listOf(gHere), listOf(oBlock), turns).first.single())
     }
 
+    @Test fun `the time sort does not put a route that turns round more ahead of the one picked`() {
+        val rank = { x: Route -> when (x.distanceMeters) { 1.0 -> 1; 2.0 -> 2; else -> 0 } }
+        fun r(turn: Int, s: Double) = route(listOf(p(0.0, 0.0), p(60.0, 0.0)), s).copy(distanceMeters = turn.toDouble())
+        val on = r(0, 720.0); val block = r(1, 700.0); val here = r(2, 690.0)
+        assertEquals(listOf(on, here, block), RouteGeometry.leadFirst(listOf(here, block, on), on, rank))
+        // A faster one that turns round no more than the pick leads, as the sort has it.
+        val faster = r(0, 650.0)
+        val sorted = listOf(faster, here, on)
+        assertSame(sorted, RouteGeometry.leadFirst(sorted, on, rank))
+        // The pick turns round itself: the fastest that turns round no more leads.
+        assertEquals(listOf(block, here, on), RouteGeometry.leadFirst(listOf(here, block, on), block, rank))
+    }
+
     @Test fun `one router's answers alone lead with the one that turns round least`() {
         val now = { x: Route -> RouteGeometry.startsAgainst(x.polyline, 90.0) || RouteGeometry.startsBehind(x.polyline, 90.0) }
         val turns = { x: Route -> now(x) || RouteGeometry.goesBack(x.polyline, track) }
