@@ -59,7 +59,7 @@ class StopGoogleRefsTest {
             departBearingDeg: Double?,
             budgetMs: Long?,
             behind: List<LatLng>,
-            turnRound: app.vela.core.data.TurnRoundVerdict?,
+            turnRound: app.vela.core.data.TurnRoundVerdict?, googleSaid: MutableList<app.vela.core.model.Route>?,
         ): List<app.vela.core.model.Route> = emptyList()
     }
 
