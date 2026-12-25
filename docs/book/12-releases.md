@@ -100,10 +100,9 @@ tag moved to each pushed commit. None of those builds is stranded:
 - On nightly an older build takes `v0.*` stables as well, so with no nightly published here any
   more it is offered each stable. The first stable built from the new code moves it to the nightly
   repository. Until then it updates weekly, for at most eight days.
-- On canary the release here is still updated in place on each push while the repository
-  variable `CANARY_IN_MAIN` is not `false`, so an older canary build takes the next push, which
-  reads the canary repository. After the first stable that knows the release repositories,
-  `CANARY_IN_MAIN` is set to `false` and the release here stays as it is, never deleted.
+- On canary the release here stopped at a build that reads the canary repository, once a stable
+  that knows the release repositories was out (the repository variable `CANARY_IN_MAIN` is
+  `false`). It is never deleted: an older canary build takes it and moves on from there.
 
 No `v0.*` tag is ever made here without a release: an older build on nightly reads the newest
 three tags and would find no release for any of them.
