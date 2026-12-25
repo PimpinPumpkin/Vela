@@ -83,7 +83,7 @@ import app.vela.core.timeline.StayHint
 import app.vela.core.timeline.TimelineTrips
 import app.vela.core.timeline.TripGroup
 import app.vela.core.timeline.TimelineSegment
-import app.vela.service.TimelineState
+import app.vela.service.TimelineMotion
 import app.vela.ui.Timeline
 import app.vela.ui.VelaDialog
 import app.vela.ui.dpadHighlight
@@ -240,7 +240,7 @@ fun TimelinePage(
             var openId: String? = null
             if (day == LocalDate.now()) {
                 val nowMs = System.currentTimeMillis()
-                val hint = runCatching { TimelineState.stay(appCtx) }.getOrNull()?.let { StayHint(it.tMs, it.lat, it.lng) }
+                val hint = runCatching { TimelineMotion.stay(appCtx) }.getOrNull()?.let { StayHint(it.tMs, it.lat, it.lng) }
                 val dayStart = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val stay = OpenStay.current(pts, matched, nowMs, hint, dayStart)
                 if (stay != null) {

@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- The timeline (off by default): start it again after a restart, and ask not to be put to sleep. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The timeline on a phone with Google Play services: its movement events wake the recorder. Asked from Timeline settings only. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -291,6 +294,10 @@
             android:name=".service.TimelineService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- Play services' activity-transition and geofence events (explicit PendingIntents, never exported). -->
+        <receiver
+            android:name=".service.TimelineMotionReceiver"
+            android:exported="false" />
         <receiver
             android:name=".service.TimelineBootReceiver"
             android:exported="false">

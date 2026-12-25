@@ -2,12 +2,12 @@ package app.vela.core.timeline
 
 import app.vela.core.model.distanceTo
 
-/** What the phone is doing, as the motion sensors or its speed say. */
+/** What the phone is doing, as the activity-transition API (or the AOSP motion sensors) report it. */
 enum class Motion { STILL, WALKING, RUNNING, CYCLING, VEHICLE }
 
-/** One change of [motion] at wall-clock [tMs]: [motion] was entered ([enter]) or left. */
+/** One activity transition at wall-clock [tMs]: [motion] was entered ([enter]) or left. */
 data class MotionEvent(val motion: Motion, val enter: Boolean, val tMs: Long) {
-    /** An ENTER of anything but STILL. */
+    /** An ENTER of anything but STILL: the event Android lets start the recorder service from the background. */
     val startsMovement: Boolean get() = enter && motion != Motion.STILL
 }
 
@@ -22,15 +22,15 @@ sealed class RecorderAction {
     /** Leaving a stay: write a still-proof anchor at the stay's own coordinates, timed [tMs]. */
     data class Departure(val tMs: Long) : RecorderAction()
 
-    /** The phone has stopped: take one fix, write the arrival anchor, stop recording. */
+    /** The phone has stopped: take one fix, write the arrival anchor, set the stay geofence, stop recording. */
     object ConfirmStay : RecorderAction()
 }
 
 /**
- * The timeline recorder's decisions, pure so they are unit-tested. The service feeds it events
+ * The timeline recorder's decisions, pure so they are unit-tested (TL-2). The service feeds it events
  * and fixes and does what it answers; nothing here touches Android.
  *
- * Idle (the phone is at a stay): [mode] is null and no location is requested.
+ * Idle (the phone is at a stay): [mode] is null, no location is requested, the service is not running.
  * A movement event starts recording in that mode's [plan]; the phone being STILL for [STILL_CONFIRM_MS]
  * (longer than a fix batch, so a batched fix from the last moments can still veto it)
  * (or showing no movement for [NO_MOVE_MS] when the still event was missed) confirms a new stay.
@@ -68,7 +68,7 @@ class RecorderPolicy(atStay: Boolean, startMs: Long) {
         else -> emptyList() // leaving a moving activity: the next ENTER (or STILL) follows
     }
 
-    /** A hint that the phone moved with no activity named: the significant-motion sensor, or a fix away from the stay. */
+    /** A hint that the phone moved with no activity named: a geofence EXIT, or the AOSP significant-motion trigger. */
     fun onMovementHint(tMs: Long): List<RecorderAction> {
         stillSinceMs = null
         lastMoveMs = maxOf(lastMoveMs, tMs)
@@ -117,7 +117,7 @@ class RecorderPolicy(atStay: Boolean, startMs: Long) {
     /** When the stay being confirmed began: the still event's time, else the last movement. */
     fun stayStartMs(nowMs: Long): Long = minOf(nowMs, stillSinceMs ?: lastMoveMs)
 
-    /** The service wrote the arrival anchor: back to idle at a stay. */
+    /** The service wrote the arrival anchor and the geofence: back to idle at a stay. */
     fun onStayConfirmed(nowMs: Long) {
         atStay = true
         mode = null
@@ -163,8 +163,9 @@ class RecorderPolicy(atStay: Boolean, startMs: Long) {
         /** A fix this far from the last moving one (or beyond both accuracies) counts as movement. */
         const val MOVE_EPS_M = 60.0
         const val MOVING_SPEED_M_S = 1.5f
-        /** A phone without the motion sensor has left its stay when it is this far from it. */
+        /** The stay geofence: 150 m, EXIT only, reported within 5 minutes (the cheap setting). */
         const val STAY_RADIUS_M = 150f
+        const val GEOFENCE_RESPONSIVENESS_MS = 300_000
         /** Fixes worse than this are not stored. */
         const val MAX_ACCURACY_M = 100f
         /** The same fix twice (two feeds, or a jitter in place) inside this time and distance is stored once. */

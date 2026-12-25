@@ -6,8 +6,9 @@ logged-out browser's. They are not tied to an account.
 
 ## In short
 
-- **Nothing of Google's runs on your phone.** No Play Services, no Google SDK, no account, no
-  API key. Google's public servers answer the app's anonymous requests. That is the design, the
+- **Nothing of Google's is needed on your phone.** No account, no API key, no Play Services. One
+  Google library, `play-services-location`, is in the app for the timeline alone and is asked only
+  with the timeline on, on a phone that has Play Services. Google's public servers answer the app's anonymous requests. That is the design, the
   same as NewPipe's for YouTube. It is not a claim of zero Google contact.
 - **There is no Vela server.** No backend, no account, no analytics, no crash reporting, no ad
   SDK. Nothing you do is sent to the project.
@@ -218,8 +219,10 @@ to decide whether to show the "Keep Vela updating" notice. The answer stays on t
 
 **The timeline (off by default).** With Settings > Privacy > "Timeline" on, Vela saves where the phone goes in files of its
 own on the phone. It never leaves the phone: no server gets it, it is not in the device backup, and nothing in Vela sends
-it. A notification shows for as long as it is on. Vela asks for location only while the phone moves. "Delete the whole
-timeline" removes every saved day, and turning the timeline off keeps what was saved until you do.
+it. A notification shows while it records. Vela asks for location only while the phone moves. On a phone with Google Play
+services, they tell Vela when the phone starts and stops moving and give it the location, so Google's code on the phone
+sees both, under the phone's own Google settings; Vela sends it nothing. Without them the phone's own sensors and GPS do
+this. "Delete the whole timeline" removes every saved day, and turning the timeline off keeps what was saved until you do.
 
 **What you did with a place.** Vela keeps on the phone when you opened a place, got directions to it, called, shared or saved
 it, the last 300 of these, for "Your visits and history" on its page. It never leaves the phone and is in no backup. The

@@ -7809,16 +7809,23 @@ prices under the Open Government Licence v3.0.
   removes every day.
 - `TimelineService` is a foreground service with a quiet notification whose Stop turns the timeline off. It asks for
   location only while the phone moves (`RecorderPolicy`): every 10 s in a vehicle or on a bike, 20 s on foot, batched to
-  one wake a minute, and a fix worse than 100 m is not kept. 90 seconds still, by the phone's stationary sensor, or 3
-  minutes with no movement in the fixes, makes a stay: one marked point, and no location until the significant-motion
-  sensor fires. The end of the stay is a second marked point, with a pair at each midnight between. Both sensors are the
-  phone's own. A phone without the motion sensor asks the network and passive feeds every 5 minutes at a stay.
-  Still for five minutes with no fix from any source, it stops asking too, writes nothing and waits for the next move.
+  one wake a minute, and a fix worse than 100 m is not kept. 90 seconds still, or 3 minutes with no movement in the fixes,
+  makes a stay: one marked point, and no location until the phone moves. The end of the stay is a second marked point,
+  with a pair at each midnight between. Still for five minutes with no fix from any source, it stops asking too, writes
+  nothing and waits for the next move.
+- With Google Play services (`TimelineMotion`, library `play-services-location`) the activity transitions say when the
+  phone moves and stops, the fused provider gives the fixes, and a 150 m geofence around the stay is the backstop. The
+  service stops at a stay and the events start it again. `TimelineBootReceiver` arms them again after a restart or an
+  update, and opening Vela does so once a day. `TimelineMotionReceiver` takes the events.
+- Without them (`AospBackend`) the phone's stationary and significant-motion sensors do the same for the GPS recorder, and
+  the service stays up, idle, at a stay. A phone without the motion sensor asks the network and passive feeds every 5
+  minutes there.
 - `TimelineSegmenter` turns a day's points into visits (within 100 m for 5 minutes or more) and moves between them, each
   with its distance and a guessed mode. `TimelineGpx` writes a day as GPX.
-- The setting asks for one thing at a time: precise location, "Allow all the time" (only to start again after a restart of
-  the phone, `TimelineBootReceiver`), and the battery exemption. Under it a line says when it last recorded and last found
-  the phone still, from `TimelineHealth`, a log without coordinates.
+- The setting asks for one thing at a time: precise location, activity recognition (with Play services), "Allow all the
+  time" (so an event or a restart of the phone can start the recorder with Vela closed), and the battery exemption. Under
+  it a line says when the events were last armed, when it last recorded and when it last found the phone still, from
+  `TimelineHealth`, a log without coordinates.
 - The page (`ui/timeline/TimelinePage`, "Open your timeline" in the setting, route `settings/timeline`) has five tabs. Day
   shows the map of a day with its visits and moves in a list, the stay in progress among them; Trips the stretches of
   days away from home; Insights a month's distance and time for each way of moving with the months before it, and the

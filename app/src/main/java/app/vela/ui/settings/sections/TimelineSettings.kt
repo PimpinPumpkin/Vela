@@ -36,7 +36,7 @@ import app.vela.core.timeline.SetupStep
 import app.vela.core.model.LatLng
 import app.vela.core.timeline.TimelineDb
 import app.vela.core.timeline.TimelineSetup
-import app.vela.service.TimelineState
+import app.vela.service.TimelineMotion
 import app.vela.ui.Timeline
 import app.vela.ui.VelaDialog
 import app.vela.ui.dpadHighlight
@@ -61,7 +61,7 @@ internal fun TimelineSettings(onOpen: () -> Unit) {
             label = stringResource(R.string.settings_timeline),
             checked = Timeline.on.value,
             onCheckedChange = { on ->
-                if (on && !TimelineState.has(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
+                if (on && !TimelineMotion.has(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
                     val wanted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                     ask.launch((if (Build.VERSION.SDK_INT >= 33) wanted + Manifest.permission.POST_NOTIFICATIONS else wanted).toTypedArray())
                 } else {
@@ -101,21 +101,32 @@ private fun SetupRows() {
     fun open(action: String, uri: String? = null): Boolean =
         runCatching { context.startActivity(Intent(action).apply { if (uri != null) data = Uri.parse(uri) }) }.isSuccess
     fun details() { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:" + context.packageName) }
+    val play = remember { TimelineMotion.playAvailable(context) }
+    val sdk = Build.VERSION.SDK_INT
     val step = remember(tick) {
         TimelineSetup.nextStep(
-            fine = TimelineState.has(context, Manifest.permission.ACCESS_FINE_LOCATION),
-            background = TimelineState.mayStartClosed(context),
+            fine = TimelineMotion.has(context, Manifest.permission.ACCESS_FINE_LOCATION),
+            activity = sdk < 29 || TimelineMotion.has(context, Manifest.permission.ACTIVITY_RECOGNITION),
+            background = sdk < 29 || TimelineMotion.has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION),
             batteryExempt = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName),
+            play = play,
         )
     }
     // Once denied for good the system shows no dialog: the app's own page is the way on.
     val background = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (!granted) details(); tick++ }
+    val activity = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) Timeline.ensureRunning(context, force = true) else details()
+        tick++
+    }
     val status by produceState<RecorderStatus?>(null, tick) {
         delay(800) // the recorder answers a moment after a grant
-        value = withContext(Dispatchers.IO) { RecorderStatus.of(TimelineState.health(context).recent(200)) }
+        value = withContext(Dispatchers.IO) { RecorderStatus.of(TimelineMotion.health(context).recent(200)) }
     }
     val (text, button, act) = when (step) {
         SetupStep.FINE_LOCATION -> Triple(R.string.timeline_setup_fine, R.string.timeline_setup_fine_button) { details() }
+        SetupStep.ACTIVITY_RECOGNITION -> Triple(R.string.timeline_setup_activity, R.string.timeline_setup_activity_button) {
+            activity.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
         SetupStep.BACKGROUND_LOCATION -> Triple(R.string.timeline_setup_background, R.string.timeline_setup_background_button) {
             // Android 11 and later have no dialog for this level.
             if (Build.VERSION.SDK_INT >= 30) details() else background.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
@@ -131,10 +142,11 @@ private fun SetupRows() {
         Text(stringResource(text), style = small, color = dim)
         if (button != null) FilledTonalButton(onClick = act, modifier = Modifier.dpadHighlight(ButtonDefaults.filledTonalShape)) { Text(stringResource(button)) }
         if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) Text(stringResource(R.string.timeline_setup_samsung), style = small, color = dim)
+        if (!play) Text(stringResource(R.string.timeline_status_no_play), style = small, color = dim)
         status?.let { s ->
             val never = stringResource(R.string.timeline_status_never)
             fun ago(t: Long?) = if (t == null) never else DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-            Text(stringResource(R.string.timeline_status, ago(s.lastRecordingMs), ago(s.lastStayMs)), style = small, color = dim)
+            Text(stringResource(R.string.timeline_status, ago(s.armedMs), ago(s.lastRecordingMs), ago(s.lastStayMs)), style = small, color = dim)
             s.problem?.let { Text(stringResource(R.string.timeline_status_problem, it.text), style = small, color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -155,7 +167,7 @@ private fun DeleteRow(onOpen: () -> Unit) {
         onDismissRequest = { asking = false },
         title = stringResource(R.string.timeline_delete_all),
         confirmText = stringResource(R.string.timeline_delete),
-        onConfirm = { Timeline.store(context).deleteAll(); TimelineDb(context).use { it.deleteAll() }; TimelineState.clearStay(context); TimelineState.health(context).clear(); asking = false; gone++ },
+        onConfirm = { Timeline.store(context).deleteAll(); TimelineDb(context).use { it.deleteAll() }; TimelineMotion.clearStay(context); TimelineMotion.health(context).clear(); asking = false; gone++ },
         dismissText = stringResource(R.string.place_close),
         onDismiss = { asking = false },
     ) { Text(stringResource(R.string.timeline_delete_all_text)) }

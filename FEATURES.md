@@ -621,7 +621,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## Updates and install
 
-- Vela needs no Google Play services. Location comes from the phone's own GPS.
+- Vela needs no Google Play services. Location comes from the phone's own GPS. Only the timeline uses Google's location
+  library, on a phone that has them.
 - Install from Vela's F-Droid repository, with Obtainium, or from the APK.
 - The app checks for a release about once a day. "Check for updates on launch" turns that off.
 - "Update channel" is Stable (weekly), Nightly (daily) or Canary (development builds). On Canary
@@ -664,7 +665,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Timeline
 
 - "Timeline" (Settings > Privacy, off until you turn it on) saves where you go on the phone only, as visits and the ways
-  between them. It asks for location only while the phone moves, and one button deletes all of it.
+  between them. It asks for location only while the phone moves, and one button deletes all of it. With Google Play
+  services the phone's own movement events wake it, so nothing of Vela runs while you sit still.
 - Its page shows a day on a map with its visits and trips, the trips away from home, a month's distances and times, and
   every place and city you have been to. Visits can be renamed, matched to a place, moved or removed, and old days can go
   by themselves. Days export as GPX or GeoJSON, and a backup file can be locked with a passphrase.

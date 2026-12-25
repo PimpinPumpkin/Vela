@@ -18,7 +18,6 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import app.vela.MainActivity
 import app.vela.R
-import app.vela.core.model.LatLng
 import app.vela.core.timeline.Motion
 import app.vela.core.timeline.MotionEvent
 import app.vela.core.timeline.RecorderAction
@@ -28,24 +27,28 @@ import app.vela.core.timeline.TimelinePoint
 import app.vela.ui.Timeline
 
 /**
- * The timeline's recorder (SPEC 5.12). [RecorderPolicy] picks the sampling for how fast the phone goes and, once it has been still long
- * enough, the service writes a still-proof arrival anchor and asks for no location until the motion sensor fires. It stays up for that, with
- * its low-key notification: nothing else can start it again with Vela closed. Everything goes to [Timeline.store], on the phone only;
- * [TimelineHealth] keeps a log, without coordinates, of what it did.
+ * The offline timeline's recorder (rewritten 2026-11-28, TL-2). It runs only while the phone MOVES:
+ * a movement event (Play services' activity transition, a geofence exit, or the AOSP significant-motion
+ * sensor) starts it with its low-key notification; [RecorderPolicy] picks the sampling for the mode
+ * and, once the phone has been still long enough, the service writes a still-proof arrival anchor,
+ * sets the stay geofence, stops asking for location and (with Play services) stops itself. While the
+ * phone is still nothing here runs and no location is requested. Everything goes to [Timeline.store],
+ * on the phone only; [TimelineHealth] keeps a log (no coordinates) of what it did.
  *
- * All recorder state lives on one handler thread; [onStartCommand] only posts to it.
+ * All recorder state lives on one handler thread; [onStartCommand] and the receivers only post to it.
  */
 class TimelineService : Service() {
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
-    private var backend: RecorderSensors? = null
+    private var backend: RecorderBackend? = null
     private var policy: RecorderPolicy? = null
+    private var play = false
     private var last: TimelinePoint? = null
     private var written = 0
     private var confirming = false
     /** How often in a row the phone was still with no fix to say where. */
     private var blind = 0
-    private val health by lazy { TimelineState.health(this) }
+    private val health by lazy { TimelineMotion.health(this) }
     // The policy check runs on a wake-up alarm, never Handler.postDelayed: a handler delay counts only
     // awake time, so with the screen off and the fixes batched it could take an hour of real time to see
     // a stop, with GPS on all along. Only while recording; idle at a stay nothing is scheduled.
@@ -78,8 +81,7 @@ class TimelineService : Service() {
             finish()
             return START_NOT_STICKY
         }
-        if (intent == null && !Timeline.isOn(this)) { finish(); return START_NOT_STICKY }
-        if (!TimelineState.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) {
+        if (!TimelineMotion.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) {
             health.log(TimelineHealth.PERM, "recorder not started: precise location not granted")
             finish()
             return START_NOT_STICKY
@@ -87,17 +89,37 @@ class TimelineService : Service() {
         try {
             startForegroundCompat(buildNotification())
         } catch (t: Throwable) {
-            // Android 12 and later refuse most starts from the background.
+            // Android 12+ refuses a start from the background that no event allowed; Android 14 also
+            // needs "Allow all the time" for a location service started that way.
             health.log(TimelineHealth.START, "foreground refused: ${t.javaClass.simpleName}")
             finish()
             return START_NOT_STICKY
         }
         ensureLoop()
         val h = handler ?: return START_NOT_STICKY
-        h.post { started() }
-        // Killed for memory, it is started again. Android refuses the foreground part without "Allow all the time" and the battery
-        // exemption; that is logged above, and opening Vela brings it back.
-        return START_STICKY
+        when (intent?.action) {
+            TimelineMotion.ACTION_EVENTS -> {
+                val events = intent?.let { TimelineMotion.decode(it) }.orEmpty()
+                h.post { handle(events) }
+            }
+            TimelineMotion.ACTION_HINT -> {
+                val t = intent?.getLongExtra(TimelineMotion.EXTRA_T, System.currentTimeMillis()) ?: System.currentTimeMillis()
+                h.post { hint(t) }
+            }
+            else -> h.post { startedByApp() }
+        }
+        // Not sticky: a restart from the background may not start a location service (Android 14);
+        // the next transition, geofence exit or app start brings it back.
+        return START_NOT_STICKY
+    }
+
+    /** Called by the receivers when this service is already running. */
+    fun post(events: List<MotionEvent>) {
+        handler?.post { handle(events) }
+    }
+
+    fun postHint(tMs: Long) {
+        handler?.post { hint(tMs) }
     }
 
     private fun ensureLoop() {
@@ -106,14 +128,24 @@ class TimelineService : Service() {
         val h = Handler(t.looper)
         thread = t
         handler = h
-        policy = RecorderPolicy(atStay = TimelineState.stay(this) != null, startMs = System.currentTimeMillis())
-        backend = RecorderSensors(
-            this, h, { record(it) },
-            onMoved = { hint(System.currentTimeMillis()) },
-            onStationary = { policy?.let { perform(it.onMotion(MotionEvent(Motion.STILL, true, System.currentTimeMillis()))) } },
-        )
-        health.log(TimelineHealth.START, "recorder up")
-        running = true
+        play = TimelineMotion.playAvailable(this)
+        policy = RecorderPolicy(atStay = TimelineMotion.stay(this) != null, startMs = System.currentTimeMillis())
+        backend = if (play) {
+            FusedBackend(this, h) { record(it) }
+        } else {
+            AospBackend(
+                this, h, { record(it) },
+                onMoved = { hint(System.currentTimeMillis()) },
+                onStationary = { handle(listOf(MotionEvent(Motion.STILL, true, System.currentTimeMillis()))) },
+            )
+        }
+        health.log(TimelineHealth.START, "recorder up (" + (if (play) "Play services" else "motion sensors") + ")")
+        instance = this // last: a receiver that sees it can post to a handler that exists
+    }
+
+    private fun handle(events: List<MotionEvent>) {
+        val p = policy ?: return
+        for (e in events) perform(p.onMotion(e))
     }
 
     private fun hint(tMs: Long) {
@@ -121,13 +153,18 @@ class TimelineService : Service() {
         perform(p.onMovementHint(tMs))
     }
 
-    /** The app opened, the phone restarted, or the timeline was turned on. */
-    private fun started() {
+    /** Started with no event: the app opened, or the user turned the timeline on. */
+    private fun startedByApp() {
         val p = policy ?: return
         if (p.recording) return
-        val stay = TimelineState.stay(this)
-        if (stay == null) perform(p.onMovementHint(System.currentTimeMillis())) // somewhere unknown: record until it proves still
-        else backend?.watchStay(LatLng(stay.lat, stay.lng)) // idle until it moves
+        val stay = TimelineMotion.stay(this)
+        if (stay == null) {
+            perform(p.onMovementHint(System.currentTimeMillis())) // somewhere unknown: record until it proves still
+        } else if (play) {
+            finish() // at a stay: the transition or the geofence wakes us, nothing runs meanwhile
+        } else {
+            backend?.watchStay(stay.lat, stay.lng) // no Play services: stay up, idle, with the motion trigger armed
+        }
     }
 
     private fun perform(actions: List<RecorderAction>) {
@@ -160,7 +197,7 @@ class TimelineService : Service() {
 
     /** Leaving a stay: a still-proof anchor at the stay's own coordinates, timed by the movement event. */
     private fun departure(tMs: Long) {
-        val s = TimelineState.stay(this) ?: return
+        val s = TimelineMotion.stay(this) ?: return
         backend?.unwatchStay()
         val t = maxOf(tMs, s.tMs + 1)
         val store = Timeline.store(this)
@@ -177,13 +214,13 @@ class TimelineService : Service() {
             if (midnight < t) runCatching { store.append(TimelinePoint(midnight, s.lat, s.lng, Double.NaN, still = true)) }
         }
         runCatching { store.append(TimelinePoint(t, s.lat, s.lng, Double.NaN, still = true)) }
-        TimelineState.clearStay(this)
+        TimelineMotion.clearStay(this)
         health.log(TimelineHealth.DEPART, "departure anchor written")
     }
 
     /**
-     * The phone has been still: one fix, the arrival anchor (timed when it stopped), and
-     * then no more location requests until the phone moves.
+     * The phone has been still: one balanced fix, the arrival anchor (timed when it stopped), the
+     * stay geofence, then no more location requests. With Play services the service ends here.
      */
     private fun confirmStay() {
         if (confirming) return
@@ -214,7 +251,6 @@ class TimelineService : Service() {
                 blind = 0
                 p.onStayConfirmed(now)
                 b.pause()
-                b.watchStay(null)
                 health.log(TimelineHealth.STAY, "still, and no fix to be had; no location requested until it moves")
                 return@oneFix
             }
@@ -222,17 +258,22 @@ class TimelineService : Service() {
             val (lat, lng, acc) = anchor
             val startMs = p.stayStartMs(now)
             runCatching { Timeline.store(this).append(TimelinePoint(startMs, lat, lng, acc, still = true)) }
-            TimelineState.saveStay(this, Stay(startMs, lat, lng))
+            TimelineMotion.saveStay(this, Stay(startMs, lat, lng))
             p.onStayConfirmed(now)
             b.pause()
-            b.watchStay(LatLng(lat, lng))
+            val wakes = b.watchStay(lat, lng)
             health.log(TimelineHealth.STAY, "stay confirmed after $written fixes; no location requested until it moves")
             written = 0
+            // Without a wake trigger (no Allow all the time, no motion sensor) stopping would end the
+            // recording for good, so stay up idle: still no location request, only the notification.
+            if (play && wakes) finish()
+            else health.log(TimelineHealth.STAY, "staying up idle: nothing could wake the recorder after a stop")
         }
     }
 
+    /** Stops the service and stops handing it events at once (stopSelf is not instant; events queued meanwhile would be lost). */
     private fun finish() {
-        running = false
+        if (instance === this) instance = null
         stopSelf()
     }
 
@@ -242,7 +283,7 @@ class TimelineService : Service() {
         runCatching { alarms.cancel(tick) }
         runCatching { backend?.close() }
         thread?.quitSafely()
-        running = false
+        if (instance === this) instance = null
         runCatching { health.log(TimelineHealth.STOP, "recorder stopped") }
         super.onDestroy()
     }
@@ -287,11 +328,11 @@ class TimelineService : Service() {
         private const val NOTIF_ID = 4711
         /** A stay older than this many days (a departure missed for weeks) gets no more midnight anchors. */
         private const val MAX_STAY_DAYS = 31
+
         /** About five minutes of asking every [RecorderPolicy.TICK_MS]. */
         private const val MAX_BLIND = 10
 
-        /** Whether the recorder is up. */
-        @Volatile var running = false
-            private set
+        /** The running recorder, so a receiver can hand events to it without starting anything. */
+        @Volatile var instance: TimelineService? = null
     }
 }
