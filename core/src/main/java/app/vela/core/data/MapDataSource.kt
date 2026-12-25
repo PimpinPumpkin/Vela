@@ -177,7 +177,22 @@ interface MapDataSource {
         behind: List<LatLng> = emptyList(),
         // Filled in when the routes were judged against [departBearingDeg] or [behind].
         turnRound: TurnRoundVerdict? = null,
+        // Filled with every route Google gave, before the look-alikes of a faster one go: a drive's
+        // re-check reads the time of the road being driven from it.
+        googleSaid: MutableList<Route>? = null,
     ): List<Route>
+
+    /** The open router's own routes from [origin] to [destination], best first, for a reroute's
+     *  bridge (`NavSession`, `app.vela.core.nav.RouteBridge`): no Google request and no on-device
+     *  route. Empty when the open router is off, answers nothing, or is not back within [timeoutMs].
+     *  Default: none. */
+    suspend fun openRoutes(
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode,
+        departBearingDeg: Double?,
+        timeoutMs: Long,
+    ): List<Route> = emptyList()
 
     /** The time the chooser's Drive tab would show for a trip (the fastest route's, in traffic
      *  when known), for a travel-mode chip: one Google request when Google answers, the whole

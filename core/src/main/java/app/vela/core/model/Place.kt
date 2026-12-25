@@ -181,13 +181,16 @@ data class PlaceDetails(
     /** The place's category and a closure Google marked: a map label's first reply may lack both. */
     val category: String? = null,
     val temporarilyClosed: Boolean = false,
+    /** An address's reply: the businesses Google lists "At this place" on it
+     *  (`AddressBusinesses.fromReply`). Empty for a business. */
+    val atThisPlace: List<Place> = emptyList(),
     @kotlinx.serialization.Transient val hotelRates: app.vela.core.hotel.HotelRates? = null,
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed && hotelRates == null
+        category == null && !temporarilyClosed && atThisPlace.isEmpty() && hotelRates == null
 }
 
 /** One business post: its text, when it was posted, an optional link and photo. */
