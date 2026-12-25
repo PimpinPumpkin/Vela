@@ -208,6 +208,9 @@ data class PlaceDetails(
     /** The place's category and a closure Google marked: a map label's first reply may lack both. */
     val category: String? = null,
     val temporarilyClosed: Boolean = false,
+    /** An address's reply: the businesses Google lists "At this place" on it
+     *  (`AddressBusinesses.fromReply`). Empty for a business. */
+    val atThisPlace: List<Place> = emptyList(),
     val menu: List<MenuSection> = emptyList(),
     val menuHighlights: List<MenuHighlight> = emptyList(),
 ) {
@@ -215,7 +218,7 @@ data class PlaceDetails(
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed && menu.isEmpty() && menuHighlights.isEmpty()
+        category == null && !temporarilyClosed && atThisPlace.isEmpty() && menu.isEmpty() && menuHighlights.isEmpty()
 }
 
 /** One item of a menu: its name, the listing's description and the price as written. */

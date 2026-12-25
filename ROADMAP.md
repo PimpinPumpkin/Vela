@@ -391,15 +391,29 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   `calibration.json` (a signed push), or a default of 1 in `OpenServiceDials.osmStations`.
   Installed regions already hold their tables (SPEC 7.1).
 
-- Reviews from Google Search (#1111, SPEC 3.7; dials `searchReviews` and `imagesOnScreen`, both off;
+- Reviews from Google Search (#1111, SPEC 3.7; dials `searchReviews`, on, and `imagesOnScreen`, off;
   popular times from Search are on). Search is outside Maps' signed-out
   limited view: on the Davis Food Co-op on a Pixel 4a it gave 20 reviews in about 2 s with paging
   to the end, against the hidden page's 9 s and about 200 requests, and the popular-times week
   matched Google's in 2 to 3 s. Waits on:
-  - The decision to turn them on. Reviews from Search cost one request when the Reviews tab opens.
+  - The decision about popular times for everyone: this turns `searchPopularTimes` on by default, where
+    the published settings had it on for canary builds alone. They load a hidden Search page for each
+    opened listing whose details came without a week (kept 7 days), which makes a plain open about 7
+    Google requests dearer. Reviews from Search cost one request when the Reviews tab opens.
   - A read of a session Google treats as full, and of a real refusal from Search.
 
-  Turning them on is `searchReviews` 1 in `calibration.json` (a signed push).
+- A slow reroute bridged back onto the route the car left (SPEC 4.6, Rerouting; dial
+  `bridgeReroute`, off, with `bridgeMaxSpeedMs`, `bridgeRejoinM`, `bridgeWaitMs`,
+  `bridgeLongerPct` and `bridgeLongerM`). Under 8 m/s the open router is asked alone, and when its
+  route runs back onto the old route within 300 m of travel, the drive takes it to there and the
+  old route on, with no Google request. Unit tests, a session test with a stand-in router, the
+  recorded reroutes' open-router answers through the rule (`RouteBridgeStudyTest`: 9 of 28 slow
+  reroutes bridge, 8 of them onto the roads Google's full reroute took), and a mock wrong turn on
+  the Davis fixture on an emulator, driven to the arrival on the bridged route. Waits on:
+  - A drive with it on (`setprop debug.vela.tune.bridgeReroute 1`): a slow wrong turn, the bridge
+    note in the trip, the turn onto the old road said, the step list read by hand, and the re-check
+    after it.
+  - The decision to turn it on, which also adds its FEATURES line.
 
 ### Built, not yet checked on a drive
 
@@ -587,6 +601,14 @@ Each says what a check would look at. Take one off the list when it has been see
 - Highway numbers spoken: "I 280" as "I two eighty", "CA 113" as "State Route one thirteen"
   (SPEC 9.1, `SpeechText.spokenRouteNumbers`): Whisper transcripts on a desktop only. Listen on a
   phone, and through a phone's own speech engine.
+- "Play voice over Bluetooth" off (SPEC 9.1, `BluetoothVoice`, issue #1220): unit tests, and a
+  Pixel 4a with no Bluetooth audio connected and the adb dial `voiceFakeBluetooth` standing in for
+  one: the Vela voice's lines and a list's ping played with the speaker as their preferred device
+  (`dumpsys media.audio_policy`), and with the switch on, or no Bluetooth, none was set. A phone's
+  speech engine, which takes the rendered path, was not tried. Not yet heard with a real Bluetooth
+  car or headset. A check: switch off, the car on its radio, a line and a chime from the phone's
+  speaker with the Vela voice and with a phone's speech engine; a call still in the car; music over
+  Bluetooth ducking under a line; Android Auto's voice still in the car.
 
 #### Walking
 
@@ -720,8 +742,21 @@ Each says what a check would look at. Take one off the list when it has been see
   Google draws it, the map's own glyph at that corner left out while it shows (SPEC 4.9, Street
   callouts; off with the `lightInBubble` dial): seen on an Android 14 emulator in a simulated
   Davis drive, a light at a left turn with the bubble flipped to the other side at the screen's
-  edge. Check on a phone and a real drive, with a stop sign, a right-to-left name, a camera on
-  the corner, and a bubble centered over its tail.
+  edge. On a Pixel 4a, a stop sign at a left turn with the spoken cues off. Check on a real drive,
+  with a slight turn at a light, two corners close together, a right-to-left name, a camera on the
+  corner, and a bubble centered over its tail.
+- After a missed turn, a reroute that keeps the route going on in front of a shorter one that
+  turns off or round at once (SPEC 4.6; off with the `rerouteKeepsLead` dial): on the recorded
+  answers of a drive that rerouted three times in 16 seconds, the route it now picks is the one the
+  car drove. Check on a real missed turn.
+- A faster route's saving measured against Google's time for the road being driven in the same reply
+  (SPEC 4.6; off with the `fasterSameReply` dial). Check on a drive in traffic that an accepted offer
+  shortens the arrival time by about what it said, and that a long drive offers a saving of 5 minutes
+  or more (dial `fasterEnoughS`).
+- Creek and river names left out of a drive where the route would cover them (SPEC 6.3; off with
+  the `waterNamesClear` dial): seen on a Pixel 4a in simulated drives over the American River in
+  Sacramento. Check that a name does not blink as the road's edge nears it. The
+  car screen still draws them under the roads.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles
@@ -813,7 +848,12 @@ Each says what a check would look at. Take one off the list when it has been see
   `session400Sim` on an emulator. A real 400 session on a phone, and directions and place details
   healing.
 - A rental's "Sleeps 6" no longer read as a fuel price (SPEC 3.2, `fuelPriceOf`).
-- A saved address that a shop has moved into lists it under "Also at this location".
+- A saved address that a shop has moved into lists it under "At this place".
+- The businesses at a searched address under "At this place" (#1222, SPEC 5.6,
+  `AddressBusinesses`): seen on an emulator at the fixture address from a suggestion (Enter
+  answers there with the supermarket itself). Not yet seen: an address card opened from a
+  results row, a phone, an address outside the US, a big lot whose pin stands far from the
+  address.
 - Place names More and Most (#852, `MapPoiPrefs.namesSooner`): names a zoom or two sooner, and
   the frame rate with Most in a dense city (`scripts/map-fps.sh`).
 - The Depart at picker's first day of the week from the device region (#934,
@@ -1141,7 +1181,7 @@ Each says what a check would look at. Take one off the list when it has been see
   F-Droid index then offers that nightly; the first Monday promotion makes one release here on
   the nightly's commit with its five files and no `commit:` line; an older build on nightly is
   offered that stable, and a build from it is offered the next nightly; an older canary build is
-  offered the next canary push. Then set `CANARY_IN_MAIN` to `false`.
+  offered the `canary` release here, which stopped at a build that reads the canary repository.
 - Blind travel in a tunnel holds short of where the engine says the turn (#745, SPEC 4.6,
   Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
   drive through a tunnel with a turn soon after its end says nothing of the turn until a fix

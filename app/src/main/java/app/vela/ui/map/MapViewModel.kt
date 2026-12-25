@@ -4291,7 +4291,7 @@ class MapViewModel @Inject constructor(
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
                 // A business that hides its address leaves the map where it is: its point is a stand-in.
                 selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
-                placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
+                placesHere = placesAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
                 // (the along-route / pick-origin / pick-stop flows early-return above).
@@ -5027,7 +5027,7 @@ class MapViewModel @Inject constructor(
                 val sel = _state.value.selected
                 if (sel?.featureId == p.featureId && sel?.menu.isNullOrEmpty() && !app.vela.ui.place.PhotoTabs.allowed()) loadPhotoCategories() else menuWantedFor = null
             }
-            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}")
+            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}${(cachedDetails ?: focused)?.atThisPlace?.size?.takeIf { it > 0 }?.let { "; $it at this place" } ?: ""}")
             // The details PAGE is a hidden WebView: its boot alone held the main thread 757 ms on a
             // 4a right after Start (a drive started from the sheet, Perfetto 2026-09-28). Not while
             // navigating; the sheet is behind the drive by then. Not with the route chooser up
@@ -5148,6 +5148,9 @@ class MapViewModel @Inject constructor(
                     menu = sel.menu.ifEmpty { d.menu },
                     menuHighlights = sel.menuHighlights.ifEmpty { d.menuHighlights },
                 ),
+                // An address's own reply lists the businesses at it ("At this place"), ahead of
+                // the search rows already shown there.
+                placesHere = if (d.atThisPlace.isNotEmpty() && !sel.isListing()) app.vela.core.search.AddressBusinesses.merge(d.atThisPlace, st.placesHere) else st.placesHere,
             )
         }
         // A star put on this very sheet (same id, same name) before its details loaded was kept
@@ -6637,6 +6640,12 @@ class MapViewModel @Inject constructor(
             .trim()
             .takeIf { it.isNotBlank() }
     }
+
+    /** The listings under [place] on its sheet, from [rows]: for a house address the businesses
+     *  at it ("At this place", `AddressBusinesses.inResults`), else [othersAt]. */
+    private fun placesAt(place: Place, rows: List<Place>): List<Place> =
+        (if (app.vela.core.search.AddressBusinesses.on()) app.vela.core.search.AddressBusinesses.inResults(place, rows) else null)
+            ?: othersAt(place, rows)
 
     /** Other Google listings genuinely AT [place]'s address — same street line (the
      *  common case), or, when an address is missing, the same building footprint
