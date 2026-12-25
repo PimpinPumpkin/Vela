@@ -3,6 +3,7 @@ package app.vela.core.data.google.parse
 import app.vela.core.config.Calibration
 import app.vela.core.data.google.GoogleResponse
 import app.vela.core.data.google.at
+import app.vela.core.model.LatLng
 import app.vela.core.model.PlaceDetails
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -25,14 +26,17 @@ object PopularTimesParser {
         body: String,
         featureId: String? = null,
         paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS,
+        /** Where the place asked about stands: an address's reply lists the businesses at it
+         *  ([PlaceDetails.atThisPlace]) when its address node is that place. */
+        at: LatLng? = null,
     ): PlaceDetails? {
         val root = runCatching { GoogleResponse.parse(body) }.getOrNull() ?: return null
-        return parse(root, featureId, paths)
+        return parse(root, featureId, paths, at = at)
     }
 
     /** [parse] for a reply already read (a place asked by its id arrives in another frame, see PlaceById). [bare]: the place's name alone is an answer too, as a
      *  town has little more. */
-    fun parse(root: kotlinx.serialization.json.JsonElement, featureId: String?, paths: Map<String, List<Int>>, bare: Boolean = false): PlaceDetails? {
+    fun parse(root: kotlinx.serialization.json.JsonElement, featureId: String?, paths: Map<String, List<Int>>, bare: Boolean = false, at: LatLng? = null): PlaceDetails? {
         // Thread the LIVE calibrated paths through so a remote paths fix reaches the WebView
         // details/popular-times path too (it used to pin DEFAULT_PATHS — audit 2026-07-06).
         val places = runCatching { SearchParser.parse("", root, paths = paths).places }.getOrDefault(emptyList())
@@ -86,6 +90,9 @@ object PopularTimesParser {
             nativeName = matched?.nativeName,
             placeType = matched?.placeType,
             temporarilyClosed = matched?.temporarilyClosed == true,
+            atThisPlace = if (!app.vela.core.search.AddressBusinesses.on()) emptyList() else runCatching {
+                SearchParser.atThisPlace(root, paths)?.let { app.vela.core.search.AddressBusinesses.fromReply(featureId, at, it.address, it.places) }
+            }.getOrNull().orEmpty(),
         )
         return if (details.isEmpty && !(bare && details.name != null)) null else details
     }

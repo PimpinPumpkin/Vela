@@ -873,7 +873,7 @@ class GoogleMapsDataSource @Inject constructor(
         val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
         val query = if (addr.isNullOrBlank()) place.name else "${place.name} $addr"
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, place.location, cal.searchPb).enc()}".localized()
-        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details", heal = "place details"), place.featureId, cal.paths) }.getOrNull()
+        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details", heal = "place details"), place.featureId, cal.paths, at = place.location) }.getOrNull()
     }
 
     override suspend fun placePhotoPage(featureId: String, pageToken: String): app.vela.core.data.google.parse.PhotoPage? = io {
@@ -1028,6 +1028,7 @@ class GoogleMapsDataSource @Inject constructor(
         budgetMs: Long?,
         behind: List<LatLng>,
         turnRound: app.vela.core.data.TurnRoundVerdict?,
+        googleSaid: MutableList<Route>?,
     ): List<Route> {
         // A GPX track being ridden answers bicycle trips to its end, reroutes included (TrackRide).
         if (mode == TravelMode.BICYCLE) app.vela.core.data.TrackRide.routeFor(http, destination, waypoints)?.let { return it }
@@ -1039,7 +1040,7 @@ class GoogleMapsDataSource @Inject constructor(
         if (!app.vela.core.data.LowDataMode.enabled) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             runCatching { app.vela.core.data.naming.RoadNameTiles.roadsAlong(listOf(destination)) }
         }
-        val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound)
+        val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound, googleSaid)
         // Off the caller's thread (the view model calls from Main): the tiles' protobuf is
         // decoded here. Every route at once, so a tile host that does not answer costs one wait.
         return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(onLine(r), urgent)) } }.awaitAll() } }.also { rs ->
@@ -1047,6 +1048,28 @@ class GoogleMapsDataSource @Inject constructor(
                 android.util.Log.i("VelaDirections", "ends: ${rs.joinToString { "${it.source} ${it.polyline.lastOrNull()?.distanceTo(destination)?.toInt()} m" }} from the pin")
             }
         }
+    }
+
+    override suspend fun openRoutes(
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode,
+        departBearingDeg: Double?,
+        timeoutMs: Long,
+    ): List<Route> = io {
+        if (mode != TravelMode.DRIVE || app.vela.core.data.OpenServiceDials.openRouterOff()) return@io emptyList()
+        val budget = RouteBudget.of(timeoutMs)
+        val raw = RouteGeometry.route(
+            http, origin, destination, mode, tries = 1, departBearingDeg = departBearingDeg,
+            callTimeoutMs = timeoutMs, budget = budget,
+        )
+        val tookMs = budget.elapsedMs()
+        // Into the recorded drive as a reroute's answers are, stage `bridge`.
+        if (app.vela.core.diag.TripLines.sink != null) {
+            app.vela.core.diag.TripLines.add("K", "route answers (bridge): open router ${raw.size} in $tookMs ms, heading ${departBearingDeg?.toInt() ?: "none"}")
+            raw.forEach { app.vela.core.diag.TripLines.add("RC", app.vela.core.replay.TripLog.candidatePayload("bridge", "open", emptyList(), it)) }
+        }
+        raw.map { app.vela.core.nav.Heading.bareDeparture(onLine(it)) }
     }
 
     /** The routers' answers for one fetch as trip lines ([app.vela.core.diag.TripLines]): a `K`
@@ -1115,6 +1138,7 @@ class GoogleMapsDataSource @Inject constructor(
         budgetMs: Long?,
         behind: List<LatLng> = emptyList(),
         turnRound: app.vela.core.data.TurnRoundVerdict? = null,
+        googleSaid: MutableList<Route>? = null,
     ): List<Route> = io {
         // Mid-drive reroutes are URGENT: one shot per source, no divergence snap, no alternates
         // polish. The retry ladders below (3x OSRM + 3x Google with backoff) are right for a
@@ -1403,6 +1427,7 @@ class GoogleMapsDataSource @Inject constructor(
                 RouteGeometry.doublesBack(r.polyline, firstLegM) || RouteGeometry.loopsBack(r, firstLegM)
         }
         val turnRank = { r: Route -> RouteGeometry.turnRank(r, turnsBack, turnsNow) }
+        val keepsLead = judged && mode == TravelMode.DRIVE && calibration.current().tune("rerouteKeepsLead", 1.0) >= 0.5
         fun turnFlags(r: Route): List<String> = when (if (judged) turnRank(r) else 0) { 0 -> emptyList(); 2 -> listOf("back"); else -> listOf("back", "later") }
         // One router's answers alone (Google's with the open router out, the phone's): the one
         // that turns the car round least leads while it costs little more (RouteGeometry.leastTurning).
@@ -1556,6 +1581,7 @@ class GoogleMapsDataSource @Inject constructor(
                 }
                 else -> googleD.await()
             }
+            googleSaid?.addAll(googleAll)
             // A REROUTE GOES THE WAY THE CAR IS GOING. Google's request has no heading, so from a
             // car that has just passed a turn its route often starts back the way the car came,
             // and since the driven line is Google's wherever it differs, the reroute said "turn
@@ -1841,6 +1867,10 @@ class GoogleMapsDataSource @Inject constructor(
                     if (bounded && mode == TravelMode.DRIVE && !avoidWanted && !snapWorthIt &&
                         app.vela.core.nav.RouteHeal.reroutesStandIn(r, googleBack = googleAll.isNotEmpty(), googleElsewhere = gTop != null && hybridStretches.isNotEmpty())
                     ) r.copy(standIn = true) else r
+                // One factor for every open route when Google's were all set aside, the lead's: each
+                // route's own put them all at Google's average speed, so the shortest read as the
+                // fastest and a short way round led over the road ahead.
+                val asideCal = setAside?.let { speedCal(open.first(), it) }
                 val primary = if (snapWorthIt) (listOf(applyTraffic(trafficRoute!!, gRef, if (hybrid != null) 1.0 else freeFlowCal)) + openOffered.map { applyTraffic(it, gTop, freeFlowCal) })
                     // Avoid on and the open router's top route already follows Google's avoiding
                     // course: that one route IS the avoiding route, but the open router's OTHER
@@ -1848,7 +1878,7 @@ class GoogleMapsDataSource @Inject constructor(
                     // not offered, the same rule as the snapped branch. Before this they were, and
                     // with Google having honored the avoid, without the "may still use" note.
                     else (if (avoidWanted && gTop != null) open.take(1) else open).map {
-                        standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
+                        standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = if (keepsLead) asideCal else speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
                     }
                 // ALTERNATES to choose from = Google's OWN alternate routes (the real, traffic-aware ones you
                 // miss). Kept PROVISIONAL: their polyline + live ETA are shown now, but turn-by-turn is named
@@ -1869,16 +1899,17 @@ class GoogleMapsDataSource @Inject constructor(
                 // in-traffic ratio), and Google's own alternates carry their real per-route duration_in_traffic
                 // — so a route only falls back to raw durationSeconds when there's genuinely no traffic signal
                 // for it, and then showing/sorting that free-flow time is the honest, self-consistent fallback.
+                // A reroute's answer keeps the lead forwardPick chose over a faster route that turns
+                // the car round more (RouteGeometry.leadFirst).
                 // Dedupe by path (keeps the fastest of look-alikes) + cap so the picker stays short.
-                dedupeRoutes(
-                    (listOf(primary.first()) + googleAlts + primary.drop(1))
-                        .sortedWith(
-                            compareBy(
-                                { it.durationInTrafficSeconds ?: it.durationSeconds },
-                                { it.provisional }, // stable tie-break: a fully-named route leads over a provisional look-alike
-                            ),
+                val sorted = (listOf(primary.first()) + googleAlts + primary.drop(1))
+                    .sortedWith(
+                        compareBy(
+                            { it.durationInTrafficSeconds ?: it.durationSeconds },
+                            { it.provisional }, // stable tie-break: a fully-named route leads over a provisional look-alike
                         ),
-                ).take(MAX_ROUTES)
+                    )
+                dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted).take(MAX_ROUTES)
             }
         }
         // The open router's turn names, checked against the road pieces under its line: a turn
