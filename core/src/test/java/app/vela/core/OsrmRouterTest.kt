@@ -301,6 +301,23 @@ class OsrmRouterTest {
         assertTrue(!turnWith(stop(300.0, 8.0, null)).stopAtTurn)
     }
 
+    @Test fun aStopSignOnTheCornerMarksATurnPlacedBetweenTwoVertices() {
+        // A line with no vertex on the corner: they are 5 m before it and 9 m past, and the
+        // sign stands 2 m past the corner on the junction's node, 7 m past the nearest vertex.
+        val poly = (0..29).map { cornerPt(it * 10.0, 0.0) } + cornerPt(295.0, 0.0) + (0..20).map { cornerPt(309.0 + it * 6.0, it * 8.0) }
+        val mans = listOf(
+            app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head east", poly[0], 300.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", cornerPt(300.0, 0.0), 209.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val route = Route(poly, listOf(RouteLeg(509.0, 0.0, null, mans)), 509.0, 0.0, null)
+        fun at(e: Double) = RouteGeometry.enrichWithLights(route, emptyList(), listOf(stop(e, 0.0, 90))).legs[0].maneuvers[1].stopAtTurn
+        assertTrue(at(302.0))
+        assertTrue(at(293.0))
+        // Farther past the corner it is the next street's.
+        assertTrue(!at(307.0))
+    }
+
     @Test fun aTurnIntoAParkingLotAndTheTurnsAfterItTakeNoStopSign() {
         // Left at 300 m into a lot, then a right between the aisles 60 m on.
         val base = cornerRoute()
