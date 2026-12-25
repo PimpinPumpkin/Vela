@@ -88,7 +88,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
   UK station's last report is.
 - Street View in the app: full screen or over the map, with a sheet that names the spot, shares it and lists older captures as
-  pictures. Opened from a place, it keeps the place's sheet and shows its name in the picture until you walk off. A window
+  pictures. Opened from a place, it keeps the place's sheet and shows its name in the picture until you walk off. A double tap zooms in. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos
   only when I tap" defer them.

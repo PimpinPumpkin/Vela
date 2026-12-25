@@ -12359,6 +12359,9 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   reference.
 - Zoom is the horizontal field of view. A fixed vertical field of view narrows the view when the
   pane grows.
+- A double tap zooms to 40 degrees with the tapped point held under the finger, or back to 75 when
+  the view is close already, in 220 ms (`zoomTarget`). The first of the two taps still counts as a
+  tap, so on a walk arrow it walks. A finger down stops the move.
 
 #### Which panorama
 

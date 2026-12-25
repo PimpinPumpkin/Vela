@@ -36,6 +36,26 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
         /** Crossfade/morph duration between panos. Renderer mirrors this in FADE_NANOS. */
         const val FADE_MS = 350L
         private const val WALK_GIVE_UP_MS = 8000L
+        private const val ZOOM_MS = 220L
+        private const val OPEN_FOV = 75f
+        private const val CLOSE_FOV = 40f
+
+        /** Where a double tap ends: the field of view, and the turn in radians that keeps the tapped point under the finger. */
+        internal class ZoomTo(val fovDeg: Float, val dYaw: Float, val dPitch: Float)
+
+        /** From [fovDeg] in to a close view of the tapped point ([nx], [ny] from the middle, -1 to 1, up and right), or out again when it is close already. */
+        internal fun zoomTarget(fovDeg: Float, pitchRad: Float, nx: Float, ny: Float, aspect: Float): ZoomTo {
+            val to = if (fovDeg > (OPEN_FOV + CLOSE_FOV) / 2) CLOSE_FOV else OPEN_FOV
+            val tan0 = kotlin.math.tan(Math.toRadians(fovDeg / 2.0))
+            val tan1 = kotlin.math.tan(Math.toRadians(to / 2.0))
+            // Looking up or down, a step sideways on the screen is a larger turn.
+            val level = cos(pitchRad.toDouble()).coerceAtLeast(0.3)
+            return ZoomTo(
+                to,
+                ((kotlin.math.atan(nx * tan0) - kotlin.math.atan(nx * tan1)) / level).toFloat(),
+                (kotlin.math.atan(ny * tan0 / aspect) - kotlin.math.atan(ny * tan1 / aspect)).toFloat(),
+            )
+        }
     }
 
     init {
@@ -89,6 +109,34 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
 
     /** A tap (no drag, no pinch) on the panorama, in view pixels. */
     var onTap: ((x: Float, y: Float) -> Unit)? = null
+    /** A second tap close to the first zooms in on that point, or back out ([zoomTarget]). */
+    private var lastTapAt = 0L
+    private var lastTapX = 0f
+    private var lastTapY = 0f
+    private var zoom: android.animation.ValueAnimator? = null
+
+    private fun zoomAt(x: Float, y: Float) {
+        zoom?.cancel()
+        val fov0 = renderer.fovDeg()
+        val yaw0 = renderer.yawRad()
+        val pitch0 = renderer.pitchRad()
+        val to = zoomTarget(fov0, pitch0, (x - width / 2f) / (width / 2f), (height / 2f - y) / (height / 2f), width.toFloat() / height)
+        zoom = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ZOOM_MS
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                renderer.look(yaw0 + to.dYaw * t, pitch0 + to.dPitch * t, fov0 + (to.fovDeg - fov0) * t)
+                requestRender()
+            }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        zoom?.cancel()
+        super.onDetachedFromWindow()
+    }
+
     private var downX = 0f
     private var downY = 0f
     private var downAt = 0L
@@ -139,6 +187,7 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
             MotionEvent.ACTION_DOWN -> {
                 lastX = e.x; lastY = e.y; pointerId = e.getPointerId(0)
                 downX = e.x; downY = e.y; downAt = e.eventTime; tapOk = true
+                zoom?.cancel()
             }
             MotionEvent.ACTION_POINTER_DOWN -> tapOk = false
             MotionEvent.ACTION_MOVE -> if (!scaleDetector.isInProgress && pointerId != -1) {
@@ -165,7 +214,13 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
             }
             MotionEvent.ACTION_UP -> {
                 pointerId = -1
-                if (tapOk && !scaleDetector.isInProgress && e.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout()) onTap?.invoke(e.x, e.y)
+                if (tapOk && !scaleDetector.isInProgress && e.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout()) {
+                    val second = e.eventTime - lastTapAt < android.view.ViewConfiguration.getDoubleTapTimeout() &&
+                        kotlin.math.hypot(e.x - lastTapX, e.y - lastTapY) < touchSlop * 4 && width > 0 && height > 0
+                    lastTapAt = if (second) 0L else e.eventTime
+                    lastTapX = e.x; lastTapY = e.y
+                    if (second) zoomAt(e.x, e.y) else onTap?.invoke(e.x, e.y)
+                }
                 tapOk = false
             }
             MotionEvent.ACTION_CANCEL -> { pointerId = -1; tapOk = false }
@@ -209,6 +264,10 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
 
         fun setYaw(r: Float) { yaw = r }
         fun setLook(pitchDeg: Float, fovDeg: Float) { pitch = Math.toRadians(pitchDeg.toDouble()).toFloat(); fovX = fovDeg.coerceIn(30f, 110f) }
+        fun look(yawRad: Float, pitchRad: Float, fovDeg: Float) {
+            val lim = Math.toRadians(85.0).toFloat()
+            yaw = yawRad; pitch = pitchRad.coerceIn(-lim, lim); fovX = fovDeg.coerceIn(30f, 110f)
+        }
         fun yawRad(): Float = yaw
         fun pitchRad(): Float = pitch
         fun fovDeg(): Float = fovX
