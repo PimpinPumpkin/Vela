@@ -65,7 +65,8 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: the on-phone router where a region answers, else Google's line with map-tile street names | Yes | Downloaded `.obf` region |
 | Traffic and live ETA | Google directions | Yes | No |
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
-| Traffic layer; satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, both off by default | Yes | No |
+| Traffic layer | Colors read off Google's traffic tiles, drawn on the basemap's roads (6.3, Rasters); Bing's tiles without Google. Off by default | Yes | No |
+| Satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, off by default | Yes | No |
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
 | Posted speed limits | Downloaded `.obf` routing region offline, or streamed `maxspeed-overlays` PMTiles online (`StreamedSpeedLimit`) | No | With a downloaded `.obf` region |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
@@ -115,7 +116,8 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   Google alternates, no abbreviated fallback. Transit directions come from Transitous' planner.
 - A point's address (a dropped pin, a tapped house number or building) comes from the phone's
   earlier answers, the downloaded address packs or Nominatim (3.1, Reverse geocoding).
-- In `:app`, `HiddenWebView.request` returns null, the traffic raster is not added, the
+- In `:app`, `HiddenWebView.request` returns null, the Traffic layer reads Bing's tiles (or is not
+  drawn, with "Traffic colors from Bing" off), the
   satellite Google fallback draws no deep layer, the tap lookup is skipped, and the Street View
   pill and the full-screen reviews page are hidden.
 - A short Google Maps link (`maps.app.goo.gl`) is resolved by a cookieless request to Google's
@@ -8531,18 +8533,54 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 #### Rasters
 
-- The traffic raster (`vela-traffic`, opacity 0.6) sits above the top road, bridge or building
-  layer (`MapLayerOrder.traffic`), so neither roads nor footprints paint over the congestion
-  colors. With satellite on it sits above the imagery. Its source stops at z16 (issue #800):
-  closer in, MapLibre scales the z16 tile, whose lines Google draws thin, so the layer reads the
-  same everywhere; z17 and z18 requests were up to 16 per z16 tile, Google throttled them, and the
-  tiles that never came left far-out tiles stretched into fat bands beside bare patches.
-- It carries a 900 ms `raster-fade-duration`. Google's tiles expire while the map is open, and
-  at the default 300 ms a replaced tile reads as the whole layer flickering.
-- It is not drawn during a drive (`DriveLive`, 4.7b), whatever the setting: the route line
-  carries the traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
+- The Traffic layer is drawn as lines (`ui/map/TrafficVectorLayer`, layers `vela-trafficvec-*`). A
+  traffic picture ties the width of its lines and its set of roads to its own zoom. So the roads
+  come from the basemap's vector tiles (`RoadNameTiles.fetch` and `decodeRoads`, z14 or less), and
+  only the color is read off the pictures: Google's (`trafficTileUrl`), or Bing's flow tiles
+  (`BingTraffic`, `bingTrafficPath`) while "Use Vela without Google" is on and "Traffic colors from
+  Bing" (pref `traffic_bing`, on) allows it.
+  - **Color.** Each pixel is none, green, yellow, red or dark red by its nearest reference color
+    (`TrafficSampler.GOOGLE`, `BING`). Every 3 px along a road the probe walks out across it, one
+    pixel at a time to `REACH_M` (28 m, 4 to 9 px), and takes the worst class at the first distance
+    that has any: the picture's line lies beside the basemap's centerline, one line per direction.
+    A 3-sample median and copying the first and last three samples from their neighbor take out a
+    cross street's color.
+  - **Whole roads.** The basemap cuts a road into one way per block, so `TrafficChains` first joins
+    ways of one class whose ends meet and that run on within about 35 degrees, the straightest pair
+    at a crossing. A road is still cut at the border of a basemap tile.
+  - **Long runs** (`TrafficSmooth`). A stretch shorter than 120 m at zoom 12 and out, 60 m from 14
+    in, linear between, takes its neighbor's color (the worse neighbor's when it was worse than
+    both), and a gap that short between two colors is closed. A longer jam stays.
+  - **Which roads** (`TrafficRoads.maxRank`): motorways and trunk roads below zoom 8.5, primary too
+    below 13, secondary from 13, tertiary from 14.5. No smaller streets and no ramps.
+  - **Look.** 2.5 dp at zoom 11, 3.5 at 14, 5 at 17 (`TrafficRoads.lineWidthDp`, times
+    `trafficLineScale`), round caps, on a casing 1 dp wider each side: near black on the dark map,
+    white on the light one. The dark map has the pictures' own colors (`#11E198`, `#FACB43`,
+    `#F04E42`, `#A92727`), the light map each a step darker. Bottom to top: both casings, the
+    smaller roads' colors, the main roads' colors, the worst color on top in each.
+  - **Work.** One pass 450 ms after the camera rests, when the view's tiles, the road classes or
+    the source changed or the colors are 3.5 minutes old. The pictures' zoom is the map's, rounded,
+    plus one from 11, at most 30 of them. 48 classified pictures are kept for 4 minutes (64 KB
+    each) and 16 basemap tiles; memory pressure drops both. The lines are uploaded only when they
+    changed. Nothing runs in the background or on a constrained link (`LowDataMode`), where
+    the lines go.
+- When pictures came but no pass has finished within 10 s, or with the dial `trafficLines` at 0, the
+  pictures themselves are drawn (`vela-traffic`) until the layer is next switched on. With no signal
+  the lines are tried again every 10 s. Google's stop at z16
+  (issue #800): closer in, MapLibre scales the z16 tile; z17 and z18 requests were up to 16 per z16
+  tile, Google throttled them, and the tiles that never came left far-out tiles stretched into fat
+  bands beside bare patches. Bing's go to z19. A picture is drawn at a size that keeps its lines
+  thin (`trafficPictureDp`), its color and opacity rise from z14 to z16 (`trafficPictureLook`), and
+  it carries a 900 ms `raster-fade-duration`: the tiles expire while the map is open, and at the
+  default 300 ms a replaced tile reads as the whole layer flickering.
+- Lines or pictures sit above the top road, bridge or building layer (`MapLayerOrder.traffic`), so
+  neither roads nor footprints paint over the congestion colors. With satellite on they sit above
+  the imagery.
+- The Traffic layer is not drawn during a drive (`DriveLive`, 4.7b), whatever the setting: the route
+  line carries the traffic, and in the tilted drive view traffic pictures load at a different zoom for every
   distance from the camera and expire as the car moves, so the colored bands along a highway
   grew, shrank and blinked (issue 733). It comes back when the drive ends.
+- The car map draws Google's pictures as they come (10.6) and none without Google.
 - Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. Outside towns
   Esri's imagery often ends at 17 or 18, its depth changes across seams, and past its last level
   Esri serves a gray "Map data not yet available" tile, not a 404 (issue #1018). From z15
@@ -12597,8 +12635,7 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Other Google addresses: `reviewFeedEndpoint`, `searchReviewsUrl` (`{HL} {REQPLD}`),
   `searchReviewsPayload` (`{FID} {TOKEN}`), `searchPopularTimesUrl` (`{QUERY} {HL} {GL}`),
   `streetViewSearchUrl`, `streetViewPanoUrl` (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`),
-  `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
-  MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
+  `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
   `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
@@ -12644,6 +12681,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingTrafficPath`: the path of Bing's traffic tiles with its `{quadkey}` (6.3, Rasters). The hosts
+  are compiled in, and a path that does not start with `/` or lacks the placeholder is skipped.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -13114,6 +13153,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `towardJoin` | 1 | switch | remote+adb | `SpeechText.kt` | 1 keeps the comma before "toward" inside the neural voice's phrase; 0 makes "toward ..." a phrase of its own (9.1) |
 | `trafficHeavyDelaySec` | 300 (`TrafficGrade.HEAVY_DELAY_S`) | 0 to 1800, not under `trafficModerateDelaySec` | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.4 times its typical time, for a red time and "heavy traffic" (4.2, Traffic grade) |
 | `trafficHoldM` | 1500 (`TrafficHold.NEAR_M`) | 0 to 5000 | remote+adb | `RecheckDials.kt` | how far ahead of the car a re-check's traffic is held instead of replaced (4.6); 0 turns the hold off |
+| `trafficLines` | 1 | switch | remote+adb | `TrafficVectorLayer.kt` | the Traffic layer is drawn as lines (6.3, Rasters); 0 draws the traffic pictures as they come |
+| `trafficLineScale` | 1 | 0.5 to 3 | remote+adb | `TrafficVectorLayer.kt` | times the width of the traffic lines |
 | `trafficModerateDelaySec` | 120 (`TrafficGrade.MODERATE_DELAY_S`) | 0 to 900 | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.15 times its typical time, for an amber time and "moderate traffic" (4.2, Traffic grade) |
 | `trailingTown` | 1 | switch | remote+adb | `TrailingTown.kt` | a town named last in a search, read off page one, is searched over as for "near" (5.6); 0 searches as typed |
 | `trailingTownHereKm` | 5 (`TrailingTown.HERE_KM`) | 0 to 50 | remote+adb | `TrailingTown.kt` | a result in the town this close to the user (or the view's center) keeps the search around the user; 0 never |

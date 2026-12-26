@@ -35,6 +35,12 @@ object MapLayerOrder {
     const val FLOCK = "vela-flock"
     const val TRANSIT_STOPS = "vela-transit-stops"
     const val TRAFFIC = "vela-traffic"
+
+    /** The traffic lines (`TrafficVectorLayer`), bottom to top: the casings of the smaller and the
+     *  main roads, then their colors. */
+    val TRAFFIC_LINES = listOf(
+        "vela-trafficvec-case-minor", "vela-trafficvec-case-major", "vela-trafficvec-minor", "vela-trafficvec-major",
+    )
     const val NAV_LABELS = "vela-nav-roadlabels"
     const val NAV_LABELS_MINOR = "vela-nav-roadlabels-minor"
     const val NAV_TURN = "vela-nav-turn"
@@ -143,7 +149,7 @@ object MapLayerOrder {
         Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
-        Group("traffic raster", 64, setOf(TRAFFIC)),
+        Group("traffic", 64, TRAFFIC_LINES.toSet() + TRAFFIC),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
@@ -261,7 +267,7 @@ object MapLayerOrder {
     /** The road network, which the painted roads and the transit lines go above. */
     private val ROADS = setOf("tunnels and ferries", "roads", "one-way arrows", "bridges")
 
-    /** Everything the imagery and the traffic raster cover: the roads, the buildings and the
+    /** Everything the imagery and the traffic layer cover: the roads, the buildings and the
      *  painted roads. */
     private val GEOMETRY = ROADS + setOf("flat buildings", "3D buildings", "painted roads (developer dial)")
 
@@ -381,7 +387,7 @@ object MapLayerOrder {
 
     private fun satelliteTop(stack: LayerStack): String? = stack.firstOf(SATELLITE_ROADS, SATELLITE)
 
-    /** The traffic raster: on the imagery, else above the roads and buildings. */
+    /** The traffic layer: on the imagery, else above the roads and buildings. */
     fun traffic(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
             ?: stack.topIn(GEOMETRY)?.let { Slot.Above(it) }

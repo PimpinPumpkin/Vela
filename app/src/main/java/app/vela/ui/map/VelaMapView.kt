@@ -5237,6 +5237,7 @@ fun VelaMapView(
                 dpadHolder.value?.onMoveEnd = { onCameraRest() }
                 idleWork[0] = {
                     idleWorkAt[0] = android.os.SystemClock.elapsedRealtime()
+                    runCatching { TrafficVectorLayer.sync(map) }
                     // Keep the VM's "area you're viewing" current so the offline
                     // download can be triggered from Settings, not a map FAB.
                     val b = map.projection.visibleRegion.latLngBounds
@@ -6044,12 +6045,11 @@ fun VelaMapView(
                 applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
-                // The traffic raster is Google's tile server; off entirely without Google, and
-                // not during a drive: the route line carries the traffic, and in the tilted
-                // drive view the raster's tiles load at a different zoom for every distance and
-                // expire as you go, so the colored bands along a highway grew, shrank and
-                // blinked (issue 733).
-                ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
+                // Not during a drive: the route line carries the traffic, and in the tilted drive
+                // view traffic pictures load at a different zoom for every distance and expire as
+                // you go, so the colored bands along a highway grew, shrank and blinked (issue 733).
+                ensureTraffic(style, trafficOn && !driveLive, darkTheme)
+                TrafficVectorLayer.onState(map)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
                 ensureTopography(style, topographyOn)
             }
@@ -6064,12 +6064,15 @@ fun VelaMapView(
                 val ensureKey = (if (satelliteOn) 1 else 0) or (if (trafficOn) 2 else 0) or
                     (if (transitOn) 4 else 0) or (if (topographyOn) 8 else 0) or
                     (if (driveLive) 16 else 0) or (if (darkTheme) 32 else 0) or
-                    (if (accentMetro) 64 else 0) or (if (accentTrains) 128 else 0)
+                    (if (accentMetro) 64 else 0) or (if (accentTrains) 128 else 0) or
+                    // Another source for the traffic colors, or none.
+                    (((app.vela.ui.Traffic.source?.ordinal ?: -1) + 1) shl 8)
+                TrafficVectorLayer.onState(map)
                 if (ensureKey != lastEnsureKey[0]) {
                     lastEnsureKey[0] = ensureKey
                     ensureNavRoadLabels(it, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                     ensureSatellite(it, satelliteOn)
-                    ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
+                    ensureTraffic(it, trafficOn && !driveLive, darkTheme)
                     ensureTransit(it, transitOn, accentMetro, accentTrains)
                     ensureTopography(it, topographyOn)
                 }
@@ -7538,8 +7541,6 @@ private fun ensureTopography(style: Style, on: Boolean) {
     )
 }
 
-/** Toggle Google's live-traffic raster overlay. Inserted below the route line +
- *  labels so they stay on top; keyless public tiles, removed cleanly when off. */
 private const val NAV_ROADLABEL_LAYER = MapLayerOrder.NAV_LABELS
 private const val NAV_ROADLABEL_MINOR_LAYER = MapLayerOrder.NAV_LABELS_MINOR
 // The cross-street bubbles are POINTS we compute (2026-09-16): one per crossing street, placed a
@@ -8977,25 +8978,33 @@ private fun turnArrowHeadBitmap(edge: Boolean): Bitmap {
     return bmp
 }
 
-private fun ensureTraffic(style: Style, on: Boolean) {
-    val present = style.getLayer(TRAFFIC_LAYER) != null
-    if (on && !present) {
+/** The source the picture layer on the map was built from; null for none yet. */
+private var trafficPicturesOf: app.vela.ui.Traffic.Source? = null
+
+/** The Traffic layer: lines ([TrafficVectorLayer]), or the traffic pictures as they come when the
+ *  lines cannot be drawn. */
+private fun ensureTraffic(style: Style, on: Boolean, dark: Boolean) {
+    val source = if (on) app.vela.ui.Traffic.source else null
+    TrafficVectorLayer.rerun = { s, d -> ensureTraffic(s, true, d) }
+    val lines = TrafficVectorLayer.own(style, source, dark)
+    val bing = source == app.vela.ui.Traffic.Source.BING
+    if (style.getLayer(TRAFFIC_LAYER) != null && (lines || source != trafficPicturesOf)) {
+        style.removeLayer(TRAFFIC_LAYER)
+        style.getSource(TRAFFIC_SRC)?.let { runCatching { style.removeSource(it) } }
+    }
+    if (lines || source == null) return
+    if (style.getLayer(TRAFFIC_LAYER) == null) {
+        trafficPicturesOf = source
         if (style.getSource(TRAFFIC_SRC) == null) {
-            // Tiles up to z16 only (issue #800): past that MapLibre scales the z16 tile, which
-            // Google draws with thin lines, so the close-up view reads the same everywhere. Asking
-            // for z17 and z18 tiles meant up to 16 requests per z16 tile, Google throttled them
-            // per connection, and the ones that never came left z13 tiles stretched into fat bands
-            // next to bare patches.
-            style.addSource(RasterSource(TRAFFIC_SRC, TileSet("2.2.0", app.vela.core.config.CalibrationStore.latest.trafficTileUrl).apply { maxZoom = 16f }, 256))
+            val calibration = app.vela.core.config.CalibrationStore.latest
+            val tiles = if (bing) TileSet("2.2.0", *app.vela.core.tiles.BingTraffic.templates(calibration.bingTrafficPath).toTypedArray())
+            else TileSet("2.2.0", calibration.trafficTileUrl)
+            val density = android.content.res.Resources.getSystem().displayMetrics.density
+            style.addSource(RasterSource(TRAFFIC_SRC, tiles.apply { maxZoom = trafficPictureMaxZoom(bing) }, trafficPictureDp(bing, density)))
         }
         val layer = RasterLayer(TRAFFIC_LAYER, TRAFFIC_SRC).withProperties(
-            // Subdue it: it's a browse-only overlay now (nav uses the per-segment route
-            // line), and Google's baked tiles paint free-flow green everywhere — at
-            // full opacity that buries the basemap and reads as noise. ~0.6 keeps the
-            // red/amber congestion legible while the green recedes.
-            PropertyFactory.rasterOpacity(0.6f),
-            // Google's tiles expire while you drive, and a replaced tile used to pop: the old one
-            // vanished and the new one appeared on the next frame, which reads as the whole
+            // Google's tiles expire while the map is open, and a replaced tile used to pop: the old
+            // one vanished and the new one appeared on the next frame, which reads as the whole
             // congestion layer flickering (user 2026-09-18). MapLibre cross-fades a tile over its
             // predecessor for this long; the default 300 ms is still a blink on a full-screen
             // overlay, and traffic has no detail that a slower fade can smear.
@@ -9009,10 +9018,9 @@ private fun ensureTraffic(style: Style, on: Boolean) {
         // anchor is the top road, bridge or building layer, whichever is last. With satellite on,
         // anchor above the imagery instead - the raster otherwise buries the traffic tiles entirely.
         style.place(layer, MapLayerOrder.traffic(StyleStack(style)))
-    } else if (!on && present) {
-        style.removeLayer(TRAFFIC_LAYER)
-        style.getSource(TRAFFIC_SRC)?.let { runCatching { style.removeSource(it) } }
     }
+    // On every call, so a theme flip repaints the layer without touching its source.
+    (style.getLayer(TRAFFIC_LAYER) as? RasterLayer)?.let { trafficPictureLook(it, bing, dark) }
 }
 
 /** Highlight rail lines (heavy rail + subway/light-rail/tram) drawn from the basemap's own
@@ -9493,7 +9501,7 @@ private fun ensureSatellite(style: Style, on: Boolean) {
         // 2026-07-13). Removing here lets this same pass's ensureTraffic/ensureTransit re-add
         // them with the satellite-aware anchor.
         runCatching { style.removeLayer(TRANSIT_LAYER) }
-        runCatching { style.removeLayer(TRAFFIC_LAYER) }
+        for (id in MapLayerOrder.TRAFFIC_LINES + TRAFFIC_LAYER) runCatching { style.removeLayer(id) }
         // Drawings and custom maps the same way (issue #816): their fills and lines re-seat above
         // the raster, from the sources that still hold them.
         for (id in listOf(SHAPES_FILL, SHAPES_DRAFT_FILL, SHAPES_LINE, SHAPES_DRAFT_LINE)) runCatching { style.removeLayer(id) }

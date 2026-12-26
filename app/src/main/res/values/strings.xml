@@ -1105,6 +1105,8 @@
     <string name="settings_google_uses_hint">Turn one off and Vela stops asking Google for it. Each switch is also on its own page.</string>
     <string name="settings_google_uses_traffic">Traffic and routes</string>
     <string name="settings_google_free_links">Open shared Google Maps links</string>
+    <string name="settings_traffic_bing">Traffic colors from Bing</string>
+    <string name="settings_traffic_bing_hint">With the Traffic layer on, its colors come from Bing instead of Google. Microsoft then sees your IP address and which part of the map you look at. Off, there is no Traffic layer without Google.</string>
     <string name="settings_maps_links">Google Maps links</string>
     <string name="settings_storage">Store downloaded regions on</string>
     <string name="settings_storage_internal">Internal storage</string>
