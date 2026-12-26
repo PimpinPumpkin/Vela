@@ -346,8 +346,13 @@ internal object PaintedRoadsLayer {
         Triple("center", PaintedRoads.Kind.CENTER, null), Triple("arrow", PaintedRoads.Kind.ARROW, null), Triple("zebra", PaintedRoads.Kind.CROSSWALK, null),
     )
 
-    /** The one road color of a look that has one (Classic, AMOLED); the Modern look's ramp cannot be read back and gives null. */
-    fun flatRoad(style: Style): Int? = ((style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
+    /** The road layer whose color stands for a look's streets: Vela's own main road, else the small street of a look Vela does not
+     *  paint (Black, Fiord and Positron name it one way, Bright the other). */
+    val FLAT_ROAD_LAYERS = listOf("road_trunk_primary", "highway_minor", "highway-minor")
+
+    /** The one road color of a look that has one (Classic, AMOLED, and the looks Vela does not paint); the Modern look's ramp cannot
+     *  be read back and gives null. */
+    fun flatRoad(style: Style): Int? = ((FLAT_ROAD_LAYERS.firstNotNullOfOrNull { style.getLayer(it) } as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
         ?.let { c -> runCatching { org.maplibre.android.utils.ColorUtils.rgbaToColor(c) }.getOrNull() ?: runCatching { android.graphics.Color.parseColor(c) }.getOrNull() }
 
     /** Shows or hides the paint's own street surface, which the pavement stands in for. */
