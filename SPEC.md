@@ -8441,7 +8441,9 @@ z14.2. The sizes and which road has which line were measured on the street paint
 - **The map's own road widths.** `PaintedRoads.basemapWidth40M` is the table of `RoadWidths` above
   (`StreetPaintTest` holds them together). A crosswalk runs from edge to edge of the drawn road, a
   median fills the gap the two drawn halves leave, and a road gets a surface of its own only where its
-  lanes need more room than the map gives it.
+  lanes need more room than the map gives it. That surface has the street color of the map in use: the
+  Modern ramp in the Vela look, one flat color on AMOLED and Classic and on the looks Vela does not paint,
+  whose small streets give it (Black stays dark gray).
 - **The data** (`PaintSquares`, `PaintSquareStore`, `PaintSupply`). Streets, crossings, signals, stop
   signs and curb points are read from Overpass by fixed squares (web map zoom 16, about 480 m) and kept
   gzipped, one file each (3 to 9 KB in a city), in `no_backup/street-paint`. A square is used unasked

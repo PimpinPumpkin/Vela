@@ -37,6 +37,13 @@ class MapLayerOrderTest {
         out
     }
 
+    /** Without one the street paint drew Vela's blue streets on the Black map. */
+    @Test fun `every look has a road layer the street paint takes its color from`() {
+        for ((look, layers) in looks) {
+            assertTrue(look, PaintedRoadsLayer.FLAT_ROAD_LAYERS.any { id -> layers.any { it.id == id && it.type == "line" } })
+        }
+    }
+
     /** The Vela look is Liberty painted; an offline map with no cache of its look loads the same. */
     private fun painted(look: String) = look == "liberty"
 

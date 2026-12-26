@@ -345,12 +345,17 @@ internal object PaintedRoadsLayer {
         Triple("center", PaintedRoads.Kind.CENTER, null), Triple("arrow", PaintedRoads.Kind.ARROW, null), Triple("zebra", PaintedRoads.Kind.CROSSWALK, null),
     )
 
+    /** The road layer whose color stands for a look's streets: Vela's own main road, else the small street of a look Vela does not
+     *  paint (Black, Fiord and Positron name it one way, Bright the other). */
+    val FLAT_ROAD_LAYERS = listOf("road_trunk_primary", "highway_minor", "highway-minor")
+
     private fun addLayers(style: Style, src: String, sourceLayer: String?, dark: Boolean) {
         val suffix = if (dark) "-b" else "-l"
         ensureArrowImages(style, suffix, if (dark) android.graphics.Color.parseColor(DARK_LANE) else 0xFFFFFFFF.toInt())
         for (id in listOf(ZEBRA_SRC, FILL_SRC)) if (style.getSource(id) == null) style.addSource(geoJson(id))
-        // A look with one flat road color (Classic, AMOLED) gives it to the surface; the Modern look's ramp cannot be read back, so it is made again.
-        val flat = ((style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
+        // A look with one flat road color (Classic, AMOLED, the looks Vela does not paint) gives it to the surface; the Modern look's ramp
+        // cannot be read back, so it is made again.
+        val flat = ((FLAT_ROAD_LAYERS.firstNotNullOfOrNull { style.getLayer(it) } as? LineLayer)?.lineColor?.takeIf { it.isValue }?.value as? String)
             ?.let { c -> runCatching { org.maplibre.android.utils.ColorUtils.rgbaToColor(c) }.getOrNull() ?: runCatching { android.graphics.Color.parseColor(c) }.getOrNull() }
         fun freeway() = Expression.eq(Expression.coalesce(Expression.get("fw"), Expression.literal(0)), Expression.literal(1))
         val street = if (flat != null) Expression.color(flat) else if (dark) Ramps.color(DarkGround.STREET) else Ramps.expression(LightGround.STREET)
