@@ -43,7 +43,8 @@ class EuropeMunicipalTest {
         ),
         Country(
             "de-kreis", "de_kreise.json", "district level",
-            Place("capital", LatLng(52.52, 13.405), "11000", "Berlin"), Place("mid", LatLng(47.9990, 7.8421), "08311", "Freiburg im Breisgau"),
+            // Hamburg stands in for Berlin, whose neighborhood table answers before this one (NeighborhoodSourcesTest pins it).
+            Place("large city", LatLng(53.5511, 9.9937), "02000", "Hamburg"), Place("mid", LatLng(47.9990, 7.8421), "08311", "Freiburg im Breisgau"),
             Place("rural", LatLng(53.0746, 11.8603), "12070", "Prignitz"), LatLng(48.58, 7.75), 400, true,
         ),
         Country(

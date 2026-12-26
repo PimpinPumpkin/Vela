@@ -23,7 +23,7 @@ class SafetyRoutingTest {
     private val amsterdam = LatLng(52.3676, 4.9041)
     private val madrid = LatLng(40.4168, -3.7038)
     private val rome = LatLng(41.9, 12.5)
-    private val berlin = LatLng(52.52, 13.405)
+    private val hamburg = LatLng(53.5511, 9.9937)
     private val munich = LatLng(48.137, 11.575)
     private val vienna = LatLng(48.2082, 16.3738)
     private val lisbon = LatLng(38.7223, -9.1393)
@@ -73,8 +73,8 @@ class SafetyRoutingTest {
         assertTrue("fr-ssmsi" in SafetyProfiles.matching(paris, "FR").map { it.sourceId })
     }
 
-    @Test fun `barcelona and madrid answer from the Spanish municipal table`() {
-        for (p in listOf(barcelona, madrid)) {
+    @Test fun `madrid answers from the Spanish municipal table`() {
+        for (p in listOf(madrid)) { // Barcelona left this list: its districts are finer (NeighborhoodSourcesTest)
             val a = answer(p)
             assertEquals("es-municipality", a.sourceId)
             assertTrue(a.tier != SafetyTier.COUNTRY)
@@ -101,7 +101,7 @@ class SafetyRoutingTest {
 
     @Test fun `germany and portugal answer from their own district and municipality tables, ahead of a city row or the region`() {
         // Added with the Europe municipal round: the finest bundled level wins over both the Eurostat region and the bundled city row.
-        for (p in listOf(berlin, munich)) {
+        for (p in listOf(hamburg, munich)) { // Hamburg stands in for Berlin, which answers by neighborhood (NeighborhoodSourcesTest)
             val a = answer(p)
             assertEquals(p.toString(), "de-kreis", a.sourceId)
             assertEquals("district level", a.tierLabel)

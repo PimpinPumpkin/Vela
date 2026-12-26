@@ -1,0 +1,9 @@
+{
+  "odata.metadata":"https://opendata.cbs.nl/ODataApi/OData/86165NED/$metadata#Cbs.OData.WebAPI.TypedDataSet&$select=WijkenEnBuurten,AantalInwoners_5","value":[
+    {
+      "WijkenEnBuurten":"NL00      ","AantalInwoners_5":18044027
+    },{
+      "WijkenEnBuurten":"WK034406  ","AantalInwoners_5":20645
+    }
+  ]
+}

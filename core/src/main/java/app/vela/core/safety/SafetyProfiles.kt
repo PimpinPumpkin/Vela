@@ -232,7 +232,7 @@ object SafetySources {
             UkPoliceSource(fetcher),
             VancouverSource(fetcher),
             CrimeMappingSource(fetcher),
-            NetherlandsSource(fetcher),
+            DutchNeighborhoodSource(fetcher, NetherlandsSource(fetcher)),
             FranceSource(fetcher),
             SouthAfricaSource(fetcher),
             MontrealSource(fetcher),

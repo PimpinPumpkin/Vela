@@ -61,6 +61,11 @@ disclaimer. A route card shows the same warning for its destination. **Settings 
   LEHD workplace counts) and an outline of at most 150 points. A city's file is read the first time a place falls inside its
   box. For example, Chicago (77 community areas), Seattle (94
   neighborhoods) and Toronto (158 neighborhoods) are typical.
+- **Neighborhoods in Europe.** The Netherlands reads the wijk (about 3,400 of them), live: PDOK names it, the Dutch police's monthly table
+  at Statistics Netherlands gives its last 12 published months and the country's, pickpocketing on its own (`DutchNeighborhoodSource`); no
+  wijk, fewer than 1,000 residents or a failed request leaves the municipality. Paris, Lyon and Marseille read the arrondissement, from the
+  same table as every French commune. Berlin (143 areas, 2025, the police's crime atlas) and Barcelona (10 districts, the 12 months to
+  November 2026, the regional police) are bundled like the North American cities.
 - **Fallback tiers.** Where no finer source answers, a bundled table of published rates answers for the city, and below that
   for the country, against the national rate or the world median. It is refreshed from the network at most once a month.
 - No Google request is ever made.

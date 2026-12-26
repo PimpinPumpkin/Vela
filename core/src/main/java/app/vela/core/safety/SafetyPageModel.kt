@@ -136,8 +136,8 @@ object SafetyPageModels {
                 a.tierLabel.startsWith("borough") -> FigureScope.BOROUGH
                 a.tierLabel.startsWith("province") -> FigureScope.PROVINCE
                 a.tierLabel.startsWith("police") -> FigureScope.POLICE
-                // A unit inside a city (Sydney suburb, Buenos Aires barrio, Tokyo block) is never worded as the whole city.
-                a.tierLabel.startsWith("suburb") || a.tierLabel.startsWith("barrio") || a.tierLabel.startsWith("block") -> FigureScope.NEIGHBOURHOOD
+                // A unit inside a city (Sydney suburb, Buenos Aires barrio, Tokyo block, Dutch wijk, Paris arrondissement) is never worded as the whole city.
+                a.tierLabel.startsWith("neighborhood") || a.tierLabel.startsWith("suburb") || a.tierLabel.startsWith("barrio") || a.tierLabel.startsWith("block") -> FigureScope.NEIGHBOURHOOD
                 else -> FigureScope.CITY
             }
             else -> when (a.tier) {

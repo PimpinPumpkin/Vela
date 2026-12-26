@@ -188,8 +188,8 @@ class SafetyRepository(
         return a.withClassification(c)
     }
 
-    /** A municipality-wide source answers one figure for a whole city: a bundled neighborhood table is finer and wins. */
-    private fun coarserThanHoods(profile: SafetyProfile): Boolean = profile.sourceId.startsWith("fbi-")
+    /** A municipality-wide source answers one figure for a whole city: a bundled neighborhood table is finer and wins (Spain's municipal table: Barcelona by district; Germany's: Berlin by neighborhood). */
+    private fun coarserThanHoods(profile: SafetyProfile): Boolean = profile.sourceId.startsWith("fbi-") || profile.id == "eu-es" || profile.id == "de-kreis"
 
     /**
      * Canada's bundled levels (the census metropolitan area, the municipal police service, the province: the chain behind the `ca-cma`
