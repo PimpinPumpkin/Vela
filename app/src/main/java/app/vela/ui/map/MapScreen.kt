@@ -251,6 +251,17 @@ private val TURN_CALLOUT_TYPES = setOf(
     app.vela.core.model.ManeuverType.EXIT_ROUNDABOUT,
 )
 
+/** The roads the white street callouts leave out: every road the steps up to [step] entered, with
+ *  the names each takes along the way without a turn (its renames, where the pill under the arrow
+ *  reads its name), their route numbers bare and whole, and [turnRoad], which has its blue bubble.
+ *  Without the renames the road being driven was called out in front of the car under the name it
+ *  took partway along a step. */
+internal fun navLabelExcludeOf(maneuvers: List<app.vela.core.model.Maneuver>?, step: Int, turnRoad: String?): List<String> =
+    (maneuvers.orEmpty().take(step.coerceAtLeast(0)).flatMap { m ->
+        fun names(road: String?, ref: String?) = listOfNotNull(road, ref, ref?.filter { it.isDigit() })
+        names(m.road, m.ref) + m.renames.flatMap { names(it.road, it.ref) }
+    } + listOfNotNull(turnRoad)).filter { it.isNotBlank() }.distinct()
+
 /** The street a turn maneuver enters, named the way the bubble shows it, or null when the
  *  maneuver is not a turn or names no street. */
 private fun turnCalloutRoadOf(m: app.vela.core.model.Maneuver?): String? =
@@ -3732,13 +3743,7 @@ private fun MapSurface(
         if (!state.navigating) null else turnCalloutRoadOf(state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex))
     }
     val navLabelExclude = remember(state.activeRoute, state.navigating, state.nav.stepIndex) {
-        if (!state.navigating) emptyList() else (state.activeRoute?.maneuvers
-            ?.take(state.nav.stepIndex.coerceAtLeast(0))
-            ?.flatMap { m ->
-                val refDigits = m.ref?.filter { it.isDigit() }
-                listOfNotNull(m.road, m.ref, refDigits)
-            }.orEmpty() + listOfNotNull(turnCalloutRoad))
-            .filter { it.isNotBlank() }.distinct()
+        if (!state.navigating) emptyList() else navLabelExcludeOf(state.activeRoute?.maneuvers, state.nav.stepIndex, turnCalloutRoad)
     }
     // The next two maneuvers' target roads are force-INCLUDED in the label pass: a turn target
     // often meets the route at a shared junction vertex, which a proper-crossing test can miss.
@@ -3765,14 +3770,20 @@ private fun MapSurface(
                     fill = if (d.closed) (d.color and 0x00FFFFFFL) or 0x40000000L else null)
             })
     }
-    val savedPinData = remember(state.listsOnMap, state.saved, state.results, state.navigating, state.replaying, svPose, state.directionsOpen) {
-        if (state.navigating || state.replaying || svPose != null || state.directionsOpen) emptyList()
+    // Picking a stop, a start or an end from the chooser shows them too, under "Choose on map" and
+    // until a search has results: a tap picks the place (#1205).
+    val pickFromSaved = state.pickOnMap != null || ((state.pickingStop || state.pickingDest || state.pickingOrigin) && state.results.isEmpty())
+    val savedPinData = remember(state.listsOnMap, state.saved, state.results, state.navigating, state.replaying, svPose, state.directionsOpen, pickFromSaved) {
+        if (state.navigating || state.replaying || svPose != null || (state.directionsOpen && !pickFromSaved)) emptyList()
         // A custom map on screen (opened from a link or from its saved list): its markers, as it drew them.
         else if (state.results.isNotEmpty()) state.results.filter { it.pinColor != null || it.pinIconUrl != null }
             .map { SavedPin(it.location.lat, it.location.lng, "place", it.pinColor ?: 0xFF1A73E8, it.pinIconUrl, name = it.name) to it }
         else savedPinFeed(state)
     }
     val chooserUp = state.directionsOpen && !state.navigating
+    // A search for a stop, a start or an end made from the chooser pins its results, and a pin
+    // tap picks it, as a row does (#1198).
+    val resultPins = !chooserUp || ((state.pickingStop || state.pickingDest || state.pickingOrigin) && state.results.isNotEmpty())
     val chooserDest = if (state.directionsReversed) state.directionsOrigin else state.selected
     // Transit lines (the plain highlight and the colored lines) are off while a non-transit route
     // is on screen, chooser or drive: in a big city they buried the route, and the colored lines'
@@ -3872,7 +3883,7 @@ private fun MapSurface(
         // noise once you are choosing a route, and they crowd the very pins that matter
         // (user 2026-09-17). The destination keeps its own place pin (2026-09-30: a flag over
         // it read as a second thing); no rating bubble, the pin says what it is.
-        markers = if (chooserUp) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
+        markers = if (!resultPins) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
         holdViewMinHits = if (state.resultsBranchesLoaded) Int.MAX_VALUE else if (app.vela.core.search.SearchKind.isName(state.query, state.results.map { it.name })) HOLD_VIEW_HITS_NAME else HOLD_VIEW_HITS_KIND,
         frameMarkers = state.results.isNotEmpty() && state.selected == null && !state.resultsCollapsed,
         holdMarkerFit = state.selected != null || state.streetView != null || state.streetViewLoading,
@@ -3955,7 +3966,7 @@ private fun MapSurface(
         onNavZoomOverride = onNavZoomOverride,
         onPuckScreen = { x, y -> puckScreen.set(Offset(x, y)) },
         onPoiTap = vm::onPoiTap,
-        onMarkerTap = { i -> if (!chooserUp) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
+        onMarkerTap = { i -> if (resultPins) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
         parkingSpot = state.parkingSpot,
         onParkingTap = { vm.showParkedCar(context.getString(R.string.map_parked_car)) },
         // Saved places stick out while browsing (issue #171): every list place + quick-save
@@ -3970,7 +3981,7 @@ private fun MapSurface(
         onDrawTap = vm::drawAddPoint,
         onDrawMove = vm::drawMovePoint,
         onDrawRemove = vm::drawRemovePoint,
-        onSavedPinTap = { i -> savedPinData.getOrNull(i)?.second?.let(vm::selectPlace) },
+        onSavedPinTap = { i -> savedPinData.getOrNull(i)?.second?.let(vm::onSavedPin) },
         svPose = svPose,
         svTopInsetPx = (screenHeightPx * 0.55f).toInt(),
         onSvMapTap = vm::moveStreetViewTo,
@@ -4021,10 +4032,7 @@ private fun MapSurface(
                 if (state.roadNameLatin.isEmpty()) r
                 else app.vela.core.voice.SpokenScript.forDisplay(r, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
             }
-            turnCalloutFor(
-                state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex), state.activeRoute?.polyline.orEmpty(), label,
-                state.trafficControls, state.flockCameras,
-            )
+            turnCalloutFor(state.activeRoute, state.nav.stepIndex, label, state.trafficControls, state.flockCameras)
         },
         inNavOverview = state.inNavOverview,
         navShields = remember(state.activeRoute, state.navigating, state.travelMode) {

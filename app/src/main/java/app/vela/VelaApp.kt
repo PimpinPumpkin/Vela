@@ -43,6 +43,9 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
                 .apply { interceptors().add(0, app.vela.core.net.GoogleTransport.imageHeaders) }
                 .build()
         }
+        // A picture on disk is served as it is: Google's photo URLs name one fixed image, and with
+        // HTTP freshness rules every reopen and repeated tile went back to Google.
+        .respectCacheHeaders(false)
         .memoryCache {
             coil.memory.MemoryCache.Builder(this)
                 .maxSizeBytes(if (app.vela.ui.MemoryPressure.lowRam) 16 * 1024 * 1024 else 48 * 1024 * 1024)
@@ -109,6 +112,17 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.web.GoogleStanding.init(this)
         app.vela.web.GoogleTelemetry.init(this)
         app.vela.diag.GoogleUsageStore.init(this) // Settings > Privacy > Requests to Google
+        // adb-only: `setprop debug.vela.tune.googleReqLog 1` logs every counted Google request
+        // (`VelaGoogleReq kind | host/path`) so a place open can be broken down request by request.
+        // Never the query: it holds what was typed and the place's name.
+        if (app.vela.ui.AppTune.localOn("googleReqLog")) app.vela.core.net.GoogleUsage.trace = { kind, url ->
+            android.util.Log.i("VelaGoogleReq", "$kind | ${app.vela.core.net.GoogleUsage.bare(url).take(200)}")
+        }
+        // adb-only: `setprop debug.vela.tune.imageCacheClear 1` empties Coil's disk cache at launch,
+        // so a before/after request count opens the same places cold.
+        if (app.vela.ui.AppTune.localOn("imageCacheClear")) {
+            Thread { runCatching { coil.Coil.imageLoader(this).diskCache?.clear() } }.start()
+        }
         // adb-only: `setprop debug.vela.tune.feedDump 1` saves raw review-feed replies to
         // Android/data/app.vela/files/feeddump/ (ReviewFeedDebug). Never on otherwise.
         if (app.vela.ui.AppTune.localOn("feedDump")) {
@@ -267,6 +281,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.offline.OfflineMaps.init(this)
         // Mirrors into the :core flag NavEngine reads (issue #596).
         app.vela.ui.SpokenRoadNames.init(this)
+        app.vela.ui.VoiceOverBluetooth.init(this) // mirrors into BluetoothVoice (issue #1220)
         app.vela.ui.RoadNumbers.init(this) // numbered roads go by their number (issue #836), off by default
         app.vela.ui.SpokenDetail.init(this)
         app.vela.ui.RoutePicker.init(this)

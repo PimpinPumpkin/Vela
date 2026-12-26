@@ -76,6 +76,10 @@ abstract class HiddenWebView(
      *  must stay on one host refuses the rest, so an action link cannot walk it off the page. */
     protected open fun allowNavigation(url: Uri): Boolean = true
 
+    /** Whether a subresource request can be answered empty locally without touching the network
+     *  (e.g. images, fonts and media on a data-only page that draws nothing). */
+    protected open fun skipResource(request: WebResourceRequest): Boolean = false
+
     /** The view was destroyed (idle reap or memory pressure): drop anything tied to it, such as a
      *  warmed session, so the next fetch rebuilds it. */
     protected open fun onReaped() {}
@@ -162,6 +166,7 @@ abstract class HiddenWebView(
                 // reviews panel (issue #751: a tracker blocker counted googlesyndication every
                 // minute); the scrape never reads them.
                 if (request != null && BlockedHosts.blocked(request)) return BlockedHosts.empty()
+                if (request != null && skipResource(request)) return BlockedHosts.empty()
                 return WebProxy.intercept(request)
             }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {

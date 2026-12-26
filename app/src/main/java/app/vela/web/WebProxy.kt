@@ -87,7 +87,10 @@ object WebProxy {
         // Every request a Google page makes after it loads, proxy on or off (Settings > Privacy >
         // Requests to Google). Preflights are the browser's own and not counted.
         if (app.vela.core.net.GoogleUsage.isGoogle(host) && !req.method.equals("OPTIONS", true)) {
-            app.vela.core.net.GoogleUsage.record("page resources")
+            app.vela.core.net.GoogleUsage.record(
+                "page resources",
+                url = if (app.vela.core.net.GoogleUsage.trace != null) "${req.method} $url" else null,
+            )
         }
         // Telemetry blocking is its own choice (GoogleTelemetry, default off) and works with the
         // proxy off too; the dial overrides it when set.

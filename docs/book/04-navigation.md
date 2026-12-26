@@ -30,6 +30,9 @@ and zooms out ahead of a turn ([chapter 11, The camera](11-drive-chrome.md#the-c
   renderer share one request. Network fixes never reach guidance. During a drive they may move
   the dot only after GPS has been silent for 12 s (`NETWORK_FIX_QUIET_MS`). A GPS fix with a
   reported accuracy worse than 50 m moves the dot and is not fed to the loop.
+- The phone map asks for fixes only while it is on screen, a drive or transit guidance is
+  running, or a location test is recording. Off screen with none of those, it lets the GPS go
+  and asks again when it comes back.
 - The map screen's view model feeds the fixes. The car screen's session feeds them only while
   the phone's feed has given the engine no fix for 2.5 s (`GuidanceFix.PHONE_FRESH_MS`), as on
   an Automotive head unit. Both go through the same position filter (`GuidanceFix`), and a fix
@@ -451,6 +454,15 @@ up between two prompts, and a phone call that takes focus silences guidance. Eve
 with a short silence, 300 ms, or 700 ms when the audio goes to a Bluetooth output: an output
 waking from standby, a car's head unit above all, drops the first syllables otherwise.
 
+"Play voice over Bluetooth" (Settings > Voice) is on by default. Off, while a car or headset is
+connected over Bluetooth, every line and chime is pointed at the phone's own output: wired
+headphones when they are plugged in, else the speaker (`BluetoothVoice`). It is for a car that
+plays the phone's audio only on its Bluetooth source, where directions go unheard while the radio
+plays. A call is left alone, and so is a drive on Vela's car screen, whose voice goes to the car.
+The phone's speech engine plays its own audio, which Vela cannot point anywhere, so with the
+switch off each of its lines is rendered to a file first and played by Vela, as for a car app
+([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
 Vela's own voice renders ahead of time. It prepares the lines `NavEngine.upcomingPrompts` predicts
 for the turn in hand and the one after it, and the destination's lines when they are next, in the
 words the engine will use: both wordings when the fix could land on either side of a spoken
@@ -627,6 +639,11 @@ a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps
 `startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`, `startJoinFirstFixes`,
 `startJoinWrongFixes`, `startJoinWrongDeg`).
 
+A re-check that lands while the car is still on its way out, 40 m or more from where it started,
+brings a route from where the car really is. If it is back on the same roads within 500 m it takes
+the place of the first one without a word (`startRecheck`), so a car that leaves by another exit
+gets that exit's turn instead of the one it did not take.
+
 A route planned with no GPS, from a network fix wider than 100 m or a gray dot, starts where that
 fix put the car, and in a parking garage that can be a street away (`PoorStart`). Such a drive
 says nothing, not even its opener, until a fix of 25 m or better places the car; the card shows
@@ -694,6 +711,17 @@ more for the way back onto the route it left (`RouteRejoin`), when no stops are 
 least 3 s of the deadline remain: to the old route's first step 3 km past where the car left it,
 followed by the old route's steps from there, so Google's roads, names, lanes and exits stay.
 The way back is kept only when it is no more than 15% plus 800 m longer than the plain reroute.
+
+A bridge is built and switched off (dial `bridgeReroute`). With it on, a reroute from a car under
+8 m/s first asks the open router alone, with no Google request (`RouteBridge`). When that route
+runs back onto the route the car left within 300 m of travel, going its way and not behind where
+the car left it, the drive takes the open route only to that point and the old route from there,
+with Google's steps, names, lanes and traffic. The old step the join falls in is cut at the join:
+the open router's turn onto the old road takes the rest of it. A route that turns the car round
+(judged by the way the car's own track runs when it is too slow for a heading), joins later, skips
+a stop, or comes out more than 5% plus 300 m longer than the open router's own gets the full
+reroute instead. On the recorded drives, 9 of 28 slow reroutes bridge, and on 8 of those Google's
+full reroute took the same roads (SPEC 4.6, Rerouting).
 
 A route adopted with no traffic, with short steps, or with turns that went out without their
 street names is degraded. The recheck below replaces it once the sources recover.
@@ -808,6 +836,10 @@ happens next depends on the candidate:
   degraded route is asked for again about every 20 seconds, six times, then on the normal
   interval. A route whose names missed the planning deadline gets them from the first answer that
   has them, and a reroute's stretches built without lane detail get it back.
+- Same course, and the candidate only has better street names or lanes: it also has to be on the
+  same roads all the way to the end. If Google's lead route goes another way into the destination,
+  Google's route on your roads from the same reply is named and used instead, or the route stays as
+  it is.
 - Same course, and you are on a route that is not Google's line (the open router's own, the
   other open service's, one snapped through points of Google's line, or the phone's own): the
   first recheck that brings Google's line without turning you round or looping takes it. With no
@@ -827,9 +859,12 @@ happens next depends on the candidate:
   a heading, so from a corner its route can begin on the cross street the other way; it is asked
   again 6 s later, up to four times.
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
-  steps, passes every remaining stop, takes between 40% and 90% of the time left (your road's
-  time from Google's alternate, when there is one), and does not start against you or behind
-  you. Accepted, such a route would have you off it at once. Its turn off your road must also be
+  steps, passes every remaining stop, saves at least 10% of the time left or 5 minutes,
+  whichever is less, without claiming to save more than 60%, and does not start against you or behind
+  you. The saving is Google's time for the road you are on less its time for the new one, both
+  from the same reply (`drivenRoad`). When the reply has no route on your road, only the stretches
+  the two do not share count (`apart`): your own time left can be minutes old, and in a crawl it
+  made the same road look slower than it was. Accepted, such a route would have you off it at once. Its turn off your road must also be
   at least 12 seconds ahead at your speed, or 150 m, when the answer lands, and an offer goes once
   that turn is 4 seconds away: taken past it, you were off the new route at once and heard
   "Rerouting" right after the line that announced it. A candidate without traffic never

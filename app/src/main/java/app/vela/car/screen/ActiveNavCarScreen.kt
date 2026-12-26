@@ -5,7 +5,6 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
-import androidx.car.app.model.CarColor
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
@@ -297,16 +296,9 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Two buttons up here (user 2026-10-15, after a side-by-side with Google's car screen):
         // mute and end. Pause and the search along the route stay on the phone, where a drive is
         // paused and stops are added; four round buttons over the map read as clutter on a car.
-        strip.addAction(
-            Action.Builder()
-                .setIcon(carIcon(app.vela.R.drawable.ic_car_close))
-                // A background color is ONLY allowed on a PRIMARY action — without FLAG_PRIMARY the
-                // host throws "Background color can only be set for primary actions" building the strip.
-                .setFlags(Action.FLAG_PRIMARY)
-                .setBackgroundColor(CarColor.RED)
-                .setOnClickListener { stopNav() }
-                .build(),
-        )
+        // A plain button, not the strip's primary action: in the compact layout the host sets the
+        // primary action beside its trip card, which has its own X that ends the drive (#1190).
+        strip.addAction(carAction(app.vela.R.drawable.ic_car_close) { stopNav() })
 
         // Map controls: recenter (re-follow the puck) and the overview. The zoom buttons came
         // with the phone-parity work (#749) and went with the clutter cut above; a pinch zooms

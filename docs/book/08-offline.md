@@ -271,6 +271,9 @@ and [chapter 6](06-search.md) has the matching and ranking rules:
   place names and categories (`OfflinePoiStore`).
 - The downloaded places archives, the ones the map draws, read in rings of tiles around the
   search point out to `MAX_RINGS` (12, about 3 km) (`PlacesArchiveSearch`).
+- For a name and a number with no street word ("Кнеза Милоша 12"), only the houses with that number
+  on the street of exactly that name within 60 km (`OfflineAddressStore.lookup`), ahead of the
+  places unless one of them has that very name. A street typed in Serbian Latin is also tried in Cyrillic.
 - For text that looks like an address, `OfflineAddressStore.geocode`, in four layers: the
   exact house number on the street, a position interpolated between the nearest mapped
   numbers, any mapped house on the street, then the nearest point on the street's centerline.

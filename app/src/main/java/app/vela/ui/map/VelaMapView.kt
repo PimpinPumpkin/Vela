@@ -121,6 +121,10 @@ private fun altRouteEdgeGap(f: Double = routeLineScale()): Expression = realWidt
 private const val ROUTE_DASH_LAYER = "vela-route-dash"
 private const val ROUTE_DOT_IMG = "vela-route-dot"
 private const val ROUTE_DOT_SRC = "vela-route-dot-src"
+// The dots already walked or ridden past, gray, drawn over their blue ones (grayPassedDots).
+private const val ROUTE_DASH_PAST_LAYER = "vela-route-dash-past"
+private const val ROUTE_DOT_PAST_IMG = "vela-route-dot-past"
+private const val ROUTE_DOT_PAST_SRC = "vela-route-dot-past-src"
 // Target center-to-center dot spacing in MapLibre's density-independent px (dp) — the unit
 // getMetersPerPixelAtLatitude works in. ~17dp = a ~10dp dot + a ~7dp gap, Google's dense chain.
 // Held constant at EVERY zoom by regenerating the dot POINTS ourselves (see regenRouteDots).
@@ -1685,9 +1689,15 @@ fun VelaMapView(
             val out = LinkedHashMap<String, Feature>()
             val keep = keptPicks
             val picks = HashMap<String, XLabelPick>()
+            // Matched as one street however it is spelled: the route's "W Covell Blvd" is the map's
+            // "West Covell Boulevard" (xlabelKey).
+            val excludeKeys = exclude.mapTo(HashSet(), ::xlabelKey)
+            val upcomingKeys = upcoming.mapTo(HashSet(), ::xlabelKey)
             for (f in feats) {
                 val name = runCatching { f.getStringProperty("name") }.getOrNull() ?: continue
-                if (name.isBlank() || name in out || name in exclude) continue
+                if (name.isBlank() || name in out) continue
+                val key = xlabelKey(name)
+                if (key in excludeKeys) continue
                 val ref = runCatching { f.getStringProperty("ref") }.getOrNull()
                 if (ref != null && ref in exclude) continue
                 val cls = runCatching { f.getStringProperty("class") }.getOrNull() ?: continue
@@ -1705,7 +1715,7 @@ fun VelaMapView(
                 // Proper crossings OR a T-junction endpoint on the route (arterials
                 // are T-heavy); a next-turn target gets a wider touch radius because
                 // it meets the route at a shared vertex the crossing test can miss.
-                val touch = if (name in upcoming) 60.0 else 25.0
+                val touch = if (key in upcomingKeys) 60.0 else 25.0
                 val pick = lines.firstNotNullOfOrNull { pts ->
                     crossLabelPoint(pts.map { it.longitude() to it.latitude() }, window, touch, avoidHere, scale, keep[name])
                 } ?: continue
@@ -2270,7 +2280,9 @@ fun VelaMapView(
             val ctl = c?.control ?: return null
             // The sign's height can be tried on a phone without a build (adb only).
             val glyph = (app.vela.ui.AppTune.local("turnCardGlyphDp") ?: TURN_CARD_GLYPH_DP.toDouble()).coerceIn(10.0, TURN_CARD_GLYPH_MAX_DP.toDouble()).toFloat()
-            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph)
+            // The whole callout, name included, at the turnCardScale dial (TURN_CARD_SCALE).
+            val scale = app.vela.ui.AppTune.value("turnCardScale", TURN_CARD_SCALE.toDouble()).coerceIn(TURN_CARD_SCALE_MIN.toDouble(), TURN_CARD_SCALE_MAX.toDouble()).toFloat()
+            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph, scale)
             cardW = bmp.width - 2 * TURN_CARD_SHADOW_ROOM_DP * d
             val id = "$NAV_TURN_CARD_IMG-$side"
             style.addImage(id, bmp)
@@ -5499,7 +5511,7 @@ fun VelaMapView(
                     map.cameraPosition.target?.let { t ->
                         val mpp = map.projection.getMetersPerPixelAtLatitude(t.latitude)
                         mPerPxHolder[0] = mpp
-                        // This fires on EVERY camera-move frame. Only push to compose state when the
+                        // This fires on EVERY camera-change frame. Only push to compose state when the
                         // value moved enough to change the drawn bar (>1%): an unconditional write
                         // recomposed the scale bar per pan frame for invisible sub-percent latitude
                         // drift — wasted main-thread work right when a slow phone can least afford it.
@@ -5512,8 +5524,10 @@ fun VelaMapView(
                     }
                     Unit
                 }
+                // Native camera transitions, including double-tap and button zooms, do not all
+                // reach MapLibreMap's move listener. The MapView callback covers them per frame.
+                mv.addOnCameraIsChangingListener { reportScale() }
                 map.addOnCameraMoveListener {
-                    reportScale()
                     // Keep the walk/bike dot spacing constant WHILE zooming, not just at idle —
                     // gated to ~0.2-zoom steps so it's a handful of cheap regens per zoom doubling.
                     if (dashDotPoly.isNotEmpty() &&
@@ -5522,12 +5536,9 @@ fun VelaMapView(
                         map.getStyle { st -> regenRouteDots(map, st, dashDotPoly) }
                     }
                 }
-                // And when an animated camera change ends: a zoom by the +/- buttons or a key
-                // (`MapDpadController.zoomBy`, MapLibre's `setZoom`) goes straight to the native
-                // map, so neither the move nor the idle listener hears it, and the bar kept the old
-                // scale until the next pan. Only the end of a transition: the drive's per-frame
-                // `moveCamera` ends unanimated and the move listener has already reported it.
-                mv.addOnCameraDidChangeListener { animated -> if (animated) reportScale() }
+                // Double-tap zoom is a Java animator that issues an unanimated native setZoom
+                // each frame. Those changes end with animated=false, not onCameraIsChanging.
+                mv.addOnCameraDidChangeListener { reportScale() }
                 reportScale()
                 // Press-and-hold anywhere → drop a pin and reverse-geocode it.
                 map.addOnMapLongClickListener { p ->
@@ -6775,6 +6786,18 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             PropertyFactory.visibility(Property.NONE),
         )
         style.place(routeDash, routeSlot)
+        // The dots behind the traveler, on a source of their own over the blue ones: only the few
+        // passed since the last fix change, and the blue set is not uploaded again for them.
+        if (style.getImage(ROUTE_DOT_PAST_IMG) == null) style.addImage(ROUTE_DOT_PAST_IMG, routeDotBitmap(ROUTE_DRIVEN))
+        style.addSource(GeoJsonSource(ROUTE_DOT_PAST_SRC))
+        val routeDashPast = SymbolLayer(ROUTE_DASH_PAST_LAYER, ROUTE_DOT_PAST_SRC).withProperties(
+            PropertyFactory.iconImage(ROUTE_DOT_PAST_IMG),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconPadding(0f),
+            PropertyFactory.visibility(Property.NONE),
+        )
+        style.place(routeDashPast, routeSlot)
         // The nav ahead-suffix line (see ROUTE_AHEAD_SRC) — added after ROUTE_LAYER under the same
         // label anchor, so it draws ON TOP of the full (traversed-gray) line during nav.
         style.addSource(GeoJsonSource(ROUTE_AHEAD_SRC, GeoJsonOptions().withLineMetrics(true)))
@@ -7891,6 +7914,10 @@ private val NAV_LABEL_PASS_PROBE: Boolean by lazy {
 private val NAV_LABEL_MAJOR_CLASSES = arrayOf("motorway", "trunk", "primary", "secondary")
 private val NAV_LABEL_SLOW_CLASSES = arrayOf("tertiary", "minor")
 
+/** A street name folded so two spellings of one street match: street and direction words short,
+ *  lowercased (`RoadNameShort.compareForm`). */
+internal fun xlabelKey(name: String): String = app.vela.core.util.RoadNameShort.compareForm(name).lowercase()
+
 /** Where [line] meets the route [window] (the first proper crossing in route order, else a
  *  T-junction endpoint within [touchM]), moved along the street by a rung of [NAV_XLABEL_OFFSETS] x
  *  [NAV_XLABEL_OFFSET_M], on whichever side gives the most clearance from the route, as (lng, lat). Null when the street does not meet the window.
@@ -8156,6 +8183,13 @@ private fun liftWaterLabels(style: Style) {
  * downward with every small turn of the camera. A level name has no such test.
  * The value read before the change belongs to that style; a reload brings the style's own back
  * by itself, so a new style starts the record over.
+ *
+ * The names draw under the roads and the route ([sinkWaterLabels]), so in a drive the name of a creek
+ * the route crosses was mostly road. A layer of unseen boxes (`MapLayerOrder.WATER_CLAIM`) runs along
+ * the route and places just before the names, and a name that would touch one is left out. The other
+ * roads have none: the basemap's tiles are over 2 km wide at a drive's zooms, and a box every few
+ * meters of every big road in them halved the frame rate. Not with imagery on, where the names draw
+ * over the roads.
  */
 private object DriveWaterLabels {
     private var style = java.lang.ref.WeakReference<Style>(null)
@@ -8166,6 +8200,7 @@ private object DriveWaterLabels {
             this.style = java.lang.ref.WeakReference(style)
             own.clear()
         }
+        claims(style, driving)
         if (driving) {
             for (id in LINE_PLACED_LABEL_LAYERS) {
                 val l = style.getLayer(id) as? SymbolLayer ?: continue
@@ -8179,7 +8214,42 @@ private object DriveWaterLabels {
             own.clear()
         }
     }
+
+    private fun claims(style: Style, driving: Boolean) {
+        val id = MapLayerOrder.WATER_CLAIM
+        val on = driving && style.getLayer(MapLayerOrder.SATELLITE) == null && app.vela.ui.AppTune.on("waterNamesClear", true)
+        if (!on) {
+            if (style.getLayer(id) != null) style.removeLayer(id)
+            return
+        }
+        if (style.getLayer(id) != null || style.getSource(ROUTE_SRC) == null) return
+        val slot = MapLayerOrder.waterClaim(StyleStack(style)) ?: return
+        if (style.getImage(WATER_CLAIM_IMG) == null) {
+            val px = (WATER_CLAIM_DP * android.content.res.Resources.getSystem().displayMetrics.density).toInt().coerceAtLeast(1)
+            style.addImage(WATER_CLAIM_IMG, android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888))
+        }
+        val boxes = SymbolLayer(id, ROUTE_SRC).withProperties(
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+            PropertyFactory.symbolSpacing(WATER_CLAIM_SPACING),
+            PropertyFactory.iconImage(WATER_CLAIM_IMG),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconOpacity(0f),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(false),
+            PropertyFactory.iconPadding(0f),
+        )
+        boxes.setMinZoom(WATER_CLAIM_MIN_ZOOM)
+        style.place(boxes, slot)
+    }
 }
+
+/** The unseen box a water name keeps off: this many dp square, about a freeway's two sides at the
+ *  drive's zooms, one every [WATER_CLAIM_SPACING] dp along the route. A name is about 17 dp tall, so
+ *  one that crosses the route always meets a box. */
+private const val WATER_CLAIM_DP = 36f
+private const val WATER_CLAIM_SPACING = 40f
+private const val WATER_CLAIM_MIN_ZOOM = 13f
+private const val WATER_CLAIM_IMG = "vela-water-claim"
 
 /** The road name layers, under Liberty's ids and under Fiord's and Dark's. */
 private val ROAD_LABEL_LAYERS = listOf("highway-name-path", "highway-name-minor", "highway-name-major", "highway_name_other", "highway_name_motorway")
@@ -10899,6 +10969,11 @@ private class NavPuck {
 // zoom change past ~0.2 regenerates them (camera-move listener) and route swaps re-dot.
 private var dashDotPoly: List<LatLng> = emptyList()
 private var dashDotZoom: Double = -1e9
+// The dots as drawn (their points, the meters between them, the route's length) and how many are gray.
+private var dashDots: List<Feature> = emptyList()
+private var dashDotStepM: Double = 0.0
+private var dashDotTotalM: Double = 0.0
+private var dashDotsPast: Int = 0
 
 /** Regenerate the walk/bike dot POINTS for the current zoom: one dot every
  *  [ROUTE_DOT_SPACING_PX] screen pixels' worth of meters along the route. */
@@ -10906,8 +10981,11 @@ private fun regenRouteDots(map: org.maplibre.android.maps.MapLibreMap, style: St
     val src = style.getSourceAs<GeoJsonSource>(ROUTE_DOT_SRC) ?: return
     dashDotPoly = poly
     dashDotZoom = map.cameraPosition.zoom
+    dashDots = emptyList(); dashDotStepM = 0.0; dashDotTotalM = 0.0
+    dashDotsPast = -1 // the gray dots sit on the old spacing: placed again on the next pass
     if (poly.size < 2) {
         src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+        grayPassedDots(style, 0f)
         return
     }
     val mpp = map.projection.getMetersPerPixelAtLatitude(poly.first().lat)
@@ -10943,6 +11021,23 @@ private fun regenRouteDots(map: org.maplibre.android.maps.MapLibreMap, style: St
         i += 1
     }
     src.setGeoJson(FeatureCollection.fromFeatures(feats))
+    dashDots = feats; dashDotStepM = spacingM; dashDotTotalM = total
+}
+
+/** How many of [dots] dots, one every [stepM] meters from the start of a line [totalM] long, are
+ *  behind a traveler [fraction] of the way along it. */
+internal fun passedDots(fraction: Float, totalM: Double, stepM: Double, dots: Int): Int =
+    if (fraction <= 0f || stepM <= 0.0 || dots <= 0) 0
+    else kotlin.math.ceil(fraction.coerceAtMost(1f) * totalM / stepM).toInt().coerceIn(0, dots)
+
+/** Draws the dots behind a traveler [fraction] of the way along the route in gray. Uploads only
+ *  when another dot has been passed. */
+private fun grayPassedDots(style: Style, fraction: Float) {
+    val n = passedDots(fraction, dashDotTotalM, dashDotStepM, dashDots.size)
+    if (n == dashDotsPast) return
+    val src = style.getSourceAs<GeoJsonSource>(ROUTE_DOT_PAST_SRC) ?: return
+    dashDotsPast = n
+    src.setGeoJson(FeatureCollection.fromFeatures(dashDots.subList(0, n)))
 }
 
 private fun cumLengths(poly: List<LatLng>): DoubleArray {
@@ -11534,6 +11629,7 @@ private fun applyData(
             style.routeSet(ROUTE_LAYER, PropertyFactory.visibility(Property.NONE))
             style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             style.getLayer(ROUTE_DASH_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
+            style.getLayer(ROUTE_DASH_PAST_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
             style.getLayer(ALT_ROUTE_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             style.getLayer(ALT_ROUTE_EDGE_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             style.getSourceAs<GeoJsonSource>(ROUTE_AHEAD_SRC)?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
@@ -11549,12 +11645,14 @@ private fun applyData(
         if (dashDotPoly !== route || kotlin.math.abs(map.cameraPosition.zoom - dashDotZoom) > 0.2) {
             regenRouteDots(map, style, route)
         }
+        // The part already walked or ridden is gray.
+        grayPassedDots(style, p)
     } else if (!navMode) {
         if (modeChanged) {
             // Driving, not navigating (preview / route picker): the solid traffic-colored line,
             // no driven-gray. The nav ahead-suffix layer is cleared ONCE on the nav→browse
             // transition so the last drive's remnant doesn't linger under previews.
-            style.getLayer(ROUTE_DASH_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
+            hideRouteDots(style)
             if (dashDotPoly.isNotEmpty()) regenRouteDots(map, style, emptyList())
             style.getLayer(ALT_ROUTE_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
             style.getLayer(ALT_ROUTE_EDGE_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
@@ -11589,7 +11687,7 @@ private fun applyData(
         // gradient from recomposition here would fight it once per fix.
         if (modeChanged) {
             style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
-            style.getLayer(ROUTE_DASH_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
+            hideRouteDots(style)
             style.routeSet(ROUTE_LAYER, PropertyFactory.visibility(Property.VISIBLE))
         }
     }
@@ -12193,14 +12291,18 @@ private fun drawShipPuck(canvas: Canvas) {
 /** The walk/bike route dot: route-blue fill with a WHITE outline (Google's look — the ring
  *  keeps the chain readable over dark roads and the blue casing alike). Colors are baked in
  *  (not SDF-tinted): an SDF is single-color, and the walk/bike line is always route-blue. */
-private fun routeDotBitmap(): Bitmap {
+private fun hideRouteDots(style: Style) {
+    for (id in arrayOf(ROUTE_DASH_LAYER, ROUTE_DASH_PAST_LAYER)) style.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.NONE))
+}
+
+private fun routeDotBitmap(fill: Int = 0xFF1F6FEB.toInt()): Bitmap {
     val d = 26
     val bmp = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    val blue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F6FEB.toInt() }
+    val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
     canvas.drawCircle(d / 2f, d / 2f, d / 2f - 1f, white)
-    canvas.drawCircle(d / 2f, d / 2f, d / 2f - 4f, blue)
+    canvas.drawCircle(d / 2f, d / 2f, d / 2f - 4f, inner)
     return bmp
 }
 

@@ -1523,7 +1523,12 @@ object RouteGeometry {
                 }
                 var stopsBefore = emptyList<Double>()
                 var stopAtTurn = false
-                val turnAlong = if (stops.isEmpty()) 0.0 else cum[toIdx]
+                // At the step's own point on the line, which can lie between two vertices: measured
+                // from the nearest vertex, a sign on the corner read as past it and was left out.
+                val turnAlong = if (stops.isEmpty()) 0.0 else {
+                    val lo = maxOf(fromIdx, toIdx - 1); val up = minOf(poly.size - 1, toIdx + 1)
+                    app.vela.core.nav.RouteProjection.alongMeters(poly.subList(lo, up + 1), cum.copyOfRange(lo, up + 1), m.location, STEP_PLACE_OFF_M) ?: cum[toIdx]
+                }
                 // From STOP_AT_TURN_M past the step before: a sign just past a corner the car has
                 // turned at holds the traffic coming the other way, or is that corner's.
                 val fromAlong = if (stops.isEmpty()) 0.0 else maxOf(cum[fromIdx] + STOP_AT_TURN_M, turnAlong - LIGHT_APPROACH_M)
@@ -2523,6 +2528,15 @@ object RouteGeometry {
     internal fun turnRank(r: Route, back: (Route) -> Boolean, now: (Route) -> Boolean): Int =
         if (!back(r)) 0 else if (now(r)) 2 else 1
 
+    /** A reroute's [sorted] routes with the first of them that turns the car round no more than
+     *  [lead], the route [forwardPick] chose, moved to the front. The sort is by time alone, and put
+     *  a route that turns round a minute sooner ahead of the one that goes on. */
+    internal fun leadFirst(sorted: List<Route>, lead: Route, rank: (Route) -> Int): List<Route> {
+        val most = rank(lead)
+        val first = sorted.firstOrNull { rank(it) <= most } ?: return sorted
+        return if (first === sorted.first()) sorted else listOf(first) + sorted.filter { it !== first }
+    }
+
     /** Going on instead of turning around may cost this much over Google's best route... */
     const val FORWARD_MAX_EXTRA_S = 180.0
     /** ...or this share of the best route's time, when that is more. */
@@ -2637,16 +2651,16 @@ object RouteGeometry {
 
     /** True when [candidate] runs on [current]'s roads all the way: every point read along it
      *  (every [STEP_M] or more, at most [SAME_ROAD_SAMPLES] of them, past its first
-     *  [SAME_ROAD_SKIP_M]) lies within [tolM] of [current]'s line. [divergent]'s five samples at
+     *  [skipM]) lies within [tolM] of [current]'s line. [divergent]'s five samples at
      *  250 m cannot tell a parallel street from the same road; this can. */
-    internal fun sameRoad(current: List<LatLng>, candidate: List<LatLng>, tolM: Double = SAME_ROAD_TOL_M): Boolean {
+    internal fun sameRoad(current: List<LatLng>, candidate: List<LatLng>, tolM: Double = SAME_ROAD_TOL_M, skipM: Double = SAME_ROAD_SKIP_M): Boolean {
         if (current.size < 2 || candidate.size < 2) return false
         val cumCur = app.vela.core.nav.RouteProjection.cumulative(current)
         val cumCand = app.vela.core.nav.RouteProjection.cumulative(candidate)
         val len = cumCand.last()
-        if (len <= SAME_ROAD_SKIP_M) return true
-        val step = maxOf(SAME_ROAD_STEP_M, (len - SAME_ROAD_SKIP_M) / SAME_ROAD_SAMPLES)
-        var m = SAME_ROAD_SKIP_M
+        if (len <= skipM) return true
+        val step = maxOf(SAME_ROAD_STEP_M, (len - skipM) / SAME_ROAD_SAMPLES)
+        var m = skipM
         while (m <= len) {
             val p = app.vela.core.nav.RouteProjection.pointAt(candidate, cumCand, m)
             if (app.vela.core.nav.RouteProjection.alongMeters(current, cumCur, p, tolM) == null) return false

@@ -216,7 +216,8 @@ real turn and the pill takes the new name, as Google's "Stay on CA-1 N" does.
 A pass reads the loaded road names and keeps the streets that meet the route from 200 m behind to
 2,200 m ahead: those that cross it and those that end within 25 m of it, since most side streets
 end at an arterial. A street one of the next two turns enters may end up to 60 m from the line. The road you are on is left out per step, so the road you turn onto next is
-still named.
+still named. Left out means every name the steps so far entered, the names a road takes partway
+along a step included, matched however each is spelled ("5th St SE" is "5th Street Southeast").
 
 The pass runs once per 400 m of progress, or when the next two turns change. Each run pulls every
 loaded road name onto the main thread, so it never runs on a short timer, and never below zoom
@@ -264,15 +265,20 @@ the turn arrow.
 When the route marks the turn at a light or a stop sign and the map draws one of that kind within
 30 m of the corner, the bubble shows it, the light first, and the map leaves that sign out until
 the turn is passed. A mark with nothing drawn there shows nothing, so the bubble never shows a
-light on a corner the map gives a stop sign. The route's marks come from "Lights and stop signs in
-directions", so with it off, or in a language with no light phrase, the bubble is plain. The
-`lightInBubble` dial at 0 puts the plain bubble back for everyone.
+light on a corner the map gives a stop sign.
+
+The marks are the voice's: a slight turn, a turn in a parking lot and a drive with "Lights and stop
+signs in directions" off have none. There the bubble shows the light or stop sign the map draws at
+the corner, unless it stands nearer the corner before or after, or is a stop sign more than 5 m
+into the new street. The `lightInBubble` dial at 0 puts the plain bubble back for everyone.
 
 That bubble copies Google's layout: a white callout carries the tail, the sign stands in a square
 white tile at the tail's end, right over the corner it marks, and the blue pill with the name sits
 beside it. The proportions are Google's, measured on its own drive frames and applied to Vela's 19
 dp pill: the light's housing or the stop sign's red field 16 dp (0.84 of the pill), 3 dp from the
-callout's edge and 2 dp from the pill, with 2 dp of white around the pill. The sign is the map's
+callout's edge and 2 dp from the pill, with 2 dp of white around the pill. The whole callout, name
+included, is then drawn 1.3 times that size (`turnCardScale`), so the light's housing is about 21
+dp, as tall as Google's. The sign is the map's
 own art with Google's rings added: a white ring 0.09 of the housing or field, inside a near-black
 line around the light and a thin dark red one around the stop sign, so it reads against the white
 and the blue. The rings make the whole sign about 20 dp. The pill and the name are the plain
@@ -407,7 +413,8 @@ over the whole route smears the cut across `routeLength / 256` meters.
   (`paintReset`). Re-anchoring them showed a strip of the wrong color behind the arrow, because
   paint lands at once and geometry a few frames later.
 - "Road behind you" (Settings > Navigation, off by default) keeps the driven part gray. Off,
-  nothing is drawn behind the arrow.
+  nothing is drawn behind the arrow. A walk or a ride is drawn as dots, and the ones already passed
+  turn gray either way.
 - A paused drive draws the line ahead in `ROUTE_PAUSED_COLOR` (`#9C8AD6`, lavender). The arrow
   and the camera are then the bare map's (the free-drive follow): a paused drive is usually off
   its route, where an arrow held to the route is wrong. The camera keeps the drive's
@@ -620,6 +627,10 @@ its last, with no margin, so the name of a stream running up the screen beside t
 flip between reading up and reading down with every small turn of the camera. The drive's end
 puts them back along their lines. Water names draw under the roads and the route line at all times,
 drive or not, so a road crossing a river covers the name the way a bridge would.
+
+In a drive a name that the route would cross is not drawn at all. Unseen 36 dp boxes run along the
+route, one every 40 dp, and MapLibre leaves out a water name that touches one. A river keeps the
+names that stand clear of the route, and a creek whose name only fits under the freeway shows none.
 
 In a turn, `TurnDeclutter` hides every symbol layer except street names, shields, exit numbers,
 the callouts, the arrow and the turn arrows' heads, because symbol placement re-runs on every

@@ -190,6 +190,25 @@ object SearchParser {
         return entries.ifEmpty { null }
     }
 
+    /** What Google lists "At this place" on an address it answered: the address's own node
+     *  ([address], at `single`) and every business at it ([places], Google's order). `atThisPlace`
+     *  holds lists of place nodes (`[68][0][j]`, 11 at the fixture address), of which a search
+     *  snaps to the first ([atThisPlaceEntries]). */
+    data class AtThisPlace(val address: Place?, val places: List<Place>)
+
+    /** [AtThisPlace] of [root], or null when the reply lists no business at an address. A listed
+     *  node has no address and no country, and its point is the address's: it is never set aside
+     *  as a business hiding its address ([locationHidden]). */
+    fun atThisPlace(root: JsonElement, paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS): AtThisPlace? {
+        val list = root.atPath(pathOf(paths, "atThisPlace")).arr() ?: return null
+        val places = list.flatMap { item -> (item as? JsonArray).orEmpty() }
+            .mapNotNull { node -> toPlace(JsonArray(listOf(JsonNull, node)), null, paths)?.copy(locationHidden = false) }
+            .distinctBy { it.featureId ?: it.id }
+        if (places.isEmpty()) return null
+        val address = root.atPath(pathOf(paths, "single"))?.let { toPlace(JsonArray(listOf(JsonNull, it)), null, paths) }
+        return AtThisPlace(address, places)
+    }
+
     /**
      * A business that hides its address: no address, no country ([region], `[243]`) and a phone
      * number or a website. Google gives it a stand-in point (one sat 600 km out at sea) and its own
@@ -200,6 +219,15 @@ object SearchParser {
     internal fun locationHidden(address: String?, region: String?, phone: String?, website: String?): Boolean =
         address.isNullOrBlank() && region.isNullOrBlank() && (!phone.isNullOrBlank() || !website.isNullOrBlank()) &&
             app.vela.core.config.CalibrationStore.latest.tune("unlocatedPlaces", 1.0) >= 0.5
+
+    /** The review counts by stars at `ratingHistogram` (1-star first) in [Place.ratingHistogram]'s
+     *  order, 5-star first. Null unless there are five counts and one is above 0. */
+    internal fun histogramOf(e: JsonElement?): List<Int>? {
+        val a = e as? JsonArray ?: return null
+        if (a.size != 5) return null
+        val counts = a.map { c -> c.int()?.takeIf { it >= 0 } ?: return null }
+        return counts.takeIf { it.sum() > 0 }?.reversed()
+    }
 
     private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
 
@@ -253,6 +281,7 @@ object SearchParser {
             address = address,
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
+            ratingHistogram = histogramOf(field("ratingHistogram")),
             priceText = field("priceText").str(),
             // Google's search response carries price as a dollar *range* ("$10–20" at
             // [1][4][2]), not the classic 1–4 level, so derive a comparable 1–4 from the

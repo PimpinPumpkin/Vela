@@ -53,10 +53,8 @@ internal object CarOpenSearch {
             runCatching { PlacesArchiveSearch.around(deps.placesStore, deps.archiveHttp, query, it, stream) }.getOrDefault(emptyList())
         }.orEmpty()
         val pois = OfflineRank.within(runCatching { deps.offlinePois.search(query, near, extra = archive) }.getOrDefault(emptyList()), near, AREA_M)
-        val addrs = if (OfflineAddressStore.looksLikeAddress(query)) {
-            runCatching { deps.offlineAddresses.geocode(query, near, limit = 4) }.getOrDefault(emptyList())
-        } else emptyList()
-        return (addrs + pois).distinctBy { it.id }
+        val addrs = runCatching { deps.offlineAddresses.lookup(query, near, limit = 4) }.getOrDefault(emptyList())
+        return (if (OfflineAddressStore.leads(query, pois)) addrs + pois else pois + addrs).distinctBy { it.id }
     }
 
     /** Whether Vela's own places [own] answer [query] without the open search: a kind of place

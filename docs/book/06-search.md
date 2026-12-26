@@ -13,8 +13,9 @@ Press Enter and you get a results list with pins on the map. For a kind of place
 places next to you lead, and a chain's branches near you are the ones the map frames; its
 branches in other cities wait further down the list. A name keeps Google's order. A "More
 results" row can extend the list, and a typed house address resolves to that house even when the
-search itself only knew businesses. Pan the map while results show and "Search this area"
-appears.
+search itself only knew businesses. An address's card lists the businesses at it under "At this
+place", as Google's card does, and a tap opens one. Pan the map while results show and "Search
+this area" appears.
 
 Each result is a card: the name, one line of facts (rating, count, distance, price, kind), the
 open or closed line, up to three amenity ticks, up to three photos, and buttons that act without
@@ -210,7 +211,7 @@ If nothing geocodes, the address runs as a plain search.
 
 A saved pin or address opens as itself and never turns into a listing. Online with Google on,
 its address is searched once at its point, and the businesses within
-`SAVED_ENRICH_SAME_SPOT_M` (30 m) show under "Also at this location". A saved business looks up its listing
+`SAVED_ENRICH_SAME_SPOT_M` (30 m) show under "At this place". A saved business looks up its listing
 for photos and reviews. It accepts a hit within `SAVED_ENRICH_SAME_SPOT_M` (30 m), or within
 `SAVED_ENRICH_MAX_M` (250 m) when the names agree, and keeps a name you gave it.
 
@@ -318,7 +319,10 @@ old ones, and the map keeps the view you searched: it does not zoom in while the
 
 The results sheet shows while there are results, no place is open and the search field is closed
 (`SearchGates`). A search submitted while picking a stop or an endpoint shows its results the same
-way, over the map; the search page's gray background goes away with its entry page. After a
+way, over the map, with their pins, and tapping a pin picks that place as tapping its row does.
+Until a search has results, and while you choose a point on the map, your saved places and the lists
+you show on the map keep their pins, and tapping one picks it too;
+the search page's gray background goes away with its entry page. After a
 search from a view under 2.5 km tall, the camera stays where it is when enough results fall in
 the visible part of the map: one for a name, three for a kind of place (`SearchKind`).
 Otherwise, when the first result is a country, a state, a city or a postal code, the map goes to
@@ -345,7 +349,19 @@ or the weekly hours when the reply has no status. A place with neither is left o
 asks Google again with "open now" added to the words (`searchOpenNow`), since late at night most
 of a search's 60 or so results are closed. It asks around the point the search was made around,
 not wherever framing the results moved the map. The box and the recents keep what was typed. A
-saved list, an offline search and Google off only filter.
+saved list, an offline search and Google off only filter. Once on, the chip stays on for that
+search: "Search this area" asks the open now words over the new view, and the list still has it
+on when it comes back after a place is opened.
+
+Google's open now answer is the open places among its best 60 or so for the window, and those sit
+near the window's middle however far out the map is zoomed. Late at night that is a handful of
+places within a few kilometers, and sometimes Google sends its plain list instead, mostly closed.
+When fewer than 10 of the answer's places pass the filter (`openSpreadFew`), Vela asks the same
+words again on a grid around the point searched (`OpenNowSpread`): cells 10 km on a side
+(`openSpreadCellKm`, at most a third of the view's longer side), the ones inside the view nearest
+first, up to 8 (`openSpreadCells`), three at a time. On "restaurants open now" at Sacramento over a
+58 by 26 km view at 2:15 AM, the first answer held 20 places with 1 open, and the 8 cells added 43
+open places out to 23 km. A name's list is not spread. SPEC 5.6 has the rules.
 
 Settings > Search > "Open now on by default" (off by default) starts a search for a kind of place
 that way. `SearchKind.isKindQuery` reads the words before anything is asked. A category word or
@@ -420,6 +436,22 @@ Rows that are the address come first, ordered by how well they agree with the wh
 ```
 on-device address hits + address rows + Google's pages (nearby pass first) + ambient extras
 ```
+
+For an address with businesses at it, Google's reply carries the address and the list its own
+card shows under "At this place" (11 at the fixture address 1451 W Covell Blvd, Davis, the
+supermarket first). The search shows the first of them as the result. The address's own card,
+opened from a results row or a suggestion, lists up to six under the same heading, each a tap
+from its card, and asks nothing more for them (`AddressBusinesses`):
+
+- At once, the rows of the search it came from that stand at the address: a business that carries
+  the same house number and street within 300 m (a big lot puts the pin far from the address), or
+  one with no house number of its own within 60 m. A business next door with its own number is
+  left out, however close.
+- Then the card's details request, which every address card sends, answers with Google's own
+  list. It counts when the reply's address is the card's (the same feature id, or within 60 m),
+  and its rows go first.
+
+Dial `addressBusinesses` turns this off ([SPEC 5.6](../../SPEC.md#56-search-and-results)).
 
 ### Which point a search is about
 
@@ -664,8 +696,10 @@ at a point searches the name there and opens the result of that exact name withi
 point, so a chain's other branches stay in the list behind it. When no result is within 50 km of
 the point, the point itself opens under the link's name, since the one hit was a namesake far
 away. A link that gives the point and its name together (`q=lat,lng(Name)`, what a map pin
-share carries) always opens that point, or the place of that name right on it, never a list of
-the name's namesakes nearby. A kind of place named at a point ("cafe") lists what is close by. Settings > Navigation >
+share carries, or a Google link whose query is the name and then `lat,lng`, what Share writes for
+a place with no Google id) always opens that point, or the place of that name right on it, never a
+list of the name's namesakes nearby. Sent to directions, its destination is that point under that
+name. A kind of place named at a point ("cafe") lists what is close by. Settings > Navigation >
 "Links from other apps" changes that. "Open directions" sends location links to the route
 chooser too. "Start navigation" starts the drive for both kinds once a route exists, after the
 same checks the Start button makes (precise location, the notification permission). It suits

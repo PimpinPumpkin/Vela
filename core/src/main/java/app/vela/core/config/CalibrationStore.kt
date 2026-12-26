@@ -247,6 +247,9 @@ class CalibrationStore @Inject constructor(
                 streetViewTileUrl = template("streetViewTileUrl", d.streetViewTileUrl),
                 streetViewThumbUrl = template("streetViewThumbUrl", d.streetViewThumbUrl),
                 reviewFeedEndpoint = str("reviewFeedEndpoint", d.reviewFeedEndpoint),
+                searchReviewsUrl = template("searchReviewsUrl", d.searchReviewsUrl),
+                searchReviewsPayload = template("searchReviewsPayload", d.searchReviewsPayload),
+                searchPopularTimesUrl = template("searchPopularTimesUrl", d.searchPopularTimesUrl),
                 trafficTileUrl = template("trafficTileUrl", d.trafficTileUrl),
                 satelliteTileUrl = template("satelliteTileUrl", d.satelliteTileUrl),
                 transitPageUrl = template("transitPageUrl", d.transitPageUrl),
@@ -270,6 +273,9 @@ class CalibrationStore @Inject constructor(
                 tuning = (o["tuning"] as? JsonObject)?.mapNotNull { (k, v) ->
                     (v as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { k to it }
                 }?.toMap() ?: d.tuning,
+                tuningCanary = (o["tuningCanary"] as? JsonObject)?.mapNotNull { (k, v) ->
+                    (v as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { k to it }
+                }?.toMap() ?: d.tuningCanary,
                 statusClosedWords = wordMap("statusClosedWords"),
                 statusOpenWords = wordMap("statusOpenWords"),
                 transitCategoryWords = wordList("transitCategoryWords"),

@@ -61,8 +61,8 @@ data class Place(
     // Empty for the search-response preview; the WebView gallery fills it in (the dates
     // live in the gallery RPC, not the search response). Read by the full-screen viewer.
     val photoDates: List<String?> = emptyList(),
-    /** Rating distribution as [5-star, 4-star, 3-star, 2-star, 1-star] counts, when known
-     *  (scraped in passing from the place page during the photo walk). */
+    /** Rating distribution as [5-star, 4-star, 3-star, 2-star, 1-star] counts, when known: from the
+     *  search reply (`ratingHistogram`), or read in passing by the photo walk and the reviews page. */
     val ratingHistogram: List<Int>? = null,
     // Gallery category per photo ("Menu" / "Food & drink" / "Vibe" / "By owner" / null = All),
     // index-aligned with [photoUrls]. Filled by the WebView gallery scrape; drives the gallery's
@@ -158,6 +158,8 @@ data class PlaceDetails(
     // FULL node, so lift these off too and merge into any field the summary left blank.
     val rating: Double? = null,
     val reviewCount: Int? = null,
+    /** As [Place.ratingHistogram], from the focused search reply. */
+    val ratingHistogram: List<Int>? = null,
     val hours: List<String> = emptyList(),
     val address: String? = null,
     val phone: String? = null,
@@ -177,12 +179,15 @@ data class PlaceDetails(
     /** The place's category and a closure Google marked: a map label's first reply may lack both. */
     val category: String? = null,
     val temporarilyClosed: Boolean = false,
+    /** An address's reply: the businesses Google lists "At this place" on it
+     *  (`AddressBusinesses.fromReply`). Empty for a business. */
+    val atThisPlace: List<Place> = emptyList(),
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
-        rating == null && reviewCount == null && hours.isEmpty() && address == null && phone == null &&
+        rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed
+        category == null && !temporarilyClosed && atThisPlace.isEmpty()
 }
 
 /** One business post: its text, when it was posted, an optional link and photo. */

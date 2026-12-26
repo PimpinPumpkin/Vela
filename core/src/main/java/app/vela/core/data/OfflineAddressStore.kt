@@ -292,6 +292,27 @@ class OfflineAddressStore @Inject constructor(
             val hits = geocodeWords(houseNo, words, streetPart, near, limit)
             if (hits.isNotEmpty()) return hits
         }
+        // Typed in Serbian Latin, mapped in Cyrillic.
+        cyrillicWords(streetPart)?.let { return geocodeWords(houseNo, it, streetPart, near, limit) }
+        return emptyList()
+    }
+
+    /**
+     * The addresses a search from the phone's own data lists for [query]: [geocode] for one that
+     * reads as an address, else, for a name and a number with no street word ("Кнеза Милоша 12"),
+     * only the houses with that number on the street of exactly that name within [GUESS_NEAR_M].
+     * Never an estimate or a part of a word: "Pier 39" is not 39 Pierce Street.
+     */
+    fun lookup(query: String, near: LatLng?, limit: Int = 20): List<Place> {
+        if (looksLikeAddress(query)) return geocode(query, near, limit)
+        val (houseNo, street) = app.vela.core.util.AddressQuery.numberLast(query.trim()) ?: return emptyList()
+        for (words in listOfNotNull(normalizeStreet(street).split(' '), cyrillicWords(street))) {
+            val hits = query(houseNo, words).filter { isStreet(it.street, words) }
+                .map { placeAt(LatLng(it.lat, it.lng), addrLabel(it.hn, it.street), it.city, near) }
+                .filter { near == null || it.location.distanceTo(near) <= GUESS_NEAR_M }
+                .distinctBy { it.name }.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
+            if (hits.isNotEmpty()) return hits.take(minOf(limit, GUESS_MAX))
+        }
         return emptyList()
     }
 
@@ -580,6 +601,36 @@ class OfflineAddressStore @Inject constructor(
             "street", "avenue", "boulevard", "drive", "road", "lane", "court", "place", "square",
             "terrace", "circle", "highway", "parkway", "trail", "way", "loop", "route",
         )
+
+        /** How far from the search a house may be for a query that may not be an address
+         *  ([lookup]), and how many are listed. */
+        private const val GUESS_NEAR_M = 60_000.0
+        private const val GUESS_MAX = 3
+
+        /** Whether the street named [street] is the one the normalized [words] spell, apart from its
+         *  own street and compass words: "Кнеза Милоша" is "улица Кнеза Милоша", "pier" is not
+         *  "Pierce Street". */
+        internal fun isStreet(street: String?, words: List<String>): Boolean {
+            val own = normalizeStreet(street ?: return false).split(' ')
+            return own.containsAll(words) && own.all { it in words || app.vela.core.util.AddressQuery.isStreetWord(it) }
+        }
+
+        /** [street]'s normalized words in Cyrillic, when it is typed in Serbian Latin. */
+        internal fun cyrillicWords(street: String): List<String>? =
+            app.vela.core.util.SerbianScript.cyrillic(normalizeStreet(street))?.split(' ')?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
+
+        /** Whether the addresses [lookup] found for [query] are listed ahead of its [places]: always
+         *  for one that reads as an address, and for a name and a number unless one of the places
+         *  has that very name and number ("Pier 39"). */
+        fun leads(query: String, places: List<Place>): Boolean {
+            if (looksLikeAddress(query)) return true
+            if (app.vela.core.util.AddressQuery.numberLast(query) == null) return false
+            val typed = wordsOf(query.substringBefore(','))
+            return places.none { wordsOf(it.name).containsAll(typed) }
+        }
+
+        private fun wordsOf(s: String): List<String> = s.lowercase().split(NOT_WORD).filter { it.isNotEmpty() }
+        private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
 
         // A query is address-like if it starts with a house number, parses as a street-first
         // address ("Hauptstraße 42"), or names a street type. Used to decide whether to run the

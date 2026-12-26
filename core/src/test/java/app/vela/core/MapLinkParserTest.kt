@@ -83,6 +83,25 @@ class MapLinkParserTest {
         assertFalse(MapLinkParser.parse("geo:0,0?q=Temple%20Coffee")!!.pinned)
     }
 
+    /** The share link Vela writes for a place with no Google id ("Name lat,lng" as the query)
+     *  opens that point under that name. */
+    @Test fun aNameThenItsPointIsPinned() {
+        val l = MapLinkParser.parse("https://www.google.com/maps/search/?api=1&query=Temple%20Coffee%2038.5449%2C-121.7405")!!
+        assertEquals("Temple Coffee", l.query)
+        assertEquals(38.5449, l.lat!!, 1e-9)
+        assertEquals(-121.7405, l.lng!!, 1e-9)
+        assertTrue(l.pinned)
+        // A name that ends in a number keeps it.
+        val r = MapLinkParser.parse("https://www.google.com/maps/search/?api=1&query=Pier%2039%2037.8087%2C%20-122.4098")!!
+        assertEquals("Pier 39", r.query)
+        assertEquals(37.8087, r.lat!!, 1e-9)
+        assertTrue(r.pinned)
+        // An address with a ZIP code is still a search.
+        val a = MapLinkParser.parse("https://www.google.com/maps/search/?api=1&query=1451%20W%20Covell%20Blvd%2C%20Davis%2C%20CA%2095616")!!
+        assertEquals(null, a.lat)
+        assertFalse(a.pinned)
+    }
+
     /** That link's text pasted into the search box drops the pin, with or without a space. */
     @Test fun aPairWithALabelPastedIsACoordinate() {
         for (t in listOf("38.5449,-121.7405(Temple Coffee", "38.5449,-121.7405 (Temple Coffee)", "geo:38.5449,-121.7405(Temple Coffee)")) {

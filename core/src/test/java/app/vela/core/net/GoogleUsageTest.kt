@@ -36,4 +36,13 @@ class GoogleUsageTest {
         assertFalse(GoogleUsage.snapshot().containsKey("2000-01-01"))
         GoogleUsage.reset()
     }
+
+    @Test fun `a traced url keeps only its host and path`() {
+        assertEquals("https://www.google.com/search", GoogleUsage.bare("https://www.google.com/search?q=Some+Cafe+1451+W+Covell&hl=en"))
+        assertEquals("GET https://www.google.com/maps/place/_", GoogleUsage.bare("GET https://www.google.com/maps/place/Some+Cafe/@38.5,-121.7,17z/data=x"))
+        assertEquals("https://www.google.com/maps/search/_", GoogleUsage.bare("https://www.google.com/maps/search/coffee"))
+        assertEquals("POST https://www.google.com/maps/_/MapsWizUi/data/batchexecute", GoogleUsage.bare("POST https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd#x"))
+        assertEquals("https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetLocalBoqProxy",
+            GoogleUsage.bare("https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetLocalBoqProxy?msc=gwsrpc&reqpld=%5B"))
+    }
 }

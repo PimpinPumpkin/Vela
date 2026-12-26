@@ -49,6 +49,11 @@ object StartJoin {
     /** The first good fix says whether the drive starts on its line only within this many fixes of
      *  the start ([FIRST_ACC_M]): a fix that comes later is not where the car started. */
     const val FIRST_FIXES = 5
+    /** A car this far in a straight line from where it started has set off: a re-check's route from
+     *  where it is may take the place of the one it has not reached ([recheckRoute])... */
+    const val LOT_MOVED_M = 40.0
+    /** ...when that route is on the same roads from this far on to the end. */
+    const val LOT_JOIN_M = 500.0
     /** A quiet replan is still asked this many fixes past the grace ([quietReplan]). */
     const val QUIET_SLACK_FIXES = 10
 
@@ -61,6 +66,10 @@ object StartJoin {
      *  [QUIET_SLACK_FIXES] fixes of the start, plans again quietly, as a start away from the route
      *  does (`NavSession.reroute`). Dial `startQuiet`, a switch, on by default. */
     fun quietReplan(c: Calibration = CalibrationStore.latest): Boolean = c.dial("startQuiet", 1.0) >= 0.5
+
+    /** A re-check while the car has not reached its route yet may bring the route from where the
+     *  car is (`NavSession.lotRoute`). Dial `startRecheck`, a switch, on by default. */
+    fun recheckRoute(c: Calibration = CalibrationStore.latest): Boolean = c.dial("startRecheck", 1.0) >= 0.5
 
     /** [JOIN_M]. Dial `startJoinM`, 5 to 60. */
     fun joinM(c: Calibration = CalibrationStore.latest): Double = c.dial("startJoinM", JOIN_M).coerceIn(5.0, 60.0)

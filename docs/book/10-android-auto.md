@@ -9,7 +9,9 @@ drive.
 
 The drive screen is the map with your arrow and the route, a turn card with lane arrows, the
 arrival estimate, and two round buttons, mute and end; pausing and the search along the route are
-done on the phone. At the destination, when the phone shows its arrival card, the car's turn card
+done on the phone. The host's trip card has its own X that ends the drive too. End is a plain
+button so that in the compact layout, where the host sets the strip's primary action beside the
+trip card, the card's X is the only one. At the destination, when the phone shows its arrival card, the car's turn card
 becomes "You've arrived" with the place's name and address, and the buttons become Save parking,
 which saves where the car is as the phone's parking button does (offered after a drive, with that
 button on), and Done, which ends the arrival on the phone too. A second row on the map recenters and shows the rest of the route. The posted limit sits in
@@ -894,7 +896,6 @@ phone. It says nothing about the gate either.
 - Android Auto's guidance stream is 16 kHz mono, so every navigation voice sounds duller in the
   car than on the phone, Google's included. A head unit set to play prompts over the phone-call
   link makes it 8 kHz. No setting in Vela changes either.
-- The End button draws blue on the Desktop Head Unit though Vela asks for red.
 - The Automotive declarations were checked on the emulator, which trusts the
   `distractionOptimized` mark from any app. A production car also wants an install source it
   trusts, so a sideloaded Vela may still be grayed out while driving.
