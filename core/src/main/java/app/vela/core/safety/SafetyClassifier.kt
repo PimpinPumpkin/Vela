@@ -214,7 +214,7 @@ object SafetyClassifier {
             // A kind's own ratio to the national rate, scaled so the kinds average to the row's anchor.
             val idx = a * b * ((ratios[k.key] ?: 1.0) / (weightedGeoMean(ratios) ?: 1.0)).pow(DAMP)
             CrimeCategoryFigure(
-                k.key, SafetyLabels.kindTitle(k.key, k.name), k.plural, k.severity, n, rate, labelFor(idx), k.severity != SeverityClass.EXCLUDED && k.key in ratios,
+                k.key, SafetyLabels.kindTitle(k.key, k.name), k.plural, k.severity, n, rate, if (rate > 0) labelFor(idx) else CrimeLabel.NONE, k.severity != SeverityClass.EXCLUDED && k.key in ratios,
                 if (weightSum > 0) k.severity.weight * rate / weightSum else 0.0, idx, ratios[k.key], k.category?.let { peer?.ratesPer100k?.get(it) },
             )
         }
@@ -284,7 +284,8 @@ object SafetyClassifier {
             CrimeCategoryFigure(
                 k.key, SafetyLabels.kindTitle(k.key, k.name), k.plural, k.severity, n,
                 if (useRes) n * 100_000.0 / u.residents else null,
-                labelFor(idx), k.key in ratios,
+                // A kind that is compared with nothing has no level: "Moderate" beside 0 bike thefts was only the city's own factor.
+                if (k.key in ratios) labelFor(idx) else CrimeLabel.NONE, k.key in ratios,
                 if (weightSum > 0 && k.key in ratios) k.severity.weight * n / weightSum else 0.0, idx, ratios[k.key],
             )
         }
