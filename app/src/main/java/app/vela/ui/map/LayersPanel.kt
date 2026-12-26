@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -79,6 +80,7 @@ import app.vela.ui.dpadClickable
 import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
+import androidx.compose.ui.unit.sp
 import app.vela.ui.rememberDpadAutoFocus
 import app.vela.ui.search.SEARCH_BAR_HEIGHT
 import app.vela.ui.theme.isMapAmoled
@@ -429,15 +431,35 @@ private fun LayerTile(tile: Tile) {
                 .border(if (tile.on) 2.5.dp else 1.dp, if (tile.on) scheme.primary else scheme.outlineVariant, pictureShape),
         ) { tile.picture(tile.on) }
         Spacer(Modifier.height(4.dp))
+        // A word wider than the tile ("Topographic" on a narrow screen) is not broken: the text shrinks a step at a time.
+        val style = MaterialTheme.typography.labelSmall
+        var labelSp by remember(tile.label) { mutableFloatStateOf(style.fontSize.value) }
         Text(
             tile.label,
-            style = MaterialTheme.typography.labelSmall,
+            style = style.copy(fontSize = labelSp.sp),
             color = if (tile.on) scheme.primary else scheme.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = labelLines(tile.label),
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { r ->
+                val cut = r.isLineEllipsized(r.lineCount - 1) || splitsWord(List(r.lineCount) { r.getLineEnd(it) }, tile.label)
+                if (cut && labelSp > MIN_LABEL_SP) labelSp -= 0.5f
+            },
         )
     }
+}
+
+private const val MIN_LABEL_SP = 8f
+
+/** Writing that wraps between any two letters. */
+private fun Char.wrapsAnywhere() = code >= 0x2E80
+
+/** One word has one line, so that it shrinks and is never split. */
+internal fun labelLines(label: String): Int = if (label.any { it == ' ' || it.wrapsAnywhere() }) 2 else 1
+
+/** Whether a line of [label] ends inside a word: [lineEnds] are the ends of its lines. */
+internal fun splitsWord(lineEnds: List<Int>, label: String): Boolean = lineEnds.dropLast(1).any { e ->
+    e in 1 until label.length && !label[e - 1].isWhitespace() && !label[e].isWhitespace() && !label[e].wrapsAnywhere()
 }
 
 /** The one row that stays a switch: a privacy mode, not a thing drawn on the map. The row is the
