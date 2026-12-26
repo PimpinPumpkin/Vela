@@ -1,5 +1,6 @@
 package app.vela.core.data.google.parse
 
+import app.vela.core.data.google.arr
 import app.vela.core.data.google.at
 import app.vela.core.data.google.int
 import app.vela.core.data.google.str
@@ -31,5 +32,17 @@ object ResultMark {
             mark.at(4, 2).int() == PLAIN_PIN -> "default"
             else -> null
         }
+    }
+
+    /** What stands under the name on the map: a review's words in their quotation marks (`[1][142]`), or a hotel's class
+     *  ("3-star hotel", `[1][64][3]`). */
+    fun note(entry: JsonElement): String? =
+        (entry.at(1, 142, 1, 0, 1, 0, 0).str() ?: entry.at(1, 64, 3).str())?.replace(BREAKS, " ")?.takeIf { it.isNotBlank() }
+    private val BREAKS = Regex("[\\n\\r\\t]")
+
+    /** Start and end of the words of [note] that answer the search, which Google writes bolder; empty for none. */
+    fun noteBold(entry: JsonElement): List<Int> {
+        val at = entry.at(1, 142, 1, 0, 1, 0, 1, 0).arr() ?: return emptyList()
+        return listOfNotNull(at.at(0).int(), at.at(1).int()).takeIf { it.size == 2 && it[0] in 0 until it[1] }.orEmpty()
     }
 }

@@ -112,6 +112,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Results as pins and cards with rating, distance from you (wherever the map is), open status,
   photos and action buttons. A card's Share sends the name, the address and a Google Maps link as
   text.
+- A result's name stands beside its pin, on whichever side is free. Under it: the words of a review that
+  answer your search, a hotel's rating and class, or that the place is closed.
 - "Open now" asks Google for the places open now, so a late search finds what is still open. When
   Google's answer is short, it asks again around the view, and "Search this area" keeps Open now.
 - "Open now on by default" starts a search for a kind of place, like coffee or pizza, with Open now

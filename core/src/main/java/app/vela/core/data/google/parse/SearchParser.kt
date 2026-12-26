@@ -294,6 +294,8 @@ object SearchParser {
             // UK gas station is found as one whatever its category reads.
             placeType = placeTypeOf(field("placeType")),
             mapIcon = ResultMark.icon(entry),
+            mapNote = ResultMark.note(entry),
+            mapNoteBold = ResultMark.noteBold(entry),
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
             website = website,
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a

@@ -269,6 +269,14 @@ data class RouteBubble(
 )
 private const val MARKERS_SRC = "vela-markers-src"
 private const val MARKERS_LAYER = MapLayerOrder.MARKERS
+/** The results' layers by the picture they wear (`ResultPinLabel.bodyOf`): pins, rating bubbles, fuel price bubbles. */
+private val MARKERS_PIN_LAYERS = listOf(MARKERS_LAYER to "pin", "$MARKERS_LAYER-rating" to "rating", "$MARKERS_LAYER-fuel" to "fuel")
+
+/** One piece of a result's note, smaller than the name; empty where there is none. */
+private fun resultNote(prop: String, font: String) = Expression.formatEntry(
+    Expression.coalesce(Expression.get(prop), Expression.literal("")),
+    Expression.FormatOption.formatFontScale(ResultPinLabel.NOTE_SCALE), Expression.FormatOption.formatTextFont(arrayOf(font)),
+)
 // Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
 // collides (best rank wins the slot); a result whose pin is culled still shows as its dot, which
 // "expands" into the pin as you zoom in - Google's dense-results behavior.
@@ -545,12 +553,15 @@ data class MapMarker(
     val placeType: String? = null,
     /** The sign a search result's pin carries (`Place.mapIcon`). */
     val sign: String? = null,
+    /** The line under a search result's name ([ResultPinLabel.note]) and its bolder words. */
+    val note: String? = null,
+    val noteBold: List<Int> = emptyList(),
 )
 
 /** What the results fit keys on: the markers without their fuel prices, which can land after
  *  the results do (UK prices, SPEC 5.8) and must not frame the cluster again. */
 private fun markerFitKey(markers: List<MapMarker>): Int =
-    markers.fold(markers.size) { h, m -> 31 * h + m.copy(fuelPrice = null).hashCode() }
+    markers.fold(markers.size) { h, m -> 31 * h + m.copy(fuelPrice = null, note = null, noteBold = emptyList()).hashCode() }
 
 // Last marker/ambient lists actually pushed to the GeoJSON sources, so applyData can skip a redundant
 // setGeoJson (a full symbol re-tessellation) when they're unchanged. Nulled on style reload (the fresh
@@ -3079,9 +3090,9 @@ fun VelaMapView(
             // pins and the flock badges all kept their fixed-px size while everything around them
             // shrank - on a low-density head unit exactly these (a gas search, a saved spot) were
             // the "sometimes" giants. Base values mirror layer creation; keep them in lockstep.
-            st.getLayer(MARKERS_LAYER)?.setProperties(
+            for ((id, _) in MARKERS_PIN_LAYERS) st.getLayer(id)?.setProperties(
                 PropertyFactory.iconSize(1.15f * sc),
-                PropertyFactory.textSize(13f * lc),
+                PropertyFactory.textSize(ResultPinLabel.NAME_SP * lc),
             )
             st.getLayer(MARKERS_DOTS_LAYER)?.setProperties(PropertyFactory.iconSize(sc))
             // 1.35x: measured on the Davis fixture at browse zoom, a typical POI icon's disc is 65 px
@@ -6933,7 +6944,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // category glyph (rated food places get the wide rating bubble instead - see PoiIcons),
         // and the pins COLLIDE by rank instead of stacking - in a dense downtown the best
         // results keep their pins and the rest collapse to the little red dots below, expanding
-        // back into pins as you zoom in. Labels sit under the pin and yield when crowded.
+        // back into pins as you zoom in. Names stand beside the pin and yield when crowded.
         PoiIcons.addResultDot(style)
         style.addLayer(
             SymbolLayer(MARKERS_DOTS_LAYER, MARKERS_SRC).withProperties(
@@ -6942,8 +6953,10 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 PropertyFactory.iconIgnorePlacement(true),
             ),
         )
-        style.addLayer(
-            SymbolLayer(MARKERS_LAYER, MARKERS_SRC).withProperties(
+        // A layer for each width of picture, which decides how far a name stands off ([ResultPinLabel.slots]). The bubbles'
+        // layers stand over the pins', and so take their places first.
+        for ((id, body) in MARKERS_PIN_LAYERS) style.addLayer(
+            SymbolLayer(id, MARKERS_SRC).withFilter(Expression.eq(Expression.get("body"), Expression.literal(body))).withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
                 // 1.15 is the calibrated size and it survived a full re-litigation (2026-07-20):
                 // a "too big" report led to 0.92 ("a little small"), then 1.0 ("kinda small"),
@@ -6958,19 +6971,18 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 PropertyFactory.iconIgnorePlacement(false),
                 PropertyFactory.iconPadding(2f),
                 PropertyFactory.symbolSortKey(Expression.get("rank")),
-                PropertyFactory.textField(Expression.get("name")),
-                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                PropertyFactory.textSize(13f),
-                // Labels try BELOW the pin first, then the pin's right side, then its left —
-                // a below-only anchor made crowded results drop labels (or sit on a neighbor's
-                // dot) when the space under the pin was taken; a side slot usually still fits.
-                // (Anchor semantics: TOP = text below the point, LEFT = text right of it.)
-                PropertyFactory.textVariableAnchor(
-                    arrayOf(Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT),
+                PropertyFactory.textField(
+                    Expression.format(
+                        Expression.formatEntry(Expression.get("name")),
+                        resultNote("n1", "Noto Sans Regular"), resultNote("n2", "Noto Sans Bold"), resultNote("n3", "Noto Sans Regular"),
+                    ),
                 ),
-                PropertyFactory.textRadialOffset(0.7f),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                PropertyFactory.textSize(ResultPinLabel.NAME_SP),
+                // The name and its note stand right of the pin, left of it, below or above, on the first side that is free.
+                PropertyFactory.textVariableAnchorOffset(ResultPinLabel.slots(body, android.content.res.Resources.getSystem().displayMetrics.density, 1.15f)),
                 PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
-                PropertyFactory.textMaxWidth(7f),
+                PropertyFactory.textMaxWidth(ResultPinLabel.WRAP_EM),
                 PropertyFactory.textOptional(true),
                 PropertyFactory.textAllowOverlap(false),
                 PropertyFactory.textColor("#3C4043"),
@@ -10096,7 +10108,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     }
     // Search-result labels stay NEUTRAL ink - Google doesn't category-tint result labels the
     // way it tints ambient POI labels (the red pin is the result signal, not the text color).
-    (style.getLayer(MARKERS_LAYER) as? SymbolLayer)?.setProperties(
+    for ((id, _) in MARKERS_PIN_LAYERS) (style.getLayer(id) as? SymbolLayer)?.setProperties(
         PropertyFactory.textColor(if (dark || amoled) "#E8EAED" else "#3C4043"),
         PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
     )
@@ -11767,6 +11779,12 @@ private fun applyData(
                     addStringProperty("icon", iconKey)
                     addNumberProperty("rank", i)
                     addNumberProperty(MARKER_INDEX_PROP, i)
+                    val body = ResultPinLabel.bodyOf(iconKey)
+                    addStringProperty("body", body)
+                    // A rating or a fuel price stands with the name alone.
+                    if (body == "pin") ResultPinLabel.under(m.note, m.noteBold)?.let { u ->
+                        addStringProperty("n1", "\n" + u.before); addStringProperty("n2", u.bold); addStringProperty("n3", u.after)
+                    }
                 }
             },
         )

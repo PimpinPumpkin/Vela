@@ -27,4 +27,17 @@ class ResultMarkTest {
         assertEquals(null, entry("SearchResult.TYPE_SOMETHING_NEW"))
         assertEquals(null, entry(null))
     }
+
+    /** An entry with [review] at `[1][142]` and [hotel] at `[1][64][3]`. */
+    private fun noted(review: String = "null", hotel: String = "null") =
+        Json.parseToJsonElement("[null,[${"null,".repeat(64)}[null,null,null,$hotel],${"null,".repeat(77)}$review]]")
+
+    @Test fun `a review's words stand under the name, the searched one bolder, else the hotel's class`() {
+        val review = "[null,[[null,[[\"\\\"The museum\\nwas clean.\\\"\",[[5,11]]]]]]]"
+        assertEquals("\"The museum was clean.\"", ResultMark.note(noted(review)))
+        assertEquals(listOf(5, 11), ResultMark.noteBold(noted(review)))
+        assertEquals("3-star hotel", ResultMark.note(noted(hotel = "\"3-star hotel\"")))
+        assertEquals(null, ResultMark.note(noted()))
+        assertEquals(emptyList<Int>(), ResultMark.noteBold(noted()))
+    }
 }

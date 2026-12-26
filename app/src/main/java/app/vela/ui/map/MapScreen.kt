@@ -2686,7 +2686,7 @@ private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMar
         // A custom map's markers draw as pins in their own icon and color (savedPinData); here they
         // only frame the view and keep the tap index, except the one that is selected. A bike-share
         // station's pin is drawn from PIN_CATEGORY: its own category is the translated label.
-        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == state.selected?.id, areaZoom = it.areaZoom(), placeType = it.placeType, sign = it.mapIcon) }
+        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == state.selected?.id, areaZoom = it.areaZoom(), placeType = it.placeType, sign = it.mapIcon, note = ResultPinLabel.note(it), noteBold = it.mapNoteBold) }
 
 /** The nav bar and the step sheet it opens into: flush with the screen's bottom edge in portrait
  *  (the card pads its own content off the system bar), a floating card in the landscape column. */

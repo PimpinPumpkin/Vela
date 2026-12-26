@@ -7030,6 +7030,11 @@ when the feature ids match. Two requests at most.
   and pin number 188 for the plain dot): a doctor's practice a case with a cross, a clinic a dot, a museum, a castle, a
   venue or a tree among the sights. Without a sign the category decides, and the practices and clinics Google has none
   for are dots, not hospitals (`PoiIcons.resultIconKey`).
+- A result's name stands right of its pin, left of it, below or above, on the first side that is free
+  (`ResultPinLabel.slots`; pins, rating bubbles and fuel price bubbles each have a layer for their width). Under a plain
+  pin's name stands a note, when there is one: the review words Google's reply picks for this search, the searched word
+  bolder (`[1][142]`); for a hotel its rating, count and class; else "Closed" or "Opens soon" for a place that is not
+  open. A quote over 48 letters is cut at a word, inside its quotation marks.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
 - The results sheet (`ui/map/ResultsList.kt`) opens with its top a quarter down the screen, goes up to
