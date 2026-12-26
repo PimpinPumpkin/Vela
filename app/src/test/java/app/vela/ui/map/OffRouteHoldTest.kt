@@ -11,4 +11,10 @@ class OffRouteHoldTest {
         assertTrue(holdsHeading(5_000L, 14_900L))
         assertFalse("no new route came", holdsHeading(5_000L, 15_000L))
     }
+
+    @Test fun aDriveDrawnFreeIsNotTurnedNorthUp() {
+        assertFalse("navigating", levelsMap(navMode = true, freeDrawn = false))
+        assertFalse("off the route or paused", levelsMap(navMode = false, freeDrawn = true))
+        assertTrue("the drive is over", levelsMap(navMode = false, freeDrawn = false))
+    }
 }

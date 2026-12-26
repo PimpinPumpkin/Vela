@@ -438,6 +438,8 @@ private const val CAM_BRG_TAU_TURN = 0.35
 private const val OFF_ROUTE_HOLD_MS = 10_000L
 /** Whether a drive that left its line at [sinceMs] (0: it has not) still keeps the map's heading at [nowMs]. */
 internal fun holdsHeading(sinceMs: Long, nowMs: Long): Boolean = sinceMs > 0L && nowMs - sinceMs < OFF_ROUTE_HOLD_MS
+/** Whether the map turns north-up and flat for having no [navMode]: not while a drive is only drawn free ([freeDrawn]: paused, or off its route). */
+internal fun levelsMap(navMode: Boolean, freeDrawn: Boolean): Boolean = !navMode && !freeDrawn
 /** Error at which the damping is fully in "this is a real turn" mode. Well above the few degrees
  *  of geometry noise, well below a junction turn. */
 private const val CAM_BRG_TURN_DEG = 25.0
@@ -1522,7 +1524,7 @@ fun VelaMapView(
     // last bearing/tilt used to linger, which also left the compass pinned on the map (it only
     // hides facing north; user 2026-07-10). Below mapRef so the handle is in scope.
     LaunchedEffect(navMode, mapRef) {
-        if (navMode) return@LaunchedEffect
+        if (!levelsMap(navMode, navFreeDrawn)) return@LaunchedEffect // the drive's end levels it (the drive's teardown)
         val m = mapRef ?: return@LaunchedEffect
         val cam = m.cameraPosition
         if (kotlin.math.abs(cam.bearing) > 0.5 || cam.tilt > 0.5) {
@@ -6053,7 +6055,7 @@ fun VelaMapView(
                 }
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
-                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose, navOffRoute)
                 ensureSatellite(style, satelliteOn)
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                 // The traffic raster is Google's tile server; off entirely without Google, and
@@ -6067,7 +6069,7 @@ fun VelaMapView(
             }
         } else {
             styleRef?.let {
-                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose, navOffRoute)
                 // AUDIT FIX 3e (2026-07-15): the ensure* helpers are idempotent but each call
                 // probes the style over JNI (getLayer/getSource) - per recomposition, that's
                 // four probe sets during every camera flight for nothing. They only need to run
@@ -11505,6 +11507,7 @@ private fun applyData(
     savedPins: List<SavedPin> = emptyList(),
     poisEnabled: Boolean = true,
     svPose: DoubleArray? = null, // Street View pose [lat, lng, compassYawDeg]; null = viewer closed
+    offRoute: Boolean = false, // a drive off its route and not paused: the drive's arrow stays
 ) {
     // A GPX track ride (TrackRide): a route that ends at the loaded track is drawn with the solid
     // line, not the walk/bike dots, and the whole track stays drawn under it, after arrival too.
@@ -12038,10 +12041,11 @@ private fun applyData(
     // hide the dot and swap the heading layer's icon to the arrow. BROWSE: the blue dot
     // (gray when the fix is stale) + a faint heading cone. The cone/puck both hide while
     // stale (old bearing).
-    val showPuck = navMode && me != null && bearing != null && !meStale
+    val arrow = navMode || offRoute // rerouting keeps the drive's arrow, not the browse dot
+    val showPuck = arrow && me != null && bearing != null && !meStale
     // Key-gated (AUDIT FIX 3b): four JNI property sets per recomposition for values that only
     // change on a mode/staleness flip.
-    val meLayerKey = (if (navMode) 1 else 0) or (if (meStale) 2 else 0) or
+    val meLayerKey = (if (arrow) 1 else 0) or (if (meStale) 2 else 0) or
         (if (showPuck) 4 else 0) or (if (me != null && bearing != null) 8 else 0)
     if (meLayerKey != lastMeLayerKey) {
         lastMeLayerKey = meLayerKey
@@ -12050,7 +12054,7 @@ private fun applyData(
             PropertyFactory.visibility(if (showPuck) Property.NONE else Property.VISIBLE),
         )
         style.getLayer(ME_ARROW_LAYER)?.setProperties(
-            PropertyFactory.iconImage(if (navMode) NAV_PUCK_IMG else ME_ARROW_IMG),
+            PropertyFactory.iconImage(if (arrow) NAV_PUCK_IMG else ME_ARROW_IMG),
             PropertyFactory.visibility(if (me != null && bearing != null && !meStale && !puckOverlayOwnsArrow) Property.VISIBLE else Property.NONE),
         )
     }
