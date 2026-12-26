@@ -27,6 +27,17 @@ class ShortLinksTest {
         assertFalse(ShortLinks.isList("https://www.google.com/maps/place/Davis+Food+Co-op/@38.5,-121.7,17z"))
     }
 
+    // Google Maps' Share button makes share.google links now. Fails without the host: a tap had
+    // no app to open it, and a paste was searched as text.
+    @Test fun `share dot google links are short links`() {
+        assertTrue(ShortLinks.isShortener("https://share.google/AbCdEf123456"))
+        assertTrue(MapLinkParser.isShareLink("https://share.google/AbCdEf123456"))
+        assertFalse(MapLinkParser.isShareLink("share.google is a site"))
+        // What it resolves to is read like any other link; a non-map target is not a maps URL.
+        assertTrue(MapLinkParser.isMapsUrl("https://www.google.com/maps/place/Davis+Food+Co-op/@38.5,-121.7,17z"))
+        assertFalse(MapLinkParser.isMapsUrl("https://www.google.com/search?q=davis+food+co-op"))
+    }
+
     @Test fun `a consent interstitial is unwrapped, not requested`() {
         val target = "https://www.google.com/maps/place/Davis+Food+Co-op/@38.5486,-121.7431,17z"
         val consent = "https://consent.google.com/m?continue=" + java.net.URLEncoder.encode(target, "UTF-8") + "&gl=DE"
