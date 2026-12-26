@@ -31,20 +31,23 @@ class StationIconTest {
         assertEquals("step", a[0])
         val outputs = (2 until a.size step 2).map { a[it] as Array<*> }
         assertEquals(4, outputs.size)
-        for (o in outputs) {
+        outputs.forEachIndexed { step, o ->
             assertEquals("case", o[0])
             assertEquals(listOf("has", "sign"), (o[1] as Array<*>).toList())
-            assertEquals(listOf("get", "sign"), (o[2] as Array<*>).toList())
+            val sign = o[2] as Array<*> // the sign's own image of this step
+            assertEquals("concat", sign[0])
+            assertEquals(listOf("get", "sign"), (sign[1] as Array<*>).toList())
+            assertEquals("@$step", sign[2])
         }
     }
 
-    @Test fun `a name keeps as clear of a sign as of a badge`() {
+    @Test fun `a sign has Google's size at each step, and its name keeps as clear of it as of a badge`() {
+        assertEquals(listOf(20f, 20f, 24f, 33f).map { it / 1.74f }, (0..3).map(StationBadges::signDp))
         val f = Feature.fromGeometry(Point.fromLngLat(0.0, 0.0))
         StationBadges.wear(f, "subway", 12f)
         val badge = f.getNumberProperty("g0").toFloat()
         StationBadges.wearSign(f, 12f)
-        // Half of the 20 dp sign is farther from the middle than half of the 15.4 dp badge, and the gap grows by that much.
-        val more = (GooglePictures.SIGN_DP - 26.8f / 1.74f) / 2f / 12f
-        for (i in 0..3) assertEquals(badge + more, f.getNumberProperty("g$i").toFloat(), 0.001f)
+        // The gap grows and shrinks by half of what the sign has more or less than the 15.4 dp badge.
+        for (i in 0..3) assertEquals(badge + (StationBadges.signDp(i) - 26.8f / 1.74f) / 2f / 12f, f.getNumberProperty("g$i").toFloat(), 0.001f)
     }
 }

@@ -111,9 +111,6 @@ internal object GooglePictures {
     private const val PX_PER_DP = 4f
     /** Every landmark's image is a square of this side, the drawing on the middle of its lower edge: the widest met is 44 dp, the tallest 48. */
     private const val BOX_DP = 48f
-    /** A station's sign. */
-    const val SIGN_DP = 20f
-
     /** A newer style may stand when a picture comes: the old one takes nothing more. */
     private fun add(style: Style, name: String, image: Bitmap) { runCatching { if (style.isFullyLoaded) style.addImage(name, image) } }
 
@@ -126,17 +123,20 @@ internal object GooglePictures {
         return name
     }
 
-    /** The image of the station [l]'s sign: Google's once it is there, [standIn] (the plain badge) until then. */
-    fun sign(style: Style, l: MapLabel, dark: Boolean, standIn: String): String {
+    /**
+     * The name of the station [l]'s sign, whose image at step i of [StationBadges.image] is "name@i": Google's picture once it is there,
+     * the plain badge ([standIn] of the step) until then.
+     */
+    fun sign(style: Style, l: MapLabel, dark: Boolean, standIn: (Int) -> String): String {
         val have = ready(l.pic, dark)
         val name = "vela-gsign:" + id(l.pic, dark)
-        if (have != null) {
-            if (style.getImage(name) == null) add(style, name, box(have, SIGN_DP))
-            return name
+        for (i in 0..3) {
+            if (style.getImage("$name@$i") != null) continue
+            val image = if (have != null) box(have, StationBadges.signDp(i))
+            else style.getImage(standIn(i))?.let { first -> first.copy(Bitmap.Config.ARGB_8888, false).also { it.density = first.density } }
+            if (image != null) add(style, "$name@$i", image)
         }
-        val first = style.getImage(standIn) ?: return standIn
-        if (style.getImage(name) == null) add(style, name, first.copy(Bitmap.Config.ARGB_8888, false).also { it.density = first.density })
-        ask(l.pic, dark) { picture -> add(style, name, box(picture, SIGN_DP)) }
+        if (have == null) ask(l.pic, dark) { picture -> for (i in 0..3) add(style, "$name@$i", box(picture, StationBadges.signDp(i))) }
         return name
     }
 

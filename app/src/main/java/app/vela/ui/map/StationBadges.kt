@@ -109,9 +109,13 @@ internal object StationBadges {
         for (i in 0..3) f.addNumberProperty("g$i", gapEm(widthPx(look, i), sp))
     }
 
+    /** Google's sign at the steps of [image], px as [sidePx]: 20 px at its app's zoom 14, where the plain badge of Vela's has 27. */
+    private val SIGN_SIDES = floatArrayOf(20f, 20f, 24f, 33f)
+    fun signDp(step: Int): Float = SIGN_SIDES[step] / PX_PER_DP
+
     /** A feature that wears Google's sign instead of its row: its name keeps the same air beside the sign. */
     fun wearSign(f: Feature, sp: Float) {
-        for (i in 0..3) f.addNumberProperty("g$i", gapEm(GooglePictures.SIGN_DP * PX_PER_DP, sp))
+        for (i in 0..3) f.addNumberProperty("g$i", gapEm(SIGN_SIDES[i], sp))
     }
 
     /** From the middle of a picture [width] px wide to the name, in ems of [sp]. */
@@ -119,11 +123,14 @@ internal object StationBadges {
 
     /** Google's sign where a feature has one, else its row. MapLibre takes "zoom" only in the outermost step, so the choice is made in each of its stops. */
     fun image(): Expression = byZoom {
-        Expression.switchCase(Expression.has("sign"), Expression.get("sign"), Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")))
+        Expression.switchCase(
+            Expression.has("sign"), Expression.concat(Expression.get("sign"), Expression.literal("@$it")),
+            Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")),
+        )
     }
     fun gap(): Expression = byZoom { Expression.toNumber(Expression.get("g$it")) }
-    /** The image of [look] at the closest step: what a sign's place holds until Google's picture is there. */
-    fun closest(look: String): String = "$PREFIX$look@3"
+    /** The image of [look] at [step]: what a sign's place holds until Google's picture is there. */
+    fun row(look: String, step: Int): String = "$PREFIX$look@$step"
     private fun byZoom(at: (Int) -> Expression): Expression =
         Expression.step(Expression.zoom(), at(0), Expression.stop(13f, at(1)), Expression.stop(14f, at(2)), Expression.stop(15f, at(3)))
     private const val PREFIX = "vela-gst:"
