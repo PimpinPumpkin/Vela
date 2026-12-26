@@ -557,6 +557,8 @@
     <string name="place_temporarily_closed">Temporarily closed</string>
     <string name="place_address_copied">Address copied</string>
     <string name="place_copy_address">Copy address</string>
+    <string name="place_copy_plus_code">Copy plus code</string>
+    <string name="place_plus_code_copied">Plus code copied</string>
     <string name="place_directions">Directions</string>
     <string name="place_call">Call</string>
     <string name="place_website">Website</string>
@@ -665,6 +667,7 @@
     <string name="place_share_map_pin">Map pin (geo:)</string>
     <string name="place_open_other_app">Open in another map app</string>
     <string name="place_share_coordinates">Coordinates</string>
+    <string name="place_share_plus_code">Plus code</string>
     <string name="place_copy_coordinates">Copy coordinates</string>
     <string name="place_coordinates_copied">Coordinates copied</string>
     <string name="place_phone_copied">Phone number copied</string>
