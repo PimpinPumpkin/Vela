@@ -1110,7 +1110,9 @@ the page fills it after load, and a small stub sits beside it.
   Directions, Start and Call, Google's layout (issue #830): Save opens the save menu (the quick
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
-  or the link, send a pin, the coordinates or the address).
+  or the link, send a pin, the coordinates or the address). Every Call button (the pill, the
+  phone row, a transit agency's number and a result card's Call) goes through `dialNumber`, which
+  opens the dialer on `dialableUri`; a phone with no app to dial copies the number and says so.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

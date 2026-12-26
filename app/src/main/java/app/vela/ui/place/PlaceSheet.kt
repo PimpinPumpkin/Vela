@@ -1098,8 +1098,7 @@ fun PlaceSheet(
                 }
                 place.phone?.let { ph ->
                     ActionPill(Sym.Call, stringResource(R.string.place_call)) {
-                        val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                        dialNumber(context, ph)
                     }
                 }
                 // Save and Share are pills here and nowhere else, Google's layout (issue #830,
@@ -1305,8 +1304,7 @@ fun PlaceSheet(
                 InfoDivider(dim)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
-                        val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                        dialNumber(context, ph)
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2716,8 +2714,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
                             style = MaterialTheme.typography.bodySmall,
                             color = if (phone != null) MaterialTheme.colorScheme.primary else dim,
                             modifier = if (phone != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable {
-                                val dialable = "tel:" + phone.filter { it.isDigit() || it == '+' }
-                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                                dialNumber(context, phone)
                             } else Modifier,
                         )
                     }
@@ -3862,6 +3859,23 @@ internal fun shareText(context: Context, text: String) {
                 context.getString(R.string.place_share_place),
             ),
         )
+    }
+}
+
+/** The tel: link for a listed phone number: digits and a leading plus only, so spaces, dashes and brackets drop out. */
+internal fun dialableUri(phone: String): String = "tel:" + phone.filter { it.isDigit() || it == '+' }
+
+/** The Call buttons: opens the phone app on the number (no permission needed). A phone with no app
+ *  to dial used to do nothing at all; now the number is copied and a notice says so. */
+internal fun dialNumber(context: Context, phone: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialableUri(phone))))
+    } catch (e: Exception) {
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText(phone, phone))
+        }
+        Toast.makeText(context, R.string.place_no_phone_app, Toast.LENGTH_LONG).show()
     }
 }
 
