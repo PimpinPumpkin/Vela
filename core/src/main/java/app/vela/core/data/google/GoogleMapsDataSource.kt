@@ -1028,7 +1028,7 @@ class GoogleMapsDataSource @Inject constructor(
         if (mode == TravelMode.BICYCLE) app.vela.core.data.TrackRide.routeFor(http, destination, waypoints)?.let { return it }
         // A departure that names no road says which way to set off ("Head west"), on foot above all.
         if (mode != TravelMode.DRIVE) return directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs)
-            .map(app.vela.core.nav.Heading::bareDeparture)
+            .map { app.vela.core.nav.Heading.bareDeparture(app.vela.core.data.FerrySteps.apply(it)) }
         // The map's roads round the destination are asked for while the routes are fetched, so
         // the word on the last turn (withLotTurn) is a read from memory by the time they are built.
         if (!app.vela.core.data.LowDataMode.enabled) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
@@ -1037,7 +1037,7 @@ class GoogleMapsDataSource @Inject constructor(
         val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound, googleSaid)
         // Off the caller's thread (the view model calls from Main): the tiles' protobuf is
         // decoded here. Every route at once, so a tile host that does not answer costs one wait.
-        return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(onLine(r), urgent)) } }.awaitAll() } }.also { rs ->
+        return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(app.vela.core.data.FerrySteps.apply(onLine(r)), urgent)) } }.awaitAll() } }.also { rs ->
             runCatching {
                 android.util.Log.i("VelaDirections", "ends: ${rs.joinToString { "${it.source} ${it.polyline.lastOrNull()?.distanceTo(destination)?.toInt()} m" }} from the pin")
             }
@@ -2364,6 +2364,8 @@ class GoogleMapsDataSource @Inject constructor(
         app.vela.core.diag.TripLines.add("K", line)
         when {
             named != null -> listOf(named) + openOut
+            // Over a ferry the open walk goes round the water, if it can: Google's own steps lead then, named or not.
+            gTop != null && shorter && gTop.includesFerry -> listOf(gTop) + openOut
             openOut.isNotEmpty() -> openOut
             else -> null
         }

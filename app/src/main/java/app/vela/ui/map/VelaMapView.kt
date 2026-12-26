@@ -2092,6 +2092,8 @@ fun VelaMapView(
         runCatching { ensureSatelliteDeep(style, satelliteOn, SatDeep.forStyle(satDeep, app.vela.ui.GoogleFree.on.value)) }
     }
 
+    FerryLegEffect(styleRef)
+
     // Transit itinerary preview (issue #233): draw/clear the expanded chooser row's legs.
     val transitShapesVersion = TransitShapes.version.intValue
     LaunchedEffect(transitPreview, styleRef, transitShapesVersion) {

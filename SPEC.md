@@ -2085,6 +2085,16 @@ no steps.
   OSRM step with mode `ferry` (foot) or the intersection class `ferry` (bicycle, where the mode
   is `pushing bike`), Valhalla's ferry entry (type 28), and the on-phone router's ferry way
   (4.5, Engine rules). Leaving the ferry is a continue. `FerryStepTest`.
+- Google's crossing (`FerrySteps`). A `<step maneuver='FERRY'>` of the reply names the ferry and has its length, and
+  the step's parts add where it lands ("to Bainbridge Island"), so its words come from them. Its place on the
+  line is kept with the route (`Route.ferrySpans`), and once a route's steps are final, whoever they came from, the step goes in
+  there: steps that start within the crossing (25 m before it to 60 m before its end) go, and the one before it ends where it
+  begins. A route with a ferry step there already is left alone. A reply that starts on the boat has only the note with the ferry
+  icon (`ferryNotice`); its first step is the crossing. A walk whose Google line takes a ferry leads the list even when the tiles
+  could not name it, since the open foot router goes round the water.
+- The default picker has a row with a boat, "This route includes a ferry"; its list of routes and the classic picker say
+  "Includes a ferry". The step list shows a boat, and the map draws the crossing as white dashes on the
+  route (`FerryLegs`). `FerryStepsTest`.
 
 `RouteGeometry.rampTurns`, all three routers. A turn whose road has no name or ref, followed
 within `RAMP_TURN_MAX_M` (600 m) by a merge onto a named road, is the turn onto that road's

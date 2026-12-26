@@ -1738,6 +1738,7 @@ object RouteGeometry {
             road = road,
             ref = ref?.substringBefore(";")?.trim(), // first ref → the shield (a road can have name AND ref)
             lanes = lanes,
+            ferry = ferry,
         )
     }
 
