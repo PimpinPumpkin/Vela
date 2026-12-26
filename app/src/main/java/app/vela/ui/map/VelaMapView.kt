@@ -40,7 +40,6 @@ import org.maplibre.android.gestures.ShoveGestureDetector
 import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillExtrusionLayer
@@ -487,7 +486,7 @@ private suspend fun prefetchStreamed(uris: List<String>) {
  * shows the layer again calls this in the same frame, or the next idle work does.
  */
 private fun restrictHouseNumbers(map: MapLibreMap, view: MLLatLngBounds, applied: Array<Any?>) {
-    val style = map.style ?: return
+    val style = map.styleNow ?: return
     val layer = style.getLayer("vela-housenumber") as? SymbolLayer ?: return
     if (layer.visibility.value == Property.NONE) return
     if (map.cameraPosition.zoom < houseNumberMinZoom() - 0.7) return
@@ -4760,7 +4759,7 @@ fun VelaMapView(
                     // finger than the icon under it. And a 4 px dot had the same claim as a 60 px
                     // labeled pin. A rendered query at the finger's own pixel asks MapLibre what is
                     // actually DRAWN there, icons only; when something is, nothing else can win.
-                    val tapStyle = map.style
+                    val tapStyle = map.styleNow
                     val bizIconLayers = if (tapStyle == null) emptyList() else (
                         listOf(AMBIENT_LAYER, OSM_STATIONS_LAYER) +
                             tapStyle.layers.map { l -> l.id }.filter { id -> id.startsWith("vela-places-") && !id.startsWith("vela-places-dots-") } +
@@ -4860,7 +4859,7 @@ fun VelaMapView(
                     // fuzzy reverse-geocode of wherever the tap landed. The reverse-geocode at that exact
                     // point returns the house (offline: nearest mapped house ≤60 m == this one).
                     val addrLayers = (sequenceOf("vela-housenumber") +
-                        (map.style?.layers?.asSequence()?.map { it.id }?.filter { it.startsWith("vela-addr-") }
+                        (map.styleNow?.layers?.asSequence()?.map { it.id }?.filter { it.startsWith("vela-addr-") }
                             ?: emptySequence())).toList().toTypedArray()
                     val addrHit = if (addrLayers.isNotEmpty()) {
                         // Nearest number to the finger, not render order — two house numbers can share
@@ -4903,7 +4902,7 @@ fun VelaMapView(
                     // coordinate pin there (as before).
                     // A custom map's line or area (issue #669): its own sheet. After every place and
                     // pin above, before the building under it. A line wins over the area it crosses.
-                    if (map.style?.getLayer(SHAPES_LINE) != null) {
+                    if (map.styleNow?.getLayer(SHAPES_LINE) != null) {
                         val hit = map.queryRenderedFeatures(box, SHAPES_LINE).firstOrNull { it.geometry() is LineString }
                             ?: map.queryRenderedFeatures(p, SHAPES_FILL).firstOrNull()
                         val idx = hit?.getNumberProperty("idx")?.toInt()
@@ -4913,7 +4912,7 @@ fun VelaMapView(
                         }
                     }
                     val bldgLayers = (sequenceOf("building", "building-3d") +
-                        (map.style?.layers?.asSequence()?.map { it.id }?.filter { it.startsWith("vela-ovl-") }
+                        (map.styleNow?.layers?.asSequence()?.map { it.id }?.filter { it.startsWith("vela-ovl-") }
                             ?: emptySequence())).toList().toTypedArray()
                     if (map.queryRenderedFeatures(box, *bldgLayers).isNotEmpty()) {
                         longPress.value(LatLng(tapped.latitude, tapped.longitude))
@@ -5050,7 +5049,7 @@ fun VelaMapView(
                 val runOvlGate = {
                     runCatching {
                         val zoomNow = map.cameraPosition.zoom
-                        val style = map.style
+                        val style = map.styleNow
                         // Buildings + the overlay only draw at z16+ (Google-like close zoom). Below
                         // that the query can't change anything - bail before any probing.
                         val navNow = navModeHolder.value
@@ -5129,7 +5128,7 @@ fun VelaMapView(
                                 }
                                 var waited = 0L
                                 val ok = runCatching {
-                                    if (map.style?.isFullyLoaded != true) return@runCatching false
+                                    if (map.styleNow?.isFullyLoaded != true) return@runCatching false
                                     if (MapHidden.now) return@runCatching false // hidden since the run began
                                     val px = points[idx[0]][0]; val py = points[idx[0]][1]
                                     val q0 = android.os.SystemClock.uptimeMillis()
@@ -5163,9 +5162,9 @@ fun VelaMapView(
                                     // stays, so a moving camera asks at OverlayGate's moving pace.
                                     ovlDirty[0] = true
                                 } else {
-                                    val now = map.style
+                                    val now = map.styleNow
                                     if (now == null || now !== style || !now.isFullyLoaded) { ovlGateKey[0] = ""; return } // another style: ask again on it
-                                    runCatching { fadeOverlay(now, ovl, osmDense, mv) { map.style } }
+                                    runCatching { fadeOverlay(now, ovl, osmDense, mv) { map.styleNow } }
                                     overlayState.value(if (osmDense) "hidden" else "drawing")
                                 }
                                 android.util.Log.d("VelaOverlay", "osmCover=${"%.2f".format(cover)} (${hits[0]}/${points.size}) dense=$osmDense settled=${ovlRenderSettled[0]} z=${"%.1f".format(zoomNow)}")
@@ -5188,7 +5187,7 @@ fun VelaMapView(
                         val z = map.cameraPosition.zoom.toInt()
                         if (z != lastBikeTwinZoom || android.os.SystemClock.uptimeMillis() - lastBikeTwinPassMs > 3_000) {
                             lastBikeTwinZoom = z
-                            map.style?.let { st -> runCatching { hideBikeTwins(st, bikeStationsNow.value) } }
+                            map.styleNow?.let { st -> runCatching { hideBikeTwins(st, bikeStationsNow.value) } }
                         }
                     }
                     // "Keep north up": whatever turned the map (a restored camera, an animation that
@@ -5450,7 +5449,7 @@ fun VelaMapView(
                                         CameraPosition.Builder(cur).tilt(p[0]).zoom(p.getOrNull(1) ?: cur.zoom).build()), 1200)
                                 }
                             }
-                            val st = map.style
+                            val st = map.styleNow
                             // Re-scanned every poll while a spec is set, so layers added later (nav adds its
                             // own at Start) are hidden too; a strip test must stay a strip.
                             if ((spec != lastSpec || spec.isNotEmpty()) && st != null && st.isFullyLoaded) {
@@ -5492,7 +5491,7 @@ fun VelaMapView(
                     if (ovlGate.tilesLanded()) ovlDirty[0] = true
                     runOvlGate()
                     osmFillPending[0]?.let { osmFillHandler.removeCallbacks(it) }
-                    val fill = Runnable { osmFillPending[0] = null; map.getStyle()?.let { st -> if (st.isFullyLoaded) osmFillIn(map, st) } }
+                    val fill = Runnable { osmFillPending[0] = null; map.styleNow?.let { st -> if (st.isFullyLoaded) osmFillIn(map, st) } }
                     osmFillPending[0] = fill
                     osmFillHandler.postDelayed(fill, 500)
                 }
@@ -5533,7 +5532,7 @@ fun VelaMapView(
                     if (dashDotPoly.isNotEmpty() &&
                         kotlin.math.abs(map.cameraPosition.zoom - dashDotZoom) > 0.2
                     ) {
-                        map.getStyle { st -> regenRouteDots(map, st, dashDotPoly) }
+                        map.styleNow?.let { st -> regenRouteDots(map, st, dashDotPoly) }
                     }
                 }
                 // Double-tap zoom is a Java animator that issues an unanimated native setZoom
@@ -5953,31 +5952,28 @@ fun VelaMapView(
             // the Liberty asset stands in for a look with no cache and is painted as the Vela look.
             val painted = offline?.painted ?: look.painted
             val builder = if (offline != null) {
-                Style.Builder().fromJson(withLocalBasemap(context, offline.json, basemapArchive))
+                StyleBuilder().fromJson(withLocalBasemap(context, offline.json, basemapArchive))
             } else if (styleUri.startsWith("asset://")) {
                 // Bundled style JSON (Liberty re-pointed at Roboto glyphs). Its
                 // tile/sprite/glyph URLs are absolute, so it still loads keyless.
                 val json = context.assets.open(styleUri.removePrefix("asset://"))
                     .bufferedReader().use { it.readText() }
-                Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive))
+                StyleBuilder().fromJson(withLocalBasemap(context, json, basemapArchive))
             } else if (styleUri.startsWith("file://")) {
                 // MapFonts' patched Liberty (live style re-pointed at the Roboto
                 // glyph host). Read + fromJson rather than trusting native file://
                 // handling; a vanished/empty file falls back to the plain URL.
                 val f = java.io.File(styleUri.removePrefix("file://"))
                 val json = runCatching { f.readText() }.getOrNull()
-                if (json.isNullOrBlank()) Style.Builder().fromUri(look.uri)
-                else Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive))
+                if (json.isNullOrBlank()) StyleBuilder().fromUri(look.uri)
+                else StyleBuilder().fromJson(withLocalBasemap(context, json, basemapArchive))
             } else {
-                Style.Builder().fromUri(styleUri)
+                StyleBuilder().fromUri(styleUri)
             }
-            // The moment setStyle is called the OLD Style object is dead: any access (even
-            // .layers) throws "Calling getLayers when a newer style is loading". The manual
-            // light/dark flip crashed exactly here - the overlay effects are keyed on darkTheme
-            // too, so they re-ran in the load window against the stale reference. Null the ref
-            // FIRST so every effect bails until the new style lands in the callback.
+            // The old style is gone the moment a new one is asked for (Style.kt). Null the ref
+            // FIRST so every effect bails until the new one lands in the callback.
             styleRef = null
-            map.setStyle(builder) { style ->
+            map.loadStyle(builder) { style ->
                 styleRef = style
                 if (app.vela.offline.BasemapPick.mounts(basemapArchive)) {
                     // The local source goes in AFTER the style has loaded and the layers using it
@@ -11191,7 +11187,7 @@ private fun accuracyCircle(center: LatLng, radiusM: Double): org.maplibre.geojso
  *  it - point-to-SEGMENT distance, because a mid-block address on a straight road can sit half a
  *  block from the nearest VERTEX. Null when no named road is that close (or tiles aren't loaded). */
 private fun nearestStreetName(map: MapLibreMap, lat: Double, lng: Double): String? {
-    val src = map.style?.let { st -> basemapSrc(st)?.let { st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(it) } } ?: return null
+    val src = map.styleNow?.let { st -> basemapSrc(st)?.let { st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(it) } } ?: return null
     val feats = runCatching { src.querySourceFeatures(arrayOf("transportation_name"), null) }.getOrNull() ?: return null
     val mLat = 111_320.0
     val mLng = 111_320.0 * kotlin.math.cos(Math.toRadians(lat))
@@ -11233,7 +11229,7 @@ private fun nearestStreetName(map: MapLibreMap, lat: Double, lng: Double): Strin
  *  the major roads of a whole region and the query materializes all of them on the main thread. */
 private fun streetNamesNear(map: MapLibreMap, center: LatLng, radiusM: Double): List<String> {
     if (map.cameraPosition.zoom < STREET_NAMES_MIN_ZOOM) return emptyList()
-    val src = map.style?.let { st -> basemapSrc(st)?.let { st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(it) } } ?: return emptyList()
+    val src = map.styleNow?.let { st -> basemapSrc(st)?.let { st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(it) } } ?: return emptyList()
     val feats = runCatching { src.querySourceFeatures(arrayOf("transportation_name"), null) }.getOrNull() ?: return emptyList()
     val dLat = radiusM / 111_320.0
     val dLng = radiusM / (111_320.0 * kotlin.math.cos(Math.toRadians(center.lat))).coerceAtLeast(1.0)

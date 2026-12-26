@@ -8207,6 +8207,12 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 | 14 | accuracy disc, transit lines |
 | 12 | parking, saved, Street View |
 
+- MapLibre's `Style` throws from every call ("Calling getSource when a newer style is loading/has
+  loaded") from the moment a newer one is asked for, and after its map is destroyed. Vela holds its
+  own `Style` instead (`ui/map/Style.kt`), given out by `MapLibreMap.styleNow` and `loadStyle`: the
+  same calls, but a style that is not `isFullyLoaded` has no layers, sources or images and takes
+  none. There is one object per loaded style, so caches compare the instance. MapLibre's class is
+  named in that file alone (`StyleGuardTest`).
 - Every `setGeoJson` and `setProperties` is identity-gated by a `lastApplied` holder. Every such
   holder is reset in the style-reload block, or a theme, palette or satellite flip leaves sources
   empty.
