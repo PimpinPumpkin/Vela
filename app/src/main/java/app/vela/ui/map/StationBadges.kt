@@ -35,18 +35,27 @@ internal object StationBadges {
 
     /**
      * The row each stop of [stops] wears on the stop layer, null for its plain badge. A station of Google's in [places] is not drawn beside such a
-     * stop ([GooglePlaces.withoutDoubles]), so where it has operators' marks the nearest rail stop takes them.
+     * stop ([GooglePlaces.withoutDoubles]), so where it has operators' marks a rail stop near it takes them. Google lists a tube station and the
+     * railway station over it apart, and either can lie nearer to the other's stop: a row with a railway's mark goes to a train stop and any other
+     * to a metro stop where one is in reach, the nearest pairs first.
      */
     fun rows(stops: List<Transitous.MapStop>, places: List<Place>): List<String?> {
-        val out = MutableList<String?>(stops.size) { null }
-        for (p in places) {
-            val look = p.mapLabel?.takeIf { it.kind == GNameKind.STATION.name && "mark-" in it.look && has(it.look) }?.look ?: continue
-            stops.indices.filter { out[it] == null && stopKind(stops[it].modes) != "bus" }
-                .map { it to p.location.distanceTo(LatLng(stops[it].lat, stops[it].lon)) }.filter { it.second < GooglePlaces.STATION_TWIN_M }
-                .minByOrNull { it.second }?.let { out[it.first] = look }
+        val kinds = stops.map { stopKind(it.modes) }
+        class Near(val station: Int, val stop: Int, val look: String, val otherKind: Boolean, val m: Double)
+        val near = places.flatMapIndexed { i, p ->
+            val look = p.mapLabel?.takeIf { it.kind == GNameKind.STATION.name && "mark-" in it.look && has(it.look) }?.look
+                ?: return@flatMapIndexed emptyList()
+            val wants = if (look.split('+').any { it in RAILWAYS }) "train" else "metro"
+            stops.indices.filter { kinds[it] != "bus" }
+                .map { Near(i, it, look, kinds[it] != wants, p.location.distanceTo(LatLng(stops[it].lat, stops[it].lon))) }
+                .filter { it.m < GooglePlaces.STATION_TWIN_M }
         }
+        val out = MutableList<String?>(stops.size) { null }
+        val placed = HashSet<Int>()
+        for (n in near.sortedWith(compareBy({ it.otherKind }, { it.m }))) if (out[n.stop] == null && placed.add(n.station)) out[n.stop] = n.look
         return out
     }
+    private val RAILWAYS = setOf("mark-rail", "mark-overground", "mark-elizabeth", "mark-jr", "mark-amtrak", "train")
 
     /** `icon-image` of the stop layer: a feature's row, else [plain]. That layer begins at zoom 15, the rows' last step. */
     fun stopImage(plain: Expression): Expression =

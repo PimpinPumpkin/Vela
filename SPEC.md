@@ -8841,8 +8841,10 @@ the placement order, the tile's lines the label: the app's language, then the pl
   `minzoom` (`OFF_ZOOM`), which lays nothing out; transparent names would keep their room. The rectangle
   stays while it holds the screen. Outside it, and while a tile is missing, everything stays. A
   station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures; where
-  Google's station has operators' marks, the nearest rail stop wears its row (`StationBadges.rows`). In
-  a drive, on a route and with a result list up there is no rectangle.
+  Google's station has operators' marks, a rail stop within 150 m wears its row (`StationBadges.rows`): a
+  row with a railway's mark goes to a train stop and any other to a metro stop where one is in reach, the
+  nearest pairs first, so two stations at one interchange each dress their own stop. In a drive, on a
+  route and with a result list up there is no rectangle.
 - **Dots** (`GPlaces.dots`). In Google's app the small dots are mostly the places its next zoom adds. So the
   finer tiles under the view (tile zoom 17 to 19) give, per tile of the view, the places with a dot
   look and a score from 280, the best known first, `28 / their number` of them. They come with the

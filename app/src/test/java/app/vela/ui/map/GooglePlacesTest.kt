@@ -97,6 +97,23 @@ class GooglePlacesTest {
         assertEquals("a plain station leaves the badges", listOf(null, null, null), StationBadges.rows(stops, listOf(plain)))
     }
 
+    /** King's Cross as Google's tiles list it, the tube station first as in the zoom 16 tiles, beside the stop icons of Transitous. The tube station
+     *  is 30 m from the railway's icon and 64 m from its own. */
+    @Test fun eachStationAtAnInterchangeDressesItsOwnStop() {
+        fun station(title: String, look: String, lat: Double, lng: Double, id: String) =
+            GooglePlaces.placeOf(GPlace(GNameKind.STATION, look, title, emptyList(), emptyList(), lat, lng, id, 100))
+        val places = listOf(
+            station("King's Cross St. Pancras", "mark-underground", 51.53066, -0.12317, "0x1:0x1"),
+            station("King's Cross", "mark-rail+train", 51.53160, -0.12360, "0x1:0x2"),
+        )
+        val stops = listOf(
+            Transitous.MapStop(name = "London Kings Cross", lat = 51.530884, lon = -0.122926, modes = listOf("REGIONAL_RAIL", "BUS")),
+            Transitous.MapStop(name = "King's Cross St. Pancras Underground Station", lat = 51.530450, lon = -0.122310, modes = listOf("SUBWAY")),
+        )
+        assertEquals(listOf("mark-rail+train", "mark-underground"), StationBadges.rows(stops, places))
+        assertEquals("one stop for both: the nearer station of its kind", listOf("mark-rail+train"), StationBadges.rows(stops.take(1), places))
+    }
+
     /** Measured on screenshots: the row of King's Cross at two zooms, of Penn Station at one. */
     @Test fun aRowOfStationMarksHasItsWidth() {
         assertEquals(103f, StationBadges.widthPx("mark-rail+train+mark-underground", 2), 1f)
