@@ -19,14 +19,17 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What the Search step said. [keptNone] is a remembered "this place has no popular times": the asking ends there. */
-internal class SearchAnswer(val details: PlaceDetails? = null, val keptNone: Boolean = false)
+/** What the Search step said. [keptNone] is a remembered "this place has no popular times": the asking ends there.
+ *  [refused]: Google refused, or the pause after it runs. [gone]: the card was closed before anything was asked. */
+internal class SearchAnswer(val details: PlaceDetails? = null, val keptNone: Boolean = false, val refused: Boolean = false, val gone: Boolean = false)
 
 /** Asks under [query], and once more under [shortQuery] after a real miss only. */
 internal suspend fun searchWithRetry(
@@ -35,7 +38,7 @@ internal suspend fun searchWithRetry(
     ask: suspend (query: String, retry: Boolean) -> SearchAnswer,
 ): SearchAnswer {
     val first = ask(query, false)
-    if (first.details != null || first.keptNone || shortQuery == null || shortQuery == query) return first
+    if (first.details != null || first.keptNone || first.refused || first.gone || shortQuery == null || shortQuery == query) return first
     return ask(shortQuery, true)
 }
 
@@ -55,13 +58,23 @@ internal suspend fun searchWithRetry(
 class WebPopularTimesFetcher @Inject constructor(
     @ApplicationContext context: Context,
     private val calibration: CalibrationStore,
+    private val pause: GooglePagePause,
 ) : HiddenWebView(context, "popular") {
     /** Popular times per place, 7 days, memory and disk (under cacheDir so Clear cache empties it):
      *  a place opened again needs no page. */
     private val cache = PopularTimesCache(java.io.File(context.cacheDir, "popularcache"))
 
     /** Drops cached popular times in memory and on disk (called on Clear history / Clear map cache). */
-    fun clearCache() = cache.clear()
+    fun clearCache() {
+        cache.clear()
+        missed.clear()
+    }
+
+    /** Search asks Google answered without the place, and when: not repeated for half an hour. */
+    private val missed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** One Search ask at a time, so a second open of a card waits for the first one's answer and uses it. */
+    private val searchLock = Mutex()
     @Volatile private var warm: CompletableDeferred<Unit>? = null
     private var warmFinishes = 0
     /** True while the current warm is the blank google.com document, not the home page. */
@@ -82,14 +95,17 @@ class WebPopularTimesFetcher @Inject constructor(
      * The steps: the Search page for "name address"; after a miss the same page for "name city"
      * (a suite or a mall's street number can hide the place); then the Maps search in this view.
      */
-    suspend fun fetch(place: Place, popularOnly: Boolean = false, wantLive: Boolean = false): PlaceDetails? {
+    suspend fun fetch(place: Place, popularOnly: Boolean = false, wantLive: Boolean = false, stillWanted: () -> Boolean = { true }): PlaceDetails? {
         if (place.name.isBlank()) return null
         val searchOn = searchOn()
         if (searchOn && !PageResourceRules.popularPageWanted(place)) return null
         val query = specificQuery(place)
         val search = if (searchOn) {
-            searchWithRetry(query, shortSearchQuery(place)) { q, retry -> fetchSearchPage(place, q, wantLive, skipCache = retry) }
+            searchWithRetry(query, shortSearchQuery(place)) { q, retry ->
+                searchLock.withLock { fetchSearchPage(place, q, wantLive, skipCache = retry, stillWanted) }
+            }
         } else SearchAnswer()
+        if (search.gone) return null
         val fromSearch = search.details
         if (popularOnly) {
             if (fromSearch != null || search.keptNone) return fromSearch
@@ -127,7 +143,8 @@ class WebPopularTimesFetcher @Inject constructor(
                 evaluate(script(id, url))
             }
         }
-        val d = if (raw.isNullOrEmpty()) null
+        if (raw == GooglePagePause.REFUSED) pause.refused()
+        val d = if (raw.isNullOrEmpty() || raw == GooglePagePause.REFUSED) null
         else runCatching { PopularTimesParser.parse(raw, place.featureId, cal.paths, at = place.location) }.getOrNull()
         Log.i(TAG, "popular: raw=${raw?.length ?: -1} parsed=${d != null} times=${d?.popularTimes != null}")
         return d
@@ -219,7 +236,7 @@ class WebPopularTimesFetcher @Inject constructor(
     }
 
     /** [wantLive]: a kept week without a live value is asked again; a kept "none" still answers. */
-    private suspend fun fetchSearchPage(place: Place, query: String, wantLive: Boolean, skipCache: Boolean): SearchAnswer {
+    private suspend fun fetchSearchPage(place: Place, query: String, wantLive: Boolean, skipCache: Boolean, stillWanted: () -> Boolean): SearchAnswer {
         val fid = place.featureId
         if (!skipCache && !fid.isNullOrBlank() && !AppTune.localOn("popularCacheSkip")) {
             withContext(Dispatchers.IO) { cache.get(fid) }?.takeUnless { wantLive && it.times != null && it.times?.live == null }?.let { hit ->
@@ -227,15 +244,25 @@ class WebPopularTimesFetcher @Inject constructor(
                 return SearchAnswer(hit.times?.let { PlaceDetails(popularTimes = it) }, keptNone = hit.times == null)
             }
         }
+        val asked = "${fid.orEmpty()}|$query"
+        if (pause.held()) return SearchAnswer(refused = true)
+        if (missed[asked]?.let { System.currentTimeMillis() - it < GooglePagePause.HOLD_MS } == true) return SearchAnswer()
+        kotlinx.coroutines.delay(GooglePagePause.ASK_AFTER_MS)
+        if (!stillWanted()) return SearchAnswer(gone = true)
         val hl = WebReviewsFetcher.reviewsHl()
         val gl = DiagRegion.of(context).lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
         val url = calibration.current().searchPopularTimes(enc(query), enc(hl), gl)
         navLean = AppTune.on("popularPageLean", true)
         val raw = try {
             session {
+                if (pause.held()) return@session GooglePagePause.REFUSED // refused while this ask waited its turn
                 val first = request(TOTAL_TIMEOUT_MS) { id ->
                     ensureWarm()
                     evaluate(script(id, url))
+                }
+                if (first == GooglePagePause.REFUSED) {
+                    pause.refused()
+                    return@session first
                 }
                 val miss = first.isNullOrEmpty() || !popularPageMatchesPlace(first, fid)
                 if (!warmBlank || activeVerdict() != null || !miss || AppTune.local("popularBlankWarm") != null) return@session first
@@ -251,6 +278,11 @@ class WebPopularTimesFetcher @Inject constructor(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     homeRetry = false
                     throw e
+                }
+                if (second == GooglePagePause.REFUSED) {
+                    homeRetry = false
+                    pause.refused()
+                    return@session second
                 }
                 if (second.isNullOrEmpty()) {
                     homeRetry = false
@@ -273,14 +305,23 @@ class WebPopularTimesFetcher @Inject constructor(
         // A same-origin fetch can return Google's JS-required shell (`enablejs?sei=`); navigating
         // once in the hidden view lets the page's own script pass the check.
         val shell = raw != null && raw.length < 300_000 && raw.contains("enablejs?sei=") && !SearchPopularTimesParser.hasWeek(raw)
-        val navAsk = shell && AppTune.on("popularNav", true) && PageResourceRules.navWanted(place, wantLive)
+        val navAsk = shell && AppTune.on("popularNav", true) && PageResourceRules.navWanted(place, wantLive) && !pause.held()
         val page = if (navAsk) fetchSearchByNavigation(url, fid) ?: raw else raw
+        if (page == GooglePagePause.REFUSED) {
+            pause.refused()
+            Log.i(TAG, "popular: refused, no Google page for ${GooglePagePause.HOLD_MS / 60_000} min")
+            return SearchAnswer(refused = true)
+        }
         val aboutPlace = page != null && popularPageMatchesPlace(page, fid) && !(page === raw && shell)
         val times = if (page.isNullOrEmpty() || !aboutPlace) null else runCatching { SearchPopularTimesParser.parse(page) }.getOrNull()
         Log.i(TAG, "popular: search page raw=${raw?.length ?: -1} shell=$shell page=${page?.length ?: -1} aboutPlace=$aboutPlace times=${times != null} live=${times?.live != null}")
         // A page asked only for its live value and without a week does not turn a kept week into "none".
         if (!fid.isNullOrBlank() && !page.isNullOrEmpty() && aboutPlace && (times != null || !wantLive)) {
             withContext(Dispatchers.IO) { cache.put(fid, times) }
+        }
+        if (!page.isNullOrEmpty() && !aboutPlace) {
+            if (missed.size >= 200) missed.clear()
+            missed[asked] = System.currentTimeMillis()
         }
         return SearchAnswer(times?.let { PlaceDetails(popularTimes = it) })
     }
@@ -322,12 +363,15 @@ class WebPopularTimesFetcher @Inject constructor(
         val gl = DiagRegion.of(context).lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
         val url = calibration.current().searchPopularTimes(enc("$query showtimes"), enc(hl), gl)
         val raw = session {
+            if (pause.held()) return@session null
             // 1. Same-origin fetch of the Search page.
             val first = request(TOTAL_TIMEOUT_MS) { id ->
                 ensureWarm()
                 evaluate(ShowtimesScript.render(jsStr(url), jsStr(id)))
             }
             if (first != null) logShowtimesFetch("fetch", first)
+            // Written here, under the session lock, so the next page in line already sees it.
+            if (ShowtimesDiag.refused(first)) pause.refused()
             // Nothing more unless it is the page that needs its script: not after a refusal, a failed fetch or a page
             // that already held its days.
             if (!ShowtimesDiag.needsScript(first)) return@session first
@@ -345,6 +389,7 @@ class WebPopularTimesFetcher @Inject constructor(
                 withContext(NonCancellable + Dispatchers.Main) { webView?.let { runCatching { it.stopLoading(); it.loadUrl("about:blank") } }; warm = null }
             }
             logShowtimesFetch("live", live)
+            if (ShowtimesDiag.refused(live)) pause.refused()
             if (ShowtimesDiag.hasPanel(live) || ShowtimesDiag.refused(live)) live else first ?: live
         }
         return raw?.takeIf { it.isNotBlank() && it.trim() != "null" }
@@ -376,7 +421,10 @@ class WebPopularTimesFetcher @Inject constructor(
             (function(){
               try {
                 fetch($u, {credentials:"include", headers:{"accept-language":"en-US,en;q=0.9"}})
-                  .then(function(r){ return r.text(); })
+                  .then(function(r){
+                    if (r.status === 429 || (r.url && new URL(r.url).pathname.indexOf("/sorry") === 0)) return "${GooglePagePause.REFUSED}";
+                    return r.text();
+                  })
                   .then(function(t){ VelaBridge.onResult($idj, t.slice(0, 2000000)); })
                   .catch(function(e){ VelaBridge.onResult($idj, ""); });
               } catch(e){ VelaBridge.onResult($idj, ""); }
@@ -423,6 +471,9 @@ internal fun popularDomScriptOf(id: String, fidTokens: List<String>, final: Bool
           try {
             var h = document.documentElement ? document.documentElement.outerHTML : "";
             var f = [${fidTokens.joinToString(",") { q(it) }}];
+            if (location.pathname.indexOf("/sorry") === 0 || (document.readyState === "complete" && h.length < 20000 && h.indexOf("/sorry/") >= 0)) {
+              VelaBridge.onResult(${q(id)}, "${GooglePagePause.REFUSED}"); return;
+            }
             var low = h.toLowerCase();
             var about = f.length === 0 || f.some(function(t){ return low.indexOf(t) >= 0; });
             var ready = document.readyState !== "loading";

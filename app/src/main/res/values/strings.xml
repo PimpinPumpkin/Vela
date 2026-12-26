@@ -629,6 +629,7 @@
     <string name="showtimes_tomorrow">Tomorrow, %1$s</string> <!-- format: a date, "Dec 1" -->
     <string name="showtimes_zone">All times are in %1$s</string> <!-- format: a time zone, "PST" -->
     <string name="showtimes_source">Showtimes from %1$s</string> <!-- format: "Google" or a web site's host name -->
+    <string name="showtimes_theater_site">Showtimes on the theater\'s website</string>
     <string name="place_tab_about">About</string>
     <string name="place_sort_relevant">Most relevant</string>
     <string name="place_sort_newest">Newest</string>

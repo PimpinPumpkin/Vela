@@ -32,6 +32,7 @@ class WebReviewsFetcher @Inject constructor(
     @ApplicationContext context: Context,
     private val diag: app.vela.core.diag.DiagLog,
     private val calibration: app.vela.core.config.CalibrationStore,
+    private val pause: GooglePagePause,
 ) : HiddenWebView(context, "reviews") {
     private val progress = ConcurrentHashMap<String, (Int) -> Unit>()
     private val partial = ConcurrentHashMap<String, (List<Review>) -> Unit>()
@@ -99,6 +100,10 @@ class WebReviewsFetcher @Inject constructor(
     ): List<Review> {
         val cid = cidOf(featureId) ?: return emptyList()
         return session {
+            if (pause.held()) {
+                diag.record("reviews", "no page during the pause after Google refused one")
+                return@session emptyList()
+            }
             var reqId = ""
             val raw = try {
                 request(TOTAL_TIMEOUT_MS) { id ->
@@ -182,6 +187,12 @@ class WebReviewsFetcher @Inject constructor(
         view.evaluateJavascript(
             JsNames.of("location.host+location.pathname.split('/@')[0].slice(0,40)+' lang='+document.documentElement.lang+' nav='+navigator.language"),
         ) { v -> diag.record("reviews", "page loaded", v?.trim('"')) }
+        if (url?.let(Uri::parse)?.path?.startsWith("/sorry") == true) {
+            pause.refused()
+            diag.record("reviews", "refused")
+            deliver(requestId, "")
+            return
+        }
         main.postDelayed({ inject(requestId) }, SETTLE_MS)
     }
 

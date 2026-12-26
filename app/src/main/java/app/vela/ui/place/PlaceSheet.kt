@@ -4156,6 +4156,7 @@ private fun PlaceTabs(
                 "Overview" -> {
                     overview()
                     showtimes?.let { OverviewShowtimes(it, ink, dim, zoneId = app.vela.core.util.PlaceZones.zoneFor(place)?.id, onOpenTab = { onSelect("Showtimes") }) }
+                    if (showtimes == null && !resolving) TheaterSiteShowtimes(place, dim)
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).

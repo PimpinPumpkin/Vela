@@ -1165,7 +1165,15 @@ the page fills it after load, and a small stub sits beside it.
   films of the day. The tab has a day menu, then each film with one row of times per format (Standard, IMAX,
   Dolby Cinema, ...). Times that have passed are left out. The line under them names the source, one of the two
   below, never both; where neither has a time there is no tab. Kept 30 minutes in memory
-  (`ShowtimesRepository`); not with "Use less data" and not during a drive.
+  (`ShowtimesRepository`); not with "Use less data" and not during a drive. Nothing is asked for a card closed
+  within a second.
+- A theater without a time from either source has, on Overview, "Showtimes on the theater's website": the
+  tickets or showtimes link the place carries on its own site, else its website, opened as the website row
+  opens it (`ShowtimesPolicy.ownPage`, `TheaterSiteShowtimes`). Never a Google link, no address is guessed,
+  the page is not read for this, and it is hidden with external links hidden.
+- A place filed as something else whose category or name says cinema, movie or film (`ShowtimesPolicy.saysFilm`;
+  not a restaurant, shop, rental or production business) asks its own site only, never Google, and has the tab
+  when the site lists screenings.
 - First source: the showtimes panel of Google Search's page for the theater, up to seven days, read in the
   hidden popular times page (`WebPopularTimesFetcher.fetchShowtimesJson`, `ShowtimesScript`). One `fetch`, the
   city from the address in the query (`ShowtimesPolicy.searchQuery`). Only a reply that is the page needing its
@@ -1173,10 +1181,14 @@ the page fills it after load, and a small stub sits beside it.
   (`data-date`, `data-theater-name`, `data-movie-name`, `data-sm`, `data-sk`, `data-st`), not by class names;
   days with no film read log the first day's tags and attribute names (`shape=`, `VelaShowtimes`). A panel of
   another theater is not used (`ShowtimesPolicy.nameMatches`). A theater Google gave nothing for is not asked
-  again for 30 minutes. A refusal (429, the `/sorry` or "unusual traffic" page) ends the ask at once: nothing
-  is loaded or solved, and no showtimes page is asked for any theater for 30 minutes, a restart included. The
-  popular times page is a separate ask and behaves as before. The panel writes a time as the theater's wall
-  clock, so "now" is compared on the theater's own clock and the page names its zone.
+  again for 30 minutes. The panel writes a time as the theater's wall clock, so "now" is compared on the
+  theater's own clock and the page names its zone.
+- One pause for the hidden Google pages (`GooglePagePause`): after a refusal (429, the `/sorry` or "unusual
+  traffic" page) on the popular times' Search page, the showtimes page or the hidden reviews page, the ask ends
+  there, nothing is loaded or solved, and none of the three is asked for any place for 30 minutes, a restart
+  included. Kept popular times and reviews still show. A popular times Search page is asked only for a card
+  still open after a second, one at a time, and a query answered without the place is not repeated for 30
+  minutes.
 - Second source, when the first gives nothing, during its pause, or with "Use Vela without Google": the data
   the theater publishes on its own site (`TheaterSite`, `SchemaShowtimes`): schema.org `ScreeningEvent`,
   `VisualArtsEvent`, or an `Event` of a `Movie`, on the place's website and on one more page, the Veezi ticket

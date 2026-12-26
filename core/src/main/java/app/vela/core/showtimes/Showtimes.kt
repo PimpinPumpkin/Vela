@@ -1,6 +1,7 @@
 package app.vela.core.showtimes
 
 import app.vela.core.model.Place
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Up to seven days of films at one movie theater, each film's times grouped by format (Standard, IMAX,
@@ -73,6 +74,40 @@ object ShowtimesPolicy {
      *  "Movie theater") and the list order is not the theater's own. */
     fun categoryApplies(category: String?): Boolean =
         category?.split(',', '/', ';', '|', '·', '•')?.any { it.trim().lowercase() in THEATER_CATEGORIES } == true
+
+    private val FILM_WORDS = setOf("cinema", "cinemas", "cinéma", "movie", "movies", "film", "films")
+
+    /** Category words of a business that handles films without showing them, or of one that only borrows the word. */
+    private val NOT_A_SCREEN = setOf(
+        "apartment", "bar", "cafe", "café", "coffee", "company", "distributor", "equipment", "hotel", "lab", "pizza",
+        "production", "rental", "restaurant", "school", "service", "shop", "store", "studio", "supplier",
+    )
+
+    private fun words(s: String?): List<String> = s?.lowercase()?.split(Regex("[^\\p{L}]+"))?.filter { it.isNotEmpty() }.orEmpty()
+
+    /** A place filed as something else whose category or name says cinema, movie or film (an art house filed as a
+     *  non-profit). Only its own web site is asked, never Google. */
+    fun saysFilm(place: Place): Boolean {
+        val category = words(place.category)
+        return (category + words(place.name)).any { it in FILM_WORDS } && category.none { it in NOT_A_SCREEN }
+    }
+
+    /** Whether [place] can have a Showtimes tab at all. */
+    fun wants(place: Place): Boolean = appliesTo(place) || saysFilm(place)
+
+    private val GOOGLE_HOST = Regex("""(^|\.)(google\.[a-z]{2,3}(\.[a-z]{2})?|goo\.gl|g\.co|g\.page)$""")
+    private val TICKET_WORDS = Regex("ticket|showtime|show-time|now-?playing", RegexOption.IGNORE_CASE)
+
+    /**
+     * The theater's own page for a reader when neither source has a time: a tickets or showtimes link the place
+     * carries on its own site, else its website. Never a Google link, and no address is guessed. Null without one.
+     */
+    fun ownPage(website: String?, actionUrl: String?, actionLabel: String?): String? {
+        fun host(url: String?) = url?.toHttpUrlOrNull()?.host?.removePrefix("www.")?.takeUnless { GOOGLE_HOST.containsMatchIn(it) }
+        val site = website?.takeIf { host(it) != null }
+        val tickets = actionUrl?.takeIf { host(it) != null && TICKET_WORDS.containsMatchIn("${actionLabel.orEmpty()} ${it.substringAfter("//").substringAfter('/', "")}") }
+        return tickets?.takeIf { site == null || host(it) == host(site) } ?: site
+    }
 
     /** Trailing address tokens that are never the city (countries and US states). */
     private val NON_CITY = setOf(

@@ -22,6 +22,11 @@ class PopularSearchRetryTest {
         assertEquals(1, asked(SearchAnswer(keptNone = true)).size)
     }
 
+    @Test fun aRefusalOrAClosedCardAsksNothingMore() {
+        assertEquals(1, asked(SearchAnswer(refused = true)).size)
+        assertEquals(1, asked(SearchAnswer(gone = true)).size)
+    }
+
     @Test fun aFoundWeekAsksNothingMore() {
         assertEquals(1, asked(SearchAnswer(PlaceDetails())).size)
     }

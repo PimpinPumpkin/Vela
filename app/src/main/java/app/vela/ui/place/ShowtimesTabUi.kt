@@ -53,7 +53,9 @@ import app.vela.ui.dpadHighlight
 import app.vela.ui.item
 import app.vela.ui.icons.Sym
 import app.vela.ui.map.MapUiState
+import app.vela.web.GooglePagePause
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -77,17 +79,24 @@ private const val WEBSITE_WAIT_MS = 6_000L
 internal object ShowtimesHolder {
     val current = mutableStateOf<Pair<String, TheaterShowtimes>?>(null)
 
+    /** The open place that was asked and has no times from either source. */
+    val none = mutableStateOf<String?>(null)
+
     /** Asks for the showtimes of each movie theater that is opened, and forgets them when it closes. */
     fun bind(scope: CoroutineScope, state: StateFlow<MapUiState>, repo: ShowtimesRepository) {
         scope.launch {
             // Asked again only when the place changes or turns out to be a theater: a second ask would be a second request.
-            state.map { it.selected }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.let(ShowtimesPolicy::appliesTo) == b?.let(ShowtimesPolicy::appliesTo) }.collectLatest { p ->
+            state.map { it.selected }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.let(ShowtimesPolicy::wants) == b?.let(ShowtimesPolicy::wants) }.collectLatest { p ->
                 if (current.value?.first != p?.id) current.value = null
-                if (p == null || current.value != null || !ShowtimesPolicy.appliesTo(p) || state.value.navigating) return@collectLatest
+                if (none.value != p?.id) none.value = null
+                if (p == null || current.value != null || !ShowtimesPolicy.wants(p) || state.value.navigating) return@collectLatest
+                // A card closed again at once asks nothing.
+                delay(GooglePagePause.ASK_AFTER_MS)
                 // A theater's own site is read only after Google has none, by when the place's details have usually brought the address.
-                repo.load(p) {
+                val found = repo.load(p) {
                     withTimeoutOrNull(WEBSITE_WAIT_MS) { state.first { it.selected?.id == p.id && !it.selected.website.isNullOrBlank() } }?.selected?.website
-                }?.let { current.value = p.id to it }
+                }
+                if (found != null) current.value = p.id to found else none.value = p.id
             }
         }
     }
@@ -96,7 +105,7 @@ internal object ShowtimesHolder {
 /** The showtimes to show for [place], or null (another place's, none yet, not a theater). Pure. */
 internal fun showtimesForSheet(held: Pair<String, TheaterShowtimes>?, place: Place): TheaterShowtimes? =
     held?.takeIf { it.first == place.id }?.second
-        ?.takeIf { it.days.isNotEmpty() && ShowtimesPolicy.appliesTo(place) }
+        ?.takeIf { it.days.isNotEmpty() && ShowtimesPolicy.wants(place) }
 
 /** The format's name sits right-aligned in its own column, and the times start after a gap. */
 internal val SHOWTIMES_FORMAT_COLUMN = 63.dp
@@ -270,6 +279,25 @@ internal fun ShowtimesTab(
             }
         }
         ShowtimesSource(showtimes.source, dim)
+    }
+}
+
+/** Where a movie theater has no times from either source: a row that opens its own page, as the website row does. */
+@Composable
+internal fun TheaterSiteShowtimes(place: Place, dim: Color) {
+    if (ShowtimesHolder.none.value != place.id || !ShowtimesPolicy.appliesTo(place) || app.vela.ui.HideExternalLinks.on.value) return
+    val url = ShowtimesPolicy.ownPage(place.website, place.actionUrl, place.actionLabel) ?: return
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .dpadHighlight(RoundedCornerShape(8.dp))
+            .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+            .padding(horizontal = SHOWTIMES_TEXT_INSET, vertical = 8.dp),
+    ) {
+        Text(stringResource(R.string.showtimes_theater_site), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        Text(Uri.parse(url).host?.removePrefix("www.").orEmpty(), style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1)
     }
 }
 

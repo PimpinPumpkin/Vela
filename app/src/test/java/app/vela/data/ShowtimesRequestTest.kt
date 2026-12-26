@@ -55,4 +55,27 @@ class ShowtimesRequestTest {
         assertEquals(2, asked.size)
     }
 
+    @Test fun `a refusal of another hidden page holds showtimes too`() = runBlocking {
+        val pause = app.vela.web.GooglePagePause()
+        val r = repo { panel }.also { it.usePause(pause) }
+        pause.refused(now)
+        assertNull(r.load(cinema(null)))
+        assertEquals(0, asked.size)
+    }
+
+    @Test fun `a place only its name calls a cinema asks its own site, once, and never Google`() = runBlocking {
+        var pages = 0
+        val r = repo { panel }.also { r ->
+            r.site = app.vela.core.showtimes.TheaterSite({ url -> pages++; app.vela.core.showtimes.SitePage(200, url, "<p>no screenings</p>") })
+        }
+        val house = Place(id = "h", name = "Orchard Film House", location = LatLng(38.54, -121.74), category = "Non-profit organization", website = "https://www.orchard.example/")
+        assertNull(r.load(house))
+        val first = pages
+        assertNull(r.load(house))
+        assertEquals(0, asked.size)
+        assertEquals(first, pages)
+        assertNull(r.load(house.copy(id = "m", name = "Orchard Market")))
+        assertEquals(first, pages)
+    }
+
 }

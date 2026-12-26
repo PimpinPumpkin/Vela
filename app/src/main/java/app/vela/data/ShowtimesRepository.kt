@@ -1,6 +1,5 @@
 package app.vela.data
 
-import android.content.Context
 import android.util.Log
 import app.vela.core.data.LowDataMode
 import app.vela.core.data.NoGoogle
@@ -12,7 +11,6 @@ import app.vela.core.showtimes.ShowtimesPolicy
 import app.vela.core.showtimes.TheaterShowtimes
 import app.vela.core.showtimes.TheaterSite
 import app.vela.core.util.PlaceZones
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -56,22 +54,24 @@ class ShowtimesRepository @Inject constructor() {
     /** Theaters Google gave nothing for, and when: not asked again for [HOLD_MS]. */
     private val missed = HashMap<String, Long>()
 
-    @Volatile private var memHeldUntil = 0L
+    /** Sites that answered without a screening, and when: not asked again for [HOLD_MS]. */
+    private val siteEmpty = HashMap<String, Long>()
 
-    /** The end of the pause after Google refuses, stored so a restart keeps it; tests keep it in memory. */
-    internal var readHeld: () -> Long = { memHeldUntil }
-    internal var writeHeld: (Long) -> Unit = { memHeldUntil = it }
+    /** The pause after Google refuses a page, shared with the popular times and the reviews. Hilt gives the app's one. */
+    private var pause = app.vela.web.GooglePagePause()
 
     @Inject
-    fun keepPause(@ApplicationContext context: Context) {
-        val prefs = context.getSharedPreferences("vela_showtimes", Context.MODE_PRIVATE)
-        readHeld = { prefs.getLong(HELD_KEY, 0L) }
-        writeHeld = { prefs.edit().putLong(HELD_KEY, it).apply() }
+    fun usePause(shared: app.vela.web.GooglePagePause) {
+        pause = shared
     }
+
+    /** The pause as read and written here; tests keep it in their own variable. */
+    internal var readHeld: () -> Long = { pause.read() }
+    internal var writeHeld: (Long) -> Unit = { pause.write(it) }
 
     /** [website] is asked for only when the theater's own site is needed, so it may wait for the place's details. */
     suspend fun load(place: Place, website: suspend () -> String? = { place.website }): TheaterShowtimes? {
-        if (!ShowtimesPolicy.appliesTo(place)) {
+        if (!ShowtimesPolicy.wants(place)) {
             logSkip("not-theater")
             return null
         }
@@ -96,7 +96,8 @@ class ShowtimesRepository @Inject constructor() {
                 return hit
             }
         }
-        val google = if (NoGoogle.enabled) null else fromGoogle(place, now)
+        // A place only its category or name calls a cinema: its own site, never Google.
+        val google = if (NoGoogle.enabled || !ShowtimesPolicy.appliesTo(place)) null else fromGoogle(place, now)
         val model = google ?: fromSite(place, website, now) ?: return null
         synchronized(mem) {
             if (mem.size >= MAX_MEM) mem.clear()
@@ -136,6 +137,10 @@ class ShowtimesRepository @Inject constructor() {
             logNone("no-website")
             return null
         }
+        if (synchronized(mem) { siteEmpty[url] }?.let { now - it < HOLD_MS } == true) {
+            logSkip("site-asked")
+            return null
+        }
         val model = try {
             withContext(Dispatchers.IO) {
                 val host = url.toHttpUrlOrNull()?.host?.removePrefix("www.") ?: return@withContext null
@@ -147,7 +152,13 @@ class ShowtimesRepository @Inject constructor() {
             logNone("site-error:${e::class.simpleName ?: "Unknown"}")
             return null
         }
-        if (model == null) logNone("site-empty")
+        if (model == null) {
+            logNone("site-empty")
+            synchronized(mem) {
+                if (siteEmpty.size >= MAX_MEM) siteEmpty.clear()
+                siteEmpty[url] = now
+            }
+        }
         return model
     }
 
@@ -201,8 +212,7 @@ class ShowtimesRepository @Inject constructor() {
     companion object {
         const val TAG = "VelaShowtimes"
         const val MEM_TTL_MS = 30L * 60 * 1_000
-        const val HOLD_MS = 30L * 60 * 1_000
-        private const val HELD_KEY = "googleHeldUntil"
+        const val HOLD_MS = app.vela.web.GooglePagePause.HOLD_MS
         private const val MAX_MEM = 60
     }
 }

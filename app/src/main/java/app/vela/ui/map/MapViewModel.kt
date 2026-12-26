@@ -5033,7 +5033,7 @@ class MapViewModel @Inject constructor(
             // an open place, at most once in 15 minutes ([liveBarWanted]).
             val liveAsk = (cachedDetails != null || native != null) && pageWanted && liveBarWanted(p, shownWeek, weekUnknown = weekMissing)
             val searchTimes = if ((searchWeek || liveAsk) && pageWanted) {
-                runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = liveAsk) }.getOrNull()?.popularTimes
+                runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = liveAsk, stillWanted = { cardStays(p) }) }.getOrNull()?.popularTimes
             } else null
             // Details still waiting on a week from the Search page (skipped during a drive or with the
             // route chooser up, failed, or none) are not kept: the next open asks the page again, and
@@ -5041,7 +5041,7 @@ class MapViewModel @Inject constructor(
             val keep = !(searchWeek && searchTimes == null)
             val d = cachedDetails
                 ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = app.vela.core.placedata.PopularLiveMerge.merge(shownWeek, it, System.currentTimeMillis())) } ?: n }
-                    ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
+                    ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p, stillWanted = { cardStays(p) }) }.getOrNull()))
                     ?.also { if (fidKey != null && keep) placeCachePut(detailsCache, fidKey, it) }
             if (d != null) mergeDetails(p, d)
             if (searchTimes != null) mergeDetails(p, app.vela.core.model.PlaceDetails(popularTimes = searchTimes))
@@ -5094,10 +5094,15 @@ class MapViewModel @Inject constructor(
     private fun loadLiveBarOnly(p: Place) {
         if (googleOff() || !liveBarWanted(p, p.popularTimes)) return
         viewModelScope.launch {
-            val week = runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = true) }.getOrNull()?.popularTimes ?: return@launch
+            val week = runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = true, stillWanted = { cardStays(p) }) }.getOrNull()?.popularTimes ?: return@launch
             mergeDetails(p, app.vela.core.model.PlaceDetails(popularTimes = week))
         }
     }
+
+    /** Whether [p]'s card is still open when its Search page is about to be asked. A closed one asks nothing, and its
+     *  next open may ask for the live bar at once. */
+    private fun cardStays(p: Place): Boolean =
+        (_state.value.selected?.id == p.id).also { if (!it) p.featureId?.let(liveBarAsked::remove) }
 
     /** Fill what the selected place is missing from [d]; the fuller hours list wins. */
     private fun mergeDetails(p: Place, d: app.vela.core.model.PlaceDetails) {

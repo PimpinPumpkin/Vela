@@ -97,6 +97,9 @@ not ask again either. For a minute after a refusal (`searchRefusalHoldS`) no sea
 or next page goes to Google, and the open search answers instead, so typing does not add to the
 count ([chapter 6](06-search.md)).
 
+The hidden Google pages share a longer pause: after a refusal on the popular times' Search page,
+the showtimes page or the reviews page, none of them is asked for 30 minutes, a restart included.
+
 ### The first answers of a new session
 
 For the first seconds of a new session Google's search reply is stripped: ratings without
