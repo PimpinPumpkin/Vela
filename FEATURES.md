@@ -124,8 +124,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   zoom and moves the map only if the pin would be hidden, as in Google Maps. "Zoom in on a tapped
   result" zooms in instead.
 - A name search lists the chain's other branches. "Find other locations automatically" turns that
-  off. The map frames the results near the area searched; branches in other cities stay in the
-  list.
+  off. Branches in other cities stay in the list.
+- After a search the map moves once and keeps the place you looked at in view. It zooms out only
+  as far as it must to show results.
 - "Category shortcuts" such as restaurants, gas and EV charging, as a row, one button, or hidden.
 - "Quick search buttons" picks which shortcuts show and in what order, on the map, on a route and
   in the car. A More chip at the end of the row opens every one, the switched-off ones included.

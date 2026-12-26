@@ -322,17 +322,17 @@ The results sheet shows while there are results, no place is open and the search
 way, over the map, with their pins, and tapping a pin picks that place as tapping its row does.
 Until a search has results, and while you choose a point on the map, your saved places and the lists
 you show on the map keep their pins, and tapping one picks it too;
-the search page's gray background goes away with its entry page. After a
-search from a view under 2.5 km tall, the camera stays where it is when enough results fall in
-the visible part of the map: one for a name, three for a kind of place (`SearchKind`).
-Otherwise, when the first result is a country, a state, a city or a postal code, the map goes to
-it at that kind's own zoom (`areaZoom`), because Google sends an area with no bounds. Any other
-search frames those of its first 12 results that are near the area searched: within 40 km of
-you (or of the view's center when you are not in it), or within half the view's height when the
-view is larger, and any result within 25 km of one already framed (`ResultsFit`). A chain with a
-branch near you is framed there, and its branches in other cities wait in the list. A search
-with nothing near, such as a city typed by name, frames the result nearest that point and the
-ones around it.
+the search page's gray background goes away with its entry page.
+
+After a search the camera moves once (`SearchFrame`). The middle of the view you searched goes to
+the middle of what the list leaves free, and the zoom stays if enough results show there: the
+first one for a name, three for a kind of place (`SearchKind`). If not, the map zooms out by whole
+steps, three at most. When half of the results sit in one small spot, it zooms in on them instead.
+When nothing is that near, it frames the nearest results. The pages that arrive later do not move
+it again, so the place you looked at stays in view, and a chain's branches in other cities wait in
+the list. When the first result is a country, a state, a city or a postal code, the map goes to
+it at that kind's own zoom (`areaZoom`), because Google sends an area with no bounds. A chain's
+other branches and the places along a route are framed as a set (`ResultsFit`).
 
 A pin tapped on the map keeps the zoom whatever it is, as in Google Maps, and the map moves only
 when the pin would sit under the sheet, the side panel or the search bar, and only as far as it

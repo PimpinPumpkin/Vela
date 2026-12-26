@@ -1117,6 +1117,7 @@ fun VelaMapView(
     // pin that shows without a zoom (issue #1003).
     // The results are the same when they would frame the same (a fuel price may land later).
     val resultCam = remember { ResultCamera<MapMarker> { a, b -> markerFitKey(a) == markerFitKey(b) } }
+    val searchCam = remember { SearchCamera() }
     val savedPinTap = rememberUpdatedState(onSavedPinTap)
     val ambientTap = rememberUpdatedState(onAmbientTap)
     val transitStopTap = rememberUpdatedState(onTransitStopTap)
@@ -6103,6 +6104,7 @@ fun VelaMapView(
         // every camera move below respects it. Reset to 0 when no sheet is up.
         // Bottom (portrait sheet) and left (landscape side panel) fold into ONE key so a change
         // on either axis re-applies padding; appearance on either axis re-frames.
+        val padBefore = map.padding.copyOf() // a search's camera starts from the picture this padding drew
         val insetKey = cameraBottomInsetPx * 31 + cameraLeftInsetPx
         if (insetKey != lastInsetPx) {
             // Only re-frame when the sheet APPEARS or grows (lift the pin above it). When it
@@ -6123,7 +6125,7 @@ fun VelaMapView(
         // up frames the cluster again even after a manual pan away - EXCEPT while a place sheet
         // is open (holdMarkerFit): closing a result back to the list must not re-frame the whole
         // cluster under the user (the "zooms me out when I exit the POI" report, 2026-07-18).
-        if (!frameMarkers && !holdMarkerFit) lastFittedMarkersKey = null
+        if (!frameMarkers && !holdMarkerFit) { lastFittedMarkersKey = null; searchCam.reset() }
         // A place opened from the results that closes back to them returns the camera to the view
         // they had, unless the map was moved by hand meanwhile (issue #1003).
         val resultsView = resultCam.pass(holdMarkerFit, markers) {
@@ -6359,6 +6361,24 @@ fun VelaMapView(
                     ),
                     flightCb(),
                 )
+            }
+
+            // A search's results are framed once, from the view that was searched ([SearchFrame]). Lists, a chain's loaded
+            // branches, places along a route and a leading area go to the fit below.
+            frameMarkers && markers.isNotEmpty() && markerFitKey(markers) != lastFittedMarkersKey && fitLeadCount != Int.MAX_VALUE &&
+                holdViewMinHits != Int.MAX_VALUE && routePolyline.size < 2 && markers[0].areaZoom == null -> {
+                lastFittedMarkersKey = markerFitKey(markers)
+                lastCameraTarget = cameraTarget // see below
+                val d = density.density
+                searchCam.frame(
+                    map, markers.map { it.location }, holdViewMinHits, firstToo = holdViewMinHits < HOLD_VIEW_HITS_KIND,
+                    strip = SearchFrame.Strip(
+                        map.width.toDouble(), map.height.toDouble(), cameraLeftInsetPx.toDouble(), cameraBottomInsetPx.toDouble(),
+                        top = statusBarTopPx + (if (landscapeNow) ResultCamera.TOP_LAND_DP else ResultCamera.TOP_DP).toDouble() * d, density = d.toDouble(),
+                    ),
+                    shiftX = (cameraLeftInsetPx - padBefore[0] + padBefore[2]) / 2f, shiftY = (padBefore[3] - padBefore[1] - cameraBottomInsetPx) / 2f,
+                    cap = browseZoom(),
+                ) { flightDepth[0]++; flightCb() }
             }
 
             frameMarkers && markers.isNotEmpty() && markerFitKey(markers) != lastFittedMarkersKey -> {

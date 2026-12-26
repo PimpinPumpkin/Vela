@@ -3198,6 +3198,7 @@ class MapViewModel @Inject constructor(
      *  whatever the words and the setting. */
     private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true, kindOpenNow: Boolean = false, keepOpenNow: Boolean = false) {
         if (q.isEmpty()) return
+        SearchFrame.newSearch(mayZoomIn = expand && !_state.value.navigating)
         // The open now words of a search for a kind of place ([openNowBase] is what was typed),
         // whose answer is spread over the view when it is short ([spreadOpenNow]). The words
         // decide: with "open now" added, Google's answer can read as a name's list.

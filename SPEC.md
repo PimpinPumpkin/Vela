@@ -6983,7 +6983,19 @@ when the feature ids match. Two requests at most.
   goes off) or arrives with an update takes the end; with no saved order (only switches
   changed) it sits in its default place. `homeNameHits` tests a typed query against the catalog's
   queries and keys (`isChipQuery`), so a chip switched off is still a category when typed.
-- The camera frames the first `SEARCH_FIT_LEAD` (12) results of a search around the area
+- A search's results are framed once, from the view that was searched (`SearchFrame.goal`,
+  `SearchCamera`). The later pages of the same search leave the camera alone; a filter frames
+  from the searched view again.
+  - The middle of the searched view goes to the middle of the strip between the search bar and
+    the list, in 265 ms.
+  - The zoom stays when enough hits stand in the strip: `HOLD_VIEW_HITS_KIND` (3), or for a name
+    (`SearchKind.isName`) the first row. Else it goes out in whole steps, 3 at most.
+  - Half of the hits (of 6 or more) within 22 dp of that middle are one pile: the nearest third is
+    framed, whole steps closer, up to `browseZoom`. Not for "Search this area" and not in a drive.
+  - With nothing within 3 steps the nearest hits are framed by themselves, so a branch in another
+    city stays off the frame while a nearer one exists.
+- The other framings are fits. A chain's loaded branches, the places along a route and a search an
+  area leads frame the first `SEARCH_FIT_LEAD` (12) results around the area
   searched (`ResultsFit.search`, issue #1030). The anchor is the user's fix when it is inside the
   view, else the view's center. Every result within `NEAR_M` (40 km) or half the view's height of
   the anchor, whichever is more, is framed; with none there, the result nearest the anchor is.
@@ -6993,7 +7005,7 @@ when the feature ids match. Two requests at most.
 - An open list or custom map frames all its places by its own middle (`ResultsFit.list`): pins
   are median-centered, and outliers past 4 times the median spread (minimum 40 km) are dropped.
 - The fit consumes `lastCameraTarget`, or the recenter branch re-fires on the stale center.
-- A search from a close zoom holds its view: no fit under `HOLD_VIEW_SPAN_M` (2.5 km) with at
+- These fits hold a close view: no fit under `HOLD_VIEW_SPAN_M` (2.5 km) with at
   least `HOLD_VIEW_HITS_NAME` (1, a name: `SearchKind.isName`) or `HOLD_VIEW_HITS_KIND` (3)
   results in the visible strip.
 - Opening a place flies to it at `browseZoom` (15.5, a dial) or the current zoom, whichever is
