@@ -485,6 +485,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   is and when you parked. "Parking history" keeps past spots. When a drive ends, the arrival card
   offers to save the spot too. "Parking button" off hides the button while no spot is saved, and
   the arrival card stops offering it.
+- "Parking timer", in the parking button's menu, counts down the time you paid for, beside the button
+  and with a notification when it is up, with Vela closed too. It takes a note with the level, zone
+  and stall, and "Add 15 min".
 - "Save where I park" (off by default) saves the spot by itself after a drive: when you walk
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.

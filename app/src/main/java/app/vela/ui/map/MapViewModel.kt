@@ -6823,8 +6823,12 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
     }
 
+    /** The timer on the saved spot (SPEC 5.7). */
+    val parkingTimers = app.vela.parking.ParkingTimers(appContext, parkingStore)
+
     fun clearParkingSpot() {
-        // Only the CURRENT spot clears — history stays (it's the safety net).
+        // Only the CURRENT spot clears, with its timer. The history stays (it's the safety net).
+        parkingTimers.end()
         parkingStore.clearCurrent()
         _state.update { it.copy(parkingSpot = null, parkedAtMillis = 0L) }
     }
