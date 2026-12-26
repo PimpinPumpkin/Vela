@@ -7927,6 +7927,8 @@ the twin fills of `ensureLayers` and the Map colors setting belong to it. Anothe
 `applyLookTheme`: the label language on `PLACE_LABEL_LAYERS` and `ROAD_LABEL_LAYERS` (Liberty's
 ids, which Bright and Positron share, plus Fiord's and Black's `place_*`, `water_name` and
 `highway_name_other`), and the per-theme colors of Vela's own layers (`applyVelaLayerColors`).
+The one color changed is Black's street names (`highway_name_other`): the style's dark gray could
+hardly be read on its streets, so they are light gray (`#D0D4DC`) with a black halo.
 Vela's own layers (places, route, markers, house numbers, shields, transit, traffic, satellite)
 are added on every look; a twin's missing anchor leaves that twin out. `isMapDark()` is
 `MapStyle.darkLook` on an unpainted look (Fiord and Black are dark whatever the theme, Bright and
