@@ -131,6 +131,18 @@ internal fun LiveTrafficRow(switchModifier: Modifier = Modifier, compact: Boolea
     )
 }
 
+/** The ground from Google's vector tiles ([app.vela.ui.GoogleMapDetail]). */
+@Composable
+internal fun GoogleMapDetailRow(compact: Boolean = false) {
+    val context = LocalContext.current
+    ToggleRow(
+        label = stringResource(R.string.settings_google_map_detail),
+        checked = app.vela.ui.GoogleMapDetail.on.value,
+        onCheckedChange = { app.vela.ui.GoogleMapDetail.set(context, it) },
+        hint = if (compact) null else stringResource(R.string.settings_google_map_detail_hint),
+    )
+}
+
 @Composable
 internal fun RouteTrafficOnTapRow(vm: app.vela.ui.map.MapViewModel, compact: Boolean = false) {
     val context = LocalContext.current
@@ -181,6 +193,8 @@ internal fun GoogleUsesSection(vm: app.vela.ui.map.MapViewModel, topRow: Modifie
     Hint(stringResource(R.string.settings_google_uses_hint))
     Spacer(Modifier.height(4.dp))
     PlacesSourceGroup(topRow, compact = true)
+    Spacer(Modifier.height(8.dp))
+    SettingsGroup(title = stringResource(R.string.settings_map)) { GoogleMapDetailRow(compact = true) }
     Spacer(Modifier.height(8.dp))
     SettingsGroup(title = stringResource(R.string.settings_place_pages)) {
         if (app.vela.ui.MapPoiPrefs.showPois.value && app.vela.ui.MapPoiPrefs.openPlaces) {

@@ -813,7 +813,6 @@
     <string name="settings_places_source_open">נתוני Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">שניהם</string>
-    <string name="settings_places_source_open_hint">הסמלים מגיעים מהנתונים של Vela. גלילה במפה אף פעם לא יוצרת קשר עם Google, והיא עובדת גם כשאין חיבור לרשת.</string>
     <string name="settings_places_source_google_hint">הסמלים מגיעים מ־Google. כל גלילה במפה שולחת את מיקומך במפה ל־Google, ושום דבר לא עובד כשאין חיבור לרשת.</string>
     <string name="settings_places_source_both_hint">הסמלים של Vela, יחד עם כל מה שיש ל־Google להציע בנוסף לאחר עצירה על מיקום במפה.</string>
     <string name="settings_places_source_more">מידע נוסף</string>
@@ -1338,7 +1337,6 @@
     <string name="search_open_now_phrase">פתוח כעת</string>
     <string name="welcome_feature_private_body">בלי חשבון, בלי פרסומות, בלי אנליטיקות ובלי שרת ייחודי של Vela.</string>
     <string name="welcome_cameras_title">מצלמות לוחית רישוי</string>
-    <string name="welcome_google_on_sends">החיפושים והמסלולים מגיעים אל Google, בלי חשבון.</string>
     <string name="welcome_google_off_sends">לא נשלח דבר אל Google.</string>
     <string name="settings_voice_mode_on">מופעל</string>
     <string name="settings_voice_mode_off">מושבת</string>

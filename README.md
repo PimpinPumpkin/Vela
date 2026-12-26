@@ -28,7 +28,8 @@ An open-source Google Maps alternative for Android: *what NewPipe is to
 YouTube, for Google Maps.* The map is open data. The basemap is open vector tiles (OpenStreetMap), and
 the places on it are **Vela data**: Overture Maps and AllThePlaces, positioned
 with OpenStreetMap, baked into tiles in this repo and streamed from its
-releases. Just panning around the map never asks Google anything. Search, tap a place or
+releases. The shapes of land, water and buildings under the roads come from Google's map tiles, asked
+for without a cookie and kept for 30 days; one switch turns that off. Search, tap a place or
 ask for a route, and the phone itself asks Google's public web endpoints, with
 no account, no key and no server in between, for what only Google does well:
 search, hours, reviews, photos, and routes that know about traffic and closed
@@ -161,16 +162,17 @@ repository are published as a searchable site at
 - **The places on the map are open data, and Google fills in the details.** Every
   pin, dot and label you pan past is **Vela data**: Overture Maps and AllThePlaces,
   positioned with OpenStreetMap, baked into map tiles in this repo, streamed from
-  its releases and carried offline with a downloaded region. Browsing sends Google
-  nothing. Tapping a place asks Google for what open data lacks: hours with
+  its releases and carried offline with a downloaded region. None of them is
+  asked from Google as you browse. Tapping a place asks Google for what open data lacks: hours with
   holidays, reviews you can search, photos, busy times, phone and website, and a
   warning if the place will be closed when you arrive. **Settings → Places →
   "Place icons on the map"** switches the map between Vela data (the default),
   Both, or Google, and a separate switch stops a tapped place from being looked
   up. The [FAQ](docs/FAQ.md) says what each feature uses.
 - **No Google software on your phone.** No Play Services, no account, no app key, no ads.
-  Google never sees your map browsing or your saved places, and your GPS trail
-  stays on the phone. A position reaches Google only in specific requests: a
+  Google never sees your saved places, and your GPS trail stays on the phone. It sees
+  which areas of the map you look at while "Detailed map from Google" is on (Settings →
+  Map, on by default), without a cookie or an account. A position reaches Google only in specific requests: a
   route from where you are, a pin you drop, a search that ranks nearby places
   first, and the reroute and traffic checks while you navigate. [Privacy](#privacy) has the
   breakdown.
@@ -251,8 +253,9 @@ button to start one now). Your saved places, history and settings never leave th
 device. **[What each service receives is in `PRIVACY.md`](PRIVACY.md).**
 
 In short, Google goes from knowing who you are and everywhere you go to answering
-anonymous questions now and then. With the default place source your map browsing
-never reaches Google, and your GPS trace is never uploaded anywhere. While you
+anonymous questions now and then. With "Detailed map from Google" off (Settings →
+Map) and the default place source your map browsing never reaches Google; with it on, Google
+sees which areas you look at, without a cookie. Your GPS trace is never uploaded anywhere. While you
 navigate, Vela asks Google for fresh traffic from your current position every
 couple of minutes (a little more often while you are stuck in traffic the route
 did not show), which is what powers the faster-route offers and the live

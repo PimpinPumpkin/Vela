@@ -751,7 +751,6 @@
     <string name="settings_places_source_open">Vela-Daten</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Beide</string>
-    <string name="settings_places_source_open_hint">Die Symbole stammen aus Velas eigenen Daten. Beim Verschieben wird nie Google gefragt, und es funktioniert offline.</string>
     <string name="settings_places_source_google_hint">Die Symbole stammen von Google. Jedes Verschieben sendet Ihre Kartenposition an Google, und offline wird nichts gezeichnet.</string>
     <string name="settings_places_source_both_hint">Velas Symbole, dazu alles, was Google zusätzlich hat, sobald Sie aufhören zu verschieben.</string>
     <string name="settings_places_source_more">Mehr erfahren</string>
@@ -1356,7 +1355,6 @@
     <string name="welcome_google_intro">Du kannst dies später in den Einstellungen ändern oder nur bestimmte Funktionen deaktivieren.</string>
     <string name="welcome_google_on_title">Google nutzen</string>
     <string name="welcome_google_on_gives">Bewertungen, Fotos, Verkehrsinformationen in Echtzeit und Street View.</string>
-    <string name="welcome_google_on_sends">Suchanfragen und Routen werden an Google weitergeleitet, ohne dass ein Konto erforderlich ist.</string>
     <string name="welcome_google_off_title">Kein Google</string>
     <string name="welcome_google_off_gives">Nur Open Daten. Keine Bewertungen, Fotos oder Live-Verkehrsinformationen.</string>
     <string name="welcome_google_off_sends">Es werden keine Daten an Google übermittelt.</string>
