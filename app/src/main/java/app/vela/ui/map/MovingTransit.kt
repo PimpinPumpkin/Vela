@@ -17,7 +17,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.geojson.Point
 
-/** Runs [LiveVehicles] while its layer is on, the app is on screen and no drive is going, and shows the picked vehicle's card. */
+/** Runs [LiveVehicles] while its layer is on, the app is on screen and no drive is going. */
 @Composable
 internal fun MovingTransitEffect(style: Style?, map: MapLibreMap?, navigating: Boolean, transitLines: List<Transitous.MapLine>) {
     val on = MovingTransitLayer.on.value && !navigating
@@ -28,7 +28,12 @@ internal fun MovingTransitEffect(style: Style?, map: MapLibreMap?, navigating: B
         if (!on || style == null || map == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { LiveVehicles.run(context, map, style, MapLayerOrder.MARKERS) }
     }
-    if (on) LiveVehicleCardHost()
+}
+
+/** The picked vehicle's card. Call it after the map view in the same box: what is composed before the map is drawn under it. */
+@Composable
+internal fun MovingTransitCard(navigating: Boolean) {
+    if (MovingTransitLayer.on.value && !navigating) LiveVehicleCardHost()
 }
 
 /** Picks the vehicle nearest the finger within 24 dp; a tap anywhere else lets the picked one go. True when a vehicle took the tap. */
