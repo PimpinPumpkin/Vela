@@ -61,15 +61,16 @@ object CarRoadLimit {
     }
 
     /** The limit in km/h for a fix at [here], or null: the value in hand, with a lookup started
-     *  when the car has moved [STEP_M] since the last one and none is running. */
+     *  when the car has moved [STEP_M] since the last one and none is running. [courseDeg] is the
+     *  way it drives, null when that is not known ([app.vela.core.nav.RoadLimitPick]). */
     @Synchronized
-    fun at(here: LatLng): Double? {
+    fun at(here: LatLng, courseDeg: Double?, speedMps: Double): Double? {
         val s = sources ?: return null
         val last = asked
         if ((last == null || last.distanceTo(here) >= STEP_M) && job?.isActive != true) {
             asked = here
             job = scope.launch {
-                val found = lookup(s, here)
+                val found = lookup(s, here, courseDeg, speedMps)
                 if (found != null) {
                     kmh = found
                     hit = here
@@ -90,7 +91,7 @@ object CarRoadLimit {
     }
 
     /** The limit at [p] from the badge's sources. Blocking reads: run off the main thread. */
-    private suspend fun lookup(s: Sources, p: LatLng): Double? {
+    private suspend fun lookup(s: Sources, p: LatLng, courseDeg: Double?, speedMps: Double): Double? {
         val now = android.os.SystemClock.elapsedRealtime()
         if (regionsReadMs == 0L || now - regionsReadMs > REGIONS_MS) {
             regionsReadMs = now
@@ -105,7 +106,7 @@ object CarRoadLimit {
         if (onPhone) return runCatching { s.engine.currentRoadLimit(p.lat, p.lng) }.getOrNull().also { source("a downloaded region") }
         val uris = runCatching { s.maxspeed.sourcesFor(p, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
         if (uris.isEmpty()) return null.also { source("nowhere: no download or streamed archive here") }
-        return runCatching { StreamedSpeedLimit.limitAt(uris, p.lat, p.lng) }.getOrNull().also { source("the streamed archives") }
+        return runCatching { StreamedSpeedLimit.limitAt(uris, p.lat, p.lng, courseDeg, speedMps) }.getOrNull().also { source("the streamed archives") }
     }
 
     @Volatile private var lastSource = ""

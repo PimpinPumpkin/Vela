@@ -755,7 +755,7 @@ class CarMapRenderer(
                 // Read in a free drive too ([signMoving]), so the sign shows beside the car's lists
                 // while the car moves.
                 speedLimitKmh = if ((navigating() || driveScreen || signMoving) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
-                    CarRoadLimit.at(here)
+                    CarRoadLimit.at(here, if (trustCourse) fixCourse else null, speedMps)
                 else null
                 // The route's lights, signs and cameras: the phone controller's through CarBridge, or
                 // loaded here once a second for a drive no phone controller serves (ensureCarCorridor).

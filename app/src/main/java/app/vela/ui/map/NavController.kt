@@ -8,6 +8,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
+import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import app.vela.core.nav.NavSession
 import app.vela.core.voice.VoiceGuide
@@ -88,8 +89,9 @@ internal class NavController(
         /** A drive is starting: stop a running location test and close its trip, so the drive
          *  never records into it. */
         fun endLocationTest()
-        /** A blocking posted-limit lookup (km/h or null) for points near [near], the badge's sources. */
-        suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double?
+        /** A blocking posted-limit lookup (km/h or null) for points near [near] and the way the road
+         *  runs there (degrees, or null), the badge's sources. */
+        suspend fun roadLimitLookup(near: LatLng): (LatLng, Double?) -> Double?
     }
 
     private val settingsPrefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
@@ -1744,9 +1746,14 @@ internal class NavController(
             val lookup = runCatching { host.roadLimitLookup(app.vela.core.nav.RouteProjection.pointAt(poly, cum, from)) }.getOrNull()
             val job = coroutineContext[Job]
             val spans = if (lookup == null) emptyList() else runCatching {
+                var before: LatLng? = null
                 app.vela.core.nav.LimitDrops.sample(poly, cum, from, to, turns) { p ->
+                    // The way the route runs, from the point asked before this one. Not across a turn,
+                    // where the points beside it are left out.
+                    val course = before?.takeIf { it.distanceTo(p) in 1.0..LIMIT_COURSE_MAX_M }?.bearingTo(p)
+                    before = p
                     // A route swap cancels the job; the lookups left answer nothing.
-                    if (job?.isActive == false) null else lookup(p)
+                    if (job?.isActive == false) null else lookup(p, course)
                 }
             }.getOrDefault(emptyList())
             withContext(Dispatchers.Main) {
@@ -2017,6 +2024,8 @@ private const val STRIP_GAP_MS = 60_000L
  *  drive is the same drop on a new line. */
 private const val LIMIT_SCAN_AHEAD_M = 1500.0
 private const val LIMIT_SCAN_CHUNK_M = 2000.0
+/** The route's points asked for a limit are 25 m apart; a longer gap is a turn left out. */
+private const val LIMIT_COURSE_MAX_M = 40.0
 private const val LIMIT_SAME_DROP_M = 100.0
 
 /** "Lights and stop signs in directions" is on until switched off. A switch already set either way

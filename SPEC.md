@@ -5408,13 +5408,19 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   `HiddenWebView.request` stops a page whose request was cancelled or timed out, and logs each
   page asked, answered, given up and destroyed under `VelaWeb`.
 - The streamed speed limit is read, not mounted (`data/StreamedSpeedLimit`): the tile under the
-  car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest tagged line within
-  20 m, twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
+  car at the archive's deepest zoom, decoded by `core/util/MvtLines`, the tagged lines within 20 m,
+  twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
   holds the last resolved streamed limit across brief untagged spans up to 150 m
   (`RoadLimit.STREAMED_FORGET_M`, the car's sign keeps a streamed limit as long) while moving,
   navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
   mode too, parked included. A recorded-trip replay mounts no streamed archive and keeps no
   streamed limit. Mounted as an invisible layer, every tile the tilted view covered was requested.
+- Of the lines within 20 m the nearest gives the limit (`RoadLimitPick`, `:core`), with two rules.
+  From 2 m/s a line turned more than 35 degrees from the car's course does not count: a cross street
+  at a light, or a path under a bridge. A limit of 20 km/h or less gives way to a faster line that
+  runs the same way and is at most 10 m farther, since the tiles do not say which line is a cycleway.
+  When every line crosses the course there is no answer, and the last limit is kept as above. The
+  phone, the car's sign and the limits read along the route ahead use it.
 - The streamed archive carries `maxspeed:conditional`. `OsmMaxspeed.conditionalKmh` applies its
   time rules at the phone's local time on every lookup: hour ranges, past midnight included,
   optionally after weekdays. The last rule in force wins. Weather, weight, date ranges and a rule

@@ -652,7 +652,7 @@ class MapViewModel @Inject constructor(
         override fun onNavRoadLatin(map: Map<String, String>) = this@MapViewModel.onNavRoadLatin(map)
         override fun onRouteRoadLatin(map: Map<String, String>) = this@MapViewModel.onRouteRoadLatin(map)
         override fun clearRouteLatin() = this@MapViewModel.clearRouteLatin()
-        override suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? = this@MapViewModel.roadLimitLookup(near)
+        override suspend fun roadLimitLookup(near: LatLng): (LatLng, Double?) -> Double? = this@MapViewModel.roadLimitLookup(near)
     }
     private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
     // UK gas stations get their price from the Fuel Finder file (SPEC 5.8). Above init like nav.
@@ -11570,12 +11570,12 @@ class MapViewModel @Inject constructor(
     /** A blocking posted-limit lookup for points on the route ahead (the speed limit drop warning),
      *  with the badge's choice of source at each point: the downloaded region where it holds the
      *  roads, else the streamed archives covering [near]. Call the result off the main thread. */
-    private suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? {
+    private suspend fun roadLimitLookup(near: LatLng): (LatLng, Double?) -> Double? {
         val uris = runCatching { maxspeedStore.sourcesFor(near, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
-        return { p ->
+        return { p, course ->
             if (limitsOnPhone(p)) runCatching { routeEngine.currentRoadLimit(p.lat, p.lng) }.getOrNull()
             else if (uris.isEmpty()) null
-            else runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, p.lat, p.lng) }.getOrNull()
+            else runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, p.lat, p.lng, course, if (course == null) 0.0 else app.vela.core.nav.RoadLimitPick.COURSE_MIN_MPS) }.getOrNull()
         }
     }
 
