@@ -10879,6 +10879,12 @@ reuses it.
   Google id until details land.
 - The place sheet's tab row is always a `ScrollableTabRow`, so each tab is as wide as its label.
   A fixed row clips long labels at large font sizes.
+- **Switching tabs** (`PlaceTabPager.kt`): the underline's edge toward the new tab arrives in 80 ms,
+  the other in 250. The new content slides in 30 dp from the side of its tab over 300 ms while the
+  old one, drawn from its last frame, leaves and fades in 90 ms; "Remove animations" makes it a cut.
+  A tap on another tab jumps the body so the row sticks under the title, at the scroll that tab was
+  left at; a second tap on a scrolled Overview glides to the top. Back on another tab goes to
+  Overview first. A short tab still fills the body, so the row can stick.
 - Chrome hides on the sheet's measured top edge (`SheetEdge`), not on the expanded flag. A short
   place flips the flag while its wrap-capped card never grows.
 - Top-of-map cards (status, downloads, the update card, notices, the faster-route offer) stack in
