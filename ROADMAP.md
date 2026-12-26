@@ -1351,9 +1351,8 @@ Found reading everything since 0.4.1912 and not fixed yet.
   OSM (Built, switched off) join MARC, New Jersey Transit, Munich's and Prague's metro stations
   where a station table covers them. Transitous's Korean feed gives Seoul's bus stops the mode
   TRAM, so they draw and group as tram stops; that is for the feed to fix.
-- Live vehicle positions on the map (#757): Transitous serves GTFS-Realtime positions where an
-  agency publishes them, a minority; drawn with an age label where they exist and nothing
-  elsewhere. Not started.
+- Live vehicle positions on the map (#757). The "Transit vehicles" layer (SPEC 8, Moving vehicles) reads the
+  agencies' own GTFS-Realtime positions and Transitous' times. Not yet seen on a phone.
 - Quick search buttons of the user's own (#779): a typed query saved as a chip beside the built-in
   ones. Not started. The order and hidden set are keyed by the chip's query, so a custom chip
   would fit the same store; the open questions are the icon and what the offline store expands

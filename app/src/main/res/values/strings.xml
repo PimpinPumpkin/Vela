@@ -119,6 +119,10 @@
     <string name="settings_live_traffic_hint">Shades roads by congestion while browsing. Navigation already colors your route by traffic.</string>
     <string name="settings_transit_layer">Highlight transit lines</string>
     <string name="settings_transit_layer_hint">Draws train and subway lines on the map, each line in its own color where the open transit data has one.</string>
+    <string name="settings_moving_transit">Buses and trains on the move</string>
+    <string name="settings_moving_transit_hint">Shows buses, trams, trains and ferries where they are, from city zoom: by the agency\'s own GPS feed where it publishes one, else by the live or planned times of the open Transitous service (a ring is the timetable). Tap one for its stops, or follow it. Asks every 15 seconds while Vela is open, and gets an agency\'s schedule once a week to name its lines.</string>
+    <string name="settings_vehicle_style">Draw them as vehicles</string>
+    <string name="settings_vehicle_style_hint">Buses and trains seen from above, and as 3D models in their line\'s color at street zoom. Off draws dots.</string>
     <string name="settings_bike_share_layer">Bike-share stations</string>
     <string name="settings_bike_share_layer_hint">Shows bike-share stations from street zoom with their free bikes, from the open Transitous service. Tap one for its free docks. The counts refresh every minute while Vela is open.</string>
     <string name="settings_transit_lines_metro">Subway, tram and light rail lines</string>
@@ -1357,6 +1361,7 @@
     <string name="settings_map_data_overture_button">Overture Maps license</string>
     <string name="settings_map_data_fuel_gb">UK fuel prices come from the UK government\'s Fuel Finder, republished by matthewgall/fuelfinder-archive on GitHub. Contains public sector information licensed under the Open Government Licence v3.0.</string>
     <string name="settings_map_data_ogl_button">Open Government Licence</string>
+    <string name="settings_vehicle_models_credit" translatable="false">3D vehicles: \"SEPTA XD40 With Bike Rack\" by jbbikeco, \"RABe523\" by hotdoghans and \"New York City Subway car Type-R142\" by yarankepang, from Sketchfab, simplified, recolored and with their markings removed, under Creative Commons Attribution 4.0 (CC BY 4.0). The other ones are Vela\'s own.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">
@@ -1397,6 +1402,25 @@
     <string name="map_layers_satellite">Satellite</string>
     <string name="map_layers_traffic">Traffic</string>
     <string name="map_layers_transit">Transit lines</string>
+    <string name="live_vehicle_to">to %1$s</string>
+    <string name="live_vehicle_live">Live</string>
+    <string name="live_vehicle_scheduled">Scheduled</string>
+    <string name="live_vehicle_min_late">%1$d min late</string>
+    <string name="live_vehicle_min_early">%1$d min early</string>
+    <string name="live_vehicle_on_time">on time</string>
+    <string name="live_vehicle_next_stops">Next stops</string>
+    <string name="live_vehicle_in_min">in %1$d min</string>
+    <string name="live_vehicle_now">now</string>
+    <string name="live_vehicle_min">%1$d min</string>
+    <string name="live_vehicle_follow">Follow</string>
+    <string name="live_vehicle_following">Following</string>
+    <string name="live_vehicle_follow_lost">This vehicle stopped reporting its position, so Follow ended.</string>
+    <string name="settings_vehicle_focus_cyber">Cyber style for the picked vehicle</string>
+    <string name="settings_vehicle_focus_cyber_hint">Dims the map around the line, draws the way ahead in neon, stands a light and a countdown on the next stops, and follows from behind with the map tilted. The palette button on the vehicle\'s card switches it too.</string>
+    <string name="live_vehicle_style_toggle">Switch between the normal and the Cyber style</string>
+    <string name="live_vehicle_cyber_next">next %1$s  %2$s</string>
+    <string name="live_vehicle_cyber_then">then %1$s</string>
+    <string name="map_layers_moving_transit">Transit vehicles</string>
     <string name="map_layers_bike_share">Bike share</string>
     <string name="map_layers_terrain">Terrain</string>
     <string name="settings_layers_button">Show layers button</string>

@@ -2807,6 +2807,7 @@ fun VelaMapView(
         runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
     }
+    MovingTransitEffect(styleRef, mapView, mapRef, navMode, transitLines, darkMap = darkTheme && !app.vela.ui.SatelliteLayer.on.value) // buses, trams and trains on the move (SPEC 8)
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
     LaunchedEffect(bikeStations, styleRef, darkTheme, amoled, poiIconScale, poiLabelScale) {
         val style = styleRef ?: return@LaunchedEffect
@@ -4688,6 +4689,8 @@ fun VelaMapView(
                         drawTap.value(LatLng(tapped.latitude, tapped.longitude))
                         return@handleTap true
                     }
+                    // A moving bus or train wins over the stop or shop under it (SPEC 8).
+                    if (tapMovingVehicle(map, tapped, density.density)) return@handleTap true
                     // The arrow while navigating: a tap on it picks its icon (PuckPicker). It is the
                     // follow overlay or, off follow, the symbol at the last applied fix.
                     if (navModeHolder.value && !app.vela.ui.PipMode.active.value) {
@@ -4937,7 +4940,8 @@ fun VelaMapView(
                     // time the camera first moves, onZoomBegin/onShoveBegin has set the flag:
                     // the ordering the nav listener already relies on. gestureMove stays set
                     // either way so "Search this area" still keys off a zoom change.
-                    if (gestureMove[0] && !scaling[0] && !shoving[0] && twoFingerMove[0] == 0f) userPan.value()
+                    // Following a bus or train is a pan too: the map stops following the user.
+                    if ((gestureMove[0] && !scaling[0] && !shoving[0] && twoFingerMove[0] == 0f) || app.vela.ui.LiveVehicles.takeFollowStart()) userPan.value()
                 }
                 // Tell a PAN from a PINCH during nav (the move-started reason can't): a pan
                 // detaches the follow-camera so you can look around (the Re-center button
@@ -6507,6 +6511,7 @@ fun VelaMapView(
     val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key()) {
         PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
+    CyberFocusOverlay(Modifier.matchParentSize(), mapRef) // empty unless a bus or train is picked in the Cyber style (SPEC 8)
     if (puckOverlayOn.value && puckMesh != null) {
         // The car, UFO, ship and duck are 3D models drawn from the camera's own tilt and the
         // heading each frame (both read in the draw phase, so no recomposition per frame).
@@ -6543,6 +6548,7 @@ fun VelaMapView(
                 .size(with(density) { sizePx.toDp() }),
         )
     }
+    MovingTransitCard(navMode) // the picked bus or train's card, over the map
     if (PuckPicker.open.value) PuckPickerDialog(onClose = { PuckPicker.open.value = false })
     }
 }
