@@ -70,6 +70,8 @@ logged-out browser's. They are not tied to an account.
 | **GitHub release files** (toll prices, plate cameras) | at launch, a small manifest for each, and the file when it has a newer version | your IP. The files are the same for everyone |
 | **GitHub release files** (sherpa-onnx project) | downloading a voice from the voice library | your IP, and which voice |
 | **GitHub release files** (UK fuel prices) | a gas station in the UK shows up in your results or on a place page without a price; at most every 3 hours after that | your IP. The file is the same one nationwide for everyone, so it says only that you looked at a UK gas station |
+| **Gault&Millau** (`www.gaultmillau.com`, `search.gaultmillau.com`: a restaurant's score) | opening a restaurant in one of about 20 countries the guide covers (not the US or Canada), once a month per restaurant, and the guide's search page once a week; not with Settings > Places > "Gault&Millau scores" off or in low data mode | your IP and a circle of 300 m around the restaurant | no account, no cookie; the key sent is the site's own public search key |
+| **La Liste** (`www.laliste.com`: a restaurant's score) | opening a restaurant within 40 km of one of the guide's 80 cities, once a month per city; not with Settings > Places > "La Liste scores" off or in low data mode | your IP and the city; the restaurant is looked for on the phone | no account, no key, no cookie |
 
 None of these receives a Google account, a name, a device id or your contacts.
 

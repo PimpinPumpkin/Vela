@@ -96,6 +96,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pages.
 - "Hide adult categories" drops bars, clubs and casinos. "Hide website & external links" removes
   outside links.
+- A restaurant shows its Gault&Millau score and toques (about 20 countries) and its La Liste score and
+  crowns (about 80 cities), each with a switch of its own.
 
 ## Search
 

@@ -7564,6 +7564,33 @@ the shared 12 s timeout cuts it off.
   focused and engaged (`MapDpadTarget`), as Choose on map does: the arrows pan and OK adds a
   point.
 
+#### Restaurant guide awards
+
+- A restaurant's page shows its Gault&Millau score out of 20 with its toques and its La Liste score out of
+  100 with its crowns, on one card at the end of the Overview (`GuideAwardUi`; `GuideAwardCard` holds the
+  lines, the year rule and the colors, `core/guide` the sources). No card when neither guide knows it. A
+  line opens the guide's page, not with "Hide website & external links" on.
+- Each guide has a switch (Settings > Places, both on) and a dial (`guideGaultMillau`, `guideLaListe`).
+  Nothing is asked in low data mode, for a dropped pin, a closed place or anything but a restaurant
+  (`GaultMillau.isRestaurant`: Google's type for the place, else its category's words).
+- Gault&Millau. The country is the last part of the address (`countryOf`; the first in Japanese), in the
+  app's language or in English, and must be one of about 20 the guide has an index for; elsewhere, the US
+  and Canada among them, nothing is sent. The guide's own search page names its search address, the public
+  search-only key its search box uses and the countries. The app has no key of its own: it reads that one
+  from the page, keeps it 7 days, reads it again once after a 401 or 403, and sends it only to a
+  `gaultmillau.com` host. One search asks for the restaurants within 300 m, nearest first.
+- La Liste. A shipped table has the 80 city pages with the middle of each (`laliste_cities.tsv`); a place
+  takes the nearest within 40 km. The city's page carries its restaurants with score, crowns and position.
+- Match. Names fold to lower case without accents, "restaurant" and articles. Equal names count within
+  300 m, one name inside the other within 120 m (never a cuisine word alone, never a sibling such as
+  "Septime La Cave" beside "Septime"), a near-equal spelling within 80 m. Exactly one restaurant may hold
+  the best match, else there is no line. La Liste's are matched within 100 m the same way.
+- One Gault&Millau answer is kept 30 days per place (`guide_awards.json`, 400 places) and one La Liste page
+  30 days per city (`laliste_cities.json`, 100 cities), an empty answer too; a failure is not kept. After
+  429 or 503 a guide is left alone for 10 minutes. The log (`VelaGuides`) has the outcome and the number of
+  requests, never a name or a position.
+- When both lines share a guide year it stands once under them, else on each line.
+
 ### 5.7 Saved places, lists, parking and imports
 
 - List membership matches on `ListPlace.matches` (id or stable feature id), never a bare id: a
@@ -12931,6 +12958,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
+| `guideGaultMillau` | 1 | switch | remote+adb | `GuideAwardUi.kt` | restaurants show their Gault&Millau score (5.6, Restaurant guide awards); 0 asks nothing |
+| `guideLaListe` | 1 | switch | remote+adb | `GuideAwardUi.kt` | restaurants show their La Liste score (5.6, Restaurant guide awards); 0 asks nothing |
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
 | `gyroTrace` | unset | none | adb-only | `GyroTurn.kt` | a nav trace (a path, a file in the app's external files folder, or a trip id) whose `gyro_dps` turns the drive arrow in place of the gyroscope (gyro playback, 4.10); read when a drive starts |
 | `gyroTraceAt` | unset | none | adb-only | `GyroTurn.kt` | the `elapsedRealtime` in ms at which the played trace's `t_ms` 0 falls; MockDrive sets it at a trip's first fix |

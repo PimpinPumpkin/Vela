@@ -1002,6 +1002,28 @@
     <string name="place_transit_live">Live</string>
     <string name="place_transit_scheduled">Scheduled</string>
     <string name="place_transit_cancelled">Canceled</string>
+    <string name="guide_award_mark" translatable="false">Gault&amp;Millau %1$s/20</string>
+    <string name="guide_award_laliste" translatable="false">La Liste %1$s/100</string>
+    <string name="guide_award_crowns_plus">5 crowns plus</string>
+    <plurals name="guide_award_crowns">
+        <item quantity="one">%1$d crown</item>
+        <item quantity="other">%1$d crowns</item>
+    </plurals>
+    <string name="guide_award_gold_toques">5 gold toques</string>
+    <string name="guide_award_footer_many">%1$s guides</string>
+    <string name="guide_award_footer_one">%1$s guide</string>
+    <string name="guide_award_line_year">%1$s guide</string>
+    <string name="guide_award_name_gm" translatable="false">Gault&amp;Millau</string>
+    <string name="guide_award_name_ll" translatable="false">La Liste</string>
+    <string name="guide_award_open">Open the %1$s page</string>
+    <plurals name="guide_award_toques">
+        <item quantity="one">%1$d toque</item>
+        <item quantity="other">%1$d toques</item>
+    </plurals>
+    <string name="settings_guide_gault_millau">Gault&amp;Millau scores</string>
+    <string name="settings_guide_gault_millau_hint">A restaurant\'s score, toques and guide year on its page, in about 20 countries (not the US or Canada). Asks the guide for the restaurants around it, once a month.</string>
+    <string name="settings_guide_la_liste">La Liste scores</string>
+    <string name="settings_guide_la_liste_hint">A restaurant\'s score and crowns on its page, in about 80 cities. Loads the guide\'s page of the city, once a month.</string>
     <string name="place_departures">Departures</string>
     <string name="place_transit_cached">Last seen %1$s. No connection, so times may have changed.</string>
     <string name="place_every">Every %1$s</string> <!-- format -->
