@@ -1091,6 +1091,25 @@
     <string name="map_parking_earlier">Earlier spots</string>
     <string name="map_parking_clear">Clear parking</string>
     <string name="map_parking_moved">Parking moved here</string>
+    <string name="parking_nearby">Parking nearby</string>
+    <string name="parking_nearby_loading">Looking for parking…</string>
+    <string name="parking_nearby_none">No public parking found here</string>
+    <string name="parking_nearby_failed">Couldn\'t load parking</string>
+    <string name="parking_nearby_garage">Parking garage</string>
+    <string name="parking_nearby_underground">Underground parking</string>
+    <string name="parking_nearby_rooftop">Rooftop parking</string>
+    <string name="parking_nearby_lot">Parking lot</string>
+    <string name="parking_nearby_paid">Paid</string>
+    <string name="parking_nearby_free">Free</string>
+    <string name="parking_nearby_walk">Walk</string>
+    <plurals name="parking_nearby_spaces">
+        <item quantity="one">%d space</item>
+        <item quantity="other">%d spaces</item>
+    </plurals>
+    <plurals name="parking_nearby_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
     <string name="map_import_needs_google">A shared Google Maps list can\'t open while Vela runs without Google.</string>
     <string name="map_link_needs_google">\"Open shared Google Maps links\" is off in Settings > Privacy.</string>
     <string name="map_link_unreadable">Couldn\'t open that link.</string>
@@ -1357,6 +1376,141 @@
     <string name="settings_map_data_overture_button">Overture Maps license</string>
     <string name="settings_map_data_fuel_gb">UK fuel prices come from the UK government\'s Fuel Finder, republished by matthewgall/fuelfinder-archive on GitHub. Contains public sector information licensed under the Open Government Licence v3.0.</string>
     <string name="settings_map_data_ogl_button">Open Government Licence</string>
+    <!-- A fuel price: who published it, and when the station reported it ("DGEG, Dec 22, 8:15 AM"). -->
+    <string name="place_fuel_source_at">%1$s, %2$s</string>
+    <string name="ride_waits_title">Wait times</string>
+    <string name="ride_waits_average">%1$d min on average, %2$s</string>
+    <plurals name="ride_waits_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="ride_waits_all">
+        <item quantity="one">Show %1$d ride</item>
+        <item quantity="other">Show all %1$d rides</item>
+    </plurals>
+    <string name="ride_waits_fewer">Show fewer</string>
+    <plurals name="parking_nearby_free_now">
+        <item quantity="one">%1$d space free now</item>
+        <item quantity="other">%1$d spaces free now</item>
+    </plurals>
+    <!-- "HK$22 an hour" -->
+    <string name="parking_nearby_hourly">%1$s an hour</string>
+    <!-- What a booked stay costs: "from $24.71 for 2 h" -->
+    <string name="parking_nearby_booking">from %1$s for %2$d h</string>
+    <string name="crowd_title">Right now</string>
+    <plurals name="crowd_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="crowd_full">%1$d%% full</string>
+    <string name="crowd_wait">Wait about %1$d min</string>
+    <string name="settings_live_numbers">Live numbers</string>
+    <string name="source_affluences" translatable="false">Affluences</string>
+    <string name="source_affluences_hint">Libraries, museums and pools in western Europe: how full, or how long the line is.</string>
+    <string name="source_crunch" translatable="false">Crunch Fitness</string>
+    <string name="source_crunch_hint">Crunch gyms: people in the club now.</string>
+    <string name="source_magicline" translatable="false">McFIT, John Reed</string>
+    <string name="source_magicline_hint">Their gyms in Germany and beyond: how full now.</string>
+    <string name="source_fitx" translatable="false">FitX</string>
+    <string name="source_fitx_hint">FitX gyms in Germany: how full now.</string>
+    <string name="source_fuelit" translatable="false">Osservaprezzi</string>
+    <string name="source_fuelit_hint">Fuel prices: Italy.</string>
+    <string name="source_fuelfr" translatable="false">prix-carburants.gouv.fr</string>
+    <string name="source_fuelfr_hint">Fuel prices: France.</string>
+    <string name="source_fuelat" translatable="false">E-Control</string>
+    <string name="source_fuelat_hint">Fuel prices: Austria.</string>
+    <string name="source_fuelhr" translatable="false">mzoe-gor.hr</string>
+    <string name="source_fuelhr_hint">Fuel prices: Croatia.</string>
+    <string name="source_fuelsi" translatable="false">goriva.si</string>
+    <string name="source_fuelsi_hint">Fuel prices: Slovenia.</string>
+    <string name="source_fuelcl" translatable="false">Bencina en Línea</string>
+    <string name="source_fuelcl_hint">Fuel prices: Chile.</string>
+    <string name="source_fueldk" translatable="false">OK</string>
+    <string name="source_fueldk_hint">Fuel prices: Denmark, OK stations.</string>
+    <string name="source_fuelwa" translatable="false">FuelWatch</string>
+    <string name="source_fuelwa_hint">Fuel prices: Western Australia.</string>
+    <string name="source_fuelmx" translatable="false">CNE</string>
+    <string name="source_fuelmx_hint">Fuel prices: Mexico.</string>
+    <string name="source_petrolspy" translatable="false">PetrolSpy</string>
+    <string name="source_petrolspy_hint">Fuel prices: Australia and New Zealand.</string>
+    <string name="source_parkwhiz" translatable="false">ParkWhiz</string>
+    <string name="source_parkwhiz_hint">Parking in the US and Canada: what a booked stay costs.</string>
+    <string name="source_spothero" translatable="false">SpotHero</string>
+    <string name="source_spothero_hint">Parking in the US and Canada: what a booked stay costs.</string>
+    <string name="source_parkparis" translatable="false">Ville de Paris</string>
+    <string name="source_parkparis_hint">Parking in Paris: the price of an hour.</string>
+    <string name="source_parkgent" translatable="false">Stad Gent</string>
+    <string name="source_parkgent_hint">Parking in Ghent: free spaces.</string>
+    <string name="source_parkbasel" translatable="false">Kanton Basel-Stadt</string>
+    <string name="source_parkbasel_hint">Parking in Basel: free spaces.</string>
+    <string name="source_parkbologna" translatable="false">Comune di Bologna</string>
+    <string name="source_parkbologna_hint">Parking in Bologna: free spaces.</string>
+    <string name="source_parknantes" translatable="false">Nantes Métropole</string>
+    <string name="source_parknantes_hint">Parking in Nantes: free spaces.</string>
+    <string name="source_parkstrasbourg" translatable="false">Strasbourg</string>
+    <string name="source_parkstrasbourg_hint">Parking in Strasbourg: free spaces.</string>
+    <string name="settings_feed_theme_parks">Ride waits from ThemeParks.wiki</string>
+    <string name="settings_feed_queue_times">Ride waits from Queue-Times</string>
+    <string name="settings_feed_rides_hint">Asked when you open a theme park. It learns which park.</string>
+    <string name="settings_feed_mobidata">Free parking spaces in Germany</string>
+    <string name="settings_feed_mobidata_hint">From MobiData BW, asked when you open the parking list. It learns the place to about 100 m.</string>
+    <string name="settings_feed_hong_kong">Free parking spaces in Hong Kong</string>
+    <string name="settings_feed_singapore">Free parking spaces in Singapore</string>
+    <string name="settings_feed_city_hint">From the government\'s open data, asked when you open the parking list there. It does not learn the place.</string>
+    <string name="settings_feed_dgeg">Fuel prices in Portugal</string>
+    <string name="settings_feed_dgeg_hint">From the Direção-Geral de Energia e Geologia: one list for the whole country, once a day. It does not learn the place.</string>
+    <!-- Other sites that fill what a place page lacks. -->
+    <string name="source_field_rating">rating</string>
+    <string name="source_field_hours">hours</string>
+    <string name="source_field_phone">phone</string>
+    <string name="source_field_photos">photos</string>
+    <string name="source_field_busy">busy hours</string>
+    <!-- "KAYAK: rating, photos" -->
+    <string name="source_credit">%1$s: %2$s</string>
+    <string name="source_reviews_on">On %1$s</string>
+    <string name="settings_other_sites">Other sites</string>
+    <string name="source_wanderlog" translatable="false">Wanderlog</string>
+    <string name="source_wanderlog_hint">Google\'s rating, hours, photos and newest reviews, read through Wanderlog. Off with \"Use Vela without Google\".</string>
+    <string name="source_yandex" translatable="false">Yandex Maps</string>
+    <string name="source_yandex_hint">Ratings, reviews, photos, hours and phone numbers.</string>
+    <string name="source_tripadvisor" translatable="false">Tripadvisor</string>
+    <string name="source_tripadvisor_hint">Rating and reviews of a place whose own links name its Tripadvisor page.</string>
+    <string name="source_kayak" translatable="false">KAYAK</string>
+    <string name="source_kayak_hint">Hotels: rating, reviews and photos.</string>
+    <string name="source_trip" translatable="false">Trip.com</string>
+    <string name="source_trip_hint">Sights: rating, reviews and photos.</string>
+    <string name="source_komoot" translatable="false">Komoot</string>
+    <string name="source_komoot_hint">Peaks, lakes and trails: hikers\' tips and photos.</string>
+    <string name="source_fresha" translatable="false">Fresha</string>
+    <string name="source_fresha_hint">Salons that take bookings there: rating, reviews and hours.</string>
+    <string name="source_naver" translatable="false">Naver Map</string>
+    <string name="source_naver_hint">South Korea: rating, phone and photo.</string>
+    <string name="source_kakao" translatable="false">KakaoMap</string>
+    <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
+    <string name="source_justeat" translatable="false">Just Eat</string>
+    <string name="source_justeat_hint">Takeaways in the UK: rating and reviews.</string>
+    <string name="source_jalan" translatable="false">Jalan</string>
+    <string name="source_jalan_hint">Sights in Japan: rating and phone.</string>
+    <string name="source_caloo" translatable="false">Caloo</string>
+    <string name="source_caloo_hint">Hospitals and clinics in Japan: rating, reviews and phone.</string>
+    <string name="source_openrice" translatable="false">OpenRice</string>
+    <string name="source_openrice_hint">Restaurants in Hong Kong: rating, photos and phone.</string>
+    <string name="source_firmy" translatable="false">Firmy.cz</string>
+    <string name="source_firmy_hint">Czechia: rating and phone of every kind of place.</string>
+    <string name="source_greatschools" translatable="false">GreatSchools</string>
+    <string name="source_greatschools_hint">Schools in the US: the parents\' rating and reviews.</string>
+    <string name="source_cms">Medicare stars</string>
+    <string name="source_cms_hint">Hospitals and nursing homes in the US: the government\'s quality rating.</string>
+    <string name="source_onthesnow" translatable="false">OnTheSnow</string>
+    <string name="source_onthesnow_hint">Ski areas in the US and Canada: rating and reviews.</string>
+    <string name="source_safaribookings" translatable="false">SafariBookings</string>
+    <string name="source_safaribookings_hint">Parks and reserves in Africa: rating.</string>
+    <string name="source_masstimes" translatable="false">MassTimes</string>
+    <string name="source_masstimes_hint">Catholic churches: service times on the About tab.</string>
+    <string name="source_beachsafe" translatable="false">BeachSafe</string>
+    <string name="source_beachsafe_hint">Beaches in Australia: patrol hours, water temperature and hazards on the About tab.</string>
+    <string name="source_commons" translatable="false">Wikimedia Commons</string>
+    <string name="source_commons_hint">Sights without any other photo: free pictures, each with its author and license.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">

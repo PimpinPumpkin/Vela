@@ -104,8 +104,9 @@ before posting.
 Code, comments, docs, commits and the base strings are US English. Exceptions, all data:
 `values-en-rGB`; strings that must match a foreign source (OSM tag values such as
 `fitness_centre`, the MOTIS field `cancelled`), where a keyword list keeps both spellings;
-platform names (`isCancelled`); GitHub's workflow function `cancelled()`; and the name of the
-Open Government Licence, which the UK fuel price credit must quote. After a spelling
+platform names (`isCancelled`); GitHub's workflow function `cancelled()`; and the names of the
+Open Government Licence, which the UK fuel price credit must quote, and of
+Singapore's Open Data Licence, which the credit for its parking spaces must. After a spelling
 sweep, grep `.github/workflows` for `cancelled()` before pushing: `canceled()` does not parse
 and the workflow fails with zero jobs.
 
