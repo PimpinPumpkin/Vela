@@ -8660,6 +8660,13 @@ shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, d
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.
 
+**Street names** (`GStreetNames`, `GoogleNames`, dial `googleStreetNames`, on). From tile zoom 13 the
+tiles mark each place a street's name may stand as a word on a short path. The names are written there
+(a path too short for its letters is run on at both ends, a name is not written again within 200 dp of
+itself in a tile), each in the face, size, ink and halo of the basemap's own name of that class. The
+basemap's street name layers end while the level in use fills the screen. Not in a drive. Road numbers
+stay the basemap's.
+
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
 It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
