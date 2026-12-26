@@ -235,4 +235,16 @@ class IncidentParsersTest {
         assertEquals(IncidentKind.ACCIDENT, a.kind); assertEquals("Main North Rd", a.title)
         assertEquals(IncidentKind.CLOSURE, c.kind); assertEquals(2, c.line.size)
     }
+
+    /** Nevada's closures reply of 2026-12-26 as it came, and a route along West 4th Street in Reno past its first closure
+     *  (the on-ramp to I-80 westbound). */
+    @Test fun aRoutePastAListedClosureFindsIt() {
+        val body = """{"item1":{"url":"/Generated/Content/Images/511/map_closure.svg","size":[29,35],"origin":[0,0],"anchor":[12,34],"zindex":20,"preventClustering":false,"isClickable":true},"item2":[{"itemId":"202501","location":[39.5155,-119.91576],"icon":{},"title":""},{"itemId":"321024","location":[37.5857699279224,-114.536561300417],"icon":{},"title":""}]}"""
+        val all = IncidentParsers.castleRock("Closures", body, "www.nvroads.com", null)
+        val route = listOf(
+            LatLng(39.51435, -119.912381), LatLng(39.514824, -119.914159), LatLng(39.515004, -119.914833), LatLng(39.515343, -119.916136),
+            LatLng(39.515453, -119.916548), LatLng(39.515707, -119.917474), LatLng(39.516084, -119.918959),
+        )
+        assertEquals(listOf("www.nvroads.com/Closures/202501"), IncidentMath.onRoute(all, route).map { it.id })
+    }
 }

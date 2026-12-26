@@ -5899,8 +5899,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   less data" (`LowDataMode`) or offline. At most 400 signs, the worst kinds first.
 - A drive being planned or driven is looked at once when its line changes: the feeds along it, through the same
   kept replies, and what lies on it (`onRoute`). Those signs draw at every zoom and are never dropped for a label,
-  leave the map with the route, and `RouteIncidentRows` lists them under the routes, a row for each kind and road,
-  at most three, closures first.
+  leave the map with the route, and `RouteIncidentRows` lists them under the routes (in the Google-style chooser under the
+  chosen route's summary), a row for each kind and road, at most three, closures first.
 - `RoadIncidentMapLayer` draws the ones on the route in a layer of their own, and three symbol layers over the same source: closures, crashes and weather from z10 and
   always, lane closures and roadworks from z13, other hazards from z14.5, the last two only where there is
   room. A tap competes by distance with places and stops and opens `RoadIncidentDialog`: the kind, the road,

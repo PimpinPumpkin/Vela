@@ -380,6 +380,8 @@ fun GoogleStyleDirectionsPanel(
                         if (onShowTraffic != null && routes.isNotEmpty()) {
                             TrafficOnTapRow(onShowTraffic, ink, Modifier.padding(top = 2.dp))
                         }
+                        // Closures, crashes and roadworks on this route (SPEC 4.9a), as under the classic chooser's routes.
+                        app.vela.ui.map.RouteIncidentRows(route, ink, dim)
                     }
                 }
                 // The alternates pane, over the body: every route with its time, how much longer it is,
