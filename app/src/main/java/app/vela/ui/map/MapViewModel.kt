@@ -11827,8 +11827,19 @@ class MapViewModel @Inject constructor(
             // Fetch/merge visibility: like flock's diag line, "controls don't show" reports are
             // only diagnosable when the pipeline says what it actually produced.
             android.util.Log.i("VelaControls", "fetched=${res.size} merged=${merged.size} kept=${kept.size}")
-            if (navRoute != null) app.vela.diag.TripNote.add("signs: view fallback, ${kept.size} on the route of ${res.size} in view")
-            _state.update { it.copy(trafficControls = kept) }
+            if (navRoute != null) {
+                app.vela.diag.TripNote.add("signs: view fallback, ${kept.size} on the route of ${res.size} in view")
+                _state.update { it.copy(trafficControls = kept) }
+                return@launch
+            }
+            // The lights stand where Google's do once its tiles are here; until the box is left, each new tile may bring more.
+            var shown: List<app.vela.core.data.TrafficControl>? = null
+            app.vela.ui.map.GoogleAreas.tilesCame.collect {
+                if (_state.value.navigating && nav.corridorControlsActive) return@collect
+                val settled = withContext(Dispatchers.Default) { GoogleLights.settle(kept, s, w, n, e) }
+                if (settled != shown) { shown = settled; _state.update { it.copy(trafficControls = settled) } }
+                delay(GoogleLights.SETTLE_MS) // several tiles come at a time
+            }
         }
     }
 

@@ -8820,6 +8820,12 @@ level fills the screen and is the one the zoom asks for, the basemap's road line
 whole zoom in use (`maxzoom`); they come back on the camera step that leaves it. Paths, rails and
 one-way arrows stay the basemap's. Not in a drive, not on the black or the classic palette.
 
+**Traffic lights** (`GLights`, `GoogleLights`). The tiles of zoom 18 and 19 mark a light as a symbol
+without words or type in one letter style (17164). Where the phone holds such a tile, the browse map's
+lights stand at Google's points instead of at the middle of OpenStreetMap's nodes, which at a junction
+of three streets can be the grass inside it; elsewhere, and in a drive, the mapped ones stay. No request
+of its own.
+
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
 It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
