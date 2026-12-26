@@ -215,6 +215,13 @@ A US stop at an intersection is usually two stops, one per curb. GTFS gives both
 and no direction, so unmerged they draw as two overlapping badges with half the departures each.
 
 `Transitous.stopIcons` is the one rule for what is one icon, used by the map and by every board.
+One icon is one name and one board, not one point: bus stops of a group are each drawn at their own
+curb, and a station's mark stands on one of its real stops, never at an average of them.
+
+Where Google's map tiles are read (the "Detailed map from Google" switch), they also say where each
+bus stop stands and from which zoom Google shows it. The stops then take those places and begin at
+those zooms, so a zoomed-out street shows the few stops Google shows and not every one the feeds
+list; from map zoom 16 all of them are there.
 Stops are one icon when they share a parent station, sit within 3 m of each other (`COLOCATED_M`)
 whatever their names, or share a name within 160 m (`PAIR_MERGE_M`). Names are compared by
 `stopKey`, which ignores case, ordinals, abbreviations and the order of the cross streets. One

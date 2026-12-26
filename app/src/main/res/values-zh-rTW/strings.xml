@@ -810,13 +810,11 @@
     <string name="settings_places_source_open">Vela 資料</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">兩者都用</string>
-    <string name="settings_places_source_open_hint">圖示來自 Vela 自己的資料。平移地圖時不會向 Google 發出請求，離線也能用。</string>
     <string name="settings_places_source_google_hint">圖示來自 Google。每次平移都會把你查看的地圖位置傳給 Google，離線時不會顯示任何地點。</string>
     <string name="settings_places_source_both_hint">顯示 Vela 的圖示，停止平移後再補上 Google 額外提供的地點。</string>
     <string name="settings_places_source_more">瞭解詳情</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_source_more_title">Vela 的地點資料來自哪裡</string>
-    <string name="settings_places_source_more_body">Vela 的地點資料來自 Overture Maps，這是由 Meta、Microsoft 等單位維護的開放商家資料集。Vela 由自己的 GitHub 儲存庫提供這些資料，因此你查看哪裡完全不會傳給 Meta 或 Google。\n\n瀏覽時會即時載入，下載區域時也會一併下載供離線使用。Vela 尚未涵蓋的地區，地圖會改用 Google。\n\n無論你選擇哪個選項，搜尋、地點詳情、營業時間、評論和相片一律來自 Google。</string>
     <string name="settings_show_civic">公園、學校與公共場所</string>
     <string name="settings_show_civic_hint">非商家類的地點圖示。關閉後只顯示商家。</string>
     <string name="settings_show_transit_stops">大眾運輸站點</string>

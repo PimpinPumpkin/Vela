@@ -808,7 +808,6 @@
     <string name="settings_places_source_open">Vela のデータ</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">両方</string>
-    <string name="settings_places_source_open_hint">アイコンは Vela 独自のデータから表示します。地図を動かしても Google に問い合わせず、オフラインでも動作します。</string>
     <string name="settings_places_source_google_hint">アイコンは Google から取得します。地図を動かすたびに表示位置が Google に送信され、オフラインでは何も表示されません。</string>
     <string name="settings_places_source_both_hint">Vela のアイコンに加えて、地図を動かし終えたときに Google にしかない場所を補います。</string>
     <string name="settings_places_source_more">詳細</string>
@@ -816,7 +815,6 @@
     <string name="settings_places_lookup">タップした場所を Google で調べる</string>
     <string name="settings_places_lookup_hint">場所をタップすると、営業時間・クチコミ・写真を Google から取得します。照合した結果は Vela が記憶するため、次に同じ場所をタップしたときはすぐに表示されます。オフの場合、タップした場所には Vela のデータにある情報（名称、種類、住所、電話番号、ウェブサイト）だけが表示され、タップの内容が Google に伝わることはありません。検索と経路には引き続き Google を使用します。</string>
     <string name="settings_places_source_more_title">Vela の場所データについて</string>
-    <string name="settings_places_source_more_body">Vela の場所データは、Meta や Microsoft などが運営する店舗のオープンデータセット Overture Maps です。Vela は自身の GitHub リポジトリから配信しているため、どこを見ているかが Meta や Google に伝わることはありません。\n\n閲覧に合わせて読み込まれ、地域をダウンロードするとオフラインでも使えます。Vela にまだデータがない地域では、Google のデータで表示します。\n\n検索、場所の詳細、営業時間、クチコミ、写真は、どの設定を選んでも常に Google から取得します。</string>
     <string name="settings_show_civic">公園・学校・公共施設</string>
     <string name="settings_show_civic_hint">店舗以外の場所アイコンです。オフにすると店舗のみ表示します。</string>
     <string name="settings_show_transit_stops">停留所・駅</string>

@@ -350,7 +350,6 @@
     <string name="settings_places_source_open">Dữ liệu Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Cả hai</string>
-    <string name="settings_places_source_open_hint">Biểu tượng lấy từ dữ liệu riêng của Vela. Kéo bản đồ không bao giờ liên hệ Google, và dùng được ngoại tuyến.</string>
     <string name="settings_places_source_google_hint">Biểu tượng lấy từ Google. Mỗi lần kéo bản đồ đều gửi vị trí bản đồ của bạn cho Google, và ngoại tuyến thì không vẽ được gì.</string>
     <string name="settings_places_source_both_hint">Biểu tượng của Vela, cộng thêm bất cứ thứ gì Google có thêm khi bạn ngừng kéo.</string>
     <string name="settings_places_source_no_google">Google đang tắt nên bản đồ dùng dữ liệu Vela. Lựa chọn của bạn sẽ trở lại khi bật Google.</string>
@@ -362,7 +361,6 @@
     <string name="settings_pin_lookup_hint">Ghim đã thả hoặc số nhà đã chạm sẽ lấy địa chỉ mà Google Maps hiển thị. Tắt = địa chỉ lấy từ OpenStreetMap và điểm đó không bao giờ đến Google.</string>
     <string name="settings_places_lookup_hint">Chạm vào một địa điểm sẽ tải giờ mở cửa, đánh giá và ảnh của nó từ Google, và Vela ghi nhớ kết quả khớp để lần chạm sau tức thì. Tắt = địa điểm đã chạm chỉ hiện những gì dữ liệu Vela có (tên, loại, địa chỉ, điện thoại, trang web) và không có gì về lần chạm đó đến Google. Tìm kiếm và chỉ đường vẫn dùng Google.</string>
     <string name="settings_places_source_more_title">Dữ liệu địa điểm của Vela đến từ đâu</string>
-    <string name="settings_places_source_more_body">Dữ liệu địa điểm của Vela là Overture Maps, một bộ dữ liệu mở về cơ sở kinh doanh do Meta, Microsoft và các bên khác duy trì, cộng với AllThePlaces, nơi thu thập chuỗi cửa hàng từ trang tìm cửa hàng của chính họ, và OpenStreetMap hiệu chỉnh vị trí thực tế của từng cửa hàng. Vela nướng ba nguồn này vào các ô bản đồ và phát từ kho GitHub của chính nó, nên không có gì về nơi bạn xem được gửi đến Meta hay Google.\n\nDữ liệu được truyền về khi bạn duyệt và được tải cùng một vùng để dùng ngoại tuyến. Ở khu vực Vela chưa có dữ liệu, bản đồ quay về dùng Google.\n\nTìm kiếm, chi tiết địa điểm, giờ mở cửa, đánh giá và ảnh luôn lấy từ Google, dù bạn chọn tùy chọn nào.</string>
     <string name="settings_show_civic">Công viên, trường học và nơi công cộng</string>
     <string name="settings_show_civic_hint">Nhóm biểu tượng địa điểm phi thương mại. Tắt thì chỉ hiện cơ sở kinh doanh.</string>
     <string name="settings_show_transit_stops">Trạm giao thông công cộng</string>
@@ -819,7 +817,6 @@
     <string name="welcome_google_intro">Bạn có thể đổi lại trong Cài đặt, hoặc chỉ tắt một phần.</string>
     <string name="welcome_google_on_title">Dùng Google</string>
     <string name="welcome_google_on_gives">Đánh giá, ảnh, giao thông trực tiếp và Street View.</string>
-    <string name="welcome_google_on_sends">Tìm kiếm và lộ trình được gửi đến Google, không có tài khoản.</string>
     <string name="welcome_google_off_title">Không dùng Google</string>
     <string name="welcome_google_off_gives">Chỉ dữ liệu mở. Không có đánh giá, ảnh hay giao thông trực tiếp.</string>
     <string name="welcome_google_off_sends">Không gửi gì đến Google.</string>
