@@ -160,6 +160,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
 - Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- Back from directions returns to the place page at once, at the height, scroll and tab you left.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the

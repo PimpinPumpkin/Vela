@@ -1,6 +1,7 @@
 package app.vela.ui.map
 
 import app.vela.core.model.TravelMode
+import app.vela.ui.KeptPage
 
 /** Stable keys: asynchronous place details and route updates do not replay the entrance. */
 internal enum class BottomOverlay(val slide: Boolean = true) {
@@ -36,3 +37,27 @@ internal enum class BottomOverlay(val slide: Boolean = true) {
 }
 
 internal data class BottomOverlayFrame(val state: MapUiState, val overlay: BottomOverlay)
+
+/** How long into a drive the kept place page is taken down: not in the frame that starts it. */
+private const val PLACE_KEPT_INTO_DRIVE_MS = 6_000L
+
+/** A transit stop's board. It is not kept: up to date is worth more there than quick. */
+private fun MapUiState.stopBoard(): Boolean = stopDeparturesFor != null && stopDeparturesFor == selected?.id
+
+/**
+ * The place page stays composed under the trip planner for the same place, so that Back has nothing to build. Directions from a result's card never showed a
+ * page: it is composed once the route has stood for a moment.
+ */
+internal val keptPlacePage = KeptPage<BottomOverlayFrame>(
+    isPage = { it.overlay == BottomOverlay.PLACE },
+    stays = { page, now ->
+        now.state.directionsOpen && !now.state.navigating && now.state.selected?.id == page.state.selected?.id && !page.state.stopBoard()
+    },
+    ahead = { now ->
+        val planner = now.overlay == BottomOverlay.DIRECTIONS || now.overlay == BottomOverlay.CLASSIC_DIRECTIONS
+        if (planner && now.state.activeRoute != null && now.state.selected != null && !now.state.stopBoard()) {
+            BottomOverlayFrame(now.state.copy(directionsOpen = false), BottomOverlay.PLACE)
+        } else null
+    },
+    lingerMs = { if (it.state.navigating) PLACE_KEPT_INTO_DRIVE_MS else 0L },
+)
