@@ -41,6 +41,7 @@ internal fun PlaceOutlineEffect(style: Style?, dark: Boolean) {
             val (fill, edge) = buildingColors(dark)
             st.getLayer(FILL)?.setProperties(PropertyFactory.fillColor(fill))
             st.getLayer(EDGE)?.setProperties(PropertyFactory.lineColor(edge))
+            st.getLayer(DOTS)?.setProperties(PropertyFactory.lineColor(dotsColor(dark)))
             st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(data)
         }.onFailure { android.util.Log.w("VelaOutline", "not drawn: ${it.javaClass.simpleName}") }
     }
@@ -54,7 +55,10 @@ private const val STREET_CASING = "vela-outline-street-casing"
 private const val STREET = "vela-outline-street"
 
 /** Fill and edge of the open building: a rose off every other building on the map. */
-internal fun buildingColors(dark: Boolean): Pair<String, String> = if (dark) "#574755" to "#b0676d" else "#fbe3e0" to "#d98880"
+internal fun buildingColors(dark: Boolean): Pair<String, String> = if (dark) "#574755" to "#7f4d53" else "#f6dfdd" to "#f1cbca"
+
+/** The dotted border of a park or an area. */
+internal fun dotsColor(dark: Boolean): String = if (dark) "#e25142" else "#ea4335"
 
 private fun install(style: Style) {
     style.addSource(GeoJsonSource(SRC))
@@ -67,7 +71,7 @@ private fun install(style: Style) {
     val fill = FillLayer(FILL, SRC).apply { setFilter(kind("fill")); setProperties(PropertyFactory.fillAntialias(false)) }
     style.place(fill, MapLayerOrder.placeOutline(StyleStack(style)))
     // Dots: a dash of no length with round caps, one every two widths.
-    val dots = line(LineLayer(DOTS, SRC), "dots", "#e24f40", 1.9f).apply { setProperties(PropertyFactory.lineDasharray(arrayOf(0.01f, 2.1f))) }
+    val dots = line(LineLayer(DOTS, SRC), "dots", null, 1.9f).apply { setProperties(PropertyFactory.lineDasharray(arrayOf(0.01f, 2.1f))) }
     var below = FILL
     for (l in listOf(line(LineLayer(EDGE, SRC), "edge", null, 1.5f), dots, line(LineLayer(STREET_CASING, SRC), "street", "#0d22f5", 9.2f), line(LineLayer(STREET, SRC), "street", "#2665ff", 5.4f))) {
         style.addLayerAbove(l, below)

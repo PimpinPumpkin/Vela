@@ -68,7 +68,8 @@ each part comes from.
 The place you open is marked on the map. A shop or a sight has its building filled in. A park, a
 neighborhood, a town, a region or a country has its border as a dotted line, cut at the coast, and
 the map shows it whole. A street has a blue line. Lakes, mountains, campuses and airports have no
-outline: their point would light up whichever building is nearest.
+outline: their point would light up whichever building is nearest. A mall and a hotel are not filled
+either, and a building is filled whole or not at all.
 
 Buildings, parks and streets come from the map's own tiles. A border the tiles do not have is asked
 of OpenStreetMap's servers, and for some towns of Who's On First. If the answer is not clearly the

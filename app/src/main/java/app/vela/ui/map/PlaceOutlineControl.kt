@@ -15,6 +15,7 @@ import app.vela.core.model.Place
 import app.vela.ui.PlaceOutline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -101,7 +102,14 @@ internal class PlaceOutlineControl(
     }
 
     private suspend fun show(p: OutlinePlace) {
-        val out = resolver.resolve("${p.name}|${p.kind}|${p.hint}|${p.at.lat}|${p.at.lng}", p.name, p.category, p.areaType, p.at)
+        val key = "${p.name}|${p.kind}|${p.hint}|${p.at.lat}|${p.at.lng}"
+        var out = resolver.resolve(key, p.name, p.category, p.areaType, p.at)
+        // A tile the shape runs into did not load: nothing is drawn yet, and it is asked again. Closing the place ends this.
+        var tries = 0
+        while (out.footprint == null && PlaceFootprint.tileMissing(out.reason) && tries < TILE_TRIES) {
+            delay(TILE_RETRY_MS * ++tries)
+            out = resolver.resolve(key, p.name, p.category, p.areaType, p.at)
+        }
         android.util.Log.d(TAG, "${out.kind} ${out.reason} in ${out.ms} ms")
         val fp = out.footprint ?: return clear()
         PlaceOutline.shown.value = PlaceOutline.Shown(p.id, fp)
@@ -116,6 +124,8 @@ internal class PlaceOutlineControl(
 
     private companion object {
         const val TAG = "VelaOutline"
+        const val TILE_TRIES = 3
+        const val TILE_RETRY_MS = 1_500L
     }
 }
 

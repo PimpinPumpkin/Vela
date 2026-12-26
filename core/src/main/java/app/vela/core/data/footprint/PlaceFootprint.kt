@@ -60,17 +60,20 @@ enum class AreaHint { PARK, NEIGHBORHOOD, COUNTRY, REGION, CITY, CONTINENT, NONE
  *  (or equals one, when [exact]). */
 internal class FootprintRule(
     val kind: HighlightKind, val area: AreaHint, val exact: Boolean, val words: List<String>,
-    /** BUILDING only: also fill every building that touches the picked one (a hospital's joined wings). */
+    /** BUILDING only: also fill every building that touches the picked one (a school's joined wings). */
     val merge: Boolean = false,
+    /** BUILDING only: the pin must stand in the building. An open stadium's stands run around the pin and are not tinted. */
+    val insideOnly: Boolean = false,
 )
 
 /**
  * What an open place is outlined with, by its category and its area type (SPEC 6.4, The open place). The
  * first matching row wins, so the kinds with no outline come first: a campus, an airport, water, a
- * mountain or a trail has no one building, and its point would light up whichever one is nearest. A
- * hospital, a school and a police station fill every wing that joins theirs. Every other business or
- * sight fills its building. The words are English; in another language a category that no row knows
- * is a business, and an area is still known by its type.
+ * mountain or a trail has no one building, and its point would light up whichever one is nearest; a mall
+ * shows its floor plan, and a hotel is left as it is. A school and a police station fill every wing that
+ * joins theirs, a hospital only the building at the pin, and an open stadium's stands are not tinted.
+ * Every other business or sight fills its building. The words are English; in another language a category
+ * that no row knows is a business, and an area is still known by its type.
  */
 object FootprintRules {
     internal val DEFAULT_BUILDING = FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, emptyList())
@@ -82,12 +85,17 @@ object FootprintRules {
             "mountain", "peak", "trail", "hiking", "campground", "amusement", "trailer", "parking",
             "school district", "bus stop", "transit stop", "subway station", "train station", "atm",
             "intersection", "postal code", "zip code",
+            // A mall gets no tint: its floor plan shows instead.
+            "mall", "shopping center", "shopping centre",
+            // Nor does a hotel in its own building.
+            "hotel", "motel",
         )),
+        // A hospital fills only the building at the pin: which of its neighbors belong to it is not in the open data.
+        FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf("hospital", "medical center", "medical centre")),
+        FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf("school", "police"), merge = true),
+        FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf("stadium"), insideOnly = true),
         FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf(
-            "hospital", "medical center", "medical centre", "school", "police",
-        ), merge = true),
-        FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf(
-            "city hall", "town hall", "government", "arena", "stadium", "library", "museum", "church", "cathedral", "place of worship",
+            "city hall", "town hall", "government", "arena", "library", "museum", "church", "cathedral", "place of worship",
             "garden center", "garden centre",
         )),
         FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf("restaurant", "cafe", "coffee shop")),
@@ -335,7 +343,8 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
             FootprintOutcome(kind, null, "none:error(${e.javaClass.simpleName})", 0)
         }
         val done = FootprintOutcome(out.kind, out.footprint, out.reason, clock() - t0)
-        synchronized(cache) { cache[key] = Entry(done, clock()) }
+        // An outline held back for a tile is asked again, not remembered as "no outline".
+        if (done.footprint != null || !tileMissing(done.reason)) synchronized(cache) { cache[key] = Entry(done, clock()) }
         if (diskKey != null) done.footprint?.let { AreaOutlineCache.save(diskKey, it) }
         return done
     }
@@ -348,11 +357,13 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
         return when (rule.kind) {
             HighlightKind.BUILDING -> {
                 val local = tiles.get(tx, ty) ?: return none(rule.kind, "none:no-tile")
-                val seed = pickBuilding(local, pin, mpu) ?: return none(rule.kind, "none:no-building")
+                val seed = pickBuilding(local, pin, mpu, rule.insideOnly) ?: return none(rule.kind, "none:no-building")
                 val m2 = seed.area() * mpu * mpu
                 if (m2 > MAX_BUILDING_M2) return none(rule.kind, "none:too-large(${m2.toInt()} m2)")
                 val capUnits = MAX_BUILDING_M2 / (mpu * mpu)
                 val (pieces, capped) = assemble(seed, tiles, rule.merge, capUnits) { it.layer == seed.layer && it.cls == seed.cls && it.hide3d == seed.hide3d }
+                // Half a building is never drawn: a piece that runs on into a tile that was not read waits for it.
+                if (runsIntoUnread(pieces, tiles)) return none(rule.kind, "none:tile-missing")
                 val built = fromPieces(rule.kind, pieces, mpu, tiles.count, "tile-" + seed.layer, true, capped)
                 // The cap holds for the whole stitched outline, not only the piece the pin is in.
                 val total = built.footprint?.m2 ?: 0.0
@@ -373,6 +384,7 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
         if (rule.area == AreaHint.COUNTRY || rule.area == AreaHint.REGION || rule.area == AreaHint.CITY)
             return resolveAdminArea(rule.area, name, at, mpu, tiles.count)
         val local = tiles.get(tx, ty)
+        var cut = false
         if (local != null) {
             // A neighborhood never takes a same-named park polygon ("Lincoln Park" the district vs the park).
             val byName = if (rule.area == AreaHint.PARK) pickParkByName(local, name, pin, mpu) else null
@@ -387,10 +399,12 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
                     it.layer == seed.layer && it.cls == seed.cls && it.sub == seed.sub && (seed.layer != "park" || it.name == seed.name)
                 }
                 val label = if (byName != null) "tile-park" else "tile-" + seed.layer
-                return fromPieces(HighlightKind.AREA_DASHED, pieces, mpu, tiles.count, label, false, capped)
+                // An area that runs on into a tile that was not read (or past the tile cap) takes the web's whole outline.
+                cut = runsIntoUnread(pieces, tiles)
+                if (!cut) return fromPieces(HighlightKind.AREA_DASHED, pieces, mpu, tiles.count, label, false, capped)
             }
         }
-        val tileWhy = if (local == null) "no-tile" else "no-polygon"
+        val tileWhy = if (local == null) "no-tile" else if (cut) "tile-missing" else "no-polygon"
         if (name.isBlank()) return none(HighlightKind.AREA_DASHED, "none:no-area($tileWhy,no-name)")
         for ((label, fetch) in listOf<Pair<String, suspend (String, LatLng) -> List<RemoteArea>?>>("nominatim" to src.nominatim, "overpass" to src.overpass)) {
             val areas = try { fetch(name, at) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
@@ -945,14 +959,17 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
         var units = seed.area()
         var frontier = listOf(seed)
         var capped = false
-        val deadline = clock() + ASSEMBLE_BUDGET_MS
+        var late = false
+        var deadline = clock() + ASSEMBLE_BUDGET_MS
         while (frontier.isNotEmpty()) {
             val want = LinkedHashSet<Pair<Int, Int>>()
             for (p in frontier) for ((dx, dy) in p.neighborDirs()) want += (p.tx + dx) to (p.ty + dy)
             for ((nx, ny) in want) {
                 if (tiles.has(nx, ny)) continue
                 if (tiles.count >= MAX_AREA_TILES) { capped = true; continue }
+                val asked = clock()
                 tiles.get(nx, ny)
+                deadline += clock() - asked // the budget is for joining: a slow tile must not leave the other half out
             }
             val added = ArrayList<FpPoly>()
             var grew = true
@@ -962,11 +979,11 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
                     // A dense block (every abutting building joins, each pass clips every candidate against every piece) ran for
                     // minutes on a worker nobody could cancel, holding its tiles: stop when the place is closed or the budget is spent.
                     currentCoroutineContext().ensureActive()
-                    if (clock() > deadline) return pieces to true
+                    if (clock() > deadline) late = true // no more wings; the cut halves are still joined
                     if (cand in pieces) continue
-                    val copy = same(cand) && pieces.any { sameFeature(it, cand) }
+                    val copy = same(cand) && pieces.any { sameFeature(it, cand) || seamJoined(it, cand) }
                     // A joined wing: another building that shares a wall with one already held (capped in area).
-                    val wing = !copy && merge && cand.layer == "building" && units + cand.area() <= capUnits && pieces.any { abuts(it, cand) } &&
+                    val wing = !late && !copy && merge && cand.layer == "building" && units + cand.area() <= capUnits && pieces.any { abuts(it, cand) } &&
                         pieces.none { p -> cand.outer.all { v -> p.contains(v) } }  // a part inside the podium adds nothing
                     if (copy || wing) {
                         pieces += cand; added += cand; grew = true
@@ -976,7 +993,12 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
             }
             frontier = added
         }
-        return pieces to capped
+        return pieces to (capped || late)
+    }
+
+    /** A piece runs on into a tile that was not read (the fetch failed, or past the tile cap): it would be drawn cut. */
+    private fun runsIntoUnread(pieces: List<FpPoly>, tiles: TileBook) = pieces.any { p ->
+        SIDES.any { (dx, dy) -> seamSection(p, dx, dy).isNotEmpty() && tiles.missing(p.tx + dx, p.ty + dy) }
     }
 
     private fun fromPieces(kind: HighlightKind, pieces: List<FpPoly>, mpu: Double, tileCount: Int, source: String, withFill: Boolean, capped: Boolean): FootprintOutcome {
@@ -1002,6 +1024,7 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
         private val got = LinkedHashMap<Long, List<FpPoly>?>()
         val count get() = got.size
         fun has(tx: Int, ty: Int) = got.containsKey((tx.toLong() shl 32) or (ty.toLong() and 0xFFFFFFFFL))
+        fun missing(tx: Int, ty: Int) = got[(tx.toLong() shl 32) or (ty.toLong() and 0xFFFFFFFFL)] == null
         fun all(): List<FpPoly> = got.values.filterNotNull().flatten()
         suspend fun get(tx: Int, ty: Int): List<FpPoly>? {
             val k = (tx.toLong() shl 32) or (ty.toLong() and 0xFFFFFFFFL)
@@ -1026,6 +1049,12 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
         private const val SEAM_BUFFER = 60.0
         private const val TOUCH_UNITS = 1.5
         private const val SAME_SPOT_UNITS = 3.0
+        /** Two pieces are one shape when their cross-sections on the shared tile line cover each other this much. */
+        private const val SEAM_SHARE = 0.8
+        private const val SEAM_MIN_UNITS = 4.0
+        private val SIDES = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
+        /** Whether [reason] says the outline was held back because a tile it runs into was not read. */
+        fun tileMissing(reason: String): Boolean = "tile-missing" in reason
         const val CACHE_MAX = 8
         /** The most time [assemble] may spend joining one place's pieces; past it the pieces held so far are the outline. */
         const val ASSEMBLE_BUDGET_MS = 4_000L
@@ -1065,14 +1094,15 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
 
         /** The building the pin is in: the `hide_3d` outline when there is one (the whole
          *  podium, not the tower part), else the largest containing part, else the nearest edge within
-         *  [NEAR_BUILDING_M]. A stadium landuse stands in when no building holds the pin. */
-        internal fun pickBuilding(polys: List<FpPoly>, pin: Pt, mpu: Double): FpPoly? {
+         *  [NEAR_BUILDING_M]. An open stadium (grounds, no building at the pin) gets nothing. */
+        internal fun pickBuilding(polys: List<FpPoly>, pin: Pt, mpu: Double, insideOnly: Boolean = false): FpPoly? {
             val buildings = polys.filter { it.layer == "building" }
             val inside = buildings.filter { it.contains(pin) }
             if (inside.isNotEmpty()) return inside.maxWithOrNull(compareBy<FpPoly> { it.hide3d }.thenBy { it.area() })
+            if (insideOnly) return null
             val near = buildings.map { it to it.edgeDistance(pin) * mpu }.filter { it.second <= NEAR_BUILDING_M }
             near.minWithOrNull(compareBy<Pair<FpPoly, Double>> { it.second }.thenByDescending { it.first.area() })?.let { return it.first }
-            return polys.filter { it.layer == "landuse" && it.cls == "stadium" && it.contains(pin) }.maxByOrNull { it.area() }
+            return null
         }
 
         internal fun pickParkByName(polys: List<FpPoly>, name: String, pin: Pt, mpu: Double): FpPoly? =
@@ -1190,6 +1220,38 @@ class PlaceFootprint(private val src: FootprintSources = FootprintSources.live, 
             // The clipped parts cover the same area at the same spot: their boxes coincide.
             return abs(ra.minOf { it.x } - rb.minOf { it.x }) <= SAME_SPOT_UNITS && abs(ra.maxOf { it.x } - rb.maxOf { it.x }) <= SAME_SPOT_UNITS &&
                 abs(ra.minOf { it.y } - rb.minOf { it.y }) <= SAME_SPOT_UNITS && abs(ra.maxOf { it.y } - rb.maxOf { it.y }) <= SAME_SPOT_UNITS
+        }
+
+        /** Where [p] runs on past its tile square on side ([dx], [dy]): the stretches of that tile line inside the polygon,
+         *  within the square's own span. Empty when it does not cross the line. */
+        internal fun seamSection(p: FpPoly, dx: Int, dy: Int): List<Pair<Double, Double>> {
+            val line = if (dx != 0) (p.tx + maxOf(dx, 0)) * TILE else (p.ty + maxOf(dy, 0)) * TILE
+            val past = if (dx > 0) p.maxX > line else if (dx < 0) p.minX < line else if (dy > 0) p.maxY > line else p.minY < line
+            if (!past) return emptyList()
+            val at = ArrayList<Double>()
+            for (ring in listOf(p.outer) + p.holes) for (i in ring.indices) {
+                val a = ring[i]; val b = ring[(i + 1) % ring.size]
+                val au = if (dx != 0) a.x else a.y; val bu = if (dx != 0) b.x else b.y
+                if ((au > line) == (bu > line)) continue
+                val av = if (dx != 0) a.y else a.x; val bv = if (dx != 0) b.y else b.x
+                at += av + (line - au) / (bu - au) * (bv - av)
+            }
+            at.sort()
+            val lo = (if (dx != 0) p.ty else p.tx) * TILE
+            return (0 until at.size - 1 step 2).map { maxOf(at[it], lo) to minOf(at[it + 1], lo + TILE) }.filter { it.second > it.first }
+        }
+
+        /** Are [a] and [b], from tiles side by side, the two halves of one shape? Both carry it past the shared line, so their
+         *  stretches along that line match. This holds where [sameFeature] does not: one tile can hold the same building
+         *  split into more polygons than the other. (Feature ids do not help: a z14 tile merges many buildings under one.) */
+        internal fun seamJoined(a: FpPoly, b: FpPoly): Boolean {
+            val dx = b.tx - a.tx; val dy = b.ty - a.ty
+            if (abs(dx) + abs(dy) != 1) return false
+            if (a.maxX < b.minX || b.maxX < a.minX || a.maxY < b.minY || b.maxY < a.minY) return false
+            val ea = seamSection(a, dx, dy); if (ea.isEmpty()) return false
+            val eb = seamSection(b, -dx, -dy); if (eb.isEmpty()) return false
+            val shared = ea.sumOf { (p, q) -> eb.sumOf { (r, s) -> maxOf(0.0, minOf(q, s) - maxOf(p, r)) } }
+            return shared > SEAM_MIN_UNITS && shared >= SEAM_SHARE * minOf(ea.sumOf { it.second - it.first }, eb.sumOf { it.second - it.first })
         }
 
         private fun clipEdge(poly: List<Pt>, inside: (Pt) -> Boolean, cross: (Pt, Pt) -> Pt): List<Pt> {

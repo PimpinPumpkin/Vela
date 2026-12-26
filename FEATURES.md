@@ -22,7 +22,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
 - The place you open is marked on the map: its building, the border of a park, a town, a region or a
-  country, or the line of a street. "Outline the open place" turns it off.
+  country, or the line of a street. A building cut by the edge of a map tile is filled whole, and a
+  mall or a hotel is left as it is. "Outline the open place" turns it off.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
 - A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.

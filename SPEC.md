@@ -8290,14 +8290,20 @@ on the open place, and `PlaceOutlineLayer` draws it (`vela-outline-*`), above th
 imagery and under every label.
 
 - **What each kind gets** (`FootprintRules`, one table, by the category and the area type). A
-  business or a sight: its building, filled and edged; a hospital, a school or a police station with
-  the wings that join it. A park, a neighborhood, a town, a region or a country: a dotted border and
-  no fill, and the four kinds of area lose their pin while it is up. A street: a blue line. Water, a
-  mountain, a trail, a campus, an airport, a station, parking and a dropped pin: nothing.
+  business or a sight: its building, filled and edged; a school or a police station with the wings
+  that join it, a hospital only the building at its point, a stadium only when its point stands in a
+  building. A park, a neighborhood, a town, a region or a country: a dotted border and no fill, and
+  the four kinds of area lose their pin while it is up. A street: a blue line. Water, a mountain, a
+  trail, a campus, an airport, a station, parking, a mall, a hotel and a dropped pin: nothing.
+- **Colors.** Building fill and edge: `#f6dfdd` and `#f1cbca` light, `#574755` and `#7f4d53` dark.
+  Dotted borders: `#ea4335` light, `#e25142` dark.
 - **Where it comes from.** A building, a park and a street from the z14 basemap tiles, from a
   downloaded region or the tile host: the building that holds the point or lies within 25 m, up to
-  400,000 m2, joined across tile edges. A park or a neighborhood the tiles do not name: Nominatim by
-  its name in a small box, then Overpass. A town, a region or a country: Nominatim by its name, and
+  400,000 m2, joined across tile edges. The two halves of a building are one when their stretches
+  along the tile line cover each other by 80 percent, also where one tile holds it split into more
+  polygons. Half a shape is never drawn: a shape that runs into a tile that was not read is asked
+  again after 1.5, 3 and 4.5 s, and an area takes the web's whole outline. A park or a neighborhood
+  the tiles do not name: Nominatim by its name in a small box, then Overpass. A town, a region or a country: Nominatim by its name, and
   Overpass when it has not answered in 2.5 s (5 s for a town). For a town whose search gives a point
   only: Nominatim's boundary at that point, then the polygon in Who's On First that the town's
   Wikidata item links (dial `outlineWikidata`). A result counts only with the place's name and a type

@@ -40,10 +40,13 @@ class PlaceFootprintTest {
         )
     }
 
-    private fun sac() = Fx(mapOf((2662 to 6286) to TileFixtures.res("sac_14_2662_6286.pbf")))
+    // The neighbors the areas run into are loaded and hold nothing (an outline waits for a tile that is not).
+    private fun sac() = Fx(mapOf((2662 to 6286) to TileFixtures.res("sac_14_2662_6286.pbf"),
+        (2661 to 6286) to ByteArray(0), (2663 to 6286) to ByteArray(0), (2662 to 6285) to ByteArray(0), (2661 to 6285) to ByteArray(0)))
     private fun davis() = Fx(mapOf(
         (2650 to 6288) to TileFixtures.res("davis_14_2650_6288.pbf"),
         (2651 to 6288) to TileFixtures.res("davis_14_2651_6288.pbf"),
+        (2650 to 6289) to ByteArray(0),
     ))
 
     private fun resolve(fx: Fx, name: String, category: String?, at: LatLng, key: String = "k"): FootprintOutcome =
@@ -58,7 +61,7 @@ class PlaceFootprintTest {
         for (c in listOf("City government office", "Government office", "City hall", "Town hall", "Hospital", "Medical center", "Arena", "Stadium", "Library", "Public library",
             "Museum", "Art museum", "School", "High school", "Primary school", "Church", "Cathedral", "Place of worship",
             "Police station", "Police", "Restaurant", "Fast food restaurant", "Fast Food", "Cafe", "Coffee shop",
-            "Supermarket", "Department store", "Convenience store", "Hotel", "Medical clinic", "Garden center", "Shopping mall"))
+            "Supermarket", "Department store", "Convenience store", "Medical clinic", "Garden center"))
             assertEquals(c, HighlightKind.BUILDING, FootprintRules.kindOf(c))
         for (c in listOf("Park", "National park", "Dog park", "Botanical garden", "Nature reserve", "Neighborhood", "Neighborhood", "District"))
             assertEquals(c, HighlightKind.AREA_DASHED, FootprintRules.kindOf(c))
@@ -69,7 +72,7 @@ class PlaceFootprintTest {
     @Test fun deniedAndBlankCategoriesGetNothing() {
         val none = listOf(
             "University", "Community college", "Airport", "Reservoir", "Parking lot", "Parking garage",
-            "Amusement park", "School district", "Train station", "Bus stop", "ATM", "", "   ",
+            "Amusement park", "School district", "Train station", "Bus stop", "ATM", "Shopping mall", "Hotel", "3-star hotel", "", "   ",
         )
         for (c in none) assertEquals(c, HighlightKind.NONE, FootprintRules.kindOf(c))
         assertEquals(HighlightKind.NONE, FootprintRules.kindOf(null))
@@ -224,23 +227,24 @@ class PlaceFootprintTest {
     private fun wings(vararg rects: IntArray) =
         TileFixtures.encode(*rects.map { building(emptyMap(), rect(it[0], it[1], it[2], it[3])) }.toTypedArray())
 
-    @Test fun aHospitalFillsEveryWingThatJoinsItButNotAFarBuilding() {
+    @Test fun aSchoolFillsEveryWingThatJoinsItAHospitalOnlyItsOwnBuilding() {
         val tile = wings(intArrayOf(1000, 1000, 1100, 1100), intArrayOf(1100, 1000, 1200, 1100), intArrayOf(1200, 1000, 1300, 1100), intArrayOf(2000, 2000, 2100, 2100))
         val pin = ll(2651, 6288, 1050, 1050)
-        val out = resolve(Fx(mapOf((2651 to 6288) to tile)), "General Hospital", "Hospital", pin)
+        val out = resolve(Fx(mapOf((2651 to 6288) to tile)), "North High", "High school", pin)
         val mpu = PlaceFootprint.metersPerUnit(pin.lat)
         assertEquals(3, out.footprint!!.fills.size)
         near(30000.0 * mpu * mpu, out.footprint!!.m2, 1.0)
         // The same wings for an arena: one building only.
         assertEquals(1, resolve(Fx(mapOf((2651 to 6288) to tile)), "Arena", "Arena", pin, key = "arena").footprint!!.fills.size)
-        // A school and a police station fill their wings too.
+        // A hospital fills the building at the pin alone; a police station fills its wings too.
+        assertEquals(1, resolve(Fx(mapOf((2651 to 6288) to tile)), "General Hospital", "Hospital", pin, key = "hosp").footprint!!.fills.size)
         assertEquals(3, resolve(Fx(mapOf((2651 to 6288) to tile)), "West High", "High school", pin, key = "hs").footprint!!.fills.size)
         assertEquals(3, resolve(Fx(mapOf((2651 to 6288) to tile)), "HQ", "Police station", pin, key = "pol").footprint!!.fills.size)
     }
 
     @Test fun mergedWingsStopAtTheAreaCap() {
         val tile = wings(intArrayOf(1000, 1000, 1900, 1900), intArrayOf(1900, 1000, 2800, 1900), intArrayOf(2800, 1000, 3700, 1900))
-        val out = resolve(Fx(mapOf((2651 to 6288) to tile)), "Medical Centre", "Medical center", ll(2651, 6288, 1500, 1500))
+        val out = resolve(Fx(mapOf((2651 to 6288) to tile)), "Hill School", "School", ll(2651, 6288, 1500, 1500))
         assertEquals(2, out.footprint!!.fills.size)
         assertTrue(out.footprint!!.m2 <= PlaceFootprint.MAX_BUILDING_M2)
     }
@@ -261,10 +265,10 @@ class PlaceFootprintTest {
         assertNotNull(coop.reason, coop.footprint)
     }
 
-    @Test fun aTrainStationGetsNothingWhileAHotelFillsItsBuilding() {
+    @Test fun aTrainStationAndAHotelGetNothing() {
         val tile = wings(intArrayOf(1000, 1000, 1060, 1060))
         val fx = Fx(mapOf((2651 to 6288) to tile))
-        assertNotNull(resolve(fx, "Grand Hotel", "Hotel", ll(2651, 6288, 1030, 1030)).footprint)
+        assertNull(resolve(fx, "Grand Hotel", "Hotel", ll(2651, 6288, 1030, 1030)).footprint)
         assertEquals(HighlightKind.NONE, resolve(fx, "Central Station", "Train station", ll(2651, 6288, 1030, 1030), key = "st").kind)
     }
 
