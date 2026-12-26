@@ -6038,7 +6038,12 @@ class MapViewModel @Inject constructor(
         // Capture the placeholder so the async resolve can gate on FULL equality (name AND location) — two
         // same-named POIs tapped in quick succession (a chain's two branches) otherwise let the slower
         // resolve for the first hijack the second's sheet, since the old gate matched name only (audit 2026-07-06).
-        val placeholder = seed ?: Place(id = app.vela.core.model.LabelPlace.basemapId(name), name = name, location = location)
+        val airport = if (seed == null) app.vela.core.airport.AirportTap.parseKind(poiKind) else null
+        val airportQueries = airport?.let { app.vela.core.airport.AirportTap.queries(name, it.code) }.orEmpty()
+        val placeholder = seed ?: Place(
+            id = app.vela.core.model.LabelPlace.basemapId(name), name = name, location = location,
+            category = if (airport != null) "Airport" else null,
+        )
         // A transit STOP is usually named by its intersection ("Main St & 1st Ave"), and Google resolves
         // that bare string to the road JUNCTION, not the stop - so a tapped stop opened as an "Intersection"
         // with no board (issue #71 follow-up; verified in a live capture: "<x> & <y>" -> Intersection,
@@ -6051,7 +6056,7 @@ class MapViewModel @Inject constructor(
         // station never linked; its lookup searched "<name> transit stop", kept only transit
         // listings, found none, and the unlimited transit cap hid that). The same exclusion list
         // the results use for "is this a stop" decides it here.
-        val transitHint = poiKind?.lowercase()?.takeUnless { NON_TRANSIT_CAT.containsMatchIn(it) || "service station" in it }?.let { k ->
+        val transitHint = poiKind?.lowercase()?.takeIf { airport == null }?.takeUnless { NON_TRANSIT_CAT.containsMatchIn(it) || "service station" in it }?.let { k ->
             when {
                 "bus" in k -> "bus stop"
                 "tram" in k || "light_rail" in k -> "tram stop"
@@ -6062,7 +6067,7 @@ class MapViewModel @Inject constructor(
                 else -> null
             }
         }
-        val searchQuery = if (transitHint != null && !name.lowercase().contains(transitHint)) "$name $transitHint" else name
+        val searchQuery = airportQueries.firstOrNull() ?: if (transitHint != null && !name.lowercase().contains(transitHint)) "$name $transitHint" else name
         // The sheet shows its loading skeleton while the tap is looked up (user 2026-09-22): only
         // when a lookup will actually run, and not for a transit stop, whose board has its own
         // loading state and which usually has no photos or rating to wait for.
@@ -6146,10 +6151,21 @@ class MapViewModel @Inject constructor(
             val tTap = android.os.SystemClock.elapsedRealtime()
             var tSearch = 0L
             val resolved = if (remembered != null) (remembered to emptyList<Place>()) else runCatching {
-                val results = dataSource.searchOnce(searchQuery, location)
+                // An airport's listing can be kilometers from the tapped point: a wider area than a shop's.
+                suspend fun airportSearch(q: String) = dataSource.search(q, location, spanMeters = app.vela.core.airport.AirportTap.SEARCH_SPAN_M).places
+                var results = if (airport != null) airportSearch(searchQuery) else dataSource.searchOnce(searchQuery, location)
                 tSearch = android.os.SystemClock.elapsedRealtime() - tTap
                 var tapWhy = "" // filled by the business branch below, printed with the tap line
-                val pick = if (transitHint != null) {
+                val pick = if (airport != null) {
+                    fun best() = app.vela.core.airport.AirportTap.pick(name, airport.code, location, results)
+                    var found = best()
+                    for (q in airportQueries.drop(1)) {
+                        if (found != null) break
+                        results = runCatching { airportSearch(q) }.getOrNull()?.ifEmpty { null } ?: continue
+                        found = best()
+                    }
+                    found
+                } else if (transitHint != null) {
                     // Transit tap: pick the OPERATING stop, not the nearest/most-reviewed thing at the
                     // coordinate. A stop's spot usually ALSO has a road junction (Google's "Intersection")
                     // and can carry a stale PERMANENTLY-CLOSED old shelter; nearest/most-reviewed lands on
@@ -6312,6 +6328,7 @@ class MapViewModel @Inject constructor(
                 // tap keeps the bare label at its own coordinates instead of a stranger.
                 val maxM = when {
                     transitHint != null -> Double.MAX_VALUE
+                    airport != null -> app.vela.core.airport.AirportTap.CAP_M
                     poiKind?.lowercase() in SETTLEMENT_KINDS -> 30_000.0
                     else -> BUSINESS_TAP_CAP_M
                 }

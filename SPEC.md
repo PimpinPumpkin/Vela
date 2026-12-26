@@ -6782,6 +6782,11 @@ again with `hl=<that language>` (`MapDataSource.search(lang)`), keeps the listin
 and fetches the nearest one's copy in the app's language by its own name. The copy replaces it
 when the feature ids match. Two requests at most.
 
+- **An airport's label** (`AirportTap`). The basemap gives its codes and a point in the middle of the airfield. It is searched by name
+  and code, by name, by code and as "airport", until one answers, over 8 km; the pick is an airport's own listing within 6 km
+  whose name or code agrees, the best reviewed first. Parking, hotels, car rental and stations that carry the airport's name
+  never are. The categories are known in about 30 languages. With the app in English the label's English name shows.
+
 ### 5.6 Search and results
 
 - A query runs three pages of 20 over the viewport window. When the user is inside the window
