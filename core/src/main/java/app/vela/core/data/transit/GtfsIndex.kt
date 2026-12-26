@@ -17,6 +17,8 @@ class GtfsIndex(val agencies: List<Agency>, val routes: List<Route>, val stops: 
     private val routeIds = routes.mapTo(HashSet()) { it.id }
 
     fun hasRoute(id: String) = id in routeIds
+    /** Whether [key] is an agency's id or name here. */
+    fun hasAgency(key: String) = norm(key).let { k -> agencies.any { norm(it.id) == k || norm(it.name) == k } }
     private val stopById by lazy { stops.associateBy { it.id } }
     fun stop(id: String): Stop? = stopById[id]
     fun agencyName(id: String?): String? = agencies.firstOrNull { it.id == id }?.name ?: agencies.singleOrNull()?.name.takeIf { id.isNullOrEmpty() }

@@ -9951,8 +9951,10 @@ OpenStreetMap's own station objects decide.
   schedule is left alone for 10 minutes. A feed whose schedule has no stop within 40 m of the page (150 m
   under the same name) gives nothing, so agencies whose areas overlap never lend each other alerts.
 - `AlertMatcher`: one selector must match in full, so a route and a stop together mean "this line at this
-  stop". A route id the schedule lacks is tried as a short name, an agency as its name. Alerts that name the
-  stop come first, then its lines, then the whole agency. An alert about one trip is left out.
+  stop". A route id the schedule lacks is tried as a short name, an agency as its name. An agency id the schedule
+  knows neither way (the New York subway's alerts say `MTASBWY`, its schedule `MTA NYCT`) is passed over when the
+  selector also names a route or a stop, which still have to match. Alerts that name the stop come first, then its
+  lines, then the whole agency. An alert about one trip is left out.
 - The text is the agency's own, in the app's language where the feed has it, else English, else as written.
   Words tagged as any other language (`Alert.foreign`) stay behind "Show original", under a title made of the
   alert's effect and cause, such as "Detour (construction)". Untagged words are shown as they are.

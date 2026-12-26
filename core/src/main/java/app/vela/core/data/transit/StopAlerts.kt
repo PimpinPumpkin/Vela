@@ -14,7 +14,8 @@ import java.io.InputStream
 /**
  * Which service alerts apply to a stop page. Pure. An alert applies when one of its selectors matches in full: a selector with
  * a route and a stop means "this line at this stop". Some agencies name a route by its short name ("93") where the schedule's id
- * is "93-20800", or the agency by its name, so an id the schedule does not know falls back to the name.
+ * is "93-20800", or the agency by its name, so an id the schedule does not know falls back to the name. An agency the schedule
+ * knows neither way (the New York subway's "MTASBWY" for "MTA NYCT") says nothing where a route or a stop is named too.
  */
 internal object AlertMatcher {
     /** The stop page as the schedule knows it. */
@@ -52,7 +53,9 @@ internal object AlertMatcher {
     /** How close an alert is to the stop: 0 names the stop, 1 its line, 2 the whole agency; null when [sel] is about something else. */
     private fun reach(sel: Selector, stop: Stop, line: Line, index: GtfsIndex): Int? {
         if (sel.tripId != null) return null // one run of a line says nothing about the stop
-        if (sel.agencyId != null && GtfsIndex.norm(sel.agencyId) !in line.agencies) return null
+        if (sel.agencyId != null && GtfsIndex.norm(sel.agencyId) !in line.agencies &&
+            (index.hasAgency(sel.agencyId) || (sel.routeId == null && sel.stopId == null))
+        ) return null
         if (sel.routeType != null && sel.routeType !in line.types) return null
         if (sel.routeId != null && sel.routeId !in line.routeIds && (index.hasRoute(sel.routeId) || GtfsIndex.norm(sel.routeId) !in line.names)) return null
         if (sel.stopId != null && sel.stopId !in stop.stopIds) return null

@@ -48,6 +48,26 @@ class StopAlertsTest {
         assertEquals(listOf("line here", "line", "agency"), s.elm5())
     }
 
+    @Test fun anAgencyIdTheScheduleDoesNotKnowIsPassedOverBesideALineOrStop() {
+        val s = alerts(
+            alert("line here", AlertBytes.sel(agency = "DT-BUS", route = "22", stop = "101")),
+            alert("line", AlertBytes.sel(agency = "DT-BUS", route = "22")),
+            alert("other line", AlertBytes.sel(agency = "DT-BUS", route = "23-1")),
+            alert("whole agency", AlertBytes.sel(agency = "DT-BUS")),
+        )
+        assertEquals(listOf("line here", "line"), s.elm5())
+        assertEquals(listOf("line here", "line"), s.line(38.54, -121.74, "22", "en", false).map { it.header })
+    }
+
+    @Test fun anotherAgencyOfTheSameScheduleStaysOut() {
+        val two = GtfsIndex.parse(
+            tables + ("agency.txt" to "agency_id,agency_name\nD,Davis Transit\nY,Yolo Bus\n") +
+                ("routes.txt" to "route_id,agency_id,route_short_name,route_long_name,route_type\n22-1,D,22,Campus,3\n"),
+        )
+        val s = StopAlerts(listOf(feed("a")), { clock }, { emptyMap() }, { AlertBytes.feed(0L, alert("theirs", AlertBytes.sel(agency = "Y", route = "22"))) }, { two })
+        assertTrue(s.elm5().isEmpty())
+    }
+
     @Test fun aLineHasItsAlertsAtEveryStopAndNoOtherStopsOnes() {
         val s = alerts(
             alert("agency", AlertBytes.sel(agency = "Davis Transit")),
