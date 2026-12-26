@@ -10003,7 +10003,8 @@ private fun DriveGroundEffect(styleRef: Style?, dark: Boolean, amoled: Boolean, 
 @Composable
 private fun DriveWidthsEffect(styleRef: Style?, drive: Boolean, view3d: Boolean) {
     LaunchedEffect(drive, view3d, styleRef) {
-        val style = styleRef ?: return@LaunchedEffect
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val style = styleRef?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         // Only a style painted as the Vela look has these widths.
         if (!view3d && style.getLayer(MapGround.FAR_LAYER) != null) runCatching { widenStreets(StyleHost(style), drive = drive) }
     }
