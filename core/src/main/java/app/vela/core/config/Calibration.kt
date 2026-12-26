@@ -77,6 +77,14 @@ data class Calibration(
     val transitPageUrl: String = DEFAULT_TRANSIT_PAGE,
     val placePageUrl: String = DEFAULT_PLACE_PAGE,
     val cidPageUrl: String = DEFAULT_CID_PAGE,
+    // Google Search's photo browser of a place (SPEC 3.7): the pager's batchexecute URL and proto
+    // ({FID} {TOKEN} {FILTER}), and the tab list's URL and proto ({FID}).
+    val searchPhotosUrl: String = DEFAULT_SEARCH_PHOTOS_URL,
+    val searchPhotosProto: String = DEFAULT_SEARCH_PHOTOS_PROTO,
+    val photoTabsUrl: String = DEFAULT_PHOTO_TABS_URL,
+    val photoTabsProto: String = DEFAULT_PHOTO_TABS_PROTO,
+    // The same URL with this proto gives the place's menu as text.
+    val placeMenuProto: String = DEFAULT_PLACE_MENU_PROTO,
     val homeWarmUrl: String = DEFAULT_HOME_WARM,
     val photoWarmUrl: String = DEFAULT_PHOTO_WARM,
     // A shared My Maps map ({MID}, URL-encoded): its KML and the viewer page that names its icons.
@@ -236,7 +244,7 @@ data class Calibration(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
             streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
-            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
+            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint, searchPhotosUrl, photoTabsUrl,
         )
 
     // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
@@ -318,6 +326,16 @@ data class Calibration(
         const val DEFAULT_HOME_WARM = "https://www.google.com/?hl=en&gl=us"
         const val DEFAULT_PHOTO_WARM = "https://www.google.com/maps?hl=en"
         const val DEFAULT_MY_MAPS_KML = "https://www.google.com/maps/d/kml?mid={MID}&forcekml=1"
+        const val DEFAULT_SEARCH_PHOTOS_URL =
+            "https://www.google.com/wizrpcui/_/WizRpcUi/data/batchexecute?rpcids=wTe8We&source-path=%2Fsearch&hl=en&gl=us&rt=c"
+        const val DEFAULT_SEARCH_PHOTOS_PROTO =
+            "[\"{FID}\",null,{TOKEN},\"{FILTER}\",null,null,null,null,null,null,\"LU_PHOTO_GALLERY\",null,null,0]"
+        const val DEFAULT_PHOTO_TABS_URL =
+            "https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetPlaceAttributeServiceBoqProxy?msc=gwsrpc&hl=en&gl=us&reqpld={REQPLD}"
+        const val DEFAULT_PLACE_MENU_PROTO =
+            "[null,[[[\"{FID}\"]],[[32]],[\"local-photo-browser\"],[null,null,[[\"en\"],[\"US\"]]]]]"
+        const val DEFAULT_PHOTO_TABS_PROTO =
+            "[null,[[[\"{FID}\"]],[[21],[35],[4]],[\"local-photo-browser\"],[null,null,[[\"en\"],[\"US\"]]]]]"
         const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
 
         /** The placeholders the code fills in each URL or pb template. A pushed template missing one
@@ -337,6 +355,10 @@ data class Calibration(
             "cidPageUrl" to listOf("{CID}"),
             "myMapsKmlUrl" to listOf("{MID}"),
             "myMapsViewerUrl" to listOf("{MID}"),
+            "searchPhotosProto" to listOf("{FID}", "{TOKEN}", "{FILTER}"),
+            "photoTabsUrl" to listOf("{REQPLD}"),
+            "photoTabsProto" to listOf("{FID}"),
+            "placeMenuProto" to listOf("{FID}"),
         )
 
         // By-panoid metadata (photometa/v1). `!3m3!1m2!1e2!2s{PANOID}` selects the pano.
@@ -460,6 +482,10 @@ data class Calibration(
             // The place's country as two letters ("US"); absent on a business that hides its address.
             "region" to listOf(1, 243),
             "website" to listOf(1, 7, 0),
+            // The listing's text menus ([sections] at [1] of each) and the dishes marked popular
+            // (name [4], photo [6][0][6][0]).
+            "menus" to listOf(1, 125, 0),
+            "menuHighlights" to listOf(1, 120, 4, 0, 1),
             // Action link (Google's "Book online" / "Reserve a table" / "Order online"
             // button): the primary action node at [1][75][0][0][5] — label [0], URL [1][2][0].
             // The label adapts per business type (booking salon, reservations restaurant, …).
