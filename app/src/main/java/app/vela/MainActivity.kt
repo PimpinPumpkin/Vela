@@ -56,7 +56,12 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && handOffToOwnTask()) return
-        enableEdgeToEdge()
+        // The map and the sheets keep their own colors under the navigation bar. The default lays a veil there: Android 10 and
+        // later a gray one over the height of three buttons, older versions a nearly opaque color.
+        enableEdgeToEdge(
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         // A language change re-creates this Activity so the whole UI re-reads localized resources.
         AppLocale.onLocaleChanged = { recreate() }
         AppLocale.shown.value = resources.configuration.locales.get(0)

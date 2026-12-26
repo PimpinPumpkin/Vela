@@ -1610,6 +1610,7 @@
     <string name="settings_font">Font</string>
     <string name="settings_font_system">System font</string>
     <string name="settings_font_choose">Choose a font file…</string>
+    <string name="settings_font_google_sans_hint">Google Sans is the font Google draws its own apps in, under the SIL Open Font License 1.1 since 2025. It covers Latin, Greek and Cyrillic letters; other scripts keep the system font.</string>
     <string name="settings_font_flex_hint">Google Sans Flex is the openly licensed sibling of Google\'s own font. It covers Latin letters; other scripts keep the system font.</string>
     <string name="settings_font_vazirmatn_hint">Vazirmatn is an open-licensed Persian and Arabic typeface, bundled under the SIL Open Font License 1.1.</string>
     <string name="settings_font_bad">That file could not be read as a font.</string>

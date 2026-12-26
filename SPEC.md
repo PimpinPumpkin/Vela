@@ -10989,10 +10989,30 @@ reuses it.
   `LayersCorner` (the layers button and its panel), each of which decides for itself when to
   draw.
 
-- UI font: Settings > Appearance > Font offers Google Sans Flex (the default; SIL OFL 1.1, in
-  `res/font`, license in `assets/licenses`), the system font (pref `ui_font_system`), or a
-  user file (`filesDir/fonts/ui.ttf`), through `velaTypography(family)`. Scripts Flex lacks
-  fall through to the system font.
+- UI font: Settings > Appearance > Font (`AppFont`, `FontChoice`) offers Google Sans (the default,
+  stored as no pref), Google Sans Flex (`ui_font_flex`), Vazirmatn (`ui_font_vazirmatn`), the
+  system font (`ui_font_system`), or a user file (`ui_font_name`, `filesDir/fonts/ui.ttf`),
+  through `velaTypography(family, displayFamily, ownSpacing, density)`. The bundled ones are SIL OFL 1.1,
+  in `res/font` with the licenses in `assets/licenses`. Scripts a font lacks fall through to the
+  system font.
+- Google Sans is four static files cut by `scripts/build-ui-fonts.py` from the variable font in
+  `google/fonts` (`ofl/googlesans`, a pinned commit checked by hash): Regular and Medium at
+  optical size 17 (`google_sans_text_*`, body, label, small and medium title styles) and 18
+  (`google_sans_*`, display, headline and large title styles), 1,212 characters each (Latin with
+  Vietnamese, Greek, Cyrillic, punctuation). SemiBold and Bold requests draw the Medium file, with
+  no fake bold. It has its own spacing, so Material's letter spacing is 0 with it; the other fonts
+  keep Material's.
+- Words in buttons, chips and tabs stand on the pixel row an Android TextView gives them. TextView centers
+  a line in whole pixels rounded down, Compose rounds a half up, so 14 sp text stood 1 px low in every
+  button of even height at 280 dpi. `viewLineBoxPx` makes the line box of `labelLarge`, `labelMedium` and
+  `titleSmall` 1 px taller where it differs from the font's line by an even number. Google Sans only,
+  because another font's line is not known in advance. `labelLarge` keeps 0.1 sp between its letters.
+- Dividers are `app.vela.ui.HorizontalDivider`: whole pixels of one color. Material's draws 1 dp into the
+  same room, which is one full row and one pale one at 280 dpi.
+- The system lays nothing over the app under the navigation bar: transparent on every Android version, and
+  the contrast veil of Android 10 and later is off (`MainActivity`).
+- The choice is one `AppFontState` swapped whole. An import of a user's file that finishes after
+  another choice was made changes nothing (`shouldCommitFontImport`).
 
 #### Browse map
 
