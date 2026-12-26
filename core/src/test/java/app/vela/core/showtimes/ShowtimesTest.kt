@@ -168,7 +168,7 @@ class ShowtimesTest {
     }
 
     @Test fun `script keeps the measured selectors and fills its placeholders`() {
-        for (s in listOf("WIDPrb", "lr_c_fcb", "bNg8Rb", "lr_c_vn", "wcluHf", "data-sk", "lr_c_tz_msg", "VelaBridge")) {
+        for (s in listOf("data-date", "data-theater-name", "data-movie-name", "data-sk", "lr_c_vn", "lr_c_tz_msg", "VelaBridge")) {
             assertTrue("script misses $s", s in ShowtimesScript.SCRIPT)
         }
         val rendered = ShowtimesScript.render("\"https://x/\"", "\"7\"")

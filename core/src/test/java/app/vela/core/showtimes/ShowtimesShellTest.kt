@@ -17,13 +17,16 @@ class ShowtimesShellTest {
     @Test fun shellReplyIsNotAPanelAndLogsItsMarkers() {
         val reply = """{"theater":null,"tz":null,"days":[],"shell":true,"bytes":93881,""" +
             """"diag":{"first":{"bytes":93881,"wid":false,"enablejs":true,"refresh":true,"sorry":false,"status":200},""" +
-            """"second":{"bytes":3413,"wid":false,"enablejs":false,"refresh":false,"sorry":true,"status":200,"seiLen":23}}}"""
+            """"live":{"bytes":3413,"wid":0,"enablejs":false,"sorry":true,"path":"/search"}},"found":{"days":0}}"""
         assertFalse(ShowtimesDiag.hasPanel(reply))
         assertEquals(
             "first=[status=200 bytes=93881 wid=0 enablejs=1 refresh=1 sorry=0] " +
-                "second=[status=200 bytes=3413 seiLen=23 wid=0 enablejs=0 refresh=0 sorry=1]",
+                "live=[bytes=3413 wid=0 enablejs=0 sorry=1 path=/search] found=[days=0]",
             ShowtimesDiag.describe(reply),
         )
+        // The refusal page after the shell: nothing more is asked.
+        assertTrue(ShowtimesDiag.refused(reply))
+        assertFalse(ShowtimesDiag.needsScript(reply))
     }
 
     @Test fun liveReplyLogsPollsAndPanelCount() {
@@ -37,8 +40,8 @@ class ShowtimesShellTest {
         assertEquals("", ShowtimesDiag.describe("null"))
         assertEquals("", ShowtimesDiag.describe("""{"days":[]}"""))
         assertEquals(
-            "found=[days=7 movies=12 groups=0 buttons=0 sk=30]",
-            ShowtimesDiag.describe("""{"days":[],"found":{"days":7,"movies":12,"groups":0,"buttons":0,"sk":30}}"""),
+            "found=[days=7 movies=12 sk=30]",
+            ShowtimesDiag.describe("""{"days":[],"found":{"days":7,"movies":12,"sk":30}}"""),
         )
     }
 
@@ -47,13 +50,26 @@ class ShowtimesShellTest {
         assertTrue(shell.contains("http-equiv=\"refresh\""))
         assertFalse(shell.contains("WIDPrb"))
         assertTrue(ShowtimesScript.SCRIPT.contains("http-equiv=\\\"refresh\\\""))
-        assertTrue(ShowtimesScript.SCRIPT.contains("diag.second"))
+        assertFalse(ShowtimesScript.SCRIPT.contains("&sei="))
+    }
+
+    @Test fun onlyThePageThatNeedsItsScriptIsLoadedAndOnlyARefusalPageCountsAsOne() {
+        fun reply(mark: String, days: Int = 0) = """{"days":[],"diag":{"first":{$mark}},"found":{"days":$days}}"""
+        val needs = reply(""""status":200,"enablejs":true,"sorry":false,"bytes":94000""")
+        assertTrue(ShowtimesDiag.needsScript(needs))
+        assertFalse(ShowtimesDiag.refused(needs))
+        assertFalse(ShowtimesDiag.needsScript(reply(""""status":200,"enablejs":false,"bytes":900000""")))
+        assertFalse(ShowtimesDiag.needsScript(reply(""""status":200,"enablejs":true,"bytes":900000""", days = 7)))
+        assertTrue(ShowtimesDiag.refused(reply(""""status":429,"sorry":false,"bytes":3000""")))
+        assertTrue(ShowtimesDiag.refused(reply(""""status":200,"path":"/sorry/index","bytes":3000""")))
+        assertFalse(ShowtimesDiag.refused(reply(""""status":200,"sorry":true,"bytes":900000""")))
+        assertTrue(ShowtimesDiag.describe("""{"days":[],"shape":"div[data-date]{div.a}"}""").endsWith("shape=div[data-date]{div.a}"))
     }
 
     @Test fun liveScriptPollsForThePanelAndSharesTheWalk() {
         val js = ShowtimesScript.renderLive("\"9\"")
         assertTrue(js.contains("var id = \"9\""))
-        assertTrue(js.contains("div.WIDPrb[data-date]"))
+        assertTrue(js.contains("[data-date][data-theater-name]"))
         assertTrue(js.contains("8000"))
         assertTrue(js.contains("function walk(doc"))
         assertTrue(ShowtimesScript.SCRIPT.contains("function walk(doc"))

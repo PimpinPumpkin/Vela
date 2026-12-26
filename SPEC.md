@@ -1163,14 +1163,28 @@ the page fills it after load, and a small stub sits beside it.
   an empty block through a 10 to 20 second fetch that brings no chart.
 - A movie theater has a Showtimes tab, right after Overview, and a short block on Overview with the first two
   films of the day. The tab has a day menu, then each film with one row of times per format (Standard, IMAX,
-  Dolby Cinema, ...). Times that have passed are left out. They come from the showtimes panel of Google
-  Search's page for the theater's name, up to seven days, read in the hidden popular times page
-  (`WebPopularTimesFetcher.fetchShowtimesJson`, `ShowtimesScript`): a `fetch` first, then one navigation when
-  Google answers with a page that needs its script. The city is added to a short name, and to any name that
-  finds no panel. A panel of another theater is not used (`ShowtimesPolicy.nameMatches`). One look per
-  theater opened, kept 30 minutes in memory (`ShowtimesRepository`); not with "Use less data" and not during
-  a drive. The panel writes a time as the theater's wall clock, so "now" is compared on the theater's own
-  clock and the page names its zone.
+  Dolby Cinema, ...). Times that have passed are left out. The line under them names the source, one of the two
+  below, never both; where neither has a time there is no tab. Kept 30 minutes in memory
+  (`ShowtimesRepository`); not with "Use less data" and not during a drive.
+- First source: the showtimes panel of Google Search's page for the theater, up to seven days, read in the
+  hidden popular times page (`WebPopularTimesFetcher.fetchShowtimesJson`, `ShowtimesScript`). One `fetch`, the
+  city from the address in the query (`ShowtimesPolicy.searchQuery`). Only a reply that is the page needing its
+  script, with no day in it, is then loaded as a page, once. The panel is read by its data attributes
+  (`data-date`, `data-theater-name`, `data-movie-name`, `data-sm`, `data-sk`, `data-st`), not by class names;
+  days with no film read log the first day's tags and attribute names (`shape=`, `VelaShowtimes`). A panel of
+  another theater is not used (`ShowtimesPolicy.nameMatches`). A theater Google gave nothing for is not asked
+  again for 30 minutes. A refusal (429, the `/sorry` or "unusual traffic" page) ends the ask at once: nothing
+  is loaded or solved, and no showtimes page is asked for any theater for 30 minutes, a restart included. The
+  popular times page is a separate ask and behaves as before. The panel writes a time as the theater's wall
+  clock, so "now" is compared on the theater's own clock and the page names its zone.
+- Second source, when the first gives nothing, during its pause, or with "Use Vela without Google": the data
+  the theater publishes on its own site (`TheaterSite`, `SchemaShowtimes`): schema.org `ScreeningEvent`,
+  `VisualArtsEvent`, or an `Event` of a `Movie`, on the place's website and on one more page, the Veezi ticket
+  shop it links or its own listing page. `robots.txt` is obeyed, no cookie is kept or sent, and a site that
+  answers 401, 403 or 429 is left alone for an hour. A page listing several venues keeps this theater's. A time
+  written in UTC is moved to the theater's zone; up to fourteen days with shows are kept, and a tap on a time
+  opens its ticket page (not with external links hidden). Most large chains refuse such a request or publish no
+  such data, so for them only Google's panel counts.
 - The popular times card (`PopularTimesUi.kt`) shows one day at a time, Sunday first, from the day
   menu or by a swipe. "Now" is the place's own clock, and before 4 a.m. it is still the day before,
   as in Google's data. The axis is every hour of the longest day, open or not, with no label on its

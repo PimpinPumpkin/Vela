@@ -72,7 +72,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
   Google's full page.
 - Photos in a grid by category with a full-screen viewer.
-- A movie theater's showtimes for the next days, by film and format.
+- A movie theater's showtimes for the next days, by film and format, with who they are from: Google, or
+  the theater's own web site, where a tap on a time opens its ticket page.
 - Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
   people usually stay.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.

@@ -86,11 +86,11 @@ class ShowtimesLoadTest {
         assertFalse("desktop UA must not be mobile", "Mobile" in ua || "Android" in ua)
     }
 
-    @Test fun `script reports shell and bytes and keeps sei follow-up`() {
-        for (s in listOf("WIDPrb", "lr_c_fcb", "bNg8Rb", "lr_c_vn", "wcluHf", "data-sk", "lr_c_tz_msg", "VelaBridge")) {
+    @Test fun `script reports shell and bytes and asks once`() {
+        for (s in listOf("data-date", "data-theater-name", "data-movie-name", "data-sk", "data-st", "lr_c_vn", "lr_c_tz_msg", "VelaBridge")) {
             assertTrue("script misses $s", s in ShowtimesScript.SCRIPT)
         }
-        assertTrue("sei follow missing", "enablejs" in ShowtimesScript.SCRIPT && "&sei=" in ShowtimesScript.SCRIPT)
+        assertEquals("one request", 1, Regex("fetch\\(").findAll(ShowtimesScript.SCRIPT).count())
         assertTrue("shell flag missing", "\"shell\"" in ShowtimesScript.SCRIPT || "shell" in ShowtimesScript.SCRIPT)
         assertTrue("bytes flag missing", "bytes" in ShowtimesScript.SCRIPT)
     }
@@ -109,13 +109,23 @@ class ShowtimesLoadTest {
     }
 
     @Test fun `shell empty yields null`() {
-        // Shell probe shape: first HTML carried no panel (days 0), sei follow-up blocked too.
+        // Shell probe shape: the HTML carried no panel (days 0).
         assertNull(
             ShowtimesJson.parse(
                 """{"theater":null,"tz":null,"shell":true,"bytes":94314,"days":[]}""",
                 nowSec = 1L,
             ),
         )
+    }
+
+    // What the script's walk returns for a hand-made panel read by its data attributes.
+    @Test fun `the walk of a made-up panel parses by format`() {
+        val raw = checkNotNull(ShowtimesLoadTest::class.java.getResource("/showtimes/showtimes-attrs-1d.json")).readText()
+        val m = ShowtimesJson.parse(raw, nowSec = 1L)!!
+        assertEquals("Example Cinema 16", m.theaterName)
+        assertEquals(listOf("IMAX" to 1798289100L, "Standard" to 1798294500L),
+            m.days.single().films.single().formats.map { it.label to it.times.single().epochSeconds })
+        assertEquals("Google", m.source)
     }
 
     @Test fun `applies to the phone theater category`() {

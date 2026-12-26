@@ -33,7 +33,7 @@ object ShowtimesJson {
         val days = root["days"]?.takeIf { it !is JsonNull }
             ?.let { it as? JsonArray }?.mapNotNull { parseDay(it, nowSec, theater) }.orEmpty()
         if (days.isEmpty()) return null
-        return TheaterShowtimes(theaterName = theater.orEmpty(), timeZoneNote = tz, days = days)
+        return TheaterShowtimes(theaterName = theater.orEmpty(), timeZoneNote = tz, days = days, source = "Google")
     }
 
     /** Recompute [ShowTime.past] for a cached model (a reopen past the TTL sees fresh flags). */

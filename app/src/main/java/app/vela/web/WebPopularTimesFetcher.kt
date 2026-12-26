@@ -322,13 +322,15 @@ class WebPopularTimesFetcher @Inject constructor(
         val gl = DiagRegion.of(context).lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
         val url = calibration.current().searchPopularTimes(enc("$query showtimes"), enc(hl), gl)
         val raw = session {
-            // 1. Same-origin fetch of the Search page (and of the shell's `&sei=` continuation).
+            // 1. Same-origin fetch of the Search page.
             val first = request(TOTAL_TIMEOUT_MS) { id ->
                 ensureWarm()
                 evaluate(ShowtimesScript.render(jsStr(url), jsStr(id)))
             }
             if (first != null) logShowtimesFetch("fetch", first)
-            if (ShowtimesDiag.hasPanel(first)) return@session first
+            // Nothing more unless it is the page that needs its script: not after a refusal, a failed fetch or a page
+            // that already held its days.
+            if (!ShowtimesDiag.needsScript(first)) return@session first
             // 2. A real navigation: the page's own script answers the shell, then the panel is read
             //    from the live DOM (desktop user agent, JavaScript on).
             val live = try {
@@ -343,7 +345,7 @@ class WebPopularTimesFetcher @Inject constructor(
                 withContext(NonCancellable + Dispatchers.Main) { webView?.let { runCatching { it.stopLoading(); it.loadUrl("about:blank") } }; warm = null }
             }
             logShowtimesFetch("live", live)
-            if (ShowtimesDiag.hasPanel(live)) live else first ?: live
+            if (ShowtimesDiag.hasPanel(live) || ShowtimesDiag.refused(live)) live else first ?: live
         }
         return raw?.takeIf { it.isNotBlank() && it.trim() != "null" }
     }

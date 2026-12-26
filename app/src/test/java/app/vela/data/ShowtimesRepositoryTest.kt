@@ -39,7 +39,7 @@ class ShowtimesRepositoryTest {
         assertEquals("AMC Metreon 16", first.theaterName)
         assertEquals(2, first.days.size)
         assertEquals(3, first.allFilms().size)
-        assertEquals("AMC Metreon 16", lastQuery)
+        assertEquals("AMC Metreon 16 San Francisco", lastQuery)
         assertEquals(1, pageCalls)
         now += 29 * 60 * 1_000L
         r.load(theater("AMC Metreon 16", "135 4th St, San Francisco, CA 94103"))
@@ -49,12 +49,16 @@ class ShowtimesRepositoryTest {
         assertEquals(2, pageCalls)
     }
 
-    @Test fun `an empty answer is never cached`() = runBlocking {
+    @Test fun `an empty answer is not kept as showtimes, and Google is not asked for it again at once`() = runBlocking {
         pageBody = ""
         val r = repo()
         val place = theater("Regal Davis", "420 G St, Davis, CA 95616")
         assertNull(r.load(place))
         assertNull(r.load(place))
+        assertEquals(1, pageCalls)
+        now += 31 * 60 * 1_000L
+        pageBody = fixture("showtimes-amc-2d.json")
+        assertNull(r.load(place)) // another theater's panel
         assertEquals(2, pageCalls)
     }
 
@@ -64,7 +68,7 @@ class ShowtimesRepositoryTest {
         val place = theater("AMC Metreon 16", "135 4th St, San Francisco, CA 94103")
         assertNull(r.load(place))
         assertNull(r.load(place))
-        assertEquals(2, pageCalls)
+        assertEquals(1, pageCalls)
     }
 
     @Test fun `non-theaters and gated modes answer null without a fetch`() = runBlocking {
@@ -82,6 +86,36 @@ class ShowtimesRepositoryTest {
             assertNull(r.load(theater("AMC Metreon 16")))
         } finally {
             LowDataMode.enabled = false
+        }
+        assertEquals(0, pageCalls)
+    }
+
+    private val ownSite = app.vela.core.showtimes.TheaterSite({ url ->
+        app.vela.core.showtimes.SitePage(
+            200, url,
+            """<script type="application/ld+json">{"@type":"ScreeningEvent","name":"Paper Boats","startDate":"2099-03-02T18:00"}</script>""",
+        )
+    })
+
+    private fun withSite(name: String) = theater(name).copy(website = "https://www.orchard.example/")
+
+    @Test fun `the theater's own site answers only when Google's panel does not`() = runBlocking {
+        val r = repo().also { it.site = ownSite }
+        pageBody = fixture("showtimes-amc-2d.json")
+        assertEquals("Google", r.load(withSite("AMC Metreon 16"))!!.source)
+        pageBody = ""
+        val own = r.load(withSite("Regal Davis").copy(id = "p2"))!!
+        assertEquals("orchard.example", own.source)
+        assertEquals(listOf("Paper Boats"), own.allFilms().map { it.title })
+    }
+
+    @Test fun `without Google only the theater's own site is read`() = runBlocking {
+        val r = repo().also { it.site = ownSite }
+        NoGoogle.enabled = true
+        try {
+            assertEquals("orchard.example", r.load(withSite("AMC Metreon 16"))!!.source)
+        } finally {
+            NoGoogle.enabled = false
         }
         assertEquals(0, pageCalls)
     }

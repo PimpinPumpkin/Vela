@@ -18,25 +18,47 @@ object ShowtimesDiag {
     fun hasPanel(raw: String?, nowSec: Long = System.currentTimeMillis() / 1000): Boolean =
         ShowtimesJson.parse(raw, nowSec) != null
 
-    /** True when [raw] holds no panel page at all: blank, "null", or a reply whose `days` list is empty. A panel with days but no films is a theater with nothing showing, not a miss. */
-    fun noPanelPage(raw: String?): Boolean {
-        if (raw.isNullOrBlank() || raw.trim() == "null") return true
-        val days = runCatching { (json.parseToJsonElement(raw) as? JsonObject)?.get("days") }.getOrNull()
-            ?: return false
-        return (days as? kotlinx.serialization.json.JsonArray)?.isEmpty() == true
+    /** Google's refusal page is a few kilobytes; a results page can say "unusual traffic" in passing. */
+    private const val SORRY_PAGE_BYTES = 20_000
+
+    /** True when a reply with no day in it is Google's refusal: status 429, its `/sorry` address, or its short
+     *  "unusual traffic" page (with the human check). */
+    fun refused(raw: String?): Boolean {
+        val diag = obj(raw)?.get("diag") as? JsonObject ?: return false
+        if (dayBlocks(raw)) return false
+        return diag.values.filterIsInstance<JsonObject>().any { m ->
+            (m["status"] as? JsonPrimitive)?.intOrNull == 429 ||
+                (m["path"] as? JsonPrimitive)?.content.orEmpty().startsWith("/sorry") ||
+                (m["sorry"] as? JsonPrimitive)?.booleanOrNull == true && ((m["bytes"] as? JsonPrimitive)?.intOrNull ?: 0) < SORRY_PAGE_BYTES
+        }
     }
 
-    /** `first=[...] second=[...] live=[...] found=[...]` for the parts the reply carries; blank when none. */
+    /** True when the fetched page is the one that needs its script, without a day in it: only that is loaded as a page. */
+    fun needsScript(raw: String?): Boolean {
+        val first = (obj(raw)?.get("diag") as? JsonObject)?.get("first") as? JsonObject ?: return false
+        return !dayBlocks(raw) && !refused(raw) && (first["enablejs"] as? JsonPrimitive)?.booleanOrNull == true
+    }
+
+    private fun obj(raw: String?): JsonObject? = runCatching { json.parseToJsonElement(raw.orEmpty()) as? JsonObject }.getOrNull()
+
+    /** True when the page held day blocks, whether or not a film was read from them. */
+    fun dayBlocks(raw: String?): Boolean {
+        val found = obj(raw)?.get("found") as? JsonObject ?: return false
+        return ((found["days"] as? JsonPrimitive)?.intOrNull ?: 0) > 0
+    }
+
+    /** `first=[...] live=[...] found=[...]` for the parts the reply carries, and `shape=` where days held no film; blank when none. */
     fun describe(raw: String?): String {
         if (raw.isNullOrBlank() || raw.trim() == "null") return ""
         val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return ""
         val diag = root["diag"] as? JsonObject
-        val parts = listOf("first", "second", "live").map { it to diag?.get(it) } + ("found" to root["found"])
-        return parts.mapNotNull { (k, v) -> (v as? JsonObject)?.let { "$k=[" + part(it) + "]" } }.joinToString(" ")
+        val parts = listOf("first", "live").map { it to diag?.get(it) } + ("found" to root["found"])
+        val shape = (root["shape"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { listOf("shape=$it") }.orEmpty()
+        return (parts.mapNotNull { (k, v) -> (v as? JsonObject)?.let { "$k=[" + part(it) + "]" } } + shape).joinToString(" ")
     }
 
     private fun part(o: JsonObject): String =
-        listOf("status", "bytes", "seiLen", "polls", "ms", "wid", "enablejs", "refresh", "sorry", "path", "days", "movies", "groups", "buttons", "sk").mapNotNull { k ->
+        listOf("status", "bytes", "polls", "ms", "wid", "enablejs", "refresh", "sorry", "path", "days", "movies", "sk").mapNotNull { k ->
             val p = o[k] as? JsonPrimitive ?: return@mapNotNull null
             val v = p.booleanOrNull?.let { if (it) "1" else "0" } ?: p.intOrNull?.toString() ?: p.content.take(24)
             "$k=$v"

@@ -4,7 +4,8 @@ import app.vela.core.model.Place
 
 /**
  * Up to seven days of films at one movie theater, each film's times grouped by format (Standard, IMAX,
- * Dolby Cinema, ...), read from the showtimes panel of Google Search ([ShowtimesScript], [ShowtimesJson]).
+ * Dolby Cinema, ...), read from the showtimes panel of Google Search ([ShowtimesScript], [ShowtimesJson]) or,
+ * when that has none, from the data on the theater's own web site ([TheaterSite], [SchemaShowtimes]).
  */
 data class TheaterShowtimes(
     val theaterName: String,
@@ -12,6 +13,8 @@ data class TheaterShowtimes(
     val days: List<ShowDay>,
     /** The cinema's own zone, stamped by the sheet; its wall clock is what [ShowTime.epochSeconds] counts. Null: the phone's. */
     val zone: app.vela.core.util.PlaceZone? = null,
+    /** Who the times are from, shown under them: "Google", or the theater site's host. */
+    val source: String? = null,
 ) {
     /** Total showtimes across all days (what the sheet logs). */
     val totalTimes: Int get() = days.sumOf { d -> d.films.sumOf { f -> f.formats.sumOf { it.times.size } } }
@@ -51,6 +54,8 @@ data class ShowTime(
     val label: String,
     /** True when the time is already past (kept, flagged). */
     val past: Boolean = false,
+    /** The page that sells this screening, when the source gives one. */
+    val url: String? = null,
 )
 
 /**
@@ -122,14 +127,20 @@ object ShowtimesPolicy {
         return parts[idx].takeIf { it.isNotBlank() }
     }
 
-    /** The query for one more ask after a miss: the name with the theater's locality, or null when that is the query already asked or there is no locality. */
+    /** The name with the theater's locality, or null when that is [asked] already or there is no locality. */
     fun retryQuery(name: String, address: String?, asked: String): String? {
         val city = localityOf(address) ?: return null
         if (name.contains(city, ignoreCase = true)) return null
         return "$name $city".takeUnless { it.equals(asked, ignoreCase = true) }
     }
 
+    /** The one query asked: [queryFor], with the theater's locality added where the address gives one. */
+    fun searchQuery(name: String, address: String?): String = queryFor(name, address).let { retryQuery(name, address, it) ?: it }
+
     private val STOPWORDS = setOf("the", "cinema", "cinemas", "theater", "theaters", "theatre", "theatres", "and", "movie", "movies", "vip")
+
+    /** True when the two names have a word in common, generic ones aside. */
+    fun sharesWord(a: String, b: String): Boolean = tokens(a).any { it in tokens(b) }
 
     private fun tokens(s: String): Set<String> =
         s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() && it !in STOPWORDS }.toSet()

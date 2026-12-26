@@ -1,30 +1,47 @@
 package app.vela.data
 
+import android.content.Context
 import android.util.Log
 import app.vela.core.data.LowDataMode
 import app.vela.core.data.NoGoogle
 import app.vela.core.model.Place
+import app.vela.core.showtimes.SchemaShowtimes
+import app.vela.core.showtimes.ShowtimesDiag
 import app.vela.core.showtimes.ShowtimesJson
 import app.vela.core.showtimes.ShowtimesPolicy
 import app.vela.core.showtimes.TheaterShowtimes
+import app.vela.core.showtimes.TheaterSite
+import app.vela.core.util.PlaceZones
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * A movie theater's showtimes: one hidden page per theater opened (Google Search's own showtimes panel,
- * [app.vela.web.WebPopularTimesFetcher]), kept 30 minutes in memory. A page without a panel or with another
- * theater's is not kept. Nothing is asked for another kind of place, with "Use Vela without Google" or with
- * "Use less data". Closing the place ends the wait.
+ * A movie theater's showtimes from one of two sources, never both: Google Search's own showtimes panel
+ * (one hidden page, [app.vela.web.WebPopularTimesFetcher]) and, when that gives none or with "Use Vela
+ * without Google", the data on the theater's own web site ([TheaterSite]). Kept 30 minutes in memory. A
+ * page without a panel or with another theater's is not kept. Nothing is asked for another kind of place
+ * or with "Use less data". Closing the place ends the wait.
  */
 @Singleton
 class ShowtimesRepository @Inject constructor() {
     /** Set by Hilt in the app; tests leave it unset and stub [pageFetch] instead. */
     @Inject
     lateinit var web: app.vela.web.WebPopularTimesFetcher
+
+    /** For the theater's own site; tests leave it unset and set [site] instead. */
+    @Inject
+    lateinit var http: OkHttpClient
+
+    /** The theater-site source. */
+    internal var site: TheaterSite? = null
+        get() = field ?: (if (::http.isInitialized) TheaterSite(http).also { field = it } else null)
 
     /** Test seam: the hidden-page fetch. Production delegates to the hidden WebView. */
     internal var pageFetch: (suspend (Place, String) -> String?)? = null
@@ -36,7 +53,24 @@ class ShowtimesRepository @Inject constructor() {
 
     private val mem = HashMap<String, Entry>()
 
-    suspend fun load(place: Place): TheaterShowtimes? {
+    /** Theaters Google gave nothing for, and when: not asked again for [HOLD_MS]. */
+    private val missed = HashMap<String, Long>()
+
+    @Volatile private var memHeldUntil = 0L
+
+    /** The end of the pause after Google refuses, stored so a restart keeps it; tests keep it in memory. */
+    internal var readHeld: () -> Long = { memHeldUntil }
+    internal var writeHeld: (Long) -> Unit = { memHeldUntil = it }
+
+    @Inject
+    fun keepPause(@ApplicationContext context: Context) {
+        val prefs = context.getSharedPreferences("vela_showtimes", Context.MODE_PRIVATE)
+        readHeld = { prefs.getLong(HELD_KEY, 0L) }
+        writeHeld = { prefs.edit().putLong(HELD_KEY, it).apply() }
+    }
+
+    /** [website] is asked for only when the theater's own site is needed, so it may wait for the place's details. */
+    suspend fun load(place: Place, website: suspend () -> String? = { place.website }): TheaterShowtimes? {
         if (!ShowtimesPolicy.appliesTo(place)) {
             logSkip("not-theater")
             return null
@@ -45,7 +79,7 @@ class ShowtimesRepository @Inject constructor() {
             logSkip("no-name")
             return null
         }
-        if (NoGoogle.enabled || LowDataMode.enabled) {
+        if (LowDataMode.enabled) {
             logSkip("mode")
             return null
         }
@@ -58,45 +92,74 @@ class ShowtimesRepository @Inject constructor() {
         synchronized(mem) { mem[place.id] }?.let { e ->
             if (now - e.at < MEM_TTL_MS) {
                 val hit = ShowtimesJson.refreshPast(e.model, now / 1_000)
-                logOk(hit.allFilms().size, hit.days.size)
+                logOk(hit)
                 return hit
             }
         }
-        val query = ShowtimesPolicy.queryFor(place.name, place.address)
-        var fetched = fetchModel(place, query, now)
-        // A theater far from the phone's map is not found by its name alone (Google's panel follows the searcher's area): one
-        // more ask with the theater's own locality, only after a miss and only when that makes a different query.
-        if (fetched.model == null && fetched.retryable) {
-            ShowtimesPolicy.retryQuery(place.name, place.address, query)?.let {
-                logNone("retry-with-locality")
-                fetched = fetchModel(place, it, now)
-            }
-        }
-        val model = fetched.model ?: return null
-        // A different theater's showtimes are worse than none.
-        if (!ShowtimesPolicy.nameMatches(place.name, model.theaterName)) {
-            logNone("name-mismatch panel=${model.theaterName.take(60).replace('\n', ' ')}")
-            return null
-        }
+        val google = if (NoGoogle.enabled) null else fromGoogle(place, now)
+        val model = google ?: fromSite(place, website, now) ?: return null
         synchronized(mem) {
             if (mem.size >= MAX_MEM) mem.clear()
             mem[place.id] = Entry(now, model)
         }
-        logOk(model.allFilms().size, model.days.size)
+        logOk(model)
         return model
     }
 
-    /** One page fetch and parse for [query]; [retryable] is true only for a page without a panel (an error is final). */
-    private class Fetched(val model: TheaterShowtimes?, val retryable: Boolean)
+    /** One ask of Google per theater opened, its locality in the query from the start: a theater far from the
+     *  phone's map is not found by its name alone (Google's panel follows the searcher's area). None during the
+     *  pause after a refusal, nor again within [HOLD_MS] for a theater it gave nothing for. */
+    private suspend fun fromGoogle(place: Place, now: Long): TheaterShowtimes? {
+        // A stored end further off than a whole pause means the phone's clock moved: not kept.
+        if (readHeld() - now in 1..HOLD_MS) {
+            logSkip("held")
+            return null
+        }
+        if (synchronized(mem) { missed[place.id] }?.let { now - it < HOLD_MS } == true) {
+            logSkip("asked")
+            return null
+        }
+        val model = fetchModel(place, ShowtimesPolicy.searchQuery(place.name, place.address), now)
+        // A different theater's showtimes are worse than none.
+        val ours = model?.takeIf { ShowtimesPolicy.nameMatches(place.name, it.theaterName) }
+        if (model != null && ours == null) logNone("name-mismatch panel=${model.theaterName.take(60).replace('\n', ' ')}")
+        if (ours == null) synchronized(mem) {
+            if (missed.size >= MAX_MEM) missed.clear()
+            missed[place.id] = now
+        }
+        return ours
+    }
 
-    private suspend fun fetchModel(place: Place, query: String, now: Long): Fetched {
+    private suspend fun fromSite(place: Place, website: suspend () -> String?, now: Long): TheaterShowtimes? {
+        val source = site ?: return null
+        val url = website()?.takeIf { it.isNotBlank() } ?: run {
+            logNone("no-website")
+            return null
+        }
+        val model = try {
+            withContext(Dispatchers.IO) {
+                val host = url.toHttpUrlOrNull()?.host?.removePrefix("www.") ?: return@withContext null
+                SchemaShowtimes.build(source.shows(url), place.name, PlaceZones.zoneFor(place), host, now)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logNone("site-error:${e::class.simpleName ?: "Unknown"}")
+            return null
+        }
+        if (model == null) logNone("site-empty")
+        return model
+    }
+
+    /** One page fetch and parse for [query]. A refusal stops every showtimes ask of Google for [HOLD_MS]. */
+    private suspend fun fetchModel(place: Place, query: String, now: Long): TheaterShowtimes? {
         val raw: String? = try {
             pageFetch?.invoke(place, query) ?: web.fetchShowtimesJson(place, query)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
             logNone("error:${e::class.simpleName ?: "Unknown"}")
-            return Fetched(null, false)
+            return null
         }
         try {
             currentCoroutineContext().ensureActive()
@@ -110,13 +173,16 @@ class ShowtimesRepository @Inject constructor() {
             throw e
         } catch (e: Throwable) {
             logNone("error:${e::class.simpleName ?: "Unknown"}")
-            return Fetched(null, false)
+            return null
         }
         if (model == null) {
-            if (raw.isNullOrBlank() || raw.trim() == "null") logNone("no-panel")
+            if (ShowtimesDiag.refused(raw)) {
+                writeHeld(now + HOLD_MS)
+                logNone("refused")
+            } else if (raw.isNullOrBlank() || raw.trim() == "null") logNone("no-panel")
             else logNone("parse-empty")
         }
-        return Fetched(model, model == null && app.vela.core.showtimes.ShowtimesDiag.noPanelPage(raw))
+        return model
     }
 
     private fun logSkip(reason: String) {
@@ -127,13 +193,16 @@ class ShowtimesRepository @Inject constructor() {
         runCatching { Log.i(TAG, "none reason=$reason") }
     }
 
-    private fun logOk(films: Int, days: Int) {
-        runCatching { Log.i(TAG, "ok films=$films days=$days") }
+    private fun logOk(model: TheaterShowtimes) {
+        val from = if (model.source == "Google") "google" else "site"
+        runCatching { Log.i(TAG, "ok films=${model.allFilms().size} days=${model.days.size} from=$from") }
     }
 
     companion object {
         const val TAG = "VelaShowtimes"
         const val MEM_TTL_MS = 30L * 60 * 1_000
+        const val HOLD_MS = 30L * 60 * 1_000
+        private const val HELD_KEY = "googleHeldUntil"
         private const val MAX_MEM = 60
     }
 }

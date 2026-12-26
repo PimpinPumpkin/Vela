@@ -1,5 +1,7 @@
 package app.vela.ui.place
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.vela.R
@@ -54,14 +57,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private const val WEBSITE_WAIT_MS = 6_000L
 
 /**
  * The showtimes of the open movie theater: and which place they are for.
@@ -73,10 +80,14 @@ internal object ShowtimesHolder {
     /** Asks for the showtimes of each movie theater that is opened, and forgets them when it closes. */
     fun bind(scope: CoroutineScope, state: StateFlow<MapUiState>, repo: ShowtimesRepository) {
         scope.launch {
-            state.map { it.selected }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.category == b?.category && a?.placeType == b?.placeType }.collectLatest { p ->
+            // Asked again only when the place changes or turns out to be a theater: a second ask would be a second request.
+            state.map { it.selected }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.let(ShowtimesPolicy::appliesTo) == b?.let(ShowtimesPolicy::appliesTo) }.collectLatest { p ->
                 if (current.value?.first != p?.id) current.value = null
                 if (p == null || current.value != null || !ShowtimesPolicy.appliesTo(p) || state.value.navigating) return@collectLatest
-                repo.load(p)?.let { current.value = p.id to it }
+                // A theater's own site is read only after Google has none, by when the place's details have usually brought the address.
+                repo.load(p) {
+                    withTimeoutOrNull(WEBSITE_WAIT_MS) { state.first { it.selected?.id == p.id && !it.selected.website.isNullOrBlank() } }?.selected?.website
+                }?.let { current.value = p.id to it }
             }
         }
     }
@@ -258,7 +269,20 @@ internal fun ShowtimesTab(
                 ShowtimesFilms(day.films, showtimesDayKind(day, today) == ShowtimesDayKind.TODAY, nowSec, ink, dim)
             }
         }
+        ShowtimesSource(showtimes.source, dim)
     }
+}
+
+/** Who the times are from. */
+@Composable
+private fun ShowtimesSource(source: String?, dim: Color) {
+    if (source == null) return
+    Text(
+        stringResource(R.string.showtimes_source, source),
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+        color = dim,
+        modifier = Modifier.padding(start = SHOWTIMES_TEXT_INSET, top = 10.dp),
+    )
 }
 
 /**
@@ -295,6 +319,7 @@ internal fun OverviewShowtimes(
                 modifier = Modifier.padding(start = SHOWTIMES_TEXT_INSET, top = 10.dp),
             )
         }
+        ShowtimesSource(showtimes.source, dim)
         Spacer(Modifier.height(20.dp))
         ShowtimesDivider(dim)
         ShowtimesFilms(films, showtimesDayKind(day, today) == ShowtimesDayKind.TODAY, nowSec, ink, dim)
@@ -333,7 +358,10 @@ private fun ShowtimesFilms(films: List<FilmShows>, isToday: Boolean, nowSec: Lon
     val accent = MaterialTheme.colorScheme.primary
     val outline = dim.copy(alpha = 0.4f)
     val labelColor = dim
+    val context = LocalContext.current
+    val links = !app.vela.ui.HideExternalLinks.on.value
     films.forEach { film ->
+        val labelled = film.formats.any { it.label.isNotBlank() }
         Text(
             film.title,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, lineHeight = 20.sp),
@@ -346,15 +374,17 @@ private fun ShowtimesFilms(films: List<FilmShows>, isToday: Boolean, nowSec: Lon
         ) {
             film.formats.forEach { format ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        format.label,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = labelColor,
-                        textAlign = TextAlign.End,
-                        maxLines = 2,
-                        modifier = Modifier.width(SHOWTIMES_FORMAT_COLUMN),
-                    )
-                    Spacer(Modifier.width(SHOWTIMES_LABEL_GAP))
+                    if (labelled) {
+                        Text(
+                            format.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                            color = labelColor,
+                            textAlign = TextAlign.End,
+                            maxLines = 2,
+                            modifier = Modifier.width(SHOWTIMES_FORMAT_COLUMN),
+                        )
+                        Spacer(Modifier.width(SHOWTIMES_LABEL_GAP))
+                    }
                     LazyRow(Modifier.weight(1f).showtimesRowBleed(), contentPadding = PaddingValues(end = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(format.times.size, key = { ti -> showtimeChipKey(film.filmId, format.label, format.times[ti].epochSeconds, ti) }) { ti ->
                             val time = format.times[ti]
@@ -364,6 +394,9 @@ private fun ShowtimesFilms(films: List<FilmShows>, isToday: Boolean, nowSec: Lon
                                 accent = accent,
                                 dim = dim,
                                 outline = outline,
+                                onClick = time.url?.takeIf { links }?.let { url ->
+                                    { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+                                },
                             )
                         }
                     }
@@ -399,9 +432,11 @@ private fun ShowtimeChip(
     accent: Color,
     dim: Color,
     outline: Color,
+    onClick: (() -> Unit)? = null,
 ) {
+    val tap = if (onClick == null) Modifier else Modifier.dpadHighlight(SHOWTIMES_CHIP_SHAPE).clickable { onClick() }
     Box(
-        Modifier.height(SHOWTIMES_CHIP_HEIGHT).border(1.dp, outline, SHOWTIMES_CHIP_SHAPE).padding(horizontal = 11.dp),
+        Modifier.height(SHOWTIMES_CHIP_HEIGHT).then(tap).border(1.dp, outline, SHOWTIMES_CHIP_SHAPE).padding(horizontal = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
