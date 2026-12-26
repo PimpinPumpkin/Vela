@@ -85,7 +85,10 @@ bake_obf_hh() {
   local tools="$1" obf="$2" heap="$3" hh cp threads bike=""
   hh="$(dirname "$obf")/hh"; rm -rf "$hh"; mkdir -p "$hh"
   cp="$tools/mapcreator/OsmAndMapCreator.jar:$tools/mapcreator/lib/*"
-  threads="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+  # Shortcut workers each allocate a frontier. Bound their combined heap on CI.
+  local cpus
+  cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+  threads="${VELA_OBF_HH_THREADS:-$(( cpus < 4 ? cpus : 4 ))}"
   ln -s "$obf" "$hh/region.obf"
   ( cd "$hh" \
     && java -Xmx"$heap" -XX:+UseParallelGC -cp "$cp" net.osmand.MainUtilities hh-routing-prepare region.obf --routing_profile=car \
