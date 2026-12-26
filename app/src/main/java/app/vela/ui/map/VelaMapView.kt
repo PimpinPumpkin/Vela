@@ -2234,6 +2234,7 @@ fun VelaMapView(
     // maneuver; the layer itself is built with the rest of the nav labels.
     // Houses in a drive's far, lower-detail tiles (applyBuildingFloor).
     DriveGroundEffect(styleRef, darkTheme, amoled, drive = driveLive && navDriveMode)
+    GoogleAreasEffect(mapRef, styleRef, darkTheme, amoled, drive = driveLive && navDriveMode, picture = satelliteOn)
     LaunchedEffect(driveLive, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         navBuildingFloor = driveLive
@@ -9933,7 +9934,7 @@ private fun paintGround(style: StyleLayers, dark: Boolean, amoled: Boolean, driv
 }
 
 /** Whether [MapGround]'s colors are the ones in use: Modern, and Contrast by day. */
-private fun modernGround(dark: Boolean, amoled: Boolean): Boolean =
+internal fun modernGround(dark: Boolean, amoled: Boolean): Boolean =
     !amoled && !app.vela.ui.MapColors.classic() && !(dark && app.vela.ui.MapColors.contrast())
 
 /** A drive's start and end change the ground's colors on the loaded style, with no reload. */
