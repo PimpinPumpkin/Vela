@@ -66,6 +66,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - A place page with name, category, rating, review count, price level, address, phone, website and
   distance. A long press on the address, phone, website, coordinates or hours copies it.
+- How long the drive from where you are takes, without traffic, on the place's page. Settings >
+  Places turns it off.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
