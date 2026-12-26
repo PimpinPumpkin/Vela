@@ -137,6 +137,13 @@ internal fun chooserOrder(lists: List<PlaceList>): List<PlaceList> {
     return lists.filter { it.id in builtIn }.sortedBy { builtIn.indexOf(it.id) } + lists.filter { it.id !in builtIn }
 }
 
+/** The names the built-in lists are made with where the app has no translation. */
+private val SEEDED_NAMES = mapOf(PlaceList.FAVORITES to "Favorites", PlaceList.WANT_TO_GO to "Want to go", PlaceList.TRAVEL_PLANS to "Travel plans")
+
+/** A built-in list still under its first name reads as [translated]; a name the owner gave shows as typed. */
+internal fun chooserName(id: String, name: String, translated: String?): String =
+    if (translated != null && name == SEEDED_NAMES[id]) translated else name
+
 /** A built-in list still wearing its seeded icon and color takes a lighter tint in dark; a color the owner chose stays.
  *  [listId] is null for Starred places. Nothing stored changes. */
 internal fun chooserListColor(listId: String?, icon: String, color: Long, dark: Boolean): Long {
@@ -344,12 +351,13 @@ internal fun SaveToListSheet(
                         itemsIndexed(ordered, key = { _, l -> l.id }) { index, list ->
                           Column {
                             val checked = list.id in containingIds
-                            val name = when (list.id) {
+                            val translated = when (list.id) {
                                 PlaceList.FAVORITES -> stringResource(R.string.list_favorites)
                                 PlaceList.WANT_TO_GO -> stringResource(R.string.list_want_to_go)
                                 PlaceList.TRAVEL_PLANS -> stringResource(R.string.list_travel_plans)
-                                else -> list.name
+                                else -> null
                             }
+                            val name = chooserName(list.id, list.name, translated)
                             SaveListRow(list.icon, chooserListColor(list.id, list.icon, list.color, dark), name, list.places.size, checked, dark) { if (checked) onToggle(list.id, false) else tick { onToggle(list.id, true) } }
                             // Starred places (the quick-saves) after the last built-in list.
                             if (starred != null && index == defaultCount - 1) StarredRow(starred, starredCount, dark, tapStar)

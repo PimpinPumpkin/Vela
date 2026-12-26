@@ -20,6 +20,13 @@ class SaveSheetTest {
         )
     }
 
+    @Test fun `a renamed built-in list shows its new name, an untouched one the translated one`() {
+        assertEquals("Favoriten", chooserName(PlaceList.FAVORITES, "Favorites", "Favoriten"))
+        assertEquals("TopSpots", chooserName(PlaceList.FAVORITES, "TopSpots", "Favorites"))
+        assertEquals("Trips", chooserName(PlaceList.TRAVEL_PLANS, "Trips", "Travel plans"))
+        assertEquals("Favorites", chooserName("list:a", "Favorites", null))
+    }
+
     @Test fun `only an untouched built-in list takes the dark tint`() {
         assertEquals(0xFFFF8BCB, chooserListColor(PlaceList.FAVORITES, "favorite", 0xFFD93025, dark = true))
         assertEquals(0xFFFDD663, chooserListColor(null, "star", 0xFFF9AB00, dark = true))
