@@ -13912,6 +13912,25 @@ composable calls and their arguments count. Content lambdas do not.
   split block takes its locals as parameters, and a value one child needs is resolved in the
   child (`isMapDark()` in `MapSurface` and `ScaleBarReader`).
 
+#### Method size
+
+ART's optimizing compiler takes no method of more than 10,000 code units, neither when the app is
+installed nor while it runs (`HGraphBuilder::SkipCompilation`, the same in Android 9 to 16). Such a
+method stays interpreted, and a baseline profile that names it changes nothing.
+
+- `python3 scripts/check-method-size.py <release.apk>` fails on one and names it by the strings its
+  code uses. CI runs it on the APK it has just built, before anything is published. It also lists
+  the methods over 8,500 units, which fail nothing yet.
+- Three were over it: the search job in `MapViewModel.runSearch`, `VelaMapView` and `MapScreen`.
+  Each is cut in place into local functions (`openShareLink`, `MapLayerEffects`, `NoticeStack` and
+  others). A local composable has no recompose scope of its own, so it runs whenever the function
+  around it does, as the same lines did before.
+- A part cut out this way is marked `@DoNotInline`. R8 inlines a method with one caller whatever
+  its size, which would put the large method back together. The lines inside
+  `MapLayerEffects` keep the indentation they had.
+- Every `_state.update { it.copy(...) }` costs hundreds of units, because `MapUiState` has more than
+  200 fields. The search job held about two dozen of them.
+
 ---
 
 ## 16. Where the rest lives
