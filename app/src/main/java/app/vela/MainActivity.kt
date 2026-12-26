@@ -186,9 +186,21 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S &&
             vm.state.value.navigating && !app.vela.car.CarBridge.live
         ) {
-            runCatching { enterPictureInPictureMode(pipParams(true)) }
+            // The small window's own screen from its first frame, not the full one shrunk.
+            app.vela.ui.PipMode.active.value = true
+            val entered = runCatching { enterPictureInPictureMode(pipParams(true)) }
                 .onFailure { android.util.Log.w("VelaPip", "enterPictureInPictureMode failed", it) }
+                .getOrDefault(false)
+            if (!entered && !isInPictureInPictureMode) app.vela.ui.PipMode.active.value = false
         }
+    }
+
+    /** Android 15 says so before the window shrinks, so its first frame is the small window's own screen there too. */
+    override fun onPictureInPictureUiStateChanged(pipState: android.app.PictureInPictureUiState) {
+        super.onPictureInPictureUiStateChanged(pipState)
+        if (android.os.Build.VERSION.SDK_INT < 35) return
+        if (pipState.isTransitioningToPip) { if (vm.state.value.navigating) app.vela.ui.PipMode.active.value = true }
+        else if (!isInPictureInPictureMode) app.vela.ui.PipMode.active.value = false
     }
 
     override fun onPictureInPictureModeChanged(
