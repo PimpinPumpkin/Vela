@@ -52,3 +52,18 @@ internal class CarLine private constructor(val route: Route, val poly: List<LatL
         }
     }
 }
+
+/** The drive's [CarLine], made once per route for the main screen's map and the cluster's. Main
+ *  thread only. */
+class CarRouteLine {
+    private var held: CarLine? = null
+
+    internal fun of(route: Route): CarLine {
+        val last = held
+        if (last != null && last.route === route) return last
+        // A re-check's copy with new traffic keeps the line: smoothing a whole route is main-thread work.
+        val next = if (last != null && CarLine.sameGeometry(last.route, route)) last.withRoute(route) else CarLine.of(route)
+        held = next
+        return next
+    }
+}

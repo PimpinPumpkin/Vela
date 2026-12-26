@@ -103,6 +103,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         ).filterValues { it.isNotBlank() }
         // Device memory class first: the Coil cap and the eager-warm decisions read it.
         app.vela.ui.MemoryPressure.init(this)
+        app.vela.ui.map.HeatCap.watch(this)
         app.vela.ui.SpeechPreload.init(this) // after MemoryPressure: its default reads the RAM tier
         app.vela.ui.FullPlaceLoad.init(this)
         // Google-host requests over Chrome's network stack (Cronet), built lazily on the first one.
