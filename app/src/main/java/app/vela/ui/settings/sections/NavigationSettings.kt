@@ -111,6 +111,42 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             hint = stringResource(R.string.settings_toll_warning_hint),
         )
 
+        // Which engine the route picker's fuel estimate is for (EngineType, SPEC 4.9a).
+        GroupDivider()
+        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            val title = stringResource(R.string.settings_engine_type)
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.settingsAnchor(title))
+            Spacer(Modifier.height(6.dp))
+            val engines = app.vela.core.nav.RouteFuel.Engine.entries
+            val engineFocus = remember { List(engines.size) { FocusRequester() } }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            ) {
+                engines.forEachIndexed { i, engine ->
+                    FilterChip(
+                        selected = app.vela.ui.EngineType.engine.value == engine,
+                        onClick = { app.vela.ui.EngineType.set(context, engine) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (engine) {
+                                        app.vela.core.nav.RouteFuel.Engine.GAS -> R.string.settings_engine_gas
+                                        app.vela.core.nav.RouteFuel.Engine.DIESEL -> R.string.settings_engine_diesel
+                                        app.vela.core.nav.RouteFuel.Engine.HYBRID -> R.string.settings_engine_hybrid
+                                        app.vela.core.nav.RouteFuel.Engine.ELECTRIC -> R.string.settings_engine_electric
+                                    },
+                                ),
+                            )
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.dpadHighlight(CircleShape).dpadRowSibling(engineFocus, i),
+                    )
+                }
+            }
+            Hint(stringResource(R.string.settings_engine_type_hint))
+        }
+
         // Route bar (issue #228). Off by default: it is extra chrome on the nav screen, and the
         // congestion color already on the route line covers some of the same ground.
         GroupDivider()

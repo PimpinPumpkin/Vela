@@ -249,24 +249,7 @@ private const val TRANSIT_PREV_STOPS_LAYER = "vela-transit-prev-stops"
 private const val TRANSIT_PREV_FALLBACK_COLOR = "#4285F4" // rides whose agency sends no line color
 private const val TRANSIT_PREV_BIKE_SHARE_COLOR = "#007B8B" // a bike-share leg: the stations' badge teal (BikeShareMapLayer)
 private const val TRANSIT_PREV_WALK_COLOR = "#7C8A99" // dotted walk links, legible on both themes
-private const val ALT_INDEX_PROP = "vela-alt-index"
-private const val ROUTE_BUBBLE_SRC = "vela-route-bubble-src"
-private const val ROUTE_BUBBLE_LAYER = "vela-route-bubbles"
-private const val ROUTE_BUBBLE_SEL_IMG = "vela-rb-sel"
-private const val ROUTE_BUBBLE_ALT_IMG = "vela-rb-alt"
-
-/** A route's travel-time bubble on the map (the Google-style chooser experiment): [index] is the
- *  route's position in the chooser list, [at] a point on that route where it runs apart from the
- *  others, [selected] draws it filled in the route color. Tapping one selects that route. */
-data class RouteBubble(
-    val index: Int,
-    val at: LatLng,
-    val label: String,
-    val selected: Boolean,
-    /** A second line under the time (distance, or how much longer than the fastest); shown while
-     *  the alternates list is open, so the map carries the same detail the rows do. */
-    val sub: String? = null,
-)
+internal const val ALT_INDEX_PROP = "vela-alt-index"
 private const val MARKERS_SRC = "vela-markers-src"
 private const val MARKERS_LAYER = MapLayerOrder.MARKERS
 // Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
@@ -885,6 +868,8 @@ fun VelaMapView(
     routePolyline: List<LatLng>,
     routeColor: String,
     routeDashed: Boolean = false, // draw the route dashed (walking / biking), Google-style
+    doorTo: LatLng? = null, // a planned trip's destination: rings run to it from the route's end
+    doorFrom: LatLng? = null, // and its start: rings run from it to the route's beginning
     // The transit itinerary whose drill-down is open in the chooser (issue #233): its ride legs
     // draw as agency-colored lines through the stops with white stop dots, walk legs as dotted
     // links. Null = nothing drawn. The caller gates it to the open, non-navigating chooser — or
@@ -1592,6 +1577,8 @@ fun VelaMapView(
     var lastInsetPx by remember { mutableStateOf(if (startFramed) 0 else -1) }
     var lastFittedRouteKey by remember { mutableStateOf<Int?>(null) }
     var lastFittedTransitKey by remember { mutableStateOf<Int?>(null) }
+    val routeFrame = remember { SheetFrame() }
+    val transitFrame = remember { SheetFrame() }
     // Whole-trip coords for the chooser fit; during transit NAV the fit narrows to the guided
     // leg's own coords (falling back to the whole trip when a leg carries no geometry).
     val transitPrevCoords = remember(transitPreview, transitNavLeg) {
@@ -2173,65 +2160,14 @@ fun VelaMapView(
     // supermarket, a branded chain) bypasses the rank so a lone landmark is never demoted by a
     // busier neighbor. The tile minzoom (bake) already leaves the long tail out of the z13-z16
     // tiles, so this is a cheap second cut on what the tile carries.
-    // Route time bubbles (chooser experiment). Their own effect rather than applyData: they change
-    // only when the route set or the selection does, never per recomposition.
-    LaunchedEffect(routeBubbles, styleRef, darkTheme) {
-        val style = styleRef ?: return@LaunchedEffect
-        // Experiment off (or no chooser open) on a fresh style: add nothing, so the default map is unchanged.
-        if (routeBubbles.isEmpty() && style.getSource(ROUTE_BUBBLE_SRC) == null) return@LaunchedEffect
-        runCatching {
-            val d = context.resources.displayMetrics.density
-            val sel = android.graphics.Color.parseColor("#1A73E8")
-            // Google keeps the other routes' bubbles WHITE with dark text in both themes.
-            val surf = 0xFFFFFFFF.toInt()
-            val edge = 0xFFDADCE0.toInt()
-            addRouteBubbleImage(style, ROUTE_BUBBLE_SEL_IMG, sel, sel, d)
-            addRouteBubbleImage(style, ROUTE_BUBBLE_ALT_IMG, surf, edge, d)
-            if (style.getSource(ROUTE_BUBBLE_SRC) == null) {
-                style.addSource(GeoJsonSource(ROUTE_BUBBLE_SRC))
-                val layer = SymbolLayer(ROUTE_BUBBLE_LAYER, ROUTE_BUBBLE_SRC).withProperties(
-                    PropertyFactory.textField(
-                        Expression.switchCase(
-                            Expression.has("sub"),
-                            Expression.concat(Expression.get("label"), Expression.literal("\n"), Expression.get("sub")),
-                            Expression.get("label"),
-                        ),
-                    ),
-                    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                    PropertyFactory.textSize(13f),
-                    PropertyFactory.textLineHeight(1.15f),
-                    PropertyFactory.textJustify(Property.TEXT_JUSTIFY_CENTER),
-                    PropertyFactory.textColor(
-                        Expression.switchCase(Expression.get("sel"), Expression.color(android.graphics.Color.WHITE),
-                            Expression.color(0xFF202124.toInt())),
-                    ),
-                    PropertyFactory.iconImage(
-                        Expression.switchCase(Expression.get("sel"), Expression.literal(ROUTE_BUBBLE_SEL_IMG), Expression.literal(ROUTE_BUBBLE_ALT_IMG)),
-                    ),
-                    PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
-                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-                    PropertyFactory.textOffset(arrayOf(0f, -0.9f)), // the tail hangs below onto the route
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.textAllowOverlap(true),
-                    PropertyFactory.symbolSortKey(Expression.switchCase(Expression.get("sel"), Expression.literal(0), Expression.literal(1))),
-                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-                    PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
-                )
-                style.addLayer(layer) // on top: a bubble must never hide under a place icon
-            }
-            val fc = FeatureCollection.fromFeatures(
-                routeBubbles.map { b ->
-                    Feature.fromGeometry(Point.fromLngLat(b.at.lng, b.at.lat)).apply {
-                        addStringProperty("label", b.label)
-                        b.sub?.let { addStringProperty("sub", it) }
-                        addBooleanProperty("sel", b.selected)
-                        addNumberProperty(ALT_INDEX_PROP, b.index)
-                    }
-                },
-            )
-            style.getSourceAs<GeoJsonSource>(ROUTE_BUBBLE_SRC)?.setGeoJson(fc)
-        }
-    }
+    RouteLightsPreviewEffect(styleRef, routePolyline, navMode)
+    RouteDoorEffect(styleRef, routePolyline, doorTo, doorFrom)
+    // Their own effect rather than applyData: they change with the route set, the selection, the
+    // cards over the map and a camera at rest, never per recomposition.
+    RouteBubblesEffect(
+        mapRef, styleRef, if (navMode) emptyList() else routeBubbles, routePolyline, alternates, darkTheme,
+        BubbleInsets(cameraLeftInsetPx, cameraTopInsetPx, mapButtonsPx, cameraBottomInsetPx),
+    )
     // The open places source is on but its lookup (the manifest, on a cold start) has not answered:
     // keep OSM's business icons down meanwhile, or they flash up and vanish again when the source
     // lands (user 2026-09-17). A lookup that answers with nothing hands them back.
@@ -4781,7 +4717,7 @@ fun VelaMapView(
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
                     val altHit = map.queryRenderedFeatures(
-                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), ROUTE_BUBBLE_LAYER, ALT_ROUTE_LAYER,
+                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), RouteBubblesLayer.LAYER, ALT_ROUTE_LAYER,
                     ).firstOrNull { it.hasProperty(ALT_INDEX_PROP) }
                     if (altHit != null) {
                         selectAlt.value(altHit.getNumberProperty(ALT_INDEX_PROP).toInt())
@@ -6124,6 +6060,9 @@ fun VelaMapView(
         // is open (holdMarkerFit): closing a result back to the list must not re-frame the whole
         // cluster under the user (the "zooms me out when I exit the POI" report, 2026-07-18).
         if (!frameMarkers && !holdMarkerFit) lastFittedMarkersKey = null
+        // A trip that left the map is framed again when it is asked for again. Beside a side panel nothing else in its key moves,
+        // so the same trip in landscape stayed where the map was.
+        if (routePolyline.size < 2) { lastFittedRouteKey = null; routeFrame.forget() }
         // A place opened from the results that closes back to them returns the camera to the view
         // they had, unless the map was moved by hand meanwhile (issue #1003).
         val resultsView = resultCam.pass(holdMarkerFit, markers) {
@@ -6297,29 +6236,23 @@ fun VelaMapView(
             // condition) so the branches BELOW stay unreachable during nav, same pattern as the
             // nav follow branch's own pre-engage swallow.
             routePolyline.size >= 2 &&
-                (navMode || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
+                (navMode || ((routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
                 if (!navMode) { // in-nav framing is owned by the follow ticker + navOverviewTick
-                    lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
+                    lastFittedRouteKey = (routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
                     val builder = MLLatLngBounds.Builder()
                     routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
+                    // The other routes on the map are part of the choice: they are framed too.
+                    alternates.forEach { alt -> alt.second.forEach { builder.include(MLLatLng(it.lat, it.lng)) } }
                     // Reserve room at the bottom for the directions panel AND at the top for the
                     // endpoints card, so the route's start/end frame in the VISIBLE strip between
-                    // them instead of hiding behind either (user 2026-07-14).
-                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
+                    // them instead of hiding behind either (user 2026-07-14). Null: the sheet's move leaves the map as it is.
+                    val covered = routeFrame.insetFor((routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraLeftInsetPx * 13 + cameraTopInsetPx, cameraBottomInsetPx, map.height.toInt(), android.os.SystemClock.uptimeMillis())
+                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, TripFrame.topPx(cameraTopInsetPx, density.density), covered ?: cameraBottomInsetPx, TripFrame.marginPx(density.density), mapButtonsPx)
                     val bounds = builder.build()
-                    // A continental trip fit zooms out until nothing has context; past ~12 degrees
-                    // of span, frame the DESTINATION area instead - the end point is the part worth
-                    // seeing (user 2026-07-14), and the route line still leads off-screen toward it.
-                    val huge = bounds.latitudeSpan > 12.0 || bounds.longitudeSpan > 14.0
-                    runCatching {
-                        if (huge) {
-                            val end = routePolyline.last()
-                            flightDepth[0]++
-                            map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(),
-                            )
-                            return@runCatching
-                        }
+                    // The destination's pin stands above the end of the line.
+                    fp[1] += TripFrame.pinRoomPx(routePolyline.last().lat, bounds.latitudeNorth, bounds.latitudeSouth, density.density)
+                    // A trip across a continent is framed whole too: its end alone says nothing about the way.
+                    if (covered != null) runCatching {
                         flightDepth[0]++
                         map.animateCamera(
                             CameraUpdateFactory.newLatLngBounds(bounds, fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
@@ -6337,8 +6270,11 @@ fun VelaMapView(
                 lastFittedTransitKey = transitFitCoords.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraTopInsetPx
                 val builder = MLLatLngBounds.Builder()
                 transitFitCoords.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
-                val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
-                runCatching {
+                // The list is framed like any trip. A started trip's leg keeps its wider margin.
+                val covered = if (transitNavLeg != null) cameraBottomInsetPx else transitFrame.insetFor(transitFitCoords.hashCode() * 31 + cameraLeftInsetPx * 13 + cameraTopInsetPx, cameraBottomInsetPx, map.height.toInt(), android.os.SystemClock.uptimeMillis())
+                val fp = if (transitNavLeg != null) fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
+                else fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, TripFrame.topPx(cameraTopInsetPx, density.density), covered ?: cameraBottomInsetPx, TripFrame.marginPx(density.density), mapButtonsPx)
+                if (covered != null) runCatching {
                     flightDepth[0]++
                     map.animateCamera(
                         CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
@@ -7768,30 +7704,6 @@ private fun fillKey(n: String): String =
  *  registered as a STRETCHABLE style image (stretch zones skip the corners AND the tail so
  *  icon-text-fit can widen the body around any street name without smearing either). One
  *  bitmap per theme; addImage with the same id replaces, so a theme flip just re-registers. */
-/** A route time bubble: the nav callout's chip-with-tail in a given fill, registered stretchable
- *  with the same zones so icon-text-fit widens it around any label. */
-private fun addRouteBubbleImage(st: Style, id: String, fill: Int, edge: Int, d: Float) {
-    val w = (46 * d).toInt(); val bodyH = 26 * d; val h = (bodyH + 7 * d).toInt(); val r = 8 * d
-    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val inset = 0.8f * d
-    val cx = w / 2f
-    val p = android.graphics.Path().apply { addRoundRect(android.graphics.RectF(inset, inset, w - inset, bodyH), r, r, android.graphics.Path.Direction.CW) }
-    val tail = android.graphics.Path().apply { moveTo(cx - 5.5f * d, bodyH - 2 * d); lineTo(cx + 5.5f * d, bodyH - 2 * d); lineTo(cx, h - inset); close() }
-    p.op(tail, android.graphics.Path.Op.UNION)
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = fill })
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d; color = edge })
-    st.addImage(
-        id, bmp,
-        listOf(
-            org.maplibre.android.maps.ImageStretches(r + d, cx - 7 * d),
-            org.maplibre.android.maps.ImageStretches(cx + 7 * d, w - r - d),
-        ),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, bodyH - r - d)),
-        org.maplibre.android.maps.ImageContent(8 * d, 4 * d, w - 8 * d, bodyH - 4 * d),
-    )
-}
-
 /** The callout chip with its tail under the middle, or, with [tail] -1 or 1, under its left or right
  *  end ([NAV_TURN_TAIL_DP] in from the edge), for a bubble that reaches right or left of its tail. */
 private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blue: Boolean = false, tail: Int = 0): android.graphics.Bitmap {
