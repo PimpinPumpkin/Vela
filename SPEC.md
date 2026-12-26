@@ -1100,9 +1100,12 @@ page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
 #### Transit directions
 
 They go through the page because a keyless transit request is answered with a driving reply.
-The payload is the longest `)]}'`-guarded string in `window.APP_INITIALIZATION_STATE`. The
-script polls for it (up to 12 times, 600 ms apart, wanting more than 5000 characters) because
-the page fills it after load, and a small stub sits beside it.
+The payload is the longest `)]}'`-guarded string in `window.APP_INITIALIZATION_STATE`. A long
+list is in the page as served, so it is looked for from the document's first moment on, every
+60 ms, and taken as soon as it holds 40,000 characters; the page is then stopped. A shorter one is
+read after the page has ended: the script polls for it (up to 12 times, 600 ms apart, wanting more
+than 5000 characters), because the page fills it after load, and a small stub sits beside it. The
+reply is parsed off the main thread.
 
 #### Place sheet
 

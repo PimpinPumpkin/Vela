@@ -6,6 +6,8 @@ import app.vela.core.data.google.parse.TransitParser
 import app.vela.core.model.LatLng
 import app.vela.core.model.TransitItinerary
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -82,7 +84,10 @@ class WebDirectionsFetcher @Inject constructor(
         val url = app.vela.core.config.CalibrationStore.latest.transitPage(
             "${origin.lat},${origin.lng}", "${destination.lat},${destination.lng}", data, pageLanguage(),
         )
-        val raw = request(TOTAL_TIMEOUT_MS) { id -> load(url, id) }
+        val raw = request(TOTAL_TIMEOUT_MS) { id ->
+            evaluate("window.APP_INITIALIZATION_STATE=null") // the last trip's page stands in the view until this one begins
+            load(url, id)
+        }
         // CAPTURE for the parser's fixtures: the raw payload to logcat in pieces, only when a
         // developer asks (adb shell setprop log.tag.VelaCapture DEBUG). Never a URL: Google's
         // page address carries a position taken from the session.
@@ -94,7 +99,25 @@ class WebDirectionsFetcher @Inject constructor(
             android.util.Log.d("VelaCapture", "TEND $id")
         }
         return if (raw.isNullOrEmpty()) emptyList()
-        else runCatching { TransitParser.parse(raw, origin, destination) }.getOrDefault(emptyList())
+        // 60 to 300 ms for a long list: not on the main thread.
+        else withContext(Dispatchers.Default) { runCatching { TransitParser.parse(raw, origin, destination) }.getOrDefault(emptyList()) }
+    }
+
+    /** The request whose document has begun. */
+    @Volatile private var begun = ""
+
+    /** The list is in the page as served, well before the page has ended: looked for from its first moment on. */
+    override fun onPageStarted(view: WebView, requestId: String) {
+        if (!isPending(requestId) || begun == requestId) return
+        begun = requestId
+        look(view, requestId)
+    }
+
+    private fun look(view: WebView, id: String) {
+        if (!isPending(id)) return
+        view.evaluateJavascript(JsNames.of(peek(id))) { r ->
+            if (r == "1") view.stopLoading() else main.postDelayed({ look(view, id) }, LOOK_MS)
+        }
     }
 
     override fun onPageFinished(view: WebView, url: String?, requestId: String) {
@@ -113,6 +136,28 @@ class WebDirectionsFetcher @Inject constructor(
     private companion object {
         const val TOTAL_TIMEOUT_MS = 20_000L
         const val SETTLE_MS = 1_800L
+
+        /** The pace of the looks, and the shortest text an early one takes for the list: with the page's scripts running, a part of
+         *  it may stand there first. A shorter list is read after the page's end as before ([extract]). */
+        const val LOOK_MS = 60L
+        const val FULL_LIST_CHARS = 40_000
+
+        /** One look: hands the longest guarded string over when it is a full list (1), else 0. */
+        fun peek(id: String) = """
+            (function(){
+              var s = window.APP_INITIALIZATION_STATE, best = "";
+              if (!s) return 0;
+              function scan(x, d){
+                if (d > 6 || x == null) return;
+                if (typeof x === 'string'){ if (x.indexOf(")]}'") === 0 && x.length > best.length) best = x; return; }
+                if (typeof x === 'object'){ for (var k in x) scan(x[k], d + 1); }
+              }
+              try { scan(s, 0); } catch(e){}
+              if (best.length < $FULL_LIST_CHARS) return 0;
+              VelaBridge.onResult('$id', best.slice(0, 6000000));
+              return 1;
+            })();
+        """.trimIndent()
 
         /** Pull the directions response string out of APP_INITIALIZATION_STATE —
          *  the `)]}'`-guarded array Google embeds under slot [3] (minified key).
