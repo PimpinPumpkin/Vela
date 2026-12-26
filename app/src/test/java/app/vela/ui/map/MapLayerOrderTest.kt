@@ -128,6 +128,7 @@ class MapLayerOrderTest {
             below("vela-flock-cluster", "symbol", MapLayerOrder.FLOCK)
             below("vela-flock-dir", "symbol", MapLayerOrder.FLOCK)
             place(L("vela-speedcam", "symbol"), MapLayerOrder.speedCameras(stack))
+            place(L("vela-airport-wait-1", "symbol"), MapLayerOrder.airportWaits(stack))
             top(MapLayerOrder.TRANSIT_STOPS, "symbol")
             place(L("vela-osm-stations", "symbol", "poi"), MapLayerOrder.osmStations(stack))
             top("vela-me-accuracy", "fill")
@@ -434,6 +435,7 @@ class MapLayerOrderTest {
         "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
         // The route's second copies, the turn arrow shafts, the drawn lines.
         "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
+        "AirportWaitChip.kt: SymbolLayer(id" to listOf("vela-airport-wait-1", "vela-airport-wait-2", "vela-airport-wait-3"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),

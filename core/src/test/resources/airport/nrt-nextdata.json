@@ -1,0 +1,248 @@
+{
+ "securityDetails": [
+  {
+   "name": "T1 国際線 南ウイング（D）",
+   "fullName": "T1 国際線 南ウイング（D） 保安検査場",
+   "location": {
+    "displayTerminal": "第1ターミナル",
+    "terminalKey": "T1",
+    "displayZoneSatellite": "南ウイング",
+    "zoneSatelliteKey": "S",
+    "floor": "4F",
+    "poi": "16856305"
+   },
+   "phoneNumber": [],
+   "businessHour": "07:00~",
+   "congestion": {
+    "text": "0~5分待ち",
+    "iconSrc": "https://narita-airport.imagewave.pictures/dPrKvMASQUgC7nbYpdpiCG"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T1 国際線 南ウイング（G）",
+   "fullName": "T1 国際線 南ウイング（G） 保安検査場",
+   "location": {
+    "displayTerminal": "第1ターミナル",
+    "terminalKey": "T1",
+    "displayZoneSatellite": "南ウイング",
+    "zoneSatelliteKey": "S",
+    "floor": "4F",
+    "poi": "17927390"
+   },
+   "phoneNumber": [],
+   "businessHour": "～2026/10/24　14:00~18:00\n2026/10/25～　15:00~19:00",
+   "congestion": {
+    "text": "運用時間外",
+    "iconSrc": "https://narita-airport.imagewave.pictures/JKfGnBcTQmYKQNzx2wSxEk"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T1 国内線",
+   "fullName": "T1 国内線 保安検査場",
+   "location": {
+    "displayTerminal": "第1ターミナル",
+    "terminalKey": "T1",
+    "displayZoneSatellite": "第5サテライト",
+    "zoneSatelliteKey": "SL5",
+    "floor": "3F",
+    "poi": "16856292"
+   },
+   "phoneNumber": [],
+   "businessHour": "05:30~",
+   "congestion": {
+    "text": "現地で混雑状況をご確認ください",
+    "iconSrc": "https://narita-airport.imagewave.pictures/95CHdwh2CtRFya8ihJVJfR"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T1 国際線 北ウイング",
+   "fullName": "T1 国際線 北ウイング 保安検査場",
+   "location": {
+    "displayTerminal": "第1ターミナル",
+    "terminalKey": "T1",
+    "displayZoneSatellite": "北ウイング",
+    "zoneSatelliteKey": "N",
+    "floor": "4F",
+    "poi": "16856555"
+   },
+   "phoneNumber": [],
+   "businessHour": "07:00～",
+   "congestion": {
+    "text": "0~5分待ち",
+    "iconSrc": "https://narita-airport.imagewave.pictures/dPrKvMASQUgC7nbYpdpiCG"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T2 国際線 南側",
+   "fullName": "T2 国際線 南側 保安検査場",
+   "location": {
+    "displayTerminal": "第2ターミナル",
+    "terminalKey": "T2",
+    "displayZoneSatellite": "本館",
+    "zoneSatelliteKey": "M",
+    "floor": "3F",
+    "poi": "16857410"
+   },
+   "phoneNumber": [],
+   "businessHour": "07:00～",
+   "congestion": {
+    "text": "0~5分待ち",
+    "iconSrc": "https://narita-airport.imagewave.pictures/dPrKvMASQUgC7nbYpdpiCG"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T2 国際線 中央",
+   "fullName": "T2 国際線 中央 保安検査場",
+   "location": {
+    "displayTerminal": "第2ターミナル",
+    "terminalKey": "T2",
+    "displayZoneSatellite": "本館",
+    "zoneSatelliteKey": "M",
+    "floor": "3F",
+    "poi": "16857089"
+   },
+   "phoneNumber": [],
+   "businessHour": "07:00～",
+   "congestion": {
+    "text": "現地で混雑状況をご確認ください",
+    "iconSrc": "https://narita-airport.imagewave.pictures/95CHdwh2CtRFya8ihJVJfR"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T2 国際線 北側",
+   "fullName": "T2 国際線 北側 保安検査場",
+   "location": {
+    "displayTerminal": "第2ターミナル",
+    "terminalKey": "T2",
+    "displayZoneSatellite": "本館",
+    "zoneSatelliteKey": "M",
+    "floor": "3F",
+    "poi": "16857395"
+   },
+   "phoneNumber": [],
+   "businessHour": "07：00～",
+   "congestion": {
+    "text": "0~5分待ち",
+    "iconSrc": "https://narita-airport.imagewave.pictures/dPrKvMASQUgC7nbYpdpiCG"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T2 国内線",
+   "fullName": "T2 国内線 保安検査場",
+   "location": {
+    "displayTerminal": "第2ターミナル",
+    "terminalKey": "T2",
+    "displayZoneSatellite": "本館",
+    "zoneSatelliteKey": "M",
+    "floor": "2F",
+    "poi": "16857215"
+   },
+   "phoneNumber": [],
+   "businessHour": "07:00～10:30\n13:00～18:30",
+   "congestion": {
+    "text": "現地で混雑状況をご確認ください",
+    "iconSrc": "https://narita-airport.imagewave.pictures/95CHdwh2CtRFya8ihJVJfR"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": []
+  },
+  {
+   "name": "T3 国際線",
+   "fullName": "T3 国際線 保安検査場",
+   "location": {
+    "displayTerminal": "第3ターミナル",
+    "terminalKey": "T3",
+    "displayZoneSatellite": "本館",
+    "zoneSatelliteKey": "M",
+    "floor": "2F",
+    "poi": "16857633"
+   },
+   "phoneNumber": [],
+   "businessHour": "※記載しているオープン時間はあくまでも代表例です。実際のオープン時間は運航便によって前後いたします。",
+   "congestion": {
+    "text": "現地で混雑状況をご確認ください",
+    "iconSrc": "https://narita-airport.imagewave.pictures/95CHdwh2CtRFya8ihJVJfR"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": [
+    {
+     "sectionKey": "freeText",
+     "items": {
+      "midashi": "オープン時間",
+      "freeText": "詳細なオープン時間はこちらからご確認ください。",
+      "linkFiles": [
+       {
+        "file": {
+         "fileText": "オープン時間の詳細はこちら（PDF:253.27 KB）",
+         "fileType": "PDF",
+         "filePath": "/files/d924edd1ad1643614410c15a968ddccb2e71a6ff12e12df4cd3771d6d219afd4"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "T3 国内線",
+   "fullName": "T3 国内線 保安検査場",
+   "location": {
+    "displayTerminal": "第3ターミナル",
+    "terminalKey": "T3",
+    "displayZoneSatellite": "本館",
+    "zoneSatelliteKey": "M",
+    "floor": "2F",
+    "poi": "16857634"
+   },
+   "phoneNumber": [],
+   "businessHour": "毎日 05:00～",
+   "congestion": {
+    "text": "現地で混雑状況をご確認ください",
+    "iconSrc": "https://narita-airport.imagewave.pictures/95CHdwh2CtRFya8ihJVJfR"
+   },
+   "congestionGraph": [],
+   "congestionGraphAbroad": [],
+   "dynamicParts": [
+    {
+     "sectionKey": "freeText",
+     "items": {
+      "midashi": "オープン時間",
+      "freeText": "詳細なオープン時間は以下リンク先からご確認ください。",
+      "linkFiles": [
+       {
+        "file": {
+         "fileText": "オープン時間の詳細はこちら（PDF:230.36 KB）",
+         "fileType": "PDF",
+         "filePath": "/files/d8aa11c132cbf9e6c305211491ce36d0f04da23484b6a5a84df4590e393cd23b"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

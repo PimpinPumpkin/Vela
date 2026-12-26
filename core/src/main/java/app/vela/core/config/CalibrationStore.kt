@@ -303,6 +303,7 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                airportWaitKeys = (o["airportWaitKeys"] as? JsonObject)?.mapNotNull { (iata, v) -> (v as? JsonPrimitive)?.content?.trim()?.ifEmpty { null }?.let { iata to it } }?.toMap() ?: d.airportWaitKeys,
             )
         }.getOrNull()
 

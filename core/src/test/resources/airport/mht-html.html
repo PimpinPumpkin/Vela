@@ -1,0 +1,81 @@
+nel">
+
+    <div class="icon" aria-hidden="true">
+
+        <img src="/wp-content/themes/mht/assets/images/security.png" alt="Security" />
+
+    </div>
+
+    <div
+
+        class="wait-times"
+
+        id="mht_wait_times_waittime1"
+
+        data-mht-wait-time-nonce="570d87ec1f"
+
+        data-mht-wait-time-expiry="1796658807"
+
+        data-mht-ajax-url="https://www.flymanchester.com/wp-admin/admin-ajax.php"
+
+    >
+
+        <h2 class="h6">Security Wait Times:</h2>
+
+        <h3 class="standard h6"><strong>Standard</strong> <span id="mht_wait_times_standard_waittime1">0-5 min</span></h3>
+
+        <h3 class="tsa h6"> <img src="/wp-content/themes/mht/assets/images/tsa-precheck.png" alt="TSA Precheck" /> <span id="mht_wait_times_tsa_precheck_waittime1">0-5 min</span></h3>
+
+    </div><!-- .wait-times -->
+
+    <p>
+
+        <strong>Updated: <span id="mht_wait_times_last_updated_waittime1">
+
+            <time datetime="2026-12-07T10:47:27.000-0500">10:47AM 12/7/26</time>
+
+        </span></strong>
+
+        Times may change prior to your arrival at security. <a href="/flights-airlines/security-wait-times/">Learn More <span class="screen-reader-text">About Security Wait Estimates</span></a>
+
+    </p>
+
+</div>
+
+<script type="text/javascript">
+
+window.addEventListener('DOMContentLoaded', function() {
+
++function($) {
+
+'use strict';
+
+var wait_times = document.getElementById('mht_wait_times_waittime1');
+
+var nonce = wait_times.getAttribute('data-mht-wait-time-nonce');
+
+var expiry = wait_times.getAttribute('data-mht-wait-time-expiry');
+
+var ajax_url = wait_times.getAttribute('data-mht-ajax-url');
+
+
+
+var standard = document.getElementById('mht_wait_times_standard_waittime1');
+
+var tsa_precheck = document.getElementById('mht_wait_times_tsa_precheck_waittime1');
+
+var last_updated = document.getElementById('mht_wait_times_last_updated_waittime1');
+
+
+
+if (+(new Date()) / 1000 > +expiry) {
+
+    $.post({
+
+        url: ajax_url,
+
+        data: {
+
+            security: nonce,
+
+            action: 'mht

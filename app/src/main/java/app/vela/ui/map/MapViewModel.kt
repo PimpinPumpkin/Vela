@@ -1057,6 +1057,7 @@ class MapViewModel @Inject constructor(
 
         // The streamed speed limit is read through the shared client, counted with the map's own requests.
         app.vela.data.StreamedSpeedLimit.useClient(http)
+        viewModelScope.launch { _state.map { it.offline }.distinctUntilChanged().collect { app.vela.ui.place.AirportWaits.offline.value = it } }
         nav.bind()
         ukFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
