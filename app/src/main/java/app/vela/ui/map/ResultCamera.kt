@@ -134,10 +134,10 @@ internal fun ResultCamera<*>.tapped(map: MapLibreMap, at: LatLng) {
 /**
  * Shows the tapped pin of [tap] at the zoom the map has. A new camera padding (the sheet that
  * opened) moved the map on its own: that move is taken back at once, so the map is as the tap saw
- * it. Then, when the pin is outside [box], the map pans by [ResultCamera.panToClear]. Returns
+ * it. Then, when the pin is outside [box], [fly] pans the map by [ResultCamera.panToClear]. Returns
  * whether it pans.
  */
-internal fun ResultCamera.Tap.reveal(map: MapLibreMap, box: FloatArray, flight: () -> MapLibreMap.CancelableCallback): Boolean {
+internal fun ResultCamera.Tap.reveal(map: MapLibreMap, box: FloatArray, fly: (MLLatLng) -> Unit): Boolean {
     val c = map.cameraPosition.target ?: return false
     val now = map.projection.toScreenLocation(c)
     // The padding keeps the camera's center and draws it at the new padded center. Anything else
@@ -153,6 +153,6 @@ internal fun ResultCamera.Tap.reveal(map: MapLibreMap, box: FloatArray, flight: 
     val d = ResultCamera.panToClear(pin.x, pin.y, box)
     if (kotlin.math.hypot(d[0], d[1]) <= 0.5f) return false
     // The padded center does not move with the camera, so it is still `now`.
-    map.animateCamera(CameraUpdateFactory.newLatLng(map.projection.fromScreenLocation(PointF(now.x - d[0], now.y - d[1]))), flight())
+    fly(map.projection.fromScreenLocation(PointF(now.x - d[0], now.y - d[1])))
     return true
 }
