@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  All real traffic stays HTTPS-only (the platform default on targetSdk 35). The single exception is
+  All real traffic stays HTTPS-only (the platform default on targetSdk 35). One exception is
   localhost cleartext, so a dev can serve a routing-graph manifest from the workstation over
   `adb reverse` while testing offline routing. No production code talks to localhost.
 -->
@@ -8,5 +8,34 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+    <!-- Traffic cameras whose operator has no https (SPEC 4.9c, written by tools/cameras/http_hosts.py): New Mexico's and Granada's road
+         pictures, a border crossing's streams, and views of towns, mountains and coasts. They are listed by name and carry nothing but the picture. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">baltrumcam.md-systemhaus.de</domain>
+        <domain includeSubdomains="false">bilder.blaubeuren.de</domain>
+        <domain includeSubdomains="false">cam.kriemhild.de</domain>
+        <domain includeSubdomains="false">cams.grossraeschen.de</domain>
+        <domain includeSubdomains="false">cctvs.freeway.gov.tw</domain>
+        <domain includeSubdomains="false">gavincamping.dyndns.org</domain>
+        <domain includeSubdomains="false">ss.nmroads.com</domain>
+        <domain includeSubdomains="false">streaming.neotel.net.mk</domain>
+        <domain includeSubdomains="false">turriano.org</domain>
+        <domain includeSubdomains="false">webcam.land-in-sicht.com</domain>
+        <domain includeSubdomains="false">webcam1.heidenheim.org</domain>
+        <domain includeSubdomains="false">webcam2.heidenheim.org</domain>
+        <domain includeSubdomains="false">webcams.tourismus-pfronten.de</domain>
+        <domain includeSubdomains="false">www.alte.belchen-seilbahn.de</domain>
+        <domain includeSubdomains="false">www.cgc.org.za</domain>
+        <domain includeSubdomains="false">www.edw.ggew.de</domain>
+        <domain includeSubdomains="false">www.lichtwerbung.ws</domain>
+        <domain includeSubdomains="false">www.livigno.com</domain>
+        <domain includeSubdomains="false">www.magic.iac.es</domain>
+        <domain includeSubdomains="false">www.meteovaltellina.it</domain>
+        <domain includeSubdomains="false">www.movilidadgranada.com</domain>
+        <domain includeSubdomains="false">www.raika.it</domain>
+        <domain includeSubdomains="false">www.rolbox.it</domain>
+        <domain includeSubdomains="false">www.trimarc.org</domain>
+        <domain includeSubdomains="false">www.wuerzburgwebcam.de</domain>
     </domain-config>
 </network-security-config>
