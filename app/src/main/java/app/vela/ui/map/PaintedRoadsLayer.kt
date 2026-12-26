@@ -60,6 +60,16 @@ internal object PaintedRoadsLayer {
         lastMarks = null; lastKey = null
     }
 
+    fun drawn(style: Style): Boolean = lastKey != null && (style.getSource(SRC) != null || style.getSource(BAKED_SRC) != null)
+
+    /** The lane lines, road edges and crossings in the tiles loaded now, for the lane close-up (LaneCloseup3d). */
+    fun marks(style: Style): List<Feature> {
+        val kinds = listOf(PaintedRoads.Kind.SURFACE, PaintedRoads.Kind.MEDIAN, PaintedRoads.Kind.LANE, PaintedRoads.Kind.CENTER, PaintedRoads.Kind.CROSSWALK, PaintedRoads.Kind.STOP)
+        val filter = Expression.`in`(Expression.get("k"), Expression.literal(kinds.map { it.name }.toTypedArray<Any>()))
+        return style.getSourceAs<GeoJsonSource>(SRC)?.querySourceFeatures(filter)
+            ?: style.getSourceAs<VectorSource>(BAKED_SRC)?.querySourceFeatures(arrayOf("paint"), filter) ?: emptyList()
+    }
+
     /** Dial 1: the California bake, streamed by range request. */
     fun applyBaked(style: Style, dark: Boolean) {
         val key = "baked|$dark"
@@ -70,20 +80,22 @@ internal object PaintedRoadsLayer {
         lastKey = key
     }
 
+    fun feature(m: PaintedRoads.Mark): Feature {
+        val geom = if (m.kind == PaintedRoads.Kind.ARROW) Point.fromLngLat(m.points[0].lng, m.points[0].lat)
+            else LineString.fromLngLats(m.points.map { Point.fromLngLat(it.lng, it.lat) })
+        return Feature.fromGeometry(geom).apply {
+            addStringProperty("k", m.kind.name)
+            addNumberProperty("off", m.offsetM)
+            addNumberProperty("w", m.widthM)
+            if (m.icon.isNotEmpty()) { addStringProperty("icon", m.icon); addNumberProperty("rot", m.rotDeg) }
+        }
+    }
+
     /** Dial 2: marks built on the phone for the view. */
     fun apply(style: Style, marks: List<PaintedRoads.Mark>, dark: Boolean) {
         val key = "live|$dark"
         if (marks === lastMarks && key == lastKey && style.getSource(SRC) != null) return
-        val fc = FeatureCollection.fromFeatures(marks.map { m ->
-            val geom = if (m.kind == PaintedRoads.Kind.ARROW) Point.fromLngLat(m.points[0].lng, m.points[0].lat)
-                else LineString.fromLngLats(m.points.map { Point.fromLngLat(it.lng, it.lat) })
-            Feature.fromGeometry(geom).apply {
-                addStringProperty("k", m.kind.name)
-                addNumberProperty("off", m.offsetM)
-                addNumberProperty("w", m.widthM)
-                if (m.icon.isNotEmpty()) { addStringProperty("icon", m.icon); addNumberProperty("rot", m.rotDeg) }
-            }
-        })
+        val fc = FeatureCollection.fromFeatures(marks.map(::feature))
         if (key != lastKey || style.getSource(SRC) == null) {
             clear(style)
             style.addSource(GeoJsonSource(SRC, fc, GeoJsonOptions().withMaxZoom(18)))

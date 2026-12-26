@@ -1601,6 +1601,11 @@
     <string name="route_no_tolls">No tolls</string>
     <string name="settings_turn_arrows">Turn arrows on the route</string>
     <string name="settings_turn_arrows_hint">Short arrows on the route at the turns ahead while you drive.</string>
+    <string name="settings_drive_view_3d">3D drive view</string>
+    <string name="settings_drive_view_3d_hint">Full-height buildings, raised overpasses and a camera that moves in before turns and exits. Uses more battery. The cube button on the map switches it during a drive, and it turns off when the drive ends.</string>
+    <string name="nav_exit_tag">Exit %1$s</string> <!-- an exit's number, "Exit 14B" -->
+    <string name="nav_view_3d_on">Turn on the 3D view</string>
+    <string name="nav_view_3d_off">Turn off the 3D view</string>
     <string name="settings_turn_instruction_text">Written directions on the turn card</string>
     <string name="settings_turn_instruction_text_hint">Off, the turn card at the top of a drive keeps only its arrow, distance, road signs and lanes; spoken directions are separate and do not change.</string>
     <string name="settings_route_bar">Road ahead bar</string>
