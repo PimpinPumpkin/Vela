@@ -209,6 +209,7 @@ object BasemapSubTiles {
             synchronized(lock) {
                 synchronized(parsedKeep) { parsedKeep[pkey] } ?: run {
                     val parent = parents.get(pkey) ?: archive(PARENT_Z, px, py) ?: disk.get(pkey)?.also { parents.put(pkey, it) } ?: run {
+                        if (LocalBasemapTiles.cacheOnly) return null // held offline: nothing is asked of the network
                         if (!network) return null
                         val url = req.url.toString().replace("/$z/$x/$y.pbf", "/$PARENT_Z/$px/$py.pbf")
                         val resp = chain.proceed(req.newBuilder().url(url).removeHeader("If-None-Match").removeHeader("If-Modified-Since").build())
