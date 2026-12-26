@@ -8256,11 +8256,15 @@ private val ROAD_LABEL_LAYERS = listOf("highway-name-path", "highway-name-minor"
 
 /** What an OpenFreeMap look other than Liberty gets: the label language (names on the map, the
  *  romanized road names) and the colors of Vela's own layers per theme. No palette, road widths,
- *  icons or twin fills: the look stays the style's own. */
-internal fun applyLookTheme(style: StyleLayers, dark: Boolean) {
+ *  icons or twin fills: the look stays the style's own, but for the Black look's street names. */
+internal fun applyLookTheme(style: StyleLayers, dark: Boolean, look: app.vela.core.data.tiles.MapStyle = app.vela.ui.MapLook.style.value) {
     applyPlaceLabelLanguage(style)
     ROAD_LABEL_LAYERS.forEach { id ->
         runCatching { style.getLayer(id)?.setProperties(PropertyFactory.textField(roadLabelTextField())) }
+    }
+    // The Black look writes its street names dark gray on nearly black (about 2:1): they take the black theme's ink.
+    if (look == app.vela.core.data.tiles.MapStyle.DARK) runCatching {
+        style.getLayer("highway_name_other")?.setProperties(PropertyFactory.textColor("#D0D4DC"), PropertyFactory.textHaloColor("#000000"))
     }
     applyVelaLayerColors(style, dark, amoled = false)
 }
