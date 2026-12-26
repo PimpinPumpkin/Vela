@@ -13257,6 +13257,10 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   property `debug.vela.fps` is set (read at map creation, so restart). `scripts/map-fps.sh` runs
   the loop and prints min, p10, median and max. A Pixel 4a holds 40 to 55 fps panning at browse
   zoom.
+- The thread that draws the map runs at nice -10 and MapLibre's tile workers at 0 (`MapThreads`,
+  set once per map; the drawing thread again each time the view returns to the window). MapLibre
+  leaves them at 0 and -10, so tiles pushed the drawing off the fast cores in a zoom. On a Moto g 2025
+  a fast pinch went from 84 to 103 frames a second.
 - A phone throttles after a few minutes. Check `dumpsys thermalservice` and alternate A and B
   runs.
 - From thermal status `SEVERE` up, a drive draws the map at `HeatCap.HOT_NAV_MAX_FPS` (30)
