@@ -6238,14 +6238,20 @@ with the trip. `EarlyRoutes` puts Google's routes in the chooser and on the map 
 - `EarlyRoutes.pick`: routes with a line of at least 5 points and a time, tagged
   `GOOGLE_PROVISIONAL`, fastest first by the shown time.
 - `MapViewModel.withEarlyRoutes` shows them while the same fetch is still wanted (same mode,
-  directions open, not superseded) and no start is waiting for its route. The finished answer
-  replaces them and always wins.
+  directions open, not superseded), and to a waiting Start only when they can be driven. The finished
+  answer replaces them and always wins.
 - Start (`StartTap`): with a finished route, or a picked one with no fetch running, the drive
   begins. While the fetch runs and the route is missing or early, the start is armed once and goes
   with the finished route, and the status line says "Route still loading. Navigation starts as soon
   as it is ready". The toll question ("Warn before a route with tolls") is then asked about the
   finished route when the early one carried no toll note. With no route and no fetch the line says
   "No route to start yet". An early route is never driven on Google's short steps.
+- **The drive begins on Google's own steps** (`DriveFirst`, pure): an early route whose steps are whole (not abbreviated) and carry
+  their own seconds is driven as it stands, without waiting, and a waiting Start takes it too. Not with the camera count on, which
+  picks the route. When the plan lands, `DriveFirst.laidOver` puts its steps, lanes, signs and drawn line on the line being driven,
+  keeping that line and Google's times, 1.5 s after Start at the earliest (`NavSession.applyDetails`, `NavEngine.carry`: progress
+  stays, the coming turn is found by where it is, what was said counts as said). A plan that leads another way is left out and the
+  line is named on its own; without network Google's steps stay. `DriveFirstTest`.
 - Log, tag `VelaDirections`: `early routes: <n> after <ms> ms`, no coordinates.
 - `EarlyRoutesTest`, `EarlyRoutesFetchTest`, `StartTapTest`.
 

@@ -14,9 +14,10 @@ internal object StartTap {
         NO_ROUTE,
     }
 
-    fun decide(hasRoute: Boolean, provisional: Boolean, planning: Boolean): Action = when {
+    /** [stepsHeld]: the provisional route has its steps (`DriveFirst.ready`), so the drive begins on it and the rest of the plan is laid over it. */
+    fun decide(hasRoute: Boolean, provisional: Boolean, planning: Boolean, stepsHeld: Boolean = false): Action = when {
         !hasRoute -> if (planning) Action.WAIT_FOR_ROUTE else Action.NO_ROUTE
-        provisional && planning -> Action.WAIT_FOR_ROUTE
+        provisional && planning && !stepsHeld -> Action.WAIT_FOR_ROUTE
         else -> Action.START
     }
 }

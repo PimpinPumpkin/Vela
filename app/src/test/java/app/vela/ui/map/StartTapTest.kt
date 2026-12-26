@@ -22,4 +22,8 @@ class StartTapTest {
         assertEquals(Action.WAIT_FOR_ROUTE, StartTap.decide(hasRoute = false, provisional = false, planning = true))
         assertEquals(Action.NO_ROUTE, StartTap.decide(hasRoute = false, provisional = false, planning = false))
     }
+
+    @Test fun aProvisionalRouteWithItsStepsStartsAtOnce() {
+        assertEquals(Action.START, StartTap.decide(hasRoute = true, provisional = true, planning = true, stepsHeld = true))
+    }
 }

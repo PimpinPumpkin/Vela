@@ -418,8 +418,9 @@ dropped, and the list stops at `MAX_ROUTES` (4). A "No tolls" route can still jo
 Naming every turn of a long drive takes seconds after Google has answered. So the chooser gets
 Google's routes first, as provisional rows with their line, distance and time in traffic: at once
 from 100 km on, and on a shorter drive only when the finished list is still out after 0.6 s. The
-finished list then replaces them. Tap Start in between and Vela says "Route still loading.
-Navigation starts as soon as it is ready", and the drive begins with the finished route. Drives with
+finished list then replaces them. Where Google's early answer has all its steps, Start does not wait: the drive begins on them at
+once, and lanes, signs and the checked names are laid over the same line a moment later (`DriveFirst`). Otherwise Vela says "Route
+still loading. Navigation starts as soon as it is ready", and the drive begins with the finished route. Drives with
 stops or an avoid, other modes and reroutes wait for the finished answer as before
 (`EarlyRoutes`, SPEC 4.13).
 
