@@ -8639,6 +8639,31 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 
 ---
 
+### 6.4a Indoor plans
+
+Zoomed in to 17.5 or closer on a mall, a station or an airport, the map shows its floors, where OpenStreetMap has them ("Simple
+Indoor Tagging"). Settings > Map "Indoor plans" (`IndoorPlans`, on by default) switches it off. `core/indoor` reads and models,
+`IndoorController` holds the venue and the floor, `IndoorLayer` draws.
+
+- **Asking.** Once the camera has been still for 0.6 s over a building of the basemap, `IndoorRepository` looks in memory (8
+  venues), then on disk (`cacheDir/indoor`, 40 venues, 30 days), then asks Overpass once (`IndoorOverpass.query`): the building,
+  mall or terminal around the point and what is mapped inside, else the nearest station, mall or terminal within 80 m. One
+  request at a time and 2 s apart, the same spot at most every 20 s, never on a drive, offline or with "Use less data" on, and
+  nothing on a pan or a floor change. A reply is at most 3 MB and 4,000 things. "Nothing here" is kept 7 days for a 100 m cell; a
+  failure never is, and waits 30 s, doubled up to 15 minutes, or as long as the server says. An empty answer from a mirror whose
+  area index is over 30 days old counts as a failure. Mirrors and the off switch are the ones of section 11 (`overpassMirrors`,
+  `overpassOff`).
+- **Floors** (`IndoorFloors`). A level with no room of its own (a ramp, a landing) is drawn with the nearest floor. A floor's name is
+  its own tag, else its number, "B1" below ground; where people call the ground floor 1 (US, Canada, Japan, Korea, China, Taiwan)
+  numbers count from 1. Two floors never read alike.
+- **Drawing.** One source holds every floor and ten layers draw it, over the buildings (and over an open place's building tint) and under every label: the floor, rooms by use
+  (shops, food, toilets, platforms and gates, common areas, service), walls, corridors, the footprint, names of common areas,
+  entrances with the way they face, elevators, escalators, stairs, toilets and information, and the shops as pins. A floor
+  change is a filter. While the plan shows, the basemap's own place icons inside the footprint do not (`setIndoorVenueHidden`).
+- **Picking a floor.** A pill on the left lists the floors, highest first, with two floors or more (`IndoorFloorSelector`). It keeps
+  8 dp above a place's sheet or the results list and leaves when there is no room.
+- **A tap on a shop** opens it as a place, with its floor as the address until the listing is found.
+
 ## 7. Offline data
 
 ### 7.1 What a region download contains

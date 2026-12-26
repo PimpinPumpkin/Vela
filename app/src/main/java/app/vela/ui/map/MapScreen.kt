@@ -2137,7 +2137,8 @@ fun MapScreen(
                 // Landscape: left side panel like the place sheet (see its modifier note).
                 modifier = Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
-                    .landscapeColumn(landscapeChrome, sidePanelWidthDp),
+                    .landscapeColumn(landscapeChrome, sidePanelWidthDp)
+                    .onGloballyPositioned { sheetEdge.resultsTop.value = it.positionInRoot().y.toInt() },
               )
             // Imported Google list preview: offer to save (nothing persisted until tapped).
             // A pill under the search bar, clear of the results sheet at the bottom.
@@ -2277,7 +2278,7 @@ fun MapScreen(
         // user an explicit way out (its tap stops the replay and resumes live GPS). A DEMO drive
         // (Settings → Simulate driving) is meant to look like real nav — its own "End" button stops
         // it (stopNav cancels the demo), so don't show the replay pill over the nav chrome.
-        MapFloaters(state, vm, sheetEdge)
+        MapFloaters(state, vm, sheetEdge, searchOpen)
         // Search along the route: Google's page (the whole screen in portrait, the left column
         // over a dimmed map in landscape). Drawn last, so it covers the banner, bar and buttons.
         if (state.navigating && navSearchOpen && state.results.isEmpty()) {
@@ -4042,6 +4043,7 @@ private fun MapSurface(
         },
         basemapArchive = state.basemapArchive,
         onOpenPlaceTap = vm::onOpenPlaceTap,
+        indoor = if (app.vela.ui.IndoorPlans.on.value) vm.indoor else null,
         onRoadLimitKmh = vm::onOverlayRoadLimit,
         speedOverlayOn = speedOverlayArmed, // motion-armed with hysteresis - NEVER on the parked browse map
 
@@ -7257,6 +7259,8 @@ private fun SavedSheetRow(
  */
 internal class SheetEdge {
     val top = mutableStateOf(0)
+    /** The results list's top edge, while there is one. */
+    val resultsTop = mutableStateOf(0)
     /** The place sheet is on screen. False while the search page or another surface has taken
      *  its place with the place still selected: what floats beside the sheet goes with it. */
     val shown = mutableStateOf(false)

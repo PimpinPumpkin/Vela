@@ -741,13 +741,34 @@ private fun hideBikeTwins(style: Style, stations: List<app.vela.core.data.transi
  *  point by. Read by [applyPoiTierFilters], the car map's too. */
 @Volatile internal var poiTiersSkipBikeRental = false
 
+/** While a venue's floor plan shows, the basemap's own place icons inside its outline do not draw: the open places, the
+ *  basemap's icon tiers and the Google icons and dots fold this in. Null with none. Set by [setIndoorVenueHidden]. */
+private var indoorVenueExclude: Expression? = null
+
+/** Hides the place icons inside [outline], or with null shows them again. Filters only, so they come back unchanged. */
+internal fun setIndoorVenueHidden(style: Style, outline: List<LatLng>?) {
+    val next = outline?.takeIf { it.size >= 3 }?.let { pts ->
+        val ring = (pts + pts.first()).map { Point.fromLngLat(it.lng, it.lat) }
+        Expression.not(Expression.within(org.maplibre.geojson.Polygon.fromLngLats(listOf(ring))))
+    }
+    if (next == null && indoorVenueExclude == null) return
+    indoorVenueExclude = next
+    runCatching {
+        applyOpenPlacesHidden(style)
+        applyPoiTierFilters(style, lastPoiFuelOnly ?: false)
+        val f = next ?: Expression.literal(true)
+        (style.getLayer(AMBIENT_LAYER) as? SymbolLayer)?.setFilter(f)
+        (style.getLayer(AMBIENT_DOT_LAYER) as? CircleLayer)?.setFilter(f)
+    }
+}
+
 private fun applyOpenPlacesHidden(style: Style) {
     val ids = openHiddenIds + openDisplacedIds + openBikeTwinIds
     val byId: Expression? = if (ids.isEmpty()) null
     else Expression.not(Expression.`in`(Expression.get("id"), Expression.literal(ids.toTypedArray<Any>())))
     val civic: Expression? = if (!placesHideCivic) null
     else Expression.not(Expression.`in`(Expression.coalesce(Expression.get("group"), Expression.literal("")), Expression.literal(MapViewModel.CIVIC_GROUPS.toTypedArray<Any>())))
-    val idFilter: Expression? = listOfNotNull(byId, civic).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
+    val idFilter: Expression? = listOfNotNull(byId, civic, indoorVenueExclude).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     val fuel = Expression.eq(Expression.get("group"), Expression.literal("fuel"))
     val modeFilter = when {
         // In nav the same block budget is too generous: at speed every icon is placement work on a
@@ -1009,6 +1030,7 @@ fun VelaMapView(
     placesOverlays: List<String> = emptyList(),   // pmtiles:// URIs of the open-data places layer (Overture), file:// or streamed
     basemapArchive: String? = null,               // pmtiles://file:// of an installed offline basemap covering the view (swaps the style's tile source), BasemapPick.CACHED (streamed, offline: fonts and sprite from files), or null
     onOpenPlaceTap: (app.vela.core.model.Place) -> Unit = {}, // a tapped open-places feature, seeded from its tile attributes
+    indoor: IndoorController? = null, // the floor plans of the venue in view (SPEC 6.4a)
     onRoadLimitKmh: (Double?, LatLng?) -> Unit = { _, _ -> }, // reports the maxspeed (km/h) read under the sampled fix, or null
     speedOverlayOn: Boolean = false, // only query the overlay while it can matter (driving / navigating)
     trafficControls: List<app.vela.core.data.TrafficControl> = emptyList(), // OSM lights + stop signs drawn at high zoom
@@ -2092,6 +2114,8 @@ fun VelaMapView(
         runCatching { ensureSatelliteDeep(style, satelliteOn, SatDeep.forStyle(satDeep, app.vela.ui.GoogleFree.on.value)) }
     }
 
+    IndoorMapEffect(indoor, mapRef, styleRef, darkTheme, navMode, context)
+
     // Transit itinerary preview (issue #233): draw/clear the expanded chooser row's legs.
     val transitShapesVersion = TransitShapes.version.intValue
     LaunchedEffect(transitPreview, styleRef, transitShapesVersion) {
@@ -2693,7 +2717,8 @@ fun VelaMapView(
                 // Above the Google ambient layer, so in the "both" setting the open layer's icons
                 // win the collision slots and Google's extras fill the gaps, not the other way
                 // around. Dots under icons: an icon that renders simply covers its own dot.
-                if (hiddenFilter != null) { layer.setFilter(hiddenFilter); dots.setFilter(hiddenFilter) }
+                val hidden = listOfNotNull(hiddenFilter, indoorVenueExclude).let { if (it.size < 2) it.firstOrNull() else Expression.all(*it.toTypedArray()) }
+                if (hidden != null) { layer.setFilter(hidden); dots.setFilter(hidden) }
                 style.place(layer, MapLayerOrder.openPlaces(StyleStack(style)))
                 // Dots go under the route and so under every label (basemap street names
                 // included), so a label's halo covers its dot and no dot ever sits on text. See
@@ -4704,6 +4729,8 @@ fun VelaMapView(
                     // Generous hit radius (~16dp) so taps near a POI icon register —
                     // a tight box made the bigger markers feel un-tappable.
                     val r = density.density * 24f
+                    // A shop on the floor plan opens as a place, before the basemap's labels under it.
+                    IndoorLayer.tappedPlace(map, p, r)?.let { openPlaceTap.value(it); return@handleTap true }
                     val feats = map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r))
                     // NEAREST-TO-FINGER, in screen pixels. queryRenderedFeatures returns render-stack
                     // order, and every pick here used to take firstOrNull - so with the generous 48dp
@@ -7638,6 +7665,7 @@ internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean, namedOnl
         if (osmHideBusiness) parts += Expression.not(Expression.`in`(Expression.get("class"), Expression.literal(OSM_BUSINESS_CLASSES)))
         if (osmPoiExclude.isNotEmpty()) parts += Expression.not(Expression.`in`(Expression.get("name"), Expression.literal(osmPoiExclude.toTypedArray<Any>())))
         if (namedOnly) parts += named
+        if (namedOnly) indoorVenueExclude?.let { parts += it } // the phone's map; the car's draws no plans
         (style.getLayer(id) as? SymbolLayer)?.setFilter(Expression.all(*parts.toTypedArray()))
     }
     tier("poi_r1", 1, 7)

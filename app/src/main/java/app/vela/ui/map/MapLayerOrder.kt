@@ -111,6 +111,8 @@ object MapLayerOrder {
         // Liberty draws its footprints above the bridges, the others under the tunnels. Overlay
         // footprints (vela-ovl-<i>) go directly under `building`.
         Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 58),
+        // Directly over the buildings, the 3D ones where the look has them, and under every label.
+        Group("indoor plans", 10, prefixes = listOf("vela-indoor-"), highest = 66),
         // Above the land and water, under the roads. Its anchor is the first `road` layer, which
         // comes after the tunnels (and on some looks the airport and building fills).
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),

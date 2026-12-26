@@ -5,6 +5,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## The map
 
+- Floor plans of malls, stations and airports when you zoom in on one, with the shops, toilets, elevators and entrances of each floor,
+  where OpenStreetMap has them. Tap a shop to open it.
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
