@@ -1062,6 +1062,17 @@ class MapViewModel @Inject constructor(
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.
+        // The open place for Street View to carry (its sheet, and its name in the picture); not the planner's, whose own card opens it.
+        viewModelScope.launch {
+            _state.map { s -> s.selected?.takeIf { !s.directionsOpen }?.let { p -> p to s.saved.any { it.id == p.id } } }.distinctUntilChanged().collect { open ->
+                app.vela.ui.place.StreetViewFrom.place.value = open?.let { (p, saved) ->
+                    app.vela.ui.place.StreetViewPlace(
+                        id = p.id, name = p.name, line = p.address, at = p.location, saved = saved, picture = p.photoUrls.firstOrNull(),
+                        onSave = ::toggleSave, onDirections = { closeStreetView(); routeToSelected() }, onStart = { closeStreetView(); startNavToSelected() },
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { app.vela.ui.TransitLayer.on.value }.collect {
                 viewport?.let { v -> refreshTransitLines(v[0], v[1], v[2], v[3], v[4]) }
