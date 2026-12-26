@@ -2017,6 +2017,7 @@ class MapViewModel @Inject constructor(
     fun clearRecents() {
         recentStore.clear()
         recentPlaceStore.clear()
+        app.vela.ui.map.StartPicture.forget(appContext) // the picture the map opens with shows where the user was
         _state.update { it.copy(recents = emptyList(), recentPlaces = emptyList()) }
     }
 
