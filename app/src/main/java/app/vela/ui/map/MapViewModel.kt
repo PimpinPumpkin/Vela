@@ -704,6 +704,7 @@ class MapViewModel @Inject constructor(
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
         warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
+        listenLayerState()
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
         // (Raw prefs read: the settingsPrefs property is declared below this init block.)
@@ -11797,6 +11798,29 @@ class MapViewModel @Inject constructor(
         lastFlockViewport?.let { refreshFlock(it[0], it[1], it[2], it[3], it[4]) }
     }
 
+    private fun camerasStatus(n: Int): LayerStatus = if (n == 0) LayerStatus.EmptyHere else LayerStatus.Shown(n)
+
+    /** One line when a layer that was just turned on cannot show, and another look when its tile is tapped after a failure. */
+    private fun listenLayerState() {
+        viewModelScope.launch {
+            LayerState.notes.collect { e ->
+                val noun = appContext.getString(if (e.layer == LayerState.SPEED_CAMERAS) R.string.layer_noun_speed_cameras else R.string.layer_noun_plate_cameras)
+                flashStatus(
+                    when (e.note) {
+                        LayerNote.ZOOM_IN -> appContext.getString(R.string.layer_note_zoom_in, noun)
+                        LayerNote.EMPTY -> appContext.getString(R.string.layer_note_empty, noun)
+                        LayerNote.FAILED -> appContext.getString(R.string.layer_note_failed, noun)
+                        LayerNote.OFFLINE -> appContext.getString(R.string.layer_note_offline, noun)
+                        LayerNote.OFFLINE_SAVED -> appContext.getString(R.string.layer_note_offline_saved)
+                    },
+                )
+            }
+        }
+        viewModelScope.launch {
+            LayerState.retries.collect { if (it == LayerState.SPEED_CAMERAS) refreshSpeedCamsNow() else refreshFlockNow() }
+        }
+    }
+
     private var speedCamBox: DoubleArray? = null
     private var speedCamJob: Job? = null
 
@@ -11813,14 +11837,17 @@ class MapViewModel @Inject constructor(
             speedCamBox = null
             speedCamJob?.cancel()
             if (_state.value.speedCameras.isNotEmpty()) _state.update { it.copy(speedCameras = emptyList()) }
+            if (app.vela.ui.SpeedCams.on.value) LayerState.report(LayerState.SPEED_CAMERAS, LayerStatus.ZoomIn)
             return
         }
+        if (!LayerState.holder.mayFetch(LayerState.SPEED_CAMERAS, doubleArrayOf(south, west, north, east))) return
         val cLat = (south + north) / 2; val cLng = (west + east) / 2
         speedCamBox?.let { b ->
             val insLat = (b[2] - b[0]) * 0.25; val insLng = (b[3] - b[1]) * 0.25
             if (cLat in (b[0] + insLat)..(b[2] - insLat) && cLng in (b[1] + insLng)..(b[3] - insLng)) return
         }
         speedCamJob?.cancel()
+        LayerState.report(LayerState.SPEED_CAMERAS, LayerStatus.Loading)
         speedCamJob = viewModelScope.launch {
             delay(350)
             val padLat = (north - south) * 0.5; val padLng = (east - west) * 0.5
@@ -11834,12 +11861,14 @@ class MapViewModel @Inject constructor(
                 }
             }
             if (res == null) {
+                LayerState.report(LayerState.SPEED_CAMERAS, LayerStatus.Failed, offline = offlineNow())
                 diag.record("speedcam", "camera fetch failed at z${"%.1f".format(zoom)}", "box [$s,$w,$n,$e] source=${cover.name.lowercase()}")
                 return@launch
             }
             speedCamBox = doubleArrayOf(s, w, n, e)
             diag.record("speedcam", "showing ${res.size} camera(s) at z${"%.1f".format(zoom)}", if (cover == RoadCover.LOADED) "baked" else "overpass")
             _state.update { it.copy(speedCameras = res.take(600)) }
+            LayerState.report(LayerState.SPEED_CAMERAS, camerasStatus(res.size), offline = offlineNow())
         }
     }
 
@@ -12190,6 +12219,7 @@ class MapViewModel @Inject constructor(
             flockJob?.cancel()
             if (flockOnRoute == null) flockOnRouteJobKey = 0 // a cancelled route pass has to be asked for again
             if (_state.value.flockCameras.isNotEmpty()) _state.update { it.copy(flockCameras = emptyList()) }
+            if (app.vela.ui.Flock.on.value) LayerState.report(LayerState.PLATE_CAMERAS, LayerStatus.ZoomIn)
             return
         }
         val cLat = (south + north) / 2; val cLng = (west + east) / 2
@@ -12254,10 +12284,13 @@ class MapViewModel @Inject constructor(
                 val kept = capFlock(res, s, n, w, e)
                 diag.record("flock", "showing ${kept.size} camera(s) at z${"%.1f".format(zoom)}", "bundled dataset")
                 _state.update { it.copy(flockCameras = kept) }
+                LayerState.report(LayerState.PLATE_CAMERAS, camerasStatus(kept.size), offline = offlineNow())
             }
             return
         }
+        if (!LayerState.holder.mayFetch(LayerState.PLATE_CAMERAS, doubleArrayOf(south, west, north, east))) return
         flockJob?.cancel()
+        LayerState.report(LayerState.PLATE_CAMERAS, LayerStatus.Loading)
         flockJob = viewModelScope.launch {
             delay(350)
             // fetchInBox returns NULL on failure (network/timeout/non-2xx), an empty list on a clean
@@ -12268,6 +12301,7 @@ class MapViewModel @Inject constructor(
                 runCatching { app.vela.core.data.OverpassAlprCameras.fetchInBox(http, s, w, n, e) }.getOrNull()
             }
             if (res == null) {
+                LayerState.report(LayerState.PLATE_CAMERAS, LayerStatus.Failed, offline = offlineNow())
                 diag.record("flock", "camera fetch failed at z${"%.1f".format(zoom)}", "Overpass box [$s,$w,$n,$e]")
                 android.util.Log.i("VelaFlock", "fetch FAILED zoom=$zoom")
                 return@launch
@@ -12277,6 +12311,7 @@ class MapViewModel @Inject constructor(
             diag.record("flock", "showing ${kept.size} camera(s) at z${"%.1f".format(zoom)}", if (res.size != kept.size) "fetched ${res.size}, capped" else null)
             android.util.Log.i("VelaFlock", "fetched=${res.size} kept=${kept.size} zoom=$zoom")
             _state.update { it.copy(flockCameras = kept) }
+            LayerState.report(LayerState.PLATE_CAMERAS, camerasStatus(kept.size), offline = offlineNow())
         }
     }
 

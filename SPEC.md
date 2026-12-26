@@ -11032,20 +11032,29 @@ reuses it.
   slides in, so the buttons do not ride the slide. With the layers button on, the compass sits
   72 dp below the button's top, 66 dp in landscape; with it off, the compass takes the
   button's place. The move is not animated.
-- The layers button (`LayersCorner`, `ui/map/LayersPanel.kt`) opens a `VelaMenu` of picture
-  tiles, four to a row, with a label under each. Three groups: Map type has the five looks
-  (`MapStyle`, the same pick as Settings > Appearance > Map look) and Satellite; Map details has
-  traffic, transit lines, terrain and 3D buildings; Place icons has Vela data, Google and Both
-  (`MapPoiPrefs.placesSource`); with Google off, Vela data shows chosen and the other two are
-  grayed (5.1). The "Use Vela without Google" switch stays a row under them,
-  then the "Driving mode" and "Measure distance" rows. Every tile flips the holder Settings flips (`MapLook`, `SatelliteLayer`, `Traffic`, `TransitLayer`,
-  `Topography`, `Buildings3d`, `GoogleFree`). The chosen or on tile has a 2.5 dp `primary` ring on
-  its picture and a `primary` label. Map type is one choice: picking a look while satellite is on
-  turns satellite off, and the satellite tile toggles. A look's picture is drawn in Compose from
-  that look's own land, water, park, building and road colors (the Vela look's follow the map
-  theme: light, dark or AMOLED); satellite is a drawn green and gray patch; a detail tile is the
-  app's glyph for it on a disc that fills `primary` while on. The button takes `primary` while
-  satellite, traffic, transit or terrain is on. The gate that shows the button stays in
+- The layers button (`LayersCorner`, `ui/map/LayersPanel.kt`) opens a panel that slides up from the bottom edge
+  over a dimmed map (`LayersSheet`). It is part of the map's own composition: built 5 s after the button first
+  shows, once the main thread is idle, then kept composed and not placed while closed. It takes at most 60% of
+  a tall portrait screen, 85% of a short one or in landscape, and its tiles scroll. Back, the X and a tap on the
+  map close it. Map type has the five looks (`MapStyle`, the same pick as Settings > Appearance > Map look) and
+  Satellite, three to a row. Map details has transit lines, traffic, bicycling, 3D buildings, bike share,
+  terrain, plate cameras and speed cameras, four to a row. Place icons has Vela data, Google and Both
+  (`MapPoiPrefs.placesSource`); with Google off, Vela data shows chosen and the other two are grayed (5.1).
+  Then the "Use Vela without Google" switch and the "Driving mode" and "Measure distance" rows. Every tile
+  flips the holder Settings flips (`MapLook`, `SatelliteLayer`, `Traffic`, `TransitLayer`, `BikeRoutes`,
+  `Topography`, `Buildings3d`, `BikeShareLayer`, `Flock`, `SpeedCams`, `GoogleFree`). The chosen or on tile has a
+  2.5 dp `primary` ring around its picture and a `primary` label. Map type is one choice: picking a look while
+  satellite is on turns satellite off, and the satellite tile toggles. A look's picture is drawn in Compose from
+  that look's own land, water, park, building and road colors (the Vela look's follow the map theme: light,
+  dark or AMOLED); every other picture is a few drawn streets with what the tile turns on. "Bicycling" is on by
+  default and hides `vela-bikeroutes` when off.
+- The two camera layers are fetched for the view, so their tiles say what came of it (`LayerState`): a ring in
+  the tile's corner once a look has taken 600 ms, and one status line each time the layer is turned on and
+  cannot show, "Zoom in to see speed cameras", "No speed cameras in this area", "Could not load", or offline.
+  A failed look is repeated at most every 10 s while the map stays at that place, and at once for another
+  place; a tap on the tile repeats it at once, and the
+  next tap turns the layer off.
+- The layers button takes `primary` while satellite, traffic, transit or terrain is on. The gate that shows the button stays in
   `MapScreen`: on the browse map, and beside a place sheet whose measured top edge clears the
   button (`SheetEdge`, in landscape always); never with search, directions, the area picker, a
   drive, a replay, driving mode, Choose on map or Street View (open or loading, from a place, a

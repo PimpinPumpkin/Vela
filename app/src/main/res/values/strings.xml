@@ -1399,6 +1399,14 @@
     <string name="map_layers_transit">Transit lines</string>
     <string name="map_layers_bike_share">Bike share</string>
     <string name="map_layers_terrain">Terrain</string>
+    <string name="map_layers_bicycling">Bicycling</string>
+    <string name="layer_noun_plate_cameras">plate cameras</string>
+    <string name="layer_noun_speed_cameras">speed cameras</string>
+    <string name="layer_note_zoom_in">Zoom in to see %1$s</string> <!-- format: a layer, "speed cameras" -->
+    <string name="layer_note_empty">No %1$s in this area</string> <!-- format: a layer, "speed cameras" -->
+    <string name="layer_note_failed">Could not load %1$s. Tap its tile in Layers to try again.</string> <!-- format: a layer, "speed cameras" -->
+    <string name="layer_note_offline">Offline: %1$s unavailable</string> <!-- format: a layer, "speed cameras" -->
+    <string name="layer_note_offline_saved">Offline: showing saved cameras only</string>
     <string name="settings_layers_button">Show layers button</string>
     <string name="settings_layers_button_hint">The button on the map that picks the map look, flips satellite, traffic, transit, bike share, terrain, 3D buildings and place icons, and opens driving mode.</string>
     <plurals name="topcard_more_stops">
