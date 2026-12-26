@@ -504,9 +504,11 @@ end of a pinch on a Pixel 4a, so that swap sits behind a test dial, off.
 The camera follows the arrow, tilted 55 degrees, with the arrow 72.5 percent down the map. Its zoom
 runs from 18.5 at a standstill to 15.8 at 30 m/s. The bearing eases over 1.6 s for a small error and 0.35 s past 25 degrees, so noise in
 the line does not swing the map. A pinch sets a zoom that holds until a pan or Re-center. The
-camera lets go of the map as soon as a second finger touches it, and a pinch zooms at any speed.
-The zoom gestures are Vela's own (`MapZoomGestures`): the fingers add to a pending zoom the camera
-takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera). With
+camera lets go of the map as soon as a second finger touches it.
+What two fingers mean is decided by Vela (`MapTwoFingers`): a zoom or a turn, whichever they do more
+of over their first 8 dp, and the one shuts the other out. The one-finger zoom is Vela's too
+(`MapZoomGestures`): it adds to a pending zoom the camera takes a share of each frame, and a quick
+lift flings on like a list (SPEC 4.7, Nav camera). With
 "Smooth zoom" off in Settings > Map they are MapLibre's.
 Pinching out flattens the camera, fully by zoom 12.5, and zooming back in past 15 tilts it
 again: tilted at 55 degrees, a view of a whole city reaches the horizon and stalled the map for
@@ -570,11 +572,12 @@ has taken the zoom a level out, and turns back as the turn nears, so the arrow p
 vertical by that much on the way and straight up through the turn. The car screen runs the same
 zoom, side fit and turn on the phone's switches. The numbers are in SPEC 4.7, Framing.
 
-Start cuts to the car: the camera jumps to the nav zoom, flat, and tilts in with
-`NAV_START_TILT_TAU_S = 3` s. A pan or overview left from the drive before, a simulated drive or a
-replay ended with the map moved, is cleared at every start, however the drive began. A flight down from the route overview loads a set of tiles at every
-zoom it crosses. On a Pixel 4a, seconds 2 to 4 after Start ran 6 to 20 fps flying and 29 to 59
-cutting.
+Start flies to the car, in the frame of the tap: the zoom first, then the tilt from half a second on, and the map of a parked car turns
+to the road last. A walk dives and tilts first and turns from one second on.
+A pan or overview left from the drive before, a simulated drive or a replay ended with the map moved, is cleared at every start,
+however the drive began. The flight is stepped by the drive's own frame loop (`NavFlight`), which keeps the car's place on the
+screen on a curve, so the car does not leave the view while the zoom changes. A flight loads tiles at every zoom it crosses; before,
+the start was a cut for that reason, measured on a Pixel 4a (SPEC 4.7a).
 
 A route that drives a street both ways on one line, out to a U-turn and back, puts two passes at
 the same distance from the car. The arrow is drawn on the pass that runs the car's way when the
@@ -582,8 +585,7 @@ nearest one runs against it. It used to let go at the U-turn and show the raw fi
 a second with no smoothing, for the whole way back (SPEC 4.7, dial `puckPassByHeading`).
 
 A phone in a driveway can be farther from the route than the arrow's 22 m snap tolerance. Until
-the car reaches the road the icon is drawn off the line at the fused position, and the map still
-tilts in. Before the car is on the line, and while a reroute is asked, the camera turns with the
+the car reaches the road the icon is drawn off the line at the fused position. Before the car is on the line, and while a reroute is asked, the camera turns with the
 GPS course at 2 m/s or more and holds its heading below that, where the course is noise.
 
 When a new route lands after a reroute, the arrow takes the fix in hand if it is under a second
@@ -592,9 +594,8 @@ old, the camera starts from where the live camera is, and the arrow from the fix
 kept from before the reroute swung the map back 75 degrees on a Davis emulator drive that turned
 while off the route, with the arrow spinning 89 degrees in a quarter second.
 
-The overview button is a toggle. It cuts to a fit of the remaining route, and a second press or
-Re-center cuts back and tilts in like a start. Each cut fades off a veil in the map's land color
-over 320 ms (`CUT_FADE_MS`), so the new tiles do not pop. Swiping the turn card or tapping a step
+The overview button is a toggle. It flies to a fit of the remaining route, and a second press or
+Re-center flies back. A swipe on the turn card flies to that turn, seen along the road that leads to it. Swiping the turn card or tapping a step
 in the list while the overview is up leaves it for that step, and "tap to resume" goes back to
 the car. A tap in the step list also drops the list, so the map shows the step. A new route (a
 reroute, a faster route, a stop) ends a preview; the lights and traffic added to the same route
@@ -604,7 +605,7 @@ do not.
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street
 names and one-way arrows are hidden. For the first `NAV_PLACES_HOLD_MS = 7` s the place icons are
-hidden entirely, so their sources request no tiles while the start cut loads. Deferring the
+hidden entirely, so their sources request no tiles during the start. Deferring the
 declutter, a slower zoom, hiding Vela's symbol layers until the fly-in settles and tile workers at
 background priority were each tried there and gained nothing.
 

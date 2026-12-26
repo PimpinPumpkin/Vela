@@ -22,11 +22,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
-- Pinch and turn in one gesture. A small turn goes back to north when you let go.
-- A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
-  Both keep zooming after a quick flick, and a touch stops them.
-- A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
-  "Smooth zoom" off goes back to the older gestures.
+- Two fingers zoom or turn the map, whichever they do more of, so a pinch does not turn it by accident. A turn can go on into a zoom.
+- While the map follows you, a pinch and a turn go about your location, and the map goes on following at the new zoom and direction.
+- Tap, then touch again and drag to zoom with one finger: down zooms in. It and a pinch keep zooming
+  after a quick flick, and a touch stops them.
+- A flick on the map throws it on and slows like a list. "Smooth zoom" off goes back to the older gestures.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
@@ -58,6 +58,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Names in the app language where the data has them, or romanized. "Names on the map" can show
   the local script instead where there is no English name, local names only, or local and
   English together.
+- The locate button goes to you and follows. A second tap turns the map the way the phone faces, tilted, and a third
+  tap or the compass goes back to north up. The button shows which of the three it is in.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.
@@ -303,7 +305,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The number of the road you are on, as a shield on the route line about every mile.
 - Pause holds the drive with no rerouting, voice or offers, and the map follows you as it does
   with no route. "Pause button on the navigation bar" moves it.
-- An overview button fits the rest of the route, and Re-center returns to the drive.
+- An overview button flies out to the rest of the route, and Re-center flies back to the drive. Start and a swipe to a turn
+  ahead are flights too, and the car stays in view on the way.
 - The compass switches heading-up and north-up. "Start drives north-up" sets the default, and
   "Keep north up" holds every drive north-up.
 - "Navigation icon" is an arrow, a car, a UFO, a pirate ship or a rubber duck, with "Arrow size" and

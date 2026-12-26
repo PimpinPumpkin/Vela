@@ -1143,7 +1143,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
-| Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the zoom gestures and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
+| Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the two-finger gestures, the one-finger zoom and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
 | Map > Keep north up | `NorthLock`, `keep_north_up`, off | the rotation gesture is off (set after `setAllGesturesEnabled`, which turns it back on), a resting camera more than `NORTH_LOCK_SLACK_DEG` (0.05) off north is turned back at camera idle (a following drive camera is left to its ticker), drives start with `navNorthUp` and the compass toggle keeps it, `VelaMapView` treats `navNorthUp` as on whatever the state says, the free-drive follow stays north-up, the drive compass fades at north, and the car map is north-up, flat and centered while following |
 | Map > Turn the map as you drive | `TurnWithTravel`, `free_heading_up`, on | off, the free-drive follow and the car's no-route view stay north-up at any speed (issue #905). The rotation gesture stays on and drives still turn heading-up. Hidden while Keep north up is on |
 | Navigation > Navigation icon | `PuckStyle.shape`, `puck_shape`, arrow | see below |
@@ -4718,23 +4718,34 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   keeps the real time. Uncapped, one long frame moves an ease 45 to 70 percent of its error.
 - A two-finger move is a pan only after `TWO_FINGER_PAN_DP` (44 dp) of travel with no tilt or
   pinch begun. The tilt detector claims its gesture after 20 dp, after the move detector
-  starts, so a move judged at its first event read every tilt as a pan.
+  starts, so a move judged at its first event read every tilt as a pan. While the browse map
+  follows the dot, `MapTwoFingers` holds the drag back instead (below).
 - The follow loops (drive and free-drive) stop writing the camera from the second finger down
   (`twoDown`, set by the map's touch listener), not from the pinch being recognized. Until
   then the fingers slid the map and the loop put it back every frame, which felt like the map
   holding on.
-- The pinch and the one-finger zoom (tap, touch again and drag) are `ui/map/MapZoomGestures`,
-  with MapLibre's scale detector switched off. MapLibre starts a pinch only above a span speed
-  (0.6 dp per millisecond, 0.15 as Vela had it), so a slower pinch panned: on a 1,080 x 2,340 px
-  phone at 480 dpi a pinch opening at 0.1 dp per millisecond zoomed 0.00 levels, and 1.17 here.
-  MapLibre keeps the pan, the turn, the tilt, the double tap and the two-finger tap.
-- A pinch starts after `PINCH_START_INCH` (0.1 inch, from the screen's dpi) of span change at
-  any speed, twice that while the map is turning. A doubled span is one zoom level, about the
-  focal point. A step whose span ratio lies between 0.999 and 1.001001 is skipped and measured
-  again from the last span used, so a still pinch does not jitter. While tilt is on, the span must
-  also change by at least `TILT_GUARD` (0.5) of the fingers' vertical travel, or a tilt drag's
-  wobble would start a zoom. A pinch holds the tilt detector and the two-finger tap off until the
-  fingers lift.
+- Two fingers are `ui/map/MapTwoFingers`. It wraps the listeners MapLibre put on its own gesture
+  detectors (`EngineListeners.kt`, in MapLibre's package because the field is protected), so MapLibre
+  still moves the camera under the fingers. `TwoFingers` decides what may begin. MapLibre judges a
+  pinch and a turn by the speed between two touch events, so the same movement began one time and not
+  the next; here the decision is taken over the travel since the fingers came down.
+- The rule, in travel per finger: after `SLOP_DP` (8 dp) it is a zoom unless the fingers went round
+  more than `MAX_ROUND` (0.72) times as far as apart, and then it is a turn. A zoom locks the turn out
+  until the fingers lift. A turn locks the zoom out until the twist rests (`REST_DP`, `MAX_REST`), then
+  a spread of `LATE_DP` (14 dp) zooms. Both need `MIN_PER_MS`: spreading the fingers 1.3 times apart in 600 ms
+  does nothing, and in 150 ms it zooms. Two fingers that go up or down together never zoom
+  (`MAX_UP`): they tilt, or drag. With "Keep north up" on there is no turn, so any spread is a zoom.
+- While the browse map follows the dot, the zoom starts at 14 dp and both go about the dot, so it stays
+  where it is on the screen. The follow goes on, at the bearing the turn left (`browseUserTurn`) until the
+  follow ends, the compass or the locate button. Beside a spread only a twist past 40 degrees turns. Two fingers must drag the map 22 dp
+  (`FOLLOW_DRAG_DP`) to end the follow. With no route and at driving speed a turn still ends it, and in
+  a drive on a route the center is the middle of the fingers.
+- Tilt is `TILT_PER_DP` (0.4375 degrees per dp of travel) after the detector's 20 dp. MapLibre tilts 0.1
+  degree per pixel, so the same movement tilted less on a coarser screen.
+- A two-finger tap zooms out one level in 300 ms. A pinch goes on after the lift by its speed times
+  `PINCH_GAIN_S` (0.1525 s), at most 3.1 levels, over 760 ms, about the last middle of the fingers. The pan does not
+  fling after a pinch, turn or tilt, unless the last finger dragged on alone for `ALONE_MS` (100 ms).
+  Both run on the display's clock, not on the system's animator scale. A touch stops the pinch's glide.
 - The one-finger zoom moves `QUICK_LEVELS_PER_HEIGHT` (4) levels per map height of drag, down to
   zoom in, about the screen center, counted from where the drag crosses `QUICK_DEAD_DP` (20 dp).
   Google Maps measures the same on a 1,080 x 2,340 px screen at 480 dpi (Davis, z15): 0.168 to
@@ -4742,31 +4753,26 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   from 0.25 to 2.5 s per 800 px and from z11 to z15, and the center fixed wherever the drag starts.
   Before the dead zone is crossed the touch is MapLibre's, so a double tap that does not move
   still zooms in one level.
-- The fingers add to a pending zoom `a`. Each frame the camera takes `sign(a) min(|a|, 10 a^2)`
+- The finger adds to a pending zoom `a`. Each frame the camera takes `sign(a) min(|a|, 10 a^2)`
   (`DRAIN_GAIN`), and all of it under `SNAP_LEVELS` (0.002): a large change goes through at once,
   a small one eases in.
-- After the lift the map flings with Android's `Scroller`, the deceleration of a list fling on the
-  same phone: one fling for the pan and the zoom together. MapLibre keeps the drag
+- After the lift of a pan or a one-finger zoom the map flings with Android's `Scroller`, the
+  deceleration of a list fling on the same phone. MapLibre keeps the drag
   (`isFlingVelocityAnimationEnabled` off, so its own fling does not run). The pan flings at the
   fingers' average velocity, uncapped and with no distance limit; with several fingers the
   velocity is taken when the first one lifts if the last follows within `LIFT_SNAPSHOT_MS`
-  (100 ms). It does not fling during a tilt, after a pinch or a turn while the camera follows
-  (`Listener.following`), or after a one-finger zoom. Each channel travels what a `Scroller`
-  fling of its own speed would, and the fastest in pixels drives the shared curve, so both end
-  together. A zoom speed over `FLING_MAX_LEVELS_PER_S` scales the pan down by the same factor. The one-finger zoom flings at 4 x the finger's vertical speed / map height levels a
-  second, from `VelocityTracker`. A pinch flings at the span's rate projected 1 ms ahead, taken
-  when its first finger lifts so the finger left on the screen adds nothing, and starts when the
-  last one lifts, about the last focal point. `FLING_LEVEL_OF_SCREEN` (1/8 of the screen height)
+  (100 ms). It does not fling after a one-finger zoom. The one-finger zoom flings at 4 x the finger's vertical speed / map height levels a
+  second, from `VelocityTracker`. `FLING_LEVEL_OF_SCREEN` (1/8 of the screen height)
   is one level, at most `FLING_MAX_LEVELS_PER_S` (15) and `FLING_MAX_LEVELS` (4). While it runs the
   pending zoom is applied in full. A touch stops it, and a new fling never adds to the last one's
   speed. A finger that stopped before the lift has no
   speed and does not fling. On a 1,080 x 2,340 px phone at 480 dpi a 300 px one-finger flick in
   80 ms zooms 1.27 levels, 0.86 of them after the lift; Google Maps on the same phone ends the same
-  flick at about 1.2 by video, which reads a few percent low. Dials: `pinchStartInch`,
+  flick at about 1.2 by video, which reads a few percent low. Dials:
   `quickZoomPerHeight`, `quickZoomDeadDp`.
-- "Smooth zoom" (Settings > Map, `SmoothZoom`, on) turns all of this off: MapLibre's scale
-  detector and fling run instead, and its scale listener calls the same hooks
-  (`MapZoomGestures.Listener`), so the drive's zoom, tilt cap and turn threshold do not depend on
+- "Smooth zoom" (Settings > Map, `SmoothZoom`, on) turns all of this off: MapLibre's own
+  listeners, thresholds and fling run instead. Its scale listener calls the same hooks either way
+  (`MapZoomGestures.Listener`), so the drive's zoom and tilt cap do not depend on
   the switch. `res/values/map_gestures.xml` then sets the pinch speeds:
   `maplibre_minimum_scale_speed` and, for a pinch that also turns,
   `maplibre_minimum_angled_scale_speed`, both 0.15 dp per millisecond in place of 0.6 and 0.9. On a
@@ -4778,13 +4784,15 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
 - The camera moves by `MapLibreMap.setZoom`, which fires no camera idle. When a zoom and its fling
   end, one `moveCamera` of 1e-6 levels fires the move-started and idle pair, and `zoomSettling`
   marks that move as the user's so it neither drops the follow nor reads as a program's move.
-- A pinch and a turn work in one gesture (`isDisableRotateWhenScaling` and
+- With "Smooth zoom" off, a pinch and a turn work in one gesture (`isDisableRotateWhenScaling` and
   `isIncreaseScaleThresholdWhenRotating` off). MapLibre's defaults let whichever is recognized
   first shut the other out, and with the lower pinch speeds the pinch nearly always won, so
   the map would not turn. A turn starts after 3 degrees of twist (`TURN_START_DEG`), and after
   15 once a pinch is under way (`TURN_START_PINCHING_DEG`, set when the pinch begins). A turn
   of the browse map that rests within `BROWSE_TURN_KEEP_MIN_DEG` (12) of north goes back to
-  north, checked at camera idle because the turn's fling runs on after the fingers lift.
+  north, checked at camera idle because the turn's fling runs on after the fingers lift. With
+  "Smooth zoom" on none of these three apply: `TwoFingers` begins no turn by a wobble, so a small
+  turn is one that was meant and stays.
   While a drive follows the car a pinch does not turn the map. With "Keep north up" (`NorthLock`)
   no gesture turns it, and every drive runs north-up and flat.
 - A parked drive slows the loop to `NAV_IDLE_TICK_MS` (120 ms): 60 frames with nothing written
@@ -4889,7 +4897,7 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   and a side that would go below zero goes to the opposite one (`NavFramer.padLeft` and the
   rest). With no slide the padding is exactly what it was. The pre-engage camera (a reroute) keeps
   the slide where the drive left it. A camera that re-attaches takes the slide from the padding it
-  holds and eases on; the start cut and the cut back from far out put the arrow in the middle and
+  holds and eases on; the start and the way back from the overview or a turn put the arrow in the middle and
   let it slide in. A switch back to heading-up eases it to nothing, and the drive's end resets the
   padding to zero as before.
 - Landscape and picture-in-picture have no slide: the framer counts nothing as covering the map
@@ -5129,7 +5137,24 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   the locate button. The compass, visible while a tilt is held, returns the map to north and
   flat and clears it, as does starting a drive. A tilt ending under `BROWSE_TILT_KEEP_MIN_DEG`
   (8) is a pinch's wobble and is dropped. The idle test compares against the active tilt target.
-- A hand rotation releases the follow.
+- The locate button has three steps (`HeadingFollowMath.tap`). Not following, a tap flies to the dot and follows. Following, a tap
+  starts heading follow (`HeadingFollow.on`): zoom to 1.44 levels past the standard zoom, tilt 48 degrees, and the map turns with
+  the phone. A third tap or the compass goes back to north up and flat, and gives 0.36 of a level back. Heading follow ends with the
+  follow (a pan, a place, a route, a drive, driving mode) and with "Keep north up". With that setting on, or with no rotation sensor, every tap
+  centers. At driving speed the road turns the map, in heading follow too.
+- `CompassSensor` runs only in heading follow with the app on screen: the rotation vector at game rate, smoothed over 0.18 s
+  and corrected to true north. The camera turns once it is 0.6 degrees off and stops within 0.12, so a phone lying still draws nothing.
+- The flights are `CameraFlight` plans that `flyCamera` steps on the wall clock, one `moveCamera` a frame. To the dot: 890 ms for
+  326 dp of map, 1,720 ms for 1,971 dp, by the logarithm between and past them, at most 2,200 ms, and up to 2,140 ms when the zoom
+  changes by 5 levels. A long way lifts the camera on its way (0.39 of a level at 1,971 dp, one more per doubling). Heading follow
+  starts in 1,090 ms and ends in 420 ms. The tap keeps a zoom closer than the standard one, up to z19. Moving with no route, the
+  flight lands in the heading-up pose. A finger that moves the map, or any other camera move, ends a flight.
+  From 1,200 m away the landing view's tiles load during the flight (`FlightTiles`, an off-screen snapshot of the style's vector
+  sources, up to z14), except in low data mode.
+- The button's glyph is the location dot when the map is not on you, a compass when it is, and the compass on teal in heading
+  follow (`LocateMode`).
+- A turn by two fingers keeps the follow, at the new bearing (4.7, `browseUserTurn`), except at driving
+  speed, in heading follow or with "Smooth zoom" off: there it releases the follow.
 
 #### Driving mode
 
@@ -5254,15 +5279,33 @@ Measured and not worth doing:
 
 Frame rates are a Pixel 4a on a demo drive, per second from Start.
 
-- The drive starts with a cut. Its first camera move is a `moveCamera` to the car at the nav
-  zoom, tilt 0, and the tilt eases to 55 with `NAV_START_TILT_TAU_S` (3 s). Every start, from the
-  phone, the car, a simulated drive, a replay or a resume, clears a pan or overview left from the
-  drive before (`acrossDriveEdge`), so the camera follows from the first frame. A flight from the
-  route overview places a tile set at every zoom it crosses: seconds 2 to 4 ran 6 to 20 fps
-  flying and 29 to 59 cutting. A 0.55 s tilt ease has one second at 5 to 9 fps.
-- The overview and the way back are cuts too. A fresh Overview press `moveCamera`s to the fit;
-  the 4 s refits (`OVERVIEW_REFIT_MS`) animate. Re-attaching from more than `CUT_BACK_ZOOM_GAP`
-  (1.5) zoom levels out seeds the camera at the car, flat.
+- Every camera move of a drive is a flight (`NavFlight`), stepped by the drive's frame loop with the pose the follow camera would
+  hold anyway, so a moving car is met where it is and nothing is left to settle. What runs on its own curve is the car's place on the
+  screen, not the map's center: with a moving center and four levels of zoom the car leaves the screen on the way.
+
+| Flight | Takes | What goes first |
+|---|---|---|
+| Start | 1.5 s to the car; a parked car's map turns to the road until 3.6 s | the zoom, then the tilt from 0.5 s |
+| Start of a walk | 2.45 s | the zoom and the tilt, the turn from 1 s on |
+| Overview | 2.5 s | the zoom, three quarters of it in 0.26 s |
+| Refit every 4 s (`OVERVIEW_REFIT_MS`) | 0.6 s | all together |
+| Back from the overview | 2.2 s | the car is centered, then zoom, tilt and turn |
+| To a turn ahead | 1.7 s, there in about 1 s | all together |
+| Back from it | 1.9 s | half the way in 0.3 s, the tilt last |
+| North up, heading up (the compass, `NavFraming`'s own poses) | 2 s, 1.4 s | the zoom, then tilt and turn |
+| Re-center | the car in 0.12 s, zoom 0.5 s, tilt 0.75 s, heading 1.65 s | the car |
+
+- The drive used to start, and to go to the overview and back, with a cut under a veil: on a Pixel 4a a flight from the overview
+  ran at 6 to 20 fps in seconds 2 to 4, a cut at 29 to 59. The flights have not been measured on that phone.
+- The start leaves with the tap (`NavStart.taps`), before the drive exists, aimed at an estimate of the follow camera's pose, when the
+  fix is within 500 m of the route's start (`START_NEAR_ROUTE_M`). Any other start begins with the drive.
+- After a turn's preview has landed, the tiles over the next turn load (`StepAhead`, `FlightTiles`), except in low data mode.
+- Every start, from the phone, the car, a simulated drive, a replay or a resume, clears a pan or overview left from the
+  drive before (`acrossDriveEdge`), so the camera follows from the first frame. Before the arrow is on the route the start aims at
+  the fix (`NavFlight.aim`) and bends to the follow camera's own pose once there is one (`retarget`). Its clock runs by frame, at most 100 ms
+  each, so a stall pauses the flight instead of skipping it.
+- Fingers on the map end a flight, and so does a map nobody can see (`MapHidden`). The other camera moves stop it first (`beginNavFlight`).
+- The preview of a turn stands over it at z16.3, tilted 40 degrees, with the road to it coming from below; flat with north up.
 - A step previewed from the overview ends it: the camera goes to the step and stays, and
   resuming the preview returns to the car (`MapViewModel.previewStep`). A pan, a pinch,
   Re-center and a preview all stop the refit within a quarter second.
@@ -5272,15 +5315,10 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
   the index would show the new route's step of that number and fly the camera there. A copy of
   the route with lights, stop signs or traffic added keeps it (`CardSteps.sameSteps`: as many
   steps, each of the same type at the same place).
-- Each cut lays a veil in the land color of the palette in use (black on AMOLED and over
-  satellite imagery) under the puck at `CUT_VEIL_ALPHA` (0.85), faded off over `CUT_FADE_MS`
-  (320 ms). It is a `drawRect(alpha)`; a layer alpha renders offscreen.
 - The overview hides the `OVERVIEW_HIDE_PREFIXES` layers (places, POIs, minor road names, house
   numbers, one-way arrows, controls, cameras, transit stops, nav callouts, 3D buildings, the
   building overlay) and restores them in its effect's `finally`. Major road names, shields,
   the route and the destination stay.
-- Before the puck engages, the loop still eases the opening tilt, waiting out a pre-engage
-  re-point flight (`preEngageAnimUntil`, 600 ms).
 - `placesNavHold` hides the places icon layers for `NAV_PLACES_HOLD_MS` (7 s) from the start of
   a driving trip, so their sources request no tiles: seconds 4 to 6 ran 16/7/23 fps shown and
   29/45/50 hidden. A style reload mid-hold rebuilds through `applyOpenPlacesHidden`.
@@ -11012,9 +11050,9 @@ reuses it.
 - The locate, parking and layers buttons share `mapButtonColor`, `mapButtonInk` and
   `mapButtonRing`: a gray circle (`#3C4043`) with a white glyph and a faint ring in the dark
   themes, white with a gray ring in light, `primaryContainer` and no ring under wallpaper colors.
-  The locate glyph is blue. A saved parking spot tints the glyph, not the button. Their centers all sit 44 dp from the screen's end
-  (a 56 dp button at 16 dp; the 42 dp layers button at 23 dp, the 48 dp parking button at 20
-  dp, the compass at 44 dp less half the stock image), so the four line up when they stack
+  The locate glyph follows the button's state (Free-drive follow), its dot blue. A saved parking spot tints the glyph, not the button. Their centers all sit 40 dp from the screen's end
+  (`BROWSE_BUTTON_CENTER_DP`: the locate and parking buttons, 48 dp, at 16 dp; the 42 dp layers button at 19 dp, the 40 dp zoom
+  buttons at 20 dp, the compass at 40 dp less half the stock image), 16 dp apart from the bottom up, so they line up when they stack
   in landscape. The compass view is 48 dp whatever image it shows, so the drive compass, whose
   56 dp image is scaled into it, sits at 20 dp under the drive's column, on the same line.
 - Browsing with the zoom buttons shown ("Prefer buttons over swipes" or a D-pad), when the
@@ -13019,7 +13057,6 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |
 | `photosCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's photos are reused before a reopen asks again |
 | `pickedOnLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | one of Google's other routes, picked or leading a drive's answer, is built on its own line as the top route is (4.2, `nameRoute`); 0 snaps the open router through it first |
-| `pinchStartInch` | 0.1 | 0.02 to 0.5 | remote+adb | `MapZoomGestures.kt` | span change, in inches, before a pinch zooms |
 | `placeDictionary` | 1 | switch | remote+adb | `PlaceDictionary.kt` | an English voice speaks with the app's place-name dictionary; 0 restores the voice's own. Read at voice load (9.1) |
 | `placeRetryMs` | 2500 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | wait before a place load's second try |
 | `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
