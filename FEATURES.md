@@ -159,7 +159,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
-- Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- Up to four routes with time, distance and traffic. Tap one on the map to switch. A drive that has only one route also asks the open Valhalla router for alternates.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the

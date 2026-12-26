@@ -405,6 +405,10 @@ are uncalibrated and would sort ahead of Google's. They take Google's exit numbe
 of Google's lies on their line. The open router's top route is never offered beside Google's
 line, since it is the way Google chose not to go.
 
+When every router offers only one drive route, the picker asks the open Valhalla once for up to
+two alternates (a single request, about 3 s at most, not for a reroute, a trip with stops or an
+avoid). They take the same traffic ratio as the other open routes and sit behind the lead.
+
 Rows are sorted by the time each row shows (`durationInTrafficSeconds ?: durationSeconds`), so
 the row tagged "Fastest" is the top row. On a tie, a named route goes before a provisional
 one. Another route under a minute slower reads "About the same time", from a minute on "N min

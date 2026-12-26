@@ -1960,6 +1960,13 @@ no steps.
 - A route's time beside the fastest one (`GoogleChooser.routeTimeWord`), in the list and under the
   picked route's time alike: under `SAME_TIME_S` (60 s) slower is "About the same time", more is
   "N min slower than the fastest route".
+- A drive plan that ends with one route is asked for alternates once (`ValhallaRouter.wantsDriveAlternates`,
+  `driveAlternates`): FOSSGIS Valhalla, `auto` costing, `alternates=2`, one request with no retry and a
+  2.5 s (bounded fetch) or 3 s limit, the honest `VELA_UA`. Never for a reroute, a trip with stops
+  or an avoid (Valhalla would not honor it). The answers take the same traffic ratio as the other open
+  routes, go through the same dedupe and follow the lead, so they never replace it. Valhalla's total
+  time is the sum of its steps before `consolidateExits` folds a ramp's follow-up steps, which
+  keeps the time of the folded steps.
 
 #### Step fixes on every router's output
 
