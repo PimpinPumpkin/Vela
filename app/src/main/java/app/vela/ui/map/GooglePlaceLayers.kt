@@ -178,7 +178,7 @@ internal object GooglePlaceLayers {
                         StationBadges.wear(this, l.look, NAME_SP)
                         // Google's sign for a system where Vela has only the plain badge for it; the marks Vela draws itself, and rows of several, stay.
                         if (l.pic.isNotEmpty() && '+' !in l.look && !l.look.startsWith("mark-") && GooglePictures.on())
-                            addStringProperty("sign", GooglePictures.sign(style, l, dark, StationBadges.image(l.look)))
+                            addStringProperty("sign", GooglePictures.sign(style, l, dark, StationBadges.closest(l.look)))
                     }
                     GNameKind.PLACE.name -> if (!isLandmark(l)) addStringProperty("icon", StationBadges.LOT) else {
                         addStringProperty("icon", GooglePictures.landmark(style, l, dark))

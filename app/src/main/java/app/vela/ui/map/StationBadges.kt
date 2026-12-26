@@ -78,6 +78,8 @@ internal object StationBadges {
 
     fun image(): Expression = byZoom { Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")) }
     fun gap(): Expression = byZoom { Expression.toNumber(Expression.get("g$it")) }
+    /** The image of [look] at the closest step: what a sign's place holds until Google's picture is there. */
+    fun closest(look: String): String = "$PREFIX$look@3"
     private fun byZoom(at: (Int) -> Expression): Expression =
         Expression.step(Expression.zoom(), at(0), Expression.stop(13f, at(1)), Expression.stop(14f, at(2)), Expression.stop(15f, at(3)))
     private const val PREFIX = "vela-gst:"

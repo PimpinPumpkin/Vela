@@ -14,6 +14,7 @@ import app.vela.core.data.NoGoogle
 import app.vela.core.data.google.BrowserHeaders.browserXhrHeaders
 import app.vela.core.data.google.GoogleRefusal
 import app.vela.core.gtiles.GPictures
+import app.vela.core.gtiles.GTileSource
 import app.vela.core.model.MapLabel
 import app.vela.core.net.GoogleUsage
 import app.vela.core.net.NoSession
@@ -89,7 +90,7 @@ internal object GooglePictures {
         if (!GoogleMapDetail.active || NoGoogle.enabled || LowDataMode.enabled) return null
         val cal = CalibrationStore.latest
         val request = Request.Builder().url(url).browserXhrHeaders(cal.userAgent, cal.secChUa, "https://www.google.com/maps/")
-            .tag(NoSession::class.java, NoSession).tag(GoogleUsage.Kind::class.java, GoogleUsage.Kind(app.vela.core.gtiles.GTileSource.USAGE)).build()
+            .tag(NoSession::class.java, NoSession).tag(GoogleUsage.Kind::class.java, GoogleUsage.Kind(GTileSource.USAGE)).build()
         val body = (client ?: return null).newCall(request).execute().use { r ->
             if (r.code in 400..499 || GoogleRefusal.refused(r.code, r.request.url)) refused.add(id)
             if (!r.isSuccessful) return null
