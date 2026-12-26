@@ -413,6 +413,34 @@ slower than the fastest route", the same words in the list and under the picked 
 dropped, and the list stops at `MAX_ROUTES` (4). A "No tolls" route can still join it at the end
 (Avoid tolls, highways and ferries, below).
 
+### The times on the map
+
+Every route in the list also wears its time on the map; tap one to pick it. The bubbles keep out of
+each other's way: each is whole on the screen, beside its own line, clear of the start and the
+destination, and none covers another. When you pan or zoom they settle again once the map rests.
+On foot a walking person stands before the time, a drive names its toll note under it, and a leaf
+marks the route that likely uses the least fuel (`fitRouteBubbles`, SPEC 4.8b). A bubble hangs
+only where its route runs apart from the others, and its body points away from the nearest one, so
+it is plain which route a time belongs to.
+
+The map frames the whole trip, the other routes with it, however long it is. Both ends stand a
+finger's width from the card, the sheet or the sides. Pulling the sheet up to the turn list leaves
+the map alone; pulling it down to its bar brings the trip closer (`TripFrame`, `SheetFrame`, SPEC
+4.8c). A walk or a ride that ends on the street has small rings from there to the door.
+
+### Lights, stop signs, surface and fuel
+
+Beside each drive's time stands how many traffic lights it goes through, from the same road file the
+drive's map reads, and the list of routes adds the stop signs. The route with clearly fewer lights
+than the fastest says "Fewer traffic lights", the clearly shortest says "Shortest". A route with
+stretches of gravel or dirt says "Includes unpaved roads" (from the open Valhalla router).
+
+A leaf marks the route that likely uses the least fuel. That is Vela's own estimate, made on the
+phone from the speed in traffic, the lights, the stop signs and the turns; hills are not in it. It
+shows only from 3% less, and never on a route more than 10% slower. "Engine type" in Settings >
+Navigation picks gas, diesel, hybrid or electric. During the drive the bottom bar counts the lights
+still ahead. The numbers are in SPEC 4.9a.
+
 Picking a provisional route names it (`nameRoute`), and so does a drive whose own answer leads
 with one. In a car it is built the way the top route is: its own line, the open router's steps
 where the two share the road, the matcher or the tiles on the stretches where they part, and the

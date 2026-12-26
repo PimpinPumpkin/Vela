@@ -246,27 +246,14 @@ private const val TRANSIT_PREV_SRC = "vela-transit-prev-src"
 private const val TRANSIT_PREV_WALK_LAYER = "vela-transit-prev-walk"
 private const val TRANSIT_PREV_RIDE_LAYER = "vela-transit-prev-ride"
 private const val TRANSIT_PREV_STOPS_LAYER = "vela-transit-prev-stops"
+private const val TRANSIT_PREV_EDGE_LAYER = "vela-transit-prev-edge"
+private const val TRANSIT_PREV_END_LAYER = "vela-transit-prev-end"
+private const val TRANSIT_PREV_BADGE_LAYER = "vela-transit-prev-badge"
+private const val TRANSIT_PREV_LABEL_LAYER = "vela-transit-prev-label"
 private const val TRANSIT_PREV_FALLBACK_COLOR = "#4285F4" // rides whose agency sends no line color
 private const val TRANSIT_PREV_BIKE_SHARE_COLOR = "#007B8B" // a bike-share leg: the stations' badge teal (BikeShareMapLayer)
 private const val TRANSIT_PREV_WALK_COLOR = "#7C8A99" // dotted walk links, legible on both themes
-private const val ALT_INDEX_PROP = "vela-alt-index"
-private const val ROUTE_BUBBLE_SRC = "vela-route-bubble-src"
-private const val ROUTE_BUBBLE_LAYER = "vela-route-bubbles"
-private const val ROUTE_BUBBLE_SEL_IMG = "vela-rb-sel"
-private const val ROUTE_BUBBLE_ALT_IMG = "vela-rb-alt"
-
-/** A route's travel-time bubble on the map (the Google-style chooser experiment): [index] is the
- *  route's position in the chooser list, [at] a point on that route where it runs apart from the
- *  others, [selected] draws it filled in the route color. Tapping one selects that route. */
-data class RouteBubble(
-    val index: Int,
-    val at: LatLng,
-    val label: String,
-    val selected: Boolean,
-    /** A second line under the time (distance, or how much longer than the fastest); shown while
-     *  the alternates list is open, so the map carries the same detail the rows do. */
-    val sub: String? = null,
-)
+internal const val ALT_INDEX_PROP = "vela-alt-index"
 private const val MARKERS_SRC = "vela-markers-src"
 private const val MARKERS_LAYER = MapLayerOrder.MARKERS
 // Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
@@ -885,6 +872,7 @@ fun VelaMapView(
     routePolyline: List<LatLng>,
     routeColor: String,
     routeDashed: Boolean = false, // draw the route dashed (walking / biking), Google-style
+    doorTo: LatLng? = null, // a planned walk's or ride's destination: rings run to it from the route's end
     // The transit itinerary whose drill-down is open in the chooser (issue #233): its ride legs
     // draw as agency-colored lines through the stops with white stop dots, walk legs as dotted
     // links. Null = nothing drawn. The caller gates it to the open, non-navigating chooser — or
@@ -1592,10 +1580,13 @@ fun VelaMapView(
     var lastInsetPx by remember { mutableStateOf(if (startFramed) 0 else -1) }
     var lastFittedRouteKey by remember { mutableStateOf<Int?>(null) }
     var lastFittedTransitKey by remember { mutableStateOf<Int?>(null) }
+    val routeFrame = remember { SheetFrame() }
+    val transitFrame = remember { SheetFrame() }
     // Whole-trip coords for the chooser fit; during transit NAV the fit narrows to the guided
     // leg's own coords (falling back to the whole trip when a leg carries no geometry).
-    val transitPrevCoords = remember(transitPreview, transitNavLeg) {
-        val all = transitPreviewCoords(transitPreview)
+    val transitPrevCoords = remember(transitPreview, transitNavLeg, alternates, TransitShapes.version.intValue) {
+        // The list frames every trip it draws, door to door along its ways.
+        val all = if (transitNavLeg == null && transitPreview != null) TransitOverview.line(transitPreview) + alternates.flatMap { it.second } else transitPreviewCoords(transitPreview)
         val leg = transitNavLeg?.let { transitLegCoords(transitPreview, it) }
         if (!leg.isNullOrEmpty()) leg else all
     }
@@ -2094,9 +2085,12 @@ fun VelaMapView(
 
     // Transit itinerary preview (issue #233): draw/clear the expanded chooser row's legs.
     val transitShapesVersion = TransitShapes.version.intValue
-    LaunchedEffect(transitPreview, styleRef, transitShapesVersion) {
+    LaunchedEffect(transitPreview, styleRef, transitShapesVersion, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
-        runCatching { ensureTransitPreview(style, transitPreview) }
+        val density = context.resources.displayMetrics.density
+        runCatching {
+            ensureTransitPreview(style, transitPreview, darkTheme, if (darkTheme) "#11161C" else "#FFFFFF") { TransitOverview.features(style, it, density) }
+        }
     }
 
     LaunchedEffect(buildingOverlays, styleRef, darkTheme) {
@@ -2173,65 +2167,17 @@ fun VelaMapView(
     // supermarket, a branded chain) bypasses the rank so a lone landmark is never demoted by a
     // busier neighbor. The tile minzoom (bake) already leaves the long tail out of the z13-z16
     // tiles, so this is a cheap second cut on what the tile carries.
-    // Route time bubbles (chooser experiment). Their own effect rather than applyData: they change
-    // only when the route set or the selection does, never per recomposition.
-    LaunchedEffect(routeBubbles, styleRef, darkTheme) {
-        val style = styleRef ?: return@LaunchedEffect
-        // Experiment off (or no chooser open) on a fresh style: add nothing, so the default map is unchanged.
-        if (routeBubbles.isEmpty() && style.getSource(ROUTE_BUBBLE_SRC) == null) return@LaunchedEffect
-        runCatching {
-            val d = context.resources.displayMetrics.density
-            val sel = android.graphics.Color.parseColor("#1A73E8")
-            // Google keeps the other routes' bubbles WHITE with dark text in both themes.
-            val surf = 0xFFFFFFFF.toInt()
-            val edge = 0xFFDADCE0.toInt()
-            addRouteBubbleImage(style, ROUTE_BUBBLE_SEL_IMG, sel, sel, d)
-            addRouteBubbleImage(style, ROUTE_BUBBLE_ALT_IMG, surf, edge, d)
-            if (style.getSource(ROUTE_BUBBLE_SRC) == null) {
-                style.addSource(GeoJsonSource(ROUTE_BUBBLE_SRC))
-                val layer = SymbolLayer(ROUTE_BUBBLE_LAYER, ROUTE_BUBBLE_SRC).withProperties(
-                    PropertyFactory.textField(
-                        Expression.switchCase(
-                            Expression.has("sub"),
-                            Expression.concat(Expression.get("label"), Expression.literal("\n"), Expression.get("sub")),
-                            Expression.get("label"),
-                        ),
-                    ),
-                    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                    PropertyFactory.textSize(13f),
-                    PropertyFactory.textLineHeight(1.15f),
-                    PropertyFactory.textJustify(Property.TEXT_JUSTIFY_CENTER),
-                    PropertyFactory.textColor(
-                        Expression.switchCase(Expression.get("sel"), Expression.color(android.graphics.Color.WHITE),
-                            Expression.color(0xFF202124.toInt())),
-                    ),
-                    PropertyFactory.iconImage(
-                        Expression.switchCase(Expression.get("sel"), Expression.literal(ROUTE_BUBBLE_SEL_IMG), Expression.literal(ROUTE_BUBBLE_ALT_IMG)),
-                    ),
-                    PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
-                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-                    PropertyFactory.textOffset(arrayOf(0f, -0.9f)), // the tail hangs below onto the route
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.textAllowOverlap(true),
-                    PropertyFactory.symbolSortKey(Expression.switchCase(Expression.get("sel"), Expression.literal(0), Expression.literal(1))),
-                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-                    PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
-                )
-                style.addLayer(layer) // on top: a bubble must never hide under a place icon
-            }
-            val fc = FeatureCollection.fromFeatures(
-                routeBubbles.map { b ->
-                    Feature.fromGeometry(Point.fromLngLat(b.at.lng, b.at.lat)).apply {
-                        addStringProperty("label", b.label)
-                        b.sub?.let { addStringProperty("sub", it) }
-                        addBooleanProperty("sel", b.selected)
-                        addNumberProperty(ALT_INDEX_PROP, b.index)
-                    }
-                },
-            )
-            style.getSourceAs<GeoJsonSource>(ROUTE_BUBBLE_SRC)?.setGeoJson(fc)
-        }
-    }
+    RouteLightsPreviewEffect(styleRef, routePolyline, navMode)
+    RouteDoorEffect(styleRef, routePolyline, doorTo)
+    // The picked line the bubbles stand on: the route, or the transit list's trip.
+    val shapesNow = TransitShapes.version.intValue
+    val bubbleLine = if (routePolyline.size >= 2 || transitPreview == null) routePolyline else remember(transitPreview, shapesNow) { TransitOverview.line(transitPreview) }
+    // Their own effect rather than applyData: they change with the route set, the selection, the
+    // cards over the map and a camera at rest, never per recomposition.
+    RouteBubblesEffect(
+        mapRef, styleRef, if (navMode) emptyList() else routeBubbles, bubbleLine, alternates, darkTheme,
+        BubbleInsets(cameraLeftInsetPx, cameraTopInsetPx, mapButtonsPx, cameraBottomInsetPx),
+    )
     // The open places source is on but its lookup (the manifest, on a cold start) has not answered:
     // keep OSM's business icons down meanwhile, or they flash up and vanish again when the source
     // lands (user 2026-09-17). A lookup that answers with nothing hands them back.
@@ -4781,7 +4727,7 @@ fun VelaMapView(
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
                     val altHit = map.queryRenderedFeatures(
-                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), ROUTE_BUBBLE_LAYER, ALT_ROUTE_LAYER,
+                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), RouteBubblesLayer.LAYER, ALT_ROUTE_LAYER,
                     ).firstOrNull { it.hasProperty(ALT_INDEX_PROP) }
                     if (altHit != null) {
                         selectAlt.value(altHit.getNumberProperty(ALT_INDEX_PROP).toInt())
@@ -6297,29 +6243,21 @@ fun VelaMapView(
             // condition) so the branches BELOW stay unreachable during nav, same pattern as the
             // nav follow branch's own pre-engage swallow.
             routePolyline.size >= 2 &&
-                (navMode || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
+                (navMode || ((routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
                 if (!navMode) { // in-nav framing is owned by the follow ticker + navOverviewTick
-                    lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
+                    lastFittedRouteKey = (routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
                     val builder = MLLatLngBounds.Builder()
                     routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
+                    // The other routes on the map are part of the choice: they are framed too.
+                    alternates.forEach { alt -> alt.second.forEach { builder.include(MLLatLng(it.lat, it.lng)) } }
                     // Reserve room at the bottom for the directions panel AND at the top for the
                     // endpoints card, so the route's start/end frame in the VISIBLE strip between
-                    // them instead of hiding behind either (user 2026-07-14).
-                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
+                    // them instead of hiding behind either (user 2026-07-14). Null: the sheet's move leaves the map as it is.
+                    val covered = routeFrame.insetFor((routePolyline.hashCode() * 31 + alternates.size) * 31 + cameraLeftInsetPx * 13 + cameraTopInsetPx, cameraBottomInsetPx, map.height.toInt(), android.os.SystemClock.uptimeMillis())
+                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, TripFrame.topPx(cameraTopInsetPx, density.density), covered ?: cameraBottomInsetPx, TripFrame.marginPx(density.density), mapButtonsPx)
                     val bounds = builder.build()
-                    // A continental trip fit zooms out until nothing has context; past ~12 degrees
-                    // of span, frame the DESTINATION area instead - the end point is the part worth
-                    // seeing (user 2026-07-14), and the route line still leads off-screen toward it.
-                    val huge = bounds.latitudeSpan > 12.0 || bounds.longitudeSpan > 14.0
-                    runCatching {
-                        if (huge) {
-                            val end = routePolyline.last()
-                            flightDepth[0]++
-                            map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(),
-                            )
-                            return@runCatching
-                        }
+                    // A trip across a continent is framed whole too: its end alone says nothing about the way.
+                    if (covered != null) runCatching {
                         flightDepth[0]++
                         map.animateCamera(
                             CameraUpdateFactory.newLatLngBounds(bounds, fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
@@ -6337,8 +6275,11 @@ fun VelaMapView(
                 lastFittedTransitKey = transitFitCoords.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraTopInsetPx
                 val builder = MLLatLngBounds.Builder()
                 transitFitCoords.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
-                val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
-                runCatching {
+                // The list is framed like any trip. A started trip's leg keeps its wider margin.
+                val covered = if (transitNavLeg != null) cameraBottomInsetPx else transitFrame.insetFor(transitFitCoords.hashCode() * 31 + cameraLeftInsetPx * 13 + cameraTopInsetPx, cameraBottomInsetPx, map.height.toInt(), android.os.SystemClock.uptimeMillis())
+                val fp = if (transitNavLeg != null) fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
+                else fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, TripFrame.topPx(cameraTopInsetPx, density.density), covered ?: cameraBottomInsetPx, TripFrame.marginPx(density.density), mapButtonsPx)
+                if (covered != null) runCatching {
                     flightDepth[0]++
                     map.animateCamera(
                         CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
@@ -7768,30 +7709,6 @@ private fun fillKey(n: String): String =
  *  registered as a STRETCHABLE style image (stretch zones skip the corners AND the tail so
  *  icon-text-fit can widen the body around any street name without smearing either). One
  *  bitmap per theme; addImage with the same id replaces, so a theme flip just re-registers. */
-/** A route time bubble: the nav callout's chip-with-tail in a given fill, registered stretchable
- *  with the same zones so icon-text-fit widens it around any label. */
-private fun addRouteBubbleImage(st: Style, id: String, fill: Int, edge: Int, d: Float) {
-    val w = (46 * d).toInt(); val bodyH = 26 * d; val h = (bodyH + 7 * d).toInt(); val r = 8 * d
-    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val inset = 0.8f * d
-    val cx = w / 2f
-    val p = android.graphics.Path().apply { addRoundRect(android.graphics.RectF(inset, inset, w - inset, bodyH), r, r, android.graphics.Path.Direction.CW) }
-    val tail = android.graphics.Path().apply { moveTo(cx - 5.5f * d, bodyH - 2 * d); lineTo(cx + 5.5f * d, bodyH - 2 * d); lineTo(cx, h - inset); close() }
-    p.op(tail, android.graphics.Path.Op.UNION)
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = fill })
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d; color = edge })
-    st.addImage(
-        id, bmp,
-        listOf(
-            org.maplibre.android.maps.ImageStretches(r + d, cx - 7 * d),
-            org.maplibre.android.maps.ImageStretches(cx + 7 * d, w - r - d),
-        ),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, bodyH - r - d)),
-        org.maplibre.android.maps.ImageContent(8 * d, 4 * d, w - 8 * d, bodyH - 4 * d),
-    )
-}
-
 /** The callout chip with its tail under the middle, or, with [tail] -1 or 1, under its left or right
  *  end ([NAV_TURN_TAIL_DP] in from the edge), for a bubble that reaches right or left of its tail. */
 private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blue: Boolean = false, tail: Int = 0): android.graphics.Bitmap {
@@ -9360,6 +9277,11 @@ private fun transitLegCoords(itin: app.vela.core.model.TransitItinerary?, leg: I
     }
 }
 
+private fun rideEdge(hex: String): String = runCatching {
+    val c = android.graphics.Color.parseColor(hex)
+    String.format(java.util.Locale.US, "#%02X%02X%02X", android.graphics.Color.red(c) * 4 / 5, android.graphics.Color.green(c) * 4 / 5, android.graphics.Color.blue(c) * 4 / 5)
+}.getOrDefault(hex)
+
 /**
  * Issue #233: draw the expanded transit itinerary's legs on the map. Ride legs are a line in the
  * agency's own color THROUGH the stops (board + intermediates + alight all carry coordinates in
@@ -9369,15 +9291,22 @@ private fun transitLegCoords(itin: app.vela.core.model.TransitItinerary?, leg: I
  * layer, which is empty in transit mode, so the drawing sits exactly where a drawn route would:
  * above roads and the satellite raster, below every label.
  */
-private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.TransitItinerary?) {
+private fun ensureTransitPreview(
+    style: Style,
+    itin: app.vela.core.model.TransitItinerary?,
+    dark: Boolean,
+    haloHex: String,
+    marks: (app.vela.core.model.TransitItinerary) -> List<Feature>,
+) {
     if (itin == null) {
+        for (id in listOf(TRANSIT_PREV_LABEL_LAYER, TRANSIT_PREV_BADGE_LAYER, TRANSIT_PREV_END_LAYER, TRANSIT_PREV_EDGE_LAYER)) runCatching { style.removeLayer(id) }
         runCatching { style.removeLayer(TRANSIT_PREV_STOPS_LAYER) }
         runCatching { style.removeLayer(TRANSIT_PREV_RIDE_LAYER) }
         runCatching { style.removeLayer(TRANSIT_PREV_WALK_LAYER) }
         runCatching { style.removeSource(TRANSIT_PREV_SRC) }
         return
     }
-    val feats = mutableListOf<Feature>()
+    val feats = marks(itin).toMutableList()
     // Chains leg endpoints: a walk leg missing walkFrom (rare) starts from wherever the previous
     // leg ended instead of dropping the link.
     var cursor: LatLng? = null
@@ -9404,16 +9333,26 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
             if (pts.size >= 2) {
                 val color = s.line?.colorHex?.takeIf { it.startsWith("#") }
                     ?: if (s.mode == app.vela.core.model.TransitMode.BIKE_SHARE) TRANSIT_PREV_BIKE_SHARE_COLOR else TRANSIT_PREV_FALLBACK_COLOR
-                // The ride's real path where one is known (issue #677), else straight lines through
-                // the stops. The stop dots below stay on the stops either way.
-                val line = TransitShapes.of(s) ?: pts
-                feats += Feature.fromGeometry(LineString.fromLngLats(line.map { Point.fromLngLat(it.lng, it.lat) }))
-                    .apply { addStringProperty("kind", "ride"); addStringProperty("c", color) }
+                // The ride's way where one is known (issue #677); a long straight guess is not drawn.
+                val track = TransitOverview.drawnLine(s)
+                if (track != null) feats += Feature.fromGeometry(LineString.fromLngLats(track.map { Point.fromLngLat(it.lng, it.lat) }))
+                    .apply { addStringProperty("kind", "ride"); addStringProperty("c", color); addStringProperty("e", rideEdge(color)) }
                 pts.forEachIndexed { i, p ->
+                    val end = i == 0 || i == pts.lastIndex
                     feats += Feature.fromGeometry(Point.fromLngLat(p.lng, p.lat)).apply {
                         addStringProperty("kind", "stop")
                         addStringProperty("c", color)
-                        addNumberProperty("r", if (i == 0 || i == pts.lastIndex) 5f else 2.8f)
+                        addNumberProperty("r", if (end) 3.6f else 3.4f)
+                        addBooleanProperty("mid", !end) // in-between stops only show close in
+                    }
+                }
+                // A change of line (maybe with a short walk between): the stop's name and "A > B".
+                val after = itin.steps.drop(itin.steps.indexOf(s) + 1).firstOrNull { it.mode != app.vela.core.model.TransitMode.WALK }
+                val stop = s.alightStop
+                if (after?.line != null && s.line != null && stop?.location != null) {
+                    feats += Feature.fromGeometry(Point.fromLngLat(stop.location!!.lng, stop.location!!.lat)).apply {
+                        addStringProperty("kind", "transfer")
+                        addStringProperty("t", stop.name + "\n" + s.line!!.name + " > " + after.line!!.name)
                     }
                 }
                 cursor = pts.last()
@@ -9421,8 +9360,17 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
         }
     }
     val fc = FeatureCollection.fromFeatures(feats)
-    (style.getSource(TRANSIT_PREV_SRC) as? GeoJsonSource)?.let { it.setGeoJson(fc); return }
-    style.addSource(GeoJsonSource(TRANSIT_PREV_SRC, fc))
+    val prevSrc = style.getSource(TRANSIT_PREV_SRC) as? GeoJsonSource
+    if (prevSrc != null) prevSrc.setGeoJson(fc) else style.addSource(GeoJsonSource(TRANSIT_PREV_SRC, fc))
+    // The stop name follows the theme: white on the dark map, dark on the light one, halo in the map's own color.
+    val labelInk = if (dark) "#FFFFFF" else "#202124"
+    if (style.getLayer(TRANSIT_PREV_RIDE_LAYER) != null) {
+        (style.getLayer(TRANSIT_PREV_LABEL_LAYER) as? SymbolLayer)?.setProperties(PropertyFactory.textColor(labelInk), PropertyFactory.textHaloColor(haloHex))
+        return
+    }
+    // Google's ride line, measured: about 6 dp at the overview, 12.5 dp at zoom 14.7; a darker edge on both sides.
+    fun rideWidth(less: Float) = PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
+        Expression.stop(10f, 5.8f - less), Expression.stop(13f, 10f - less), Expression.stop(14.7f, 12.5f - less), Expression.stop(16f, 14f - less)))
     val walk = LineLayer(TRANSIT_PREV_WALK_LAYER, TRANSIT_PREV_SRC).apply {
         setFilter(Expression.eq(Expression.get("kind"), Expression.literal("walk")))
         setProperties(
@@ -9430,40 +9378,74 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
             PropertyFactory.lineWidth(
                 Expression.interpolate(
                     Expression.linear(), Expression.zoom(),
-                    Expression.stop(10f, 2.5f), Expression.stop(16f, 5f),
+                    Expression.stop(10f, 5f), Expression.stop(16f, 7f),
                 ),
             ),
             // Round caps + a tight dash read as Google's walking DOTS, not a dashed line.
-            PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+            PropertyFactory.lineDasharray(arrayOf(0.1f, 1.6f)),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
         )
     }
     style.addLayerBelow(walk, ROUTE_LAYER)
-    val ride = LineLayer(TRANSIT_PREV_RIDE_LAYER, TRANSIT_PREV_SRC).apply {
-        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("ride")))
-        setProperties(
-            PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
-            PropertyFactory.lineWidth(
-                Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(10f, 4f), Expression.stop(16f, 9f),
-                ),
-            ),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        )
-    }
-    style.addLayerBelow(ride, ROUTE_LAYER)
+    for ((id, color, less) in listOf(Triple(TRANSIT_PREV_EDGE_LAYER, "e", 0f), Triple(TRANSIT_PREV_RIDE_LAYER, "c", 2.3f)))
+        style.addLayerBelow(LineLayer(id, TRANSIT_PREV_SRC).apply {
+            setFilter(Expression.eq(Expression.get("kind"), Expression.literal("ride")))
+            setProperties(
+                PropertyFactory.lineColor(Expression.toColor(Expression.get(color))),
+                rideWidth(less),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }, ROUTE_LAYER)
+    val midHidden = Expression.switchCase(Expression.get("mid"), Expression.literal(0f), Expression.get("r"))
     val stops = CircleLayer(TRANSIT_PREV_STOPS_LAYER, TRANSIT_PREV_SRC).apply {
         setFilter(Expression.eq(Expression.get("kind"), Expression.literal("stop")))
         setProperties(
-            PropertyFactory.circleRadius(Expression.get("r")),
+            // Small white dots; the in-between ones show from zoom 12, not at the overview.
+            PropertyFactory.circleRadius(
+                Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11f, midHidden), Expression.stop(12f, Expression.get("r"))),
+            ),
             PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleStrokeColor(Expression.toColor(Expression.get("c"))),
-            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleStrokeColor("#1F1F1F"),
+            PropertyFactory.circleStrokeWidth(
+                Expression.interpolate(Expression.linear(), Expression.zoom(),
+                    Expression.stop(11f, Expression.switchCase(Expression.get("mid"), Expression.literal(0f), Expression.literal(0.9f))), Expression.stop(12f, 0.9f)),
+            ),
         )
     }
     style.addLayerBelow(stops, ROUTE_LAYER)
+    style.addLayerBelow(CircleLayer(TRANSIT_PREV_END_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("end")))
+        setProperties(
+            PropertyFactory.circleRadius(8.9f),
+            PropertyFactory.circleColor("#FFFFFF"),
+            PropertyFactory.circleStrokeColor("#757575"),
+            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+        )
+    }, ROUTE_LAYER)
+    style.addLayer(SymbolLayer(TRANSIT_PREV_BADGE_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("badge")))
+        setProperties(PropertyFactory.iconImage(Expression.get("icon")), PropertyFactory.iconAllowOverlap(false))
+    })
+    val label = SymbolLayer(TRANSIT_PREV_LABEL_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.eq(Expression.get("kind"), Expression.literal("transfer")))
+        setProperties(
+            PropertyFactory.textField(Expression.get("t")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+            PropertyFactory.textSize(13f),
+            // To the right of the dot first, then left, then above.
+            PropertyFactory.textVariableAnchor(arrayOf(Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_BOTTOM)),
+            PropertyFactory.textRadialOffset(0.8f),
+            PropertyFactory.textMaxWidth(10f),
+            PropertyFactory.textColor(labelInk),
+            PropertyFactory.textHaloColor(haloHex),
+            PropertyFactory.textHaloWidth(1.6f),
+            PropertyFactory.textAllowOverlap(false),
+        )
+    }
+    label.minZoom = 11f
+    style.addLayer(label) // on top of the basemap labels, so it takes part in their placement
 }
 
 private fun ensureSatellite(style: Style, on: Boolean) {

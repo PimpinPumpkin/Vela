@@ -1,0 +1,42 @@
+package app.vela.ui.map
+
+/** The frame of a planned trip in the route picker (SPEC 4.8c). */
+internal object TripFrame {
+    /** Free space on all four sides of the trip, dp. Small screens get less ([fitPadding]). */
+    private const val MARGIN_DP = 20f
+    /** The strip starts this far under the endpoints card. */
+    private const val UNDER_CARD_DP = 8.5f
+
+    fun marginPx(density: Float): Int = (MARGIN_DP * density).toInt()
+    fun topPx(cardBottomPx: Int, density: Float): Int = if (cardBottomPx > 0) cardBottomPx + (UNDER_CARD_DP * density).toInt() else 0
+}
+
+/**
+ * When a planned trip is framed again as the sheet over it moves. A trip is framed for the sheet it opens with. The full sheet
+ * and the way back from it leave the map alone. When the sheet goes down to its bar the trip grows by two fifths of the freed
+ * height, and coming up again it shrinks so that both ends stay in view.
+ */
+internal class SheetFrame {
+    private var key: Int? = null
+    private var inset = 0
+    private var firstMs = 0L
+
+    /** The bottom inset to frame trip [k] for with [now] px of the map covered, or null to leave the map. */
+    fun insetFor(k: Int, now: Int, mapHeight: Int, nowMs: Long): Int? {
+        val was = inset
+        if (k == key && (now == was || now >= mapHeight * FULL)) return null
+        val same = k == key
+        if (!same) firstMs = nowMs
+        key = k
+        inset = now
+        // Less than a sixth is a row that came or went. Just after the trip opened it is the measured sheet in place of a guess.
+        val toBar = same && was - now > mapHeight / 6 && nowMs - firstMs > SETTLING_MS
+        return if (toBar) was - (was - now) * 2 / 5 else now
+    }
+
+    private companion object {
+        /** From this share of the map on the sheet is its full one. */
+        const val FULL = 0.7f
+        const val SETTLING_MS = 1_000L
+    }
+}

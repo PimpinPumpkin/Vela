@@ -3785,6 +3785,12 @@ private fun MapSurface(
     // tap picks it, as a row does (#1198).
     val resultPins = !chooserUp || ((state.pickingStop || state.pickingDest || state.pickingOrigin) && state.results.isNotEmpty())
     val chooserDest = if (state.directionsReversed) state.directionsOrigin else state.selected
+    // The transit list on the map: the open row's trip, else the first, and up to two others beside it.
+    val transitTrip = state.transitPreview?.takeIf {
+        state.transitNav == null && chooserUp && !state.replaying && state.travelMode == app.vela.core.model.TravelMode.TRANSIT
+    }
+    val transitShapes = TransitShapes.version.intValue
+    val transitOthers = remember(state.transit, transitTrip, transitShapes) { transitTrip?.let { TransitOverview.others(state.transit, it) }.orEmpty() }
     // Transit lines (the plain highlight and the colored lines) are off while a non-transit route
     // is on screen, chooser or drive: in a big city they buried the route, and the colored lines'
     // orange and red read as traffic (user 2026-10-02).
@@ -3832,17 +3838,15 @@ private fun MapSurface(
         routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
+        doorTo = chooserDest?.location?.takeIf {
+            chooserUp && (state.travelMode == app.vela.core.model.TravelMode.WALK || state.travelMode == app.vela.core.model.TravelMode.BICYCLE)
+        },
         // Paused: one color end to end, no traffic colors over the lavender.
         routeTrafficSpans = if (state.navPaused) emptyList() else routeTrafficSpans(state.activeRoute),
         // The expanded transit row's legs (issue #233) while the chooser owns the map, and the
         // WHOLE guided itinerary during step-by-step transit nav (issue #232) — there the camera
         // frames the CURRENT leg and re-frames as Next/auto-advance moves through the trip.
-        transitPreview = when {
-            state.transitNav != null -> state.transitNav!!.itinerary
-            state.directionsOpen && !state.navigating && !state.replaying &&
-                state.travelMode == app.vela.core.model.TravelMode.TRANSIT -> state.transitPreview
-            else -> null
-        },
+        transitPreview = if (state.transitNav != null) state.transitNav!!.itinerary else transitTrip,
         transitNavLeg = state.transitNav?.stepIndex,
         tripEndpoints = if (state.transitNav == null && state.directionsOpen && !state.navigating && !state.replaying &&
             state.travelMode == app.vela.core.model.TravelMode.TRANSIT && state.transitPreview == null) {
@@ -3850,7 +3854,7 @@ private fun MapSurface(
                 state.directionsWaypoints.map { it.location } + listOfNotNull(state.selected?.location)
         } else emptyList(),
         // Grayed, tappable alternates (Google-style) — only off-nav, with a chooser up.
-        alternates = if (state.navigating) emptyList() else run {
+        alternates = if (transitTrip != null) transitOthers else if (state.navigating) emptyList() else run {
             val activeIdx = state.routes.indexOf(state.activeRoute)
             state.routes.mapIndexedNotNull { i, r ->
                 if (i != activeIdx && r.polyline.size >= 2) i to r.polyline else null
@@ -3865,20 +3869,21 @@ private fun MapSurface(
         // inside a route-blue outline, lighter than any road and edged in the one color nothing
         // else on the map uses. AMOLED and light keep the blue fill.
         altColor = when {
+            transitTrip != null -> TransitOverview.OTHER_COLOR
             mapDark && !mapAmoled -> "#DCE7FF|#2F7BF0"
             mapDark -> "#7C9FE0|#0E2247"
             else -> "#7FA9F0|#3566C4"
         },
-        onSelectAlternate = vm::selectRoute,
+        onSelectAlternate = { i -> if (transitTrip != null) vm.openTransitTrip(i) else vm.selectRoute(i) },
         // Every route wears its time on the map, placed where it runs apart from the others;
         // tapping a bubble picks that route. Both choosers (the classic one since 2026-09-17).
-        routeBubbles = if (state.directionsOpen && !state.navigating && state.routes.size > 1 &&
+        // Once the drive has arrived the route is done: its time would stand at the car.
+        routeBubbles = if (state.directionsOpen && !state.navigating && !state.arrived && state.routes.isNotEmpty() &&
             state.travelMode != app.vela.core.model.TravelMode.TRANSIT
         ) {
-            remember(state.routes, state.activeRoute, altsOpen) {
-                routeBubblesFor(state.routes, state.routes.indexOf(state.activeRoute).coerceAtLeast(0), detailed = altsOpen)
-            }
-        } else emptyList(),
+            rememberRouteBubbles(state.routes, state.activeRoute, state.travelMode, detailed = altsOpen)
+        } else if (transitTrip != null) remember(transitTrip, transitOthers, transitShapes) { TransitOverview.bubbles(state.transit, transitTrip, transitOthers) }
+        else emptyList(),
         // ROUTE CHOOSER: only the trip's own points draw. The rest of the search results are
         // noise once you are choosing a route, and they crowd the very pins that matter
         // (user 2026-09-17). The destination keeps its own place pin (2026-09-30: a flag over
@@ -7010,38 +7015,6 @@ internal fun Modifier.landscapeColumn(landscape: Boolean, widthDp: androidx.comp
     else this.widthIn(max = widthDp).windowInsetsPadding(
         WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Start),
     )
-
-/** Where each route's time bubble goes (the Google-style chooser experiment): on the part of the
- *  route that runs farthest from the other routes, so the bubbles sit where the choices differ
- *  instead of stacking on the shared stretch. Sampled (routes can be thousands of points long). */
-private fun routeBubblesFor(
-    routes: List<app.vela.core.model.Route>,
-    activeIdx: Int,
-    detailed: Boolean = false,
-): List<app.vela.ui.map.RouteBubble> {
-    if (routes.isEmpty()) return emptyList()
-    // Where each bubble goes is RouteBubblePoints' job (a route's own stretch, never a shared one).
-    val points = RouteBubblePoints.of(routes.map { it.polyline })
-    return routes.mapIndexedNotNull { i, r ->
-        val at = points[i] ?: return@mapIndexedNotNull null
-        // With the list open the bubble says what the row says: the distance, and for a slower
-        // route how much longer it is than the fastest (user 2026-09-17).
-        val fastest = routes.minOf { it.durationInTrafficSeconds ?: it.durationSeconds }
-        val eta = r.durationInTrafficSeconds ?: r.durationSeconds
-        val delta = (eta - fastest).toInt()
-        val sub = if (!detailed) null else buildString {
-            append(app.vela.ui.formatDistance(r.distanceMeters))
-            if (delta >= 60) append("  +").append(app.vela.ui.formatDuration(delta.toDouble()))
-        }
-        app.vela.ui.map.RouteBubble(
-            index = i,
-            at = at,
-            label = app.vela.ui.formatDuration(eta),
-            selected = i == activeIdx,
-            sub = sub,
-        )
-    }
-}
 
 /** The road the pill names while navigating: the one you are ON (the leg's road, or the last
  *  silent rename already passed on it), else, on an unnamed stretch such as an on- or off-ramp,

@@ -159,7 +159,14 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
-- Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- Up to four routes with time, distance and traffic. Tap one on the map to switch. The times on the
+  map stay on the screen, each on a part of its route the others do not use, and never cover each
+  other, the start or the destination.
+- A planned trip is on the map whole, with the other routes, however long it is.
+- Each drive shows how many traffic lights and stop signs it goes through, which one is shortest or
+  has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
+  least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the
+  lights still ahead.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the
@@ -345,6 +352,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
   or less walking.
 - Expand a trip for each leg's stops, times, alerts and fare, drawn on the map along its real track.
+- The list is on the map too: the first trip in its lines' colors, others in gray, along their tracks and
+  streets, with line badges, end discs and stop names.
+  Tap one to open it.
 - A walk leg expands to turn-by-turn walking directions.
 - Start a trip for a leg-by-leg guide that speaks each leg and moves on at its end. It keeps going
   in a pocket, with the leg and the stops left in a notification and a heads-up at the stop before

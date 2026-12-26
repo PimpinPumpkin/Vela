@@ -181,7 +181,7 @@ class MapLayerOrderTest {
             return this
         }
 
-        fun preview(): Model { top("vela-route-bubbles", "symbol"); return this }
+        fun preview(): Model { above(MapLayerOrder.ROUTE_LIGHTS, "symbol", MapLayerOrder.CONTROLS); above(MapLayerOrder.ROUTE_DOOR, "symbol", "vela-route-dash"); top("vela-route-bubbles", "symbol"); return this }
 
         fun drive(): Model {
             // ensureNavRoadLabels: the exit and turn callouts, the street callouts, the fade.
@@ -228,7 +228,7 @@ class MapLayerOrderTest {
                 place(L("vela-paint-$p", if (p == "arrow") "symbol" else "line"), paint)
                 paint = MapLayerOrder.Slot.Above("vela-paint-$p")
             }
-            for (p in listOf("walk", "ride", "stops")) below("vela-transit-prev-$p", if (p == "stops") "circle" else "line", MapLayerOrder.ROUTE)
+            for (p in listOf("walk", "edge", "ride", "stops", "end")) below("vela-transit-prev-$p", if (p == "stops" || p == "end") "circle" else "line", MapLayerOrder.ROUTE)
             if (has("vela-sat")) above("vela-sat-deep", "raster", "vela-sat")
             return this
         }
