@@ -342,6 +342,8 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_parking_button to SettingsSection.MAP,
     R.string.settings_auto_parking to SettingsSection.MAP,
     R.string.settings_auto_parking_bt to SettingsSection.MAP,
+    R.string.settings_map_weather to SettingsSection.MAP,
+    R.string.settings_weather_hazards to SettingsSection.MAP,
     R.string.settings_smooth_zoom to SettingsSection.MAP,
     R.string.settings_two_finger_tilt to SettingsSection.MAP,
     R.string.settings_keep_north_up to SettingsSection.MAP,

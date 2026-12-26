@@ -84,6 +84,20 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
         AutoParkingRows()
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_map_weather),
+            checked = app.vela.data.MapWeather.on.value,
+            onCheckedChange = { app.vela.data.MapWeather.set(context, it) },
+            hint = stringResource(R.string.settings_map_weather_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_weather_hazards),
+            checked = app.vela.ui.WeatherHazards.on.value,
+            onCheckedChange = { app.vela.ui.WeatherHazards.set(context, it) },
+            hint = stringResource(R.string.settings_weather_hazards_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_smooth_zoom),
             checked = app.vela.ui.SmoothZoom.on.value,
             onCheckedChange = { app.vela.ui.SmoothZoom.set(context, it) },

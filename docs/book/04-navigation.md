@@ -1271,6 +1271,14 @@ keeps a few that were never closed. "Bridge ahead: opening planned at 9:23" when
 opens before you get there. The feed is asked again every 5 minutes while a bridge is on the
 route. NDW's feed gives no bridge names, so the alert does not name one.
 
+### Weather warnings on the route
+
+With "Weather and hazard alerts" on, a drive whose route crosses an official warning for winter weather, wind, a tornado, a
+hurricane, a tsunami, heat, wildfire or a storm starts with "<warning> may affect your route" over the trip bar. It leaves after
+9.7 seconds or on Dismiss, and comes once per drive. Flood warnings are on the map only: they name rivers and low ground, and most
+roads through their area stay open. The route picker shows the same warning on a card, and a tap on it opens the warning's page.
+Which warning goes where is one table (`HazardSurfaces`, [SPEC 4.9b](../../SPEC.md#49b-weather-warnings)).
+
 ### The step list, the road name and the notification
 
 The step list opens on the step you are on. Steps already driven sit above it, grayed. A divider

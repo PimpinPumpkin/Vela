@@ -1827,4 +1827,64 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <!-- Weather warnings (SPEC 4.9b) -->
+    <string name="hazard_close">Close alert</string>
+    <string name="hazard_hide_original">Hide original (%1$s)</string>
+    <string name="hazard_info_updates">Info &amp; updates</string>
+    <string name="hazard_more_updates">More updates</string>
+    <string name="hazard_nav_may_affect">%1$s may affect your route</string>
+    <string name="hazard_open_alert">Open alert</string>
+    <plurals name="hazard_posted_days">
+        <item quantity="one">Posted %1$d day ago</item>
+        <item quantity="other">Posted %1$d days ago</item>
+    </plurals>
+    <plurals name="hazard_posted_hours">
+        <item quantity="one">Posted %1$d hour ago</item>
+        <item quantity="other">Posted %1$d hours ago</item>
+    </plurals>
+    <plurals name="hazard_posted_minutes">
+        <item quantity="one">Posted %1$d minute ago</item>
+        <item quantity="other">Posted %1$d minutes ago</item>
+    </plurals>
+    <string name="hazard_posted_now">Posted just now</string>
+    <string name="hazard_recommended_actions">Recommended actions</string>
+    <string name="hazard_route_affected">Your route may be affected.</string>
+    <string name="hazard_route_major_roads">Route takes major roads. Detours not recommended.</string>
+    <string name="hazard_safety_tips">Safety tips</string>
+    <string name="hazard_show_original">Show original (%1$s)</string>
+    <string name="hazard_source_cap">Weather service</string>
+    <string name="hazard_source_eccc">Environment and Climate Change Canada</string>
+    <string name="hazard_source_eonet">NASA</string>
+    <string name="hazard_source_gdacs">UN global disaster alerts</string>
+    <string name="hazard_source_line">Source: %1$s</string>
+    <string name="hazard_source_nws">National Weather Service</string>
+    <string name="settings_weather_hazards">Weather and hazard alerts</string>
+    <string name="settings_weather_hazards_hint">Shows active severe weather and disaster alerts (storms, floods, wildfires and earthquakes) from the US National Weather Service, Environment Canada, the UN global disaster alerts and NASA, and adds the rain or snow amount from Open-Meteo to the weather card. Nothing is sent while this is off, the alert lists carry no location, and a tapped alert area sends that spot to the National Weather Service.</string>
+    <string name="map_layers_weather_warnings">Weather warnings</string>
+    <!-- Weather on the map (SPEC 4.9c) -->
+    <string name="settings_map_weather">Weather on the map</string>
+    <string name="settings_map_weather_hint">The temperature and air quality under the category chips, from Open-Meteo. Open-Meteo gets the map\'s center rounded to about a kilometer.</string>
+    <string name="weather_precip_dry">Dry</string>
+    <string name="weather_precip_rain">Rain %1$s</string>
+    <string name="weather_precip_snow">Snow %1$s</string>
+    <string name="weather_sheet_air_quality">Air quality</string>
+    <string name="weather_sheet_aq_about">About air quality, Open-Meteo</string>
+    <string name="weather_sheet_aq_line">%1$s · %2$d AQI</string>
+    <string name="weather_sheet_close">Close weather</string>
+    <string name="weather_sheet_condition_feels">%1$s · Feels like: %2$s°</string>
+    <string name="weather_sheet_high_low">H: %1$s° L: %2$s°</string>
+    <string name="weather_sheet_loading">Loading the forecast</string>
+    <string name="weather_sheet_now">Now</string>
+    <string name="weather_sheet_title_fallback">Weather</string>
+    <string name="weather_sheet_unavailable">The forecast is not available right now.</string>
+    <string name="weather_sky_clear">Sunny</string>
+    <string name="weather_sky_clear_night">Clear</string>
+    <string name="weather_sky_cloudy">Cloudy</string>
+    <string name="weather_sky_drizzle">Drizzle</string>
+    <string name="weather_sky_fog">Fog</string>
+    <string name="weather_sky_partly">Mostly sunny</string>
+    <string name="weather_sky_partly_night">Partly cloudy</string>
+    <string name="weather_sky_rain">Rain</string>
+    <string name="weather_sky_snow">Snow</string>
+    <string name="weather_sky_thunder">Thunderstorms</string>
 </resources>

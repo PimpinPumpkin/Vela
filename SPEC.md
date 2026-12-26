@@ -169,6 +169,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
   net/            GoogleTransport (the Cronet hook, AgedSession)
   location/       LocationProvider (AOSP), HeadingProvider, MotionProvider, SpeedKalman,
                   AlongRouteFilter, DemoTrace
+  hazard/         WorldAlertFeeds, WorldAlertParser, NwsAlertsParser, EcccAlertsParser, HazardPolicy, HazardText
+                  (weather warnings, 4.9b; read by data/HazardClient for the app's HazardFeed)
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
                   AheadAlerts, LimitDrops, ExitLabel
@@ -5942,6 +5944,79 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9b Weather warnings
+
+`core/hazard` and `core/data/HazardClient` read official weather warnings around the world, all without a key. The app shows
+them on the map, on a planned route and at the start of a drive (end of this section).
+
+- United States. `fetchNwsList` asks the National Weather Service (`api.weather.gov/alerts/active`) for warnings of
+  CAP severity Moderate or worse. Many name zones and carry no outline; `fetchNwsZoneBatch` reads those from the map
+  service the NWS draws its own warning map from, 80 forecast, fire or marine zones or 40 counties a request
+  (`NwsZoneQueries`), generalized to about 1 km. `fetchNwsPoint` asks for one point.
+- National feeds (`WorldAlertFeeds.ALL`, 68 adapters, read by `fetchWorld`), each with a coverage box a view has to
+  meet: 38 MeteoAlarm countries through MeteoAlarm's own map service (at most 6 requests in flight, 30 warning
+  texts a pass), Environment and Climate Change Canada, Japan, Victoria and the Bureau of Meteorology in Australia,
+  Taiwan, Brazil, South Africa, Indonesia, Mexico, Chile, Colombia, Argentina, Panama, Costa Rica, New Zealand,
+  Korea, Hong Kong, Macao, Singapore (two), India, Thailand, Saudi Arabia, Kuwait, Jordan, Sri Lanka, the Maldives,
+  Timor-Leste, and GDACS for orange and red cyclones and floods where no national feed is. A list feed reads its
+  newest files (20, fewer for the large ones). A file with no outline is not drawn, so no area is made up from its
+  name. `EonetParser` and `GdacsParser` read the two world overview feeds.
+- A feed in another language gets an English title from its structured fields (`WorldAlertEnglish`), and keeps the
+  original text and its language for a "Show original".
+- `au_bom_areas.tsv` (936 KB) has the outlines of the Bureau of Meteorology's warning areas, simplified to about
+  3 km. It is read line by line, so only the areas in force are parsed.
+- Every call reads through a byte limit and returns null when the service failed, so a failure never reads as "no
+  warnings". `weatherWarningServers` in the remote settings (section 11) moves a server or switches it off.
+- `HazardPolicy.isShown` and `WorldAlertRules.isShown` keep Moderate or worse and drop statements, outlooks and end
+  notices. `peekAlerts` picks what a view shows: outlines that meet it, the one over you first, then the worst, then the
+  nearest, and none when the view is wider than 1,500 km. `enforceVertexBudget` simplifies outlines, and outlines across
+  the antimeridian are one shape.
+- `HazardBadge` names the map badge of a warning, `HazardTones` the chip colors for severity, urgency and certainty, and
+  `HazardCacheCodec` writes a list to disk and back. `HazardText` lays the text out and leaves the issuer's words alone.
+
+On screen. Settings > Map "Weather and hazard alerts" and the layers panel's "Weather warnings" are one switch (`WeatherHazards`,
+`weather_hazards_on`), off by default. Off means no request; turning it off also deletes the kept lists.
+
+- `HazardFeed` asks the National Weather Service only where the view, the fix or a route touches the US, and a national feed only
+  where one of them meets its box. The US list is read at most every 5 minutes, the others every 10 to 30, while the map is in the
+  foreground, and never offline or with "Use less data" on. A failed read keeps the last list and backs off up to 15 minutes. The
+  lists are kept in `hazard_cache.json` and US zone outlines in `nws_zones.json` (2,500 zones, 7 days).
+- `HazardSurfaces` is one table of what is shown where. Winter, wind, tornado, hurricane, tsunami, heat, wildfire and storm
+  warnings at Severe or worse get the route card and the drive's notice; the same except wind, and floods, get a map marker.
+  Advisories, watches, fog and frost get neither.
+- Map (`WeatherHazardLayer`): a marker with the warning's name and area from zoom 9.9, one per warning and spot. Its label gives
+  way to other labels. The opened warning draws its outline under the route and the map flies to it. None is drawn on a drive.
+- A card stands over the browse map only while a warning covers the user's position and the map shows it. Nothing opens by itself.
+- The page (`WeatherHazardCard`), from a marker, the card or the route card: name, area, when it was posted, "Recommended actions"
+  and "Info & updates" in full with their source, the weather service's safety page for a US warning, the original text of a
+  translated one, and the other warnings over the spot.
+- Route (`RouteHazardAlert`): the worst warning the selected route crosses stands on a card above its time in both pickers. Lists
+  and outlines in memory answer at once; what is missing is fetched and the card follows. A route of 200 km or more also gets a
+  yellow marker in the middle of the stretch.
+- Drive: "<warning> may affect your route" on a black sheet over the trip bar for 9.7 s or until Dismiss, once per drive. The
+  arrow and the speed box stand above it.
+
+### 4.9c Weather on the map
+
+Settings > Map "Weather on the map" (`MapWeather`, `map_weather_on`, on by default) shows a card under the category chips of the
+browse map in portrait: an icon and the temperature, the local air quality index with its color, and with weather warnings on
+(4.9b) the rain or snow now. Nothing shows until there is a reading, in driving mode, or in landscape, where the chips stand beside
+the search bar.
+
+- Data is Open-Meteo's, no key: `api.open-meteo.com/v1/forecast` and `air-quality-api.open-meteo.com/v1/air-quality`, for the map's
+  center rounded to two decimals (about 1 km), never the phone's position. Asked when the map settles, at most every 20 minutes for
+  one area and at once 8 km away from it, and every 20 minutes while the map is in the foreground. Not offline and not with "Use less
+  data" on. Switched back on, it asks for the place on screen at once, without a move of the map. A failure waits 30 seconds, doubled up to 10 minutes; past 8 km the old area's numbers go.
+  Only the newest place asked for counts (`WeatherFollow`): a queued, retried or late request for a place left behind neither
+  changes the card nor takes it down, and the retry asks for where the map is then. The card fades in and out.
+- `WeatherPolicy.modelForLocation` picks the forecast model by region, and Open-Meteo's own pick answers where that model has no
+  data. `SkyPolicy` turns the weather code and cloud cover into one of eight icons, which `WeatherGlyph` draws.
+- `AirQuality` gives the index people read locally: US AQI in North America and the UK, the European, French, German, Spanish and
+  Dutch scales, and those of Australia, Japan, Korea, Taiwan and Singapore. New Zealand and Hong Kong show none.
+- A tap opens the page (`WeatherSheet`): the town, the temperature and what it feels like, the day's high and low, the next 12
+  hours in the place's own time, and the air quality. The town's name comes from Nominatim for the same rounded point, asked only
+  while the page is open and in the one line all lookups wait in (`NominatimGate.APP`).
 
 ### 4.10 Trips, replay and demo mode
 
@@ -12615,6 +12690,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - `transitLineColors`: colors for transit lines whose feed has none, by agency and line (section
   8, Stops and boards). An agency in the bundle replaces that agency's compiled lines; the other
   agencies keep theirs. A value that is not a color is skipped.
+- `weatherWarningServers`: replacement servers for the weather warnings (4.9b) by host, such as
+  `api.weather.gov`. An empty address switches one off; one that is not a plain https server is dropped. `mapWeatherServers` does the same for the weather on
+  the map (4.9c).
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.
