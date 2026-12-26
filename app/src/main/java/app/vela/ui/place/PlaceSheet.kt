@@ -1140,8 +1140,8 @@ fun PlaceSheet(
                 // surface now, not a hand-off to Google's app. A tap loads the nearest pano; no
                 // coverage shows a brief "no Street View here" toast.
                 // Hidden without Google: the imagery is Google's, and a pill that always answers
-                // "no Street View here" is worse than no pill.
-                if (!app.vela.ui.GoogleFree.on.value) {
+                // "no Street View here" is worse than no pill. Bing's pictures bring it back.
+                if (!app.vela.ui.GoogleFree.on.value || app.vela.ui.BingStreetPref.on.value) {
                     ActionPill(Sym.Streetview, stringResource(R.string.place_street_view), onClick = onStreetView)
                 }
             }
