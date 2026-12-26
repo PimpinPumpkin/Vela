@@ -189,6 +189,8 @@ Stored locally and never transmitted:
 
 - Saved places, Home and Work, your lists, saved routes, recently viewed places, recent
   searches, parking history
+- The place or search that was open when Android ended Vela in the background, for 30 minutes, so it can
+  open again
 - Settings
 - Downloaded regions and areas
 - Places you opened while online, kept so they open offline ("Keep viewed places for offline")

@@ -1111,6 +1111,14 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- The open place, or the search whose results were showing, comes back when Android ended Vela in the
+  background (`SavedView`). It is kept in the view model's saved state, and in a small file
+  (`vela_saved_view`) for a start without one. The file counts for 30 minutes, not after the user's own force
+  stop (`ApplicationExitInfo`, Android 11 and up), and not when the same view was put back less than 3
+  minutes before Vela ended again, so a page that ends the app does not open over and over. A place opens the
+  normal way and asks for its details again; a pin opens by its point. A drive, an open route, the parked car
+  and your own location are not kept, and a link or a tap that comes first wins. Leaving Vela and "Clear
+  history" delete the file. Log tag `VelaRestore`.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

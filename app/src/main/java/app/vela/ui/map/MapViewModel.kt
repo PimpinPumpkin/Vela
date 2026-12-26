@@ -550,11 +550,29 @@ class MapViewModel @Inject constructor(
     private val http: okhttp3.OkHttpClient,
     private val selfUpdater: app.vela.update.SelfUpdater,
     private val asrRecognizer: app.vela.voice.AsrRecognizer,
+    private val savedState: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
+
+    /** What was open when the last process ended ([SavedView]). Read here, before the first bare map is written over it. */
+    private val restoredView: SavedView.View = run {
+        val exitReason = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) runCatching {
+            (appContext.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()?.reason
+        }.getOrNull() else null
+        val disk = SavedView.readDisk(appContext)
+        val now = System.currentTimeMillis()
+        val bundle = SavedView.read(savedState)
+        val d = SavedView.decide(
+            bundle, disk?.first, disk?.let { now - it.second } ?: 0L, SavedView.exitKind(exitReason), SavedView.diskRestoredAt(appContext)?.let { now - it },
+        )
+        if (bundle.place == null && bundle.query == null && (d.view.place != null || d.view.query != null)) SavedView.markDiskRestored(appContext, now)
+        android.util.Log.i("VelaRestore", "${d.why} (exitReason=$exitReason)")
+        d.view
+    }
 
     private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -704,6 +722,19 @@ class MapViewModel @Inject constructor(
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
         warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
+        viewModelScope.launch {
+            kotlinx.coroutines.yield() // the fields below this block are set by then
+            restoreSavedView(restoredView)
+            // While the restored place is still coming up, the bare map is not written over it; after 5 s it is.
+            val from = android.os.SystemClock.elapsedRealtime()
+            var coming = restoredView.place != null || restoredView.query != null
+            _state.map { SavedView.of(it) }.distinctUntilChanged().collect { v ->
+                if (coming && v.place == null && v.query == null && android.os.SystemClock.elapsedRealtime() - from < 5_000L) return@collect
+                coming = false
+                SavedView.write(savedState, v)
+                SavedView.writeDisk(appContext, v, System.currentTimeMillis())
+            }
+        }
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
         // (Raw prefs read: the settingsPrefs property is declared below this init block.)
@@ -2026,6 +2057,7 @@ class MapViewModel @Inject constructor(
         clearViewedPlaces()
         clearRecents()
         clearParkingHistory()
+        SavedView.clearDisk(appContext)
         tripStore.list().forEach { runCatching { tripStore.delete(it.id) } }
     }
 
@@ -4221,6 +4253,22 @@ class MapViewModel @Inject constructor(
                 LinkTrip.asking.value = v.nextMissing()
             }
             route(chosenMode)
+        }
+    }
+
+    /** Opens again what was open when the last process ended: a pin by its point, a place by the normal way (its
+     *  details, photos and reviews are asked for again), a search by its text. Only onto a bare map. */
+    private fun restoreSavedView(v: SavedView.View) {
+        if (!SavedView.canRestoreOnto(_state.value)) return
+        val place = v.place
+        val query = v.query
+        when {
+            place != null && place.isPin -> onMapLongPress(LatLng(place.lat, place.lng))
+            place != null -> selectPlace(place.toPlace())
+            query != null -> {
+                _state.update { it.copy(query = query) }
+                runSearch(query, plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) ?: _state.value.center)
+            }
         }
     }
 
@@ -11398,6 +11446,7 @@ class MapViewModel @Inject constructor(
     @Volatile private var joinedFirst: java.io.File? = null
 
     override fun onCleared() {
+        SavedView.clearDisk(appContext) // the user left; a rotation or an ended process does not come here
         app.vela.offline.EngineOnline.hold("phone", false)
         super.onCleared()
     }
