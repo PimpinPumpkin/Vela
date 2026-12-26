@@ -8914,7 +8914,7 @@ private fun RouteLineWidthSync(style: Style?, drive3d: Boolean) {
     LaunchedEffect(f, style, drive3d) {
         val switched = DriveLook3d.route != drive3d
         DriveLook3d.route = drive3d // the 3D drive view's own stripe
-        val st = style ?: return@LaunchedEffect
+        val st = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect // replaced a moment ago: the new one starts this again
         if (switched) applyOpenPlacesHidden(st) // and its own share of the fuel stops
         runCatching { applyRouteLineWidth(st, f) }.onFailure { android.util.Log.w("VelaMap", "route line width: ${it.message}") }
     }

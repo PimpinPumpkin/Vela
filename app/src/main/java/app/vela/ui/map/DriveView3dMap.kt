@@ -94,7 +94,8 @@ internal fun DriveView3dMap(style: Style?, sourceId: () -> String?, on: Boolean,
         runCatching { if (on) DriveLook3d.apply(st, dark, recolor) else DriveLook3d.clear(st) }.onFailure { android.util.Log.w("VelaDrive3d", "look: ${it.message}") }
     }
     LaunchedEffect(on, style, dark, route) {
-        val st = style ?: return@LaunchedEffect
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val st = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         if (!on || route.size < 2) { if (st.getSource(Overpasses3d.SRC) != null) Overpasses3d.remove(st); return@LaunchedEffect }
         runCatching { Overpasses3d.ensure(st, dark) }.onFailure { return@LaunchedEffect }
         val cum = withContext(Dispatchers.Default) { RouteProjection.cumulative(route) }
