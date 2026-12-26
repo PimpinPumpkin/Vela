@@ -50,6 +50,13 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (directions) | planning a driving route, a walking route once, and a cycling route when the bike-lanes setting is off or its routers have no answer | your IP, and the coordinates of the start, the end and any stops. When the end is a place found on Google, its name, address and Google id too. The start is your position when you route from "Your location". Google's answer is the route you drive. A drive is asked twice, the second time with tolls avoided, to show a no-toll route beside a toll one; Settings > Navigation > "No-toll route option" turns the second off |
 | **google.com** (directions, during a drive) | when you leave the route, and every 2 minutes or so for traffic (every 45 seconds or so, a few times, while stuck in traffic the route did not show; every 20 seconds or so, up to six times, while the route lacks Google's line, its live traffic or some street names, as after a reroute or a start with no signal). The remote settings can move these between every minute and every 10 minutes, between every 20 seconds and every 2 minutes while stuck, and between every 10 seconds and every 2 minutes for a route that lacks them, never outside that | your IP, your current position and the destination (with its name, address and Google id when it is a Google place). Settings > Navigation > "Live traffic re-checks while navigating" turns the periodic one off |
 | **google.com** (hidden pages) | the features only a browser engine gets, listed under "The hidden pages" | your IP, the page's address (the place, or a transit trip's endpoints), the Google session cookie, and whatever Google's own page script collects |
+| **wolt.com** (restaurant menus) | only with "Use Vela without Google" on: food places in your results or a food place you open, once in 12 hours for an area of about 2 km | your IP and a point in that area; for a restaurant found there, its page name |
+| **A restaurant's own website** (menu link) | only with "Use Vela without Google" on, when you open a food place that Wolt does not have | your IP, as any visit to the site |
+| **google.com** (Order and Reserve pages) | you tap Order or Reserve | your IP, that page's address and Google's cookies, as in a browser. A partner you pick there opens in your browser |
+| **modelscope.cn** (the text reader), **cdn.jsdelivr.net** and **storage.googleapis.com** (languages) for photo translation | you download the text reader or a language in Settings > Offline maps | your IP, as any download. Photos are read and translated on the phone and are never sent |
+| **ecb.europa.eu** (exchange rates) | you turn on Convert prices in a photo, at most every 12 hours | your IP. The answer is one file with every rate |
+| **cdn.jsdelivr.net**, **latest.currency-api.pages.dev** (exchange rates) | a photo has a price in a currency the European Central Bank does not list, at most once a day | your IP. The answer is one file with every rate |
+| **bing.com**, **translate.googleapis.com** (translation) | you tap Translate on an Order or Reserve page; Google's only when Bing's does not answer, and never with "Use Vela without Google" | your IP and the page's visible text. Not what you type into the page |
 | **google.com / googleapis.com** (Street View) | opening Street View, walking between panoramas, going back in time; with photos loading by themselves, the Street View picture above a Google listing's place card | your IP, the place's coordinate or a panorama id, then image tile coordinates. For the picture above the card, the panorama Google's reply named, or, when it named none, the listing's coordinate to find the nearest one |
 | **google.com/maps/vt** (traffic layer) | "Live traffic overlay" on (Settings > Map, off by default) | your IP, the tile coordinates in view |
 | **mt1.google.com** (satellite close-ups) | satellite view, zoomed in past the deepest level Esri has for the view (often 17 to 19 outside towns), unless Google is off | your IP, tile coordinates |
@@ -151,7 +158,8 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 - **Reviews:** a place's first reviews, loaded when you scroll to them, and the full-screen
   reviews page when you open it. Settings > Places > "Show reviews" turns reviews off, and
   "Load reviews only when I tap" waits for a button.
-- **Photos, as a fallback:** the first photos and each "More photos" page are plain requests.
+- **Photos, as a fallback:** the first photos, each "More photos" page and the photo tabs (Menu, Latest, a
+  dish) are plain requests to Google Search and Maps.
   The gallery page, which also carries the Menu tab, is loaded only when those come back empty
   or cannot page further.
 - **Popular times and missing details:** only when the search reply and a plain follow-up
@@ -164,12 +172,13 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 Settings > Performance > "Load all photos and reviews" (off by default) makes every place you
 open walk its whole gallery and up to 50 reviews, which means more page loads.
 
-Two remote settings take reviews and popular times from Google Search instead: the reviews 20 at
-a time from Search's review feed (on), and the week from a hidden `google.com/search` page for
-the place (on in canary builds, off in the others). They send the same things as the Maps pages:
-the place's name and address or Google's id for it, and the session cookie. Popular times read
-that way are kept on the phone for 7 days (1 day for a place with none) and deleted by Android's Clear cache, "Clear history" and
-"Clear map cache".
+Popular times come from Google Search: a hidden `google.com/search` page for the place, asked when
+its details came without a week, and once in 15 minutes for a place that is open now, for how busy it
+is at the moment. A remote setting, on, takes reviews from Search too, 20 at a time. Both send the
+same things as the Maps pages: the place's name and address or Google's id for it, and the session
+cookie. Popular times are kept on the phone for 7 days (15 minutes with a live value, 1 day for a
+place with none) and deleted by Android's Clear cache, "Clear history" and "Clear map cache".
+"Use less data" leaves the live value out.
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but
 like any browser visit to Google it can set cookies or fingerprint the browser. The page's

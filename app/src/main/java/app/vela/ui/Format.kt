@@ -184,11 +184,24 @@ internal fun clockTimeFormatter(
 ): DateTimeFormatter = app.vela.core.data.ClockFormat.formatter(use24h, locale)
 
 /** Wall-clock arrival time for a trip [remainingSeconds] from now, e.g. "7:42 PM" or "19:42",
- *  following the device's 12/24-hour setting, the way Google shows ETA during navigation. */
+ *  following the device's 12/24-hour setting, the way Google shows ETA during navigation. Read in the
+ *  destination's zone with Google's suffix ("12:44 AM PST", "GMT+9") when that zone's offset differs
+ *  from the phone's ([app.vela.core.util.ArrivalClock]); the phone's clock when no zone is known. */
 fun formatArrivalClock(remainingSeconds: Double): String {
-    val arrival = (DemoClock.now()?.toLocalTime() ?: java.time.LocalTime.now()).plusSeconds(remainingSeconds.toLong())
-    val fmt = clockTimeFormatter()
-    return arrival.format(fmt)
+    val nowMs = DemoClock.now()?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
+    return app.vela.core.util.ArrivalClock.format(
+        nowMs + remainingSeconds.toLong() * 1000L,
+        app.vela.core.util.ArrivalClock.destination,
+        java.time.ZoneId.systemDefault(),
+        Clock24.on.value,
+        AppLocale.effective(),
+        nowMs = nowMs,
+        shortName = { id, ms, loc ->
+            val dst = runCatching { java.time.ZoneId.of(id).rules.isDaylightSavings(java.time.Instant.ofEpochMilli(ms)) }.getOrDefault(false)
+            val type = if (dst) android.icu.text.TimeZoneNames.NameType.SHORT_DAYLIGHT else android.icu.text.TimeZoneNames.NameType.SHORT_STANDARD
+            android.icu.text.TimeZoneNames.getInstance(loc).getDisplayName(id, type, ms)
+        },
+    ).text
 }
 
 /** A wall-clock time [epochMs] in the phone's zone, "9:23 AM" or "09:23" by the 12/24-hour

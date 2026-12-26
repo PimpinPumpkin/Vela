@@ -1,0 +1,52 @@
+{
+ "city": "prague",
+ "sections": [
+  {
+   "name": "restaurants-delivering-venues",
+   "items": [
+    {
+     "venue": {
+      "id": "64d5e222711f86089d145f5d",
+      "name": "Mamam Bistro",
+      "slug": "mamam-bistro",
+      "address": "Uruguayská 19",
+      "location": [
+       14.438226,
+       50.0740657
+      ],
+      "currency": "CZK",
+      "country": "CZE"
+     }
+    },
+    {
+     "venue": {
+      "id": "5e89abffb2374341d93f09fa",
+      "name": "Bruxx",
+      "slug": "bruxx",
+      "address": "Náměstí Míru 9",
+      "location": [
+       14.4379472,
+       50.0756294
+      ],
+      "currency": "CZK",
+      "country": "CZE"
+     }
+    },
+    {
+     "venue": {
+      "id": "5e9cab9af23c0e4bc0b0380d",
+      "name": "Vinohradský parlament",
+      "slug": "vinohradsky-parlament",
+      "address": "Korunní 1",
+      "location": [
+       14.438358906196555,
+       50.07540633089792
+      ],
+      "currency": "CZK",
+      "country": "CZE"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -11,8 +11,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 
 /**
  * An [AsyncImage] that asks for its picture only once it is on screen or within [ON_SCREEN_MARGIN_DP]
@@ -59,6 +62,30 @@ internal fun OnScreenAsyncImage(
         },
     )
 }
+
+/**
+ * The photo viewer's request for [url] at [width] px. Until that size is decoded, the smaller copy the place page already has
+ * in memory is drawn in its place, so a tapped photo is never black.
+ */
+@Composable
+internal fun rememberStandInRequest(url: String, width: Int): ImageRequest {
+    val context = LocalContext.current
+    val strip = photoWidthPx(STRIP_TILE)
+    return remember(url, width, strip, context) {
+        val memory = coil.Coil.imageLoader(context).memoryCache
+        val key = memory?.let { m -> standInKey(url, strip) { m[coil.memory.MemoryCache.Key(it)] != null } }
+        ImageRequest.Builder(context).data(url.atWidth(width)).placeholderMemoryCacheKey(key).build()
+    }
+}
+
+/**
+ * The address of a smaller copy of the picture at [url] that [inMemory] still holds, under the widths the app draws: the
+ * Photos grid, its category tiles, the sheet's strip ([strip] px) and the stored address itself. Null = nothing to stand in.
+ */
+internal fun standInKey(url: String, strip: Int, inMemory: (String) -> Boolean): String? =
+    listOf(url.atWidth(520), url.atWidth(400), url.atWidth(strip), url, url.atWidth(360)).distinct().firstOrNull(inMemory)
+
+private val STRIP_TILE = 152.dp
 
 /** Pure rule behind [OnScreenAsyncImage], unit-tested without Compose. */
 internal object OnScreenRule {
