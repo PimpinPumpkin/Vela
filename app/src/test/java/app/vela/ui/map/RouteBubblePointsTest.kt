@@ -23,6 +23,18 @@ class RouteBubblePointsTest {
     }
 
     @Test
+    fun `the picked route is labeled near its start, on its own stretch when it has one there`() {
+        val main = line(38.54 to -121.74, 38.50 to -121.70, 38.50 to -121.50)
+        val a = line(38.54 to -121.74, 38.60 to -121.74, 38.60 to -121.60, 38.50 to -121.50)
+        val at = RouteBubblePoints.of(listOf(main, a), picked = 0)[0]!!
+        assertTrue(off(at, a) > 150.0)
+        assertTrue("past the middle", main.indexOf(at) <= main.size * 0.56)
+        // The same way for the first half: near a third of it all the same.
+        val twin = RouteBubblePoints.of(listOf(main, main), picked = 1)[1]!!
+        assertTrue(main.indexOf(twin) in main.size / 4..main.size * 2 / 5)
+    }
+
+    @Test
     fun `one route gets its middle and a twin still gets a point`() {
         val r = line(38.54 to -121.74, 38.50 to -121.50)
         assertTrue(RouteBubblePoints.of(listOf(r)).single() != null)

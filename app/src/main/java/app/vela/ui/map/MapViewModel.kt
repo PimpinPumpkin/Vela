@@ -9035,6 +9035,17 @@ class MapViewModel @Inject constructor(
     // future pref read that has to happen at construction belongs after this line too.
     init { refreshRouteBar(); scheduleAutoRegionPatches() }
 
+    // The lights, stop signs and surface of the routes on offer (RouteExtrasShown), for each new list.
+    init {
+        viewModelScope.launch {
+            _state.map { s -> Triple(s.routes, s.travelMode, s.directionsOpen && !s.navigating) }
+                .distinctUntilChanged { a, b -> a.first === b.first && a.second == b.second && a.third == b.third }
+                .collectLatest { (routes, mode, open) ->
+                    if (open && routes.isNotEmpty()) app.vela.ui.place.RouteExtrasShown.load(appContext, http, routes, mode)
+                }
+        }
+    }
+
     /**
      * "Update downloaded regions" doing what it says. When the setting allows the current
      * connection, a minute after start and at most once a day, every installed places archive,

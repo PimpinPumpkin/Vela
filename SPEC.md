@@ -1163,6 +1163,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Android Auto > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Android Auto > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
+| Navigation > Engine type | `EngineType.engine`, `engine_type`, Gas | Which route of a drive gets the leaf (4.9a) |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -5650,6 +5651,29 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   `#2F7BF0` on the dark map, where a mid blue is the roads' own family. A plain gray reads as
   one more road on a dense grid.
 
+### 4.8b Time bubbles of the route picker
+
+While either route picker is open each route wears its travel time on the map (`RouteBubblesEffect`,
+layer `vela-route-bubbles`); a tap picks that route. A single route has one too. Not for transit, in
+a drive, or after the arrival.
+
+- What it says: the time; a walking person before it on foot; a leaf after it on the route marked in
+  4.9a; under it the toll note of a drive, or, while the list of routes is open, the distance and how
+  much longer the route is than the fastest.
+- Where it would stand (`RouteBubblePoints`): on a stretch of the route's own. The picked route's
+  point is chosen first, near a third of its way.
+- Where it stands (`fitRouteBubbles`, pure): the whole bubble lies on the part of the map no card
+  covers, less the column of map buttons, with 12 dp to spare. It keeps its point when it fits, else
+  tries another corner for its tail, else slides along its route toward the middle. A bubble stays
+  off the trip's two ends, 6 dp from any other bubble, and, for a route not picked, off the other
+  routes' lines when a corner allows it. The picked route's is placed first and moves last. With no
+  room at all the best place found is taken.
+- Placed when the routes, the picked route or the cards over the map change, and when the camera
+  comes to rest. Nothing runs per frame.
+- Each is one drawn image with its tail at a corner, on the point; the picked one `#1A73E8` with
+  white text and on top, the others white.
+- `RouteBubbleFitTest`, `RouteBubblePointsTest`.
+
 ### 4.9 Road furniture, cameras and alerts
 
 #### Traffic controls
@@ -5942,6 +5966,45 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9a Lights, stop signs, surface and fuel per route
+
+What both route pickers say about each drive beside its time. The rules are `RouteExtras` and
+`RouteFuel` in `:core` (pure); `RouteExtrasShown.load` works them out for each new list of routes
+while directions are open, and keeps the last 24 by the route's line. Drives under 500 km only.
+
+- **Traffic lights and stop signs.** Read from the region's road file, the one a drive uses, through
+  the same tests as the drive's map (`controlsOnRoute`), one per junction (`JUNCTION_CLUSTER_M`,
+  45 m). Where no region file exists Overpass is asked once per route. With "Use less data" it is
+  not, and a file that is not on the phone is still fetched as a drive would. The lights stand as a
+  drawn light and a number beside the time, the stop signs as words in the list of routes. Not
+  known, or none: nothing.
+- **On the map.** The open route's lights draw on its line from z13.8 (`RouteLightsPreviewEffect`,
+  layer `vela-route-lights`) until the map's own controls begin at z19. In a drive the controls
+  layer draws them (4.9).
+- **Surface.** One Valhalla `trace_attributes` request per route up to 120 km
+  (`ValhallaRouter.surfaceEdges`, a point every 20 m), not with "Use less data". "Includes unpaved
+  roads" needs 400 m and 2% of the trip, "Includes roads in poor condition" (OSM smoothness bad or
+  worse) 1 km and 5%, and gives way to the first. The match must cover 80% of the route.
+- **Label.** At most one per route, on alternatives to the fastest: "Shortest" when it beats the next
+  by 100 m and 2%, "Fewer traffic lights" for the one with the fewest when that is at least 30% and
+  two fewer than the fastest route's.
+- **Fuel.** `RouteFuel.pick` marks one route with a leaf: "Uses less fuel", or "Uses about N% less
+  fuel" from 5% on, in steps of 5. It is an estimate made on the phone, never shown in liters:
+  distance at a consumption for the average speed in traffic, plus a cost per light, stop sign and
+  turn. A term that any route lacks is left out for all. Hills are not in it, and the sheet says so.
+  The route must beat the fastest one (or, when it is the fastest, the best of the others) by 3% and
+  take at most 10% longer. With the sheet open the line says what it is worked out from and leads to
+  the setting.
+- **Engine type** (Settings > Navigation, `EngineType`, pref `engine_type`, Gas): Diesel is 85% of
+  every term, Hybrid 70% of the curve and 40% of a stop, Electric its own curve in kWh, and the
+  words say "energy".
+- **In a drive** (`DriveExtras`): the bottom bar shows the lights still ahead beside the distance and
+  arrival, to the next stop when the figures are the stop's, and counts down as each is passed;
+  nothing when none are left, while paused or off the route. The leaf stands beside the time while
+  the drive is still on the route the picker marked. A reroute or a faster route takes it away.
+- Log, tag `VelaRouteExtras`: length, lights, stop signs and note per route, no coordinates.
+  `RouteExtrasTest`, `RouteFuelTest`, `DriveExtrasTest`.
 
 ### 4.10 Trips, replay and demo mode
 

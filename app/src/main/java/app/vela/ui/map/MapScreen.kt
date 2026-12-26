@@ -3872,12 +3872,11 @@ private fun MapSurface(
         onSelectAlternate = vm::selectRoute,
         // Every route wears its time on the map, placed where it runs apart from the others;
         // tapping a bubble picks that route. Both choosers (the classic one since 2026-09-17).
-        routeBubbles = if (state.directionsOpen && !state.navigating && state.routes.size > 1 &&
+        // Once the drive has arrived the route is done: its time would stand at the car.
+        routeBubbles = if (state.directionsOpen && !state.navigating && !state.arrived && state.routes.isNotEmpty() &&
             state.travelMode != app.vela.core.model.TravelMode.TRANSIT
         ) {
-            remember(state.routes, state.activeRoute, altsOpen) {
-                routeBubblesFor(state.routes, state.routes.indexOf(state.activeRoute).coerceAtLeast(0), detailed = altsOpen)
-            }
+            rememberRouteBubbles(state.routes, state.activeRoute, state.travelMode, detailed = altsOpen)
         } else emptyList(),
         // ROUTE CHOOSER: only the trip's own points draw. The rest of the search results are
         // noise once you are choosing a route, and they crowd the very pins that matter
@@ -7010,38 +7009,6 @@ internal fun Modifier.landscapeColumn(landscape: Boolean, widthDp: androidx.comp
     else this.widthIn(max = widthDp).windowInsetsPadding(
         WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Start),
     )
-
-/** Where each route's time bubble goes (the Google-style chooser experiment): on the part of the
- *  route that runs farthest from the other routes, so the bubbles sit where the choices differ
- *  instead of stacking on the shared stretch. Sampled (routes can be thousands of points long). */
-private fun routeBubblesFor(
-    routes: List<app.vela.core.model.Route>,
-    activeIdx: Int,
-    detailed: Boolean = false,
-): List<app.vela.ui.map.RouteBubble> {
-    if (routes.isEmpty()) return emptyList()
-    // Where each bubble goes is RouteBubblePoints' job (a route's own stretch, never a shared one).
-    val points = RouteBubblePoints.of(routes.map { it.polyline })
-    return routes.mapIndexedNotNull { i, r ->
-        val at = points[i] ?: return@mapIndexedNotNull null
-        // With the list open the bubble says what the row says: the distance, and for a slower
-        // route how much longer it is than the fastest (user 2026-09-17).
-        val fastest = routes.minOf { it.durationInTrafficSeconds ?: it.durationSeconds }
-        val eta = r.durationInTrafficSeconds ?: r.durationSeconds
-        val delta = (eta - fastest).toInt()
-        val sub = if (!detailed) null else buildString {
-            append(app.vela.ui.formatDistance(r.distanceMeters))
-            if (delta >= 60) append("  +").append(app.vela.ui.formatDuration(delta.toDouble()))
-        }
-        app.vela.ui.map.RouteBubble(
-            index = i,
-            at = at,
-            label = app.vela.ui.formatDuration(eta),
-            selected = i == activeIdx,
-            sub = sub,
-        )
-    }
-}
 
 /** The road the pill names while navigating: the one you are ON (the leg's road, or the last
  *  silent rename already passed on it), else, on an unnamed stretch such as an on- or off-ramp,
