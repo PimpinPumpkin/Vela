@@ -22,6 +22,8 @@ class GPlace(
     val from: Float = 0f,
     /** A place Google steps back in this tile ([GName.back]). */
     val back: Boolean = false,
+    /** Google's own picture for it, a key of [GPictures]: a landmark's drawing, a station's sign. Empty: none. */
+    val pic: String = "",
 )
 
 /**
@@ -126,6 +128,8 @@ object GPlaces {
         // The mark of a terminal stands without a name too; its page brings it.
         val oneLine = title(lines, n.plain, n.hidden) ?: if (TERMINALS in n.type) "Terminal" else return@mapNotNull null
         val world = (1L shl t.z).toDouble()
+        // A landmark's drawing on a place, a system's sign on a station; neither on anything else.
+        val picture = if (kind != GNameKind.PLACE && kind != GNameKind.STATION) null else GPictures.of(n.type)?.takeIf { it.landmark == (kind == GNameKind.PLACE) }
         GPlace(
             kind, when (kind) { GNameKind.STATION -> stationLook(n); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> "" },
             oneLine, lines, local.map { it.text.trim() },
@@ -135,6 +139,7 @@ object GPlaces {
             n.side,
             (31f - n.style / 512f).takeIf { it in 2f..22f } ?: 0f, // outside that the number is no zoom: entries Google does not draw
             n.back && kind == GNameKind.PLACE,
+            picture?.key.orEmpty(),
         )
     }.sortedByDescending { it.rank }
 

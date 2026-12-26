@@ -8861,6 +8861,13 @@ the placement order, the tile's lines the label: the app's language, then the pl
 - **Name side.** Where the tile names a side (the second text block's field 4: 2 right, 3 left) the name has
   that one place, in a layer of its own (`vela-ambient-side`), because MapLibre takes an anchor from the
   data only without variable anchors. The other names keep the four places.
+- **Landmarks and station signs** (`GPictures`, `GooglePictures`, dial `googlePictures`, on). A record's type
+  chain names Google's own picture: a drawing for a landmark (four layers, one color each) or a system's
+  sign for a station (a container and its mark). `gtiles/pictures.tsv` holds 1,087 type codes with the
+  layer names and colors, read out of Google's style sheet. The pictures are fetched from Google's icon
+  address the first time one is on the map and kept in the app's files; none is in the app. A landmark
+  stands in the areas' layer with its name under it; a sign takes the place of Vela's plain station
+  badge (the marks Vela draws itself stay). Vela's own stop badge still wins beside a mapped rail stop.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
   basemap's points, stations and parking lots are filtered out with `within`; their sources hold
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by

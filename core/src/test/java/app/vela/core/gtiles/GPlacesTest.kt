@@ -71,6 +71,17 @@ class GPlacesTest {
         assertEquals(listOf("c", "f"), GPlaces.finer(own, next, 15).map { it.id })
     }
 
+    @Test fun `a landmark brings its drawing and a station its system's sign`() {
+        val t = TileWriter(15, 5302, 12577, extent = 4096)
+            .name(0, 2123, 2185, 2242, 2245, at = intArrayOf(100, 100), first = listOf("" to 40), second = listOf("Old Tower" to 9), id = "0x3:0x1")
+            .name(0, 581, 1853, 1855, 1875, 1888, 1940, at = intArrayOf(2000, 2000), first = listOf("" to 41), second = listOf("Central" to 9), id = "0x3:0x2")
+            .name(0, 2123, 2185, 3111, 3118, at = intArrayOf(3000, 3000), first = listOf("" to 43), second = listOf("Cafe" to 9), id = "0x3:0x3")
+        val by = GPlaces.of(t.tile()).associateBy { it.title }
+        assertTrue(by.getValue("Old Tower").pic.startsWith("notre_dame_2_layer_1"))
+        assertEquals("transit-container-round-outline,paris-metro_v2", by.getValue("Central").pic)
+        assertEquals("", by.getValue("Cafe").pic)
+    }
+
     @Test fun `of two of one rank the better known is placed first`() {
         fun p(id: String, rank: Int, score: Int) = GPlace(GNameKind.PLACE, "food", id, listOf(id), emptyList(), 1.0, 2.0, id, rank, score = score)
         assertEquals(listOf("c", "b", "a"), GPlaces.merge(listOf(listOf(p("a", 5, 10), p("b", 5, 90)), listOf(p("c", 7, 0)))).map { it.id })

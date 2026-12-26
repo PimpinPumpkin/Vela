@@ -107,7 +107,7 @@ internal object GooglePlaces {
     internal fun placeOf(g: GPlace, kind: String = g.kind.name) = Place(
         id = "gt:" + (g.id ?: "${g.title}@${(g.lat * 1e4).toInt()},${(g.lng * 1e4).toInt()}"),
         name = g.title, location = LatLng(g.lat, g.lng), featureId = g.id,
-        mapLabel = MapLabel(kind, g.look, (if (g.kind == GNameKind.PLACE && g.lines.isEmpty() && g.local.isEmpty()) GPlaces.broken(g.title) else g.lines).joinToString("\n"), g.local.joinToString("\n"), g.rank, g.size, g.side, g.from),
+        mapLabel = MapLabel(kind, g.look, (if (g.kind == GNameKind.PLACE && g.lines.isEmpty() && g.local.isEmpty()) GPlaces.broken(g.title) else g.lines).joinToString("\n"), g.local.joinToString("\n"), g.rank, g.size, g.side, g.from, g.pic),
     )
 
     fun markerOf(p: Place): MapMarker? = p.mapLabel?.let { MapMarker(p.name, p.location, prominence = it.rank / 1000.0, google = it) }

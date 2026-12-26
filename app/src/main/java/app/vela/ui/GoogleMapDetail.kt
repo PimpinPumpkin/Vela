@@ -24,6 +24,7 @@ object GoogleMapDetail {
         on.value = prefs(context).getBoolean(KEY, true)
         val dir = File(context.cacheDir, "gtiles")
         make = { GTileSource(http, dir) }
+        app.vela.ui.map.GooglePictures.init(context, http) // the landmark drawings and station signs, where they are kept
     }
 
     fun set(context: Context, value: Boolean) {

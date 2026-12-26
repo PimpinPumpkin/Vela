@@ -31,6 +31,8 @@ internal object GooglePlaceLayers {
     private const val HOOD = PFX + "hood"
     private const val WATER = PFX + "water"
     private const val AREA = PFX + "area"
+    /** The `k` of a landmark with Google's picture. */
+    private const val LAND = "LAND"
     private const val STATION = PFX + "station"
     private const val LOT = PFX + "lot"
     private const val TERMINAL = PFX + "terminal"
@@ -84,7 +86,11 @@ internal object GooglePlaceLayers {
     const val SIDE_OFFSET = "[\"match\",[\"get\",\"side\"],3,[\"literal\",[-1.4,-1.2]],[\"literal\",[1.4,-1.2]]]"
 
     /** Drawn by the ambient place layer: a place with a pin. Parking wears a badge without a tail, like a station. */
-    fun isPin(l: MapLabel): Boolean = l.kind == GNameKind.PLACE.name && l.look != "parking"
+    fun isPin(l: MapLabel): Boolean = l.kind == GNameKind.PLACE.name && l.look != "parking" && !isLandmark(l)
+    /** A landmark Google draws, with its picture: it stands in the areas' layer and not among the pins. */
+    private fun isLandmark(l: MapLabel): Boolean = l.kind == GNameKind.PLACE.name && l.pic.isNotEmpty() && GooglePictures.on()
+    /** Before the areas, and among themselves by the zoom Google draws them from: of two places with one key the later in the upload is placed first, so each has its own. */
+    internal fun landmarkSort(from: Float): Double = from - 100.0
     /** Drawn here: neither a pin nor a dot, which both come out of the ambient source. */
     private fun isName(l: MapLabel): Boolean = !isPin(l) && l.kind != GooglePlaces.DOT
 
@@ -117,7 +123,7 @@ internal object GooglePlaceLayers {
         val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other")
         val waters = layer(WATER, GNameKind.WATER.name, GNameKind.ISLAND.name).like(BASE_WATER[0])
         fun badge(id: String, kind: String, font: String, sp: Float, left: Boolean, rise: Float = 0f) = layer(id, kind).withProperties(
-            PropertyFactory.iconImage(if (id == STATION) StationBadges.image() else Expression.get("icon")), PropertyFactory.iconSize(1f),
+            PropertyFactory.iconImage(if (id == STATION) Expression.switchCase(Expression.has("sign"), Expression.get("sign"), StationBadges.image()) else Expression.get("icon")), PropertyFactory.iconSize(1f),
             PropertyFactory.textFont(arrayOf(font)), PropertyFactory.textSize(sp), PropertyFactory.textOptional(true),
             PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
         ).also { l ->
@@ -131,7 +137,11 @@ internal object GooglePlaceLayers {
         // An airport terminal's mark stands ON its point, its name beside its middle.
         put(style, badge(TERMINAL, "TERMINAL", FONT, NAME_SP, left = true, rise = -0.9f)
             .withProperties(PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM)), above = ambient)
-        put(style, layer(AREA, GNameKind.AREA.name), above = ambient)
+        // A landmark stands in the areas' layer: Google's picture on its point, the name under it, left out where it has no room while the drawing stays.
+        put(style, layer(AREA, GNameKind.AREA.name, LAND).withProperties(
+            PropertyFactory.iconImage(Expression.get("icon")), PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM), PropertyFactory.textOptional(true),
+            PropertyFactory.textAnchor(Expression.switchCase(Expression.has("icon"), Expression.literal(Property.TEXT_ANCHOR_TOP), Expression.literal(Property.TEXT_ANCHOR_CENTER))),
+        ), above = ambient)
         for (l in listOf(waters, hoods, towns, cities)) put(style, l, above = ambient)
     }
 
@@ -156,18 +166,24 @@ internal object GooglePlaceLayers {
         if (filled || rest.isNotEmpty()) src.setGeoJson(FeatureCollection.fromFeatures(rest.asReversed().map { (i, m) ->
             val l = m.google!!
             Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
-                addStringProperty("k", if (l.kind == GNameKind.PLACE.name) "LOT" else if (l.look == "terminal") "TERMINAL" else l.kind)
+                addStringProperty("k", if (l.kind == GNameKind.PLACE.name) (if (isLandmark(l)) LAND else "LOT") else if (l.look == "terminal") "TERMINAL" else l.kind)
                 addStringProperty("name", l.text)
                 if (l.local.isNotEmpty()) addStringProperty("loc", (if (l.text.isEmpty()) "" else "\n") + l.local)
                 addNumberProperty("rank", l.size)
-                addNumberProperty("sort", sortBand(m.prominence))
+                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else sortBand(m.prominence))
                 addNumberProperty(indexProp, i)
                 when (l.kind) {
                     GNameKind.STATION.name -> if (l.look == "terminal") addStringProperty("icon", StationBadges.TERMINAL) else {
                         StationBadges.ensure(style, l.look)
                         StationBadges.wear(this, l.look, NAME_SP)
+                        // Google's sign for a system where Vela has only the plain badge for it; the marks Vela draws itself, and rows of several, stay.
+                        if (l.pic.isNotEmpty() && '+' !in l.look && !l.look.startsWith("mark-") && GooglePictures.on())
+                            addStringProperty("sign", GooglePictures.sign(style, l, dark, StationBadges.image(l.look)))
                     }
-                    GNameKind.PLACE.name -> addStringProperty("icon", StationBadges.LOT)
+                    GNameKind.PLACE.name -> if (!isLandmark(l)) addStringProperty("icon", StationBadges.LOT) else {
+                        addStringProperty("icon", GooglePictures.landmark(style, l, dark))
+                        addStringProperty("gink", if (dark) "#DADCE0" else "#3C4043") // Google's ink under its drawings
+                    }
                     GNameKind.AREA.name -> addStringProperty("gink", PlacePins.ink(l.look, dark))
                 }
             }
