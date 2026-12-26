@@ -422,6 +422,7 @@ private const val OVERVIEW_REFIT_MS = 4_000
 private val OVERVIEW_HIDE_PREFIXES = listOf(
     "vela-places", "vela-ambient", "poi_", "vela-addr-", "vela-housenumber",
     "highway-name-minor", "highway-name-path", "road_one_way_arrow", "label_other", "label_village",
+    "vela-neighborhood-", MapLayerOrder.TOWN_AHEAD,
     "vela-controls", "vela-flock", "vela-speedcam", "vela-transit-stops", "vela-nav-",
     "building-3d", "vela-ovl-",
 )
@@ -441,6 +442,9 @@ private const val CAM_BRG_TURN_DEG = 25.0
 private const val CAM_BRG_LATCH_DEG = 12.0
 /** ...until the camera is this close to its target. */
 private const val CAM_BRG_SETTLED_DEG = 3.0
+/** House numbers, the basemap's and the address overlay's. */
+private const val HOUSE_NUMBER_SP = 10.3f
+
 /**
  * The zoom house numbers start appearing at, shared by the basemap `vela-housenumber` layer and the
  * streamed `vela-addr-*` overlay so the two can never disagree (they draw the same addresses from
@@ -2040,7 +2044,7 @@ fun VelaMapView(
                     // WATER names deliberately STAY (user 2026-07-16: liked them, and rivers are
                     // real landmarks - Google keeps major water names in nav too; a viewport has
                     // a handful at most, so the cost is noise). Town/city/state stay likewise.
-                    "label_other", "label_village",
+                    "label_other", "label_village", *MapNameLayers.HIDDEN_IN_DRIVE.toTypedArray(),
                 ).mapNotNull { style.getLayer(it) } +
                     // Every look's one-way arrows (2026-09-29): a symbol every few dozen meters
                     // along every one-way street from z16, the nav zoom; the route line says which
@@ -2049,6 +2053,8 @@ fun VelaMapView(
                     style.layers.filter { it.id.startsWith("vela-addr-") }
                 ).forEach { it.setProperties(PropertyFactory.visibility(dvis)) }
         }
+        // A drive writes city names as the style does, without the browse map's dots.
+        MapNameLayers.browseLook(style, !driveLive, context.resources.displayMetrics.density)
         // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
         runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
     }
@@ -2913,7 +2919,7 @@ fun VelaMapView(
                             ),
                             PropertyFactory.textOpacity(houseNumberFade()),
                             PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                            PropertyFactory.textSize(10f),
+                            PropertyFactory.textSize(HOUSE_NUMBER_SP),
                             PropertyFactory.textColor(txt),
                             PropertyFactory.textHaloColor(halo),
                             PropertyFactory.textHaloWidth(if (satelliteOn) 1.8f else 1f),
@@ -5967,7 +5973,7 @@ fun VelaMapView(
                 val f = java.io.File(styleUri.removePrefix("file://"))
                 val json = runCatching { f.readText() }.getOrNull()
                 if (json.isNullOrBlank()) Style.Builder().fromUri(look.uri)
-                else Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive))
+                else Style.Builder().fromJson(if (painted) app.vela.offline.HoodTiles.withSource(json) else json)
             } else {
                 Style.Builder().fromUri(styleUri)
             }
@@ -6001,6 +6007,11 @@ fun VelaMapView(
                     }.onFailure { android.util.Log.w("VelaBasemap", "re-attach failed", it) }
                 }
                 ensureLayers(style, painted)
+                if (painted) basemapSrc(style)?.let { src ->
+                    MapNameLayers.add(style, src, placeLabelTextField()) {
+                        context.assets.open(CountyLabels.ASSET).bufferedReader().use { r -> r.readText() }
+                    }
+                }
                 lastAppliedMarkers = null // fresh style = empty sources; force applyData to repopulate
                 lastOsmPoiVis = null; lastOsmParkVis = null; lastPreviewTransitHidden = null
                 lastPoiFuelOnly = null
@@ -6052,6 +6063,8 @@ fun VelaMapView(
                 ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
                 ensureTopography(style, topographyOn)
+                MapNameLayers.browseLook(style, !driveLive, context.resources.displayMetrics.density)
+                if (painted) MapNameLayers.raise(style)
             }
         } else {
             styleRef?.let {
@@ -6718,7 +6731,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                     PropertyFactory.textField(Expression.get("housenumber")),
                     PropertyFactory.textOpacity(houseNumberFade()),
                     PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                    PropertyFactory.textSize(10f),
+                    PropertyFactory.textSize(HOUSE_NUMBER_SP),
                     PropertyFactory.textColor("#8a8a8a"),
                     PropertyFactory.textHaloColor("#ffffff"),
                     PropertyFactory.textHaloWidth(1f),
@@ -8130,7 +8143,7 @@ private fun placeLabelTextField(line: Boolean = false): Expression {
 private val PLACE_LABEL_LAYERS = listOf(
     "label_country_1", "label_country_2", "label_country_3", "label_state",
     "label_city_capital", "label_city", "label_town", "label_village", "label_other",
-    "poi_r1", "poi_r7", "poi_r20", "poi_transit",
+    "poi_r1", "poi_r7", "poi_r20", "poi_transit", "airport",
     // Seas, oceans, lakes and rivers (issue #619): Liberty labels them name:latin like places.
     "water_name_point_label", "water_name_line_label", "waterway_line_label",
     // The same layers under the ids OpenFreeMap's Fiord and Dark (Black in the app) looks use (Bright and
@@ -8272,6 +8285,24 @@ private fun applyPlaceLabelLanguage(style: StyleLayers) {
         runCatching { style.getLayer(id)?.setProperties(PropertyFactory.textField(if (id in LINE_PLACED_LABEL_LAYERS) line else point)) }
     }
     runCatching { style.getLayer(OSM_STATIONS_LAYER)?.setProperties(PropertyFactory.textField(osmStationTextField())) }
+}
+
+/** The Vela look's forms of the place and street names, by Settings > Map > Names on the map: the local script on a
+ *  second line under an English name, short region and neighborhood names, and street types and directions shortened
+ *  for a reader in English. The local name alone, and the local and English pair, stay as they are chosen. */
+private fun applyNameTexts(style: StyleLayers) {
+    val mode = app.vela.ui.MapNames.mode.value
+    val english = mode == app.vela.ui.MapNames.ENGLISH_LATIN || mode == app.vela.ui.MapNames.ENGLISH_LOCAL
+    MapNameLayers.texts(
+        style, placeLabelTextField(),
+        twoLines = english && uiWantsLatinLabels(),
+        editable = mode != app.vela.ui.MapNames.LOCAL_ENGLISH || !uiWantsLatinLabels(),
+    )
+    if (!english || app.vela.ui.AppLocale.effective().language != "en") return
+    val streets = PropertyFactory.textField(Expression.raw(shortRoadNameJson(roadLabelTextField().toString())))
+    listOf("highway-name-path", "highway-name-minor", "highway-name-major").forEach { id ->
+        runCatching { style.getLayer(id)?.setProperties(streets) }
+    }
 }
 
 /** The tier filter plus "not behind the puck": every callout carries its own distance along the
@@ -9751,10 +9782,15 @@ private fun ensureShapeDraft(style: Style, draft: app.vela.core.model.MapShape?,
     )
 }
 
-/** Street-name spacing along a line (Liberty leaves MapLibre's 250): at 250 most blocks of a town
- *  grid carried no name at street zoom while Google names every street; 140 names each block's street
- *  once or twice without repeating it down the screen (4a, 2026-10-03). */
-private const val ROAD_NAME_SPACING_PX = 140.0
+/** Street-name spacing along a line (Liberty leaves MapLibre's 250), up to z16. MapLibre lays a tile
+ *  out at the whole zoom under the camera's, so 100 names 12 to 30 streets on a screen of a town grid
+ *  across a zoom level. Closer names cost anchors: 2 to 3 times those of 400. */
+private const val ROAD_NAME_SPACING_PX = 100.0
+/** One name per block at z17. Every name of the tile, on the screen or not, is written again and sent
+ *  to the GPU in each frame of a pan, which is why it is not closer. */
+private const val ROAD_NAME_SPACING_BLOCK_PX = 200f
+/** Clear room round a street name under z16, where a whole town grid fits on the screen. */
+private const val ROAD_NAME_PAD_FAR_DP = 8f
 
 private fun roadWidthScale(): Double = app.vela.ui.AppTune.value("roadWidthScale", 1.0).coerceIn(0.0, 3.0)
 
@@ -9774,9 +9810,9 @@ private fun realWidthDp(base: FloatArray, realM: Double, capDp: Double, z: Doubl
     return maxOf(RoadWidths.expInterp(base, z, 1.5), if (m > 0) minOf(capDp, RoadWidths.dp(m, z)) else 0.0)
 }
 
-/** Street-name spacing by zoom (2026-10-03, issue #655): [base] px up to z16, widening to
- *  [ROAD_NAME_SPACING_CLOSE_PX] by z18. Up close a block fills most of the screen, so 140 px repeated
- *  each name several times along it, and in a dense downtown the extra labels were part of what
+/** Street-name spacing by zoom (2026-10-03, issue #655): [base] px up to z16, [ROAD_NAME_SPACING_BLOCK_PX]
+ *  at z17, [ROAD_NAME_SPACING_CLOSE_PX] at z18. Up close a block fills most of the screen, so close names
+ *  repeated each street several times along it, and in a dense downtown the extra labels were part of what
  *  took a 50 m-scale pan under 60 fps. */
 private fun roadNameSpacingExpr(base: Float): Expression {
     val close = (app.vela.ui.AppTune.local("roadNameSpacingClose") ?: ROAD_NAME_SPACING_CLOSE_PX).toFloat().coerceAtLeast(base)
@@ -9787,7 +9823,7 @@ private fun roadNameSpacingExpr(base: Float): Expression {
     val far = (app.vela.ui.AppTune.local("roadNameSpacingMax") ?: ROAD_NAME_SPACING_MAX_PX).toFloat().coerceAtLeast(close)
     return Expression.interpolate(
         Expression.linear(), Expression.zoom(),
-        Expression.stop(16f, base), Expression.stop(18f, close),
+        Expression.stop(16f, base), Expression.stop(17f, maxOf(base, ROAD_NAME_SPACING_BLOCK_PX)), Expression.stop(18f, close),
         Expression.stop(19f, close + (far - close) * 0.2f), Expression.stop(20f, close + (far - close) * 0.55f), Expression.stop(21f, far),
     )
 }
@@ -9956,7 +9992,7 @@ private fun syncOnewayTwins(style: StyleLayers) {
  * one curve, so a bridge never pinches the road it carries. `roadWidthScale` (calibration dial or
  * `debug.vela.tune`) scales the real widths; 0 leaves the base curves.
  *
- * Minor street names place from z13.5 (Liberty's floor is 15): a symbol layer draws nothing below
+ * Minor street names place from z12.5 (Liberty's floor is 15): a symbol layer draws nothing below
  * its own minzoom however wide the line is. Paths keep their higher floor. Our zoom number reads
  * about one lower than Google's for the same extent (512 px tiles).
  */
@@ -9999,10 +10035,13 @@ private fun widenStreets(style: StyleLayers) {
             }
         }
         // The names themselves. 15 is a full step past where the streets are legible.
-        style.getLayer("highway-name-minor")?.minZoom = 13.5f
+        style.getLayer("highway-name-minor")?.minZoom = 12.5f
         val spacing = (app.vela.ui.AppTune.local("roadNameSpacing") ?: ROAD_NAME_SPACING_PX).toFloat()
         listOf("highway-name-minor", "highway-name-major").forEach { id ->
-            (style.getLayer(id) as? SymbolLayer)?.setProperties(PropertyFactory.symbolSpacing(roadNameSpacingExpr(spacing)))
+            (style.getLayer(id) as? SymbolLayer)?.setProperties(
+                PropertyFactory.symbolSpacing(roadNameSpacingExpr(spacing)),
+                PropertyFactory.textPadding(Expression.step(Expression.zoom(), Expression.literal(ROAD_NAME_PAD_FAR_DP), Expression.stop(16f, 2f))),
+            )
         }
     }
 }
@@ -10107,6 +10146,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     // palette functions: the text does not change with the colors, and a language change recreates
     // the activity, which reloads the style and runs this again.
     applyPlaceLabelLanguage(style)
+    applyNameTexts(style)
     PoiIcons.applyToLiberty(style, dark || amoled)
     applyVelaLayerColors(style, dark, amoled)
     // Hide Liberty's dashed clutter that Google doesn't draw: footpaths/sidewalks,
@@ -10179,6 +10219,9 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     )
     syncOnewayTwins(style)
     applyBuildingFloor(style)
+    // Last word over every palette: size, face, halo and ink of the names (SPEC 6.3, Names).
+    MapNameLayers.inks(style, dark || amoled, amoled, classic)
+    LabelPolicy.apply(style, dark || amoled, classic, ownInk = dark && contrast && !amoled)
 }
 
 /** Known-fragile GPU stacks start in compatibility (TextureView) rendering from the FIRST
@@ -10243,12 +10286,10 @@ private fun applyBuilding3dGeometry(style: StyleLayers) {
 
 internal fun applyLight(style: StyleLayers) {
     // Road-name labels get a wide white halo so they stay readable over the dotted walk
-    // line / route line beneath them (dark path does the same; see the symbol pass there),
-    // and the BOLD font stack - Google boldens street names on the map (user 2026-07-11).
+    // line / route line beneath them (dark path does the same; see the symbol pass there).
     listOf("highway-name-path", "highway-name-minor", "highway-name-major").forEach {
         style.getLayer(it)?.setProperties(
             PropertyFactory.textField(roadLabelTextField()), // romanize for a Latin-script UI (issue #184)
-            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
             PropertyFactory.textHaloColor("#ffffff"),
             PropertyFactory.textHaloWidth(1.9f),
         )
@@ -10453,7 +10494,6 @@ internal fun applyDark(style: StyleLayers, p: DarkPalette = MODERN_DARK) {
     listOf("highway-name-path", "highway-name-minor", "highway-name-major").forEach {
         style.getLayer(it)?.setProperties(
             PropertyFactory.textField(roadLabelTextField()), // romanize for a Latin-script UI (issue #184)
-            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
         )
     }
     // Drop the wetland fern-hatch + pedestrian-plaza patterns (flat, like Google dark).
@@ -10570,7 +10610,6 @@ internal fun applyClassicLight(style: StyleLayers) {
     listOf("highway-name-path", "highway-name-minor", "highway-name-major").forEach {
         style.getLayer(it)?.setProperties(
             PropertyFactory.textField(roadLabelTextField()), // romanize for a Latin-script UI (issue #184)
-            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
             PropertyFactory.textHaloColor("#ffffff"),
             PropertyFactory.textHaloWidth(1.9f),
         )
@@ -10696,7 +10735,6 @@ internal fun applyClassicDark(style: StyleLayers) {
     listOf("highway-name-path", "highway-name-minor", "highway-name-major").forEach {
         style.getLayer(it)?.setProperties(
             PropertyFactory.textField(roadLabelTextField()), // romanize for a Latin-script UI (issue #184)
-            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
         )
     }
     style.getLayer("vela-wetland")?.setProperties(PropertyFactory.fillColor("#26403c"), PropertyFactory.fillOpacity(0.9f))

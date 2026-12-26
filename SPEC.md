@@ -7940,6 +7940,14 @@ Roboto for Cyrillic and Greek, Noto for every other script. The folders keep the
 (`Noto Sans Regular`, `Noto Sans Bold`, `Noto Sans Italic`), so the only style change is the
 `glyphs` URL. The set is the `map-fonts` release, served from Pages at `BuildConfig.MAP_FONTS_URL`.
 
+Two stacks are answered from the app before the host is asked (`offline/GlyphFallback`, `assets/glyphs`):
+`Noto Sans Regular` is Roboto Regular and `Noto Sans Medium`, which the host does not have, is Google Sans
+Medium, both for Latin, Greek, Cyrillic, Vietnamese and punctuation. Other scripts come from the host's
+Regular. `scripts/build-map-letters.py` draws them from the open fonts at pinned commits. The app also holds
+the Latin ranges of the host's Bold and Italic and answers with them when the host fails; a range it does not
+have then comes from OpenFreeMap's Noto. An installed offline pack is read from files, so the two faces are
+written into it (`GlyphFallback.overlayPack`; raise `FACES_VERSION` when they change).
+
 `ui/map/MapFonts` builds the style the map loads:
 
 - At launch it uses the cached patched style of each look that has one (`files/style/liberty-roboto.json`,
@@ -8396,25 +8404,68 @@ Bake: `scripts/bake-painted-roads.sh <pbf> <name> --upload` (osmium, `PaintedRoa
 `-DvelaPaintIn/-DvelaPaintOut`, tippecanoe z15 layer `paint`) onto the `painted-roads` release.
 A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
+#### Names
+
+The Vela look writes its names by three tables: `MapTypography` (which places, how large, from which zoom),
+`LabelPolicy` (face, ink, halo, street names) and `MapNameLayers` (the layers and the text). The other looks
+keep the lettering of their own style. The numbers were read off screenshots of Google Maps, each name fitted
+with the same two faces. Zooms here are Vela's.
+
+- `LabelPolicy.apply` runs last in `applyMapTheme`, on the phone and on the car's map, over every text layer:
+  upright in a tilted view, at least `MIN_TEXT_SP` (10), an opaque halo of `HALO_DP` (1.35) without blur, white
+  by day and `#1B2026` by night. Classic and AMOLED keep the land color as the halo, Contrast by night keeps its
+  own inks and halos. A creek's name keeps the wide halo that breaks the line under it (`applyWaterLabels`).
+- Two faces. Roboto Regular: towns and villages under zoom 12, hamlets, counties, water, places, house numbers,
+  streets under 14. Google Sans Medium: streets from 14 (`STREET_MEDIUM_FROM_ZOOM`), cities of rank 1 to 5,
+  every city, town and village from 12, regions, neighborhoods.
+- Cities are sized by OpenMapTiles rank (1 to 3, 4, 5, 6 and over) and zoom (`CITY_SP`), national capitals on
+  their own curve (`CAPITAL_SP`). Tile zoom 3 draws ranks to 4, 5 ranks to 5, from 6 every rank
+  (`CITY_MAX_RANK`). Under zoom 7 a sort key in four bands and 8 dp of room keep the less important names off
+  the more important ones. Under zoom 9 a city has a ring before its name, a national capital a double ring
+  (`CityMarkers`). A drive puts the style's own sizes and marks back (`MapNameLayers.browseLook`).
+- City, town and village names fade out at zoom 15.
+- Country names have one size for every rank and end at 5.5, where `vela-country-late` draws them small and
+  under the city names. Above it a country's name took the room of the cities inside a small country.
+- Region names (`label_state`, states and provinces) draw from 5 to 8 without "Prefecture" and "Province".
+  `vela-region-early` draws them from 3 for rank 1 and 2 and inside three boxes (Mexico, Australia, Argentina).
+  `vela-county-labels` draws 6.4 to 9.2 from `assets/county_labels.json`, 237 counties the tiles do not have
+  (Natural Earth, public domain).
+- Neighborhoods: `vela-neighborhood-suburb` from 10.5, `vela-neighborhood-quarter` from 11, to 15.5, spaced
+  capitals of 8.9 to 12.7 sp, under `label_other`, which no longer draws them. A drive hides them.
+- The tiles have quarters only from zoom 14 and villages from 11. `HoodTiles` adds two sources to the online
+  style, fixed to zoom 13 and 10. Each of their tiles is made on the phone out of the four tiles below it, with
+  only those points in it (`PlaceTileMerge`), and `vela-neighborhood-hood` (12.4 to 14) and `vela-town-ahead`
+  (10 to 11) draw them. Four street tiles come for each zoom 13 tile on the screen, the ones the next zoom
+  needs. Not over a downloaded region.
+- City, town and country names are raised over the icons of shops and places and stay under the search results
+  (`MapLayerOrder.placeNames`): a city keeps its name over a shop's icon, a result or the pin of a trip's end
+  keeps its place over the city's name.
+- With "Names on the map" on an English setting, a city, town or neighborhood has its name in the local script
+  on a second line where that is another script, and a street's type and direction are short for a reader in
+  English ("W Covell Blvd", `shortRoadNameJson`). The other two settings show what they say.
+
 #### Street names
 
-- `highway-name-minor` has min zoom 13.5. A symbol layer draws nothing below its own floor however
+- Size by zoom and class (`LabelPolicy.STREET_SIZE`): 10.8 sp at 12, 11 at 14 (12.5 on primary and secondary
+  roads), 14 at 16, 15.3 at 17 (16.1). Alleys and pedestrian streets stop at 13.1 and are gray.
+- `highway-name-minor` has min zoom 12.5. A symbol layer draws nothing below its own floor however
   wide the line under it. `highway-name-path` keeps Liberty's floor.
 - `symbol-spacing` on `highway-name-minor` and `highway-name-major` (`roadNameSpacingExpr`), linear
   between stops:
 
 | Zoom | Spacing, px | Constant |
 | --- | --- | --- |
-| up to 16 | 140 | `ROAD_NAME_SPACING_PX` |
+| up to 16 | 100 | `ROAD_NAME_SPACING_PX` |
+| 17 | 200 | `ROAD_NAME_SPACING_BLOCK_PX` |
 | 18 | 300 | `ROAD_NAME_SPACING_CLOSE_PX` |
 | 19 | 540 | |
 | 20 | 960 | |
 | 21 | 1500 | `ROAD_NAME_SPACING_MAX_PX` |
 
-  At MapLibre's default 250 most blocks of a grid carry no name at street zoom. Past z16 a block
-  fills the screen and 140 repeats each name along it. The tiles stop at z14, so further in a road
+  At MapLibre's default 250 most blocks of a grid carry no name at street zoom. Under z16 a name keeps 8 dp
+  of clear room (`ROAD_NAME_PAD_FAR_DP`). Past z16 a block fills the screen and close names repeat along it. The tiles stop at z14, so further in a road
   repeats its name along its whole tile every frame. Pixel 4a, downtown Montreal: 47-49 fps at 140
-  against 51-53 at 300 at the 50 m scale, and at z20.5 23 fps at 300 against 46 with street names
+  against 51-53 at 300 at the 50 m scale (measured before the spacing at 17), and at z20.5 23 fps at 300 against 46 with street names
   hidden.
 - `highway-name-path` is filtered to class path with subclass path, bridleway, cycleway or
   pedestrian, and never `indoor`. Liberty names every footway and indoor corridor while their
@@ -8687,6 +8738,7 @@ exists and shows one status line asking the user to download those regions again
 | Toll prices (4.3) | `tolls.yml`, `scripts/build-tolls.py`, source `tools/tolls/roads.json` | `tolls` | `tolls-manifest.json` | checked Mondays 09:41 UTC, published when it changed | bundled asset, refreshed at launch |
 | UK fuel prices (5.8) | `fuel-gb.yml`, `tools/build-fuel-gb.py` | `fuel-gb` | `fuel-gb-manifest.json` | checked hourly, published when the source changed | `fuelgb/`, checked at most every 3 h when a UK gas station needs a price |
 | Glyphs | `scripts/build-map-fonts.sh` | `map-fonts`, asset `map-fonts.zip` | none | by hand | `glyphs/<stack>/<range>.pbf` |
+| Map letters in the app | `scripts/build-map-letters.py` | none, `app/src/main/assets/glyphs` | none | by hand, after the glyphs | the same, six ranges of two faces and four of two more |
 
 The glyph set is also unpacked to GitHub Pages (`/fonts`) for the online map. The releases
 `obf-tools` (the pinned `mapcreator.zip` the obf bakes use), `obf-runtime`, `cronet-runtime`,
