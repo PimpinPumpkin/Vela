@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -62,9 +64,14 @@ internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: Sh
  *  window's 96, 12 dp, then the map buttons' 72 (a 56 dp button 16 dp in from the edge). */
 private val SV_THUMB_LAND_ROOM = 192.dp
 
-/** Google's own Street View preview of the open place, above the place card's left corner (beside
+/** What Bing answered for a place: its picture, or none. */
+private class BingAnswer(val picture: android.graphics.Bitmap?)
+
+/** The Street View preview of the open place, above the place card's left corner (beside
  *  the panel in landscape); a tap opens the viewer. The search reply names the view (pano id and
  *  heading), so this is the image request and nothing else, and it follows the photo settings.
+ *  With "Street pictures from Bing" on, Bing's picture of the place is asked for first and Google's
+ *  only where Bing has none close by, so a covered place sends Google no Street View request.
  *  When no picture loads by itself (no pano named, photos off or on tap, or the picture failed),
  *  the same window shows the Street View figure and "360°" instead, asking for the tap, which
  *  makes the lookup the card's Street View button makes (user 2026-10-18). Nothing is requested
@@ -74,8 +81,10 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     val place = state.selected ?: return
     if (place.id.startsWith("shape:")) return // a drawn line or area has no one place to stand
     if (state.navigating || state.directionsOpen || state.transitNav != null || state.streetView != null || state.streetViewLoading) return
-    if (app.vela.ui.GoogleFree.on.value || state.offline) return
-    val pano = place.svPanoId?.takeIf { app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value }
+    val googleOff = app.vela.ui.GoogleFree.on.value
+    if ((googleOff && !app.vela.ui.BingStreetPref.on.value) || state.offline) return
+    val pictures = app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value
+    val pano = place.svPanoId?.takeIf { pictures && !googleOff }
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
     val windowH = LocalView.current.height
@@ -85,6 +94,15 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     val panel = sidePanelWidth()
     // Landscape: only while the strip beside the panel holds the window clear of the map buttons.
     if (landscape && cfg.screenWidthDp.dp - panel < SV_THUMB_LAND_ROOM) return
+    // Asked only while the window shows, and not on a low data connection.
+    val askBing = pictures && app.vela.ui.BingStreetPref.on.value && !app.vela.core.data.LowDataMode.enabled &&
+        !app.vela.core.data.BingPlaceShot.isArea(place)
+    val answer by androidx.compose.runtime.produceState<BingAnswer?>(null, place.location, askBing) {
+        value = null
+        if (askBing) value = BingAnswer(vm.bingPlacePicture(place.location))
+    }
+    val bing = answer?.picture
+    val googleTurn = !askBing || (answer != null && bing == null)
     val url = remember(pano, place.svYawDeg) {
         pano?.let { app.vela.core.config.CalibrationStore.latest.streetViewThumb(it, place.svYawDeg ?: 0.0) }
     }
@@ -119,9 +137,15 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
         val tile = if (material) MaterialTheme.colorScheme.secondaryContainer else Color(0xFF3C4043)
         val tileInk = if (material) MaterialTheme.colorScheme.onSecondaryContainer else Color.White
         Box(Modifier.clip(shape).background(tile)) {
-            if (url != null && !failed) {
-                coil.compose.AsyncImage(
-                    model = url,
+            val google = url?.takeIf { googleTurn && !failed }
+            if (bing != null || google != null) {
+                if (bing != null) androidx.compose.foundation.Image(
+                    bing.asImageBitmap(),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                ) else coil.compose.AsyncImage(
+                    model = google,
                     contentDescription = label,
                     contentScale = ContentScale.Crop,
                     onError = { failed = true },

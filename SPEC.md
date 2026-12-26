@@ -12537,9 +12537,10 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   credit. `sidePanelWidth()` already holds the display cutout and a start-side navigation bar
   (`landscapeColumn`), so the window does not pad them again. It shows there only while the map
   strip beside the panel is at least `SV_THUMB_LAND_ROOM` (192 dp): 12 dp, the window, 12 dp and
-  the map buttons' 72. It is one `/v1/thumbnail` request with the reply's pano id and yaw. It
-  follows the photo settings, and it is not drawn with Google off, offline, when the picture
-  fails to load, or while the place sheet itself is off screen (`SheetEdge.shown`, set by the
+  the map buttons' 72. Google's picture is one `/v1/thumbnail` request with the reply's pano id and
+  yaw, asked only where Bing has no picture (below, "Where Google has none"). It follows the photo
+  settings, and it is not drawn offline, with Google off and Bing's street pictures off, or while
+  the place sheet itself is off screen (`SheetEdge.shown`, set by the
   sheet's own position reports and cleared when it leaves: the search page keeps the place
   selected).
 - The pano comes from the place's first search reply, else from its details reply
@@ -12554,6 +12555,57 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   opens the viewer through `openStreetView`, the card button's lookup; nothing is requested
   before the tap. Not for a drawn shape, and not with Google off or offline.
 
+#### Where Google has none
+
+With Settings > Privacy > "Street pictures from Bing" on (`BingStreetPref`, pref `bing_street`, on
+by default), a spot Google answers no pano for, or any spot with Google off, is asked of Bing
+Streetside (`core/data/BingStreetside`, `streetview/BingPicture`). Google is asked first when it is
+on, except in its limited view (`GoogleStanding`): then Bing is first and Google only where Bing has
+nothing. No key and no cookie is sent.
+
+- The list. One request to `tiles.virtualearth.net` (`bingStreetListPath`) names the pictures in a
+  box of 40 m to each side, then of 200 m when that has none, at most 300 rows. A reply is cut at
+  its limit in no order, so in a town the wide box alone can miss the nearest picture. The nearest
+  one is taken. It is asked for uncompressed
+  (`Accept-Encoding: identity`): its gzip form ends without the closing bytes, and OkHttp throws such a reply away.
+- The picture. Six cube faces from `t0.ssl.ak.tiles.virtualearth.net` (`bingStreetTilePath`) in
+  256 px tiles: 6 tiles for the quick first picture, 96 for the sharp one (faces of 1,024 px). A
+  tile's key is the picture's number in base 4 on 16 digits, the face (`01`, `02`, `03`, `10`
+  clockwise from the way the car drove, `11` up, `12` down) and one digit per level. The cube is
+  turned into the flat picture the viewer takes, 4,096 by 2,048 px, the drive's direction in the
+  middle (`toEquirect`). A low-memory phone takes the faces at 512 px (24 tiles) and makes 2,048 by
+  1,024 px. One missing tile gives no picture. A sharp picture kept from an earlier visit (10.7,
+  `StreetViewCache`) is used instead of the tiles.
+- The pano is a `StreetViewPano` whose id starts with `bing:`, so it is never asked of Google. It
+  has no older captures. The credit reads "© Microsoft".
+- Arrows (`core/data/BingWalk`) come from where every listed picture stands, not from the few the
+  list names as neighbors: forward and back are the nearest within 45 degrees of the way the car
+  drove and of the reverse, from the same drive (taken within 36 hours) when there is one; up to 2
+  side arms are at least 55 degrees off the street, within 25 m, one each side first and 45 degrees
+  apart. Nothing closer than 3.5 m or farther than 45 m gets an arrow.
+- Evened out (`core/data/BingCubeBlend`), on the faces before they are turned flat, because the six
+  are separate exposures. One gain per face and color channel, clamped to e^0.3 either way, makes
+  the average color agree along all 12 cube edges (least squares, 3 px strips). Then each side of an
+  edge is pulled toward the geometric mean of the two strips, at most 1.25 times, fading out over
+  1/16 of the face. The black patch under the car (all channels 12 or less) is faded to the color
+  around it.
+- Ahead of you (`core/data/BingAhead`). Once the picture on screen is in, the next 6 along the way
+  you face are listed (one request each) and built small (6 tiles each, 3 at a time). When the
+  viewer opens, 3 each way along the drive. A step takes the arrow closest to the way, within 60
+  degrees; with none that way after a step, the drive's direction is used. At most 8 pictures of
+  2 MB are kept, the ones behind going first, so a step is a picture swap with no request. The
+  sharp picture starts 700 ms after a step, so walking on never pays for it, and if it fails the
+  small one stays. Closing the viewer or a memory warning frees them.
+- The window above the place card (`StreetViewThumb`, `core/data/BingPlaceShot`) asks Bing before
+  Google, so a place Bing covers sends Google no Street View request: the nearest picture within
+  60 m, its 512 px faces (24 tiles), a 90 degree cut of 256 by 153 px at the horizon toward the
+  place (the way the car drove within 3 m of it). With none, on a low data connection, or for an area (a city, a
+  region, a neighborhood, by the reply's place type, or with none by `Place.areaZoom`), Google's thumbnail is used as before. A saved
+  place and a dropped pin are asked about like any other. With Google off the window is Bing's picture or the 360 button. It
+  follows the photo settings. 48 answers are kept, a miss for one minute. A tap opens the viewer as
+  the card's button does, so it can show Google's picture where the window showed Bing's.
+- `bingStreetOff` stops the requests for everyone.
+
 ### 10.8 Content gating
 
 `ShowReviews` and `LoadPhotos` (`ui/PlaceContent.kt`) gate the fetch as well as the render, so
@@ -12562,8 +12614,8 @@ the `search` and `nearbyPlaces` seam on category only, never name, with multilin
 lists. It also drops the bars chip from the quick categories, which the filter would empty.
 `HideExternalLinks` hides the website pill and row, the OpenStreetMap link on the source line and
 the book/order action. The Street View pill opens the in-app viewer, so that switch leaves it
-alone. It is hidden only when Google is off. A new review, photo or external-link surface goes
-behind the matching holder.
+alone. It is hidden only when Google is off and "Street pictures from Bing" (10.7) is off too. A
+new review, photo or external-link surface goes behind the matching holder.
 
 ---
 
@@ -12644,6 +12696,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingStreetListPath` and `bingStreetTilePath`: the paths of Bing Streetside's picture list and
+  tiles (10.7). The hosts are compiled in. One that misses a placeholder, does not start with `/`,
+  or is longer than 1,000 characters is dropped and the compiled path stands.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12849,6 +12904,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bingStreetOff` | 0 | switch | remote+adb | `BingStreetside.kt` | no request to Bing for street pictures (10.7) |
 | `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
 | `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
 | `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |

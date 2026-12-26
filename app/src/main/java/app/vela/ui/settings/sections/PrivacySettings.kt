@@ -103,6 +103,16 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                 )
             }
         }
+        // Another company than Google, so its own switch, shown with Google on or off.
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup {
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_bing_street),
+                checked = app.vela.ui.BingStreetPref.on.value,
+                onCheckedChange = { app.vela.ui.BingStreetPref.set(context, it) },
+                hint = stringResource(R.string.settings_bing_street_hint),
+            )
+        }
         MapsLinksGroup()
         Spacer(Modifier.height(8.dp))
         GoogleUsageGroup()
