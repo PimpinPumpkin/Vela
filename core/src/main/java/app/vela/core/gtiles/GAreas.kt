@@ -146,6 +146,7 @@ object GAreaJson {
                 w.named(WATER_NAME, text, path)
             }
         }
+        for (name in GStreetNames.of(t)) w.named(GStreetNames.KIND, name.words, GStreetNames.CLASS, name.cls, name.path)
         return Pack(w.sb.toString(), w.kinds)
     }
 
@@ -281,9 +282,14 @@ object GAreaJson {
         private var more = ""
 
         /** A line with the property `n`, the words written along it. */
-        fun named(kind: String, words: String, path: IntArray) {
+        fun named(kind: String, words: String, path: IntArray) = named(kind, words, "", path)
+
+        /** A line with the words written along it (`n`) and one more property. */
+        fun named(kind: String, words: String, key: String, value: String, path: IntArray) = named(kind, words, ",\"$key\":\"$value\"", path)
+
+        private fun named(kind: String, words: String, extra: String, path: IntArray) {
             val clean = buildString { for (c in words) when { c == '"' || c == '\\' -> append('\\').append(c); c < ' ' -> append(' '); else -> append(c) } }
-            more = ",\"n\":\"$clean\""
+            more = ",\"n\":\"$clean\"$extra"
             lines(kind, listOf(path))
             more = ""
         }

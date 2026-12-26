@@ -440,6 +440,8 @@ class MapLayerOrderTest {
         // Google's railways, ferries and paths.
         "GoogleWays.kt: id(kind" to listOf("vela-gway-w_rail"),
         "GoogleWays.kt: stripes(kind" to listOf("vela-gway-w_rail_jp-d"),
+        // Google's street names: a layer a size of letters and level.
+        "GoogleNames.kt: SymbolLayer(id" to listOf("vela-gstreet-name-minor", "vela-gstreet-name-far-minor"),
         // The groups of Google's ground.
         "GoogleAreas.kt: LineLayer(id" to listOf("vela-garea-far-stream", "vela-garea-close-stream", "vela-garea-close-edge"),
         "GoogleAreas.kt: FillLayer(id" to listOf("vela-garea-far-base", "vela-garea-close-base", "vela-garea-close-house"),
