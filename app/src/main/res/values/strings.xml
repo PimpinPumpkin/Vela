@@ -671,6 +671,15 @@
     <string name="place_hours_copied">Hours copied</string>
     <string name="place_share_address">Address</string>
     <string name="place_popular_times">Popular times</string>
+    <string name="place_popular_info">The chart is based on past visits to this place.</string>
+    <string name="place_popular_live">Live %1$s</string> <!-- format: the hour, "Live 4 p.m." -->
+    <string name="place_popular_spend">People typically spend %1$s here</string> <!-- format: the range, "30 min to 2.5 hr" -->
+    <string name="place_popular_closed_day">Closed %1$s</string> <!-- format: the plural day, "Closed Tuesdays" -->
+    <string name="place_popular_pick_day">Pick another day</string>
+    <string name="place_busy_typical_not">Usually not busy</string>
+    <string name="place_busy_typical_not_too">Usually not too busy</string>
+    <string name="place_busy_typical_little">Usually a little busy</string>
+    <string name="place_busy_typical_max">Usually as busy as it gets</string>
     <string name="place_busyness_right_now">%1$s right now</string> <!-- format -->
     <string name="place_hours">Hours</string>
     <string name="place_departments">Departments</string>
@@ -1827,4 +1836,14 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <string name="you_recent">Recent activity</string>
+    <string name="you_today">Today</string>
+    <string name="you_yesterday">Yesterday</string>
+    <string name="you_act_viewed">Looked at</string>
+    <string name="you_act_directions">Got directions</string>
+    <string name="you_act_called">Called</string>
+    <string name="you_act_shared">Shared</string>
+    <string name="you_act_saved">Saved</string>
+    <string name="you_remove">Remove from activity</string>
+    <string name="map_sub_recently_viewed">Recently viewed</string>
 </resources>

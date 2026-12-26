@@ -391,15 +391,12 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   `calibration.json` (a signed push), or a default of 1 in `OpenServiceDials.osmStations`.
   Installed regions already hold their tables (SPEC 7.1).
 
-- Reviews and popular times from Google Search (#1111, SPEC 3.7; dials `searchReviews`, on,
-  `searchPopularTimes`, on for canary builds alone, and `imagesOnScreen`, off). Search is outside Maps' signed-out
+- Reviews from Google Search (#1111, SPEC 3.7; dials `searchReviews`, on, and `imagesOnScreen`, off;
+  popular times from Search are on). Search is outside Maps' signed-out
   limited view: on the Davis Food Co-op on a Pixel 4a it gave 20 reviews in about 2 s with paging
   to the end, against the hidden page's 9 s and about 200 requests, and the popular-times week
   matched Google's in 2 to 3 s. Waits on:
-  - A few days of popular times on canary, then the decision for everyone (`searchPopularTimes` 1
-    in `tuning`, a signed push). They load a hidden Search page for each opened listing whose
-    details came without a week (kept 7 days), which makes a plain open about 7 Google requests
-    dearer. Reviews from Search cost one request when the Reviews tab opens.
+  - Reviews from Search cost one request when the Reviews tab opens.
   - A read of a session Google treats as full, and of a real refusal from Search.
 
 - A slow reroute bridged back onto the route the car left (SPEC 4.6, Rerouting; dial
@@ -1687,8 +1684,6 @@ These need a Google login or a Vela server, and the project's promise is that ne
 - Contributing reviews, photos or map edits to Google. Needs a Google account.
 - Live location sharing and shared ETAs. Needs a rendezvous server.
 - Location history or a timeline. An anti-goal.
-- Live "busier than usual" popular times. Google strips the live histogram from every
-  anonymous request. The typical-week bars are all that is available.
 - A shared log linking Google listings to open place ids (declined 2026-09-18). It saves one
   request on a first tap, and the place is fetched anyway for its rating, hours and photos.
   It costs a backend, and a contribution channel that shows which places a user tapped.

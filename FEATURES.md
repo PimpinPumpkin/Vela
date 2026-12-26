@@ -71,7 +71,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   attributes).
 - Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
   Google's full page.
-- Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
+- Photos in a grid by category with a full-screen viewer.
+- Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
+  people usually stay.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the
@@ -84,6 +86,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
+- Open and closed are judged on the place's own clock, so hours read right for a place in another
+  time zone.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
@@ -231,7 +235,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   gets them during the drive, usually within 20 seconds.
 - "How much the voice says": Everything, Brief (each turn once, no street name), or Highway exits
   only (quiet in town; speaks for exits, forks and turns taken at speed).
-- A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
+- A bottom bar with time left, distance and arrival time, read in the destination's own time zone
+  with its name when that differs from the phone's ("12:44 AM PST"). Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
 - Drive options at the top of the step list, one row that opens on a tap and names what is set:
@@ -510,7 +515,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   also stops the account bar's background calls.
 - "Requests to Google" counts what the phone sent today and this week, by purpose.
 - "Live traffic re-checks while navigating" off stops position updates to Google during a drive.
-- "Clear history" wipes recent searches, recent places, parking history and recorded trips.
+- A place you opened says "Recently viewed", or how busy it was just now, under its name on the map.
+- Recent activity in the Saved sheet: the places you looked at, got directions to, called, shared or saved, by day.
+- "Clear history" wipes recent searches, recent places, recent activity, parking history and recorded trips.
 - Location is optional for browsing and search. Navigation asks for precise location.
 - "Google Maps links" shows whether Android hands such links to Vela, and says that a link Google
   Maps or the Google app holds needs that app's "Open supported links" off first.
@@ -672,5 +679,4 @@ These need a Google sign-in or a Vela server, and Vela has neither.
 - Contributing reviews, photos or map edits.
 - Live location sharing and shared arrival times.
 - A timeline of where you have been.
-- Live busyness. Popular times shows the typical week.
 - Syncing saved places between devices through an account.

@@ -6236,6 +6236,8 @@ private fun ListsSheet(
                             )
                         }
                     }
+                    recentActivity(st?.placeActivity.orEmpty(), { SheetSectionLabel(stringResource(R.string.you_recent)) },
+                        onOpen = { a -> screenFocus.clearFocus(); onDismiss(); vm?.selectSaved(a.place) }, onRemove = { vm?.removeActivity(it) })
                     if (st != null && st.savedRoutes.isNotEmpty()) {
                         item { SheetSectionLabel(stringResource(R.string.saved_sheet_routes)) }
                         items(st.savedRoutes, key = { "sr:" + it.id }) { r ->

@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -1016,10 +1018,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -1099,6 +1106,7 @@ fun PlaceSheet(
                 place.phone?.let { ph ->
                     ActionPill(Sym.Call, stringResource(R.string.place_call)) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
+                        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }
                 }
@@ -1306,6 +1314,7 @@ fun PlaceSheet(
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
+                        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1371,7 +1380,11 @@ fun PlaceSheet(
             // filled by the WebView detail fetch, so it pops in a beat after open.
             place.popularTimes?.let {
                 Spacer(Modifier.height(10.dp)) // clear air between the rows above and the chart
-                PopularTimesSection(it, ink, dim)
+                PopularTimesSection(
+                    it, ink, dim,
+                    live = it.live?.takeIf { l -> l.isFresh(System.currentTimeMillis()) }?.let { l -> LivePopular(l.hour, l.occupancy, l.label) },
+                    zone = app.vela.core.util.PlaceZones.knownZoneFor(place),
+                )
             }
             // While the (slow, ~10–20 s) detail fetch is in flight and popular times
             // haven't landed yet, show a subtle indicator so it reads as "loading", not
@@ -3866,7 +3879,10 @@ internal fun shareText(context: Context, text: String) {
 }
 
 /** A result card's Share. */
-internal fun sharePlace(context: Context, place: Place) = shareText(context, sharePlaceText(place))
+internal fun sharePlace(context: Context, place: Place) {
+    PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_SHARED)
+    shareText(context, sharePlaceText(place))
+}
 
 /** The Menu tab: the menu-tagged gallery photos as a browsable 2-up grid (tap → full-screen).
  *  Only mounted when the place HAS menu photos, so no empty state is needed. Plain Column of
@@ -4737,6 +4753,7 @@ private fun SharePill(place: Place) {
     val lng = place.location.lng
 
     fun share(text: String) {
+        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_SHARED)
         shareText(context, text)
         open = false
     }
@@ -4799,91 +4816,6 @@ private fun SharePill(place: Place) {
             }
         }
     }
-}
-
-/** Google-style "popular times": day chips + an hourly busyness bar chart, today's
- *  current hour highlighted. */
-@Composable
-private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, ink: Color, dim: Color) {
-    val accent = MaterialTheme.colorScheme.primary
-    val today = remember { java.time.LocalDate.now().dayOfWeek.value } // 1=Mon..7=Sun
-    val currentHour = remember { java.time.LocalTime.now().hour }
-    // Keyed to pt so a different place's histogram resets the selected day (instead of
-    // carrying over the day tapped on the previous place). firstOrNull guards an empty
-    // days list — the `day` lookup below also returns early if nothing matches.
-    var selectedDow by remember(pt) {
-        mutableStateOf(
-            if (pt.days.any { it.dayOfWeek == today }) today
-            else pt.days.firstOrNull()?.dayOfWeek ?: today,
-        )
-    }
-    val day = pt.days.firstOrNull { it.dayOfWeek == selectedDow } ?: return
-    val isToday = selectedDow == today
-    val nowOcc = if (isToday) day.hours.firstOrNull { it.hour == currentHour }?.occupancy else null
-
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(stringResource(R.string.place_popular_times), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            pt.days.forEach { d ->
-                val sel = d.dayOfWeek == selectedDow
-                Text(
-                    java.time.DayOfWeek.of(d.dayOfWeek)
-                        .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (sel) accent else dim,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clip(CircleShape).dpadHighlight(CircleShape).clickable { selectedDow = d.dayOfWeek }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
-        if (nowOcc != null) {
-            Text(stringResource(R.string.place_busyness_right_now, busynessLabel(nowOcc)), style = MaterialTheme.typography.bodySmall, color = dim)
-        }
-        Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
-            val hrs = day.hours
-            if (hrs.isEmpty()) return@Canvas
-            val bw = size.width / hrs.size
-            hrs.forEachIndexed { i, h ->
-                val bh = (h.occupancy / 100f).coerceIn(0.03f, 1f) * size.height
-                val now = isToday && h.hour == currentHour
-                drawRect(
-                    color = if (now) accent else dim.copy(alpha = 0.3f),
-                    topLeft = Offset(i * bw + bw * 0.12f, size.height - bh),
-                    size = Size(bw * 0.76f, bh),
-                )
-            }
-        }
-        val hrs = day.hours
-        if (hrs.size >= 3) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(hrs.first(), hrs[hrs.size / 2], hrs.last()).forEach {
-                    Text(hourLabel(it.hour), style = MaterialTheme.typography.labelSmall, color = dim)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun busynessLabel(occ: Int): String = stringResource(
-    when {
-        occ < 20 -> R.string.place_busy_not
-        occ < 40 -> R.string.place_busy_not_too
-        occ < 60 -> R.string.place_busy_little
-        occ < 85 -> R.string.place_busy_usually
-        else -> R.string.place_busy_very
-    },
-)
-
-private fun hourLabel(h: Int): String = when {
-    h == 0 -> "12a"
-    h < 12 -> "${h}a"
-    h == 12 -> "12p"
-    else -> "${h - 12}p"
 }
 
 /** The handful of attribute items worth a line on the place card under the hours (the
@@ -5406,4 +5338,9 @@ private fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.com
     val w = c.maxWidth + s + end.roundToPx()
     val p = m.measure(c.copy(minWidth = w, maxWidth = w))
     layout(c.maxWidth, p.height) { p.place(-s, 0) }
+}
+
+/** Calls and shares start in the sheet's own intents; the view model sets [record] to log them in Recent activity. Null = nobody listening. */
+object PlaceActivityLog {
+    @Volatile var record: ((app.vela.core.model.Place, String) -> Unit)? = null
 }
