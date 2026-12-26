@@ -47,8 +47,8 @@ internal object RouteDoor {
         ways.filter { it.size >= 2 }.map { way -> Feature.fromGeometry(LineString.fromLngLats(way.map { Point.fromLngLat(it.lng, it.lat) })) },
     )
 
-    private fun dots(id: String, spacingDp: Float) = SymbolLayer(id, id).withProperties(
-        PropertyFactory.iconImage(id), PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(spacingDp),
+    private fun dots(layer: SymbolLayer, spacingDp: Float) = layer.withProperties(
+        PropertyFactory.iconImage(layer.id), PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(spacingDp),
         PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
     )
 
@@ -61,7 +61,7 @@ internal object RouteDoor {
         if (ways.all { it.size < 2 } || style.getLayer(UNDER) == null) return
         style.addImage(LAYER, ring(density, 0xFF5F6368.toInt()))
         style.addSource(GeoJsonSource(LAYER, data))
-        style.addLayerAbove(dots(LAYER, SPACING_DP), UNDER)
+        style.addLayerAbove(dots(SymbolLayer(LAYER, LAYER), SPACING_DP), UNDER)
     }
 
     /** The gray dots of the walk beside a drive, under the car's line. */
@@ -72,7 +72,7 @@ internal object RouteDoor {
         if (walk.size < 2 || style.getLayer(MapLayerOrder.ROUTE) == null) return
         style.addImage(WALK_LAYER, ring(density, 0xFF9AA0A6.toInt(), 5.6f, 1.5f))
         style.addSource(GeoJsonSource(WALK_LAYER, data))
-        style.addLayerBelow(dots(WALK_LAYER, WALK_SPACING_DP), MapLayerOrder.ROUTE)
+        style.addLayerBelow(dots(SymbolLayer(WALK_LAYER, WALK_LAYER), WALK_SPACING_DP), MapLayerOrder.ROUTE)
     }
 
     /** The dotted line of a walk or a ride, on every loaded style. */
