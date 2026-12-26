@@ -49,8 +49,11 @@ object GlyphPackStore {
     fun installed(context: Context): Boolean = File(glyphRoot(context), "Noto Sans Regular/0-255.pbf").isFile
 
     /** The style `glyphs` template for the installed pack, or null when it is not on disk. */
-    fun glyphUrl(context: Context): String? =
-        if (installed(context)) "file://${glyphRoot(context).absolutePath}/{fontstack}/{range}.pbf" else null
+    fun glyphUrl(context: Context): String? {
+        if (!installed(context)) return null
+        GlyphFallback.overlayPack(context) // the pack has no Medium stack; a no-op once written
+        return "file://${glyphRoot(context).absolutePath}/{fontstack}/{range}.pbf"
+    }
 
     /** The style `sprite` base for the copied sprite, or null if the copy failed. */
     fun spriteUrl(context: Context): String? {

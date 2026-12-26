@@ -38,7 +38,7 @@ exist nowhere else, so nothing may delete these releases
 | Buildings, where OSM has gaps | Microsoft building footprints (ODbL) | `building-overlays`, `building-overlay-manifest.json` | 90 days (`buildings-us`, `buildings-world`, `buildings-chunk`) | Streamed. A saved copy is never refreshed |
 | House numbers, where OSM has none | OpenAddresses | `address-overlays`, `address-overlay-manifest.json` | 90 days (`addresses`) | Streamed |
 | Speed limits without a routing download | OpenStreetMap `maxspeed` | `maxspeed-overlays`, `maxspeed-overlay-manifest.json` | 90 days (`maxspeed-a`, `maxspeed-b`) | Streamed |
-| Map fonts | Google Sans Flex over Roboto over Noto | `map-fonts` (one zip), also unpacked to GitHub Pages | By hand (`scripts/build-map-fonts.sh`) | From Pages online. The zip comes with the first basemap download |
+| Map fonts | Google Sans Flex over Roboto over Noto | `map-fonts` (one zip), also unpacked to GitHub Pages | By hand (`scripts/build-map-fonts.sh`) | From Pages online. The zip comes with the first basemap download. The two faces of most names, Roboto Regular and Google Sans Medium, are in the app itself (`scripts/build-map-letters.py`) |
 
 Not in the table:
 
