@@ -9610,6 +9610,9 @@ the stop's zone name, so its boards follow the phone's rules for that zone.
 `/api/experimental/map/routes` (`Transitous.linesInBox`). The plain highlight hides for a kind
 (metro, train) while colored lines of that kind are in view. Both hide while a non-transit route
 is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as traffic.
+The highlight is one layer a kind (`vela-transit` for heavy rail, `vela-transit-metro`), and a kind
+is switched by its opacity, not by a filter: MapLibre lays every street tile out again for a new
+filter, which made the streets start over as the colored lines came in.
 
 - The endpoint has no mode parameter and answers one polyline per pair of consecutive stops and
   run pattern. Each route's `segments` name a polyline and its two stops (`from`, `to`: indexes
