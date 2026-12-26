@@ -65,6 +65,24 @@ internal object GooglePlaceLayers {
      *  4 to 23, a dozen half steps in one view. Inside a tile the places already stand in the order of their rank; three bands keep it between tiles. */
     fun sortBand(prominence: Double): Double = if (prominence >= 14.0) 0.0 else if (prominence >= 9.0) 1.0 else 2.0
 
+    /**
+     * Pins go by [MapLabel.from], the zoom from which Google shows each, not by the tile's rank, which follows the kind of place: on 34 stills beside its tiles
+     * that order gave 93 of 100 of Google's names, against 91 by rank. And a pin seen further out stays when one zooms in: what comes in there is placed after
+     * it. The number is a place in the upload's order (higher first), the band is the sort key between tiles.
+     */
+    fun pinOrder(l: MapLabel?, prominence: Double): Double =
+        if (l == null || l.kind != GNameKind.PLACE.name) prominence else if (l.from <= 0f) prominence / 100 else 40.0 - l.from
+    fun pinBand(from: Float, prominence: Double): Double = if (from <= 0f) sortBand(prominence) else if (from <= 15.5f) 0.0 else if (from <= 17.5f) 1.0 else 2.0
+
+    /** The order the places go up in. Of features with one sort key MapLibre places the LATER one first (`lower_bound` in its `symbol_layout.cpp`), so what
+     *  is to be placed first comes last. */
+    fun uploadOrder(markers: List<MapMarker>): List<IndexedValue<MapMarker>> =
+        markers.withIndex().sortedByDescending { pinOrder(it.value.google, it.value.prominence) }.asReversed()
+
+    /** The one place of a name whose side the tile names (`side` 3: left of the pin, 2: right), as `text-anchor` (also its justification) and `text-offset`. */
+    const val SIDE_ANCHOR = "[\"match\",[\"get\",\"side\"],3,\"right\",\"left\"]"
+    const val SIDE_OFFSET = "[\"match\",[\"get\",\"side\"],3,[\"literal\",[-1.4,-1.2]],[\"literal\",[1.4,-1.2]]]"
+
     /** Drawn by the ambient place layer: a place with a pin. Parking wears a badge without a tail, like a station. */
     fun isPin(l: MapLabel): Boolean = l.kind == GNameKind.PLACE.name && l.look != "parking"
     /** Drawn here: neither a pin nor a dot, which both come out of the ambient source. */
@@ -135,7 +153,7 @@ internal object GooglePlaceLayers {
         val src = style.getSourceAs<GeoJsonSource>(SRC) ?: return false
         val named = markers.withIndex().filter { it.value.google != null }
         val rest = named.filter { isName(it.value.google!!) }
-        if (filled || rest.isNotEmpty()) src.setGeoJson(FeatureCollection.fromFeatures(rest.map { (i, m) ->
+        if (filled || rest.isNotEmpty()) src.setGeoJson(FeatureCollection.fromFeatures(rest.asReversed().map { (i, m) ->
             val l = m.google!!
             Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
                 addStringProperty("k", if (l.kind == GNameKind.PLACE.name) "LOT" else if (l.look == "terminal") "TERMINAL" else l.kind)

@@ -11,9 +11,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
   and campuses have their own tint, and railways have cross ties. In a drive the ground is plainer and
   the roads stand out more, by day and by night.
-- "Detailed map from Google" draws land, parks, water, airports, parking lots and building shapes from
+- "Detailed map from Google" draws land, parks, water, airports, parking lots, borders and building shapes from
   Google's map under Vela's own roads, and its places with their names, towns, waters and stations: about
-  90 kinds of place, each with its own sign and color. Close in, the best known places of the next zoom
+  90 kinds of place, each with its own sign and color, in Google's order, each name on the side Google writes it. Close in, the best known places of the next zoom
   are small dots. A tap opens the place by its Google id. Areas are kept for 30 days. Off, offline or without Google the
   map is OpenStreetMap's alone.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,

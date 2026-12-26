@@ -53,6 +53,24 @@ class GPlacesTest {
         assertEquals("School of Law", school.title); assertTrue(school.lines.isEmpty())
     }
 
+    @Test fun `the side of a name, the zoom of its pin and the stepping back come with the place`() {
+        // A place that begins at zoom 13 has the number 512 * (31 - 13).
+        val t = TileWriter(13, 1325, 3144, extent = 4096)
+            .name(0, 2123, 2185, 3178, at = intArrayOf(100, 100), first = listOf("" to 40), second = listOf("Old Museum" to 9), style = 512 * 18, id = "0x2:0x1", side = 3, back = true)
+        val p = GPlaces.of(t.tile()).single()
+        assertEquals(3, p.side); assertEquals(13f, p.from, 0.001f); assertTrue(p.back)
+        assertEquals("stepped back up to tile 13", emptyList<GPlace>(), GPlaces.standing(listOf(p), listOf(p), 13))
+        assertEquals(listOf(p), GPlaces.standing(listOf(p), listOf(p), 14))
+    }
+
+    @Test fun `places of the finer tiles join from their own zoom on, once each`() {
+        fun p(id: String, title: String, from: Float, rank: Int = 1, lng: Double = 20.0) =
+            GPlace(GNameKind.PLACE, "food", title, listOf(title), emptyList(), 10.0, lng, id, rank, from = from)
+        val own = listOf(p("a", "Market", 14f))
+        val next = listOf(p("a", "Market", 14f), p("b", "Market", 15f), p("c", "Gallery", 15f, rank = 5), p("d", "Kiosk", 16f), p("e", "Unknown", 0f), p("f", "Market", 15f, lng = 20.5))
+        assertEquals(listOf("c", "f"), GPlaces.finer(own, next, 15).map { it.id })
+    }
+
     @Test fun `of two of one rank the better known is placed first`() {
         fun p(id: String, rank: Int, score: Int) = GPlace(GNameKind.PLACE, "food", id, listOf(id), emptyList(), 1.0, 2.0, id, rank, score = score)
         assertEquals(listOf("c", "b", "a"), GPlaces.merge(listOf(listOf(p("a", 5, 10), p("b", 5, 90)), listOf(p("c", 7, 0)))).map { it.id })

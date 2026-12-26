@@ -16,6 +16,12 @@ enum class GNameKind { PLACE, STATION, CITY, HOOD, WATER, ISLAND, AREA }
 class GPlace(
     val kind: GNameKind, val look: String, val title: String, val lines: List<String>, val local: List<String>,
     val lat: Double, val lng: Double, val id: String?, val rank: Int, val size: Int = 0, val score: Int = 0,
+    /** [GName.side]. */
+    val side: Int = 0,
+    /** Google's zoom from which this place has its pin, off its letter style (512 to a zoom): the better known, the further out; 0 when the tile says none. */
+    val from: Float = 0f,
+    /** A place Google steps back in this tile ([GName.back]). */
+    val back: Boolean = false,
 )
 
 /**
@@ -126,8 +132,53 @@ object GPlaces {
             Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + at[1] / t.extent.toDouble()) / world)))), (t.x + at[0] / t.extent.toDouble()) / world * 360 - 180,
             n.placeId, n.rank, if (kind == GNameKind.CITY) when { 1815 in n.type -> 3; 1817 in n.type -> 4; 1825 in n.type -> 5; else -> 10 } else 0,
             n.style - 512 * (31 - t.z),
+            n.side,
+            (31f - n.style / 512f).takeIf { it in 2f..22f } ?: 0f, // outside that the number is no zoom: entries Google does not draw
+            n.back && kind == GNameKind.PLACE,
         )
     }.sortedByDescending { it.rank }
+
+    /** Up to this tile zoom Google draws nothing of a place it steps back: 0 of 9 such landmarks of its stills, 14 of 16 of the others. */
+    const val BACK_TILES = 13
+
+    /** [all] without the places the view's own tiles [own] step back, at tile zoom [z]. They stay in [all] for the dots, so that no finer tile brings them back. */
+    fun standing(own: List<GPlace>, all: List<GPlace>, z: Int): List<GPlace> {
+        if (z > BACK_TILES) return all
+        val back = own.filterTo(HashSet()) { it.back }
+        return if (back.isEmpty()) all else all.filterNot { it in back }
+    }
+
+    /**
+     * Google's screen at its zoom [z] also writes places that only the tiles one finer hold, from their start zoom ([GPlace.from]) on: of 81 names of Google's that
+     * ours lacked in ten views, 20 were such. Of the places [next] of those tiles, the ones [own] has not: by their id, and not under a name that stands within
+     * its own width already. The best known first, [FINER_MAX] at most.
+     */
+    fun finer(own: List<GPlace>, next: List<GPlace>, z: Int): List<GPlace> {
+        val there = own.mapNotNullTo(HashSet()) { it.id }
+        val named = HashMap<String, MutableList<GPlace>>()
+        for (p in own) named.getOrPut(p.title.lowercase()) { ArrayList() } += p
+        val world = 256.0 * (1 shl z) // dp the world is wide at this zoom
+        fun y(lat: Double) = Math.toRadians(lat).let { kotlin.math.ln(kotlin.math.tan(it) + 1 / kotlin.math.cos(it)) } / (2 * PI) * world
+        fun close(a: GPlace, b: GPlace): Boolean {
+            val reach = maxOf(FINER_REACH, a.title.length * LETTER_DP) // about as wide as its name is drawn
+            return kotlin.math.hypot((a.lng - b.lng) / 360 * world, y(a.lat) - y(b.lat)) < reach
+        }
+        val out = ArrayList<GPlace>()
+        for (p in next.sortedWith(compareBy({ -it.rank }, { -it.score }))) {
+            val id = p.id ?: continue
+            if (p.kind != GNameKind.PLACE || p.from <= 0f || p.from > z || id in there) continue
+            val same = named.getOrPut(p.title.lowercase()) { ArrayList() }
+            if (same.any { close(it, p) }) continue
+            there += id
+            same += p
+            out += p
+            if (out.size == FINER_MAX) break
+        }
+        return out
+    }
+    private const val FINER_MAX = 60
+    private const val FINER_REACH = 40.0
+    private const val LETTER_DP = 7.0
 
     /** One line of the drawn text; a name drawn in capitals ("OLIVE DRIVE") gets its own spelling back from the plain one. */
     internal fun title(lines: List<String>, plain: String?, hidden: String?): String? {

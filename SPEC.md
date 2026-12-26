@@ -8758,26 +8758,41 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 ### 6.5 Google's ground under Vela's roads
 
 `ui/map/GoogleAreas` ("Detailed map from Google", 3.9) draws the areas of Google's vector tiles
-under Vela's own roads from zoom 9: woods and fields, dry ground, built-up ground, shop streets,
+under Vela's own roads from zoom 9, and Google's borders: woods and fields, dry ground, built-up ground, shop streets,
 campus, hospital, airport ground and runways, parks, sports ground, parking lots, paved squares,
 water and brooks, and from zoom 16 the building outlines, shops apart from homes. Roads, rails and
 street names stay OpenStreetMap's. Levels of a station (type 3429) are left out, because a quarter of
 their ground lies across streets; type 3427 alone stays, since it is most houses of a Japanese city
 center. Only the Vela look has it, and not under satellite imagery.
 
+**Borders** come from the same tiles (type 1782): countries (1807, dashed where 1808 says the line is
+not settled), provinces (1792, long dashes with 1798) and city wards (1811), in Google's widths, dashes
+and inks, under all streets. The basemap's own boundary layers are moved below the ground, so they are
+seen only where no tile lies.
+
+**Shapes.** A ring that touches the tile's border reaches a little past it, or the ground of the land
+showed as a line between two tiles. Where a hole ends at the border, the ring ran out and back along it
+with nothing between, which the smoothing drew as a line across a meadow; those threads are taken out
+and the rest joined up. The green in the middle of a junction (type 40) lies over its dry ground, and
+in a nature park (3067, 3081) the dry and wooded ground lies over the park's green while a smaller park
+lies over both. The coarser level is drawn with hard edges, as Google's: smoothing let the edge of a
+wood shine through the meadow over it.
+
 **It covers, it never hides.** Every delivered tile brings its own square in the land color, painted
 under its areas, so the basemap's ground shows exactly where no tile lies and nothing is drawn
 twice. A tile counts as understood only when it holds Google's own ground type (all 636 tiles
 looked at do); any other is thrown away, so a renumbering of the types cannot lay bare land over the
-map. An unknown type is left out. Close in (tile zoom 17 up) a tile without one building brings no
-square of its own, so the houses the map has there stay seen and the coarse level under it gives the
-ground. A level is uploaded when every tile of the view is there. A newer view does not wait more than
+map. An unknown type is left out. Close in (tile zoom 17 up) a tile that is all town without one
+building brings no square of its own, so the houses the map has there stay seen and the coarse level under it gives the
+ground. From tile zoom 18 a tile that is not all town brings its square without a building too, so a
+meadow does not end at the next tile's border. A level is uploaded when every tile of the view is there. A newer view does not wait more than
 1.5 s for an older one's pass, and the older one then draws nothing. Zoomed out
 past the point where it fills the screen it fades over 0.2 zoom levels, so its border is not seen.
 
 **Layers.** Two GeoJSON sources, `vela-garea-far-src` (tiles to zoom 16, maxzoom 14) and
 `vela-garea-close-src` (17 to 19, with the buildings, maxzoom 16), each with one layer a group, made
-when the group first has data: `base`, `wild`, `town`, `block`, `green`, `field`, `stream` and `wet`
+when the group first has data: `base`, `wild`, `town`, `block`, `green`, `field`, `stream`, `wet` and
+the five border groups
 under the first tunnel or road, `house` and `edge` over the tunnels and under the first road
 (`MapLayerOrder.googleGround`). One polygon is one feature, because MapLibre fills a feature even-odd.
 The basemap draws its flat footprints over the roads; 1.2 s after a close level is up they move under
@@ -8835,6 +8850,17 @@ the placement order, the tile's lines the label: the app's language, then the pl
   station wears the one mark of its type. Water and island names
   carry only a letter style number, which can move with the format; then the basemap's stay. Bus stops,
   countries, states, rivers, street names and house numbers stay Vela's.
+- **Which places.** The first 260 by tile rank, stations counted apart (200): they rank over every museum,
+  hospital and hotel, and in Paris at tile zoom 14 they were 330 of 484 names. The tiles one zoom finer,
+  asked for anyway, add the places whose own start zoom is at or under the view's (`GPlaces.finer`: by id,
+  and not under a name already standing within its width, 60 at most). Up to tile zoom 13 a place the
+  view's tiles mark as stepped back (field 12 = 4) is left out (`GPlaces.standing`).
+- **Order.** Pins are placed by the zoom from which Google shows each (`31 - style / 512`), not by tile
+  rank, so a pin seen further out keeps its room when one zooms in. MapLibre places the later of two
+  features with one sort key first, so the upload goes in reverse order (`GooglePlaceLayers.uploadOrder`).
+- **Name side.** Where the tile names a side (the second text block's field 4: 2 right, 3 left) the name has
+  that one place, in a layer of its own (`vela-ambient-side`), because MapLibre takes an anchor from the
+  data only without variable anchors. The other names keep the four places.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
   basemap's points, stations and parking lots are filtered out with `within`; their sources hold
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by
