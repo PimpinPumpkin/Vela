@@ -2329,8 +2329,7 @@ fun MapScreen(
             // (The live-traffic overlay toggle moved to Settings → Map — it's a
             // niche browse-only layer, and nav now shows per-segment route traffic,
             // so it no longer earns a spot on the map.)
-            // Scale bar (below, ScaleBarReader): bottom-left over the credit, raised over the
-            // free-drive speed box while that shows (speedBoxLift).
+            // Scale bar (below, ScaleBarReader): bottom right, beside the locate button.
             // Required imagery credit while satellite is on (SatelliteCredit).
             SatelliteCredit(state, metersPerPixelState, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
             // Also step aside while the free-drive speed box occupies the low corner (it moved
@@ -2348,8 +2347,7 @@ fun MapScreen(
                     movingFree = movingFree,
                 )
             }
-            // Never hidden for the speed box: it rides above it with the credit (issue #848).
-            if (!sidePanelUp) ScaleBarReader(metersPerPixelState, movingFree, chromeLift)
+            if (!sidePanelUp) ScaleBarReader(metersPerPixelState, chromeLift)
         }
             // Outside the FAB-chrome block on purpose: the Your-lists button in the search bar is
             // reachable while the search overlay is open, and that block is not composed then,
@@ -6964,33 +6962,29 @@ private fun UpcomingSpeedBadge(
 }
 
 /** Reads scale-bar state from an isolated [MutableState] so per-frame scale changes
- *  recompose only the scale bar, not the entire [MapScreen]. Bottom-left, 30 dp up (the OSM
- *  credit owns the strip under it), and above the free-drive speed box while that is drawn
- *  ([speedBoxLift]). */
+ *  redraw only the scale bar, not the entire [MapScreen]. Bottom right, beside the locate button,
+ *  clear of the free-drive speed box and the credit, which have the other corner. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.ScaleBarReader(
     state: MutableState<Double>,
-    movingFree: Boolean,
     chromeLift: androidx.compose.ui.unit.Dp,
 ) {
     // Drawn on the map, so it follows the MAP's theme (Settings > Appearance > Map), read here
     // rather than in MapScreen, which has no bytecode to spare (see PipNavOverlay).
     ScaleBar(
-        metersPerPixel = state.value,
+        metersPerPixel = { state.value },
         dark = app.vela.ui.theme.isMapDark(),
         modifier = Modifier
-            .align(Alignment.BottomStart)
+            .align(Alignment.BottomEnd)
             .navigationBarsPadding()
-            .padding(start = 46.dp, bottom = 30.dp + chromeLift + speedBoxLift(movingFree)),
+            .padding(end = (ScaleBarLook.END - ScaleBarLook.SLOP).dp, bottom = (ScaleBarLook.BOTTOM - ScaleBarLook.BOX_H + ScaleBarLook.LINE_Y).dp + chromeLift),
     )
 }
 
 /**
- * How far the map credit and the scale bar rise to clear the free-drive speed box, which takes
- * their low corner while it is drawn: [SPEED_BOX_LIFT_DP] while the box shows (moving without a
- * route, Show speed on), else nothing. The scale used to hide instead, and for two minutes after
- * any motion while the map followed the dot, whether the box was on or off, which left an
- * empty corner (issue #848). The credit may never hide: the ODbL wants it in every map state.
+ * How far the map credit rises to clear the free-drive speed box, which takes
+ * its low corner while it is drawn: [SPEED_BOX_LIFT_DP] while the box shows (moving without a
+ * route, Show speed on), else nothing (issue #848). The credit may never hide: the ODbL wants it in every map state.
  */
 private fun speedBoxLift(movingFree: Boolean): androidx.compose.ui.unit.Dp =
     if (movingFree && app.vela.ui.SpeedDisplay.on.value) SPEED_BOX_LIFT_DP else 0.dp

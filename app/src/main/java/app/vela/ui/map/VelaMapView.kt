@@ -1105,7 +1105,7 @@ fun VelaMapView(
     // 48 dp across, so a fit keeps twice the center distance clear.
     val mapButtonsPx = with(density) { (MAP_BUTTON_CENTER_DP * 2).roundToPx() }
     val compassStock = remember { arrayOfNulls<android.graphics.drawable.Drawable>(1) }
-    val compassIsNav = remember { booleanArrayOf(false) }
+    val compassKey = remember { intArrayOf(-1) } // whose picture the compass wears: 0 and 1 the browse map's by day and night, 2 a drive's
     val poiTap = rememberUpdatedState(onPoiTap)
     val openPlaceTap = rememberUpdatedState(onOpenPlaceTap)
     val mapTap = rememberUpdatedState(onMapTap)
@@ -5508,6 +5508,7 @@ fun VelaMapView(
                 // Feed the on-screen scale bar: meters-per-pixel at the center
                 // latitude (varies with zoom AND latitude on a Mercator map).
                 val reportScale = {
+                    ScaleBarZoom.note(map.cameraPosition.zoom)
                     map.cameraPosition.target?.let { t ->
                         val mpp = map.projection.getMetersPerPixelAtLatitude(t.latitude)
                         mPerPxHolder[0] = mpp
@@ -5616,13 +5617,14 @@ fun VelaMapView(
         val browseRight = with(density) { MAP_BUTTON_CENTER_DP.roundToPx() } - (compassStock[0]?.intrinsicWidth ?: 0) / 2
         val browseStep = if (compassBesideZoom) with(density) { COMPASS_BESIDE_ZOOM_DP.roundToPx() } else 0
         map.uiSettings.setCompassMargins(0, compassTopPx, (if (navMode) compassRightPx else browseRight.coerceAtLeast(0) + browseStep) + sideNavRightPx, 0)
-        // In a drive the compass wears the nav buttons' dress; browsing keeps the map's own.
-        val wantNavCompass = navMode
-        if (compassIsNav[0] != wantNavCompass) {
-            compassIsNav[0] = wantNavCompass
+        // In a drive the compass wears the nav buttons' dress, on the browse map the layers button's round one.
+        val wantCompass = if (navMode) 2 else if (darkTheme) 1 else 0
+        if (compassKey[0] != wantCompass) {
+            compassKey[0] = wantCompass
             runCatching {
-                if (wantNavCompass) map.uiSettings.setCompassImage(android.graphics.drawable.BitmapDrawable(context.resources, navCompassBitmap(context.resources.displayMetrics.density)))
-                else compassStock[0]?.let { map.uiSettings.setCompassImage(it) }
+                val d = context.resources.displayMetrics.density
+                val face = if (navMode) navCompassBitmap(d) else browseCompassBitmap(d, darkTheme)
+                map.uiSettings.setCompassImage(android.graphics.drawable.BitmapDrawable(context.resources, face))
             }
         }
         // Picture-in-picture (2026-09-13): no compass in a mini map (it sat on the road in the
@@ -6000,7 +6002,7 @@ fun VelaMapView(
                         }
                     }.onFailure { android.util.Log.w("VelaBasemap", "re-attach failed", it) }
                 }
-                ensureLayers(style, painted)
+                ensureLayers(style, painted, darkTheme)
                 lastAppliedMarkers = null // fresh style = empty sources; force applyData to repopulate
                 lastOsmPoiVis = null; lastOsmParkVis = null; lastPreviewTransitHidden = null
                 lastPoiFuelOnly = null
@@ -6549,7 +6551,7 @@ fun VelaMapView(
 
 /** [painted] is whether the style that loaded is painted as the Vela look (the look, or the
  *  Liberty asset standing in for one offline). */
-private fun ensureLayers(style: Style, painted: Boolean) {
+private fun ensureLayers(style: Style, painted: Boolean, dark: Boolean) {
     // Kill the style light: MapLibre lights fill-extrusion faces toward white (default
     // intensity 0.5), so at z16+ the building-3d tops rendered ~40% brighter than the
     // palette (#1c3b69 became #2e5590) while Google keeps buildings the SAME color at
@@ -6900,7 +6902,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // and the pins COLLIDE by rank instead of stacking - in a dense downtown the best
         // results keep their pins and the rest collapse to the little red dots below, expanding
         // back into pins as you zoom in. Labels sit under the pin and yield when crowded.
-        PoiIcons.addResultDot(style)
+        PoiIcons.addResultDot(style, dark)
         style.addLayer(
             SymbolLayer(MARKERS_DOTS_LAYER, MARKERS_SRC).withProperties(
                 PropertyFactory.iconImage(PoiIcons.RESULT_DOT_IMG),
@@ -12721,6 +12723,27 @@ private fun hideRouteCopiesB(style: Style) {
         style.getSourceAs<GeoJsonSource>(src)?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
         style.routeSet(id, PropertyFactory.visibility(Property.NONE))
     }
+}
+
+/** The browse map's compass: a 40 dp disc like the layers button's, in the 48 dp view, with a flat needle, red to the north and gray to the south. */
+private fun browseCompassBitmap(dp: Float, dark: Boolean): Bitmap {
+    val size = kotlin.math.round(48 * dp).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = size / 2f
+    p.color = if (dark) 0xFF131314.toInt() else android.graphics.Color.WHITE // the dark disc's 1 dp rim
+    if (!dark) p.setShadowLayer(1.5f * dp, 0f, 0f, 0x40000000) // no offset: the view turns with the map
+    c.drawCircle(r, r, 20f * dp, p)
+    p.clearShadowLayer()
+    if (dark) { p.color = 0xFF3C4043.toInt(); c.drawCircle(r, r, 19f * dp, p) } // the map buttons' gray
+    fun half(tip: Float, ink: Int) {
+        p.color = ink
+        c.drawPath(android.graphics.Path().apply { moveTo(r - 4.5f * dp, r); lineTo(r, r + tip * dp); lineTo(r + 4.5f * dp, r); close() }, p)
+    }
+    half(-10f, 0xFFDC362E.toInt())
+    half(10f, 0xFFC7C7C7.toInt())
+    return bmp
 }
 
 /** The compass as a nav button: the column's black circle, a red needle to north, white to south. */
