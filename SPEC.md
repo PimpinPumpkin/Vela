@@ -4518,7 +4518,10 @@ spoke. The arrival clock slides on a 30-second tick. The map draws a paused driv
 draws a drive with no route (`navMode` is off while `navPaused`, and while the engine has the
 drive off its route until a new route lands, `navFreeDrawn`): the free-drive follow moves the
 dot and the camera (4.7), heading-up from the first frame at the drive's last speed, since a
-paused drive is usually off its route and the route-held arrow would be wrong. The drive's
+paused drive is usually off its route and the route-held arrow would be wrong. A drive off its
+route and not paused is different in one point: the map keeps the heading it had on the old road
+and only the arrow turns, until the new route is there, 10 s at most (`holdsHeading`), as Google
+Maps does (filmed on 2026-12-25: its map turned when its new route came, after 5 and 10 s). The drive's
 bearing, tilt and padding stay through the pause, which keeps the map from turning north-up and
 back, and the follow adds no look-ahead of its own while the padding frames the road ahead. The
 drive's look on the map comes off for the pause and back on resume (4.7b, The drive's look). The

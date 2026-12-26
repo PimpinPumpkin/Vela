@@ -434,6 +434,10 @@ private const val CAM_BRG_TAU_STILL = 1.6
 // A detached nav camera counts as moving for this long after its last change (the turn declutter).
 private const val DETACHED_MOVING_MS = 250L
 private const val CAM_BRG_TAU_TURN = 0.35
+/** How long after a wrong turn the map waits for the new route before it turns to the course after all. */
+private const val OFF_ROUTE_HOLD_MS = 10_000L
+/** Whether a drive that left its line at [sinceMs] (0: it has not) still keeps the map's heading at [nowMs]. */
+internal fun holdsHeading(sinceMs: Long, nowMs: Long): Boolean = sinceMs > 0L && nowMs - sinceMs < OFF_ROUTE_HOLD_MS
 /** Error at which the damping is fully in "this is a real turn" mode. Well above the few degrees
  *  of geometry noise, well below a junction turn. */
 private const val CAM_BRG_TURN_DEG = 25.0
@@ -937,6 +941,7 @@ fun VelaMapView(
     /** A drive is on but paused, or off its route until a new one lands: [navMode] is off and the
      *  bare map's follow draws it, from the drive's camera as it was (SPEC 4.6, Pause). */
     navFreeDrawn: Boolean = false,
+    navOffRoute: Boolean = false, // drawn free because of a wrong turn, not a pause: the map keeps its heading ([holdsHeading])
     onNavPanned: () -> Unit = {},
     ambientCoversView: Boolean = false, // viewport inside the ambient-Google fetch area → OSM POIs yield
     onUserPan: () -> Unit = {},
@@ -1238,6 +1243,8 @@ fun VelaMapView(
     val compassHeadingHolder = rememberUpdatedState(compassHeading) // device facing, for the beam
     val driveFollowingHolder = rememberUpdatedState(driveFollowing)
     val navFreeHolder = rememberUpdatedState(navFreeDrawn)
+    val navOffRouteHolder = rememberUpdatedState(navOffRoute)
+    val offRouteSince = remember { longArrayOf(0L) } // when the drive left its line (0: it has not)
     val browseCam = remember { doubleArrayOf(Double.NaN, Double.NaN) } // eased free-drive camera [lat,lng]; NaN = re-seed
     // Where the follow ticker last drew the dot [lat,lng] (NaN = not yet), the offset it carries
     // across a hand-over between the fix and the eased camera [dlat,dlng], and which it was on.
@@ -3096,6 +3103,7 @@ fun VelaMapView(
             browseDrive[0] = navPuck.speed; browseDrive[4] = navPuck.speed
             browseDrive[2] = mapRef?.cameraPosition?.bearing ?: Double.NaN
         }
+        offRouteSince[0] = 0L
         var lastNanos = 0L
         // IDLE PACING (2026-09-29): this loop ran every frame for as long as the bare map was
         // open with follow on (the default), settled or not: Perfetto on the 4a showed ~59
@@ -3277,7 +3285,11 @@ fun VelaMapView(
                     // projected aim point does the same job with nothing to un-stick when the
                     // follow drops.
                     if (browseFix[3] > 2.0 && !browseFix[4].isNaN()) browseDrive[2] = browseFix[4]
-                    val crs = if (browseDrive[2].isNaN()) cp.bearing else browseDrive[2]
+                    // After a wrong turn only the arrow turns: the map keeps the old road's heading until the new route is there.
+                    if (!navOffRouteHolder.value) offRouteSince[0] = 0L
+                    else if (offRouteSince[0] == 0L) offRouteSince[0] = android.os.SystemClock.elapsedRealtime()
+                    val held = holdsHeading(offRouteSince[0], android.os.SystemClock.elapsedRealtime())
+                    val crs = if (held || browseDrive[2].isNaN()) cp.bearing else browseDrive[2]
                     val db = ((crs - cp.bearing + 540.0) % 360.0) - 180.0
                     // The course and the speed only change once per ~1 Hz fix. Eased at the 0.22 s
                     // position constant, each fix's small course and speed noise became a quick

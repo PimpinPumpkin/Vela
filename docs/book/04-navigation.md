@@ -760,6 +760,10 @@ recheck and a stops edit go through the same check.
 If two moving fixes in a row are back on the original line while the fetch is out, the new route
 is thrown away when it lands.
 
+Until the new route is there the map does not turn: it keeps the heading of the road just left and
+only the arrow turns, for ten seconds at most. A wrong turn is often undone at once, and a map that
+swings out and back is harder to read than an arrow that points aside.
+
 A failed attempt, and a request the cooldown dropped, both set the off-route count back to zero
 on the location thread. The next few off-route fixes then ask again, so a failure never ends
 rerouting. The drive stays off the route meanwhile, so the turn card, the car screen and the
