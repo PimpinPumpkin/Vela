@@ -280,6 +280,15 @@ results of one name ("starbucks"). Anything else is a name, which keeps Google's
 nearby pass after Google's pages: "cafe de flore" from central Paris lists Café de Flore first,
 then the nearer Flor de cafe, as Google's site does.
 
+A fuel search ("gas station", "petrol station", "fuel", "gasoline") keeps only the fuel stations
+(`CategoryRelevance.refine`). Google answers it over the tight nearby window with whatever it
+matches on the words, such as an oil and natural gas company or a corporate office with
+"Petroleum" in its name, and the nearest-first order put those at the top. A place counts as a
+station by its category in the request language, or by a live fuel price; a word in its name never
+counts. A reply with no station in it is returned whole, and every other query is untouched. On a
+result card a gas station shows its street under the hours. A hotel's nightly rate, which Google
+sends in the fuel price slot, is shown as a plain price.
+
 Two steps follow with no request:
 
 - The ambient merge appends places already on the map from the ambient fan-out

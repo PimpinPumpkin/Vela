@@ -400,7 +400,7 @@ class GoogleMapsDataSource @Inject constructor(
             )
         }
         unlocated.forEach(app.vela.core.search.UnlocatedPlaces::note)
-        return SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName, unlocated = unlocated)
+        return SearchResult(query, app.vela.core.search.CategoryRelevance.refine(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places))), focus = focusPlace, strippedFocus = stripped, nameOrder = byName, unlocated = unlocated)
     }
 
     /** Google answers a business NAME with one focused branch wherever the map is, and lists only

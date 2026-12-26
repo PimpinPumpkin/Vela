@@ -232,15 +232,24 @@ object SearchParser {
     private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
 
     /** The fuel price at [88][0], for a gas station only. Other places put other text there: a
-     *  vacation rental its guest count ("Sleeps 6"), a UK station a fuel label. With no type in
-     *  the reply the text needs a currency sign. A digit and 24 letters at most either way. */
+     *  vacation rental its guest count ("Sleeps 6"), a UK station a fuel label, a hotel its nightly
+     *  rate ("US$170"). A fuel price names its grade after a slash; with no type in the reply it
+     *  also needs a currency sign. A digit and 24 letters at most either way. */
     internal fun fuelPriceOf(text: String?, placeType: String?): String? {
-        val t = text?.trim()?.takeIf { it.any(Char::isDigit) && it.length <= 24 } ?: return null
+        val t = slot88Price(text)?.takeIf { '/' in it } ?: return null
         return when (placeType) {
-            null -> t.takeIf { s -> s.any { Character.getType(it) == Character.CURRENCY_SYMBOL.toInt() } }
+            null -> t.takeIf(::hasCurrencySign)
             app.vela.core.data.FuelGb.GAS_STATION_TYPE -> t
             else -> null
         }
+    }
+
+    /** A bare currency amount in [88][0] ("US$170", no grade slash) on a non-gas place is a hotel's
+     *  nightly rate and shows as a plain [Place.priceText], never as a fuel price. Requiring a
+     *  currency sign keeps non-price labels like "Sleeps 6" out of [Place.priceText]. */
+    internal fun lodgingRateOf(text: String?, placeType: String?): String? {
+        if (placeType == app.vela.core.data.FuelGb.GAS_STATION_TYPE) return null
+        return slot88Price(text)?.takeIf { '/' !in it && hasCurrencySign(it) }
     }
 
     private fun toPlace(entry: JsonElement, near: LatLng?, paths: Map<String, List<Int>>): Place? {
@@ -273,6 +282,8 @@ object SearchParser {
         val phone = field("phone").str()
         val website = field("website").str()
         val hidden = locationHidden(address, field("region").str(), phone, website)
+        val slot88 = field("fuelPrice").str()
+        val pType = placeTypeOf(field("placeType"))
         return Place(
             id = "g:" + name.hashCode() + ":" + (lat * 1e4).toInt(),
             name = name,
@@ -282,17 +293,19 @@ object SearchParser {
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
             ratingHistogram = histogramOf(field("ratingHistogram")),
-            priceText = field("priceText").str(),
+            // A lodging result carries its nightly rate in the fuel slot ("US$170"); it is a plain
+            // price, shown where the price range would be, never a fuel price.
+            priceText = field("priceText").str() ?: lodgingRateOf(slot88, pType),
             // Google's search response carries price as a dollar *range* ("$10–20" at
             // [1][4][2]), not the classic 1–4 level, so derive a comparable 1–4 from the
             // label (its lower bound, or the count of '$' for the "$$" symbol style) — the
             // price filter has nothing to compare against otherwise.
             priceLevel = priceLevelOf(field("priceText").str()),
             // Gas stations carry a live fuel price ("$5.34/Regular") ([fuelPriceOf]).
-            fuelPrice = fuelPriceOf(field("fuelPrice").str(), placeTypeOf(field("placeType"))),
+            fuelPrice = fuelPriceOf(slot88, pType),
             // The reply's own type and country (SPEC 5.8): the same in every app language, so a
             // UK gas station is found as one whatever its category reads.
-            placeType = placeTypeOf(field("placeType")),
+            placeType = pType,
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
             website = website,
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a
@@ -676,3 +689,10 @@ object SearchParser {
     private fun JsonElement?.atPath(path: List<Int>?): JsonElement? =
         if (path == null) null else this.at(*path.toIntArray())
 }
+
+/** The price string of the shared fuel / lodging slot: digits required, short, trimmed. */
+private fun slot88Price(raw: String?): String? =
+    raw?.trim()?.takeIf { it.any(Char::isDigit) && it.length <= 24 }
+
+private fun hasCurrencySign(s: String): Boolean =
+    s.any { Character.getType(it) == Character.CURRENCY_SYMBOL.toInt() }

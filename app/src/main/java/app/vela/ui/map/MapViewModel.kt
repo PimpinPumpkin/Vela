@@ -3495,13 +3495,17 @@ class MapViewModel @Inject constructor(
                     // layer taught us not to touch Google's ordering. Zero extra network.
                     val ambientExtra = if (near != null && !app.vela.core.data.OfflineAddressStore.looksLikeAddress(q)) {
                         val qn = q.trim().lowercase().trimEnd('s')
+                        // A kind of place ("gas station") is matched by the category only: a name that carries the
+                        // words ("Gas Station Pizza") is not one. A name search keeps the name match.
+                        val kindQuery = app.vela.core.data.OfflineRank.isCategoryQuery(q)
                         if (qn.length < 3) emptyList()
                         else _state.value.ambientPois
                             .filter { p ->
                                 val cat = p.category?.lowercase() ?: ""
                                 (cat.isNotEmpty() && (cat.contains(qn) || (cat.length >= 4 && qn.contains(cat)))) ||
-                                    p.name.lowercase().contains(qn)
+                                    (!kindQuery && p.name.lowercase().contains(qn))
                             }
+                            .filter { p -> !app.vela.core.search.CategoryRelevance.isFuelQuery(q) || app.vela.core.search.CategoryRelevance.isFuelStation(p) }
                             .filterNot { a -> res.places.any { g -> g.name.equals(a.name, ignoreCase = true) && g.location.distanceTo(a.location) < 150.0 } }
                             .sortedBy { it.location.distanceTo(near) }
                             .take(20)
