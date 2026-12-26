@@ -7159,6 +7159,15 @@ when the feature ids match. Two requests at most.
   spaces alone, and in range. Every space character counts as a space (a no-break space pasted
   from mail). "1451 W Covell Blvd 95616", "route 9 12" and three numbers stay searches.
 
+#### Rail stations
+
+A rail station goes before the bus stop of its name (`RailStations`). In a list ordered by distance
+only a pair whose names both hold every typed word changes places. Suggestions carry no kinds, and
+Google's autocomplete can name the bus stop and leave the platform out: when a row is a stop named
+like the text (three letters or more), one search is asked 400 ms after the last key, and up to
+two rail stations of that name go ahead of the stop. The stations are kept for the session, so a
+longer text is not looked up again.
+
 #### Without Google
 
 `MapViewModel.openSearch` answers a search with Google off and one Google refuses.

@@ -874,6 +874,10 @@ addresses that answered. `setprop debug.vela.tune.searchRefusalSim` with 1, 2 or
 Google's search and autocomplete with HTTP 429, the sorry page or the consent wall, and sends
 nothing, so the open-data answer and its card can be seen. Clear both afterward.
 
+A rail station is listed before the bus stop of its name, though the bus stop outside is nearer.
+While you type, Google sometimes names only the bus stop; after a short pause Vela asks once for a
+rail station of that name and puts it first (`RailStations`).
+
 ## Limits
 
 - Photon receives address-shaped typing even when Google answers. Its request starts in
