@@ -1141,6 +1141,10 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Load reviews only when I tap | `ReviewsOnTap`, `reviews_on_tap`, off | a Show reviews button replaces the scroll trigger (`reviewsAwaitingTapFor`, `loadReviewsNow`); the rating card's Show reviews on the overview counts as that tap and opens the tab loading (issue #845); overrides `FullPlaceLoad` for reviews |
 | Places > Load photos only when I tap | `PhotosOnTap`, `photos_on_tap`, off | the photo request waits for a Show photos button (`photosAwaitingTapFor`, `loadPhotosNow`) |
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
+| Privacy > Reviews from other sites | `BingReviewsPref`, `bing_reviews`, on | the Reviews tab ends with the few reviews Bing Maps lists from Yelp or Tripadvisor (5.10) |
+| Privacy > Restaurant Guru ratings and reviews | `RestaurantGuruPref.on`, `restaurant_guru`, on | the Reviews tab of a restaurant, cafe or bar has other sites' ratings and a few reviews from Restaurant Guru's page (5.11) |
+| Privacy > Google's ratings via Restaurant Guru | `RestaurantGuruPref.google`, `restaurant_guru_google`, on | that page's copies of Google's rating and reviews stand in without Google and in its limited view (5.11). Shown while the row above is on |
+| Privacy > Fill missing details from Bing | `BingDetailsPref`, `bing_details`, on | hours, phone, website, address and rating the place has none of come from Bing Maps (5.9) |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
 | Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the zoom gestures and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
@@ -7904,6 +7908,114 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.9 Missing details from Bing
+
+With Settings > Privacy > "Fill missing details from Bing" on (`BingDetailsPref`, pref
+`bing_details`, on by default), a place page that has fewer than two hours lines, or no phone,
+website or address, asks Bing Maps for them (`MapViewModel.fillFromBing`, `core/data/BingPlaces`).
+
+- When. After the place's own details have finished (3.7), so a place that came complete asks
+  nothing and no later answer has to replace a filled field. With "Use Vela without Google" on, or
+  "Look up tapped places on Google" off, at once. Never offline, in low data mode or during a
+  drive, and never for a dropped pin, a bare address, a transit stop or a place marked permanently
+  closed (`BingPlaces.wanted`).
+- The request. One GET of `bingPlacePath` on `www.bing.com` with the place's name, address and point, a box of 0.007
+  by 0.014 degrees to each side, and the browser's User-Agent. It sends no key and no cookie, and
+  keeps none it is given. The reply, 20 to 400 KB, is cut off at 4 MB (`MAX_BYTES`) and the call at
+  8 s. The last 40 answers are kept in memory.
+- The match (`BingPlaces.best`). A candidate is the place when `PlaceNames.same` says the names are
+  the same business and it is within 75 m (`NEAR_M`), or within 1,000 m (`SAME_ADDRESS_M`) at the
+  same house number and street (`sameHouse`). Bing answers some places with a neighbor: Davis's
+  station with the bike parking beside it.
+- What is taken (`BingPlaces.fill`). Address, phone, website, the week's hours, and a rating with
+  its count, each only where the place has none. A week that does not name all seven days is not
+  used. Bing's own open or closed text is not used: the status line is worked out from the hours.
+  Bing's photos, reviews and closure flags are not read.
+- The credit. `Place.detailsFrom` holds "Bing", or "Bing, Yelp" when the rating was filled and Yelp
+  is the site Bing names for it. The page shows it as "Some details from ...". It is kept with the
+  offline copy of the place.
+- A refusal (HTTP 403, 429 or 5xx) stops the requests for `bingPlacesPauseMin` minutes (30, 5 to
+  1440). A network error or another status does not. `bingPlacesOff` stops them for everyone.
+
+### 5.10 Reviews from other sites
+
+With Settings > Privacy > "Reviews from other sites" on (`BingReviewsPref`, pref `bing_reviews`, on
+by default), a place's Reviews tab ends with the few newest reviews Bing Maps lists for it, which are
+Yelp's or Tripadvisor's (`MapViewModel.loadSiteReviews`, `BingPlaces.cardReviews`).
+
+- When. Once per opening, when the reviews come into view, or on "Show reviews" with "Load reviews
+  only when I tap" on. With "Show reviews" off, offline, in low data mode or during a drive nothing
+  is asked.
+- The request, the match, the pause and the off dial are those of 5.9, and one answer serves both. It
+  is the place card alone: three reviews at most, each cut at about 200 characters by Bing. No page
+  of more reviews is asked for.
+- Shown under Google's list and never mixed into it, so the sort, the search and the rating above
+  are Google's. Each site has its own heading, and each review a link to the whole one, which "Hide
+  website & external links" takes away. One without text, stars, a named site or a link is left
+  out, and an http link (Tripadvisor's) is opened as https.
+- `Place.siteReviews` is never saved.
+
+### 5.11 Restaurant Guru
+
+With Settings > Privacy > "Restaurant Guru ratings and reviews" on (`RestaurantGuruPref`, pref
+`restaurant_guru`, on by default), the Reviews tab of a restaurant, cafe or bar shows what other sites
+say about it, as one page on restaurantguru.com collects it (`core/data/RestaurantGuru`,
+`RestaurantGuruMatch`, `MapViewModel.loadGuru`).
+
+- When. Once per opening, when the reviews come into view, or on "Show reviews" with "Load reviews
+  only when I tap" on. Only for a place that serves food by its category or Google's type
+  (`RestaurantGuruMatch.servesFood`), so not a grocery store, a hotel or a dropped pin. Never offline,
+  in low data mode or during a drive, and not with "Show reviews" off.
+- The requests. A GET of `restaurantGuruPath` on `search.restaurantguru.com` with the name and the
+  point to four decimals, then a GET of the page of the card that fits best. Where no card fits, one
+  more search with the name up to its first "&", dash, comma or bracket; where the page is another
+  restaurant's, the page of the nearest other card that fits. So two requests, four at most. No key,
+  no token and no cookie, and none is kept. What came of it is kept in memory for a day by name and
+  point (100 m), also when the site does not list the place, which is asked about once more when it
+  has gained an address or a phone; a request that failed, for an hour. One restaurant is asked about
+  at a time.
+- More reviews. "More reviews via Restaurant Guru" asks for one list, about 30 reviews, per tap: of
+  the sites the page links to in turn (`/reviews/opentable` and so on), or, where Google's copies are
+  shown, of the list of all (`/reviews`). When a list has nothing new the next one is asked for with
+  it, so two requests per tap at most, and 10 lists per restaurant. A list is what the site's own page
+  loads as JSON, so it is asked for as that page does, with `X-Requested-With` and the page as
+  `Referer`. A next page is taken only below the restaurant's own address. The lists are kept with
+  the answer.
+- **A refusal is the end of it.** HTTP 403, 429 or any 5xx, a redirect, or a page in place of the
+  answer, such as one that asks whether a human is there (`RestaurantGuru.refused`), means that
+  nothing is shown and nothing more is sent to either host for `restaurantGuruPauseMin` minutes (60,
+  10 to 1440): no second search, page or list. What an earlier answer brought stays on the page. Redirects are not followed and nothing is repeated. The rest of the tab, 5.10's
+  reviews among it, does not depend on any of this. `restaurantGuruOff` stops the requests for
+  everyone. A network error pauses nothing.
+- The match. A card has a name and a street and no point. The names have to agree
+  (`RestaurantGuruMatch.nameScore`: the same words in any order, with filler and one kind word set
+  aside, so "Marbella Pizzeria" is "Pizzeria Marbella" and "Joe's Pizza" is not "Joe's Bar"); a name
+  that stands inside a longer one counts for the nearest card or one on the place's street. The page
+  is the place when its point is within 150 m, or it has the same house number and street within
+  3,000 m, or the same phone number within 1,500 m, or its card was the only one of that whole name
+  and it is within 1,500 m. A page that does not fit is kept and tested again when the place has
+  gained a phone or an address.
+- What is read. Each site's rating with its count, on five stars (Foursquare rates out of ten); one
+  from fewer than five votes, Zomato's (years old) and the site's own are left out. The page's few
+  reviews (three on the pages seen, most of them copies of Google's), with the site each was written
+  on, its author's picture and up to four photos; one without words or stars is left out, and "29 days
+  ago" is turned into a day. The pictures load with "Load photos" on, and without Google none from a
+  Google host.
+- Shown after Google's list: "Ratings on other sites", a line per site, with a link to the page, then
+  the reviews under the heading of their site together with 5.10's (`RestaurantGuru.bySite`: Google,
+  Yelp, Tripadvisor, OpenTable, Booking.com, then by name), each marked "via Restaurant Guru". A review
+  that is on the page already is left out. One that 5.10 has cut off gets its full text.
+- Google's figures on that page. Beside Google's own they are left out. "Google's ratings via
+  Restaurant Guru" (pref `restaurant_guru_google`, on by default) shows them where Google gives none:
+  with "Use Vela without Google", and the reviews also in Google's limited view, where Google's own "More reviews" brings nothing and is left
+  out. A restaurant that has
+  no rating then, once Bing has been asked (5.9), takes Google's from the page when it opens
+  (`MapViewModel.fillRatingFromGuru`), and so does a place from Vela's own data that is not looked up
+  on Google. The line under the name reads "Some details from Restaurant Guru (Google)". A result row
+  without a rating shows the same figure once the answer is in hand
+  (`MapViewModel.withKnownRating`); a row never asks for it.
+- `Place.carried` is never saved.
+
 ---
 
 ## 6. Map rendering
@@ -12644,6 +12756,12 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingPlacePath`: the path and query of the Bing Maps page that lists one place (5.9), with
+  `{QUERY}`, `{LAT}` and `{LNG}`, and `{N}`, `{S}`, `{E}`, `{W}` where it has a box. The host is
+  compiled in. One that misses the first three, does not start with `/`, or is longer than 1,000
+  characters is dropped and the compiled path stands.
+- `restaurantGuruPath`: the path and query of Restaurant Guru's search (5.11), with `{QUERY}`,
+  `{LAT}` and `{LNG}`. The host is compiled in and the same rules hold.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12849,6 +12967,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bingPlacesOff` | 0 | switch | remote+adb | `BingPlaces.kt` | no request to Bing for missing place details (5.9) |
+| `bingPlacesPauseMin` | 30 | 5 to 1440 | remote+adb | `BingPlaces.kt` | minutes without a request to Bing after it refused one |
 | `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
 | `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
 | `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |
@@ -13047,6 +13167,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `renameSlightQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | the map matcher's slight bend onto a road of another name, with no road going on ahead, is a silent rename (4.2); 0 says "Turn slight left onto" |
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
 | `rerouteKeepsLead` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | a reroute's answer leads with the route picked for going on, not the soonest in the time sort (4.6); 0 lets the sort decide |
+| `restaurantGuruOff` | 0 | switch | remote+adb | `RestaurantGuru.kt` | no request to Restaurant Guru (5.11) |
+| `restaurantGuruPauseMin` | 60 | 10 to 1440 | remote+adb | `RestaurantGuru.kt` | minutes without a request to Restaurant Guru after it refused one |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
 | `roadHeading` | 0 | switch | remote+adb | `RoadHeadingDials.kt` | with no route, the direction of the road the fix snaps onto turns the view and the arrow on the phone and the car screen in place of the GPS course (4.7, Free-drive follow, Road heading; 10.6) |

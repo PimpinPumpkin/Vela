@@ -32,6 +32,13 @@ logged-out browser's. They are not tied to an account.
   opening a shared short link (`maps.app.goo.gl/...`) asks Google's link shortener where it
   points, once, with no cookies. "Open shared Google Maps links" under the same switch refuses
   those links.
+- **Bing Maps (Microsoft) is asked too, unless you turn it off.** When a place page lacks its hours,
+  phone, website or address, or when you open its reviews, Vela asks Bing for that place, with
+  Google on or off. Settings > Privacy > "Fill missing details from Bing" and "Reviews from other
+  sites" turn it off.
+- **Restaurant Guru is asked about restaurants, unless you turn it off.** When you open the reviews
+  of a restaurant, cafe or bar, or open one that has no rating without Google, Vela looks it up on
+  restaurantguru.com. Settings > Privacy > "Restaurant Guru ratings and reviews" turns it off.
 - **A few open services** get small, specific requests (map tiles, routing, address lookups,
   transit boards, terrain). The table lists them.
 - **Your places, history and settings stay on the phone.** There is no cloud sync.
@@ -69,6 +76,8 @@ logged-out browser's. They are not tied to an account.
 | **GitHub release files** | downloading regions, areas, speech models and app updates; streaming the place, building and house-number layers as you browse; streaming speed limits around you and on the road ahead while you drive, where no downloaded region holds the road; the road features file (traffic lights, stop signs, crossings, speed humps and speed cameras) of a region you view at street zoom or drive through, once, and again when it is rebuilt; the station table of a region whose transit stops you view, while its remote switch is on and no downloaded region has one there, once, and again when it is rebuilt; a low-detail world map with your first download | your IP, and which file or byte range is fetched, which implies your rough map area |
 | **GitHub release files** (toll prices, plate cameras) | at launch, a small manifest for each, and the file when it has a newer version | your IP. The files are the same for everyone |
 | **GitHub release files** (sherpa-onnx project) | downloading a voice from the voice library | your IP, and which voice |
+| **Bing Maps** (Microsoft, `www.bing.com`) | opening a place page with no hours, phone number, website or address, with Settings > Privacy > "Fill missing details from Bing" on; opening a place's reviews, with "Reviews from other sites" on (both on by default) | your IP, the place's name, address and point, and a browser's User-Agent. No cookie is sent or kept |
+| **Restaurant Guru** (`search.restaurantguru.com`, `restaurantguru.com`) | opening the reviews of a restaurant, cafe or bar, with Settings > Privacy > "Restaurant Guru ratings and reviews" on (on by default); opening one that has no rating, with Google off or for a place on Vela's own map that is not looked up on Google. A search and a page, once a day per restaurant (up to four requests where the first search or page is not the right one); up to 10 lists of more reviews, for a tap on "More reviews" each. Nothing for an hour after the site refuses | your IP, the restaurant's name and point, which page or list was opened, and a browser's User-Agent. No cookie is sent or kept. With "Load photos" on, the pictures of the reviewers shown are loaded from where that page links to them: its own picture servers, or the review site's (Google's for a copy of a Google review, never with Google off), which then see your IP |
 | **GitHub release files** (UK fuel prices) | a gas station in the UK shows up in your results or on a place page without a price; at most every 3 hours after that | your IP. The file is the same one nationwide for everyone, so it says only that you looked at a UK gas station |
 
 None of these receives a Google account, a name, a device id or your contacts.

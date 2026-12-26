@@ -186,6 +186,80 @@ object DetailsRetry {
     private const val KEY = "details_retry"
 }
 
+/** Settings > Privacy "Fill missing details from Bing" (SPEC 5.9, pref `bing_details`, on). On, a
+ *  place page with no hours, phone, website or address asks Bing Maps for them. */
+object BingDetailsPref {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "bing_details"
+}
+
+/** Settings > Privacy "Reviews from other sites" (SPEC 5.10, pref `bing_reviews`, on). On, opening a
+ *  place's reviews asks Bing Maps for the few it lists from Yelp or Tripadvisor. */
+object BingReviewsPref {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "bing_reviews"
+}
+
+/** Settings > Privacy "Restaurant Guru ratings and reviews" (SPEC 5.11, pref `restaurant_guru`, on).
+ *  [google] (pref `restaurant_guru_google`, on) lets its copies of Google's rating and reviews stand
+ *  in where Google gives none or only its limited view. */
+object RestaurantGuruPref {
+    val on = mutableStateOf(true)
+    val google = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+        google.value = prefs(context).getBoolean(KEY_GOOGLE, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    fun setGoogle(context: Context, value: Boolean) {
+        google.value = value
+        prefs(context).edit().putBoolean(KEY_GOOGLE, value).apply()
+    }
+
+    /** Whether the copies of Google's reviews are shown: with Google off, or in its limited view,
+     *  which [placeLimited] says of the open place alone. */
+    fun standsInForGoogle(placeLimited: Boolean): Boolean =
+        google.value && (GoogleFree.on.value || placeLimited || app.vela.web.GoogleStanding.limited.value)
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "restaurant_guru"
+    private const val KEY_GOOGLE = "restaurant_guru_google"
+}
+
+/** The place page's "More reviews" for [RestaurantGuruPref]: a holder, so MapScreen takes no new callback. */
+object RestaurantGuruActions {
+    @Volatile var more: (() -> Unit)? = null
+    val loading = mutableStateOf(false)
+}
+
 /** Settings > Search "Find other locations automatically" (discussion #656), default ON (the
  *  owner's call: the other locations are what a name search is for). Off, a name search that
  *  lands on one place offers them on a tap instead of asking Google with every such search. Mirrored into `:core` [app.vela.core.data.OtherLocations]. */

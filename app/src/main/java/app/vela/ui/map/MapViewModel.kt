@@ -2890,7 +2890,7 @@ class MapViewModel @Inject constructor(
      *  the search ranked from (issue #916). Without a live fix each keeps its search's own. The
      *  order is the search's. */
     private fun shownFromYou(st: MapUiState, places: List<Place>): List<Place> =
-        app.vela.core.search.ShownDistance.of(places, app.vela.core.search.ShownDistance.from(st.myLocation, st.myLocationStale))
+        app.vela.core.search.ShownDistance.of(places, app.vela.core.search.ShownDistance.from(st.myLocation, st.myLocationStale)).map(::withKnownRating)
 
     /** Map settled after a user pan: offer "Search this area" while results show. */
     fun onCameraIdle(center: LatLng) {
@@ -4968,7 +4968,8 @@ class MapViewModel @Inject constructor(
      *  browser engine isn't — see [WebPopularTimesFetcher]). Best-effort, applied
      *  only to fields we don't already have and only if it's still selected. */
     private fun fetchPlaceDetails(p: Place) {
-        if (p.name.isBlank() || googleOff()) return
+        if (p.name.isBlank()) return
+        if (googleOff()) { fillFromBing(p.id); fillRatingFromGuru(p.id); return }
         // Fetch unless the place already looks complete. Beyond the three rich fields, a
         // missing review count / full weekly hours / address means this is a sparse summary
         // node (a suite/multi-tenant address snap) worth enriching from the focused re-fetch.
@@ -4976,7 +4977,7 @@ class MapViewModel @Inject constructor(
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
         val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
-        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
+        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); fillFromBing(p.id); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
         viewModelScope.launch {
             // The details page is a search for "name address" run inside a warmed Google page. Sent
@@ -5043,7 +5044,77 @@ class MapViewModel @Inject constructor(
             if (d != null && p.isListing() && !(searchWeek && !pageWanted)) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
             _state.update { st -> if (st.selected?.id != p.id) st else st.copy(loadingDetails = false) }
             thumbPano(p)
+            fillFromBing(p.id)
         }
+    }
+
+    private val bingAnswers = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, app.vela.core.data.BingDetails>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, app.vela.core.data.BingDetails>?) = size > 40
+    })
+
+    /**
+     * The open place [id]'s empty hours, phone, website, address and rating from Bing Maps (SPEC
+     * 5.9), with the switch on. Asked once the place's own source has finished, so nothing is asked
+     * for a place that came complete and no later answer has to replace what this filled. Only for
+     * a business: never a pin, a bare address or a transit stop.
+     */
+    private fun fillFromBing(id: String) {
+        bingFill = null
+        val p = _state.value.selected?.takeIf { it.id == id } ?: return
+        if (!app.vela.ui.BingDetailsPref.on.value || _state.value.navigating || _state.value.lowData || offlineNow()) return
+        if (!p.isListing() || p.category?.let { isTransitCategory(it) } == true) return
+        if (!app.vela.core.data.BingPlaces.wanted(p)) return
+        bingFill = viewModelScope.launch {
+            val b = bingAnswers[id] ?: app.vela.core.data.BingPlaces.fetch(http, p)?.also { bingAnswers[id] = it }
+            android.util.Log.i("VelaPlaceLoad", "bing: ${if (b == null) "no match" else "matched"}") // never a name
+            if (b == null) return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != id) st else st.copy(selected = app.vela.core.data.BingPlaces.fill(sel, b))
+            }
+        }
+    }
+
+    private var bingFill: Job? = null
+
+    /**
+     * Google's rating of the open restaurant [id] as Restaurant Guru repeats it (SPEC 5.11), where
+     * Google is not asked about the place: with "Use Vela without Google", or for a place of Vela's
+     * own data that was not looked up. Only once Bing has left the rating empty.
+     */
+    private fun fillRatingFromGuru(id: String) {
+        if (!ratedByGuru(id)) return
+        val bing = bingFill
+        viewModelScope.launch {
+            bing?.join()
+            val p = _state.value.selected?.takeIf { it.id == id && it.rating == null } ?: return@launch
+            val r = askGuru(p) ?: return@launch
+            _state.update { st ->
+                val sel = st.selected
+                val rows = if (st.results.any { it.id == id && it.rating == null }) st.results.map { if (it.id == id) app.vela.core.data.RestaurantGuru.fillRating(it, r) else it } else st.results
+                if (sel?.id != id) st.copy(results = rows)
+                else st.copy(selected = app.vela.core.data.RestaurantGuru.fillRating(sel, r).copy(carried = r), results = rows)
+            }
+        }
+    }
+
+    /** Whether Restaurant Guru's copy of Google's rating may stand on the place [id]. */
+    private fun ratedByGuru(id: String): Boolean = app.vela.ui.RestaurantGuruPref.on.value && app.vela.ui.RestaurantGuruPref.google.value &&
+        (app.vela.ui.GoogleFree.on.value || app.vela.ui.place.PlaceOrigin.of(id) != null)
+
+    /** A result row without a rating takes the one its page would show, when that is in hand. A row
+     *  never asks for it. */
+    private fun withKnownRating(p: Place): Place =
+        if (p.rating != null || !ratedByGuru(p.id)) p else app.vela.core.data.RestaurantGuru.known(p)?.let { app.vela.core.data.RestaurantGuru.fillRating(p, it) } ?: p
+
+    /** What Restaurant Guru says about [p], with its switch on. It asks twice at most for a restaurant
+     *  and for nothing else, and what came of it is kept, so both callers may ask. */
+    private suspend fun askGuru(p: Place): app.vela.core.model.CarriedReviews? {
+        if (!app.vela.ui.RestaurantGuruPref.on.value || _state.value.navigating || _state.value.lowData || offlineNow()) return null
+        if (!p.isListing() || !app.vela.core.data.RestaurantGuru.wanted(p)) return null
+        val r = app.vela.core.data.RestaurantGuru.fetch(http, p)
+        android.util.Log.i("VelaPlaceLoad", "guru: ${if (r == null) "nothing" else "matched"}") // never a name
+        return r
     }
 
     /**
@@ -5458,6 +5529,7 @@ class MapViewModel @Inject constructor(
         lightReviews = LightReviews.NONE
         lightLimited = false
         reviewsTabOpen = false
+        siteReviewsAskedFor = null; guruAskedFor = null
         if (ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.TAP, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = false) && !onTap) {
             placeLoadFull = true
             reviewsPendingFor = null; fetchReviews(p); return
@@ -5535,6 +5607,8 @@ class MapViewModel @Inject constructor(
     fun loadReviewsNow() {
         _state.update { it.copy(reviewsAwaitingTapFor = null, reviewsLoading = true) }
         reviewsTabOpen = true
+        loadSiteReviews()
+        loadGuru()
         val p = _state.value.selected?.takeIf { sel ->
             reviewsPendingFor?.let { it.id == sel.id || it.featureId == sel.featureId } == true
         } ?: reviewsPendingFor
@@ -5559,7 +5633,63 @@ class MapViewModel @Inject constructor(
         if (_state.value.navigating) return
         if (app.vela.ui.ReviewsOnTap.on.value) return
         reviewsTabOpen = true
+        loadSiteReviews()
+        loadGuru()
         startPendingReviews()
+    }
+
+    private var guruAskedFor: String? = null
+
+    /** The open restaurant's ratings and reviews from Restaurant Guru (SPEC 5.11): once per opening,
+     *  when its reviews come into view. */
+    private fun loadGuru() {
+        val p = _state.value.selected ?: return
+        if (guruAskedFor == p.id || !app.vela.ui.ShowReviews.on.value) return
+        guruAskedFor = p.id
+        viewModelScope.launch {
+            val r = askGuru(p) ?: return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != p.id) st else st.copy(selected = sel.copy(carried = r))
+            }
+        }
+    }
+
+    /** "More reviews" of Restaurant Guru: one tap, one list, two requests at most. */
+    private fun moreGuru() {
+        val st = _state.value
+        val p = st.selected ?: return
+        if (app.vela.ui.RestaurantGuruActions.loading.value || !app.vela.ui.RestaurantGuruPref.on.value || st.navigating || st.lowData || offlineNow()) return
+        app.vela.ui.RestaurantGuruActions.loading.value = true
+        viewModelScope.launch {
+            try {
+                val r = app.vela.core.data.RestaurantGuru.more(http, p, app.vela.ui.RestaurantGuruPref.standsInForGoogle(st.reviewsLimited)) ?: return@launch
+                _state.update { s -> s.selected?.takeIf { it.id == p.id }?.let { s.copy(selected = it.copy(carried = r)) } ?: s }
+            } finally {
+                app.vela.ui.RestaurantGuruActions.loading.value = false
+            }
+        }
+    }
+
+    init { app.vela.ui.RestaurantGuruActions.more = ::moreGuru }
+
+    private var siteReviewsAskedFor: String? = null
+
+    /** The open place's reviews on other sites (SPEC 5.10), with their switch on: once per opening,
+     *  when its reviews come into view. The answer its missing details came with is used again. */
+    private fun loadSiteReviews() {
+        val p = _state.value.selected ?: return
+        if (siteReviewsAskedFor == p.id || !app.vela.ui.BingReviewsPref.on.value || !app.vela.ui.ShowReviews.on.value) return
+        if (_state.value.lowData || offlineNow() || !p.isListing() || p.id.startsWith("pin:") || p.category?.let { isTransitCategory(it) } == true) return
+        siteReviewsAskedFor = p.id
+        viewModelScope.launch {
+            val b = bingAnswers[p.id] ?: app.vela.core.data.BingPlaces.fetch(http, p)?.also { bingAnswers[p.id] = it }
+            if (b == null || b.reviews.isEmpty()) return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != p.id) st else st.copy(selected = sel.copy(siteReviews = b.reviews))
+            }
+        }
     }
 
     private fun startPendingReviews() {
@@ -6117,6 +6247,8 @@ class MapViewModel @Inject constructor(
         if (seed != null && !app.vela.ui.MapPoiPrefs.lookupTappedPlaces.value) {
             rememberRecentPlace(SavedPlace.of(placeholder))
             fetchStopDepartures(placeholder) // Transitous is not Google
+            fillFromBing(placeholder.id) // nor is Bing, which has its own switch
+            fillRatingFromGuru(placeholder.id)
             return
         }
         // Offline, or Google off: no search, no reviews, no photos. An open place shows its tile
@@ -6132,6 +6264,8 @@ class MapViewModel @Inject constructor(
             // hint already read, so the hint stands in for the category here.
             (_state.value.selected ?: placeholder).let { p ->
                 fetchStopDepartures(if (p.category == null && transitHint != null) p.copy(category = transitHint) else p)
+                fillFromBing(p.id)
+                fillRatingFromGuru(p.id)
             }
             return
         }

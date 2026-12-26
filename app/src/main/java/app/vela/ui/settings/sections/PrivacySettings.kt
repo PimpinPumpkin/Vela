@@ -103,6 +103,39 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                 )
             }
         }
+        // Another company than Google, so its own switch, shown with Google on or off.
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup {
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_bing_details),
+                checked = app.vela.ui.BingDetailsPref.on.value,
+                onCheckedChange = { app.vela.ui.BingDetailsPref.set(context, it) },
+                hint = stringResource(R.string.settings_bing_details_hint),
+            )
+            app.vela.ui.settings.GroupDivider()
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_bing_reviews),
+                checked = app.vela.ui.BingReviewsPref.on.value,
+                onCheckedChange = { app.vela.ui.BingReviewsPref.set(context, it) },
+                hint = stringResource(R.string.settings_bing_reviews_hint),
+            )
+            app.vela.ui.settings.GroupDivider()
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_restaurant_guru),
+                checked = app.vela.ui.RestaurantGuruPref.on.value,
+                onCheckedChange = { app.vela.ui.RestaurantGuruPref.set(context, it) },
+                hint = stringResource(R.string.settings_restaurant_guru_hint),
+            )
+            if (app.vela.ui.RestaurantGuruPref.on.value) {
+                app.vela.ui.settings.GroupDivider()
+                app.vela.ui.settings.ToggleRow(
+                    label = stringResource(R.string.settings_restaurant_guru_google),
+                    checked = app.vela.ui.RestaurantGuruPref.google.value,
+                    onCheckedChange = { app.vela.ui.RestaurantGuruPref.setGoogle(context, it) },
+                    hint = stringResource(R.string.settings_restaurant_guru_google_hint),
+                )
+            }
+        }
         MapsLinksGroup()
         Spacer(Modifier.height(8.dp))
         GoogleUsageGroup()
