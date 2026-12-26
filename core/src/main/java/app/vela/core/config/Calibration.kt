@@ -156,6 +156,12 @@ data class Calibration(
     // (`Transitous.bikeShareSkip`): the escape hatch for a free-floating operator whose parking
     // spots get past the spacing and return rules. Absent or empty: none.
     val bikeShareSkip: List<String>? = null,
+    // Agencies whose traffic cameras are not drawn (SPEC 4.9c), by their short name in the bundled list:
+    // the way out when an agency closes its cameras or asks to be left alone. Absent or empty: none.
+    val trafficCameraSkip: List<String>? = null,
+    // The YouTube app version named when a camera's live broadcast is asked for (`CameraEmbed`, SPEC 4.9c): YouTube
+    // retires old ones. Absent: the compiled one.
+    val youtubeClientVersion: String? = null,
     // Dishes and drinks that count as describing words in a search along a route
     // (`QueryNameFilter`): "boba" or "pho" there is a kind of place, never a brand to narrow to.
     // A present list REPLACES the compiled one; singular forms, any language.
