@@ -676,6 +676,13 @@ ggpht.com) to `app/net/CronetTransport`, Chromium's network stack (dial `useCron
 on). Everything else stays on OkHttp. So does a Google request when Cronet is off, cannot be
 built, or throws before answering.
 
+One exception, only on Android 9 and older (`GoogleTransport.platformLacksTls13`, API 28 or below): the
+two community routers that accept TLS 1.3 only (`routing.openstreetmap.de`, `valhalla1.openstreetmap.de`;
+`openssl s_client -tls1_2` gets a handshake failure, probed 2026-10-09 and 2026-12-02) go through Cronet too,
+because the platform TLS stack of those phones has no TLS 1.3 and every OkHttp request to them failed,
+leaving Google-only routes (no lane lists). The requests keep the Vela user agent and nothing is added.
+Android 10 and up keep them on OkHttp.
+
 OkHttp's handshake identifies OkHttp whatever the user agent says. Measured 2026-09-23 on
 tls.peet.ws (JA4, then the HTTP/2 fingerprint):
 
