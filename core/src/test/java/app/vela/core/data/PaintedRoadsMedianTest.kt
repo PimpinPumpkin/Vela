@@ -34,6 +34,12 @@ class PaintedRoadsMedianTest {
         assertEquals(20.0 - 11.5 * Math.cos(Math.toRadians(lat)) / Math.cos(Math.toRadians(40.0)), w, 0.3)
     }
 
+    @Test fun `no strip is laid where a lane between the halves would lie under it`() {
+        val a = way(at(-100.0, 0.0), at(100.0, 0.0)); val b = way(at(100.0, 20.0), at(-100.0, 20.0))
+        val between = PaintedRoads.Way(mapOf("highway" to "residential", "name" to "Middle"), listOf(at(-100.0, 10.0), at(100.0, 10.0)))
+        assertTrue(PaintedRoads.build(listOf(a, b, between)).none { it.kind == Kind.MEDIAN })
+    }
+
     @Test fun `the traffic island inside a slip lane is not filled as pavement`() {
         fun road(name: String, vararg pts: LatLng) = PaintedRoads.Way(mapOf("highway" to "primary", "name" to name, "oneway" to "yes", "lanes" to "2"), pts.toList())
         val nb = road("North", at(0.0, -100.0), at(0.0, -25.0), at(0.0, 0.0), at(0.0, 100.0))
