@@ -140,7 +140,7 @@ object MapLayerOrder {
         Group("boundaries", 50, prefixes = listOf("boundary"), highest = 115),
         Group("painted roads (developer dial)", 52, prefixes = listOf("vela-paint-")),
         // With imagery on they sit on it, or it buries them.
-        Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
+        Group("transit lines", 54, setOf("vela-transit", "vela-transit-metro", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
         Group("traffic raster", 64, setOf(TRAFFIC)),
@@ -396,7 +396,7 @@ object MapLayerOrder {
             ?: Slot.Top
 
     fun transitLines(stack: LayerStack): Slot =
-        stack.firstOf("vela-transit")?.let { Slot.Above(it) } ?: transit(stack)
+        (stack.firstOf("vela-transit-metro") ?: stack.firstOf("vela-transit"))?.let { Slot.Above(it) } ?: transit(stack)
 
     fun transitLabels(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
 

@@ -530,7 +530,8 @@ private const val STOPNUM_SRC = "vela-stopnums-src"
 private const val STOPNUM_LAYER = "vela-stopnums"
 private const val TRAFFIC_LAYER = MapLayerOrder.TRAFFIC
 // Rail-highlight layer (train + subway/tram), drawn over the basemap's own transportation lines.
-private const val TRANSIT_LAYER = "vela-transit"
+private const val TRANSIT_LAYER = "vela-transit" // heavy rail
+private const val TRANSIT_METRO_LAYER = "vela-transit-metro"
 private const val TRANSIT_RAIL = "#7E57C2"   // heavy rail — purple
 private const val TRANSIT_SUBWAY = "#12B5A5" // subway / light rail / tram — teal
 
@@ -2035,7 +2036,7 @@ fun VelaMapView(
             (
                 listOf(
                     "highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us", "highway_ref",
-                    "vela-bikeroutes", "vela-trails", TRANSIT_LAYER,
+                    "vela-bikeroutes", "vela-trails", TRANSIT_LAYER, TRANSIT_METRO_LAYER,
                     // Neighborhood/hamlet titles (2026-07-16): the read-by-nobody label tier.
                     // WATER names deliberately STAY (user 2026-07-16: liked them, and rivers are
                     // real landmarks - Google keeps major water names in nav too; a viewport has
@@ -5226,12 +5227,12 @@ fun VelaMapView(
                     idleTrail[0]?.let { mv.removeCallbacks(it) }
                     val sinceWork = android.os.SystemClock.elapsedRealtime() - idleWorkAt[0]
                     if (sinceWork < IDLE_WORK_GAP_MS) {
-                        val trail = Runnable { idleTrail[0] = null; idleWork[0]?.invoke() }
+                        val trail = Runnable { TouchGate.whenFree(mv, idleTrail) { idleWork[0]?.invoke() } }
                         idleTrail[0] = trail
                         mv.postDelayed(trail, IDLE_WORK_TRAIL_MS)
                         return
                     }
-                    idleWork[0]?.invoke()
+                    TouchGate.whenFree(mv, idleTrail) { idleWork[0]?.invoke() }
                 }
                 map.addOnCameraIdleListener { onCameraRest() }
                 dpadHolder.value?.onMoveEnd = { onCameraRest() }
@@ -9021,53 +9022,40 @@ private fun ensureTraffic(style: Style, on: Boolean) {
  *  symbol layer so station/road labels stay on top. No-op if the basemap isn't OpenMapTiles (e.g. a
  *  MapTiler variant whose source id differs, or the demo style); removed cleanly when off. */
 private fun ensureTransit(style: Style, on: Boolean, metro: Boolean = true, trains: Boolean = true) {
-    val present = style.getLayer(TRANSIT_LAYER) != null
-    // Which kinds the plain highlight draws: the Settings choice, less a kind the colored lines
-    // already cover in this view. Set every call, the layer may outlive the choice.
-    (style.getLayer(TRANSIT_LAYER) as? LineLayer)?.let { l ->
-        if (on) l.setFilter(
-            Expression.any(
-                Expression.all(Expression.literal(trains), Expression.eq(Expression.get("class"), Expression.literal("rail"))),
-                Expression.all(Expression.literal(metro), Expression.eq(Expression.get("class"), Expression.literal("transit"))),
-            ),
-        )
-    }
-    if (on && !present) {
+    val kinds = listOf(Triple(TRANSIT_LAYER, "rail", trains), Triple(TRANSIT_METRO_LAYER, "transit", metro))
+    if (!on) { for ((id, _, _) in kinds) if (style.getLayer(id) != null) runCatching { style.removeLayer(id) }; return }
+    // One layer a kind, and a kind is switched by its opacity: which kinds show follows the Settings choice and the colored
+    // lines in view (a kind they cover leaves the highlight). It was a filter on one layer, and MapLibre lays every street tile
+    // out again for one, so the streets started over as the colored lines came in after a jump.
+    var below: String? = null
+    for ((id, cls, shown) in kinds) {
+        val opacity = PropertyFactory.lineOpacity(if (shown) 0.9f else 0f)
+        val up = style.getLayer(id) as? LineLayer
+        if (up != null) { if (up.lineOpacity.value != opacity.value) up.setProperties(opacity); below = id; continue }
         val basemapSource = basemapSrc(style) ?: return
-        val layer = LineLayer(TRANSIT_LAYER, basemapSource).apply {
+        val layer = LineLayer(id, basemapSource).apply {
             setSourceLayer("transportation")
             // class = "rail" (heavy rail) or "transit" (subway / light_rail / tram / monorail).
-            setFilter(
-                Expression.any(
-                    Expression.all(Expression.literal(trains), Expression.eq(Expression.get("class"), Expression.literal("rail"))),
-                    Expression.all(Expression.literal(metro), Expression.eq(Expression.get("class"), Expression.literal("transit"))),
-                ),
-            )
+            setFilter(Expression.eq(Expression.get("class"), Expression.literal(cls)))
             setProperties(
                 // Subways/trams a brighter teal, heavy rail a purple — both read on light AND dark maps.
-                PropertyFactory.lineColor(
-                    Expression.match(
-                        Expression.get("class"),
-                        Expression.literal("transit"), Expression.literal(TRANSIT_SUBWAY),
-                        Expression.literal(TRANSIT_RAIL),
-                    ),
-                ),
+                PropertyFactory.lineColor(if (cls == "transit") TRANSIT_SUBWAY else TRANSIT_RAIL),
                 PropertyFactory.lineWidth(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
                         Expression.stop(8, 1.0f), Expression.stop(13, 2.4f), Expression.stop(16, 4.2f),
                     ),
                 ),
-                PropertyFactory.lineOpacity(0.9f),
+                opacity,
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             )
         }
         // Above the satellite raster when imagery is on (the raster otherwise buries this -
         // same anchor bug the building overlay had); below the labels either way.
-        style.place(layer, MapLayerOrder.transit(StyleStack(style)))
-    } else if (!on && present) {
-        runCatching { style.removeLayer(TRANSIT_LAYER) }
+        val under = below
+        if (under != null) style.addLayerAbove(layer, under) else style.place(layer, MapLayerOrder.transit(StyleStack(style)))
+        below = id
     }
 }
 
@@ -9493,6 +9481,7 @@ private fun ensureSatellite(style: Style, on: Boolean) {
         // 2026-07-13). Removing here lets this same pass's ensureTraffic/ensureTransit re-add
         // them with the satellite-aware anchor.
         runCatching { style.removeLayer(TRANSIT_LAYER) }
+        runCatching { style.removeLayer(TRANSIT_METRO_LAYER) }
         runCatching { style.removeLayer(TRAFFIC_LAYER) }
         // Drawings and custom maps the same way (issue #816): their fills and lines re-seat above
         // the raster, from the sources that still hold them.
@@ -11795,9 +11784,9 @@ private fun applyData(
                 val hidden = MapHidden.now && AmbientDials.holdHidden()
                 if (hidden) twinHiddenMs[0] = now
                 val still = now - maxOf(lastCameraMoveMs[0], twinHiddenMs[0])
-                if (still >= TWIN_PASS_STILL_MS) return true
+                if (still >= TWIN_PASS_STILL_MS && TouchGate.free(now)) return true
                 slot[0] = self
-                ambientRedoHandler.postDelayed(self, if (hidden) TWIN_PASS_HIDDEN_POLL_MS else TWIN_PASS_STILL_MS - still)
+                ambientRedoHandler.postDelayed(self, if (hidden) TWIN_PASS_HIDDEN_POLL_MS else (TWIN_PASS_STILL_MS - still).coerceAtLeast(TouchGate.AFTER_UP_MS))
                 return false
             }
             lateinit var early: Runnable
