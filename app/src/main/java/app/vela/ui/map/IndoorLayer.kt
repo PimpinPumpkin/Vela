@@ -333,8 +333,9 @@ internal object IndoorLayer {
                 PropertyFactory.textOpacity(0f),
             ).also { it.setFilter(filterFor("poi", level)) },
         )
-        // Above the basemap's buildings, below its labels: chain each layer on the one before.
-        var below: String? = listOf("building-3d", "building").firstOrNull { style.getLayer(it) != null }
+        // Above the basemap's buildings, below its labels: chain each layer on the one before. Above the tint
+        // of an open place's building too, where the map has one: the floors are what a tapped tenant is read on.
+        var below: String? = listOf("vela-outline-edge", "building-3d", "building").firstOrNull { style.getLayer(it) != null }
         for (l in layers) {
             l.setProperties(PropertyFactory.visibility(Property.NONE))
             fadeOn(l)

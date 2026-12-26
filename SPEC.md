@@ -8541,7 +8541,7 @@ Indoor Tagging"). Settings > Map "Indoor plans" (`IndoorPlans`, on by default) s
 - **Floors** (`IndoorFloors`). A level with no room of its own (a ramp, a landing) is drawn with the nearest floor. A floor's name is
   its own tag, else its number, "B1" below ground; where people call the ground floor 1 (US, Canada, Japan, Korea, China, Taiwan)
   numbers count from 1. Two floors never read alike.
-- **Drawing.** One source holds every floor and ten layers draw it, over the buildings and under every label: the floor, rooms by use
+- **Drawing.** One source holds every floor and ten layers draw it, over the buildings (and over an open place's building tint) and under every label: the floor, rooms by use
   (shops, food, toilets, platforms and gates, common areas, service), walls, corridors, the footprint, names of common areas,
   entrances with the way they face, elevators, escalators, stairs, toilets and information, and the shops as pins. A floor
   change is a filter. While the plan shows, the basemap's own place icons inside the footprint do not (`setIndoorVenueHidden`).
