@@ -320,6 +320,7 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             modifier = Modifier.settingsAnchor(stringResource(R.string.settings_route_line_width)).padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
         )
         listOf(
+            app.vela.ui.RouteLineWidth.THIN to stringResource(R.string.settings_route_line_width_thin),
             app.vela.ui.RouteLineWidth.NORMAL to stringResource(R.string.settings_route_line_width_normal),
             app.vela.ui.RouteLineWidth.THICK to stringResource(R.string.settings_route_line_width_thick),
             app.vela.ui.RouteLineWidth.EXTRA to stringResource(R.string.settings_route_line_width_extra),
