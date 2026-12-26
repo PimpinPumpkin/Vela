@@ -753,8 +753,6 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         // The basemap's place markers, which the palette points the place layers at
         // (PoiIcons.applyToLiberty): without them the places are names alone.
         r.poiMarkers().forEach { (id, b) -> style.addImage(id, b) }
-        // The drive's road numbers: the phone's shield images at the overlay scale.
-        r.shieldImages().forEach { (id, b) -> style.addImage(id, atOneX(b)) }
         val shieldD = r.shieldDensity()
 
         fun hidden(l: Layer) = l.apply { setProperties(PropertyFactory.visibility(Property.NONE)) }
@@ -796,26 +794,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             L_SHIELDS to SymbolLayer(L_SHIELDS, SRC_SHIELDS).withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
                 PropertyFactory.iconSize(1f),
-                PropertyFactory.textField(Expression.get("text")),
-                PropertyFactory.textSize(app.vela.ui.map.RoadShields.TEXT_DP * shieldD),
-                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                PropertyFactory.textHaloWidth(0f),
-                PropertyFactory.textColor(
-                    Expression.switchCase(Expression.get("light"), Expression.color(Color.WHITE), Expression.color(0xFF202124.toInt())),
-                ),
-                PropertyFactory.textOffset(
-                    Expression.switchCase(
-                        Expression.get("light"), Expression.literal(arrayOf(0f, app.vela.ui.map.RoadShields.INTERSTATE_TEXT_DROP)),
-                        Expression.literal(arrayOf(0f, 0f)),
-                    ),
-                ),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-                PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconPadding(6f * shieldD),
-                PropertyFactory.iconOptional(false),
-                PropertyFactory.textOptional(false),
             ).also { it.minZoom = CarMapRenderer.SHIELD_MIN_ZOOM.toFloat() },
             L_DEST_DOT to CircleLayer(L_DEST_DOT, SRC_DEST).withProperties(
                 PropertyFactory.circleRadius(CarMapRenderer.DEST_DOT * k),
@@ -909,11 +890,12 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
     private fun uploadRoute(rt: Route, line: CarLine) {
         set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(line.poly)))
         set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(line.poly.last())))
-        set(SRC_SHIELDS, FeatureCollection.fromFeatures(r.routeShields(rt).map { sh ->
-            pointFeature(sh.at).apply {
-                addStringProperty("icon", app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text))
-                addStringProperty("text", sh.text)
-                addBooleanProperty("light", app.vela.ui.map.RoadShields.lightText(sh.type))
+        set(SRC_SHIELDS, FeatureCollection.fromFeatures(r.routeSigns(rt).map { (at, badge) ->
+            // The phone's drawing at the overlay scale, one image for each number.
+            val name = app.vela.ui.map.RoadShields.signName(badge)
+            if (style.getImage(name) == null) style.addImage(name, atOneX(r.signImage(badge)))
+            pointFeature(at).apply {
+                addStringProperty("icon", name)
             }
         }))
     }

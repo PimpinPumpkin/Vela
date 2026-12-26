@@ -3854,7 +3854,13 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   card or the map, nothing in the road pill or the car's road name, and no "onto" in the step's
   words or voice. The open router's, Valhalla's and the offline router's steps and the tile names
   drop it where it comes in (`signedRefList`, `signedRef`), and the card, the pill and the map
-  shields skip it too. Dial `routeIdDigits` (11.5). The card's
+  shields skip it too. Dial `routeIdDigits` (11.5). A shield is the badge the map draws for that road
+  (`RoadBadges`): a US system is read off the label, elsewhere `RoadSigns` asks the tiles. A step says only
+  "M25", "A1" or "1"; the road-name pass of the drive (every 400 m) keeps what the loaded tiles say of each
+  numbered road (`RoadTagTable`: number, network, class) and the country the car is in, so the card has the
+  British motorway's blue, the primary road's green or the Trans-Canada's leaf. "ON 401" and a tile's "401"
+  are one road when just one has that number. A road not on a loaded tile yet keeps the plain chip, except a
+  British or Irish "M11", whose letter is enough. The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed
   distance, and swiping ahead or back passes over that step (`CardSteps`, `core/nav`). The glance
   screen and the car's "then" follow the same rule.
@@ -5317,8 +5323,7 @@ seconds ran 40 to 49 fps with all layers and 48 to 60 with it. No one layer grou
 
 What a drive changes on the map is keyed on `DriveLive`: a drive runs and is not paused. It is
 written by `NavController` with the drive's state, so it is right in the background too. Keyed
-on it: the declutter (place tiers hidden, places cut to fuel, the car-mode strip of shields,
-trails, bike routes, transit and minor place labels, transit stops, lights and signs from z15.4),
+on it: the declutter (place tiers hidden, places cut to fuel, the car-mode strip of trails, bike routes, transit and minor place labels, transit stops, lights and signs from z15.4),
 3D buildings off, no traffic raster and no transit line accent, the places hold at the start,
 level water names, the road-name bubbles in place of the basemap's names, the building floor
 for far tiles (4.7b, Tile level of detail) and the heat cap.
@@ -8214,19 +8219,53 @@ Hidden Liberty layers: `landcover_wetland` and `road_area_pattern` (patterned, r
 twins), `road_path_pedestrian`, `bridge_path_pedestrian`, `bridge_path_pedestrian_casing`,
 `tunnel_path_pedestrian`, `park_outline`, and the six `*_rail_hatching` layers.
 
-Route shields are Vela's own images (`RoadShields`, `vela-shield-*`, one per ref length 1 to 6),
-installed after the theme pass. They carry the sign's colors in every palette.
+Road numbers are Vela's own badges, installed after the theme pass, each in the shape and color of the
+road's own sign, in every country.
+
+- **A table and a drawing (`RoadBadges`).** `RULES` holds one row per country, and per province or
+  state where the tile's `route_1_network` names it: a key (the ref's prefix, its digits, the road's
+  class or a word of the network tag) and a form such as `chev.b`. `SHAPES` holds the outlines as half
+  paths in dp, each the edge of the fill, with the least width, the width for a number, the baseline
+  and the colored top. `INKS` holds the outer line, the inner line, the fill and the number for day,
+  night and a drive by night. A new form is a row. Both lines are 1 dp, the number is 9.2 dp, an
+  Interstate 20 x 21.7 dp, a state circle 16.8 x 18.9. A country without a row has blue motorways,
+  green E-roads and white for the rest. A ref of several numbers ("4;5") has the first.
+- **One image per road, made on demand (`RoadShields.image`, `missing`).** The three shield layers
+  name it `vela-badge|look|country|zoom|network|class|route network|ref`, and MapLibre's missing-image
+  callback draws it, number included, so the layers have no text. A road without a badge there gets
+  one clear pixel and not a filter, because a filter lays out every tile again.
+- **First zoom (`RoadBadges.minZoom`).** Motorways 8, trunk, primary and every US or Canadian route 9,
+  secondary 10, the rest 12, US county roads ("CR E6", written "E6") 14 and none in a drive. The
+  layers start at 8 in every view, so a route's overview at zoom 9.7 has its badges. Paths, tracks,
+  service roads, rails and station platforms carry a `ref` in the tiles too and get none (`isShieldRoad`).
+- **Size and spacing.** In a drive a badge is 1.22 times as large, an Interstate from tile zoom 15 1.5
+  times. `spacingSteps`, dp by tile zoom: browsing 200, from 11 400; with a route planned 200, from 15
+  400; in a drive 200, from 15 1,000, from 16 1,600 for an Interstate and 800 for others.
+- **The country (`BadgeCountry`).** The tiles name it for a part of the roads only. For the rest
+  `DrivingConvention.countryAt` (Natural Earth outlines in the app, public domain) is read on a 14 by
+  14 grid over the view and one view size around it, on its own thread, when the map leaves that box
+  or comes two zooms closer. One country is a word in the image name. Near a border every country but
+  the most frequent is a set of `within` boxes, and a road that crosses a box has the most frequent
+  country's badge. The names are written again only when the answer changes.
+- **What the tiles cannot tell:** Spain's regional levels (taken from the class), Hong Kong's
+  connections in China, special US routes (business, bypass, alternate).
+- The turn card's sign (`RouteShield`) is the same drawing at 1.45 times, in day colors.
+
 `vela-exit-shield` adds motorway exit numbers from z12.5, above the basemap's road shields, or its
 road names on a look without them (Fiord, Black).
 
-A drive hides the basemap's road numbers (Liberty's, Bright's and Positron's three shield layers,
-Fiord's `highway_ref`): every numbered road in view carried them, the other carriageway's too.
-The driven road gets its own instead (`core/nav/RouteShields`, layer `vela-nav-shields`): from
+In a drive the basemap's signs stay, larger and far apart, for the roads around. The driven road
+gets its own on the route line (`core/nav/RouteShields`, layer `vela-nav-shields`), and the
+basemap leaves those roads out (`RoadShields.driven`), because it puts a sign on the other
+carriageway too. A driven road of no US system keeps the basemap's sign, since the tile knows its
+class and network and a step only its number (`onRouteLine`). The overview hides the route line's signs, so there the
+basemap has every road's. Fiord's `highway_ref` numbers have no sign and are hidden in a drive.
+The route line's signs come from
 the steps' refs and mid-leg renames, one shield `FIRST_AFTER_M` (350 m) into each numbered
 stretch of `MIN_STRETCH_M` (900 m) or more, then every `EVERY_M` (1,600 m), none within
 `END_CLEAR_M` (300 m) of its end. A business or alternate route (`routeQualifier`) and a road's
 ID (`isRouteId`) get none, and a letter written against the number stays ("31W"). Computed once per route in
-`MapSurface`, drawn with the same images, placed under the signs and callouts so those win a
+`MapSurface`, drawn as the drive's badges (`signName`), placed under the signs and callouts so those win a
 collision. Hidden in the overview with the other `vela-nav-` layers.
 
 #### Buildings
@@ -12157,9 +12196,9 @@ The map:
 - The puck, the preview's time bubbles, the result pins, the speed badge and limit sign, the road
   pill and the credit are an overlay view over the map, drawn by the snapshot path's canvas code
   with the map's projection and `FrontClip`.
-- A drive hides the basemap's road numbers (`MapLayerOrder.BASEMAP_SHIELDS`) and draws the driven
-  road's own along the route, the phone's rule (6.3, Vela's basemap layers: `RouteShields`, one
-  every 1,600 m), with the phone's shield images (`RoadShields.images`) at the overlay scale, from
+- A drive hides the basemap's road numbers (`MapLayerOrder.BASEMAP_SHIELDS`), which the phone does
+  not, and draws the driven road's own along the route, the phone's rule (6.3, Vela's basemap layers: `RouteShields`, one
+  every 1,600 m), with the phone's badges (`RoadShields.badge`, by the country each point stands in) at the overlay scale, from
   `SHIELD_MIN_ZOOM` (z11). On the live map they are the symbol layer `vela-car-shields`, above the
   turn arrows and under the labels (`MapLayerOrder.CAR_SHIELDS`, the route shields group); on
   snapshots they are drawn on the canvas inside the visible area, and one that would overlap

@@ -65,7 +65,7 @@ object MapLayerOrder {
     const val CAR_SHIELDS = "vela-car-shields"
 
     /** The basemap's road number layers (Liberty's, Bright's and Positron's three, Fiord's
-     *  `highway_ref`), hidden in a drive on the phone and the car. */
+     *  `highway_ref`), hidden in a drive on the car. The phone keeps the three and hides `highway_ref`. */
     val BASEMAP_SHIELDS = listOf("highway-shield-non-us", "highway-shield-us-interstate", ROAD_SHIELD_US, "highway_ref")
 
     /** The car map's corridor marks and destination, bottom to top, over everything, where the

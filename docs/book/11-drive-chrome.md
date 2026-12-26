@@ -605,9 +605,14 @@ hidden entirely, so their sources request no tiles while the start cut loads. De
 declutter, a slower zoom, hiding Vela's symbol layers until the fly-in settles and tile workers at
 background priority were each tried there and gained nothing.
 
-A drive also hides the basemap's road numbers, which every numbered road in view carried, the
-other carriageway's too. The road you drive gets its own shield on the line instead: 350 m into
-each numbered stretch of 900 m or more, then every 1,600 m, none within 300 m of the stretch's end.
+Road numbers are drawn as the sign the road has, by a table of 133 countries: the Interstate's shield,
+the US route's, the round state sign, Germany's hexagon, France's red box, Japan's triangle. The tiles
+seldom say which country a road is in, so the app reads it from the country outlines it carries. In a
+drive they are larger and farther apart than on the browse map, and keep the sign's day colors at
+night. The road you drive has its own on the line: 350 m into each numbered stretch of 900 m or
+more, then every 1,600 m, none within 300 m of the stretch's end. The map leaves that road out of
+its other signs, or the opposite carriageway would carry a second one. The turn card has the same sign:
+"M25" alone does not say that it is a motorway, so the card asks the map's tiles which road that is.
 3D buildings, the traffic raster and the transit line accent are off, and trails, bike routes and
 minor place labels go with them. Far tiles that the tilted camera loads at lower detail keep
 their houses: the buildings take tiles from zoom 14 in a drive and fade in from camera zoom 15.5
