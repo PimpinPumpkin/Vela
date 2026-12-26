@@ -124,7 +124,11 @@ internal object InspectionAuthorities {
 {"id":"us-la-ebr","authority":"Louisiana Department of Health, Office of Public Health","url":"https://data.brla.gov/d/ux2t-b9wr","boxes":[[30.28,-91.30,30.74,-90.85]],
  "kind":"socrata","endpoint":"https://data.brla.gov/resource/ux2t-b9wr.json","geo":"geocoded_column","radius":80,"limit":150,
  "cols":{"key":["permitid"],"name":["permitname"],"address":["address_full_core"],"point":"geocoded_column","date":"inspectiondate","violationRows":"shortdesc"},
- "scale":{"countNoun":"violation"},"recordKind":"COUNT"}
+ "scale":{"countNoun":"violation"},"recordKind":"COUNT"},
+{"id":"us-ut-southeast","authority":"Southeast Utah Health Department (Moab, Price)","url":"https://www.seuhealth.com/","boxes":[[38.49,-111.31,39.82,-109.04]],
+ "kind":"arcgis","endpoint":"https://services9.arcgis.com/wQQj57OtszWDhclO/arcgis/rest/services/All_Food_Establishments/FeatureServer/0","radius":80,"limit":40,
+ "cols":{"key":["Permit_Number"],"name":["Doing_Business_As","Entity_Name"],"address":["Billing_Address_Street","Billing_Address_City","Billing_Address_Zip"],"point":"__geometry","date":"Last_Inspection_Date"},
+ "scale":{"field":"Letter_Grade","words":{"a":"PASS","b":"CONDITIONAL","c":"FAIL","d":"FAIL"},"labels":{"a":"Grade A","b":"Grade B","c":"Grade C","d":"Grade D"}}}
 ]"""
     // AUTHORITIES-END
 }

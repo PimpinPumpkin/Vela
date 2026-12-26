@@ -103,7 +103,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Places > "Health inspections" turns it off. In the United States, department portals add Virginia, Tennessee,
   Hawaii, Montana, Louisiana, Rhode Island, Cleveland, Toledo, Fort Worth, Charleston and more; the
   states' own lists add Pennsylvania, Arkansas, Iowa, Vermont, Maine, Oklahoma, Alabama, Wisconsin, the
-  Dakotas, Wyoming and Alaska.
+  Dakotas, Wyoming and Alaska; county and city portals add Houston,
+  Tucson, San Bernardino, Alameda, El Paso, Kansas City, Columbus, Ventura and Michigan's large counties.
 
 ## Search
 

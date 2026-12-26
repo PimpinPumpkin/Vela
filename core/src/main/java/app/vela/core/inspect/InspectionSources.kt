@@ -504,6 +504,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
  */
 internal object InspectionOff {
     val reasons: Map<String, String> = mapOf(
+        "us-ca-alameda" to "replaced: the open data copy has had no inspection after 2026-07-02; the county's own portal is asked (us-ca-alameda-deh, InspectionBigCounties.kt)",
         "us-tn-doh" to "replaced: Tennessee is asked by MhdNetSource (mhd_net.tsv), which shows the department's score neutrally",
     )
 }
