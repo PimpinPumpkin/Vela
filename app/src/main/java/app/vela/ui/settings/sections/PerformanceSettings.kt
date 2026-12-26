@@ -29,11 +29,18 @@ internal fun PerformanceSettingsScreen(onBack: () -> Unit) {
         PageIntro(stringResource(R.string.settings_performance_intro))
         SettingsGroup {
         ToggleRow(
+            label = stringResource(R.string.settings_use_less_data),
+            checked = app.vela.ui.LowData.on.value,
+            onCheckedChange = { app.vela.ui.LowData.set(context, it) },
+            hint = stringResource(R.string.settings_use_less_data_hint),
+            switchModifier = topRow,
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_speech_preload),
             checked = app.vela.ui.SpeechPreload.on.value,
             onCheckedChange = { app.vela.ui.SpeechPreload.set(context, it) },
             hint = stringResource(R.string.settings_speech_preload_hint),
-            switchModifier = topRow,
         )
         GroupDivider()
         FullPlaceLoadRow()

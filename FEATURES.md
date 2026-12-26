@@ -533,6 +533,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Settings is a hub of pages with a search box that jumps to the row.
 - "Load voice search at startup", and "Compatibility rendering" for phones whose map crashes at
   startup.
+- "Use less data" (Settings > Performance, off by default) leaves out most place photos, the Street View
+  picture, new transit lines, bike-share stations and other extras on any network. On a satellite link Vela does this by itself.
 
 ## Android Auto
 
