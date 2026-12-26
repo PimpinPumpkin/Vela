@@ -123,6 +123,7 @@ fun GoogleStyleDirectionsPanel(
     onStep: (Int) -> Unit = {},
     destName: String? = null,
     destAddress: String? = null,
+    destLocation: app.vela.core.model.LatLng? = null,
     legStarts: List<Pair<Int, String>> = emptyList(),
     minimizeTick: Int = 0,
     onCollapsedChange: (Boolean) -> Unit = {},
@@ -517,6 +518,10 @@ fun GoogleStyleDirectionsPanel(
                                     )
                                 }
                             }
+                            app.vela.ui.nav.DestinationPicture(
+                                destName.orEmpty(), route.polyline, destLocation,
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp),
+                            )
                             if (route.maneuvers.isNotEmpty()) {
                                 Text(
                                     stringResource(R.string.place_steps),
@@ -535,6 +540,7 @@ fun GoogleStyleDirectionsPanel(
                                             m = m, active = false, highlighted = false,
                                             romanize = { s -> if (s.isEmpty() || latin.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, latin) },
                                             destName = destName, destAddress = destAddress,
+                                            facing = remember(route, i) { app.vela.ui.nav.stepFacing(route.maneuvers, i) },
                                             // The list drops to the summary, or it covers the map
                                             // the step is shown on. Keys go back to the Drive tab.
                                             onClick = {
