@@ -114,7 +114,7 @@ internal object GooglePlaceLayers {
         )
         // Each wears the type of the basemap's names it stands in for, so nothing changes size where Google's tiles end.
         fun SymbolLayer.like(id: String, vararg also: PropertyValue<*>) = apply {
-            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching { setProperties(b.textFont, b.textSize, b.textLetterSpacing, b.textTransform) } }
+            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching { setProperties(*arrayOf(b.textFont, b.textSize, b.textLetterSpacing, b.textTransform).map(::worn).toTypedArray()) } }
             setProperties(*also)
         }
         val big = Expression.lte(Expression.get("rank"), Expression.literal(5))

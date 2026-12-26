@@ -114,7 +114,7 @@ internal object GoogleWays {
         // The names wear what the basemap's own wear under this palette: its face, its ink and its halo.
         val name = style.getLayer(NAME) as? SymbolLayer ?: return
         val base = style.getLayer(BASE_NAME) as? SymbolLayer ?: return
-        runCatching { name.setProperties(base.textFont, base.textSize, base.textColor, base.textHaloColor, base.textHaloWidth, base.textLetterSpacing) }
+        runCatching { name.setProperties(*arrayOf(base.textFont, base.textSize, base.textColor, base.textHaloColor, base.textHaloWidth, base.textLetterSpacing).map(::worn).toTypedArray()) }
     }
 
     fun drop(style: Style) { for (l in STRIPED.map(::stripes) + LINES.map(::id) + TIE + NAME) style.getLayer(l)?.let { style.removeLayer(it) }; came = emptySet() }

@@ -6,7 +6,14 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.PropertyValue
 import org.maplibre.android.style.layers.SymbolLayer
+
+/**
+ * A property read off a basemap layer, to be put on one of ours. One that is an expression there reads back as JSON, which the setters refuse
+ * ("text-font value must be an array"): it goes back as an expression.
+ */
+internal fun worn(p: PropertyValue<*>): PropertyValue<*> = if (p.isExpression) p.expression?.let { PropertyValue(p.name, it) } ?: p else p
 
 /**
  * Street names written where Google writes them: along the path its tile gives each ([GStreetNames]), from map zoom 13. Each wears what the basemap's own
@@ -39,7 +46,9 @@ internal object GoogleNames {
             if (!near) l.maxZoom = CLOSE
             l.setProperties(PropertyFactory.textField(Expression.get("n")), PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE_CENTER),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_MAP), PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
-                PropertyFactory.textMaxAngle(60f), PropertyFactory.textPadding(2f))
+                PropertyFactory.textMaxAngle(60f), PropertyFactory.textPadding(2f),
+                // Never the engine's own face: no host has it, and a tile waiting for its letters is never finished, its streets and ground with it.
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")))
             style.addLayerAbove(l, like)
         }
         paint(style, drive)
@@ -52,7 +61,7 @@ internal object GoogleNames {
             val l = style.getLayer(id(base, cls)) as? SymbolLayer ?: continue
             val b = style.getLayer(like) as? SymbolLayer ?: continue
             l.setProperties(on)
-            runCatching { l.setProperties(b.textFont, b.textSize, b.textColor, b.textHaloColor, b.textHaloWidth, b.textLetterSpacing) }
+            runCatching { l.setProperties(*arrayOf(b.textFont, b.textSize, b.textColor, b.textHaloColor, b.textHaloWidth, b.textLetterSpacing).map(::worn).toTypedArray()) }
         }
     }
 
