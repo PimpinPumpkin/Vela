@@ -4978,6 +4978,13 @@ class MapViewModel @Inject constructor(
         val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
         if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
+        // The gray bars end after [GRAY_BARS_MAX_MS]: the retries and the page can take far longer, and
+        // whatever they bring still lands.
+        grayBarsJob?.cancel()
+        grayBarsJob = viewModelScope.launch {
+            delay(GRAY_BARS_MAX_MS)
+            _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = false) else it }
+        }
         viewModelScope.launch {
             // The details page is a search for "name address" run inside a warmed Google page. Sent
             // plainly the SAME search answers in full too, just not the first time: Google answers a
@@ -6454,6 +6461,8 @@ class MapViewModel @Inject constructor(
     /** How long a tapped place's sheet may show its loading skeleton before the label's own data
      *  shows anyway. A healthy lookup lands in well under 2 s. */
     private val TAP_RESOLVE_WATCHDOG_MS = 6_000L
+    private var grayBarsJob: Job? = null
+    private val GRAY_BARS_MAX_MS = 5_000L
 
     /** Does a Google [listing] name agree with the [tapped] basemap label? Word-set overlap on
      *  normalized tokens, needing the SHORTER name's words (capped at 2) to appear in the other:
@@ -6626,9 +6635,11 @@ class MapViewModel @Inject constructor(
             return
         }
         reviewsJob?.cancel() // a pin never fetches reviews — free the old scrape's WebView/mutex
+        val pinId = "pin:${location.lat},${location.lng}"
         _state.update {
             it.copy(
-                selected = Place(id = "pin:${location.lat},${location.lng}", name = appContext.getString(R.string.mapvm_dropped_pin), location = location),
+                selected = Place(id = pinId, name = appContext.getString(R.string.mapvm_dropped_pin), location = location),
+                tapResolvingFor = pinId, sheetAlias = null, tapUnlinkedFor = null,
                 // Frame the PIN, not the last named place. Every other selection path sets center
                 // to the picked location; this one didn't, so the sheet-lift camera re-framed on
                 // the stale center (the previously selected store/home) and the map jumped THERE
@@ -6656,13 +6667,24 @@ class MapViewModel @Inject constructor(
                 stopDeparturesLoading = false,
             )
         }
-        viewModelScope.launch {
+        resolvePoint(pinId) {
             val place = runCatching { dataSource.reverseGeocode(location) }.getOrNull()
-            if (place != null && _state.value.selected?.location == location) {
-                _state.update { it.copy(selected = place) }
-            }
+            // The pin keeps its own id, so the open sheet fills in place.
+            if (place != null) _state.update { if (it.selected?.id == pinId) it.copy(selected = place.copy(id = pinId)) else it }
         }
     }
+
+    /**
+     * Looks up what stands at a dropped pin or a tapped house number while the sheet holds the rows
+     * that are coming ([MapUiState.tapResolvingFor]). They end after [POINT_RESOLVE_SHOW_MS] at the
+     * latest; a later answer still fills the sheet.
+     */
+    private fun resolvePoint(id: String, look: suspend () -> Unit) {
+        fun end() = _state.update { if (it.tapResolvingFor == id) it.copy(tapResolvingFor = null) else it }
+        viewModelScope.launch { delay(POINT_RESOLVE_SHOW_MS); end() }
+        viewModelScope.launch { try { look() } finally { end() } }
+    }
+    private val POINT_RESOLVE_SHOW_MS = 1_800L
 
     /** Tap on a house-number LABEL (the map's own `addr:housenumber` or the address overlay's
      *  `number`). Unlike a long-press we KNOW the number the user aimed at, so we LEAD the pin with
@@ -6683,7 +6705,9 @@ class MapViewModel @Inject constructor(
         val immediate = Place(id = id, name = number, location = location)
         _state.update {
             it.copy(
-                selected = immediate,
+                // The map's own road under the label is on the sheet from the first frame.
+                selected = if (tileStreet.isNullOrBlank()) immediate else immediate.copy(name = "$number $tileStreet"),
+                tapResolvingFor = id, sheetAlias = null, tapUnlinkedFor = null,
                 results = emptyList(),
                 resultsCollapsed = false,
                 showSearchThisArea = false,
@@ -6697,7 +6721,7 @@ class MapViewModel @Inject constructor(
                 pickingStop = false,
             )
         }
-        viewModelScope.launch {
+        resolvePoint(id) {
             val geo = runCatching { dataSource.reverseGeocode(location) }.getOrNull()
             val place = HouseNumberPin.of(immediate, number, geo, tileStreet)
             if (_state.value.selected?.id == id) _state.update { it.copy(selected = place) }

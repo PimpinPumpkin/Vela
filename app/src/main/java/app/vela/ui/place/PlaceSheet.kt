@@ -16,16 +16,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -348,10 +344,10 @@ fun PlaceSheet(
     // open-data category, address, phone, website and hours; user 2026-09-22) and Google's
     // listing replaces it in place. Only a section with NOTHING to show yet is a skeleton, and
     // only a section that was a skeleton fades in: text already on screen just updates.
-    val detailsSkeleton = resolving && place.category.isNullOrBlank() && place.hours.isEmpty()
-    val bodySkeleton = resolving && place.address.isNullOrBlank() && place.phone.isNullOrBlank() &&
-        place.website.isNullOrBlank() && place.hours.isEmpty()
-    val ratingReveal = rememberReveal(sheetKey, resolving)
+    val detailsSkeleton = detailsSkeletonShown(place, resolving)
+    val bodySkeleton = bodySkeletonShown(place, resolving)
+    val pointPlace = isPointPlace(place)
+    val ratingReveal = rememberReveal(sheetKey, resolving && !pointPlace)
     val detailsReveal = rememberReveal(sheetKey, detailsSkeleton)
     val bodyReveal = rememberReveal(sheetKey, bodySkeleton)
     var showListChooser by remember(sheetKey) { mutableStateOf(false) }
@@ -763,7 +759,7 @@ fun PlaceSheet(
             // nothing. Deliberately NOT keyed on the feature id - a place tapped on Vela's own
             // places layer carries no Google id until the details land, which is exactly the case
             // the slot is for.
-            val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
+            val photosExpected = !pointPlace && ((detailsLoading && !place.category.isNullOrBlank()) || resolving)
             if (onShowPhotos != null) {
                 FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
                     Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -848,8 +844,10 @@ fun PlaceSheet(
                 fun copyName() {
                     copyText(context, place.name, R.string.place_name_copied)
                 }
+                val droppedName = stringResource(R.string.mapvm_dropped_pin)
                 Text(
-                    place.name,
+                    // While the point is looked up a pin reads "Dropped pin", not coordinates that go again.
+                    if (resolving) place.name else pinSheetTitle(place, droppedName),
                     // titleLarge (22sp) not headlineSmall (24sp) so a longer name ("Starbucks Coffee
                     // Company") fits two lines beside the Save/Share/⋮/✕ icons instead of ellipsizing.
                     style = MaterialTheme.typography.titleLarge,
@@ -911,8 +909,10 @@ fun PlaceSheet(
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here
             // because the fetch that would have brought a rating has already finished.
-            if (resolving) {
-                SheetSkeleton(dim, listOf(128.dp), height = 16.dp, top = 10.dp)
+            if (resolving && !pointPlace) {
+                Box(Modifier.height(RATING_ROW_DP.dp), contentAlignment = Alignment.CenterStart) {
+                    SheetSkeleton(dim, listOf(128.dp), height = 16.dp, top = 0.dp)
+                }
             } else if (place.rating == null && detailsLoading && !place.category.isNullOrBlank()) {
                 Spacer(Modifier.height(RATING_ROW_DP.dp))
             }
@@ -932,7 +932,7 @@ fun PlaceSheet(
                 }
             }
             app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
-            if (detailsSkeleton) SheetSkeleton(dim, listOf(196.dp, 150.dp), top = 8.dp)
+            if (detailsSkeleton) SheetSkeleton(dim, if (pointPlace) listOf(176.dp) else listOf(196.dp, 150.dp), top = 8.dp)
             else Column(detailsReveal) {
             // Distance (when the place came from a located search) + price +
             // category on their own line so a long category ("Hamburger restaurant")
@@ -964,13 +964,10 @@ fun PlaceSheet(
             // arbitrary spot, a bare road, or a failed reverse-geocode), surface the lat/lng PROMINENTLY
             // right under the name, Google-style, alongside the road name we already carry in the address
             // row below. A house-numbered snap ("123 F St") or a real business POI shows its address
-            // instead, so this doesn't clutter those. Tappable to copy. Detect the snap by the name's
-            // first token being a pure-digit house number (a numbered street like "128th St" keeps its
-            // "th", so it reads as unsnapped and correctly shows coordinates).
-            val isDroppedPin = place.id.startsWith("pin:")
-            val snappedToAddress = place.name.substringBefore(' ')
-                .let { it.isNotEmpty() && it.all(Char::isDigit) } && place.name.contains(' ')
-            if (isDroppedPin && !snappedToAddress) {
+            // instead, so this doesn't clutter those. Tappable to copy. A house number stands in front of
+            // the street or behind it; a numbered street like "128th St" has none and shows coordinates.
+            // Not while the point is looked up, when they would show and go again.
+            if (place.id.startsWith("pin:") && !resolving && !app.vela.core.data.PinTitle.hasHouseNumber(place.name)) {
                 val coords = "%.5f, %.5f".format(Locale.US, place.location.lat, place.location.lng)
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp))
@@ -1150,7 +1147,7 @@ fun PlaceSheet(
             // While the tap is still being looked up on Google the body is a skeleton, so the
             // sheet reads as "loading the listing" instead of showing the bare label's half-empty
             // body and then jumping when the listing lands (user 2026-09-22).
-            if (bodySkeleton) SheetSkeleton(dim, listOf(260.dp, 220.dp, 240.dp, 180.dp), gap = 18.dp, top = 18.dp)
+            if (bodySkeleton) { if (pointPlace) PinSkeleton(dim) else OverviewSkeleton(dim) }
             else Column(bodyReveal) {
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
@@ -3566,21 +3563,14 @@ private fun SheetSkeleton(
     top: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
     // Same pulse as the photo tiles, so the whole sheet breathes in step while it loads.
-    val transition = rememberInfiniteTransition(label = "sheetSkeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "sheetSkeletonAlpha",
-    )
+    val pulse = rememberPulse()
     Column(Modifier.padding(top = top), verticalArrangement = Arrangement.spacedBy(gap)) {
         widths.forEach { w ->
             Box(
                 Modifier
                     .width(w)
                     .height(height)
-                    .clip(RoundedCornerShape(height / 2))
-                    .background(base.copy(alpha = alpha)),
+                    .pulsing(base, pulse, RoundedCornerShape(height / 2)),
             )
         }
     }
@@ -3590,18 +3580,11 @@ private fun SheetSkeleton(
  *  signals "more photos loading" at the end of the strip (or fills it when there's no preview yet). */
 @Composable
 private fun PhotoShimmerTile(base: Color) {
-    val transition = rememberInfiniteTransition(label = "photoShimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "photoShimmerAlpha",
-    )
+    val pulse = rememberPulse()
     Box(
         Modifier
             .size(width = 152.dp, height = 110.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(base.copy(alpha = alpha)),
+            .pulsing(base, pulse, RoundedCornerShape(12.dp)),
     )
 }
 

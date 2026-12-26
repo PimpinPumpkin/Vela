@@ -10873,6 +10873,21 @@ reuses it.
 
 #### Layout rules
 
+- A section of a tapped place with nothing in hand is drawn as gray blocks in the shape of its rows
+  (`OverviewSkeleton`: the tab row and four rows with an icon; `rememberPulse` is read in the draw
+  phase, so the pulse recomposes nothing). The rating's block and the rating stand in one 30 dp slot.
+- A dropped pin and a tapped house number go through the same state: `tapResolvingFor` is set at the
+  tap and `PinSkeleton` holds two rows, until the address is in or 1.8 s passed (`resolvePoint`,
+  `POINT_RESOLVE_SHOW_MS`; a later answer still fills the sheet). They hold no room for a rating, tabs
+  or photos (`isPointPlace`). A house number opens with the map's own road beside it. The pin keeps
+  its own `id` when the address lands, so the sheet stays the same one.
+- A dropped pin with no house at its point is titled with its coordinates in degrees, minutes and
+  seconds (`pinSheetTitle`, `PinTitle.formatDms`); the road stays in its address. A name of the
+  person's own is left alone, and while the point is looked up the title is "Dropped pin" and the
+  coordinates row is not drawn. A house number may stand behind the street's name
+  (`PinTitle.hasHouseNumber`), and a tapped number is then set there (`HouseNumberPin`).
+- `loadingDetails`, which draws the gray bars, ends 5 s after a place opens (`GRAY_BARS_MAX_MS`). The
+  retries and the hidden page go on, and what they bring still lands.
 - Nothing above the place sheet's action pills moves after the first frame. The photo strip and
   the rating row reserve their space while `detailsLoading` is true and the place has a non-blank
   `category`. The test is on the category because a place tapped on the open places layer has no
