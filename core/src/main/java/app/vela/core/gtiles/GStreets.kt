@@ -107,7 +107,7 @@ object GStreets {
             val k = GStreetKind.ofArea(a.type) ?: continue
             if (k == GStreetKind.STATION) {
                 // Seen through, so cut at the border: two tiles' halves must not lie over one another.
-                for (p in a.polygons) p.map { GAreaJson.clip(it, t.extent) }.filter { it.size >= 6 }.let {
+                for (p in a.polygons) p.map { GRoadClip.ring(it, t.extent) }.filter { it.size >= 6 }.let {
                     if (it.isNotEmpty()) { add(k, STATION_LEVEL); w.props("\"v\":$STATION_LEVEL,\"o\":${if (isHall(a.type)) 1 else 0}"); w.polygon(k.name, it) }
                 }
                 continue
@@ -153,6 +153,28 @@ object GStreets {
 
 /** The parts of a tile's line inside its square. */
 internal object GRoadClip {
+    /** A ring cut to the tile's square, one side after the other; empty when nothing is left. */
+    fun ring(ring: IntArray, e: Int): IntArray {
+        var r = ring
+        for (side in 0..3) {
+            val axis = side / 2
+            fun depth(i: Int) = if (side % 2 == 0) r[2 * i + axis] else e - r[2 * i + axis] // from the side inward
+            val n = r.size / 2
+            val out = ArrayList<Int>(r.size + 4)
+            for (i in 0 until n) {
+                val j = (i + n - 1) % n
+                val a = depth(j); val b = depth(i)
+                if ((a < 0) != (b < 0)) {
+                    val f = a.toDouble() / (a - b)
+                    for (k in 0..1) out += Math.round(r[2 * j + k] + f * (r[2 * i + k] - r[2 * j + k])).toInt()
+                }
+                if (b >= 0) { out += r[2 * i]; out += r[2 * i + 1] }
+            }
+            r = out.toIntArray()
+        }
+        return r
+    }
+
     internal fun clip(p: IntArray, e: Int): List<IntArray> {
         if (p.indices.all { p[it] in 0..e }) return listOf(p)
         val out = ArrayList<IntArray>()
