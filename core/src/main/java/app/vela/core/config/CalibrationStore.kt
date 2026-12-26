@@ -303,6 +303,10 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                waterServers = (o["waterServers"] as? JsonObject)?.mapNotNull { (host, v) ->
+                    val raw = (v as? JsonPrimitive)?.content?.trim() ?: return@mapNotNull null
+                    (if (raw.isEmpty()) "" else serviceUrl(raw))?.let { host to it }
+                }?.toMap() ?: d.waterServers,
             )
         }.getOrNull()
 

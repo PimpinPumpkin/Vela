@@ -1,0 +1,27 @@
+{
+  "odata.metadata":"https://rajapinnat.ymparisto.fi/api/Hydrologiarajapinta/1.1/odata/$metadata#Paikka&$select=Paikka_Id,Nimi,KoordLat,KoordLong,JarviNimi,VesalNimi,Suure_Id","value":[
+    {
+      "Paikka_Id":1660,"Nimi":"Pielisjoki, Joensuu","KoordLat":"623554","KoordLong":"294614","JarviNimi":null,"VesalNimi":"Pielisjoen suualue","Suure_Id":11
+    },{
+      "Paikka_Id":1661,"Nimi":"Kallavesi, Kuopio","KoordLat":"625356","KoordLong":"274405","JarviNimi":"Kallavesi (N60 81.70)","VesalNimi":"Kallaveden a","Suure_Id":11
+    },{
+      "Paikka_Id":1664,"Nimi":"Haukivesi, Oravi","KoordLat":"620646","KoordLong":"283638","JarviNimi":"Haukivesi (Saimaa N60+75.80)","VesalNimi":"Hein\u00e4veden - Enonveden la (bif.)","Suure_Id":11
+    },{
+      "Paikka_Id":1667,"Nimi":"Saimaa, Lauritsala","KoordLat":"610445","KoordLong":"281635","JarviNimi":"Saimaa","VesalNimi":"Ala-Saimaan la","Suure_Id":11
+    },{
+      "Paikka_Id":1673,"Nimi":"J\u00e4\u00e4sj\u00e4rvi, Hartola","KoordLat":"613358","KoordLong":"260259","JarviNimi":"J\u00e4\u00e4sj\u00e4rvi","VesalNimi":"J\u00e4\u00e4sj\u00e4rven la","Suure_Id":11
+    },{
+      "Paikka_Id":1694,"Nimi":"N\u00e4sij\u00e4rvi, Kyr\u00f6nlahti","KoordLat":"614242","KoordLong":"233317","JarviNimi":"N\u00e4sij\u00e4rvi (N60 95.40)x1","VesalNimi":"N\u00e4sij\u00e4rven la","Suure_Id":11
+    },{
+      "Paikka_Id":2601,"Nimi":"Konnevesi, etel\u00e4","KoordLat":"623658","KoordLong":"262110","JarviNimi":"Konnevesi","VesalNimi":"Konneveden la","Suure_Id":11
+    },{
+      "Paikka_Id":2602,"Nimi":"Ala-Rieveli, Heinola","KoordLat":"612007","KoordLong":"261216","JarviNimi":"Ala-Rieveli","VesalNimi":"Ala-Rievelin a","Suure_Id":11
+    },{
+      "Paikka_Id":2604,"Nimi":"L\u00e4ngelm\u00e4vesi, Kaivanto","KoordLat":"612504","KoordLong":"240902","JarviNimi":"L\u00e4ngelm\u00e4vesi","VesalNimi":"L\u00e4ngelm\u00e4veden la","Suure_Id":11
+    },{
+      "Paikka_Id":3081,"Nimi":"Lohjanj\u00e4rvi","KoordLat":"601323","KoordLong":"235231","JarviNimi":null,"VesalNimi":"Lohjanj\u00e4rven la","Suure_Id":11
+    },{
+      "Paikka_Id":3094,"Nimi":"P\u00e4ij\u00e4nne, P\u00e4ij\u00e4tsalo","KoordLat":"612803","KoordLong":"253524","JarviNimi":null,"VesalNimi":"P\u00e4ij\u00e4nteen la","Suure_Id":11
+    }
+  ]
+}

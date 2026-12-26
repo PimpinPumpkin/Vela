@@ -206,6 +206,9 @@ data class Calibration(
     val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
     val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
     val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
+    // Replacements for the servers of the water, wind and UV at a beach (`SeaLoader`, SPEC 5.11), by host: another
+    // https server, or "" to ask that one nothing.
+    val waterServers: Map<String, String> = emptyMap(),
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:

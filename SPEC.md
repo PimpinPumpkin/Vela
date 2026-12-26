@@ -7906,6 +7906,24 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.11 Water, wind and UV at a beach
+
+- The page of a beach, a lake, a marina, a pier or a ferry terminal has a row with the water temperature, the wind and the UV
+  index now, each with a word for its level ("Cool water", "Strong wind"), or the water and the waves where there is no
+  wind (`SeaRow`, "Water, wind and UV at beaches" in Settings > Places, key `sea_conditions`, on by default). A tap shows
+  today's range, the swell and the source.
+- The sea is Open-Meteo's marine model (`SeaPolicy.marineUrl`), from the sea cell nearest the place and none over 25 km
+  away; wind and UV its forecast. The source line says how far offshore the cell is.
+- A lake or a fjord goes through `LakeChain` instead: Alplakes for the lakes it models (Switzerland and its neighbors), the
+  Finnish environment institute, MET Norway's ocean forecast for the fjords, NOAA's satellite temperature of the Great
+  Lakes, USGS lake gauges, and the NOAA buoys. A value older than a day shows its date instead of reading as now.
+- Which places: by Google's English category (`SeaPolicy.kind`), never a business at a beach. A pool or a bath counts only
+  within 300 m of a modeled lake. A place known as a beach by its name alone ("South Beach") counts when the map draws water
+  within 250 m of it (`ShoreCheck`, `ShoreProbe`).
+- One request for the water and one for the wind when the page opens, up to a few more for a lake, for the place rounded to
+  about a kilometer, kept for an hour. Not with "Use less data". `waterServers` (section 11) moves a server or switches it
+  off.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
@@ -12644,6 +12662,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `waterServers`: replacement servers for the water, wind and UV at a beach (5.11) by host, such as
+  `marine-api.open-meteo.com`; "" switches one off.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`

@@ -82,6 +82,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   found by search lists the businesses Google has at it under "At this place", and a saved pin or
   address reopens as itself with the businesses at that spot under the same heading.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
+- The page of a beach, a lake or a marina shows the water temperature, the waves, the wind and the UV index now ("Water,
+  wind and UV at beaches", Settings > Places).
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
