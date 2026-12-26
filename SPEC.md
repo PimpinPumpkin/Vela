@@ -9910,6 +9910,10 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - `TransitBoardCache`: the newest 48 boards on disk, keyed by stop coordinate to about 10 m, with
   a 40 m near-match. Offline, a stop shows its last board and when it was seen
   (`stopDeparturesCachedAt`). A live board replaces it.
+- Online, a stop opened again shows at once what its last board still has ahead
+  (`TransitBoardCache.ahead`, the same point to 12 m, no time marked live) while the new board is
+  asked. When none comes it stays, with when it was seen. A stop without one shows gray rows in the
+  places of its first lines (`StopBoardWait`).
 - The board fetch is gated on category: multilingual gate words must match and exclusion words
   (fuel, EV, emergency, broadcast) must not, because "station" is in all of them. Both regexes
   are remotely overridable.

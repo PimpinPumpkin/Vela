@@ -4517,6 +4517,17 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** What an earlier visit left of this stop's timetable, shown at once while its board is asked. Returns when it was seen,
+     *  or null: the caller says so on the sheet when no new board comes. */
+    private suspend fun showKnownBoard(at: LatLng, ownerId: String): Long? {
+        val known = withContext(Dispatchers.IO) { runCatching { transitBoardCache.ahead(at.lat, at.lng, app.vela.ui.DemoClock.nowSec()) }.getOrNull() } ?: return null
+        _state.update { st ->
+            if (st.selected?.id != ownerId || st.stopDepartures != null) st
+            else st.copy(stopDepartures = known.board, stopDeparturesFor = ownerId, stopDeparturesCachedAt = null)
+        }
+        return known.at
+    }
+
     private fun fetchStopDepartures(p: Place) {
         // A bike-share station's category says "station", which reads as transit: it has no board.
         if (p.id.startsWith(BikeShareStations.ID_PREFIX)) return
@@ -4536,6 +4547,7 @@ class MapViewModel @Inject constructor(
         // Google blob paths below stay as the fallback where Transitous has no coverage.
         _state.update { if (owns(it)) it.copy(stopDeparturesLoading = true, stopDeparturesFor = p.id) else it }
         viewModelScope.launch {
+            val knownAt = showKnownBoard(p.location, p.id)
             // A stop named for its corner can be Google's "Intersection": a street stop, never a station.
             val found = transitousBoardAt(p.location, station = isTransit && isStationCategory(cat))
             val board = found?.second
@@ -4551,7 +4563,7 @@ class MapViewModel @Inject constructor(
             }
             // The Google fallbacks need a Google listing and Google itself.
             if (fid == null || googleOff()) {
-                _state.update { st -> if (owns(st)) st.copy(stopDeparturesLoading = false) else st }
+                _state.update { st -> if (owns(st)) st.copy(stopDeparturesLoading = false, stopDeparturesCachedAt = knownAt) else st }
                 return@launch
             }
             // FALLBACK: the Google place-page blob (agency-dependent, one route at hubs - but better
@@ -12138,12 +12150,14 @@ class MapViewModel @Inject constructor(
         }
         if (offlineNow()) { showCachedBoard(placeholder); return }
         viewModelScope.launch {
+            val knownAt = showKnownBoard(LatLng(stop.lat, stop.lon), placeholder.id)
             val board = withContext(Dispatchers.IO) {
                 runCatching { app.vela.core.data.transit.Transitous.boardFor(http, stop, app.vela.ui.DemoClock.epochSec()) }.getOrNull()
                     ?.also { if (it.lines.isNotEmpty()) transitBoardCache.put(stop.lat, stop.lon, it) }
             }
             _state.update { st ->
                 if (st.selected?.id != placeholder.id) st
+                else if (board?.lines.isNullOrEmpty() && knownAt != null) st.copy(stopDeparturesLoading = false, stopDeparturesCachedAt = knownAt)
                 else st.copy(stopDepartures = board?.takeIf { it.lines.isNotEmpty() }, stopDeparturesLoading = false, stopDeparturesFor = placeholder.id, stopDeparturesCachedAt = null)
             }
             android.util.Log.i("VelaDepartures", "stop icon lines=${board?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")

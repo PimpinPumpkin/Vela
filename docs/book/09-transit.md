@@ -599,6 +599,7 @@ again on the way. Its notification names the same two stations, with no "next st
   An area never visited shows the basemap's icons.
 - `TransitBoardCache` keeps the 48 most recent Transitous boards (`MAX_ENTRIES`). Offline, a tap
   within 40 m (`NEAR_M`) of one shows it with the time it was seen. A live board replaces it.
+  Online, the departures of that board that are still ahead stand there while the new one loads.
 
 ## Limits
 
