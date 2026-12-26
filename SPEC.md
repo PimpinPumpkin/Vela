@@ -7917,6 +7917,10 @@ The basemap is an OpenFreeMap style loaded from its live URL so tile paths follo
 current snapshot. Vela's zoom reads about one level lower than Google's for the same visible area
 (512-pixel tiles). Compare against Google by visible area, never by zoom number.
 
+While a street tile is on its way, what else MapLibre asks the network for (place overlays, building overlays, imagery) waits:
+`offline/StreetsBeforeNames`, an interceptor of MapLibre's HTTP client, 2 s at most and 6 at a time. Letters and sprites do not
+wait, since a tile is drawn only once its names have theirs.
+
 Settings > Appearance > Map look (`MapLook.style`, pref `map_look`, default `liberty`) picks the
 style (`MapStyle`): Liberty is the Vela look, and Bright, Positron, Fiord and Black load as
 OpenFreeMap serves them (Black is OpenFreeMap's Dark style, named so in the app so it is not
