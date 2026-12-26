@@ -72,25 +72,21 @@ object PhotosParser {
         }.distinctBy { it.url }
     }
 
-    /** "May 2026" from the entry's `[21][6][8]` = `[year, month, day, hour]`, or null
-     *  when absent / out of range. */
+    /** The day it was posted, from the entry's `[21][6][8]` = `[year, month, day, hour]`, as "2026-09-12"
+     *  ("2026-09" with no day), or null when absent or out of range. `PhotoAge` reads it back for display. */
     private fun postedDate(entry: JsonArray): String? {
         val ymd = (((entry.getOrNull(21) as? JsonArray)?.getOrNull(6) as? JsonArray)
             ?.getOrNull(8)) as? JsonArray ?: return null
-        val year = (ymd.getOrNull(0) as? JsonPrimitive)?.content?.toIntOrNull() ?: return null
+        val year = (ymd.getOrNull(0) as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1990..2200 } ?: return null
         val month = (ymd.getOrNull(1) as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..12 } ?: return null
-        return "${MONTHS[month - 1]} $year"
+        val day = (ymd.getOrNull(2) as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..31 }
+        return if (day != null) "%04d-%02d-%02d".format(java.util.Locale.ROOT, year, month, day) else "%04d-%02d".format(java.util.Locale.ROOT, year, month)
     }
-
-    private val MONTHS = listOf(
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December",
-    )
 
     /** Slice the balanced JSON array starting at [start] (the batchexecute rows
      *  are length-prefixed, not a single top-level JSON document, so we can't just
      *  `parse` the whole body). */
-    private fun extractArray(s: String, start: Int): String? {
+    internal fun extractArray(s: String, start: Int): String? {
         var depth = 0
         var inStr = false
         var esc = false

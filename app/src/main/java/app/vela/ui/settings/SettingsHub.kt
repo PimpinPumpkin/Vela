@@ -473,6 +473,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_voice_search_engine_title to SettingsSection.SEARCH,
     // Offline
     R.string.settings_offline to SettingsSection.OFFLINE,
+    R.string.settings_offline_photo_title to SettingsSection.OFFLINE,
     R.string.settings_offline_places_with_downloads to SettingsSection.OFFLINE,
     R.string.settings_offline_route_strip to SettingsSection.OFFLINE,
     R.string.settings_clear_map_cache to SettingsSection.OFFLINE,

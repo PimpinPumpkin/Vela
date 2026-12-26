@@ -1,0 +1,5250 @@
+# Menu words for the photo translation. Sources: Open Food Facts taxonomies (ODbL), JMdict and CC-CEDICT (CC BY-SA), and a hand-made list.
+# language, printed, English; a fourth column is what the translator wrongly writes for the printed word inside a longer line.
+zh	牛仔粒	Beef cubes
+zh	牛仔骨	Beef short ribs
+zh	牛柳	Beef tenderloin
+zh	牛展	Beef shank
+zh	牛百葉	Beef tripe
+zh	牛百叶	Beef tripe
+zh	牛柏葉	Beef tripe
+zh	牛柏叶	Beef tripe
+zh	金錢肚	Honeycomb tripe
+zh	金钱肚	Honeycomb tripe
+zh	牛腩	Beef brisket
+zh	崩沙腩	Skirt brisket
+zh	爽腩	Crisp brisket
+zh	牛雜	Beef offal
+zh	牛杂	Beef offal
+zh	豬手	Pork knuckle
+zh	猪手	Pork knuckle
+zh	豬腳	Pork trotters
+zh	猪脚	Pork trotters
+zh	豬腳飯	Braised pork knuckle rice
+zh	猪脚饭	Braised pork knuckle rice
+zh	咸豬手	Salted pork knuckle
+zh	咸猪手	Salted pork knuckle
+zh	豬頸肉	Pork jowl
+zh	猪颈肉	Pork jowl
+zh	松阪豬	Pork jowl
+zh	松阪猪	Pork jowl
+zh	豬潤	Pork liver
+zh	猪润	Pork liver
+zh	豬紅	Pork blood curd
+zh	猪红	Pork blood curd
+zh	班腩	Grouper fillet
+zh	斑腩	Grouper fillet
+zh	龍脷柳	Sole fillet
+zh	龙脷柳	Sole fillet
+zh	龍脷	Sole
+zh	龙脷	Sole
+zh	鵝掌	Goose webs
+zh	鹅掌	Goose webs
+zh	生鵝掌	Raw goose webs
+zh	生鹅掌	Raw goose webs
+zh	鴨舌	Duck tongues
+zh	鸭舌	Duck tongues
+zh	鳳爪	Chicken feet
+zh	凤爪	Chicken feet
+zh	雞腳	Chicken feet
+zh	鸡脚	Chicken feet
+zh	田雞	Frog legs
+zh	田鸡	Frog legs
+zh	水魚	Soft-shell turtle
+zh	水鱼	Soft-shell turtle
+zh	花膠	Fish maw
+zh	花胶	Fish maw
+zh	柱脯	Dried scallops
+zh	瑤柱	Dried scallops
+zh	瑶柱	Dried scallops
+zh	元貝	Scallops
+zh	元贝	Scallops
+zh	帶子	Scallops
+zh	带子	Scallops
+zh	海參	Sea cucumber
+zh	海叁	Sea cucumber
+zh	鮑魚	Abalone
+zh	鲍鱼	Abalone
+zh	油菜	Choy sum
+zh	時菜	Seasonal greens
+zh	时菜	Seasonal greens
+zh	通菜	Water spinach
+zh	空心菜	Water spinach
+zh	西洋菜	Watercress
+zh	娃娃菜	Baby cabbage
+zh	菜心	Choy sum
+zh	芥蘭	Chinese broccoli
+zh	芥兰	Chinese broccoli
+zh	豆苗	Pea shoots
+zh	涼瓜	Bitter melon
+zh	凉瓜	Bitter melon
+zh	勝瓜	Loofah
+zh	胜瓜	Loofah
+zh	髮菜	Black moss
+zh	发菜	Black moss
+zh	枝竹	Tofu skin
+zh	腐竹	Tofu skin
+zh	油豆腐	Fried tofu puffs
+zh	豆卜	Fried tofu puffs
+zh	雲耳	Wood ear mushrooms
+zh	云耳	Wood ear mushrooms
+zh	木耳	Wood ear mushrooms
+zh	金菇	Enoki mushrooms
+zh	花菇	Shiitake mushrooms
+zh	粉絲	Glass noodles
+zh	粉丝	Glass noodles
+zh	冬粉	Glass noodles
+zh	米粉	Rice vermicelli
+zh	河粉	Flat rice noodles
+zh	乾炒牛河	Beef chow fun
+zh	干炒牛河	Beef chow fun
+zh	濕炒牛河	Beef chow fun with gravy
+zh	湿炒牛河	Beef chow fun with gravy
+zh	星洲炒米	Singapore noodles
+zh	揚州炒飯	Yangzhou fried rice
+zh	扬州炒饭	Yangzhou fried rice
+zh	撈麵	Lo mein
+zh	捞面	Lo mein
+zh	擔擔麵	Dan dan noodles
+zh	担担面	Dan dan noodles
+zh	炸醬麵	Noodles with meat sauce
+zh	炸酱面	Noodles with meat sauce
+zh	雲吞	Wontons
+zh	云吞	Wontons
+zh	抄手	Spicy wontons
+zh	水餃	Dumplings
+zh	水饺	Dumplings
+zh	鍋貼	Pan-fried dumplings
+zh	锅贴	Pan-fried dumplings
+zh	小籠包	Soup dumplings
+zh	小笼包	Soup dumplings
+zh	生煎包	Pan-fried buns
+zh	燒賣	Siu mai
+zh	烧卖	Siu mai
+zh	蝦餃	Shrimp dumplings
+zh	虾饺	Shrimp dumplings
+zh	腸粉	Rice noodle rolls
+zh	肠粉	Rice noodle rolls
+zh	叉燒	BBQ pork
+zh	叉烧	BBQ pork
+zh	叉燒包	BBQ pork buns
+zh	叉烧包	BBQ pork buns
+zh	燒肉	Roast pork belly
+zh	烧肉	Roast pork belly
+zh	燒鴨	Roast duck
+zh	烧鸭	Roast duck
+zh	燒鵝	Roast goose
+zh	烧鹅	Roast goose
+zh	白切雞	Poached chicken
+zh	白切鸡	Poached chicken
+zh	口水雞	Chicken in chili sauce
+zh	口水鸡	Chicken in chili sauce
+zh	宮保雞丁	Kung pao chicken
+zh	宫保鸡丁	Kung pao chicken
+zh	夫妻肺片	Sliced beef in chili sauce
+zh	螞蟻上樹	Glass noodles with minced pork
+zh	蚂蚁上树	Glass noodles with minced pork
+zh	獅子頭	Braised pork meatballs
+zh	狮子头	Braised pork meatballs
+zh	佛跳牆	Buddha jumps over the wall soup
+zh	佛跳墙	Buddha jumps over the wall soup
+zh	麻婆豆腐	Mapo tofu
+zh	回鍋肉	Twice-cooked pork
+zh	回锅肉	Twice-cooked pork
+zh	魚香肉絲	Shredded pork in garlic sauce
+zh	鱼香肉丝	Shredded pork in garlic sauce
+zh	魚香茄子	Eggplant in garlic sauce
+zh	鱼香茄子	Eggplant in garlic sauce
+zh	水煮魚	Fish in chili broth
+zh	水煮鱼	Fish in chili broth
+zh	水煮牛肉	Beef in chili broth
+zh	地三鮮	Fried potato, eggplant and pepper
+zh	地三鲜	Fried potato, eggplant and pepper
+zh	木須肉	Moo shu pork
+zh	木须肉	Moo shu pork
+zh	京醬肉絲	Shredded pork in bean sauce
+zh	京酱肉丝	Shredded pork in bean sauce
+zh	咕嚕肉	Sweet and sour pork
+zh	咕噜肉	Sweet and sour pork
+zh	咕咾肉	Sweet and sour pork
+zh	糖醋里脊	Sweet and sour pork
+zh	梅菜扣肉	Pork belly with preserved greens
+zh	東坡肉	Braised pork belly
+zh	东坡肉	Braised pork belly
+zh	滷肉飯	Braised pork rice
+zh	卤肉饭	Braised pork rice
+zh	控肉飯	Braised pork belly rice
+zh	控肉饭	Braised pork belly rice
+zh	雞肉飯	Chicken rice
+zh	鸡肉饭	Chicken rice
+zh	三杯雞	Three-cup chicken
+zh	三杯鸡	Three-cup chicken
+zh	鹹酥雞	Popcorn chicken
+zh	咸酥鸡	Popcorn chicken
+zh	蚵仔煎	Oyster omelet
+zh	蚵仔麵線	Oyster noodles
+zh	蚵仔面线	Oyster noodles
+zh	肉圓	Taiwanese meatball
+zh	肉圆	Taiwanese meatball
+zh	肉羹	Pork thick soup
+zh	貢丸湯	Pork ball soup
+zh	贡丸汤	Pork ball soup
+zh	刈包	Pork belly bun
+zh	蔥油餅	Scallion pancake
+zh	葱油饼	Scallion pancake
+zh	蔥抓餅	Flaky scallion pancake
+zh	葱抓饼	Flaky scallion pancake
+zh	蛋餅	Egg crepe
+zh	蛋饼	Egg crepe
+zh	臭豆腐	Stinky tofu
+zh	豆花	Tofu pudding
+zh	仙草	Grass jelly
+zh	愛玉	Aiyu jelly
+zh	爱玉	Aiyu jelly
+zh	芋圓	Taro balls
+zh	芋圆	Taro balls
+zh	珍珠奶茶	Bubble tea
+zh	鴛鴦	Coffee with milk tea
+zh	鸳鸯	Coffee with milk tea
+zh	凍檸茶	Iced lemon tea
+zh	冻柠茶	Iced lemon tea
+zh	檸茶	Lemon tea
+zh	柠茶	Lemon tea
+zh	好立克	Horlicks
+zh	阿華田	Ovaltine
+zh	阿华田	Ovaltine
+zh	西多士	Hong Kong French toast
+zh	菠蘿包	Pineapple bun
+zh	菠萝包	Pineapple bun
+zh	菠蘿油	Pineapple bun with butter
+zh	菠萝油	Pineapple bun with butter
+zh	公仔麵	Instant noodles
+zh	公仔面	Instant noodles
+zh	出前一丁	Instant noodles
+zh	盆菜	Poon choi (festive pot)
+zh	煲仔飯	Clay pot rice
+zh	煲仔饭	Clay pot rice
+zh	皮蛋	Century egg
+zh	皮蛋瘦肉粥	Century egg and pork congee
+zh	艇仔粥	Seafood congee
+zh	及第粥	Pork offal congee
+zh	油條	Fried dough sticks
+zh	油条	Fried dough sticks
+zh	燒臘	Roast meats
+zh	烧腊	Roast meats
+zh	例湯	Soup of the day
+zh	例汤	Soup of the day
+zh	老火湯	Slow-cooked soup
+zh	老火汤	Slow-cooked soup
+zh	時價	Market price
+zh	时价	Market price
+zh	套餐	Set meal
+zh	加底	Extra rice or noodles
+zh	走青	No scallions
+zh	凍飲	Cold drinks
+zh	冻饮	Cold drinks
+zh	熱飲	Hot drinks
+zh	热饮	Hot drinks
+zh	小菜	Side dishes
+zh	熱炒	Stir-fries
+zh	热炒	Stir-fries
+zh	羊腩煲	Lamb brisket pot
+zh	啫啫雞煲	Sizzling chicken pot
+zh	啫啫鸡煲	Sizzling chicken pot
+zh	啫啫菜煲	Sizzling vegetable pot
+zh	馬介休	Salt cod
+zh	马介休	Salt cod
+zh	葡國雞	Portuguese-style chicken
+zh	葡国鸡	Portuguese-style chicken
+zh	水東芥菜	Mustard greens
+zh	水东芥菜	Mustard greens
+zh	黃鱔	Eel
+zh	黄鳝	Eel
+zh	竹鼠	Bamboo rat
+zh	干鍋	Dry pot
+zh	干锅	Dry pot
+zh	毛血旺	Duck blood and tripe in chili broth
+zh	酸菜魚	Fish with pickled greens
+zh	酸菜鱼	Fish with pickled greens
+zh	拍黃瓜	Smashed cucumber
+zh	拍黄瓜	Smashed cucumber
+zh	涼皮	Cold skin noodles
+zh	凉皮	Cold skin noodles
+zh	肉夾饃	Chinese pork burger
+zh	肉夹馍	Chinese pork burger
+zh	熱乾麵	Hot dry noodles
+zh	热干面	Hot dry noodles
+zh	螺螄粉	Snail rice noodles
+zh	螺蛳粉	Snail rice noodles
+zh	麻辣燙	Spicy hot pot
+zh	麻辣烫	Spicy hot pot
+zh	冒菜	Spicy mixed pot
+zh	串串香	Skewer hot pot
+zh	鍋包肉	Crispy sweet and sour pork
+zh	锅包肉	Crispy sweet and sour pork
+zh	年糕	Rice cakes
+zh	排骨年糕	Pork ribs with rice cakes
+zh	咸菜	Pickled greens
+zh	荷包蛋	Fried egg
+zh	拌麵	Dressed noodles
+zh	拌面	Dressed noodles
+zh	餛飩	Wontons
+zh	馄饨	Wontons
+zh	黄油	Butter
+zh	黃油	Butter
+zh	乳糖	Lactose
+zh	鮮奶油	Cream
+zh	奶油	Cream
+zh	乾酪	Cheese
+zh	食盐	Salt
+zh	煙肉	Bacon
+zh	膠原蛋白	Collagen
+zh	脂肪	Fat
+zh	植物油	Vegetable oil
+zh	亞麻子油	Linseed oil
+zh	棕榈油	Palm oil
+zh	橄欖油	Olive oil
+zh	葵花籽植物油	Sunflower oil
+zh	精油	Essential oil
+zh	乙醇	Ethanol
+zh	琴酒	Gin
+zh	龍舌蘭酒	Tequila
+zh	葡萄酒	Wine
+zh	白兰地	Brandy
+zh	苹果酒	Cider
+zh	小麦	Wheat
+zh	大麦	Barley
+zh	麦芽	Malt
+zh	蕎麥	Buckwheat
+zh	荞麦	Buckwheat
+zh	燕麦	Oat
+zh	裸麥	Rye
+zh	玉米	Corn
+zh	糯稻	Glutinous rice
+zh	添加糖	Added sugar
+zh	单糖	Monosaccharide
+zh	食糖	Sugar
+zh	白糖	White sugar
+zh	甘蔗	Sugarcane
+zh	蔗糖	Sucrose
+zh	糖蜜	Molasses
+zh	糖漿	Syrup
+zh	葡萄糖	Glucose
+zh	果糖	Fructose
+zh	玉米糖漿	Corn syrup
+zh	巧克力	Chocolate
+zh	黑巧克力	Dark chocolate
+zh	酵母	Yeast
+zh	香蕉	Banana
+zh	李子	Plum
+zh	蘋果	Apple
+zh	蘋果汁	Apple juice
+zh	柑橘属	Citrus fruit
+zh	金橘	Kumquat
+zh	青檸	Lime
+zh	橙汁	Orange juice
+zh	黑莓	Blackberry
+zh	楊桃	Carambola
+zh	鵝莓	Gooseberry
+zh	猕猴桃	Kiwifruit
+zh	奇異果	Kiwifruit
+zh	荔枝	Lychee
+zh	西瓜	Watermelon
+zh	番木瓜	Papaya
+zh	草莓	Strawberry
+zh	葡萄	Grape
+zh	葡萄乾	Raisin
+zh	酸豆	Tamarind
+zh	莴苣属	Lettuce
+zh	萵苣	Lettuce
+zh	菠菜	Spinach
+zh	西蘭花	Broccoli
+zh	大白菜	Chinese cabbage
+zh	抱子甘藍	Brussels sprouts
+zh	旱芹	Celery
+zh	簕竹族	Bamboo
+zh	青蔥	Spring onion
+zh	火葱	Shallot
+zh	韭葱	Leek
+zh	塊莖與塊根	Tuber
+zh	胡萝卜	Carrot
+zh	番薯	Sweet potato
+zh	木薯	Cassava
+zh	茄子	Aubergine
+zh	洋姜	Jerusalem artichoke
+zh	欧防风	Parsnip
+zh	辣椒	Chili pepper
+zh	芜菁	Turnip
+zh	南瓜	Pumpkin
+zh	荚果	Legume
+zh	蚕豆	Broad bean
+zh	豌豆	Pea
+zh	鹰嘴豆	Chickpea
+zh	坚果	Nut
+zh	榛子	Hazelnut
+zh	榛仁	Hazelnut
+zh	孜然	Cumin
+zh	芝麻	Sesame
+zh	葵花籽	Sunflower seed
+zh	味噌	Miso
+zh	薑黃	Turmeric
+zh	桂皮	Cinnamon
+zh	丁香	Clove
+zh	胡芦巴	Fenugreek
+zh	芥末醬	Mustard
+zh	芥菜醬	Mustard
+zh	八角	Star anise
+zh	蒔蘿	Dill
+zh	薄荷	Mint
+zh	胡椒薄荷	Peppermint
+zh	芫荽	Coriander
+zh	蔷薇水	Rose water
+zh	朱槿	Chinese hibiscus
+zh	红花	Safflower
+zh	红茶	Black tea
+zh	綠茶	Green tea
+zh	香草	Vanilla
+zh	藻類	Algae
+zh	鳀科	Anchovy
+zh	大西洋鮭	Atlantic salmon
+zh	沙丁魚	Sardine
+zh	鰹魚乾	Katsuobushi
+zh	劍旗魚科	Swordfish
+zh	软体动物	Mollusc
+zh	乌贼	Cuttlefish
+zh	蜗牛	Snail
+zh	十腕总目	Squid
+zh	甲壳亚门	Crustacean
+zh	螃蟹	Crab
+zh	海螯蝦科	Lobster
+zh	蜂蜜	Honey
+zh	蜂王漿	Royal jelly
+zh	花粉	Pollen
+zh	咖啡因	Caffeine
+zh	咖啡	Coffee
+zh	火雞	Turkey
+zh	雞蛋	Egg
+zh	骨骼	Bone
+zh	意式面食	Pasta
+zh	意大利粉	Spaghetti
+zh	麵包	Bread
+zh	法式长棍面包	Baguette
+zh	窩夫	Waffle
+zh	面饼	Biscuit
+zh	蛋糕	Cake
+zh	可麗餅	Crêpe
+zh	豆腐	Tofu
+zh	濃鹽水	Brine
+zh	豆浆	Soy milk
+zh	西式蛋餅	Omelette
+zh	冰淇淋	Ice cream
+zh	番茄醬	Ketchup
+zh	蛋黃醬	Mayonnaise
+zh	味醂	Mirin
+zh	酱油	Soy sauce
+zh	发酵食品	Fermented foods
+zh	发酵饮料	Fermented drinks
+zh	香料酒	Mulled wines
+zh	朗姆酒	Rums
+zh	苹果汁	Apple juices
+zh	橙子汁	Orange juices
+zh	乳製品	Dairies
+zh	奶制品	Dairies
+zh	花生酱	Peanut butters
+zh	食品添加剂	Food additives
+zh	香精	Flavors
+zh	香料	Flavors
+zh	苹果	Apples
+zh	味精	Monosodium glutamate
+zh	鸡肉	Chickens
+zh	椒鹽卷餅	Pretzel
+zh	膳食补充剂	Dietary supplements
+zh	類胡蘿蔔素	Carotenoids
+zh	胡蘿蔔素	Carotene
+zh	纤维素酶	Cellulase
+zh	乳糖酶	Lactase
+zh	克非尔	Kefir
+zh	乳清	Whey
+zh	埃文達芝士	Emmental
+zh	帕馬森乾酪	Parmigiano reggiano
+zh	藍乾酪	Blue cheese
+zh	海盐	Sea salt
+zh	碘化钠	Sodium iodide
+zh	马肉	Horse meat
+zh	豬皮	Pork rind
+zh	椰子油	Coconut oil
+zh	芝麻油	Sesame oil
+zh	纯正芝麻油	Virgin sesame oil
+zh	天然芝麻油	Virgin sesame oil
+zh	魚油	Fish oil
+zh	力娇酒	Liqueur
+zh	香槟酒	Champagne
+zh	气泡酒	Sparkling wine
+zh	白葡萄酒	White wine
+zh	紅葡萄酒	Red wine
+zh	波特酒	Port
+zh	香草醛	Vanillin
+zh	硬粒小麦	Durum wheat
+zh	杂谷	Millet
+zh	大燕麥片	Oat flakes
+zh	麥芽糖	Maltose
+zh	蛋白质	Protein
+zh	酪蛋白	Casein
+zh	白朱古力	White chocolate
+zh	礦泉水	Mineral water
+zh	碳酸水	Carbonated water
+zh	大豆	Soya bean
+zh	水果	Fruit
+zh	温州蜜柑	Citrus unshiu
+zh	西柚	Grapefruit
+zh	苦橙	Bitter orange
+zh	椰子水	Coconut water
+zh	哈密瓜	Cantaloupe
+zh	冬瓜	Wax gourd
+zh	樹莓	Raspberry
+zh	葡萄汁	Grape juice
+zh	水芹	Garden cress
+zh	西洋蒲公英	Dandelion
+zh	香芹	Parsley
+zh	羽衣甘藍	Kale
+zh	德国酸菜	Sauerkraut
+zh	小茴香	Fennel
+zh	朝鲜蓟	Artichoke
+zh	蝦夷蔥	Chives
+zh	根菜	Root vegetable
+zh	木薯根淀粉	Tapioca
+zh	馬鈴薯泥	Mashed potato
+zh	萝卜	Radish
+zh	菜椒	Bell pepper
+zh	多香果	Allspice
+zh	荸荠	Water chestnut
+zh	中国南瓜	Butternut squash
+zh	西葫芦	Courgette
+zh	菜豆	Beans
+zh	綠豆	Mung bean
+zh	豇豆	Cowpea
+zh	小扁豆	Lentils
+zh	花生仁	Peanut
+zh	花生	Peanut
+zh	種子	Seed
+zh	南瓜籽	Pumpkin seed
+zh	南瓜子	Pumpkin seed
+zh	迷迭香	Rosemary
+zh	柠檬草	Lemongrass
+zh	歐蓍草	Achillea millefolium
+zh	羅勒	Basil
+zh	鼠尾草	Sage
+zh	矢車菊	Cornflower
+zh	薰衣草	Lavender
+zh	蜜蜂花	Lemon balm
+zh	光果甘草	Liquorice
+zh	奎寧	Quinine
+zh	南非茶	Rooibos
+zh	玫瑰茄	Roselle flower
+zh	山葵	Wasabi
+zh	食用蕈	Mushroom
+zh	蕈類	Mushroom
+zh	鸡油菇	Golden chanterelle
+zh	美味牛肝菌	Cep
+zh	黑木耳	Wood ear
+zh	淡水鱼	Freshwater fish
+zh	尼羅尖吻鱸	Nile perch
+zh	鮭魚	Salmon
+zh	一鍋粥	A pot of porridge
+zh	一锅粥	A pot of porridge
+zh	丁丁炒麵	Chopped fried noodles
+zh	丁丁炒面	Chopped fried noodles
+zh	下午茶	Afternoon tea
+zh	下麵	To boil noodles
+zh	下面	To boil noodles
+zh	丑鴨	Harlequin duck
+zh	丑鸭	Harlequin duck
+zh	丫髻	Bun
+zh	乳腐	Fermented tofu
+zh	干姜	Dried ginger
+zh	乾薑	Dried ginger
+zh	干饭	Plain cooked rice
+zh	乾飯	Plain cooked rice
+zh	五糧液	Wuliangye liquor
+zh	五粮液	Wuliangye liquor
+zh	仔姜	Stem ginger
+zh	仔薑	Stem ginger
+zh	伍斯特醬	Worcestershire sauce
+zh	伍斯特酱	Worcestershire sauce
+zh	低音	Bass
+zh	低音大提琴	Double bass
+zh	低音提琴	Double bass
+zh	佳酿	Excellent wine
+zh	佳釀	Excellent wine
+zh	全熟蛋	Hard-boiled egg
+zh	八帶蛸	Octopus
+zh	八带蛸	Octopus
+zh	八帶魚	Octopus
+zh	八带鱼	Octopus
+zh	八爪魚	Octopus
+zh	八爪鱼	Octopus
+zh	八達通	Octopus
+zh	八达通	Octopus
+zh	再生稻	Ratoon rice
+zh	冬笋	Winter bamboo shoots
+zh	冬筍	Winter bamboo shoots
+zh	刺芹菇	King trumpet mushroom
+zh	加拿大雁	Cackling goose
+zh	包心菜	Cabbage
+zh	包菜	Cabbage
+zh	北京烤鸭	Peking Duck
+zh	北京烤鴨	Peking Duck
+zh	半熟蛋	Soft-boiled egg
+zh	博士茶	Rooibos tea
+zh	印緬斑嘴鴨	Indian spot-billed duck
+zh	印缅斑嘴鸭	Indian spot-billed duck
+zh	卷心菜	Cabbage
+zh	原汁	Juice
+zh	古老肉	Sweet and sour pork
+zh	吃白飯	To eat plain rice
+zh	吃白饭	To eat plain rice
+zh	名酒	A famous wine
+zh	吸血烏賊	Vampire squid
+zh	吸血乌贼	Vampire squid
+zh	味噌汤	Miso soup
+zh	味噌湯	Miso soup
+zh	和乐蟹	Hele crab
+zh	和樂蟹	Hele crab
+zh	咖啡豆	Coffee beans
+zh	咯咯哒	Chicken
+zh	咯咯噠	Chicken
+zh	品茗	To taste tea
+zh	品茶	To taste tea
+zh	品酒	To taste wine
+zh	唐老鸭	Donald Duck
+zh	唐老鴨	Donald Duck
+zh	啤酒	Beer
+zh	喝茶	To drink tea
+zh	喼汁	Worcestershire sauce
+zh	嗦粉	To slurp noodles
+zh	四季豆	Green bean
+zh	圆子	Kind of dumpling
+zh	圓子	Kind of dumpling
+zh	圓白菜	Round white cabbage
+zh	圆白菜	Round white cabbage
+zh	土鸡	Free-range chicken
+zh	土雞	Free-range chicken
+zh	塔塔酱	Tartar sauce
+zh	塔塔醬	Tartar sauce
+zh	坏蛋	Bad egg
+zh	壞蛋	Bad egg
+zh	壽桃包	Longevity peach bun
+zh	寿桃包	Longevity peach bun
+zh	寿糕	Birthday cake
+zh	壽糕	Birthday cake
+zh	壽麵	Birthday noodles
+zh	寿面	Birthday noodles
+zh	多瓣蒜	Chinese elephant garlic
+zh	夜开花	Bottle gourd
+zh	夜開花	Bottle gourd
+zh	大明虾	King prawn
+zh	大明蝦	King prawn
+zh	大米	Rice
+zh	大肉	Pork
+zh	大蒜	Garlic
+zh	大蔥	Leek
+zh	大葱	Leek
+zh	大虾	Prawn
+zh	大蝦	Prawn
+zh	大閘蟹	Chinese mitten crab
+zh	大闸蟹	Chinese mitten crab
+zh	大雁	Wild goose
+zh	大鰈魚	Turbot fish
+zh	大鲽鱼	Turbot fish
+zh	太陽蛋	Fried egg
+zh	太阳蛋	Fried egg
+zh	夹生饭	Half-cooked rice
+zh	夾生飯	Half-cooked rice
+zh	女儿红	Kind of Chinese wine
+zh	女兒紅	Kind of Chinese wine
+zh	奶茶	Milk tea
+zh	奶黃包	Custard bun
+zh	奶黄包	Custard bun
+zh	姬松茸	Himematsutake mushroom
+zh	宫爆肉丁	Stir-fried diced pork
+zh	宮爆肉丁	Stir-fried diced pork
+zh	宮爆雞丁	Gong bao chicken
+zh	宫爆鸡丁	Gong bao chicken
+zh	家常豆腐	Home-style tofu
+zh	家鸭	Domestic duck
+zh	家鴨	Domestic duck
+zh	寄居蟹	Hermit crab
+zh	对虾	Prawn
+zh	對蝦	Prawn
+zh	小case	A piece of cake
+zh	小卷	Young squid
+zh	小白额雁	Lesser white-fronted goose
+zh	小白額雁	Lesser white-fronted goose
+zh	小管	Young squid
+zh	小籠湯包	Steamed soup dumpling
+zh	小笼汤包	Steamed soup dumpling
+zh	小红萝卜	Small red radish
+zh	小紅蘿蔔	Small red radish
+zh	小羊	Lamb
+zh	小虾	Shrimp
+zh	小蝦	Shrimp
+zh	小虾米	Shrimp
+zh	小蝦米	Shrimp
+zh	尖叫鸡	Squeaky rubber chicken
+zh	尖叫雞	Squeaky rubber chicken
+zh	尖椒	Chili pepper
+zh	山药	Chinese yam
+zh	山藥	Chinese yam
+zh	巨海扇蛤	Great scallop
+zh	巴蛸	Octopus
+zh	帝王蟹	King crab
+zh	平菇	Oyster mushroom
+zh	彩椒	Bell pepper
+zh	御酒	Imperial wine
+zh	快熟麵	Instant noodles
+zh	快熟面	Instant noodles
+zh	扁豆	Hyacinth bean
+zh	扁食	Chinese-style dumpling
+zh	扇贝	Scallop
+zh	扇貝	Scallop
+zh	手抓羊肉	Hand-held mutton
+zh	扎啤	Draft beer
+zh	打酒	To buy liquor
+zh	打酱油	To buy soy sauce
+zh	打醬油	To buy soy sauce
+zh	打魚	To fish
+zh	打鱼	To fish
+zh	扣肉	Steamed pork
+zh	拉麵	Pulled noodles
+zh	拉面	Pulled noodles
+zh	招潮蟹	Fiddler crab
+zh	挑刺	To carp
+zh	挹酌	To pour out wine
+zh	捕鱼	To catch fish
+zh	捕魚	To catch fish
+zh	搏魚	Fighting fish
+zh	搏鱼	Fighting fish
+zh	摸鱼	To catch fish
+zh	摸魚	To catch fish
+zh	放山雞	Free-range chicken
+zh	放山鸡	Free-range chicken
+zh	放线	To play a fish
+zh	放線	To play a fish
+zh	敬茶	To serve tea
+zh	文蛤	Clam
+zh	斑嘴鸭	Eastern spot-billed duck
+zh	斑嘴鴨	Eastern spot-billed duck
+zh	斑头雁	Bar-headed goose
+zh	斑頭雁	Bar-headed goose
+zh	料酒	Cooking wine
+zh	斷魂椒	Ghost pepper
+zh	断魂椒	Ghost pepper
+zh	方便麵	Instant noodles
+zh	方便面	Instant noodles
+zh	日本豆腐	Egg tofu
+zh	早稻	Early season rice
+zh	早茶	Morning tea
+zh	旺子	Blood tofu
+zh	明蝦	Prawn
+zh	明虾	Prawn
+zh	春筍	Springtime bamboo shoots
+zh	春笋	Springtime bamboo shoots
+zh	春菇	Spring mushroom
+zh	晒油	Thick soy sauce
+zh	曬油	Thick soy sauce
+zh	朝天椒	Chili pepper
+zh	木耳菜	Malabar spinach
+zh	杏仁豆腐	Almond tofu
+zh	杏鲍菇	King oyster mushroom
+zh	杏鮑菇	King oyster mushroom
+zh	杯麵	Cup noodles
+zh	杯面	Cup noodles
+zh	松花蛋	Century egg
+zh	板鴨	Pressed salted duck
+zh	板鸭	Pressed salted duck
+zh	枕頭蛋糕	Loaf cake
+zh	枕头蛋糕	Loaf cake
+zh	果啤	Fruit beer
+zh	果汁	Fruit juice
+zh	果茶	Fruit tea
+zh	果酒	Fruit wine
+zh	柳松菇	Poplar mushroom
+zh	柳橙汁	Orange juice
+zh	柿子椒	Bell pepper
+zh	栗树鸭	Lesser whistling duck
+zh	栗樹鴨	Lesser whistling duck
+zh	根汁汽水	Root beer
+zh	格雷伯爵茶	Earl Grey tea
+zh	桂魚	Mandarin fish
+zh	桂鱼	Mandarin fish
+zh	棉鳧	Cotton pygmy goose
+zh	棉凫	Cotton pygmy goose
+zh	棕颈鸭	Philippine duck
+zh	棕頸鴨	Philippine duck
+zh	椰子蟹	Coconut crab
+zh	椰菜	Cabbage
+zh	楊樹菇	Poplar mushroom
+zh	杨树菇	Poplar mushroom
+zh	枪乌贼	Squid
+zh	槍烏賊	Squid
+zh	檸檬汁	Lemon juice
+zh	柠檬汁	Lemon juice
+zh	檸檬茶	Lemon tea
+zh	柠檬茶	Lemon tea
+zh	檸檬雞	Lemon chicken
+zh	柠檬鸡	Lemon chicken
+zh	櫻桃蘿蔔	Small red radish
+zh	樱桃萝卜	Small red radish
+zh	殼菜	Mussels
+zh	壳菜	Mussels
+zh	毒蕈	Poisonous mushroom
+zh	毛肚	Tripe
+zh	氣泡酒	Sparkling wine
+zh	水果酒	Fruit wine
+zh	水煮蛋	Boiled egg
+zh	水稻	Rice
+zh	水萝卜	Small red radish
+zh	水蘿蔔	Small red radish
+zh	氽湯	To prepare a soup
+zh	氽汤	To prepare a soup
+zh	汁水	Juice
+zh	汁液	Juice
+zh	江米	Polished glutinous rice
+zh	江米酒	Glutinous rice wine
+zh	汽酒	Sparkling wine
+zh	沏茶	To make tea
+zh	沙司	Sauce
+zh	沙爹醬	Satay sauce
+zh	沙爹酱	Satay sauce
+zh	河蚌	Mussels
+zh	河蟹	River crab
+zh	河魚	Freshwater fish
+zh	河鱼	Freshwater fish
+zh	油枯	Oil cake
+zh	油鸡	A variety of chicken
+zh	油雞	A variety of chicken
+zh	油饭	Fried sticky rice
+zh	油飯	Fried sticky rice
+zh	油麦菜	Indian lettuce
+zh	油麥菜	Indian lettuce
+zh	泡椒	Pickled pepper
+zh	泡茶	To make tea
+zh	泡菜	Pickled cabbage
+zh	泡饃	Meat and bread soup
+zh	泡馍	Meat and bread soup
+zh	泡面	Instant noodles
+zh	泡麵	Instant noodles
+zh	波特菇	Portobello mushroom
+zh	波特贝勒菇	Portobello mushroom
+zh	波特貝勒菇	Portobello mushroom
+zh	波霸奶茶	Bubble milk tea
+zh	洋白菜	Cabbage
+zh	洋菇	Cultivated mushroom
+zh	活鱼	Fresh fish
+zh	活魚	Fresh fish
+zh	流沙包	Salted egg custard bun
+zh	海椒	Hot pepper
+zh	海水鱼	Saltwater fish
+zh	海水魚	Saltwater fish
+zh	海皇羹	Cantonese seafood soup
+zh	海米	Dried shrimps
+zh	海綿蛋糕	Sponge cake
+zh	海绵蛋糕	Sponge cake
+zh	海肠	Penis fish
+zh	海腸	Penis fish
+zh	海芋	Giant taro
+zh	海虹	Mussel
+zh	海蛎	Oyster
+zh	海蠣	Oyster
+zh	海蠣子	Oyster
+zh	海蛎子	Oyster
+zh	海魚	Saltwater fish
+zh	海鱼	Saltwater fish
+zh	海鲜酱	Hoisin sauce
+zh	海鮮醬	Hoisin sauce
+zh	海鱸	Sea bass
+zh	海鲈	Sea bass
+zh	涮羊肉	Instant-boiled mutton
+zh	涼拌麵	Cold noodles in sauce
+zh	凉拌面	Cold noodles in sauce
+zh	涼茶	Chinese herb tea
+zh	凉茶	Chinese herb tea
+zh	凉薯	Yam bean
+zh	涼薯	Yam bean
+zh	涼麵	Cold noodles
+zh	凉面	Cold noodles
+zh	淘米	To rinse rice
+zh	淡啤	Light beer
+zh	淡水魚	Freshwater fish
+zh	混酱	Mixed sauce
+zh	混醬	Mixed sauce
+zh	清茶	Green tea
+zh	湟魚	Naked carp
+zh	湟鱼	Naked carp
+zh	湯包	Steamed dumpling
+zh	汤包	Steamed dumpling
+zh	汤汁	Soup
+zh	湯汁	Soup
+zh	湯麵	Noodles in soup
+zh	汤面	Noodles in soup
+zh	溫酒	To warm up wine
+zh	温酒	To warm up wine
+zh	滇红	Dian Hong tea
+zh	滇紅	Dian Hong tea
+zh	滑蛋	Soft-scrambled egg
+zh	潺菜	Malabar spinach
+zh	澱粉腸	Starchy sausage
+zh	淀粉肠	Starchy sausage
+zh	澳洲鳗鲡	Short-finned eel
+zh	澳洲鰻鱺	Short-finned eel
+zh	濁酒	Unfiltered rice wine
+zh	浊酒	Unfiltered rice wine
+zh	濃湯	Thick soup
+zh	浓汤	Thick soup
+zh	火腿腸	Ham sausage
+zh	火腿肠	Ham sausage
+zh	灰雁	Greylag goose
+zh	炒米	Fried rice
+zh	炒饭	Fried rice
+zh	炒飯	Fried rice
+zh	炒麵	Stir-fried noodles
+zh	炒面	Stir-fried noodles
+zh	炸子雞	Crispy fried chicken
+zh	炸子鸡	Crispy fried chicken
+zh	炸油餅	Deep-fried cake
+zh	炸油饼	Deep-fried cake
+zh	炸鸡	Fried chicken
+zh	炸雞	Fried chicken
+zh	炸魚	Deep-fried fish
+zh	炸鱼	Deep-fried fish
+zh	烏冬麵	Udon noodles
+zh	乌冬面	Udon noodles
+zh	烏雞	Black-boned chicken
+zh	乌鸡	Black-boned chicken
+zh	乌骨鸡	Black-boned chicken
+zh	烏骨雞	Black-boned chicken
+zh	烏龍茶	Oolong tea
+zh	乌龙茶	Oolong tea
+zh	烘豆	Baked beans
+zh	烙饼	Pancake
+zh	烙餅	Pancake
+zh	烤肉醬	Barbecue sauce
+zh	烤肉酱	Barbecue sauce
+zh	烤肠	Grilled sausage
+zh	烤腸	Grilled sausage
+zh	烤雞	Roast chicken
+zh	烤鸡	Roast chicken
+zh	烤鸭	Roast duck
+zh	烤鴨	Roast duck
+zh	烹茶	To brew tea
+zh	无醇啤酒	Low-alcohol beer
+zh	無醇啤酒	Low-alcohol beer
+zh	煎蛋	Fried egg
+zh	煎饺	Fried dumpling
+zh	煎餃	Fried dumpling
+zh	煮啤酒	Mulled beer
+zh	煮蛋	Boiled egg
+zh	煲湯	To make soup
+zh	煲汤	To make soup
+zh	煲飯	To cook rice
+zh	煲饭	To cook rice
+zh	熟啤酒	Pasteurized beer
+zh	熬稃	Popped glutinous rice
+zh	熱帶魚	Tropical fish
+zh	热带鱼	Tropical fish
+zh	熱紅酒	Mulled wine
+zh	热红酒	Mulled wine
+zh	热茶	Hot tea
+zh	熱茶	Hot tea
+zh	熱香餅	Pancake
+zh	热香饼	Pancake
+zh	灯笼鱼	Lantern fish
+zh	燈籠魚	Lantern fish
+zh	烧烤酱	Barbecue sauce
+zh	燒烤醬	Barbecue sauce
+zh	烧茄子	Stewed eggplant
+zh	燒茄子	Stewed eggplant
+zh	燒茶	To make tea
+zh	烧茶	To make tea
+zh	燕京啤酒	Yanjing beer
+zh	烩面	Braised noodles
+zh	燴麵	Braised noodles
+zh	爆米花	Puffed rice
+zh	爆肚	Deep fried tripe
+zh	爬蝦	Mantis shrimp
+zh	爬虾	Mantis shrimp
+zh	牙買加胡椒	Jamaican pepper
+zh	牙买加胡椒	Jamaican pepper
+zh	牛油戟	Pound cake
+zh	牛肉	Beef
+zh	牛肉乾	Dried beef
+zh	牛肉干	Dried beef
+zh	牛肉麵	Beef noodle soup
+zh	牛肉面	Beef noodle soup
+zh	牛肚	Beef tripe
+zh	牛角椒	Cayenne pepper
+zh	牡蛎	Oyster
+zh	牡蠣	Oyster
+zh	獨子蒜	Solo garlic
+zh	独子蒜	Solo garlic
+zh	獨頭蒜	Solo garlic
+zh	独头蒜	Solo garlic
+zh	玉米糕	Corn cake
+zh	玉米餅	Corn cake
+zh	玉米饼	Corn cake
+zh	瓠瓜	Bottle gourd
+zh	甘蓝	Cabbage
+zh	甘藍	Cabbage
+zh	甘藍菜	Cabbage
+zh	甘蓝菜	Cabbage
+zh	甜椒	Sweet pepper
+zh	甜酒	Sweet liquor
+zh	甜酒釀	Fermented rice
+zh	甜酒酿	Fermented rice
+zh	甜酸肉	Sweet and sour pork
+zh	生力麵	Instant noodles
+zh	生力面	Instant noodles
+zh	生啤	Draft beer
+zh	生啤酒	Draft beer
+zh	生抽	Light soy sauce
+zh	生米	Coarse rice
+zh	生菜	Lettuce
+zh	生薑	Fresh ginger
+zh	生姜	Fresh ginger
+zh	生薑絲	Shredded ginger
+zh	生姜丝	Shredded ginger
+zh	生蚝	Raw oyster
+zh	生蠔	Raw oyster
+zh	番椒	Hot pepper
+zh	牛仔	beef cubes	denim|jeans|cowboys?
+zh	鵝掌	goose webs	goose ?foot|goose palms?|goose paws?
+zh	鹅掌	goose webs	goose ?foot|goose palms?|goose paws?
+zh	油菜	choy sum	rape(?:seed)?
+zh	柏葉	tripe	cypress (?:leaves|leaf)
+zh	龍脷	sole	dragon tongue|lobster tongue
+zh	班腩	grouper fillet	brisket|belly
+zh	斑腩	grouper fillet	brisket|belly
+zh	田雞	frog	field chicken
+zh	鳳爪	chicken feet	phoenix (?:claws?|feet)
+zh	獅子頭	pork meatballs	lion.?s? heads?
+zh	髮菜	black moss	hair (?:vegetables?|moss)
+zh	豬手	pork knuckle	pig.?s hands?|pork hands?
+zh	水魚	soft-shell turtle	water fish
+zh	通菜	water spinach	tong ?cai|chinese cabbage
+zh	撈麵	lo mein	fishing noodles|scooped noodles
+zh	炒河	fried flat noodles	fried river|river
+zh	河粉	flat rice noodles	river (?:powder|noodles)
+zh	公仔麵	instant noodles	doll noodles|figurine noodles
+zh	豬潤	pork liver	pork (?:run|moisturi[sz]\w+)
+zh	例湯	soup of the day	example soup
+zh	走	without	walk
+zh	豆卜	tofu puffs	bean ?bu
+zh	腸粉	rice noodle rolls	sausage (?:powder|noodles)
+zh	小籠包	soup dumplings	small (?:cage|basket) buns?
+zh	鹅掌	goose webs	goose ?foot|goose palms?|goose paws?
+zh	柏叶	tripe	cypress (?:leaves|leaf)
+zh	龙脷	sole	dragon tongue|lobster tongue
+zh	田鸡	frog	field chicken
+zh	凤爪	chicken feet	phoenix (?:claws?|feet)
+zh	狮子头	pork meatballs	lion.?s? heads?
+zh	发菜	black moss	hair (?:vegetables?|moss)
+zh	猪手	pork knuckle	pig.?s hands?|pork hands?
+zh	水鱼	soft-shell turtle	water fish
+zh	捞面	lo mein	fishing noodles|scooped noodles
+zh	公仔面	instant noodles	doll noodles|figurine noodles
+zh	猪润	pork liver	pork (?:run|moisturi[sz]\w+)
+zh	例汤	soup of the day	example soup
+zh	肠粉	rice noodle rolls	sausage (?:powder|noodles)
+zh	小笼包	soup dumplings	small (?:cage|basket) buns?
+ja	お通し	Appetizer (table charge)
+ja	突き出し	Appetizer (table charge)
+ja	お品書き	Menu
+ja	おまかせ	Chef's choice
+ja	お任せ	Chef's choice
+ja	日替わり定食	Daily set meal
+ja	定食	Set meal
+ja	大盛り	Large serving
+ja	大盛	Large serving
+ja	並盛	Regular serving
+ja	並	Regular
+ja	替え玉	Extra noodles
+ja	飲み放題	All you can drink
+ja	食べ放題	All you can eat
+ja	冷奴	Chilled tofu
+ja	厚揚げ	Fried tofu
+ja	揚げ出し豆腐	Fried tofu in broth
+ja	きつねうどん	Udon with fried tofu
+ja	たぬきそば	Soba with tempura bits
+ja	たぬきうどん	Udon with tempura bits
+ja	月見うどん	Udon with raw egg
+ja	月見そば	Soba with raw egg
+ja	力うどん	Udon with rice cake
+ja	鍋焼きうどん	Hot pot udon
+ja	ざるそば	Cold soba
+ja	もりそば	Cold soba
+ja	かけうどん	Udon in broth
+ja	かけそば	Soba in broth
+ja	かき揚げ	Mixed tempura fritter
+ja	親子丼	Chicken and egg rice bowl
+ja	他人丼	Beef and egg rice bowl
+ja	かつ丼	Pork cutlet rice bowl
+ja	カツ丼	Pork cutlet rice bowl
+ja	天丼	Tempura rice bowl
+ja	牛丼	Beef rice bowl
+ja	鉄火丼	Tuna rice bowl
+ja	海鮮丼	Seafood rice bowl
+ja	うな重	Grilled eel on rice
+ja	うな丼	Eel rice bowl
+ja	とんかつ	Pork cutlet
+ja	ロースかつ	Pork loin cutlet
+ja	ヒレかつ	Pork fillet cutlet
+ja	メンチカツ	Minced meat cutlet
+ja	唐揚げ	Japanese fried chicken
+ja	からあげ	Japanese fried chicken
+ja	手羽先	Chicken wings
+ja	手羽元	Chicken drumettes
+ja	ねぎま	Chicken and leek skewer
+ja	ささみ	Chicken tenderloin
+ja	つくね	Chicken meatball skewer
+ja	とりつくね	Chicken meatball skewer
+ja	とり皮	Chicken skin
+ja	皮	Chicken skin
+ja	砂肝	Chicken gizzard
+ja	ぼんじり	Chicken tail
+ja	ポンジリ	Chicken tail
+ja	せせり	Chicken neck
+ja	ハツ	Heart
+ja	はつ	Heart
+ja	レバー	Liver
+ja	れば	Liver
+ja	たん	Tongue
+ja	タン	Tongue
+ja	カシラ	Pork cheek
+ja	かしら	Pork cheek
+ja	ガツ	Pork stomach
+ja	がつ	Pork stomach
+ja	なんこつ	Cartilage
+ja	ハラミ	Skirt steak
+ja	ホルモン	Offal
+ja	カルビ	Short ribs
+ja	ロース	Loin
+ja	ヒレ	Fillet
+ja	牛すじ	Beef tendon
+ja	牛モツ煮込み	Beef offal stew
+ja	もつ煮	Offal stew
+ja	もつ煮込み	Offal stew
+ja	もつ鍋	Offal hot pot
+ja	やきとり	Grilled chicken skewers
+ja	焼き鳥	Grilled chicken skewers
+ja	やきとん	Grilled pork skewers
+ja	串カツ	Deep-fried skewers
+ja	串焼き	Grilled skewers
+ja	おでん	Oden stew
+ja	枝豆	Edamame
+ja	だし巻き玉子	Rolled omelet
+ja	だし巻き	Rolled omelet
+ja	出し巻	Rolled omelet
+ja	玉子焼き	Rolled omelet
+ja	うずら玉子	Quail eggs
+ja	茶碗蒸し	Savory egg custard
+ja	ししゃも	Smelt with roe
+ja	ホッケ	Grilled atka mackerel
+ja	ほっけ	Grilled atka mackerel
+ja	いか焼き	Grilled squid
+ja	げそ	Squid legs
+ja	いかげそ	Squid legs
+ja	たこわさ	Octopus with wasabi
+ja	塩辛	Salted squid
+ja	刺身盛り合わせ	Assorted sashimi
+ja	刺盛り	Assorted sashimi
+ja	まぐろ	Tuna
+ja	中トロ	Medium fatty tuna
+ja	大トロ	Fatty tuna
+ja	赤身	Lean tuna
+ja	鯖	Mackerel
+ja	しめ鯖	Vinegared mackerel
+ja	鯵	Horse mackerel
+ja	アジフライ	Fried horse mackerel
+ja	鰯	Sardine
+ja	イワシコロッケ	Sardine croquette
+ja	秋刀魚	Pacific saury
+ja	鰤	Yellowtail
+ja	はまち	Yellowtail
+ja	鯛	Sea bream
+ja	鰻	Eel
+ja	穴子	Conger eel
+ja	いくら	Salmon roe
+ja	うに	Sea urchin
+ja	明太子	Spicy cod roe
+ja	白子	Cod milt
+ja	かき	Oysters
+ja	牡蠣	Oysters
+ja	かに	Crab
+ja	えび	Shrimp
+ja	お好み焼き	Savory pancake
+ja	たこ焼き	Octopus balls
+ja	もんじゃ焼き	Runny savory pancake
+ja	焼きそば	Fried noodles
+ja	ソース焼そば	Fried noodles with sauce
+ja	モダン焼	Savory pancake with noodles
+ja	モダン焼き	Savory pancake with noodles
+ja	焼きおにぎり	Grilled rice balls
+ja	おにぎり	Rice ball
+ja	お茶漬け	Rice in green tea
+ja	雑炊	Rice porridge
+ja	味噌汁	Miso soup
+ja	豚汁	Pork miso soup
+ja	とん汁	Pork miso soup
+ja	漬物	Pickles
+ja	お新香	Pickles
+ja	納豆	Fermented soybeans
+ja	冷やしトマト	Chilled tomato
+ja	生ビール	Draft beer
+ja	瓶ビール	Bottled beer
+ja	冷酒	Cold sake
+ja	熱燗	Hot sake
+ja	梅酒	Plum wine
+ja	焼酎	Shochu
+ja	チューハイ	Shochu highball
+ja	酎ハイ	Shochu highball
+ja	レモンハイ	Lemon shochu highball
+ja	ウーロンハイ	Oolong shochu highball
+ja	緑茶ハイ	Green tea shochu highball
+ja	お湯割り	With hot water
+ja	お湯割	With hot water
+ja	水割り	With water
+ja	ノンアルコールビール	Non-alcoholic beer
+ja	お冷	Iced water
+ja	かき氷	Shaved ice
+ja	ぜんざい	Sweet red bean soup
+ja	白玉	Rice flour dumplings
+ja	日本酒	Sake
+ja	ライス	Rice
+ja	ご飯	Rice
+ja	カレーライス	Curry rice
+ja	カツカレー	Curry with pork cutlet
+ja	ラーメン	Ramen
+ja	チャーシュー	Braised pork
+ja	餃子	Dumplings
+ja	焼餃子	Pan-fried dumplings
+ja	水餃子	Boiled dumplings
+ja	炒飯	Fried rice
+ja	半チャーハン	Half fried rice
+ja	のり弁	Nori bento
+ja	からしれんこん	Lotus root with mustard
+ja	酵素	Enzyme
+ja	バター	Butter
+ja	ラクトース	Lactose
+ja	乳糖	Lactose
+ja	クリーム	Cream
+ja	チーズ	Cheese
+ja	食塩	Salt
+ja	ウサギ	Rabbit
+ja	ヒツジ	Sheep
+ja	ウマ	Horse
+ja	ベーコン	Bacon
+ja	コラーゲン	Collagen
+ja	脂肪	Fat
+ja	ショートニング	Fat
+ja	植物油	Vegetable oil
+ja	亜麻仁油	Linseed oil
+ja	パーム油	Palm oil
+ja	オリーブ・オイル	Olive oil
+ja	オリーブ油	Olive oil
+ja	ひまわり油	Sunflower oil
+ja	精油	Essential oil
+ja	醸造酢	Vinegar
+ja	エタノール	Ethanol
+ja	ジン	Gin
+ja	テキーラ	Tequila
+ja	ワイン	Wine
+ja	ブランデー	Brandy
+ja	シードル	Cider
+ja	コムギ	Wheat
+ja	小麦	Wheat
+ja	オオムギ	Barley
+ja	大麦	Barley
+ja	麦芽	Malt
+ja	モルト	Malt
+ja	ソバ	Buckwheat
+ja	蕎麦	Buckwheat
+ja	エンバク	Oat
+ja	オーツ麦	Oat
+ja	ライムギ	Rye
+ja	トウモロコシ	Corn
+ja	とうもろこし	Corn
+ja	もち米	Glutinous rice
+ja	添加糖	Added sugar
+ja	単糖	Monosaccharide
+ja	砂糖	Sugar
+ja	糖類	Sugar
+ja	白砂糖	White sugar
+ja	サトウキビ	Sugarcane
+ja	スクロース	Sucrose
+ja	糖蜜	Molasses
+ja	シロップ	Syrup
+ja	グルコース	Glucose
+ja	ブドウ糖	Glucose
+ja	フルクトース	Fructose
+ja	コーンシロップ	Corn syrup
+ja	コーンシラップ	Corn syrup
+ja	チョコレート	Chocolate
+ja	ビターチョコレート	Dark chocolate
+ja	酵母	Yeast
+ja	イースト	Yeast
+ja	杏子	Apricot
+ja	バナナ	Banana
+ja	ばなな	Banana
+ja	プラム	Plum
+ja	りんご	Apple
+ja	リンゴ	Apple
+ja	リンゴジュース	Apple juice
+ja	ミカン属	Citrus fruit
+ja	キンカン	Kumquat
+ja	ライム	Lime
+ja	オレンジジュース	Orange juice
+ja	オレンジ果汁	Orange juice
+ja	ブラックベリー	Blackberry
+ja	スターフルーツ	Carambola
+ja	サクランボ	Cherry
+ja	セイヨウスグリ	Gooseberry
+ja	キウイフルーツ	Kiwifruit
+ja	キウイ	Kiwifruit
+ja	レイシ	Lychee
+ja	スイカ	Watermelon
+ja	西瓜	Watermelon
+ja	パパイア	Papaya
+ja	パパイヤ	Papaya
+ja	イチゴ	Strawberry
+ja	いちご	Strawberry
+ja	ブドウ	Grape
+ja	ぶどう	Grape
+ja	レーズン	Raisin
+ja	タマリンド	Tamarind
+ja	アキノノゲシ属	Lettuce
+ja	レタス	Lettuce
+ja	ホウレンソウ	Spinach
+ja	ほうれん草	Spinach
+ja	ブロッコリー	Broccoli
+ja	ハクサイ	Chinese cabbage
+ja	はくさい	Chinese cabbage
+ja	メキャベツ	Brussels sprouts
+ja	芽キャベツ	Brussels sprouts
+ja	セロリ	Celery
+ja	ワケギ	Spring onion
+ja	エシャロット	Shallot
+ja	リーキ	Leek
+ja	ニンニク	Garlic
+ja	にんにく	Garlic
+ja	球根	Tuber
+ja	ニンジン	Carrot
+ja	にんじん	Carrot
+ja	サツマイモ	Sweet potato
+ja	さつまいも	Sweet potato
+ja	キャッサバ	Cassava
+ja	サトイモ	Taro
+ja	里芋	Taro
+ja	ナス	Aubergine
+ja	茄子	Aubergine
+ja	キクイモ	Jerusalem artichoke
+ja	パースニップ	Parsnip
+ja	唐辛子	Chili pepper
+ja	チリ	Chili pepper
+ja	カブ	Turnip
+ja	カボチャ	Pumpkin
+ja	南瓜	Pumpkin
+ja	豆果	Legume
+ja	ソラマメ	Broad bean
+ja	エンドウ	Pea
+ja	ヒヨコマメ	Chickpea
+ja	ひよこ豆	Chickpea
+ja	種実	Nut
+ja	種実類	Nut
+ja	ヘーゼルナッツ	Hazelnut
+ja	クミン	Cumin
+ja	ゴマ	Sesame
+ja	ごま	Sesame
+ja	ひまわりの種	Sunflower seed
+ja	向日葵の種	Sunflower seed
+ja	味噌	Miso
+ja	ウコン	Turmeric
+ja	ターメリック	Turmeric
+ja	シナモン	Cinnamon
+ja	クローブ	Clove
+ja	フェヌグリーク	Fenugreek
+ja	ショウガ	Ginger
+ja	しょうが	Ginger
+ja	マスタード	Mustard
+ja	からし	Mustard
+ja	トウシキミ	Star anise
+ja	イノンド	Dill
+ja	ハッカ属	Mint
+ja	ペパーミント	Peppermint
+ja	コリアンダー	Coriander
+ja	ローズウォーター	Rose water
+ja	ブッソウゲ	Chinese hibiscus
+ja	ベニバナ	Safflower
+ja	紅茶	Black tea
+ja	緑茶	Green tea
+ja	Panili	Vanilla
+ja	藻類	Algae
+ja	魚類	Fish
+ja	アンチョビ	Anchovy
+ja	タイセイヨウサケ	Atlantic salmon
+ja	イワシ	Sardine
+ja	鰹節	Katsuobushi
+ja	カツオ節	Katsuobushi
+ja	メカジキ	Swordfish
+ja	軟体動物	Mollusc
+ja	コウイカ目	Cuttlefish
+ja	カタツムリ	Snail
+ja	ツツイカ目	Squid
+ja	イカ	Squid
+ja	甲殻類	Crustacean
+ja	カニ	Crab
+ja	ロブスター	Lobster
+ja	オマールエビ	Lobster
+ja	蜂蜜	Honey
+ja	はちみつ	Honey
+ja	ローヤルゼリー	Royal jelly
+ja	花粉	Pollen
+ja	カフェイン	Caffeine
+ja	コーヒー	Coffee
+ja	ニワトリ	Chicken
+ja	チキン	Chicken
+ja	シチメンチョウ属	Turkey
+ja	玉子	Egg
+ja	パスタ	Pasta
+ja	スパゲッティ	Spaghetti
+ja	パン	Bread
+ja	フランスパン	Baguette
+ja	ワッフル	Waffle
+ja	ビスケット	Biscuit
+ja	ケーキ	Cake
+ja	クレープ	Crêpe
+ja	豆腐	Tofu
+ja	塩水	Brine
+ja	豆乳	Soy milk
+ja	オムレツ	Omelette
+ja	アイスクリーム	Ice cream
+ja	ソース	Sauce
+ja	ドレッシング	Sauce
+ja	ケチャップ	Ketchup
+ja	マヨネーズ	Mayonnaise
+ja	みりん	Mirin
+ja	醤油	Soy sauce
+ja	しょうゆ	Soy sauce
+ja	発酵食品	Fermented foods
+ja	発酵飲料	Fermented drinks
+ja	グリューワイン	Mulled wines
+ja	ラム酒	Rums
+ja	りんごジュース	Apple juices
+ja	エドウィン・コリンズ	Orange juices
+ja	乳製品	Dairies
+ja	ピーナッツバター	Peanut butters
+ja	食品添加物	Food additives
+ja	香料	Flavors
+ja	さくらんぼ	Cherries
+ja	すもも	Plums
+ja	グルタミン酸ナトリウム	Monosodium glutamate
+ja	鶏肉	Chickens
+ja	プレッツェル	Pretzel
+ja	サプリメント	Dietary supplements
+ja	カロテノイド	Carotenoids
+ja	カロチノイド	Carotenoids
+ja	カロテン	Carotene
+ja	カロテン色素	Carotene
+ja	セルラーゼ	Cellulase
+ja	ラクターゼ	Lactase
+ja	ケフィア	Kefir
+ja	乳清	Whey
+ja	エメンタールチーズ	Emmental
+ja	パルメザン	Parmigiano reggiano
+ja	パルミジャーノ・レッジャーノ	Parmigiano reggiano
+ja	ブルーチーズ	Blue cheese
+ja	海塩	Sea salt
+ja	ヨウ化ナトリウム	Sodium iodide
+ja	馬肉	Horse meat
+ja	ポーク・スクラッチング	Pork rind
+ja	アルガン油	Argan oil
+ja	ヤシ油	Coconut oil
+ja	ココナッツオイル	Coconut oil
+ja	ごま油	Sesame oil
+ja	純正ごま油	Virgin sesame oil
+ja	天然ごま油	Virgin sesame oil
+ja	魚油	Fish oil
+ja	リキュール	Liqueur
+ja	シャンパン	Champagne
+ja	発泡性ワイン	Sparkling wine
+ja	白ワイン	White wine
+ja	赤ワイン	Red wine
+ja	ポートワイン	Port
+ja	バニリン	Vanillin
+ja	デュラムコムギ	Durum wheat
+ja	雑穀	Millet
+ja	ロールド・オーツ	Oat flakes
+ja	オート麦フレーク	Oat flakes
+ja	キヌア	Quinoa
+ja	マルトース	Maltose
+ja	麦芽糖	Maltose
+ja	たんぱく質	Protein
+ja	カゼイン	Casein
+ja	ホワイトチョコレート	White chocolate
+ja	ミネラルウォーター	Mineral water
+ja	鉱泉水	Mineral water
+ja	御田	Oden
+ja	お田	Oden
+ja	お握り	Onigiri
+ja	御握り	Onigiri
+ja	お好み焼	Okonomiyaki
+ja	しゃぶしゃぶ	Shabu-shabu
+ja	ねた	Ingredients
+ja	ネタ	Ingredients
+ja	イクラ	Salted salmon roe
+ja	ウェルダン	Well-done
+ja	ウエルダン	Well-done
+ja	オードブル	Hors d'oeuvre
+ja	オードーブル	Hors d'oeuvre
+ja	ＯＦＦ	Low-
+ja	オフ	Low-
+ja	カステラ	Castella
+ja	カステーラ	Castella
+ja	カツ	Cutlet
+ja	かつ	Cutlet
+ja	カルメラ	Honeycomb toffee
+ja	カルメル	Honeycomb toffee
+ja	咖哩	Curry
+ja	咖喱	Curry
+ja	沈菜	Kimchi
+ja	キムチ	Kimchi
+ja	キャビア	Caviar
+ja	クッキー	Cookie
+ja	クラッカー	Cracker
+ja	クラッカ	Cracker
+ja	グラタン	Gratin
+ja	コロッケ	Croquette
+ja	サーロイン	Sirloin
+ja	サラダ	Salad
+ja	サラド	Salad
+ja	サルサ	Salsa
+ja	サンデー	Sundae
+ja	サンドイッチ	Sandwich
+ja	サンドウィッチ	Sandwich
+ja	シチュー	Stew
+ja	シチュウ	Stew
+ja	シュークリーム	Cream puff
+ja	成吉思汗	Jingisukan
+ja	ジンギス汗	Jingisukan
+ja	スープ	Soup
+ja	スパゲティ	Spaghetti
+ja	スポンジケーキ	Sponge cake
+ja	スライダー	Slider
+ja	スライダ	Slider
+ja	ゼリー	Jello
+ja	ジェリー	Jello
+ja	ソーセージ	Sausage
+ja	チッキン	Chicken
+ja	チョコ	Chocolate
+ja	ツナ	Tuna
+ja	テキ	Beefsteak
+ja	トースト	Toast
+ja	トリュフ	Chocolate truffle
+ja	ヌードル	Noodle
+ja	ハム	Ham
+ja	ハンバーガー	Hamburger
+ja	ハンバーグ	Hamburg steak
+ja	バーガー	Burger
+ja	ＢＢＱ	Barbecue
+ja	バーベＱ	Barbecue
+ja	バウムクーヘン	Baumkuchen
+ja	バームクーヘン	Baumkuchen
+ja	パイ	Pie
+ja	ピラフ	Pilaf
+ja	ファルス	Stuffing
+ja	ファース	Stuffing
+ja	フォアグラ	Foie gras
+ja	フォワグラ	Foie gras
+ja	フライ	Deep-fried food
+ja	フライドチキン	Fried chicken
+ja	フランクフルト	Frankfurter
+ja	フレンチ	French food
+ja	ブレッド	Bread
+ja	ブレット	Bread
+ja	プリン	Pudding
+ja	ポテトチップス	Potato chips
+ja	ポトフ	Pot-au-feu
+ja	ポトフー	Pot-au-feu
+ja	マーガリン	Margarine
+ja	ミート	Meat
+ja	ムース	Mousse
+ja	メレンゲ	Meringue
+ja	ヨーグルト	Yogurt
+ja	ヨウグルト	Yogurt
+ja	ラード	Lard
+ja	ラビオリ	Ravioli
+ja	ラム	Lamb
+ja	リゾット	Risotto
+ja	ルー	Roux
+ja	ルウ	Roux
+ja	握り	Onigiri
+ja	にぎり	Onigiri
+ja	にぎり寿司	Nigirizushi
+ja	握り寿司	Nigirizushi
+ja	あめ	Candy
+ja	塩焼き	Grilling with salt
+ja	塩焼	Grilling with salt
+ja	塩から	Shiokara
+ja	下火	Heat applied from below
+ja	したび	Heat applied from below
+ja	開く	To cut open
+ja	ひらく	To cut open
+ja	かゆ	Thin rice porridge
+ja	寒天	Agar-agar
+ja	かんてん	Agar-agar
+ja	甘酢	Sweet vinegar
+ja	あまず	Sweet vinegar
+ja	うし	Beef
+ja	そば	Soba
+ja	結び	Onigiri
+ja	むすび	Onigiri
+ja	おせち料理	Osechi
+ja	お節料理	Osechi
+ja	えだまめ	Edamame
+ja	煮物	Nimono
+ja	煮もの	Nimono
+ja	たね	Ingredient
+ja	出し	Dashi
+ja	出汁	Dashi
+ja	焼き蕎麦	Yakisoba
+ja	焼き魚	Grilled fish
+ja	焼魚	Grilled fish
+ja	酢の物	Vinegared dish
+ja	酢のもの	Vinegared dish
+ja	石畳	Pavé
+ja	煎餅	Rice cracker
+ja	煎餠	Rice cracker
+ja	カキ氷	Shaved ice
+ja	団子	Dango
+ja	だんご	Dango
+ja	通す	To heat thorougly
+ja	徹す	To heat thorougly
+ja	漬け物	Tsukemono
+ja	てんどん	Tempura donburi
+ja	天ぷら	Tempura
+ja	天麩羅	Tempura
+ja	豚カツ	Tonkatsu
+ja	豚かつ	Tonkatsu
+ja	なべ	Stew
+ja	南蛮	Nanban
+ja	なんばん	Nanban
+ja	軟骨	Nankotsu
+ja	すき焼き	Sukiyaki
+ja	すき焼	Sukiyaki
+ja	しろ	Skewered grilled pig intestine
+ja	ひも	Small intestine
+ja	味付け	Seasoning
+ja	味つけ	Seasoning
+ja	未醤	Miso
+ja	みそ汁	Miso soup
+ja	油揚げ	Abura-age
+ja	油揚	Abura-age
+ja	揚げ物	Deep-fried food
+ja	揚げもの	Deep-fried food
+ja	チャーハン	Chinese-style fried rice
+ja	ギョーザ	Gyoza
+ja	饂飩	Udon
+ja	うどん	Udon
+ja	しお	Saltiness
+ja	春雨	Glass noodles
+ja	はるさめ	Glass noodles
+ja	お菜	Small dish
+ja	お数	Small dish
+ja	寿司	Sushi
+ja	蛸焼き	Takoyaki
+ja	卵焼き	Rolled egg
+ja	茶漬け	Chazuke
+ja	茶漬	Chazuke
+ja	照り焼き	Teriyaki
+ja	照焼	Teriyaki
+ja	握り飯	Onigiri
+ja	にぎり飯	Onigiri
+ja	巻物	Makizushi
+ja	巻き物	Makizushi
+ja	焼鳥	Yakitori
+ja	親子丼	chicken and egg rice bowl	parent.and.child (?:rice )?bowl|oyakodon
+ja	たぬき	tempura bit	raccoon(?: dog)?
+ja	きつね	fried tofu	fox
+ja	月見	raw egg	moon ?viewing|tsukimi
+ja	砂肝	gizzard	sand liver
+ja	手羽先	chicken wings	tebasaki
+ja	替玉	extra noodles	substitute|replacement ball
+ja	替え玉	extra noodles	substitute|replacement ball
+ja	かしら	pork cheek	heads?
+ja	はつ	heart	first
+ja	お通し	appetizer	through|pass
+ja	ハイ	highball	high
+ja	モダン焼	savory pancake with noodles	modern (?:ware|grill|yaki)
+ko	공기밥	Bowl of rice
+ko	곱창	Beef intestines
+ko	막창	Grilled beef stomach
+ko	대창	Large intestines
+ko	양념갈비	Marinated ribs
+ko	돼지양념갈비	Marinated pork ribs
+ko	돼지갈비	Pork ribs
+ko	소갈비	Beef ribs
+ko	갈비탕	Short rib soup
+ko	갈비찜	Braised short ribs
+ko	LA갈비	Cross-cut short ribs
+ko	삼겹살	Pork belly
+ko	오겹살	Pork belly with skin
+ko	목살	Pork neck
+ko	항정살	Pork jowl
+ko	차돌박이	Thin-sliced beef brisket
+ko	꽃등심	Ribeye
+ko	등심	Sirloin
+ko	안심	Tenderloin
+ko	안창살	Skirt steak
+ko	토시살	Hanging tender
+ko	살치살	Chuck flap
+ko	육회	Beef tartare
+ko	한우육회	Korean beef tartare
+ko	육사시미	Raw sliced beef
+ko	불고기	Bulgogi (marinated beef)
+ko	소불고기	Beef bulgogi
+ko	제육볶음	Spicy stir-fried pork
+ko	닭갈비	Spicy stir-fried chicken
+ko	닭도리탕	Spicy braised chicken
+ko	닭볶음탕	Spicy braised chicken
+ko	찜닭	Soy-braised chicken
+ko	삼계탕	Ginseng chicken soup
+ko	닭한마리	Whole chicken pot
+ko	양념치킨	Sweet and spicy fried chicken
+ko	후라이드치킨	Fried chicken
+ko	족발	Braised pig's feet
+ko	보쌈	Boiled pork with wraps
+ko	순대	Blood sausage
+ko	순대국	Blood sausage soup
+ko	감자탕	Pork bone stew
+ko	뼈해장국	Pork bone hangover soup
+ko	해장국	Hangover soup
+ko	설렁탕	Ox bone soup
+ko	곰탕	Beef bone soup
+ko	육개장	Spicy beef soup
+ko	부대찌개	Army stew (sausage and ham)
+ko	김치찌개	Kimchi stew
+ko	된장찌개	Soybean paste stew
+ko	순두부찌개	Soft tofu stew
+ko	청국장	Fermented soybean stew
+ko	동태찌개	Pollock stew
+ko	매운탕	Spicy fish stew
+ko	해물탕	Seafood stew
+ko	아구찜	Spicy braised monkfish
+ko	낙지볶음	Spicy stir-fried octopus
+ko	산낙지	Live octopus
+ko	쭈꾸미	Baby octopus
+ko	오징어볶음	Spicy stir-fried squid
+ko	간장게장	Soy-marinated crab
+ko	양념게장	Spicy marinated crab
+ko	회덮밥	Raw fish rice bowl
+ko	모듬회	Assorted raw fish
+ko	물회	Cold raw fish soup
+ko	광어	Flounder
+ko	우럭	Rockfish
+ko	고등어구이	Grilled mackerel
+ko	갈치조림	Braised cutlassfish
+ko	황태	Dried pollock
+ko	비빔밥	Bibimbap (rice with vegetables)
+ko	돌솥비빔밥	Stone pot bibimbap
+ko	김밥	Rice rolls
+ko	참치김밥	Tuna rice rolls
+ko	냉면	Cold noodles
+ko	물냉면	Cold noodles in broth
+ko	비빔냉면	Spicy cold noodles
+ko	막국수	Buckwheat noodles
+ko	들기름막국수	Buckwheat noodles with perilla oil
+ko	칼국수	Knife-cut noodles
+ko	수제비	Hand-pulled dough soup
+ko	잔치국수	Banquet noodles
+ko	콩국수	Noodles in cold soy milk
+ko	비빔국수	Spicy mixed noodles
+ko	잡채	Glass noodles with vegetables
+ko	떡볶이	Spicy rice cakes
+ko	라볶이	Spicy rice cakes with ramen
+ko	떡국	Rice cake soup
+ko	만두	Dumplings
+ko	만두국	Dumpling soup
+ko	군만두	Fried dumplings
+ko	파전	Scallion pancake
+ko	해물파전	Seafood scallion pancake
+ko	김치전	Kimchi pancake
+ko	녹두전	Mung bean pancake
+ko	빈대떡	Mung bean pancake
+ko	감자전	Potato pancake
+ko	부침개	Savory pancake
+ko	튀김	Fritters
+ko	오뎅	Fish cakes
+ko	어묵	Fish cakes
+ko	계란말이	Rolled omelet
+ko	계란찜	Steamed egg
+ko	누룽지	Scorched rice
+ko	누룽지탕	Scorched rice soup
+ko	볶음밥	Fried rice
+ko	오므라이스	Omelet rice
+ko	돈까스	Pork cutlet
+ko	짜장면	Noodles in black bean sauce
+ko	짬뽕	Spicy seafood noodle soup
+ko	탕수육	Sweet and sour pork
+ko	깍두기	Radish kimchi
+ko	반찬	Side dishes
+ko	상차림비	Table setting fee
+ko	음료수	Soft drinks
+ko	소주	Soju
+ko	맥주	Beer
+ko	생맥주	Draft beer
+ko	막걸리	Rice wine
+ko	복분자	Raspberry wine
+ko	사이다	Lemon-lime soda
+ko	식혜	Sweet rice drink
+ko	수정과	Cinnamon punch
+ko	팥빙수	Shaved ice with red beans
+ko	호떡	Sweet filled pancake
+ko	한우	Korean beef
+ko	수입산	Imported
+ko	국내산	Domestic
+ko	추가	Extra
+ko	식사	Meals
+ko	안주	Bar snacks
+ko	주류	Alcohol
+ko	효소	Enzyme
+ko	버터	Butter
+ko	락토스	Lactose
+ko	크림	Cream
+ko	치즈	Cheese
+ko	소금	Salt
+ko	래빗	Rabbit
+ko	베이컨	Bacon
+ko	콜라겐	Collagen
+ko	기름	Oil
+ko	지방	Fat
+ko	식물성 기름	Vegetable oil
+ko	아마인유	Linseed oil
+ko	팜유	Palm oil
+ko	올리브유	Olive oil
+ko	해바라기 기름	Sunflower oil
+ko	방향유	Essential oil
+ko	식초	Vinegar
+ko	에탄올	Ethanol
+ko	테킬라	Tequila
+ko	포도주	Wine
+ko	브랜디	Brandy
+ko	사과주	Cider
+ko	연기	Smoke
+ko	보리	Barley
+ko	엿기름	Malt
+ko	메밀	Buckwheat
+ko	귀리	Oat
+ko	호밀	Rye
+ko	옥수수	Corn
+ko	찹쌀	Glutinous rice
+ko	첨가당	Added sugar
+ko	단당류	Monosaccharide
+ko	설탕	Sugar
+ko	흰 설탕	White sugar
+ko	사탕수수	Sugarcane
+ko	수크로스	Sucrose
+ko	당밀	Molasses
+ko	시럽	Syrup
+ko	글루코스	Glucose
+ko	프럭토스	Fructose
+ko	옥수수 시럽	Corn syrup
+ko	초콜릿	Chocolate
+ko	다크 초콜릿	Dark chocolate
+ko	얼음	Ice
+ko	효모	Yeast
+ko	살구	Apricot
+ko	바나나	Banana
+ko	매실	Plum
+ko	사과	Apple
+ko	사과 주스	Apple juice
+ko	귤속	Citrus fruit
+ko	금귤	Kumquat
+ko	라임	Lime
+ko	오렌지 주스	Orange juice
+ko	블랙베리	Blackberry
+ko	카람볼라	Carambola
+ko	버찌	Cherry
+ko	구즈베리	Gooseberry
+ko	참다래	Kiwifruit
+ko	리치	Lychee
+ko	수박	Watermelon
+ko	파파야	Papaya
+ko	딸기	Strawberry
+ko	포도	Grape
+ko	건포도	Raisin
+ko	타마린드	Tamarind
+ko	왕고들빼기속	Lettuce
+ko	상추	Lettuce
+ko	시금치	Spinach
+ko	브로콜리	Broccoli
+ko	배추	Chinese cabbage
+ko	방울다다기	Brussels sprouts
+ko	셀러리	Celery
+ko	대나무	Bamboo
+ko	파류	Spring onion
+ko	셜롯	Shallot
+ko	대파	Leek
+ko	마늘	Garlic
+ko	알뿌리	Tuber
+ko	당근	Carrot
+ko	고구마	Sweet potato
+ko	카사바	Cassava
+ko	토란	Taro
+ko	가지	Aubergine
+ko	뚱딴지	Jerusalem artichoke
+ko	설탕당근	Parsnip
+ko	고추	Chili pepper
+ko	순무	Turnip
+ko	호박	Pumpkin
+ko	협과	Legume
+ko	누에콩	Broad bean
+ko	완두	Pea
+ko	병아리콩	Chickpea
+ko	견과	Nut
+ko	헤이즐넛	Hazelnut
+ko	쿠민	Cumin
+ko	참깨	Sesame
+ko	해바라기 씨	Sunflower seed
+ko	미소	Miso
+ko	울금	Turmeric
+ko	육계나무	Cinnamon
+ko	정향나무	Clove
+ko	큰노랑꽃자리풀	Fenugreek
+ko	생강	Ginger
+ko	겨자 소스	Mustard
+ko	머스터드	Mustard
+ko	팔각	Star anise
+ko	멘타	Mint
+ko	박하	Peppermint
+ko	고수	Coriander
+ko	장미수	Rose water
+ko	부상화	Chinese hibiscus
+ko	잇꽃	Safflower
+ko	홍차	Black tea
+ko	녹차	Green tea
+ko	바닐라	Vanilla
+ko	조류	Algae
+ko	생선	Fish
+ko	물고기	Fish
+ko	멸치과	Anchovy
+ko	대서양연어	Atlantic salmon
+ko	정어리	Sardine
+ko	가쓰오부시	Katsuobushi
+ko	황새치	Swordfish
+ko	연체동물	Mollusc
+ko	갑오징어목	Cuttlefish
+ko	달팽이	Snail
+ko	살오징어목	Squid
+ko	갑각류	Crustacean
+ko	바닷가재	Lobster
+ko	벌꿀	Honey
+ko	로열젤리	Royal jelly
+ko	꽃가루	Pollen
+ko	카페인	Caffeine
+ko	커피	Coffee
+ko	칠면조	Turkey
+ko	파스타	Pasta
+ko	스파게티	Spaghetti
+ko	바게트	Baguette
+ko	와플	Waffle
+ko	비스킷	Biscuit
+ko	케이크	Cake
+ko	크레프	Crêpe
+ko	두부	Tofu
+ko	소금물	Brine
+ko	두유	Soy milk
+ko	오믈렛	Omelette
+ko	아이스크림	Ice cream
+ko	소스	Sauce
+ko	케첩	Ketchup
+ko	마요네즈	Mayonnaise
+ko	미림	Mirin
+ko	간장	Soy sauce
+ko	발효 식품	Fermented foods
+ko	발효 음료	Fermented drinks
+ko	글뤼바인	Mulled wines
+ko	유제품	Dairies
+ko	땅콩버터	Peanut butters
+ko	식품 첨가물	Food additives
+ko	향미	Flavors
+ko	글루탐산 나트륨	Monosodium glutamate
+ko	브레첼	Pretzel
+ko	식이 보충제	Dietary supplements
+ko	카로티노이드	Carotenoids
+ko	카로틴	Carotene
+ko	셀룰레이스	Cellulase
+ko	락테이스	Lactase
+ko	케피르	Kefir
+ko	유청	Whey
+ko	에멘탈 치즈	Emmental
+ko	파르미자노 레자노	Parmigiano reggiano
+ko	블루 치즈	Blue cheese
+ko	천일염	Sea salt
+ko	아이오딘화 나트륨	Sodium iodide
+ko	말고기	Horse meat
+ko	돼지 껍데기	Pork rind
+ko	아르간기름	Argan oil
+ko	야자유	Coconut oil
+ko	참기름	Sesame oil
+ko	순참기름	Virgin sesame oil
+ko	천연 참기름	Virgin sesame oil
+ko	생선기름	Fish oil
+ko	리큐어	Liqueur
+ko	샴페인	Champagne
+ko	발포성 포도주	Sparkling wine
+ko	백포도주	White wine
+ko	적포도주	Red wine
+ko	포르투 포도주	Port
+ko	바닐린	Vanillin
+ko	듀럼밀	Durum wheat
+ko	서곡	Millet
+ko	납작귀리	Oat flakes
+ko	퀴노아	Quinoa
+ko	말토스	Maltose
+ko	단백질	Protein
+ko	카세인	Casein
+ko	화이트 초콜릿	White chocolate
+ko	탄산수	Carbonated water
+ko	과일	Fruit
+ko	온주귤	Citrus unshiu
+ko	그레이프프루트	Grapefruit
+ko	오렌지	Orange
+ko	쓴귤	Bitter orange
+ko	코코넛워터	Coconut water
+ko	캔털루프	Cantaloupe
+ko	동아	Wax gourd
+ko	라즈베리	Raspberry
+ko	포도 주스	Grape juice
+ko	물냉이	Watercress
+ko	큰다닥냉이	Garden cress
+ko	서양민들레	Dandelion
+ko	파슬리	Parsley
+ko	케일	Kale
+ko	자우어크라우트	Sauerkraut
+ko	회향	Fennel
+ko	아티초크	Artichoke
+ko	차이브	Chives
+ko	뿌리채소	Root vegetable
+ko	타피오카	Tapioca
+ko	매시트 포테이토	Mashed potato
+ko	단고추	Bell pepper
+ko	올스파이스나무	Allspice
+ko	남방개	Water chestnut
+ko	동양계 호박	Butternut squash
+ko	주키니호박	Courgette
+ko	강낭콩	Beans
+ko	녹두	Mung bean
+ko	렌즈콩	Lentils
+ko	땅콩	Peanut
+ko	호박씨	Pumpkin seed
+ko	조미료	Condiment
+ko	로즈메리	Rosemary
+ko	레몬그래스	Lemongrass
+ko	서양톱풀	Achillea millefolium
+ko	바질	Basil
+ko	세이지	Sage
+ko	수레국화	Cornflower
+ko	라벤더속	Lavender
+ko	레몬밤	Lemon balm
+ko	민감초	Liquorice
+ko	퀴닌	Quinine
+ko	루이보스	Rooibos
+ko	로젤	Roselle flower
+ko	고추냉이	Wasabi
+ko	버섯	Mushroom
+ko	식용 버섯	Mushroom
+ko	꾀꼬리버섯	Golden chanterelle
+ko	목이	Wood ear
+ko	민물고기	Freshwater fish
+ko	나일농어	Nile perch
+ko	다랑어속	Tuna
+ko	날개다랑어	Albacore
+ko	도미	Common bream
+ko	실꼬리돔과	Threadfin bream
+ko	도미과	Seabream
+ko	송어류	Trout
+ko	무지개송어	Rainbow trout
+ko	가재	Crayfish
+ko	닭새우과	Spiny lobster
+ko	육회	beef tartare	raw meat|six times|sixth
+ko	막창	grilled beef stomach	makchang
+ko	사이다	lemon-lime soda	cider
+ko	부대찌개	army stew	unit stew|troop stew
+ko	회	raw fish	times|society
+ko	뼈해장국	pork bone hangover	bone hangover
+ko	파전	scallion pancake	before green onion|wave war
+th	ผัดไทย	Pad Thai
+th	ผัดไท	Pad Thai
+th	ต้มยำกุ้ง	Spicy shrimp soup
+th	ต้มยำ	Spicy sour soup
+th	ต้มข่าไก่	Chicken coconut soup
+th	แกงเขียวหวาน	Green curry
+th	แกงเขียวหวานไก่	Green curry with chicken
+th	แกงเผ็ด	Red curry
+th	แกงส้ม	Sour curry
+th	แกงส้มชะอมกุ้ง	Sour curry with acacia omelet and shrimp
+th	แกงจืด	Clear soup
+th	แกงมัสมั่น	Massaman curry
+th	พะแนง	Panang curry
+th	ต้มโป๊ะแตก	Spicy seafood soup
+th	ส้มตำ	Green papaya salad
+th	ส้มตำไทย	Thai papaya salad
+th	ส้มตำปู	Papaya salad with crab
+th	ลาบ	Spicy minced meat salad
+th	ลาบหมู	Spicy minced pork salad
+th	น้ำตก	Spicy grilled meat salad
+th	น้ำตกหมู	Spicy grilled pork salad
+th	ยำวุ้นเส้น	Glass noodle salad
+th	ยำรวมมิตร	Mixed spicy salad
+th	ยำทะเล	Seafood salad
+th	ยำสาหร่ายทะเล	Spicy seaweed salad
+th	ยำรวมญาติ	Mixed spicy salad
+th	ยำ	Spicy salad
+th	กุ้งแช่น้ำปลา	Raw shrimp in fish sauce
+th	กุ้งเผา	Grilled prawns
+th	กุ้งอบวุ้นเส้น	Prawns with glass noodles
+th	ทอดมัน	Fish cakes
+th	ทอดมันปลา	Fish cakes
+th	ทอดมันกุ้ง	Shrimp cakes
+th	ปลาทอด	Fried fish
+th	ปลาหมึก	Squid
+th	ปลากะพง	Sea bass
+th	ปลากะพงนึ่งมะนาว	Steamed sea bass with lime
+th	ปลาหมึกย่าง	Grilled squid
+th	ปูผัดผงกะหรี่	Crab in curry powder
+th	หอยทอด	Oyster omelet
+th	หอยแมลงภู่	Mussels
+th	หอยลาย	Clams
+th	หอยนางรม	Oysters
+th	ผัดกะเพรา	Stir-fry with holy basil
+th	กะเพราหมูสับ	Minced pork with holy basil
+th	กะเพราไก่	Chicken with holy basil
+th	ผัดซีอิ๊ว	Stir-fried noodles with soy sauce
+th	ราดหน้า	Noodles in gravy
+th	ก๋วยเตี๋ยว	Noodle soup
+th	ก๋วยเตี๋ยวเรือ	Boat noodles
+th	ก๋วยจั๊บ	Rolled noodle soup
+th	บะหมี่	Egg noodles
+th	บะหมี่เกี๊ยว	Egg noodles with wontons
+th	เกี๊ยว	Wontons
+th	เย็นตาโฟ	Pink noodle soup
+th	ข้าวผัด	Fried rice
+th	ข้าวผัดปู	Crab fried rice
+th	ข้าวผัดกุ้ง	Shrimp fried rice
+th	ข้าวมันไก่	Chicken rice
+th	ข้าวขาหมู	Pork leg on rice
+th	ข้าวหมูแดง	Red pork on rice
+th	ข้าวหมูกรอบ	Crispy pork on rice
+th	ข้าวซอย	Curry noodle soup
+th	ข้าวเหนียว	Sticky rice
+th	ข้าวเหนียวมะม่วง	Mango sticky rice
+th	ข้าวสวย	Steamed rice
+th	ข้าวเปล่า	Plain rice
+th	ข้าวต้ม	Rice soup
+th	โจ๊ก	Rice porridge
+th	ไข่เจียว	Omelet
+th	ไข่ดาว	Fried egg
+th	หมูปิ้ง	Grilled pork skewers
+th	หมูสะเต๊ะ	Pork satay
+th	ไก่ย่าง	Grilled chicken
+th	ไก่ทอด	Fried chicken
+th	คอหมูย่าง	Grilled pork neck
+th	หมูกรอบ	Crispy pork
+th	เป็ดย่าง	Roast duck
+th	ผัดผักบุ้ง	Stir-fried water spinach
+th	ผักบุ้งไฟแดง	Stir-fried water spinach
+th	ผัดผักรวม	Stir-fried mixed vegetables
+th	ปอเปี๊ยะทอด	Fried spring rolls
+th	ไส้กรอกอีสาน	Isan sausage
+th	ไส้อั่ว	Northern sausage
+th	แหนม	Fermented pork sausage
+th	น้ำพริก	Chili dip
+th	น้ำเปล่า	Water
+th	น้ำแข็ง	Ice
+th	ชาเย็น	Thai iced tea
+th	กาแฟเย็น	Iced coffee
+th	โอเลี้ยง	Iced black coffee
+th	น้ำมะพร้าว	Coconut water
+th	น้ำส้ม	Orange juice
+th	กล้วยทอด	Fried bananas
+th	บัวลอย	Rice balls in coconut milk
+th	ลอดช่อง	Pandan noodles in coconut milk
+th	ทับทิมกรอบ	Water chestnuts in coconut milk
+th	ไอติม	Ice cream
+th	จานเดียว	One-plate meals
+th	พิเศษ	Large
+th	ธรรมดา	Regular
+th	เอนไซม์	Enzyme
+th	เนย	Butter
+th	นม	Milk
+th	น้ำนม	Milk
+th	แล็กโทส	Lactose
+th	ครีม	Cream
+th	เนยแข็ง	Cheese
+th	เกลือ	Salt
+th	เกลือแกง	Salt
+th	กระต่าย	Rabbit
+th	แกะ	Sheep
+th	ม้า	Horse
+th	เบคอน	Bacon
+th	คอลลาเจน	Collagen
+th	น้ำมัน	Oil
+th	ไขมัน	Fat
+th	น้ำมันพืช	Vegetable oil
+th	น้ำมันเมล็ดฝ้าย	Linseed oil
+th	น้ำมันปาล์ม	Palm oil
+th	น้ำมันมะกอก	Olive oil
+th	น้ำมันดอกทานตะวัน	Sunflower oil
+th	น้ำมันหอมระเหย	Essential oil
+th	น้ำส้มสายชู	Vinegar
+th	เอทานอล	Ethanol
+th	ยิน	Gin
+th	เตกิลา	Tequila
+th	ไวน์	Wine
+th	บรั่นดี	Brandy
+th	ไซเดอร์	Cider
+th	ควัน	Smoke
+th	ข้าวสาลี	Wheat
+th	ข้าวบาร์เลย์	Barley
+th	บาร์เลย์	Barley
+th	มอลต์	Malt
+th	บักวีต	Buckwheat
+th	ข้าวโอ๊ต	Oat
+th	ข้าวไรย์	Rye
+th	ข้าวโพด	Corn
+th	ข้าว	Rice
+th	น้ำตาลที่เพิ่ม	Added sugar
+th	น้ำตาล	Sugar
+th	น้ำตาลทรายขาว	White sugar
+th	อ้อย	Sugarcane
+th	ซูโครส	Sucrose
+th	กากน้ำตาล	Molasses
+th	ยาน้ำเชื่อม	Syrup
+th	กลูโคส	Glucose
+th	ฟรักโทส	Fructose
+th	น้ำเชื่อมข้าวโพด	Corn syrup
+th	ช็อกโกแลต	Chocolate
+th	ดาร์กช็อกโกแลต	Dark chocolate
+th	น้ำ	Water
+th	ยีสต์	Yeast
+th	แอพริคอต	Apricot
+th	กล้วย	Banana
+th	ลูกแพร์	Pear
+th	พรุน	Plum
+th	พลัม	Plum
+th	แอปเปิล	Apple
+th	น้ำเอปเปิ้	Apple juice
+th	สกุลส้ม	Citrus fruit
+th	ส้มจี๊ด	Kumquat
+th	มะนาว	Lime
+th	แบล็กเบอร์รี	Blackberry
+th	มะเฟือง	Carambola
+th	เชอร์รี่	Cherry
+th	కేశ ఉసిరీ	Gooseberry
+th	กีวี	Kiwifruit
+th	ลิ้นจี่	Lychee
+th	แตงโม	Watermelon
+th	มะละกอ	Papaya
+th	สตรอว์เบอร์รี	Strawberry
+th	องุ่น	Grape
+th	ลูกเกด	Raisin
+th	มะขาม	Tamarind
+th	สกุลผักกาดหอม	Lettuce
+th	ผักกาดหอม	Lettuce
+th	ปวยเล้ง	Spinach
+th	บรอกโคลี	Broccoli
+th	ผักกาดขาว	Chinese cabbage
+th	กะหล่ำดาว	Brussels sprouts
+th	ขึ้นฉ่าย	Celery
+th	ไผ่	Bamboo
+th	หอมต้นเดี่ยว	Spring onion
+th	หอมแดง	Shallot
+th	กระเทียมต้น	Leek
+th	กระเทียม	Garlic
+th	หัว	Tuber
+th	แคร์รอต	Carrot
+th	มันเทศ	Sweet potato
+th	มันสำปะหลัง	Cassava
+th	เผือก	Taro
+th	มะเขือยาว	Aubergine
+th	แก่นตะวัน	Jerusalem artichoke
+th	พาซนิพ	Parsnip
+th	พริก	Chili pepper
+th	சிகப்பு முள்ளங்கி	Turnip
+th	ฟักทองอเมริกัน	Pumpkin
+th	ถั่ว	Legume
+th	ถั่วปากอ้า	Broad bean
+th	ถั่วลันเตา	Pea
+th	ถั่วหัวช้าง	Chickpea
+th	ลูก	Nut
+th	เฮเซลนัต	Hazelnut
+th	ยีหร่า	Cumin
+th	งา	Sesame
+th	เมล็ดทานตะวัน	Sunflower seed
+th	มิโซะ	Miso
+th	ขมิ้น	Turmeric
+th	อบเชย	Cinnamon
+th	กานพลู	Clove
+th	ลูกซัด	Fenugreek
+th	ขิง	Ginger
+th	มัสตาร์ด	Mustard
+th	โป๊ยกั้ก	Star anise
+th	ผักชีลาว	Dill
+th	มินต์	Mint
+th	เปปเปอร์มินต์	Peppermint
+th	ผักชี	Coriander
+th	น้ำดอกไม้เทศ	Rose water
+th	ชบา	Chinese hibiscus
+th	คำฝอย	Safflower
+th	ชา	Tea
+th	ชาดำ	Black tea
+th	ชาเขียว	Green tea
+th	วานิลลา	Vanilla
+th	สาหร่าย	Algae
+th	ปลา	Fish
+th	วงศ์ปลาแมว	Anchovy
+th	ปลาแซลมอนแอตแลนติก	Atlantic salmon
+th	ปลาซาร์ดีนยุโรป	Sardine
+th	คัตสึโอบูชิ	Katsuobushi
+th	ปลากระโทงดาบ	Swordfish
+th	มอลลัสกา	Mollusc
+th	หมึกกระดอง	Cuttlefish
+th	หอยทาก	Snail
+th	หมึกกล้วย	Squid
+th	ครัสเตเชียน	Crustacean
+th	ปู	Crab
+th	ล็อบสเตอร์	Lobster
+th	น้ำผึ้ง	Honey
+th	นมผึ้ง	Royal jelly
+th	ละอองเรณู	Pollen
+th	กาเฟอีน	Caffeine
+th	กาแฟ	Coffee
+th	ไก่	Chicken
+th	ไก่งวง	Turkey
+th	ไข่	Egg
+th	กระดูก	Bone
+th	พาสตา	Pasta
+th	สปาเกตตี	Spaghetti
+th	ขนมปัง	Bread
+th	บาแก็ต	Baguette
+th	Waffel	Waffle
+th	บิสกิต	Biscuit
+th	เค้ก	Cake
+th	เครป	Crêpe
+th	เต้าหู้	Tofu
+th	น้ำเกลือเข้มข้น	Brine
+th	น้ำเต้าหู้	Soy milk
+th	ไอศกรีม	Ice cream
+th	ซอส	Sauce
+th	ซอสมะเขือเทศ	Ketchup
+th	มายองเนส	Mayonnaise
+th	มิริง	Mirin
+th	ซีอิ๊ว	Soy sauce
+th	อาหารหมัก	Fermented foods
+th	เครื่องดื่มหมัก	Fermented drinks
+th	ไวน์ร้อน	Mulled wines
+th	เหล้ารัม	Rums
+th	ผลิตภัณฑ์จากนม	Dairies
+th	ผลิตภัณฑ์นม	Dairies
+th	เนยถั่วลิสง	Peanut butters
+th	วัตถุเจือปนอาหาร	Food additives
+th	รส	Flavors
+th	โมโนโซเดียมกลูตาเมต	Monosodium glutamate
+th	เพรตเซล	Pretzel
+th	อาหารเสริม	Dietary supplements
+th	แคโรทีน	Carotene
+th	คีเฟอร์	Kefir
+th	หางนม	Whey
+th	บลูชีส	Blue cheese
+th	เกลือสมุทร	Sea salt
+th	โซเดียมไอโอไดด์	Sodium iodide
+th	แคบหมู	Pork rind
+th	น้ำมันอาร์แกน	Argan oil
+th	วานิลลิน	Vanillin
+th	เกล็ดข้าวโอ๊ต	Oat flakes
+th	กีนัว	Quinoa
+th	โปรตีน	Protein
+th	เคซีน	Casein
+th	ไวต์ช็อกโกแลต	White chocolate
+th	น้ำแร่	Mineral water
+th	โซดา	Carbonated water
+th	ถั่วเหลือง	Soya bean
+th	เกรปฟรูต	Grapefruit
+th	ส้มซ่า	Bitter orange
+th	แคนตาลูป	Cantaloupe
+th	ฟักเขียว	Wax gourd
+th	แรสเบอร์รี	Raspberry
+th	น้ำองุ่น	Grape juice
+th	เทียนแดง	Garden cress
+th	เซาเออร์เคราท์	Sauerkraut
+th	ผักชีล้อม	Fennel
+th	มันฝรั่งบด	Mashed potato
+th	พริกหยวก	Bell pepper
+th	ออลสไปซ์	Allspice
+th	แห้วทรงกระเทียม	Water chestnut
+th	ถั่วเขียว	Mung bean
+th	ถั่วลิสง	Peanut
+th	โรสแมรี	Rosemary
+th	ตะไคร้	Lemongrass
+th	คอร์นฟลาวเวอร์	Cornflower
+th	ลาเวนเดอร์	Lavender
+th	สะระแหน่	Lemon balm
+th	ชะเอมเทศ	Liquorice
+th	กระเจี๊ยบเปรี้ยว	Roselle flower
+th	วาซาบิ	Wasabi
+th	เห็ด	Mushroom
+th	เห็ดพอร์ชินี	Cep
+th	เห็ดหูหนู	Wood ear
+th	ปลาน้ำจืด	Freshwater fish
+th	ปลากะพงแม่น้ำไนล์	Nile perch
+th	ปลาแซลมอน	Salmon
+th	ปลาทูน่า	Tuna
+th	ปลาทูน่าครีบยาว	Albacore
+th	ปลาโอแถบ	Skipjack tuna
+th	วงศ์ปลาจาน	Seabream
+th	ปลาเรนโบว์เทราต์	Rainbow trout
+th	เครย์ฟิช	Crayfish
+th	กุ้งมังกร	Spiny lobster
+th	กุ้งฝอย	Shrimp
+th	ไข่ขาว	Egg white
+th	เมอแร็งก์	Meringue
+th	ไข่แดง	Egg yolk
+th	เนยเทียม	Margarine
+th	ชีส	Cheeses
+th	กลุ่มผลิตภัณฑ์นม	Milks
+th	นมเปรี้ยว	Yogurts
+th	ซอสฮอยซิน	Hoisin sauces
+th	มอนเตอเรย์แจ็ก	Monterey Jack
+th	มอซซาเรลลา	Mozzarella
+th	เกลือเสริมไอโอดีน	Iodised salt
+th	เกลือบริโภคเสริมไอโอดีน	Iodised salt
+th	เนยใส	Clarified butter
+th	เนยโกโก้	Cocoa butter
+th	น้ำมันเรพซีด	Rapeseed oil
+th	น้ำมันรำข้าว	Rice bran oil
+th	เนยเชีย	Shea butter
+th	โปรตีนหางนม	Whey protein
+th	กลูเต็น	Gluten
+th	แครนเบอร์รี	Cranberry
+th	คลีเมนไทน์	Clementine
+th	มะกรูด	Kaffir lime
+th	พลับ	Persimmon
+th	กะหล่ำปลี	White cabbage
+th	กะหล่ำปลีม่วง	Red cabbage
+th	หน่อไม้	Bamboo shoot
+th	น้ำแคร์รอต	Carrot juice
+th	อาร์ทิโชก	Cardoon
+th	แกงส้ม	sour curry	orange curry
+th	น้ำตก	spicy grilled	waterfall
+th	ผัดผักบุ้ง	water spinach	morning glory
+th	โป๊ะแตก	spicy seafood	broken (?:sea )?lampshade|broken stake|broken pontoon
+vi	Phở	Beef noodle soup
+vi	Phở bò	Beef noodle soup
+vi	Phở gà	Chicken noodle soup
+vi	Phở bò tái chín	Noodle soup with rare and cooked beef
+vi	Phở tái	Noodle soup with rare beef
+vi	Phở chín	Noodle soup with cooked beef
+vi	Phở cuốn	Rice noodle rolls with beef
+vi	Bún bò Huế	Spicy Hue beef noodle soup
+vi	Bún chả	Grilled pork with noodles
+vi	Bún chả nướng than hoa	Charcoal-grilled pork with noodles
+vi	Bún riêu	Crab noodle soup
+vi	Bún riêu cua	Crab noodle soup
+vi	Bún đậu mắm tôm	Noodles with tofu and shrimp paste
+vi	Bún thịt nướng	Noodles with grilled pork
+vi	Bún mắm	Fermented fish noodle soup
+vi	Bánh mì	Vietnamese baguette sandwich
+vi	Bánh mì thịt	Baguette with pork
+vi	Bánh xèo	Sizzling crepe
+vi	Bánh cuốn	Steamed rice rolls
+vi	Bánh bao	Steamed bun
+vi	Bánh bèo	Steamed rice cakes
+vi	Bánh khọt	Mini savory pancakes
+vi	Bánh canh	Thick noodle soup
+vi	Bánh chưng	Square rice cake
+vi	Bánh tráng nướng	Grilled rice paper
+vi	Bánh flan	Caramel custard
+vi	Cơm tấm	Broken rice
+vi	Cơm tấm sườn	Broken rice with pork chop
+vi	Cơm tấm sườn bì chả	Broken rice with pork chop, skin and egg loaf
+vi	Cơm gà	Chicken rice
+vi	Cơm rang	Fried rice
+vi	Cơm chiên	Fried rice
+vi	Cơm rang dưa bò	Fried rice with beef and pickles
+vi	Cơm sườn	Rice with pork chop
+vi	Cơm trắng	Steamed rice
+vi	Mì xào	Fried noodles
+vi	Mì xào hải sản	Seafood fried noodles
+vi	Mì xào bò	Beef fried noodles
+vi	Mì Quảng	Quang noodles
+vi	Hủ tiếu	Pork and seafood noodle soup
+vi	Cao lầu	Hoi An noodles
+vi	Miến gà	Chicken glass noodle soup
+vi	Miến lươn	Eel glass noodle soup
+vi	Gỏi cuốn	Fresh spring rolls
+vi	Gỏi cuốn tôm thịt	Fresh rolls with shrimp and pork
+vi	Nem rán	Fried spring rolls
+vi	Chả giò	Fried spring rolls
+vi	Nem lụi	Lemongrass pork skewers
+vi	Nem chua	Fermented pork roll
+vi	Nộm	Salad
+vi	Gỏi	Salad
+vi	Nộm đu đủ	Papaya salad
+vi	Nộm đu đủ khô bò	Papaya salad with beef jerky
+vi	Gỏi gà	Chicken salad
+vi	Bò lúc lắc	Shaking beef (beef cubes)
+vi	Bò kho	Beef stew
+vi	Bò lá lốt	Beef in betel leaves
+vi	Bò bít tết	Beef steak
+vi	Bò né	Sizzling beef
+vi	Bò nhúng dấm	Beef in vinegar hot pot
+vi	Thịt kho	Caramelized pork
+vi	Thịt kho tàu	Caramelized pork and eggs
+vi	Sườn nướng	Grilled ribs
+vi	Sườn xào chua ngọt	Sweet and sour ribs
+vi	Gà nướng	Grilled chicken
+vi	Gà luộc	Boiled chicken
+vi	Vịt quay	Roast duck
+vi	Cá kho tộ	Caramelized fish in clay pot
+vi	Cá lóc	Snakehead fish
+vi	Chả cá	Grilled turmeric fish
+vi	Cá chiên	Fried fish
+vi	Tôm	Shrimp
+vi	Tôm hùm	Lobster
+vi	Mực	Squid
+vi	Mực chiên giòn	Fried squid
+vi	Ốc	Snails
+vi	Nghêu hấp	Steamed clams
+vi	Hàu nướng	Grilled oysters
+vi	Lẩu	Hot pot
+vi	Lẩu thái	Thai hot pot
+vi	Lẩu hải sản	Seafood hot pot
+vi	Canh chua	Sour soup
+vi	Canh chua cá	Sour fish soup
+vi	Canh	Soup
+vi	Rau muống xào tỏi	Water spinach with garlic
+vi	Rau muống	Water spinach
+vi	Rau xào	Stir-fried vegetables
+vi	Rau sống	Fresh herbs
+vi	Đậu hũ	Tofu
+vi	Đậu phụ	Tofu
+vi	Trứng chiên	Omelet
+vi	Trứng ốp la	Fried eggs
+vi	Trứng vịt lộn	Fertilized duck egg
+vi	Xôi	Sticky rice
+vi	Xôi gà	Sticky rice with chicken
+vi	Cháo	Rice porridge
+vi	Cháo gà	Chicken porridge
+vi	Cháo lòng	Pork offal porridge
+vi	Lòng	Offal
+vi	Dưa chua	Pickles
+vi	Chè	Sweet dessert soup
+vi	Sữa chua	Yogurt
+vi	Kem	Ice cream
+vi	Cà phê sữa đá	Iced coffee with condensed milk
+vi	Cà phê đen	Black coffee
+vi	Cà phê trứng	Egg coffee
+vi	Bạc xỉu	Milk coffee
+vi	Trà đá	Iced tea
+vi	Trà sữa	Milk tea
+vi	Trà chanh	Lemon tea
+vi	Nước mía	Sugarcane juice
+vi	Nước dừa	Coconut water
+vi	Nước ngọt	Soft drinks
+vi	Nước suối	Water
+vi	Nước cam	Orange juice
+vi	Sinh tố	Smoothie
+vi	Sinh tố bơ	Avocado smoothie
+vi	Bia hơi	Fresh draft beer
+vi	Bia	Beer
+vi	Rượu	Rice wine
+vi	Món chính	Main dishes
+vi	Món khai vị	Appetizers
+vi	Đồ uống	Drinks
+vi	Tráng miệng	Desserts
+vi	Khăn lạnh	Wet towel
+vi	Thêm	Extra
+vi	enzym	Enzyme
+vi	bơ	Butter
+vi	Sữa	Milk
+vi	Pho mát	Cheese
+vi	Muối ăn	Salt
+vi	thỏ	Rabbit
+vi	Cừu nhà	Sheep
+vi	ngựa	Horse
+vi	Thịt muối	Bacon
+vi	dầu	Oil
+vi	chất béo	Fat
+vi	Dầu thực vật	Vegetable oil
+vi	Dầu lanh	Linseed oil
+vi	Dầu cọ	Palm oil
+vi	Dầu ô liu	Olive oil
+vi	Dầu hướng dương	Sunflower oil
+vi	Tinh dầu	Essential oil
+vi	giấm	Vinegar
+vi	êtanol	Ethanol
+vi	rượu vang	Wine
+vi	Khói	Smoke
+vi	lúa mì	Wheat
+vi	đại mạch	Barley
+vi	Mạch nha	Malt
+vi	kiều mạch	Buckwheat
+vi	yến mạch	Oat
+vi	lúa mạch đen	Rye
+vi	ngô	Corn
+vi	Gạo	Rice
+vi	gạo nếp	Glutinous rice
+vi	đường thêm vào	Added sugar
+vi	Đường	Sugar
+vi	đường trắng	White sugar
+vi	mía	Sugarcane
+vi	Sucroza	Sucrose
+vi	Rỉ đường	Molasses
+vi	Xi rô	Syrup
+vi	siro ngô	Corn syrup
+vi	sô-cô-la	Chocolate
+vi	sôcôla đen	Dark chocolate
+vi	Nước	Water
+vi	Băng	Ice
+vi	Nấm men	Yeast
+vi	mơ tây	Apricot
+vi	Chuối	Banana
+vi	lê	Pear
+vi	mận	Plum
+vi	táo tây	Apple
+vi	nước táo	Apple juice
+vi	Chi Cam chanh	Citrus fruit
+vi	quất	Kumquat
+vi	Chanh	Lime
+vi	mâm xôi	Blackberry
+vi	khế	Carambola
+vi	Anh đào	Cherry
+vi	lý chua lông	Gooseberry
+vi	quả dương đào	Kiwifruit
+vi	Vải	Lychee
+vi	Dưa hấu	Watermelon
+vi	đu đủ	Papaya
+vi	Dâu tây vườn	Strawberry
+vi	nho	Grape
+vi	Nho khô	Raisin
+vi	me	Tamarind
+vi	Chi Rau diếp	Lettuce
+vi	Xà lách	Lettuce
+vi	Rau chân vịt	Spinach
+vi	Bông cải xanh	Broccoli
+vi	cải thảo	Chinese cabbage
+vi	cải brussels	Brussels sprouts
+vi	Cần tây	Celery
+vi	tre	Bamboo
+vi	hành lá	Spring onion
+vi	Hẹ tây	Shallot
+vi	tỏi tây	Leek
+vi	Tỏi	Garlic
+vi	củ	Tuber
+vi	Cà rốt	Carrot
+vi	Khoai lang	Sweet potato
+vi	sắn	Cassava
+vi	Colocasia esculenta	Taro
+vi	Cà tím	Aubergine
+vi	Cúc vu	Jerusalem artichoke
+vi	Củ cải vàng	Parsnip
+vi	Ớt	Chili pepper
+vi	Cải củ turnip	Turnip
+vi	Bí ngô	Pumpkin
+vi	Quả đậu	Legume
+vi	Đậu răng ngựa	Broad bean
+vi	Đậu Hà Lan	Pea
+vi	đậu gà	Chickpea
+vi	Hạch	Nut
+vi	Hạt phỉ	Hazelnut
+vi	Vừng	Sesame
+vi	Hạt hướng dương	Sunflower seed
+vi	nghệ	Turmeric
+vi	quế quan	Cinnamon
+vi	đinh hương	Clove
+vi	cỏ ca ri	Fenugreek
+vi	Gừng	Ginger
+vi	mù tạc	Mustard
+vi	Đại hồi	Star anise
+vi	thì là	Dill
+vi	chi bạc hà	Mint
+vi	bạc hà	Peppermint
+vi	Rau mùi	Coriander
+vi	nước hoa hồng	Rose water
+vi	dâm bụt	Chinese hibiscus
+vi	Hồng hoa	Safflower
+vi	trà	Tea
+vi	trà đen	Black tea
+vi	trà xanh	Green tea
+vi	va ni	Vanilla
+vi	Tảo	Algae
+vi	Cá	Fish
+vi	Họ Cá trổng	Anchovy
+vi	cá mòi	Sardine
+vi	Cá kiếm	Swordfish
+vi	Bộ Mực nang	Cuttlefish
+vi	Bộ Mực ống	Squid
+vi	Mật ong	Honey
+vi	Sữa ong chúa	Royal jelly
+vi	Phấn hoa	Pollen
+vi	Caffein	Caffeine
+vi	cà phê	Coffee
+vi	gà	Chicken
+vi	Họ Gà tây	Turkey
+vi	trứng	Egg
+vi	xương	Bone
+vi	nui	Pasta
+vi	bánh mì pháp	Baguette
+vi	Bích quy	Biscuit
+vi	bánh ngọt	Cake
+vi	Bánh kếp	Crêpe
+vi	nước muối	Brine
+vi	Sữa đậu nành	Soy milk
+vi	kem lạnh	Ice cream
+vi	Xốt	Sauce
+vi	Mayonne	Mayonnaise
+vi	xì dầu	Soy sauce
+vi	vang nóng	Mulled wines
+vi	Rượu Rum	Rums
+vi	Chế phẩm sữa	Dairies
+vi	Bơ đậu phộng	Peanut butters
+vi	Hương liệu	Flavors
+vi	Bột ngọt	Monosodium glutamate
+vi	Brezel	Pretzel
+vi	Carotenoid	Carotenoids
+vi	Pho mát Emmental	Emmental
+vi	Pho mát Parmesan	Parmigiano reggiano
+vi	Pho mát xanh	Blue cheese
+vi	Natri iođua	Sodium iodide
+vi	thịt ngựa	Horse meat
+vi	Tóp mỡ	Pork rind
+vi	Dầu Argan	Argan oil
+vi	Dầu dừa	Coconut oil
+vi	Dầu mè	Sesame oil
+vi	Dầu cá	Fish oil
+vi	rượu mùi	Liqueur
+vi	Sâm panh	Champagne
+vi	Vang sủi	Sparkling wine
+vi	Rượu vang trắng	White wine
+vi	Rượu vang đỏ	Red wine
+vi	Rượu vang Port	Port
+vi	lúa mì cứng	Durum wheat
+vi	kê	Millet
+vi	diêm mạch	Quinoa
+vi	Kẹo mạch nha	Maltose
+vi	Nước khoáng	Mineral water
+vi	đậu tương	Soya bean
+vi	quả	Fruit
+vi	Satsuma	Citrus unshiu
+vi	bưởi chùm	Grapefruit
+vi	Cam	Orange
+vi	cam chua	Bitter orange
+vi	dưa vàng	Cantaloupe
+vi	Bí đao	Wax gourd
+vi	Cải xoong	Watercress
+vi	địa đinh	Dandelion
+vi	mùi tây	Parsley
+vi	cải xoăn	Kale
+vi	Dưa cải Đức	Sauerkraut
+vi	Atisô	Artichoke
+vi	hành tăm	Chives
+vi	rau ăn rễ	Root vegetable
+vi	bột năng	Tapioca
+vi	Cải củ	Radish
+vi	ớt chuông	Bell pepper
+vi	Năn ngọt	Water chestnut
+vi	bí rợ	Butternut squash
+vi	bí ngòi	Courgette
+vi	Đậu cô ve	Beans
+vi	đậu xanh	Mung bean
+vi	Đậu dải	Cowpea
+vi	Đậu lăng	Lentils
+vi	Hạt	Seed
+vi	hạt bí	Pumpkin seed
+vi	Phụ gia	Condiment
+vi	hương thảo	Rosemary
+vi	Sả chanh	Lemongrass
+vi	Vạn diệp	Achillea millefolium
+vi	Húng quế	Basil
+vi	xô thơm	Sage
+vi	Tía tô đất	Lemon balm
+vi	Chè Rooibos	Rooibos
+vi	Nấm ăn	Mushroom
+vi	Nấm lớn	Mushroom
+vi	Nấm mồng gà	Golden chanterelle
+vi	Nấm thông	Cep
+vi	Nấm mèo	Wood ear
+vi	Cá nước ngọt	Freshwater fish
+vi	Cá hồi	Salmon
+vi	Cá ngừ vằn	Skipjack tuna
+vi	Cá vền	Common bream
+vi	Họ Cá lượng	Threadfin bream
+vi	Họ Cá tráp	Seabream
+vi	Cá hương	Trout
+vi	Cá hồi vân	Rainbow trout
+vi	Hàu	Oyster
+vi	Tôm hùm đất	Crayfish
+vi	Tôm rồng	Spiny lobster
+vi	Cà phê chè	Arabica coffee
+vi	gia cầm	Poultry
+vi	Bánh trứng đường	Meringue
+vi	lasagna	Lasagne
+vi	nacho	Nachos
+vi	Kẹo Hạnh Phúc	Nougat
+vi	Xốt béchamel	Bechamel sauce
+vi	Sốt cà	Tomato sauce
+vi	tương ớt	Hot sauce
+vi	Bơ thực vật	Margarine
+vi	Nước vị chanh	Lemonades
+vi	Bánh mì que	Breadsticks
+vi	Dưa cải bắp	Sauerkrauts
+vi	Xa lát Nga	Olivier salads
+vi	Tương đen	Hoisin sauces
+vi	Pho mát Cheddar	Cheddar
+vi	Muối iốt	Iodised salt
+vi	thịt viên	Meatball
+vi	Thịt nai	Venison
+vi	Thịt dê	Goat meat
+vi	Dầu hạt cải	Rapeseed oil
+vi	Rượu vang hồng	Rosé wine
+vi	chi dền	Amaranth
+vi	gạo trắng	White rice
+vi	Đạm váng sữa	Whey protein
+vi	nước cất	Distilled water
+vi	Bã đậu	Okara
+vi	mạn việt quất	Cranberry
+vi	Xoài	Mango
+vi	mận khô	Prune
+vi	Trấp	Kaffir lime
+vi	rubus chamaemorus	Cloudberry
+vi	du đào	Nectarine
+vi	rau cúc đắng	Endive
+vi	rau diếp	Romaine lettuce
+vi	chút chít	Sorrel
+vi	cải bắp	White cabbage
+vi	cải thìa	Pak choi
+vi	cải bẹ trắng	Pak choi
+vi	lúc lắc	cubed	shaking
+vi	ốp la	sunny-side up	opla
+vi	chè	sweet dessert soup	tea
+fr	Entrées	Starters
+fr	Plats	Main courses
+fr	Plat	Main course
+fr	Plat du jour	Dish of the day
+fr	Entrecôte	Rib steak
+fr	Bavette	Flank steak
+fr	Onglet	Hanger steak
+fr	Pavé de boeuf	Thick beef steak
+fr	Faux-filet	Sirloin steak
+fr	Magret de canard	Duck breast
+fr	Confit de canard	Duck confit
+fr	Gésiers	Gizzards
+fr	Salade de gésiers	Gizzard salad
+fr	Ris de veau	Veal sweetbreads
+fr	Rognons	Kidneys
+fr	Tête de veau	Calf's head
+fr	Andouillette	Tripe sausage
+fr	Boudin noir	Blood sausage
+fr	Boudin blanc	White sausage
+fr	Blanquette de veau	Veal in white sauce
+fr	Boeuf bourguignon	Beef in red wine
+fr	Coq au vin	Chicken in red wine
+fr	Pot-au-feu	Boiled beef and vegetables
+fr	Souris d'agneau	Lamb shank
+fr	Gigot d'agneau	Leg of lamb
+fr	Carré d'agneau	Rack of lamb
+fr	Navarin	Lamb stew
+fr	Joue de boeuf	Beef cheek
+fr	Parmentier	Shepherd's pie
+fr	Hachis parmentier	Shepherd's pie
+fr	Steak haché	Ground beef patty
+fr	Tartare de boeuf	Beef tartare
+fr	Croque-monsieur	Grilled ham and cheese
+fr	Croque-madame	Grilled ham and cheese with egg
+fr	Quenelles	Fish dumplings
+fr	Quenelle de brochet	Pike dumpling
+fr	Brandade de morue	Salt cod puree
+fr	Morue	Salt cod
+fr	Lotte	Monkfish
+fr	Loup de mer	Sea bass
+fr	Daurade	Sea bream
+fr	Dorade	Sea bream
+fr	Cabillaud	Cod
+fr	Lieu noir	Pollock
+fr	Raie	Skate
+fr	Rouget	Red mullet
+fr	Saint-Jacques	Scallops
+fr	Coquilles Saint-Jacques	Scallops
+fr	Moules	Mussels
+fr	Moules frites	Mussels and fries
+fr	Moules marinières	Mussels in white wine
+fr	Bulots	Whelks
+fr	Bigorneaux	Periwinkles
+fr	Huîtres	Oysters
+fr	Encornets	Squid
+fr	Seiche	Cuttlefish
+fr	Poulpe	Octopus
+fr	Gambas	Large prawns
+fr	Écrevisses	Crayfish
+fr	Homard	Lobster
+fr	Soupe à l'oignon	Onion soup
+fr	Velouté	Cream soup
+fr	Potage	Soup
+fr	Garbure	Cabbage and ham soup
+fr	Oeuf mayonnaise	Eggs with mayonnaise
+fr	Oeufs mimosa	Deviled eggs
+fr	Oeuf cocotte	Baked egg
+fr	Oeufs brouillés	Scrambled eggs
+fr	Assiette de charcuterie	Cold cuts plate
+fr	Charcuterie	Cold cuts
+fr	Rillettes	Potted pork
+fr	Jambon blanc	Boiled ham
+fr	Jambon cru	Cured ham
+fr	Saucisson	Dry sausage
+fr	Cornichons	Pickles
+fr	Crudités	Raw vegetables
+fr	Céleri rémoulade	Celery root in mayonnaise
+fr	Chèvre chaud	Warm goat cheese
+fr	Salade de chèvre chaud	Warm goat cheese salad
+fr	Haricots verts	Green beans
+fr	Petits pois	Peas
+fr	Frites	Fries
+fr	Gratin dauphinois	Potatoes in cream
+fr	Purée	Mashed potatoes
+fr	Pommes vapeur	Steamed potatoes
+fr	Pommes sautées	Pan-fried potatoes
+fr	Champignons	Mushrooms
+fr	Cèpes	Porcini mushrooms
+fr	Girolles	Chanterelles
+fr	Poireaux vinaigrette	Leeks in vinaigrette
+fr	Endives au jambon	Endives with ham
+fr	Choucroute	Sauerkraut with sausages
+fr	Cassoulet	Bean and meat casserole
+fr	Tarte flambée	Thin onion and bacon tart
+fr	Galette	Buckwheat crepe
+fr	Galette complète	Buckwheat crepe with ham, egg and cheese
+fr	Crêpe	Crepe
+fr	Plateau de fromages	Cheese board
+fr	Fromage blanc	Fresh cheese
+fr	Île flottante	Floating island
+fr	Crème aux oeufs	Egg custard
+fr	Pain perdu	French toast
+fr	Tarte Tatin	Upside-down apple tart
+fr	Mousse au chocolat	Chocolate mousse
+fr	Baba au rhum	Rum cake
+fr	Far breton	Prune custard cake
+fr	Chantilly	Whipped cream
+fr	Glace	Ice cream
+fr	Café gourmand	Coffee with small desserts
+fr	Café crème	Coffee with milk
+fr	Noisette	Espresso with a little milk
+fr	Pichet	Jug
+fr	Carafe d'eau	Tap water
+fr	Eau gazeuse	Sparkling water
+fr	Eau plate	Still water
+fr	Diabolo menthe	Mint lemonade
+fr	Citron pressé	Fresh lemon juice
+fr	Digestif	After-dinner drink
+fr	Service compris	Service included
+fr	Formule	Set menu
+fr	Formule midi	Lunch set menu
+fr	Menu enfant	Children's menu
+fr	beurre	Butter
+fr	Lait	Milk
+fr	substances laitières	Milk
+fr	sucre du lait	Lactose
+fr	Crème	Cream
+fr	crème de lait	Cream
+fr	fromage	Cheese
+fr	sel	Salt
+fr	Sel alimentaire	Salt
+fr	lapin	Rabbit
+fr	mouton	Sheep
+fr	brebis	Sheep
+fr	cheval	Horse
+fr	lard	Bacon
+fr	collagène	Collagen
+fr	huile	Oil
+fr	huiles	Oil
+fr	matière grasse	Fat
+fr	matières grasses	Fat
+fr	huile végétale	Vegetable oil
+fr	huiles végétales	Vegetable oil
+fr	huile de lin	Linseed oil
+fr	huile de palme	Palm oil
+fr	huile d'olive	Olive oil
+fr	huiles végétales d'olive	Olive oil
+fr	huile de tournesol	Sunflower oil
+fr	huile essentielle	Essential oil
+fr	vinaigre	Vinegar
+fr	vinaigres	Vinegar
+fr	alcool éthylique	Ethanol
+fr	éthanol	Ethanol
+fr	london-dry-gin	Gin
+fr	vin	Wine
+fr	cidre	Cider
+fr	fumée	Smoke
+fr	fumée naturelle	Smoke
+fr	blé	Wheat
+fr	froment	Wheat
+fr	orge	Barley
+fr	malts	Malt
+fr	sarrasin	Buckwheat
+fr	avoine	Oat
+fr	seigle	Rye
+fr	maïs	Corn
+fr	mais	Corn
+fr	riz	Rice
+fr	riz cru	Rice
+fr	riz gluant	Glutinous rice
+fr	sucre ajouté	Added sugar
+fr	sucres ajoutés	Added sugar
+fr	monosaccharides	Monosaccharide
+fr	sucre	Sugar
+fr	divers sucres	Sugar
+fr	sucre blanc	White sugar
+fr	canne à sucre	Sugarcane
+fr	cannes à sucre	Sugarcane
+fr	Saccharose	Sucrose
+fr	mélasse	Molasses
+fr	mélasses	Molasses
+fr	sirop	Syrup
+fr	sirop de maïs	Corn syrup
+fr	chocolat	Chocolate
+fr	chocolat noir	Dark chocolate
+fr	eau	Water
+fr	eau potable	Water
+fr	levure	Yeast
+fr	abricot	Apricot
+fr	banane	Banana
+fr	bananes	Banana
+fr	poire	Pear
+fr	poires	Pear
+fr	prune	Plum
+fr	prunes	Plum
+fr	pomme	Apple
+fr	pommes	Apple
+fr	jus de pomme	Apple juice
+fr	jus de pommes	Apple juice
+fr	agrume	Citrus fruit
+fr	agrumes	Citrus fruit
+fr	citron vert	Lime
+fr	jus d'orange	Orange juice
+fr	mûre	Blackberry
+fr	mûres	Blackberry
+fr	carambole	Carambola
+fr	cerise	Cherry
+fr	cerises	Cherry
+fr	groseille à maquereaux	Gooseberry
+fr	groseilles à maquereaux	Gooseberry
+fr	kiwi	Kiwifruit
+fr	litchi	Lychee
+fr	pastèque	Watermelon
+fr	papaye	Papaya
+fr	papayes	Papaya
+fr	fraise	Strawberry
+fr	raisin	Grape
+fr	raisin sec	Raisin
+fr	raisins sec	Raisin
+fr	tamarin	Tamarind
+fr	tamarins	Tamarind
+fr	laitue	Lettuce
+fr	Laitues	Lettuce
+fr	épinard	Spinach
+fr	épinards	Spinach
+fr	Brocoli	Broccoli
+fr	Brocolis	Broccoli
+fr	chou chinois	Chinese cabbage
+fr	pe-tsaï	Chinese cabbage
+fr	chou de Bruxelles	Brussels sprouts
+fr	choux de bruxelles	Brussels sprouts
+fr	céleri	Celery
+fr	bambou	Bamboo
+fr	oignon vert	Spring onion
+fr	cébette	Spring onion
+fr	échalote	Shallot
+fr	poireau	Leek
+fr	poireaux	Leek
+fr	ail	Garlic
+fr	tubercule	Tuber
+fr	carotte	Carrot
+fr	carottes courtes	Carrot
+fr	patate douce	Sweet potato
+fr	patates douces	Sweet potato
+fr	manioc	Cassava
+fr	racine de manioc	Cassava
+fr	Colocasia esculenta	Taro
+fr	topinambour	Jerusalem artichoke
+fr	panais	Parsnip
+fr	piment	Chili pepper
+fr	chili	Chili pepper
+fr	navet	Turnip
+fr	navets	Turnip
+fr	courge	Pumpkin
+fr	citrouille	Pumpkin
+fr	légumineuse	Legume
+fr	fève	Broad bean
+fr	fèves	Broad bean
+fr	pois	Pea
+fr	pois chiche	Chickpea
+fr	pois chiches	Chickpea
+fr	fruits à coque	Nut
+fr	fruit à coque	Nut
+fr	noisettes	Hazelnut
+fr	sésame	Sesame
+fr	graines de tournesol	Sunflower seed
+fr	pâte miso	Miso
+fr	curcuma	Turmeric
+fr	curcuma rond	Turmeric
+fr	cannelle	Cinnamon
+fr	canelle	Cinnamon
+fr	girofle	Clove
+fr	clou de girofle	Clove
+fr	fenugrec	Fenugreek
+fr	gingembre	Ginger
+fr	racine de gingembre	Ginger
+fr	moutarde	Mustard
+fr	anis étoilé	Star anise
+fr	badiane	Star anise
+fr	aneth	Dill
+fr	menthe	Mint
+fr	menthe poivrée	Peppermint
+fr	coriandre	Coriander
+fr	eau de rose	Rose water
+fr	carthame	Safflower
+fr	thé	Tea
+fr	thé noir	Black tea
+fr	thé vert	Green tea
+fr	vanille	Vanilla
+fr	algue	Algae
+fr	algues	Algae
+fr	poisson	Fish
+fr	anchois	Anchovy
+fr	saumon atlantique	Atlantic salmon
+fr	saumon salmo salar	Atlantic salmon
+fr	sardines	Sardine
+fr	espadon	Swordfish
+fr	mollusque	Mollusc
+fr	mollusques	Mollusc
+fr	seiches	Cuttlefish
+fr	escargot	Snail
+fr	escargots	Snail
+fr	calamar	Squid
+fr	calamars	Squid
+fr	crustacés	Crustacean
+fr	crustacé	Crustacean
+fr	crabe	Crab
+fr	crabes	Crab
+fr	homards	Lobster
+fr	miel	Honey
+fr	gelée royale	Royal jelly
+fr	Gelées royales	Royal jelly
+fr	Pollen de fleurs	Pollen
+fr	caféine	Caffeine
+fr	café	Coffee
+fr	poulet	Chicken
+fr	poulets	Chicken
+fr	dinde	Turkey
+fr	œuf	Egg
+fr	œufs	Egg
+fr	os	Bone
+fr	pâtes alimentaires	Pasta
+fr	pâtes	Pasta
+fr	pain	Bread
+fr	gaufre	Waffle
+fr	biscuits	Biscuit
+fr	gâteaux	Cake
+fr	Gâteau	Cake
+fr	crepe	Crêpe
+fr	saumure	Brine
+fr	boisson au soja	Soy milk
+fr	lait de soja	Soy milk
+fr	crème glacée	Ice cream
+fr	sauce mirin	Mirin
+fr	sauce au soja	Soy sauce
+fr	sauce de soja	Soy sauce
+fr	Produits fermentés	Fermented foods
+fr	Boissons fermentées	Fermented drinks
+fr	vin chaud	Mulled wines
+fr	Rhums	Rums
+fr	Rhum	Rums
+fr	jus d'oranges	Orange juices
+fr	biscuit	Biscuits
+fr	blés noirs fourragers	Buckwheat
+fr	Produits laitiers	Dairies
+fr	produit laitier	Dairies
+fr	Beurres de cacahuètes	Peanut butters
+fr	beurres d’arachide	Peanut butters
+fr	Additifs alimentaires	Food additives
+fr	Arômes	Flavors
+fr	Arôme	Flavors
+fr	Eaux de rose	Rose waters
+fr	glaces	Ice creams
+fr	kumquat	Kumquats
+fr	Raisins	Grapes
+fr	Kiwis	Kiwifruits
+fr	Pastèques	Watermelons
+fr	Melons d’eau	Watermelons
+fr	Glutamate monosodique	Monosodium glutamate
+fr	Glutamate	Monosodium glutamate
+fr	Ails	Garlics
+fr	Bretzels	Pretzel
+fr	Mini bretzels	Pretzel
+fr	Compléments alimentaires	Dietary supplements
+fr	complément alimentaire	Dietary supplements
+fr	caroténoïde	Carotenoids
+fr	caroténoïdes	Carotenoids
+fr	Carotène	Carotene
+fr	kéfir	Kefir
+fr	képhir	Kefir
+fr	petit-lait	Whey
+fr	lactosérum	Whey
+fr	fromage emmental	Emmental
+fr	parmesan	Parmigiano reggiano
+fr	bleu	Blue cheese
+fr	sel marin	Sea salt
+fr	sel de mer	Sea salt
+fr	iodure de sodium	Sodium iodide
+fr	viande de cheval	Horse meat
+fr	couenne	Pork rind
+fr	couennes	Pork rind
+fr	Huile d'argan	Argan oil
+fr	bavette	flank steak	bibs?
+fr	onglet	hanger steak	tabs?|nails?
+fr	pavé	thick steak	paving stones?|cobblestones?
+fr	avocat	avocado	lawyers?
+fr	raie	skate	(?:stripes?|rays?|lines?)
+fr	entrées	starters	entrances?|entries|tickets
+fr	garçon	waiter	boy
+fr	formule	set menu	formula
+it	Antipasti	Starters
+it	Primi	Pasta and first courses
+it	Primi piatti	Pasta and first courses
+it	Secondi	Main courses
+it	Secondi piatti	Main courses
+it	Contorni	Side dishes
+it	Coperto	Cover charge
+it	Pane e coperto	Bread and cover charge
+it	Dolci	Desserts
+it	Bibite	Soft drinks
+it	Antipasto misto	Mixed starters
+it	Tagliere	Cold cuts and cheese board
+it	Salumi	Cold cuts
+it	Affettati	Cold cuts
+it	Bresaola	Air-dried beef
+it	Crudo	Cured ham
+it	Prosciutto crudo	Cured ham
+it	Prosciutto cotto	Cooked ham
+it	Prosciutto e melone	Cured ham with melon
+it	Speck	Smoked ham
+it	Lardo	Cured pork fat
+it	Bruschetta	Toasted bread with tomato
+it	Bottarga	Cured fish roe
+it	Bottarga di muggine	Cured mullet roe
+it	Pane carasau	Sardinian crisp bread
+it	Culurgiones	Sardinian stuffed pasta
+it	Malloreddus	Sardinian gnocchi
+it	Fregola	Sardinian toasted pasta
+it	Vitello tonnato	Veal in tuna sauce
+it	Carpaccio	Thin raw beef
+it	Insalata di mare	Seafood salad
+it	Insalata caprese	Tomato and mozzarella salad
+it	Caprese	Tomato and mozzarella salad
+it	Insalata mista	Mixed salad
+it	Rucola	Arugula
+it	Polpo	Octopus
+it	Polpo e patate	Octopus with potatoes
+it	Moscardini	Baby octopus
+it	Seppie	Cuttlefish
+it	Seppie al nero	Cuttlefish in ink
+it	Calamari	Squid
+it	Calamari fritti	Fried squid
+it	Fritto misto	Mixed fried seafood
+it	Cozze	Mussels
+it	Impepata di cozze	Peppered mussels
+it	Vongole	Clams
+it	Spaghetti alle vongole	Spaghetti with clams
+it	Spaghetti allo scoglio	Spaghetti with seafood
+it	Capesante	Scallops
+it	Gamberi	Shrimp
+it	Scampi	Langoustines
+it	Astice	Lobster
+it	Alici	Anchovies
+it	Acciughe	Anchovies
+it	Sarde in saor	Sweet and sour sardines
+it	Baccalà	Salt cod
+it	Branzino	Sea bass
+it	Spigola	Sea bass
+it	Orata	Sea bream
+it	Orata alla griglia	Grilled sea bream
+it	Pesce spada	Swordfish
+it	Tonno	Tuna
+it	Zuppa di pesce	Fish stew
+it	Zuppa di cozze	Mussel soup
+it	Minestrone	Vegetable soup
+it	Ribollita	Bread and vegetable soup
+it	Pasta e fagioli	Pasta and bean soup
+it	Cacio e pepe	Pasta with cheese and pepper
+it	Amatriciana	Pasta with tomato and cured pork
+it	Carbonara	Pasta with egg, cheese and cured pork
+it	Gricia	Pasta with cured pork and cheese
+it	Arrabbiata	Pasta in spicy tomato sauce
+it	Puttanesca	Pasta with olives, capers and anchovies
+it	Al ragù	With meat sauce
+it	Tagliatelle al ragù	Tagliatelle with meat sauce
+it	Pappardelle al cinghiale	Wide pasta with wild boar
+it	Pasta al forno	Baked pasta
+it	Orecchiette alle cime di rapa	Orecchiette with turnip greens
+it	Cime di rapa	Turnip greens
+it	Puntarelle	Chicory shoots
+it	Risotto alla milanese	Saffron risotto
+it	Risotto ai funghi	Mushroom risotto
+it	Polenta	Cornmeal porridge
+it	Saltimbocca	Veal with ham and sage
+it	Ossobuco	Braised veal shank
+it	Cotoletta alla milanese	Breaded veal cutlet
+it	Cotoletta	Breaded cutlet
+it	Scaloppine	Thin veal cutlets
+it	Scaloppine al limone	Veal in lemon sauce
+it	Tagliata	Sliced steak
+it	Tagliata di manzo	Sliced beef steak
+it	Bistecca alla fiorentina	T-bone steak
+it	Fiorentina	T-bone steak
+it	Trippa	Tripe
+it	Trippa alla romana	Tripe in tomato sauce
+it	Coda alla vaccinara	Oxtail stew
+it	Abbacchio	Young lamb
+it	Porchetta	Herbed roast pork
+it	Salsiccia	Sausage
+it	Pollo alla cacciatora	Chicken in tomato and herbs
+it	Coniglio	Rabbit
+it	Cinghiale	Wild boar
+it	Parmigiana di melanzane	Baked eggplant with cheese
+it	Parmigiana	Baked eggplant with cheese
+it	Melanzane	Eggplant
+it	Peperonata	Stewed peppers
+it	Carciofi	Artichokes
+it	Carciofi alla giudia	Fried artichokes
+it	Carciofi alla romana	Braised artichokes
+it	Fiori di zucca	Fried squash blossoms
+it	Fagioli	Beans
+it	Patate al forno	Roast potatoes
+it	Patatine fritte	French fries
+it	Verdure grigliate	Grilled vegetables
+it	Supplì	Fried rice balls
+it	Arancini	Fried rice balls
+it	Focaccia	Flatbread
+it	Margherita	Tomato and mozzarella pizza
+it	Marinara	Pizza with tomato and garlic
+it	Quattro formaggi	Four cheese
+it	Diavola	Pizza with spicy salami
+it	Capricciosa	Pizza with ham, artichokes and mushrooms
+it	Panna cotta	Cream pudding
+it	Affogato	Ice cream with espresso
+it	Macedonia	Fruit salad
+it	Cantucci	Almond biscuits
+it	Gelato	Ice cream
+it	Granita	Shaved ice
+it	Caffè macchiato	Espresso with milk foam
+it	Caffè corretto	Espresso with liquor
+it	Vino della casa	House wine
+it	Birra alla spina	Draft beer
+it	Acqua frizzante	Sparkling water
+it	Acqua naturale	Still water
+it	Spremuta	Fresh orange juice
+it	enzima	Enzyme
+it	enzimi	Enzyme
+it	burro	Butter
+it	Latte	Milk
+it	ingredienti del latte	Milk
+it	Lattosio	Lactose
+it	panna	Cream
+it	crema di latte	Cream
+it	formaggio	Cheese
+it	formaggi	Cheese
+it	sale	Salt
+it	sale da cucina	Salt
+it	pecora	Sheep
+it	equus ferus caballus	Horse
+it	pancetta	Bacon
+it	collagene	Collagen
+it	olio	Oil
+it	grasso	Fat
+it	grassi	Fat
+it	Olio vegetale	Vegetable oil
+it	oli vegetali	Vegetable oil
+it	olio di lino	Linseed oil
+it	olio di palma	Palm oil
+it	olio d'oliva	Olive oil
+it	olio di oliva	Olive oil
+it	olio di girasole	Sunflower oil
+it	olio essenziale	Essential oil
+it	oli essenziali	Essential oil
+it	aceto	Vinegar
+it	alcol etilico	Ethanol
+it	etanolo	Ethanol
+it	vino	Wine
+it	sidro	Cider
+it	fumo	Smoke
+it	frumento	Wheat
+it	grano	Wheat
+it	orzo	Barley
+it	malto	Malt
+it	grano saraceno	Buckwheat
+it	avena	Oat
+it	segale	Rye
+it	mais	Corn
+it	granturco	Corn
+it	riso	Rice
+it	riso glutinoso	Glutinous rice
+it	zucchero aggiunto	Added sugar
+it	monosaccaridi	Monosaccharide
+it	zucchero	Sugar
+it	zuccheri	Sugar
+it	Zucchero bianco	White sugar
+it	canna da zucchero	Sugarcane
+it	saccarosio	Sucrose
+it	melassa	Molasses
+it	melasso	Molasses
+it	sciroppo	Syrup
+it	Glucosio	Glucose
+it	fruttosio	Fructose
+it	sciroppo di mais	Corn syrup
+it	cioccolato	Chocolate
+it	cioccolata	Chocolate
+it	cioccolato fondente	Dark chocolate
+it	Acqua	Water
+it	acqua potabile	Water
+it	ghiaccio	Ice
+it	lievito	Yeast
+it	crema di lievito	Yeast
+it	albicocca	Apricot
+it	albicocche	Apricot
+it	pera	Pear
+it	pere	Pear
+it	prugna	Plum
+it	prugne	Plum
+it	mela	Apple
+it	mele	Apple
+it	succo di mela	Apple juice
+it	succo di mele	Apple juice
+it	agrumi	Citrus fruit
+it	agrume	Citrus fruit
+it	limetta	Lime
+it	succo d'arancia	Orange juice
+it	more	Blackberry
+it	ciliegie	Cherry
+it	ciliegia	Cherry
+it	uva spina	Gooseberry
+it	kiwi	Kiwifruit
+it	actinidia	Kiwifruit
+it	Litchi	Lychee
+it	anguria	Watermelon
+it	angurie	Watermelon
+it	papaia	Papaya
+it	fragola	Strawberry
+it	fragole	Strawberry
+it	uva	Grape
+it	frutto della vite	Grape
+it	Uva passa	Raisin
+it	tamarindo	Tamarind
+it	Lattuga	Lettuce
+it	lattughino	Lettuce
+it	spinaci	Spinach
+it	spinacio	Spinach
+it	cavolo di pechino	Chinese cabbage
+it	cavolini di Bruxelles	Brussels sprouts
+it	cavolo di Bruxelles	Brussels sprouts
+it	sedano	Celery
+it	bambù	Bamboo
+it	cipollotto	Spring onion
+it	scalogno	Shallot
+it	porro	Leek
+it	porri	Leek
+it	aglio	Garlic
+it	tubero	Tuber
+it	carota	Carrot
+it	carote	Carrot
+it	Patata dolce	Sweet potato
+it	patate dolci	Sweet potato
+it	manioca	Cassava
+it	Colocasia esculenta	Taro
+it	melanzana	Aubergine
+it	Topinambour	Jerusalem artichoke
+it	pastinaca	Parsnip
+it	peperoncino	Chili pepper
+it	rape	Turnip
+it	capa	Turnip
+it	zucca	Pumpkin
+it	leguminose	Legume
+it	legumi	Legume
+it	fave	Broad bean
+it	fagiolo	Broad bean
+it	Pisello	Pea
+it	piselli	Pea
+it	cece	Chickpea
+it	ceci	Chickpea
+it	frutta a guscio	Nut
+it	nocciola	Hazelnut
+it	nocciole	Hazelnut
+it	cumino	Cumin
+it	cumino romano	Cumin
+it	sesamo	Sesame
+it	semi di girasole	Sunflower seed
+it	curcuma	Turmeric
+it	turmerico	Turmeric
+it	cannella	Cinnamon
+it	chiodo di garofano	Clove
+it	chiodi di garofano	Clove
+it	fieno greco	Fenugreek
+it	zenzero	Ginger
+it	senape	Mustard
+it	anice stellato	Star anise
+it	aneto	Dill
+it	menta	Mint
+it	menta piperita	Peppermint
+it	Coriandolo	Coriander
+it	acqua di rose	Rose water
+it	hibiscus rosa-sinensis	Chinese hibiscus
+it	cartamo	Safflower
+it	tè	Tea
+it	Tè nero	Black tea
+it	tè verde	Green tea
+it	te verde	Green tea
+it	vaniglia	Vanilla
+it	alga	Algae
+it	pesce	Fish
+it	salmone atlantico	Atlantic salmon
+it	sardina	Sardine
+it	molluschi	Mollusc
+it	seppia	Cuttlefish
+it	chiocciola	Snail
+it	calamaro	Squid
+it	crostacei	Crustacean
+it	Granchio	Crab
+it	Omaro	Lobster
+it	miele	Honey
+it	Pappa Reale	Royal jelly
+it	polline	Pollen
+it	caffeina	Caffeine
+it	caffè	Coffee
+it	Polli	Chicken
+it	pollo	Chicken
+it	tacchino	Turkey
+it	uova	Egg
+it	uovo	Egg
+it	osso	Bone
+it	paste alimentari	Pasta
+it	pane	Bread
+it	di pane	Bread
+it	gaufre	Waffle
+it	biscotto	Biscuit
+it	Biscotti	Biscuit
+it	torta	Cake
+it	Crepe	Crêpe
+it	Crespella	Crêpe
+it	salamoia	Brine
+it	latte di soia	Soy milk
+it	salsa	Sauce
+it	maionese	Mayonnaise
+it	salsa di soia	Soy sauce
+it	Cibi fermentati	Fermented foods
+it	Bevande fermentate	Fermented drinks
+it	vin brulé	Mulled wines
+it	Rum	Rums
+it	Spremuta di mela	Apple juices
+it	Succo di arancia	Orange juices
+it	Latticini	Dairies
+it	prodotti caseari	Dairies
+it	Burri di arachidi	Peanut butters
+it	Burro di arachidi	Peanut butters
+it	Additivi alimentari	Food additives
+it	additivo alimentare	Food additives
+it	Aromi	Flavors
+it	Sapore	Flavors
+it	kumquat	Kumquats
+it	Susina	Plums
+it	papaya	Papayas
+it	Glutammato monosodico	Monosodium glutamate
+it	pasta	Pastas
+it	lattughe	Lettuces
+it	Brezel	Pretzel
+it	Bretzel	Pretzel
+it	Supplementi dietetici	Dietary supplements
+it	integratore alimentare	Dietary supplements
+it	Carotenoidi	Carotenoids
+it	Cellulasi	Cellulase
+it	lattasi	Lactase
+it	enzima lattasi	Lactase
+it	derivati del latte	Dairy
+it	siero di latte	Whey
+it	siero innesto naturale	Whey
+it	formaggio emmental	Emmental
+it	Formaggio erborinato	Blue cheese
+it	sale marino	Sea salt
+it	Ioduro di sodio	Sodium iodide
+it	carne di cavallo	Horse meat
+it	cotenne	Pork rind
+it	Ciccioli	Pork rind
+it	Olio di argan	Argan oil
+it	olio di cocco	Coconut oil
+it	Olio di sesamo	Sesame oil
+it	olio di pesce	Fish oil
+it	liquore	Liqueur
+it	vino spumante	Sparkling wine
+it	vino bianco	White wine
+it	vino rosso	Red wine
+it	Porto	Port
+it	vanillina	Vanillin
+it	grano duro	Durum wheat
+it	miglio	Millet
+it	fiocchi di avena	Oat flakes
+it	fiocchi d'avena	Oat flakes
+it	maltosio	Maltose
+it	proteine	Protein
+it	protidi	Protein
+it	Caseina	Casein
+it	cioccolato bianco	White chocolate
+it	Acqua minerale	Mineral water
+it	acqua gasata	Carbonated water
+it	semi di soia	Soya bean
+it	fagioli di soia	Soya bean
+it	frutta	Fruit
+it	pompelmo	Grapefruit
+it	arancia	Orange
+it	rape	turnip greens	rapes?
+it	crudo	cured ham	raw ham|raw
+it	bibite	soft drinks	bibite
+it	coperto	cover charge	covered|blanket
+it	primi	first courses	first(?: ones)?(?! courses)
+it	secondi	main courses	seconds?(?! courses)
+es	Entrantes	Starters
+es	Primeros	First courses
+es	Segundos	Main courses
+es	Postres	Desserts
+es	Bebidas	Drinks
+es	Raciones	Sharing plates
+es	Media ración	Half portion
+es	Menú del día	Set lunch
+es	Tapas variadas	Assorted tapas
+es	Bocadillo	Baguette sandwich
+es	Bocadillos	Baguette sandwiches
+es	Montadito	Small sandwich
+es	Pincho	Small snack
+es	Pincho de tortilla	Slice of potato omelet
+es	Tortilla española	Potato omelet
+es	Tortilla de patatas	Potato omelet
+es	Tortilla francesa	Plain omelet
+es	Patatas bravas	Potatoes in spicy sauce
+es	Patatas alioli	Potatoes in garlic mayonnaise
+es	Croquetas	Croquettes
+es	Croquetas de jamón	Ham croquettes
+es	Ensaladilla rusa	Potato salad with tuna
+es	Ensaladilla	Potato salad with tuna
+es	Jamón serrano	Cured ham
+es	Jamón ibérico	Iberian cured ham
+es	Jamón york	Boiled ham
+es	Lomo	Pork loin
+es	Lomo embuchado	Cured pork loin
+es	Secreto ibérico	Iberian pork steak
+es	Pluma ibérica	Iberian pork shoulder steak
+es	Presa ibérica	Iberian pork shoulder
+es	Solomillo	Tenderloin
+es	Chuletón	Large rib steak
+es	Chuleta	Chop
+es	Churrasco	Grilled beef
+es	Carrillada	Braised pork cheeks
+es	Carrilleras	Braised pork cheeks
+es	Rabo de toro	Oxtail stew
+es	Callos	Tripe stew
+es	Callos a la madrileña	Madrid tripe stew
+es	Cochinillo	Roast suckling pig
+es	Cordero	Lamb
+es	Cordero asado	Roast lamb
+es	Morcilla	Blood sausage
+es	Chorizo	Paprika sausage
+es	Pinchos morunos	Spiced meat skewers
+es	Albóndigas	Meatballs
+es	Pollo asado	Roast chicken
+es	Pollo al ajillo	Garlic chicken
+es	Pechuga de pollo	Chicken breast
+es	San Jacobo	Fried ham and cheese cutlet
+es	Cachopo	Stuffed breaded steak
+es	Gambas al ajillo	Garlic shrimp
+es	Gambas a la plancha	Grilled prawns
+es	Langostinos	King prawns
+es	Boquerones	Fresh anchovies
+es	Boquerones en vinagre	Marinated anchovies
+es	Boquerones fritos	Fried anchovies
+es	Anchoas	Cured anchovies
+es	Pulpo a la gallega	Octopus with paprika
+es	Pulpo	Octopus
+es	Chipirones	Baby squid
+es	Chopitos	Baby cuttlefish
+es	Sepia	Cuttlefish
+es	Sepia a la plancha	Grilled cuttlefish
+es	Calamares a la romana	Fried squid rings
+es	Calamares	Squid
+es	Rabas	Fried squid
+es	Mejillones	Mussels
+es	Almejas	Clams
+es	Navajas	Razor clams
+es	Berberechos	Cockles
+es	Percebes	Gooseneck barnacles
+es	Bacalao	Cod
+es	Bacalao al pil pil	Cod in garlic sauce
+es	Merluza	Hake
+es	Dorada	Sea bream
+es	Lubina	Sea bass
+es	Rape	Monkfish
+es	Emperador	Swordfish
+es	Pescaíto frito	Fried small fish
+es	Pescado frito	Fried fish
+es	Espeto de sardinas	Grilled sardine skewer
+es	Paella de marisco	Seafood paella
+es	Arroz negro	Rice in squid ink
+es	Arroz a banda	Rice cooked in fish stock
+es	Fideuà	Noodle paella
+es	Gazpacho	Cold tomato soup
+es	Salmorejo	Thick cold tomato soup
+es	Ajo blanco	Cold almond soup
+es	Cocido	Chickpea and meat stew
+es	Fabada	Bean and pork stew
+es	Lentejas	Lentils
+es	Garbanzos	Chickpeas
+es	Judías verdes	Green beans
+es	Pisto	Stewed vegetables
+es	Pimientos de padrón	Fried green peppers
+es	Pimientos rellenos	Stuffed peppers
+es	Espárragos	Asparagus
+es	Champiñones	Mushrooms
+es	Setas	Wild mushrooms
+es	Berenjenas	Eggplant
+es	Huevos rotos	Fried eggs over potatoes
+es	Huevos estrellados	Fried eggs over potatoes
+es	Revuelto	Scrambled eggs
+es	Queso manchego	Manchego cheese
+es	Pan con tomate	Bread with tomato
+es	Sándwich mixto	Ham and cheese toastie
+es	Flan	Caramel custard
+es	Natillas	Custard
+es	Arroz con leche	Rice pudding
+es	Crema catalana	Caramelized custard
+es	Torrija	Spanish French toast
+es	Churros	Fried dough sticks
+es	Tarta de queso	Cheesecake
+es	Helado	Ice cream
+es	Café con leche	Coffee with milk
+es	Cortado	Espresso with a little milk
+es	Café solo	Espresso
+es	Caña	Small draft beer
+es	Tinto de verano	Red wine with soda
+es	Vino tinto	Red wine
+es	Zumo	Juice
+es	Horchata	Tiger nut drink
+es	Salbutes	Fried tortillas with turkey
+es	Panuchos	Bean-filled tortillas with turkey
+es	Garnachas	Fried tortillas with meat
+es	Vaporcitos	Steamed tamales
+es	Polcanes	Bean-filled corn fritters
+es	Kibis	Fried wheat and meat balls
+es	Tamales colados	Smooth steamed tamales
+es	Aguachile	Shrimp in lime and chili
+es	Cochinita pibil	Slow-roasted pork
+es	Chilaquiles	Tortilla chips in salsa
+es	Tortas	Mexican sandwiches
+es	Aguas frescas	Fruit waters
+es	Elote	Corn on the cob
+es	Al pastor	Spit-roasted pork
+es	Suadero	Beef brisket taco
+es	Lengua	Tongue
+es	Milanesa	Breaded cutlet
+es	Lomo saltado	Stir-fried beef
+es	Medialunas	Croissants
+es	Provoleta	Grilled cheese
+es	Choripán	Sausage sandwich
+es	Matambre	Flank steak
+es	enzima	Enzyme
+es	mantequilla	Butter
+es	grasa láctica	Butter
+es	Leche	Milk
+es	Ingredientes de leche	Milk
+es	Lactosa	Lactose
+es	crema de leche	Cream
+es	nata	Cream
+es	queso	Cheese
+es	Sal	Salt
+es	sal común	Salt
+es	conejo	Rabbit
+es	oveja	Sheep
+es	equus ferus caballus	Horse
+es	panceta	Bacon
+es	colágeno	Collagen
+es	aceite	Oil
+es	aceites	Oil
+es	gordo	Fat
+es	grasa	Fat
+es	Aceite vegetal	Vegetable oil
+es	aceites vegetales	Vegetable oil
+es	aceite de linaza	Linseed oil
+es	aceite de palma	Palm oil
+es	aceite de oliva	Olive oil
+es	aceite de girasol	Sunflower oil
+es	aceite esencial	Essential oil
+es	vinagre	Vinegar
+es	etanol	Ethanol
+es	ginebra	Gin
+es	vino	Wine
+es	sidra	Cider
+es	sidra de manzana	Cider
+es	humo	Smoke
+es	trigo	Wheat
+es	cebada	Barley
+es	Malta	Malt
+es	sarraceno	Buckwheat
+es	trigo sarraceno	Buckwheat
+es	avena	Oat
+es	centeno	Rye
+es	maíz	Corn
+es	cereal de maiz	Corn
+es	arroz	Rice
+es	arroz glutinoso	Glutinous rice
+es	arroz pegajoso	Glutinous rice
+es	azúcares añadidos	Added sugar
+es	azúcar añadido	Added sugar
+es	monosacáridos	Monosaccharide
+es	azúcar	Sugar
+es	azúcares	Sugar
+es	Azúcar blanco	White sugar
+es	Azúcar blanco comun	White sugar
+es	caña de azúcar	Sugarcane
+es	sacarosa	Sucrose
+es	melaza	Molasses
+es	jarabe	Syrup
+es	sirope	Syrup
+es	glucosa	Glucose
+es	fructosa	Fructose
+es	Jarabe de maíz	Corn syrup
+es	sirope de maíz	Corn syrup
+es	chocolate negro	Dark chocolate
+es	chocolate amargo	Dark chocolate
+es	agua	Water
+es	agua potable	Water
+es	hielo	Ice
+es	lavadura	Yeast
+es	Levadura	Yeast
+es	albaricoque	Apricot
+es	albaricoques	Apricot
+es	plátano	Banana
+es	pera	Pear
+es	ciruela	Plum
+es	manzana	Apple
+es	jugo de manzana	Apple juice
+es	zumo de manzana	Apple juice
+es	cítricos	Citrus fruit
+es	cumquat	Kumquat
+es	lima	Lime
+es	zumo de naranja	Orange juice
+es	jugo de naranja	Orange juice
+es	mora	Blackberry
+es	moras	Blackberry
+es	carambolo	Carambola
+es	fruta de estrella	Carambola
+es	cereza	Cherry
+es	cerezas	Cherry
+es	grosella espinosa	Gooseberry
+es	kiwi	Kiwifruit
+es	Lichis	Lychee
+es	Sandía	Watermelon
+es	fresa	Strawberry
+es	frutilla	Strawberry
+es	uva	Grape
+es	uvas pasas	Raisin
+es	pasas	Raisin
+es	tamarindos	Tamarind
+es	Lechuga	Lettuce
+es	Lechugas	Lettuce
+es	espinacas	Spinach
+es	Brócoli	Broccoli
+es	Brócolis	Broccoli
+es	col china	Chinese cabbage
+es	col de Bruselas	Brussels sprouts
+es	coles de bruselas	Brussels sprouts
+es	apio	Celery
+es	Bambú	Bamboo
+es	cebolla de primavera	Spring onion
+es	cebolletas tiernas	Spring onion
+es	chalota	Shallot
+es	puerro	Leek
+es	puerros	Leek
+es	ajo	Garlic
+es	diente de ajo	Garlic
+es	tubérculo	Tuber
+es	tubérculos	Tuber
+es	zanahoria	Carrot
+es	zanahoria baby	Carrot
+es	patata dulce	Sweet potato
+es	batata	Sweet potato
+es	Colocasia esculenta	Taro
+es	berenjena	Aubergine
+es	tupinambo	Jerusalem artichoke
+es	Pastinaca	Parsnip
+es	chirivia	Parsnip
+es	guindilla	Chili pepper
+es	ají	Chili pepper
+es	naba	Turnip
+es	nabo	Turnip
+es	calabaza	Pumpkin
+es	zapallo	Pumpkin
+es	legumbre	Legume
+es	haba	Broad bean
+es	habas	Broad bean
+es	guisante	Pea
+es	arveja	Pea
+es	garbanzo	Chickpea
+es	frutos secos	Nut
+es	frutos de cáscara	Nut
+es	avellana	Hazelnut
+es	avellanas	Hazelnut
+es	comino	Cumin
+es	sésamo	Sesame
+es	ajonjolí	Sesame
+es	semillas de girasol	Sunflower seed
+es	pipas de girasol	Sunflower seed
+es	cúrcuma	Turmeric
+es	curcuma	Turmeric
+es	canela	Cinnamon
+es	clavos de olor	Clove
+es	clavo	Clove
+es	fenogreco	Fenugreek
+es	alholva	Fenugreek
+es	Gengibre	Ginger
+es	jengibre	Ginger
+es	mostaza	Mustard
+es	Anis estrellado	Star anise
+es	eneldo	Dill
+es	menta	Mint
+es	menta piperita	Peppermint
+es	piperita	Peppermint
+es	cilantro	Coriander
+es	agua de rosas	Rose water
+es	hibiscus rosa-sinensis	Chinese hibiscus
+es	Cártamo	Safflower
+es	té	Tea
+es	té negro	Black tea
+es	té verde	Green tea
+es	vainilla	Vanilla
+es	alga	Algae
+es	algas	Algae
+es	pescado	Fish
+es	pez	Fish
+es	Anchoa	Anchovy
+es	Salmón del Atlántico	Atlantic salmon
+es	sardina	Sardine
+es	sardines	Sardine
+es	pez espada	Swordfish
+es	molusco	Mollusc
+es	moluscos	Mollusc
+es	caracol	Snail
+es	caracoles	Snail
+es	calamar	Squid
+es	crustáceos	Crustacean
+es	Braquiuro	Crab
+es	cangrejo	Crab
+es	langosta	Lobster
+es	bogavante	Lobster
+es	miel	Honey
+es	miel de azahar	Honey
+es	Jalea real	Royal jelly
+es	polen	Pollen
+es	cafeina	Caffeine
+es	café	Coffee
+es	pollo	Chicken
+es	pavo	Turkey
+es	huevo	Egg
+es	huevos	Egg
+es	hueso	Bone
+es	Pastas alimenticias	Pasta
+es	pastas	Pasta
+es	espagueti	Spaghetti
+es	pan	Bread
+es	galleta	Biscuit
+es	Pasteles	Cake
+es	pastel	Cake
+es	crepe	Crêpe
+es	Tofus	Tofu
+es	salmuera	Brine
+es	bebida de soja	Soy milk
+es	bebida de soya	Soy milk
+es	omelet	Omelette
+es	tortilla	Omelette
+es	helados	Ice cream
+es	salsa	Sauce
+es	kétchup	Ketchup
+es	Tomate ketchup	Ketchup
+es	mayonesa	Mayonnaise
+es	mahonesa	Mayonnaise
+es	salsa de soya	Soy sauce
+es	salsa de soja	Soy sauce
+es	Comidas fermentadas	Fermented foods
+es	Alimentos fermentados	Fermented foods
+es	Bebidas fermentadas	Fermented drinks
+es	vino caliente	Mulled wines
+es	Rones	Rums
+es	Ron	Rums
+es	Zumos de manzana	Apple juices
+es	Zumos de naranja	Orange juices
+es	zumos de naranjas	Orange juices
+es	Galletas	Biscuits
+es	Alforfón	Buckwheat
+es	Lácteos	Dairies
+es	Productos lácteos	Dairies
+es	Mantecas de cacahuete	Peanut butters
+es	Cremas de cacahuete	Peanut butters
+es	Aditivos alimentarios	Food additives
+es	Aromas	Flavors
+es	Aromatizantes	Flavors
+es	Aguas de rosas	Rose waters
+es	kumquat	Kumquats
+es	Manzanas	Apples
+es	Uvas	Grapes
+es	Kiwis	Kiwifruits
+es	Sandías	Watermelons
+es	Peras	Pears
+es	Ciruelas	Plums
+es	Glutamato monosódico	Monosodium glutamate
+es	Ajos	Garlics
+es	Bretzel	Pretzel
+es	Suplementos dietéticos	Dietary supplements
+es	Complementos alimenticios	Dietary supplements
+es	Carotenoide	Carotenoids
+es	carotenoides	Carotenoids
+es	Caroteno	Carotene
+es	carotenos	Carotene
+es	Celulasa	Cellulase
+es	lactasa	Lactase
+es	enzima lactasa	Lactase
+es	rape	monkfish	rape|snuff
+es	secreto	Iberian pork steak	secrets?
+es	pluma	pork shoulder steak	feathers?|pens?
+es	presa	pork shoulder	dam|prey|prisoner
+es	caña	small draft beer	cane|rod
+es	ropa vieja	shredded beef stew	old clothes
+es	emperador	swordfish	emperor
+es	navajas	razor clams	knives|razors?
+es	entrantes	starters	entrants|incoming
+es	raciones	sharing plates	rations
+es	segundos	main courses	seconds
+es	tortas	sandwiches	cakes
+es	colados	smooth	strain(?:ed)?
+de	Vorspeisen	Starters
+de	Hauptgerichte	Main courses
+de	Beilagen	Side dishes
+de	Nachspeisen	Desserts
+de	Brotzeiten	Cold snacks
+de	Brotzeit	Cold snack
+de	Brotzeitteller	Cold cuts plate
+de	Gemischter Brotzeitteller	Mixed cold cuts plate
+de	Obatzda	Spiced soft cheese
+de	Obazda	Spiced soft cheese
+de	Leberkäse	Bavarian meatloaf
+de	Leberkäs	Bavarian meatloaf
+de	Fleischkäse	Meatloaf
+de	Wurstsalat	Sausage salad
+de	Schweizer Wurstsalat	Sausage and cheese salad
+de	Radi	White radish
+de	Raditeller	White radish plate
+de	Kalter Braten	Cold roast pork
+de	Schweinebraten	Roast pork
+de	Schweinsbraten	Roast pork
+de	Krustenbraten	Crackling roast pork
+de	Sauerbraten	Marinated pot roast
+de	Rinderroulade	Beef roulade
+de	Rouladen	Beef roulades
+de	Zwiebelrostbraten	Steak with fried onions
+de	Rostbraten	Roast beef steak
+de	Tafelspitz	Boiled beef
+de	Tellerfleisch	Boiled beef
+de	Gulasch	Goulash
+de	Hirschgulasch	Venison goulash
+de	Reh	Venison
+de	Wildschwein	Wild boar
+de	Schweinshaxe	Roast pork knuckle
+de	Schweinshaxn	Roast pork knuckle
+de	Haxe	Pork knuckle
+de	Eisbein	Boiled pork knuckle
+de	Kassler	Smoked pork chop
+de	Kasseler	Smoked pork chop
+de	Spanferkel	Suckling pig
+de	Schnitzel	Breaded cutlet
+de	Wiener Schnitzel	Breaded veal cutlet
+de	Jägerschnitzel	Cutlet with mushroom sauce
+de	Rahmschnitzel	Cutlet in cream sauce
+de	Zigeunerschnitzel	Cutlet with pepper sauce
+de	Cordon bleu	Cutlet with ham and cheese
+de	Backhendl	Fried chicken
+de	Hendl	Roast chicken
+de	Halbes Hendl	Half roast chicken
+de	Hähnchen	Chicken
+de	Pute	Turkey
+de	Ente	Duck
+de	Entenbrust	Duck breast
+de	Gans	Goose
+de	Frikadelle	Meat patty
+de	Frikadellen	Meat patties
+de	Buletten	Meat patties
+de	Fleischpflanzerl	Meat patties
+de	Königsberger Klopse	Meatballs in caper sauce
+de	Maultaschen	Swabian stuffed pasta
+de	Kässpätzle	Cheese noodles
+de	Käsespätzle	Cheese noodles
+de	Spätzle	Egg noodles
+de	Schupfnudeln	Potato noodles
+de	Knödel	Dumplings
+de	Kloß	Dumpling
+de	Klöße	Dumplings
+de	Semmelknödel	Bread dumplings
+de	Semmelknödel mit Rahmschwammerl	Bread dumplings with creamed mushrooms
+de	Schwammerl	Mushrooms
+de	Kartoffelknödel	Potato dumplings
+de	Kartoffelsuppe	Potato soup
+de	Kartoffelpuffer	Potato pancakes
+de	Reiberdatschi	Potato pancakes
+de	Bratkartoffeln	Fried potatoes
+de	Salzkartoffeln	Boiled potatoes
+de	Kartoffelsalat	Potato salad
+de	Pommes	Fries
+de	Pommes frites	Fries
+de	Rotkohl	Red cabbage
+de	Blaukraut	Red cabbage
+de	Spargel	White asparagus
+de	Grünkohl	Kale
+de	Linsen	Lentils
+de	Linsen mit Spätzle	Lentils with egg noodles
+de	Eintopf	Stew
+de	Tagessuppe	Soup of the day
+de	Leberknödelsuppe	Liver dumpling soup
+de	Flädlesuppe	Pancake strip soup
+de	Frittatensuppe	Pancake strip soup
+de	Bratwurst	Grilled sausage
+de	Bratwürste	Grilled sausages
+de	Fränkische Bratwürste	Franconian grilled sausages
+de	Currywurst	Sausage in curry sauce
+de	Weißwurst	Veal sausage
+de	Weißwürste	Veal sausages
+de	Wiener	Frankfurters
+de	Blutwurst	Blood sausage
+de	Presssack	Head cheese
+de	Sülze	Meat in aspic
+de	Matjes	Soaked herring
+de	Hering	Herring
+de	Rollmops	Pickled herring roll
+de	Bismarckhering	Pickled herring
+de	Forelle	Trout
+de	Forelle Müllerin	Trout in butter
+de	Zander	Pike-perch
+de	Lachs	Salmon
+de	Lachsfilet	Salmon fillet
+de	Scholle	Plaice
+de	Kabeljau	Cod
+de	Seelachs	Pollock
+de	Flammkuchen	Thin onion and bacon tart
+de	Strammer Max	Bread with ham and fried egg
+de	Bauernfrühstück	Potato and egg skillet
+de	Panierter Käse	Fried breaded cheese
+de	Ziegenkäse	Goat cheese
+de	Handkäse	Sour milk cheese
+de	Quark	Fresh curd
+de	Kaiserschmarrn	Shredded pancake
+de	Kaiserschmarrn mit Apfelmus	Shredded pancake with applesauce
+de	Zwetschgenknödel	Plum dumplings
+de	Germknödel	Yeast dumpling with plum filling
+de	Dampfnudel	Steamed yeast bun
+de	Apfelstrudel	Apple strudel
+de	Topfenstrudel	Curd strudel
+de	Rote Grütze	Red berry pudding
+de	Schwarzwälder Kirschtorte	Black Forest cake
+de	Eisbecher	Ice cream sundae
+de	Spaghettieis	Spaghetti-shaped ice cream
+de	Sahne	Whipped cream
+de	Apfelschorle	Apple juice with soda
+de	Schorle	Juice with soda
+de	Radler	Beer with lemonade
+de	Alsterwasser	Beer with lemonade
+de	Helles	Pale lager
+de	Weißbier	Wheat beer
+de	Weizen	Wheat beer
+de	Hefeweizen	Wheat beer
+de	Dunkles	Dark lager
+de	Pils	Pilsner
+de	Kölsch	Cologne beer
+de	Maß	Liter of beer
+de	Sprudel	Sparkling water
+de	Leitungswasser	Tap water
+de	Federweißer	Young wine
+de	Glühwein	Mulled wine
+de	Tagesgericht	Dish of the day
+de	Mittagstisch	Lunch menu
+de	Mittagsangebot	Lunch special
+de	Enzym	Enzyme
+de	Butterfett	Butter
+de	Milch	Milk
+de	Milchbestandteile	Milk
+de	Milchzucker	Lactose
+de	Rahm	Cream
+de	Käse	Cheese
+de	Speisesalz	Salt
+de	Kochsalz	Salt
+de	Kaninchen	Rabbit
+de	Schaf	Sheep
+de	Hausschaf	Sheep
+de	hauspferd	Horse
+de	Speck	Bacon
+de	Schweinespeck	Bacon
+de	Kollagen	Collagen
+de	Öl	Oil
+de	Speiseöl	Oil
+de	Fett	Fat
+de	Backfett	Fat
+de	Pflanzenöle	Vegetable oil
+de	pflanzliche Öle	Vegetable oil
+de	Leinöl	Linseed oil
+de	Palmöl	Palm oil
+de	Ölpalme	Palm oil
+de	Olivenöl	Olive oil
+de	Sonnenblumenöl	Sunflower oil
+de	Ätherisches Öl	Essential oil
+de	Ätherische Öle	Essential oil
+de	essig	Vinegar
+de	Ethylalkohol	Ethanol
+de	Wein	Wine
+de	weinbrand	Brandy
+de	Apfelmost	Cider
+de	Apfelschaumwein	Cider
+de	Rauch	Smoke
+de	Weizenart	Wheat
+de	Gerste	Barley
+de	Gersten	Barley
+de	Malz	Malt
+de	Buchweizen	Buckwheat
+de	hafer	Oat
+de	Roggen	Rye
+de	Mais	Corn
+de	Gemüsemais	Corn
+de	Reis	Rice
+de	Klebreis	Glutinous rice
+de	klebrigen Reis	Glutinous rice
+de	zugesetzter Zucker	Added sugar
+de	Zucker	Sugar
+de	verschiedene Zuckerarten	Sugar
+de	weißer Zucker	White sugar
+de	Weißzucker	White sugar
+de	Zuckerrohr	Sugarcane
+de	Saccharose	Sucrose
+de	Melasse	Molasses
+de	Sirup	Syrup
+de	Glukose	Glucose
+de	Fruktose	Fructose
+de	Maissirup	Corn syrup
+de	Schokolade	Chocolate
+de	Bitterschokolade	Dark chocolate
+de	dunkle Schokolade	Dark chocolate
+de	Wasser	Water
+de	Trinkwasser	Water
+de	Eis	Ice
+de	Hefe	Yeast
+de	Hefen	Yeast
+de	Aprikose	Apricot
+de	Aprikosen	Apricot
+de	Bananen	Banana
+de	Banane	Banana
+de	Birne	Pear
+de	Birnen	Pear
+de	Pflaume	Plum
+de	Pflaumen	Plum
+de	Apfel	Apple
+de	Äpfel	Apple
+de	Apfelsaft	Apple juice
+de	Zitrusfrucht	Citrus fruit
+de	Zitrusfruchten	Citrus fruit
+de	Limette	Lime
+de	Limetten	Lime
+de	Orangensaft	Orange juice
+de	brombeeren	Blackberry
+de	brombeere	Blackberry
+de	Karambole	Carambola
+de	Baumstachelbeere	Carambola
+de	Kirsch	Cherry
+de	Kirsche	Cherry
+de	Stachelbeere	Gooseberry
+de	Stachelbeeren	Gooseberry
+de	Kiwi	Kiwifruit
+de	Kiwifrucht	Kiwifruit
+de	Litschi	Lychee
+de	Wassermelone	Watermelon
+de	Erdbeere	Strawberry
+de	Erdbeeren	Strawberry
+de	Traube	Grape
+de	Trauben	Grape
+de	Rosine	Raisin
+de	Rosinen	Raisin
+de	Tamarinde	Tamarind
+de	Lattich	Lettuce
+de	Gartensalat	Lettuce
+de	Spinat	Spinach
+de	Spinate	Spinach
+de	Brokkoli	Broccoli
+de	Chinakohl	Chinese cabbage
+de	Rosenkohl	Brussels sprouts
+de	Sellerie	Celery
+de	Staudensellerie	Celery
+de	Bambus	Bamboo
+de	Frühlingszwiebel	Spring onion
+de	Frühlingszwiebeln	Spring onion
+de	Schalotte	Shallot
+de	Schalotten	Shallot
+de	Lauch	Leek
+de	Lauche	Leek
+de	Knoblauch	Garlic
+de	Knollengemüse	Tuber
+de	Pflanzenknolle	Tuber
+de	Karotten	Carrot
+de	Karotte	Carrot
+de	Süßkartoffel	Sweet potato
+de	Süsskartoffeln	Sweet potato
+de	Maniok	Cassava
+de	Cassave	Cassava
+de	Auberginen	Aubergine
+de	Topinambur	Jerusalem artichoke
+de	Pastinake	Parsnip
+de	Pastinaken	Parsnip
+de	Peperoni	Chili pepper
+de	chilischoten	Chili pepper
+de	Rübe	Turnip
+de	Mairüben	Turnip
+de	Kürbis	Pumpkin
+de	Kürbisse	Pumpkin
+de	Hülsenfrucht	Legume
+de	Ackerbohne	Broad bean
+de	Ackerbohnen	Broad bean
+de	Erbse	Pea
+de	Erbsen	Pea
+de	Kichererbse	Chickpea
+de	Kichererbsen	Chickpea
+de	Nüssen	Nut
+de	Nusskernmischung	Nut
+de	Haselnuss	Hazelnut
+de	Haselnüsse	Hazelnut
+de	kreuzkümmel	Cumin
+de	römischer kümmel	Cumin
+de	Sesam	Sesame
+de	Sonnenblumenkerne	Sunflower seed
+de	Kurkuma	Turmeric
+de	Curcuma	Turmeric
+de	zimt	Cinnamon
+de	Nelke	Clove
+de	Nelken	Clove
+de	bockshornklee	Fenugreek
+de	Ingwer	Ginger
+de	Senf	Mustard
+de	Sternanis	Star anise
+de	Minze	Mint
+de	Minzen	Mint
+de	Pfefferminz	Peppermint
+de	Pfefferminze	Peppermint
+de	Koriander	Coriander
+de	Rosenwasser	Rose water
+de	chinesischer roseneibisch	Chinese hibiscus
+de	Safflor	Safflower
+de	Färberdistel	Safflower
+de	Tee	Tea
+de	Schwarztee	Black tea
+de	Schwarzer Tee	Black tea
+de	Grüner Tee	Green tea
+de	Grüntee	Green tea
+de	Vanille	Vanilla
+de	Alge	Algae
+de	Fisch	Fish
+de	Fische	Fish
+de	Sardellen	Anchovy
+de	Serdellen	Anchovy
+de	Atlantischer Lachs	Atlantic salmon
+de	sardinen	Sardine
+de	Schwertfisch	Swordfish
+de	Weichtiere	Mollusc
+de	Weichtieren	Mollusc
+de	Sepien	Cuttlefish
+de	Schnecke	Snail
+de	Kalmare	Squid
+de	Krebstiere	Crustacean
+de	Krebstieren	Crustacean
+de	Krabbe	Crab
+de	Krabben	Crab
+de	Hummer	Lobster
+de	Honig	Honey
+de	Gelée Royale	Royal jelly
+de	Bienenköniginnenfuttersaft	Royal jelly
+de	Coffein	Caffeine
+de	Koffein	Caffeine
+de	Kaffee	Coffee
+de	Hühnchen	Chicken
+de	Huhn	Chicken
+de	Truthahn	Turkey
+de	Truthühner	Turkey
+de	Ei	Egg
+de	Eier	Egg
+de	Knochen	Bone
+de	Teigwaren	Pasta
+de	Brot	Bread
+de	Waffel	Waffle
+de	Kekse	Biscuit
+de	Biskuit	Biscuit
+de	Kuchen	Cake
+de	Torte	Cake
+de	Crêpes	Crêpe
+de	Bohnenquark	Tofu
+de	Sole	Brine
+de	Salzlake	Brine
+de	Sojamilch	Soy milk
+de	Sojadrink	Soy milk
+de	Omelett	Omelette
+de	Speiseeis	Ice cream
+de	Eiscreme	Ice cream
+de	Soße	Sauce
+de	Sojasauce	Soy sauce
+de	Sojasoße	Soy sauce
+de	Fermentierte Lebensmittel	Fermented foods
+de	Fermentierte Getränke	Fermented drinks
+de	Rume	Rums
+de	Apfelsäfte	Apple juices
+de	Orangensäfte	Orange juices
+de	Milchprodukte	Dairies
+de	Milcherzeugnis	Dairies
+de	Erdnussbutter	Peanut butters
+de	Lebensmittelzusatzstoff	Food additives
+de	Aromen	Flavors
+de	Aroma	Flavors
+de	Eiskrem	Ice creams
+de	Kumquat	Kumquats
+de	Kirschen	Cherries
+de	Weintrauben	Grapes
+de	Kiwifrüchte	Kiwifruits
+de	Kiwis	Kiwifruits
+de	Wassermelonen	Watermelons
+de	Mononatriumglutamat	Monosodium glutamate
+de	Ungefüllte Teigwaren	Pastas
+de	Crêpe	Crêpes
+de	Brezeln	Pretzel
+de	Brezel	Pretzel
+de	Nahrungsergänzungsmittel	Dietary supplements
+de	Carotinoide	Carotenoids
+de	Karotinoide	Carotenoids
+de	Carotine	Carotene
+de	Carotin	Carotene
+de	Laktase	Lactase
+de	Milcherzeugnisse	Dairy
+de	Molke	Whey
+de	Molken	Whey
+de	Emmentaler	Emmental
+de	Emmentaler Käse	Emmental
+de	radler	beer with lemonade	cyclists?
+de	hendl	roast chicken	hendl
+de	schwammerl	mushrooms	sponges?
+de	strammer max	bread with ham and fried egg	tight max|stiff max
+de	rahm	cream	frame
+de	schorle	juice with soda	spritzer
+de	helles	pale lager	bright|light
+de	maß	liter of beer	measure
+de	sprudel	sparkling water	bubbly|bubbling
+tr	Çorbalar	Soups
+tr	Ara sıcak	Hot starters
+tr	Mezeler	Starters
+tr	Ana yemekler	Main courses
+tr	Izgaralar	Grills
+tr	Tatlılar	Desserts
+tr	İçecekler	Drinks
+tr	Meşrubat	Soft drinks
+tr	Mercimek çorbası	Lentil soup
+tr	Ezogelin çorbası	Spicy red lentil soup
+tr	İşkembe çorbası	Tripe soup
+tr	Kelle paça	Sheep's head soup
+tr	Yayla çorbası	Yogurt soup
+tr	Tarhana çorbası	Fermented wheat soup
+tr	Cacık	Yogurt with cucumber
+tr	Haydari	Garlic yogurt dip
+tr	Acılı ezme	Spicy tomato dip
+tr	Çoban salata	Shepherd's salad (tomato, cucumber)
+tr	Çoban salatası	Shepherd's salad (tomato, cucumber)
+tr	Mevsim salata	Seasonal salad
+tr	Piyaz	White bean salad
+tr	Dolma	Stuffed vegetables
+tr	Yaprak sarma	Stuffed grape leaves
+tr	Sarma	Stuffed leaves
+tr	İçli köfte	Stuffed bulgur balls
+tr	Çiğ köfte	Spicy bulgur patties
+tr	Mücver	Zucchini fritters
+tr	Sigara böreği	Cheese pastry rolls
+tr	Su böreği	Layered cheese pastry
+tr	Börek	Savory pastry
+tr	Gözleme	Stuffed flatbread
+tr	Pide	Turkish flatbread pizza
+tr	Kıymalı pide	Flatbread with ground meat
+tr	Kaşarlı pide	Flatbread with cheese
+tr	Lahmacun	Thin flatbread with minced meat
+tr	Et döner	Beef döner
+tr	Tavuk döner	Chicken döner
+tr	Dürüm döner	Döner wrap
+tr	Dürüm	Wrap
+tr	Pilav üstü döner	Döner on rice
+tr	İskender	Döner with tomato sauce and yogurt
+tr	Beyti	Wrapped minced meat kebab
+tr	Adana kebap	Spicy minced meat kebab
+tr	Urfa kebap	Mild minced meat kebab
+tr	Şiş kebap	Skewered meat
+tr	Çöp şiş	Small meat skewers
+tr	Kuzu şiş	Lamb skewers
+tr	Tavuk şiş	Chicken skewers
+tr	Ali Nazik	Meat on smoked eggplant
+tr	Hünkar beğendi	Lamb on eggplant puree
+tr	Karnıyarık	Stuffed eggplant with meat
+tr	İmam bayıldı	Stuffed eggplant in olive oil
+tr	Izgara köfte	Grilled meatballs
+tr	Köfte	Meatballs
+tr	Bahçeli köfte	Meatballs with vegetables
+tr	Kuzu pirzola	Lamb chops
+tr	Pirzola	Chops
+tr	Kuzu tandır	Slow-roasted lamb
+tr	Kuzu incik	Lamb shank
+tr	Sac kavurma	Pan-fried diced meat
+tr	Kavurma	Pan-fried meat
+tr	Et sote	Sautéed beef
+tr	Tavuk sote	Sautéed chicken
+tr	Tavuk kanat	Chicken wings
+tr	Kanat	Chicken wings
+tr	Güveç	Clay pot stew
+tr	Türlü	Mixed vegetable stew
+tr	Kuru fasulye	White bean stew
+tr	Nohut	Chickpeas
+tr	Pilav	Rice
+tr	Bulgur pilavı	Bulgur
+tr	Makarna	Pasta
+tr	Mantı	Turkish dumplings with yogurt
+tr	Menemen	Eggs with tomato and peppers
+tr	Sucuk	Spicy beef sausage
+tr	Sucuklu yumurta	Eggs with spicy sausage
+tr	Pastırma	Cured beef
+tr	Kokoreç	Grilled lamb intestines
+tr	Ciğer	Liver
+tr	Arnavut ciğeri	Fried liver cubes
+tr	Balıklar	Fish
+tr	Balık	Fish
+tr	Hamsi	Anchovies
+tr	İstavrit	Horse mackerel
+tr	Mezgit	Whiting
+tr	Barbun	Red mullet
+tr	Barbunya	Red mullet
+tr	Çinekop	Small bluefish
+tr	Lüfer	Bluefish
+tr	Palamut	Bonito
+tr	Çupra	Sea bream
+tr	Çipura	Sea bream
+tr	Tek çupra	One sea bream
+tr	Levrek	Sea bass
+tr	Kalkan	Turbot
+tr	İskorpit	Scorpion fish
+tr	Dil balığı	Sole
+tr	Uskumru	Mackerel
+tr	Somon	Salmon
+tr	Alabalık	Trout
+tr	Karides	Shrimp
+tr	Karides güveç	Shrimp casserole
+tr	Kalamar	Squid
+tr	Ahtapot	Octopus
+tr	Midye	Mussels
+tr	Midye dolma	Stuffed mussels
+tr	Midye tava	Fried mussels
+tr	Balık ekmek	Fish sandwich
+tr	Buğulama	Steamed fish
+tr	Patates kızartması	French fries
+tr	Turşu	Pickles
+tr	Beyaz peynir	White cheese
+tr	Kaşar	Yellow cheese
+tr	Kaymak	Clotted cream
+tr	Simit	Sesame bread ring
+tr	Ekmek	Bread
+tr	Zeytin	Olives
+tr	Zeytinyağlılar	Dishes in olive oil
+tr	Zeytinyağlı tabağı	Olive oil dishes plate
+tr	Künefe	Hot cheese pastry in syrup
+tr	Sütlaç	Rice pudding
+tr	Fırın sütlaç	Baked rice pudding
+tr	Kazandibi	Caramelized milk pudding
+tr	Aşure	Grain and fruit pudding
+tr	Kabak tatlısı	Pumpkin dessert
+tr	İrmik helvası	Semolina halva
+tr	Ballı yoğurt	Yogurt with honey
+tr	Dondurma	Ice cream
+tr	Ayran	Yogurt drink
+tr	Şalgam	Fermented turnip juice
+tr	Çay	Tea
+tr	Türk kahvesi	Turkish coffee
+tr	Salep	Hot orchid milk drink
+tr	Rakı	Anise liquor
+tr	Tekli	Single
+tr	Porsiyon	Portion
+tr	Tam porsiyon	Full portion
+tr	Yarım porsiyon	Half portion
+tr	Yarım	Half
+tr	Kişilik	Persons
+tr	enzim	Enzyme
+tr	tereyağı	Butter
+tr	Süt	Milk
+tr	Laktoz	Lactose
+tr	Krema	Cream
+tr	süt kreması	Cream
+tr	peynir	Cheese
+tr	tuz	Salt
+tr	Yemek tuzu	Salt
+tr	Ada tavşanı	Rabbit
+tr	koyun	Sheep
+tr	at	Horse
+tr	Domuz pastırması	Bacon
+tr	Kollajen	Collagen
+tr	yağ	Oil
+tr	şişman	Fat
+tr	Bitkisel yağ	Vegetable oil
+tr	bitkisel yağlar	Vegetable oil
+tr	Keten yağı	Linseed oil
+tr	Palm yağı	Palm oil
+tr	hurma yağı	Palm oil
+tr	Zeytinyağı	Olive oil
+tr	Ayçiçek yağı	Sunflower oil
+tr	Organik hidrosol	Essential oil
+tr	sirke	Vinegar
+tr	Etanol	Ethanol
+tr	Cin	Gin
+tr	Tekila	Tequila
+tr	şarap	Wine
+tr	brendi	Brandy
+tr	elma şarabı	Cider
+tr	Duman	Smoke
+tr	buğday	Wheat
+tr	bugday	Wheat
+tr	arpa	Barley
+tr	karabuğday	Buckwheat
+tr	beyaz yulaf	Oat
+tr	çavdar	Rye
+tr	mısır	Corn
+tr	pirinç	Rice
+tr	yapışkan pirinç	Glutinous rice
+tr	ilave şeker	Added sugar
+tr	Monosakkarit	Monosaccharide
+tr	Şeker	Sugar
+tr	beyaz şeker	White sugar
+tr	şeker kamışı	Sugarcane
+tr	Sakkaroz	Sucrose
+tr	Melas	Molasses
+tr	Şurup	Syrup
+tr	Glukoz	Glucose
+tr	fruktoz	Fructose
+tr	Mısır şurubu	Corn syrup
+tr	Çikolata	Chocolate
+tr	bitter çikolata	Dark chocolate
+tr	Su	Water
+tr	içme suyu	Water
+tr	Buz	Ice
+tr	Maya	Yeast
+tr	kayısı	Apricot
+tr	Muz	Banana
+tr	armut	Pear
+tr	erik	Plum
+tr	Elma	Apple
+tr	elma suyu	Apple juice
+tr	Narenciye	Citrus fruit
+tr	kamkat	Kumquat
+tr	Misket limonu	Lime
+tr	Portakal suyu	Orange juice
+tr	böğürtlen	Blackberry
+tr	yıldız meyvesi	Carambola
+tr	kiraz	Cherry
+tr	bektaşi üzümü	Gooseberry
+tr	kivi	Kiwifruit
+tr	Liçi	Lychee
+tr	Karpuz	Watermelon
+tr	çilek	Strawberry
+tr	üzüm	Grape
+tr	Kuru üzüm	Raisin
+tr	demirhindi	Tamarind
+tr	Marul	Lettuce
+tr	Ispanak	Spinach
+tr	Brokoli	Broccoli
+tr	çin lahanası	Chinese cabbage
+tr	brüksel lahanası	Brussels sprouts
+tr	Kereviz	Celery
+tr	Bambu	Bamboo
+tr	yeşil soğan	Spring onion
+tr	arpacık soğanı	Shallot
+tr	pırasa	Leek
+tr	Sarımsak	Garlic
+tr	yumru	Tuber
+tr	havuç	Carrot
+tr	Tatlı patates	Sweet potato
+tr	manyok	Cassava
+tr	Gölevez	Taro
+tr	Patlıcan	Aubergine
+tr	Yerelması	Jerusalem artichoke
+tr	yabani havuç	Parsnip
+tr	Acı biber	Chili pepper
+tr	kabak	Pumpkin
+tr	baklagiller	Legume
+tr	Bakla	Broad bean
+tr	Bezelye	Pea
+tr	kuru yemiş	Nut
+tr	fındık	Hazelnut
+tr	kimyon	Cumin
+tr	susam	Sesame
+tr	ayçiçeği çekirdeği	Sunflower seed
+tr	ayçiçek çekirdeği	Sunflower seed
+tr	zerdeçal	Turmeric
+tr	tarçın	Cinnamon
+tr	karanfil	Clove
+tr	çemen otu	Fenugreek
+tr	zencefil	Ginger
+tr	hardal	Mustard
+tr	Yıldız anason	Star anise
+tr	dereotu	Dill
+tr	nane	Mint
+tr	bahçe nanesi	Peppermint
+tr	Kişniş	Coriander
+tr	gülsuyu	Rose water
+tr	japon gülü	Chinese hibiscus
+tr	Aspir	Safflower
+tr	Siyah çay	Black tea
+tr	yeşil çay	Green tea
+tr	vanilya	Vanilla
+tr	su yosunları	Algae
+tr	Atlantik sombalığı	Atlantic salmon
+tr	sardalya	Sardine
+tr	Kılıç balığı	Swordfish
+tr	Yumuşakçalar	Mollusc
+tr	Mürekkep balığı	Cuttlefish
+tr	Salyangoz	Snail
+tr	Kabuklular	Crustacean
+tr	Yengeç	Crab
+tr	Istakoz	Lobster
+tr	Bal	Honey
+tr	Arı sütü	Royal jelly
+tr	polen	Pollen
+tr	Kafein	Caffeine
+tr	kahve	Coffee
+tr	Tavuk	Chicken
+tr	Hindi	Turkey
+tr	yumurta	Egg
+tr	Kemik doku	Bone
+tr	spagetti	Spaghetti
+tr	francala	Baguette
+tr	Bisküvi	Biscuit
+tr	Kek	Cake
+tr	Akıtma	Crêpe
+tr	Salamura	Brine
+tr	Soya sütü	Soy milk
+tr	Omlet	Omelette
+tr	Sos	Sauce
+tr	ketçap	Ketchup
+tr	Mayonez	Mayonnaise
+tr	soya sosu	Soy sauce
+tr	Fermente gıdalar	Fermented foods
+tr	Mayalanmış gıdalar	Fermented foods
+tr	Fermente içecekler	Fermented drinks
+tr	sıcak şarap	Mulled wines
+tr	Rom	Rums
+tr	Mandıra ürünü	Dairies
+tr	Yerfıstığı ezmesi	Peanut butters
+tr	Fıstık ezmesi	Peanut butters
+tr	Gıda katkısı	Food additives
+tr	Aroma	Flavors
+tr	papaya	Papayas
+tr	Monosodyum glutamat	Monosodium glutamate
+tr	Gıda takviyesi	Dietary supplements
+tr	Karotenoid	Carotenoids
+tr	Karoten	Carotene
+tr	Selülaz	Cellulase
+tr	laktaz	Lactase
+tr	laktaz enzimi	Lactase
+tr	Peynir altı suyu	Whey
+tr	Emmental peyniri	Emmental
+tr	Parmesan peyniri	Parmigiano reggiano
+tr	deniz tuzu	Sea salt
+tr	at eti	Horse meat
+tr	Argan yağı	Argan oil
+tr	Hindistan cevizi yağı	Coconut oil
+tr	Susam yağı	Sesame oil
+tr	doğal susam yağı	Virgin sesame oil
+tr	Balık yağı	Fish oil
+tr	likör	Liqueur
+tr	Şampanya	Champagne
+tr	Köpüklü şarap	Sparkling wine
+tr	Beyaz şarap	White wine
+tr	Kırmızı şarap	Red wine
+tr	Porto şarabı	Port
+tr	Vanilin	Vanillin
+tr	durum buğdayı	Durum wheat
+tr	darı	Millet
+tr	tahıl ezmesi	Oat flakes
+tr	yulaf ezmesi	Oat flakes
+tr	kinoa	Quinoa
+tr	Maltoz	Maltose
+tr	Kazein	Casein
+tr	Beyaz çikolata	White chocolate
+tr	Maden suyu	Mineral water
+tr	Soda	Carbonated water
+tr	sodalı su	Carbonated water
+tr	Meyve	Fruit
+tr	Satsuma	Citrus unshiu
+tr	greyfurt	Grapefruit
+tr	Portakal	Orange
+tr	turunç	Bitter orange
+tr	hindistan cevizi suyu	Coconut water
+tr	ahududu	Raspberry
+tr	üzüm suyu	Grape juice
+tr	Su teresi	Watercress
+tr	tere	Garden cress
+tr	karahindiba	Dandelion
+tr	maydanoz	Parsley
+tr	kara lahana	Kale
+tr	rezene	Fennel
+tr	Enginar	Artichoke
+tr	yaprak soğanı	Chives
+tr	kök sebze	Root vegetable
+tr	tapyoka nişastası	Tapioca
+tr	patates püresi	Mashed potato
+tr	Turp	Radish
+tr	yeni bahar	Allspice
+tr	bal kabağı	Butternut squash
+tr	sakız kabağı	Courgette
+tr	Fasulye	Beans
+tr	Börülce	Cowpea
+tr	Mercimek	Lentils
+tr	yer fıstığı	Peanut
+tr	Tohum	Seed
+tr	kabak çekirdeği	Pumpkin seed
+tr	Çeşni	Condiment
+tr	biberiye	Rosemary
+tr	Civanperçemi	Achillea millefolium
+tr	Fesleğen	Basil
+tr	ada çayı	Sage
+tr	Mavi kantaron	Cornflower
+tr	Lavanta	Lavender
+tr	Meyan	Liquorice
+tr	Kinin	Quinine
+tr	hibiskus	Roselle flower
+tr	kerkede	Roselle flower
+tr	vasabi	Wasabi
+tr	Yumurta mantarı	Golden chanterelle
+tr	Çörek mantarı	Cep
+tr	Sombalığı	Salmon
+tr	orkinos	Tuna
+tr	Beyaz ton balığı	Albacore
+tr	Yazılı orkinos	Skipjack tuna
+tr	Çapak balığı	Common bream
+tr	Nemipteridae	Threadfin bream
+tr	Gökkuşağı alabalığı	Rainbow trout
+tr	İstiridye	Oyster
+tr	Kerevit	Crayfish
+tr	Arabica kahvesi	Arabica coffee
+tr	hazır kahve	Instant coffee
+tr	çözünebilir kahve	Instant coffee
+tr	kreatin	Creatine
+tr	kümes hayvanları	Poultry
+tr	kalkan	turbot	shield
+tr	iskorpit	scorpion fish	scurvy
+tr	balıklar	fish	pisces
+tr	imam bayıldı	stuffed eggplant	(?:the )?imam (?:fainted|loved it)
+tr	hünkar beğendi	lamb on eggplant puree	(?:the )?sultan (?:liked|enjoyed) it
+tr	barbun	red mullet	barbun|kidney beans?
+tr	çöp şiş	small meat skewers	garbage (?:skewers?|bottle)|trash skewers?
+tr	ara sıcak	hot starters	intermediate hot|search hot
+ar	المقبلات	Appetizers
+ar	الأطباق الرئيسية	Main dishes
+ar	المشروبات	Drinks
+ar	حمص	Hummus
+ar	حمص بالطحينة	Hummus with tahini
+ar	متبل	Smoked eggplant dip
+ar	بابا غنوج	Smoked eggplant dip
+ar	فتوش	Salad with toasted bread
+ar	تبولة	Parsley and bulgur salad
+ar	سلطة خضراء	Green salad
+ar	فول	Stewed fava beans
+ar	فول مدمس	Stewed fava beans
+ar	طعمية	Falafel
+ar	فلافل	Falafel
+ar	كشري	Koshary (rice, pasta and lentils)
+ar	كشري مصري	Koshary (rice, pasta and lentils)
+ar	ملوخية	Jute leaf stew
+ar	ملوخية بالأرانب	Jute leaf stew with rabbit
+ar	بامية	Okra stew
+ar	محشي	Stuffed vegetables
+ar	ورق عنب	Stuffed grape leaves
+ar	كوسا محشي	Stuffed zucchini
+ar	حمام محشي	Stuffed pigeon
+ar	كباب	Kebab
+ar	كفتة	Minced meat skewers
+ar	كباب وكفتة	Mixed kebab
+ar	شيش طاووق	Chicken skewers
+ar	شاورما	Shawarma
+ar	شاورما دجاج	Chicken shawarma
+ar	شاورما لحم	Beef shawarma
+ar	مشاوي	Grilled meats
+ar	مشاوي مشكلة	Mixed grill
+ar	ريش	Lamb chops
+ar	دجاج مشوي	Grilled chicken
+ar	فراخ مشوية	Grilled chicken
+ar	فراخ بانيه	Breaded chicken
+ar	مندي	Smoked meat with rice
+ar	كبسة	Spiced rice with meat
+ar	مقلوبة	Upside-down rice with meat
+ar	منسف	Lamb in yogurt sauce with rice
+ar	فتة	Bread with meat and yogurt
+ar	مسخن	Chicken with sumac and onions
+ar	كبة	Fried bulgur and meat balls
+ar	سمبوسك	Filled pastries
+ar	فطائر	Savory pastries
+ar	مناقيش	Flatbread with toppings
+ar	مناقيش زعتر	Flatbread with thyme
+ar	حواوشي	Bread stuffed with meat
+ar	كبدة	Liver
+ar	كبدة اسكندراني	Alexandrian spicy liver
+ar	سجق	Spicy sausage
+ar	طاجين	Tagine stew
+ar	طاجين لحم	Meat tagine
+ar	كسكس	Couscous
+ar	حريرة	Tomato and lentil soup
+ar	بسطيلة	Sweet and savory pie
+ar	شوربة عدس	Lentil soup
+ar	شوربة	Soup
+ar	سمك مشوي	Grilled fish
+ar	سمك مقلي	Fried fish
+ar	سمك بلطي	Tilapia
+ar	بوري	Mullet
+ar	جمبري	Shrimp
+ar	كابوريا	Crab
+ar	سبيط	Squid
+ar	كاليماري	Squid
+ar	صيادية	Fish with spiced rice
+ar	أرز	Rice
+ar	أرز أبيض	White rice
+ar	مكرونة بالبشاميل	Baked pasta with white sauce
+ar	بطاطس	Fries
+ar	مخلل	Pickles
+ar	طرشي	Pickles
+ar	عيش	Bread
+ar	خبز	Bread
+ar	بيض	Eggs
+ar	بيض عيون	Fried eggs
+ar	شكشوكة	Eggs in tomato sauce
+ar	جبنة	Cheese
+ar	لبنة	Strained yogurt
+ar	زبادي	Yogurt
+ar	أم علي	Bread pudding with nuts
+ar	كنافة	Shredded pastry with cheese
+ar	بقلاوة	Baklava
+ar	بسبوسة	Semolina cake
+ar	قطايف	Filled pancakes
+ar	مهلبية	Milk pudding
+ar	أرز بلبن	Rice pudding
+ar	شاي	Tea
+ar	شاي بالنعناع	Mint tea
+ar	قهوة	Coffee
+ar	قهوة تركية	Turkish coffee
+ar	كركديه	Hibiscus tea
+ar	سحلب	Hot milk drink
+ar	عصير ليمون	Lemonade
+ar	عصير برتقال	Orange juice
+ar	عصير قصب	Sugarcane juice
+ar	عصير مانجو	Mango juice
+ar	تمر هندي	Tamarind drink
+ar	مياه معدنية	Mineral water
+ar	ماء	Water
+ar	شيشة	Water pipe
+ar	طبق اليوم	Dish of the day
+ar	سلطات	Salads
+ar	حلويات	Desserts
+ar	ساندويتش	Sandwich
+ar	لحم	Meat
+ar	لحم غنم	Lamb
+ar	لحم بقري	Beef
+ar	دجاج	Chicken
+ar	أرنب	Rabbit
+ar	بط	Duck
+ar	ئەنزیم	Enzyme
+ar	زبدة	Butter
+ar	الحليب	Milk
+ar	حليب	Milk
+ar	لاكتوز	Lactose
+ar	قشدة	Cream
+ar	جبن	Cheese
+ar	ملح	Salt
+ar	ملح الطعام	Salt
+ar	خروف	Sheep
+ar	خيل	Horse
+ar	باكون	Bacon
+ar	كولاجين	Collagen
+ar	زيت	Oil
+ar	دهن	Fat
+ar	زيت نباتي	Vegetable oil
+ar	زيت بذر الكتان	Linseed oil
+ar	زيت النخيل	Palm oil
+ar	زيت نخيل	Palm oil
+ar	زيت زيتون	Olive oil
+ar	زيت زهرة الشمس	Sunflower oil
+ar	زيت دوار الشمس	Sunflower oil
+ar	زيت عطري	Essential oil
+ar	خل	Vinegar
+ar	إيثانول	Ethanol
+ar	جن	Gin
+ar	تيكيلا	Tequila
+ar	نبيذ	Wine
+ar	براندي	Brandy
+ar	سيدر	Cider
+ar	دخان	Smoke
+ar	قمح	Wheat
+ar	القمح	Wheat
+ar	شعير	Barley
+ar	ملت	Malt
+ar	حنطة سوداء	Buckwheat
+ar	شوفان	Oat
+ar	شيلم مزروع	Rye
+ar	ذرة	Corn
+ar	الأرز الدبق	Glutinous rice
+ar	سكر مضاف	Added sugar
+ar	سكر أحادي	Monosaccharide
+ar	سكر	Sugar
+ar	سكر أبيض	White sugar
+ar	قصب السكر	Sugarcane
+ar	سكروز	Sucrose
+ar	دبس السكر	Molasses
+ar	شراب	Syrup
+ar	جلوكوز	Glucose
+ar	فركتوز	Fructose
+ar	شراب الذرة	Corn syrup
+ar	شوكولاتة	Chocolate
+ar	شوكولاتة داكنة	Dark chocolate
+ar	جليد	Ice
+ar	خميرة	Yeast
+ar	مشمش	Apricot
+ar	موز	Banana
+ar	بواويد	Pear
+ar	إجاص	Pear
+ar	برقوق	Plum
+ar	تفاح	Apple
+ar	عصير تفاح	Apple juice
+ar	حمضيات	Citrus fruit
+ar	كمكوات	Kumquat
+ar	ليم	Lime
+ar	توت العليق الأسود	Blackberry
+ar	قلنباق	Carambola
+ar	كرز	Cherry
+ar	عنب الثعلب	Gooseberry
+ar	كيوي	Kiwifruit
+ar	ليتشي	Lychee
+ar	بطيخ أحمر	Watermelon
+ar	ببايا	Papaya
+ar	فراولة	Strawberry
+ar	عنب	Grape
+ar	زبيب	Raisin
+ar	خس	Lettuce
+ar	سبانخ	Spinach
+ar	قنبيط أخضر	Broccoli
+ar	برند	Chinese cabbage
+ar	كرنب بروكسل	Brussels sprouts
+ar	كرفس	Celery
+ar	خيزران	Bamboo
+ar	البصل الاخضر	Spring onion
+ar	كراث أندلسي	Shallot
+ar	كراث	Leek
+ar	ثوم	Garlic
+ar	درنة نبات	Tuber
+ar	جَزَر	Carrot
+ar	بطاطا حلوة	Sweet potato
+ar	بفرة	Cassava
+ar	قلقاس مأكول	Taro
+ar	باذنجان	Aubergine
+ar	دوار الشمس الدرني	Jerusalem artichoke
+ar	جزر أبيض	Parsnip
+ar	فلفل حار	Chili pepper
+ar	لفت	Turnip
+ar	قرع	Pumpkin
+ar	بقول	Legume
+ar	بازلاء	Pea
+ar	حمص شائع	Chickpea
+ar	بندقة	Nut
+ar	بندق	Hazelnut
+ar	البندق	Hazelnut
+ar	كمون	Cumin
+ar	سمسم	Sesame
+ar	حب الشمس	Sunflower seed
+ar	ميسو	Miso
+ar	كركم	Turmeric
+ar	قرفة	Cinnamon
+ar	قرنفل	Clove
+ar	حلبة	Fenugreek
+ar	زنجبيل	Ginger
+ar	صلصة الخردل	Mustard
+ar	ليسوم حقيقي	Star anise
+ar	انيسون نجمي	Star anise
+ar	شبت	Dill
+ar	نعناع	Mint
+ar	نعناع فلفلي	Peppermint
+ar	كزبرة	Coriander
+ar	ماء الورد	Rose water
+ar	ماء ورد	Rose water
+ar	خطمي وردي صيني	Chinese hibiscus
+ar	عصفر	Safflower
+ar	شاي أحمر	Black tea
+ar	شاي أخضر	Green tea
+ar	فانيليا	Vanilla
+ar	الفانيليا	Vanilla
+ar	طحالب	Algae
+ar	السمك كغداء	Fish
+ar	سمك	Fish
+ar	بلمية	Anchovy
+ar	سلمون أطلسي	Atlantic salmon
+ar	سردين	Sardine
+ar	كاتسوؤبوشي	Katsuobushi
+ar	سمكة السيف	Swordfish
+ar	رخويات	Mollusc
+ar	بلح البحر	Mollusc
+ar	حبار	Cuttlefish
+ar	حلزون	Snail
+ar	سبيدج	Squid
+ar	قشريات	Crustacean
+ar	سرطان	Crab
+ar	همار	Lobster
+ar	كركند	Lobster
+ar	عسل النحل	Honey
+ar	هلام ملكي	Royal jelly
+ar	حبوب اللقاح	Pollen
+ar	كافيين	Caffeine
+ar	دجاج رومي	Turkey
+ar	بيضة	Egg
+ar	عظم	Bone
+ar	معكرونة	Pasta
+ar	سباغيتي	Spaghetti
+ar	خبز فرنسي	Baguette
+ar	وافل	Waffle
+ar	بسكويت	Biscuit
+ar	كعك	Cake
+ar	بان كيك	Crêpe
+ar	توفو	Tofu
+ar	أجاج	Brine
+ar	حليب الصويا	Soy milk
+ar	العجة	Omelette
+ar	مثلجات	Ice cream
+ar	صلصة	Sauce
+ar	كتشب	Ketchup
+ar	مايونيز	Mayonnaise
+ar	ميرين	Mirin
+ar	صلصة الصويا	Soy sauce
+ar	الأطعمة المخمرة	Fermented foods
+ar	مشروبات مخمرة	Fermented drinks
+ar	نبيذ ساخن	Mulled wines
+ar	رم	Rums
+ar	منتجات`الألبان	Dairies
+ar	زبدة فول سوداني	Peanut butters
+ar	مضاف غذائي	Food additives
+ar	نكهة	Flavors
+ar	غلوتامات أحادية الصوديوم	Monosodium glutamate
+ar	عقدية	Pretzel
+ar	:مخبوزات	Pretzel
+ar	مكمل غذائي	Dietary supplements
+ar	كاروتينات	Carotenoids
+ar	كاروتين	Carotene
+ar	سليولاز	Cellulase
+ar	لكتاز	Lactase
+ar	فطر هندي	Kefir
+ar	مصل اللبن	Whey
+ar	إمنتال	Emmental
+ar	بارميجيانو ريجيانو	Parmigiano reggiano
+ar	جبنة زرقاء	Blue cheese
+ar	ملح البحر	Sea salt
+ar	يوديد الصوديوم	Sodium iodide
+ar	لحم خيل	Horse meat
+ar	قشرة لحم الخنزير	Pork rind
+ar	زيت أركان	Argan oil
+ar	زيت جوز الهند	Coconut oil
+ar	زيت السمسم	Sesame oil
+ar	زيت سمسم بكر	Virgin sesame oil
+ar	زيت سمسم طبيعي	Virgin sesame oil
+ar	زيت السمك	Fish oil
+ar	ليكير	Liqueur
+ar	شامبانيا	Champagne
+ar	نبيذ فوار	Sparkling wine
+ar	نبيذ أبيض	White wine
+ar	نبيذ أحمر	Red wine
+ar	نبيذ بورت	Port
+ar	فانيلين	Vanillin
+ar	فانلين	Vanillin
+ar	قمح صلب	Durum wheat
+ar	دخن	Millet
+ar	رقانق الشوفان	Oat flakes
+ar	كينوا	Quinoa
+ar	مالتوز	Maltose
+ar	البروتين	Protein
+ar	كازين	Casein
+ar	شوكولاتة بيضاء	White chocolate
+ar	ماء مكربن	Carbonated water
+ar	ماء غازي	Carbonated water
+ar	فول الصويا	Soya bean
+ar	فاكهة	Fruit
+ar	برتقال ساتسوما	Citrus unshiu
+ar	ليمون فردوسي	Grapefruit
+ar	برتقال	Orange
+ar	نارنج	Bitter orange
+ar	ماء جوز الهند	Coconut water
+ar	شمام	Cantaloupe
+ar	قرع شمعي	Wax gourd
+ar	عليق	Raspberry
+ar	عصير العنب	Grape juice
+ar	جرجير الماء	Watercress
+ar	رشاد مزروع	Garden cress
+ar	Խատուտիկ սովորական	Dandelion
+ar	بقدونس	Parsley
+ar	كرنب أجعد	Kale
+ar	ساوركراوت	Sauerkraut
+ar	شمرة شائعة	Fennel
+ar	خرشوف	Artichoke
+ar	ثوم معمر	Chives
+ar	قائمة الخضراوات الجذرية	Root vegetable
+ar	تابيوكا	Tapioca
+ar	بطاطا مهروسة	Mashed potato
+ar	فجل	Radish
+ar	فلفل حلو	Bell pepper
+ar	فلفل إفرنجي	Allspice
+ar	إيليوكاريس حلو	Water chestnut
+ar	قرع مسكي	Butternut squash
+ar	كوسى	Courgette
+ar	فاصولياء شائعة	Beans
+ar	بقلة الماش	Mung bean
+ar	لوبياء ظفرية	Cowpea
+ar	عدس	Lentils
+ar	فول سوداني	Peanut
+ar	بذرة	Seed
+ar	لب	Pumpkin seed
+ar	توابل	Condiment
+ar	إذخر ليموني	Lemongrass
+ar	قيصوم ألفي الأوراق	Achillea millefolium
+ar	ريحان	Basil
+ar	مريمية	Sage
+ar	قنطريون عنبري	Cornflower
+ar	ريش	lamb chops	feathers?
+ar	عيش	bread	live|living
+ar	كبدة	liver	kebda
+ar	عيون	fried	eyes?
