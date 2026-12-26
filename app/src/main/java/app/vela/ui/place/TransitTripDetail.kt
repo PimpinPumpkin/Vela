@@ -211,7 +211,7 @@ internal fun TransitTripDetail(
         val agencyPhone = t.agencyPhone?.takeIf { it.isNotBlank() }
         // Google's page ends in plain rows between rules: the cost, Add to Calendar, Agency info in the middle. The payment and phone lines are Vela's.
         if (fare != null || agencyPhone != null || agencyName != null) {
-            Column(Modifier.offset(x = (-4).dp).fillMaxWidth().padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 fare?.let { Text(stringResource(R.string.transit_trip_cost, it), style = TripType.body, color = TripLook.fine(dark)) }
                 payWith?.let { Text(stringResource(R.string.transit_trip_pay_with, it), style = TripType.body, color = TripLook.fine(dark)) }
                 val phone = agencyPhone
