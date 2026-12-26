@@ -12492,6 +12492,13 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
 
 #### Which panorama
 
+- Steps of a walk or ride (`StepPicture`, in the chooser's list, the step list and the bar's drag preview):
+  each step after the start has a 72 x 56 dp picture of `streetViewThumbUrl`, looking toward the next
+  step's point (`stepFacing`; the last step keeps the way it is reached by). The panorama is the nearest one
+  (`dataSource.streetView`), asked when its row has been on screen for `SETTLE_MS` (300 ms) and once per
+  point and 10 degrees; "none here" is kept and takes the box away, a failure is asked again. None on a
+  drive, with "Load photos" off or on tap, "Use Vela without Google", Low data mode, or offline.
+  A tap on a picture opens Street View on that panorama, facing the same way (`StepPictures.tap`).
 - The search response's Street View thumbnail URL carries the pano id and the camera yaw, and
   both are used as given. For an entry with no thumbnail the fallback is geometric: the nearest
   pano, and when that is not on the address's street, probes at `STREET_PROBE_RADII_M` (24 m and
