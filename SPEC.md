@@ -9608,8 +9608,22 @@ the stop's zone name, so its boards follow the phone's rules for that zone.
 "Highlight transit lines" draws a plain highlight from the basemap's `transportation` layer
 (class `rail` one color, class `transit` another) and above it each line's own color from
 `/api/experimental/map/routes` (`Transitous.linesInBox`). The plain highlight hides for a kind
-(metro, train) while colored lines of that kind are in view. Both hide while a non-transit route
+(metro, train) while colored lines of that kind are in view, and until the line source has answered
+for the whole view (`TransitLayer.settled`; an answer holds until the camera's center leaves the
+area it was given for), so a city does not flash up in plain color before its own. It stands in for
+a kind the source has none of, offline, after three lost answers, under Low data and zoomed out
+past the colored lines. Both hide while a non-transit route
 is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as traffic.
+
+- A box the service refuses for its size (HTTP 422 "too many routes": central London's zoom-12
+  cell) is asked again as four quarters, twice at most, the one nearest the middle of the view
+  first, each drawn as it comes (`Transitous.shouldSplit`, `quarters`). A 429 stops all asking for
+  the stated `Retry-After` (60 s without one, an hour at most). A lost answer is asked again after
+  4, 8 and 12 s, so a map lying still gets its lines.
+
+- A London line sent without a color (the Underground, the DLR, the trams) takes its color from `transitLineColors`, the table the
+  departure boards use. The reply names no agency, so a line counts as London's when its track starts in Greater London. The
+  source's own color wins.
 
 - The endpoint has no mode parameter and answers one polyline per pair of consecutive stops and
   run pattern. Each route's `segments` name a polyline and its two stops (`from`, `to`: indexes

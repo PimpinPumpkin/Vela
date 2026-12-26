@@ -53,6 +53,7 @@ import app.vela.web.WebPhotoFetcher
 import app.vela.web.WebReviewsFetcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -11968,6 +11969,9 @@ class MapViewModel @Inject constructor(
     private val transitLineCache by lazy { app.vela.core.data.transit.TransitLineCache({ java.io.File(appContext.filesDir, "transit_lines") }) }
     private var transitLinesKey: String? = null
     private var transitLinesJob: Job? = null
+    private var transitLineTries = 0
+    /** After a "too many requests" answer nothing is asked until the time the service stated. */
+    private var transitPauseUntil = 0L
 
     private fun refreshTransitLines(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
         val off = !app.vela.ui.TransitLayer.on.value || zoom < TRANSIT_LINES_MIN_ZOOM ||
@@ -11975,6 +11979,7 @@ class MapViewModel @Inject constructor(
         if (off) {
             transitLinesKey = null
             transitLinesJob?.cancel()
+            app.vela.ui.TransitLayer.settle(null)
             if (_state.value.transitLines.isNotEmpty()) _state.update { it.copy(transitLines = emptyList()) }
             return
         }
@@ -11990,12 +11995,15 @@ class MapViewModel @Inject constructor(
             .sortedBy { (i, j) -> (i - ci) * (i - ci) + (j - cj) * (j - cj) }
             .take(app.vela.core.data.OpenServiceDials.transitLineCells())
         val key = "$apiZoom:" + cells.joinToString(",") { "${it.first}/${it.second}" }
-        if (key == transitLinesKey) return
+        val asked = doubleArrayOf(i0 * cell, j0 * cell, (i1 + 1) * cell, (j1 + 1) * cell)
+        if (key == transitLinesKey) { if (transitLinesJob?.isActive != true) app.vela.ui.TransitLayer.settle(asked); return }
         transitLinesKey = key
         transitLinesJob?.cancel()
+        fun cellKey(c: Pair<Int, Int>) = "$apiZoom:${c.first}:${c.second}"
+        // A cell held in part (fetchedAt 0: some of its quarters are in) is still being asked for.
+        if (cells.any { (transitLineCells[cellKey(it)]?.fetchedAt ?: 0L) == 0L }) app.vela.ui.TransitLayer.settled.value = false
         transitLinesJob = viewModelScope.launch {
             delay(500)
-            fun cellKey(c: Pair<Int, Int>) = "$apiZoom:${c.first}:${c.second}"
             fun publish() {
                 // One piece per line and stop pair across the cells: a cell can hold only a pair's
                 // broken piece while the next holds a good one (SPEC 8, Lines on the map). Then a
@@ -12020,34 +12028,63 @@ class MapViewModel @Inject constructor(
                 publish()
             }
             // "Use less data" shows what is kept and asks for nothing.
-            if (app.vela.core.data.LowDataMode.enabled) return@launch
+            if (app.vela.core.data.LowDataMode.enabled) { app.vela.ui.TransitLayer.settle(asked); return@launch }
             var fetched = 0; var failed = 0
             // Three at a time (dial transitLineConcurrency), nearest first; each lands on the map as
             // it arrives. A cell with nothing kept, and a kept one past a week old, which stays on
             // the map meanwhile.
             val gate = kotlinx.coroutines.sync.Semaphore(app.vela.core.data.OpenServiceDials.transitLineConcurrency())
+            val midLat = (south + north) / 2; val midLng = (west + east) / 2; val shrink = Math.cos(Math.toRadians(midLat))
+            // The service refuses a dense box (central London) for its size: its quarters are asked, the nearest to the middle
+            // of the view first, and each is handed on as it comes. True when the whole box is in.
+            suspend fun ask(s: Double, w: Double, n: Double, e: Double, depth: Int, got: (List<app.vela.core.data.transit.Transitous.MapLine>, Boolean) -> Unit): Boolean {
+                if (System.currentTimeMillis() < transitPauseUntil) return false
+                val status = IntArray(2)
+                val lines = gate.withPermit {
+                    withContext(Dispatchers.IO) { app.vela.core.data.transit.Transitous.linesInBox(transitLinesHttp, s, w, n, e, apiZoom, status) }
+                }
+                if (status[0] == 429) transitPauseUntil = System.currentTimeMillis() + status[1] * 1000L
+                if (lines != null) { got(lines, depth > 0); return true }
+                if (depth >= 2 || !app.vela.core.data.transit.Transitous.shouldSplit(status[0])) return false
+                return coroutineScope {
+                    app.vela.core.data.transit.Transitous.quarters(s, w, n, e)
+                        .sortedBy { Math.hypot((it[0] + it[2]) / 2 - midLat, ((it[1] + it[3]) / 2 - midLng) * shrink) }
+                        .map { q -> async { ask(q[0], q[1], q[2], q[3], depth + 1, got) } }.awaitAll().all { it }
+                }
+            }
+            // Cells nearest first; each lands on the map as it arrives. A cell with nothing kept, and a
+            // kept one past a week old, which stays on the map meanwhile.
             cells.filter { c -> transitLineCells[cellKey(c)].let { it == null || !transitLineCache.isFresh(it) } }.map { c ->
                 launch {
-                    val lines = gate.withPermit {
-                        val s0 = c.first * cell; val w0 = c.second * cell
-                        withContext(Dispatchers.IO) {
-                            runCatching { app.vela.core.data.transit.Transitous.linesInBox(transitLinesHttp, s0, w0, s0 + cell, w0 + cell, apiZoom) }.getOrNull()
-                                ?.let { transitLineCache.write(cellKey(c), it) }
+                    val s0 = c.first * cell; val w0 = c.second * cell
+                    val parts = ArrayList<app.vela.core.data.transit.Transitous.MapLine>()
+                    val whole = ask(s0, w0, s0 + cell, w0 + cell, 0) { lines, quarter ->
+                        parts += lines
+                        if (quarter && (transitLineCells[cellKey(c)]?.fetchedAt ?: 0L) == 0L) {
+                            transitLineCells[cellKey(c)] = app.vela.core.data.transit.TransitLineCache.Cell(parts.toList(), 0L)
+                            publish()
                         }
                     }
-                    if (lines == null) {
-                        // Nothing to show for it: the next settle asks again. An old kept cell
-                        // stays as it is and is tried again when the view next changes.
-                        if (transitLineCells[cellKey(c)] == null) failed++
+                    if (!whole) {
+                        // Nothing to show for it: asked again below. An old kept cell stays as it is.
+                        if ((transitLineCells[cellKey(c)]?.fetchedAt ?: 0L) == 0L) failed++
                         return@launch
                     }
-                    transitLineCells[cellKey(c)] = lines
+                    transitLineCells[cellKey(c)] = withContext(Dispatchers.IO) { transitLineCache.write(cellKey(c), parts) }
                     fetched++
                     publish()
                 }
             }.joinAll()
+            transitLineTries = if (failed == 0) 0 else transitLineTries + 1
             if (failed > 0) transitLinesKey = null
+            val again = failed > 0 && transitLineTries <= 3 && !offlineNow()
+            if (!again) app.vela.ui.TransitLayer.settle(asked)
             android.util.Log.i("VelaTransit", "lines: ${cells.size} cells (kept ${kept.size}, fetched $fetched, failed $failed, service zoom $apiZoom) in ${System.currentTimeMillis() - t0} ms")
+            // A map that lies still never asked again after a lost answer.
+            if (again) {
+                delay(maxOf(4_000L * transitLineTries, transitPauseUntil - System.currentTimeMillis()))
+                refreshTransitLines(south, west, north, east, zoom)
+            }
         }
     }
 

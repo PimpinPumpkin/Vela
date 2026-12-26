@@ -155,7 +155,7 @@ object Transitous {
         val pathSource: String? = null,
         val segments: List<SegmentDto> = emptyList(),
     )
-    @Serializable private data class RouteNameDto(val color: String? = null, val shortName: String? = null)
+    @Serializable private data class RouteNameDto(val color: String? = null, val shortName: String? = null, val longName: String? = null)
     @Serializable private data class SegmentDto(val from: Int = -1, val to: Int = -1, val polyline: Int = -1)
     @Serializable private data class RouteStopDto(val stopId: String = "", val parentId: String? = null)
     @Serializable private data class PolyDto(val polyline: EncodedDto = EncodedDto(), val routeIndexes: List<Int> = emptyList())
@@ -172,14 +172,30 @@ object Transitous {
      * the map keeps its plain rail highlight.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    fun linesInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double, zoom: Int): List<MapLine>? = if (off()) null else runCatching {
+    fun linesInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double, zoom: Int, status: IntArray? = null): List<MapLine>? = if (off()) null else runCatching {
         http.newCall(Request.Builder().url("${base()}/api/experimental/map/routes?min=$south,$west&max=$north,$east&zoom=$zoom").header("User-Agent", UA).build()).execute().use { resp ->
-            if (!resp.isSuccessful) return null
+            if (!resp.isSuccessful) {
+                status?.let { it[0] = resp.code; if (it.size > 1) it[1] = resp.header("Retry-After")?.trim()?.toIntOrNull()?.coerceIn(1, 3600) ?: 60 } // seconds to stay away
+                return null
+            }
             val body = resp.body ?: return null
             // Read as a stream: a city's answer is tens of megabytes of text once unpacked.
             linesOf(json.decodeFromStream(RoutesReply.serializer(), body.byteStream()), doubleArrayOf(south, west, north, east))
         }
     }.getOrNull()
+
+    /**
+     * A box the service refuses for its size is split in four. The service answers HTTP 422 `{"error":"too many routes"}` for a dense box (the central
+     * London cell, 0.05 degrees, at service zoom 12 or 13; shifting the box by 0.001 degree, or asking zoom 11, still fails; a half of it, or the
+     * same box at zoom 8, answers) so only a 4xx other than 404 (no such thing) and 429 (rate limit: asking four times more would be worse) splits.
+     */
+    fun shouldSplit(httpStatus: Int): Boolean = httpStatus in 400..499 && httpStatus != 404 && httpStatus != 429
+
+    /** The four quarters of a box as (south, west, north, east): SW, SE, NW, NE. */
+    fun quarters(south: Double, west: Double, north: Double, east: Double): List<DoubleArray> {
+        val ms = (south + north) / 2; val mw = (west + east) / 2
+        return listOf(doubleArrayOf(south, west, ms, mw), doubleArrayOf(south, mw, ms, east), doubleArrayOf(ms, west, north, mw), doubleArrayOf(ms, mw, north, east))
+    }
 
     /** Public for the parser test. [box] is the request's (south, west, north, east). */
     fun parseLines(text: String, box: DoubleArray? = null): List<MapLine> =
@@ -196,7 +212,7 @@ object Transitous {
         val turnBackDeg: Double,
     ) {
         /** Kept with a cell on the phone: a cell parsed under other rules is fetched again. */
-        val signature: String get() = "p${if (onePiece) 1 else 0} d${if (detour) 1 else 0}/$detourX/$detourM c$cutM t${if (turnBack) 1 else 0}/$turnBackDeg"
+        val signature: String get() = "p${if (onePiece) 1 else 0} d${if (detour) 1 else 0}/$detourX/$detourM c$cutM t${if (turnBack) 1 else 0}/$turnBackDeg london"
 
         companion object {
             fun now(c: app.vela.core.config.Calibration = app.vela.core.data.OpenServiceDials.source()) = with(app.vela.core.data.OpenServiceDials) {
@@ -228,14 +244,16 @@ object Transitous {
             val rail = routes.filter { kindOf(it.mode).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
             if (rail.isEmpty()) continue
             val kind = if (rail.any { kindOf(it.mode) == Kind.METRO }) Kind.METRO else Kind.TRAIN
+            var pts = runCatching { app.vela.core.data.google.PolylineCodec.decode(p.polyline.points, p.polyline.precision) }.getOrNull() ?: continue
+            if (pts.size < 2) continue
             val refs = rail.map { r ->
                 val t = r.transitRoutes.firstOrNull()
-                LineRef(t?.shortName?.trim().orEmpty(), hexColor(t?.color), kindOf(r.mode) == Kind.METRO)
+                val name = t?.shortName?.trim().orEmpty()
+                val color = hexColor(t?.color) ?: londonColor(r.mode, name.ifEmpty { t?.longName?.trim().orEmpty() }, pts[0])
+                LineRef(name, color, kindOf(r.mode) == Kind.METRO)
             }.distinct()
             val colors = colorsOf(refs)
             val labels = labelsOf(refs)
-            var pts = runCatching { app.vela.core.data.google.PolylineCodec.decode(p.polyline.points, p.polyline.precision) }.getOrNull() ?: continue
-            if (pts.size < 2) continue
             // A piece far longer than the way between its two stops runs off to the end of the line
             // and back, or to a stray point: it is cut down to the stretch between its stops, or
             // else drawn straight between them (metro) or left out (trains).
@@ -293,6 +311,21 @@ object Transitous {
 
     private fun hexColor(raw: String?): String? =
         raw?.trim()?.lowercase()?.takeIf { c -> c.length == 6 && c.all { it in '0'..'9' || it in 'a'..'f' } }?.let { "#$it" }
+
+    /** A London line's color where the source sends none, out of [LineColors]' table. The reply names no agency, so a line is London's
+     *  by where its track starts (Greater London), and its agency follows from its mode and name. Null anywhere else. */
+    private fun londonColor(mode: String, name: String, at: LatLng): String? {
+        if (at.lat !in 51.2..51.8 || at.lng !in -0.7..0.4) return null
+        val agency = when {
+            mode == "SUBWAY" -> "London Underground (TfL)"
+            mode == "TRAM" -> "London Tramlink"
+            name == "DLR" -> "London Docklands Light Railway - TfL"
+            name == "Elizabeth line" -> name
+            name in app.vela.core.config.CalibrationStore.latest.transitLineColors["London Overground"].orEmpty() -> "London Overground"
+            else -> return null
+        }
+        return LineColors.lookup(agency, listOf(name))?.fill
+    }
 
     private fun colorsOf(refs: List<LineRef>): List<String> = refs.mapNotNull { it.color }.distinct().take(MAX_LINE_COLORS)
 
