@@ -7976,7 +7976,7 @@ replaced. It is one minified line: edit it with a script that re-dumps with
 ### 6.2 Palettes
 
 `applyMapTheme(style, dark, amoled)` runs one palette function, then the passes every palette
-shares (`widenStreets`, the road edges, label colors, the hide list, borders).
+shares (`widenStreets`, `MapGround`, label colors, the hide list, borders).
 
 | Map state | Function |
 | --- | --- |
@@ -8040,30 +8040,30 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 
 | Element | Modern light | Modern dark | AMOLED | Classic light | Classic dark | Contrast dark |
 | --- | --- | --- | --- | --- | --- | --- |
-| Land (`background`) | `#f8f7f7` | `#162640` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
-| Water (`water`, `waterway_river`) | `#90daee` | `#000d2a` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
-| Park (`park`) | `#d3f8e1` | `#0d3847` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
-| Grass (`landcover_grass`) | `#d3f8e1` | `#0d3847` at 0.9 | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
-| Wood (`landcover_wood`) | `#d3f8e1` | `#0d3847` at 0.95 | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
-| Wetland (`vela-wetland`) | `#d3f8e1` | `#0d3847` at 0.9 | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
-| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#0d4956` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
-| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#2a3546` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
-| Commercial and retail (`vela-commercial`) | `#fdf9ef` | `#1c2638` | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
-| Campuses (`landuse_school`) | `#f0eded` | other landuse | other landuse | land | other landuse | other landuse |
-| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#2a3546` at 0.5 | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
-| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#1c3b69` | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
-| Building outline | `#d6d9e6` | `#2e3d6d` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
-| Overlay footprints (`vela-ovl-*`), fill / outline | `#e2e3e9` / `#c4c9d1` | `#1c3b69` / `#2e3d6d` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
-| Minor, secondary, tertiary and link roads | `#aab9c9` | `#3d5a77` | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
-| Trunk and primary | `#aab9c9` | `#476789` | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
-| Motorway and its links | `#8aa4c0` | `#476789` | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
-| Service and track | `#9bacbc` | `#2a4056` | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
-| Casings | land, then road edges | land, then road edges | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
+| Land (`background`) | `#f8f7f7` | `#1c2a40` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
+| Water (`water`, `waterway_river`) | `#90daee` | `#00102e` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
+| Park (`park`) | `#c3f1d5` | `#144a57` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
+| Grass (`landcover_grass`) | `#c3f1d5`, open country `#d3f8e1` | `#144a57`, open country by zoom | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
+| Wood (`landcover_wood`) | `#d3f8e1` | `#133949` | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
+| Wetland (`vela-wetland`) | `#d3f8e1` | `#133949` | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
+| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#155361` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
+| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#1f2e47` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
+| Commercial and retail (`vela-commercial`) | `#f8f0de` to z16, then land | `#23314f` to z16, then land | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
+| Campuses (`landuse_school`) | `#f0eded` | `#21344d` | other landuse | land | other landuse | other landuse |
+| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#21344d`, housing land, sand `#2f364a`, cemeteries `#155361` | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
+| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#213d69`, from `#202c4c` at z16 | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
+| Building outline | `#d6d9e6` | `#1d273a` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
+| Overlay footprints (`vela-ovl-*`), fill / outline | as `building` | as `building` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
+| Minor, secondary, tertiary and link roads | by zoom, below | by zoom, below | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
+| Trunk and primary | by zoom, below | by zoom, below | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
+| Motorway and its links | by zoom, below | by zoom, below | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
+| Service and track | by zoom, below | by zoom, below | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
+| Casings | edges, below | edges, below | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
 | Trails (`vela-trails`) | `#7fcdb0` | `#167055` | `#1A3A28` | `#7fcdb0` | `#167055` | `#4a9a70` |
 | Bike paths (`vela-bikeroutes`) | `#007b8b` | `#1f8f9c` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
 | Airport area (`aeroway_fill`) | Liberty's | `#1c2638` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
 | Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2a4056` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
-| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
+| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1c2a40` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
 | Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
 - A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
@@ -8084,15 +8084,50 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
   `#B4B8BC` by day and `#6F7887` at night. County and city limits are not drawn. Never put the
   boundary layer ids back in the hide list.
 
-**Road edges** (`applyRoadEdges`, Modern light and dark only). Google's navigation map draws them.
-By day each casing is a darker shade of its own fill, at night every casing is near-black. This
-also splits the two halves of a divided road.
+**Modern by zoom** (`MapGround`, after the palette function; also Contrast by day). A color is a
+ramp over MapLibre zooms, linear between two stops. A wide view keeps streets close to the land and
+main roads clear of it; the closer the map, the more every street stands out.
 
-| Casings | Fill | Day | Night |
-| --- | --- | --- | --- |
-| Minor, secondary, tertiary, trunk, primary, link | `#aab9c9` | `#94a1af` | `#07090e` |
-| Motorway and its links | `#8aa4c0` | `#5e75a0` | `#07090e` |
-| Service and track | `#9bacbc` | `#8593a2` | `#07090e` |
+| Roads | Light | Dark |
+| --- | --- | --- |
+| Motorways | z8 `#96a7c8`, z10 `#abbcd6`, z12 `#9bb0cb`, z14 `#8ba5c1` | z4 `#46566f`, z7 `#6383a4`, z10 `#47688a` |
+| Trunk roads and numbered highways (`RoadKind.highway`) | as motorways to z15.75, then as streets | z7 `#4c6681`, z10 `#47688a` |
+| Other primary roads | z8 `#96a7c8`, z12 `#d8e0e7`, then as streets | z7 `#4c6681`, z10 `#3e5a77` |
+| Secondary and tertiary | z10 `#a9b8c7`, z12 `#d3dbe3`, z13 `#d8e0e7`, then as streets | z10 `#2d3b4e`, z12 `#2a3c4f`, z13 `#3e5a77`; numbered ones `#3e5a77` |
+| Streets | z12 `#e1e6ea`, z14 `#d8e0e7`, z16 `#cbd9e6`, z17 `#bbc9d8`, z18 `#aab9c9` | z12 `#202d43`, z13 `#313f50`, z14 `#3e5a77` |
+| Service roads | z13 `#e6eaee`, z15 `#cfd9e3`, z16 `#dbe0e8`; alleys and plain back lanes as streets from z16 | z13 `#2d3c51`, z14 `#3a5470`, z15 `#3e5a77` |
+
+- Edges (casings) are a hairline in the browse map: `#bdc8cf` (highways `#5b7da5`) by day, `#06080c`
+  (`#131b27`) by night. Motorways have one from z8 to z12, numbered and secondary roads from about
+  z12, streets from z13.5, service roads none. Before that a casing is clear. Dial `roadEdge` 0
+  draws casings in the land color.
+- Rails: `#e3e4e6` by day, a blue-gray (`#394a67` to `#3a4766`) by night, 1 to 1.75 dp, with cross ties
+  from z14. A tunnel more than one level down draws none.
+- Tunnel roads: `#dce0e7` with a `#768ab3` edge by day, `#435a70` with `#223142` by night. No
+  palette named them before, so they were cream and white on the dark map.
+- Ground Vela adds (`MapGround.addLayers`): `vela-farmland` (fields, `#d3f8e1`; by night `#1c4854` at
+  z7 to `#133949` at z10), `vela-farmland-gap` (a band round each field that closes the unmapped
+  ground between two, to z14), `vela-town` (land color over that band) and `vela-campus`
+  (`#f0eded`, `#21344d`). Heritage districts, which the tiles file under `park`, are not green.
+- Far out by night (`vela-far-ground`, under z9) the style's Natural Earth picture is laid thinly over a
+  blue base, darkened and turned, so forests are teal and deserts purple-gray. As the style has it,
+  it was a light gray relief over navy land. Classic, Contrast and AMOLED nights draw none.
+
+**In a drive** (`DriveColors`, `DriveGroundEffect`, keyed on `driveLive && navDriveMode`; not on Classic,
+AMOLED or Contrast by night) the ground has one tint and the roads stand farther from it:
+
+| Element | Day | Night |
+| --- | --- | --- |
+| Land, shops, schools, plazas | `#f6f6f2` | `#1f3c5a` from z16.5, `#19324c` to z15 |
+| Woods and parks / grass and fields | `#c6f0c2` / `#d3f3d0` | `#005e72` (far parks `#005266`) / `#004d66` |
+| Water | `#a6dff6` | `#002258`, far `#001a3c` |
+| Motorways | `#7d8ba8` | `#688ac8`, far `#7797c4` |
+| Other roads / service roads | `#abb5c5` / `#9bacbc` | `#657aac`, far `#566b8a` / `#4f6390` |
+| Edges: motorways / others / service roads | `#54638b` / `#969fb0` / `#8593a2` | `#324462` from z16; far `#131b27` / `#06080c` / the far land |
+| Buildings, outline | `#f0eceb`, `#dad7d4` | `#2f4c72`, `#40567b` |
+
+The change is a repaint of the loaded style, no reload. Walks and rides keep the browse colors, and
+so does the car map.
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).
@@ -8221,6 +8256,9 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 | `vela-plaza` | `transportation` polygons | any |
 | `vela-pitch` | `landuse`, class pitch, playground, track or stadium | 13 |
 | `vela-commercial` | `landuse`, class commercial or retail | 12 |
+| `vela-farmland` | `landcover`, class farmland | 7 |
+| `vela-campus` | `landuse`, class university or college | 7 |
+| `vela-farmland-gap`, `vela-town` | a band round the farmland; the built-up `landuse` classes | 8 to 14 |
 | `vela-trails` | `transportation` lines, class path, subclass path or bridleway | 14 |
 | `vela-bikeroutes` | `transportation` lines, class path, subclass cycleway | 14 |
 
