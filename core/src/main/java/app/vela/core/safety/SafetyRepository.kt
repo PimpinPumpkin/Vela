@@ -270,7 +270,7 @@ class SafetyRepository(
         // A stored point answer shows at once; when older than 7 days it is refreshed in the background.
         pointCached(k, profile.sourceId)?.let { (a, ageMs, json) ->
             if (isUk) logUkStore(a, json)
-            if (ageMs > UK_STALE_MS && !recentFailure(k)) refreshScope.launch { refreshInBackground(profile, source, c, k) }
+            if (ageMs > UK_STALE_MS && !recentFailure(k) && !held(k)) refreshScope.launch { refreshInBackground(profile, source, c, k) }
             return a
         }
         if (recentFailure(k)) {
@@ -281,7 +281,7 @@ class SafetyRepository(
         val result: Pair<SafetyAssessment?, String?> = lockFor(k).withLock {
             pointCached(k, profile.sourceId)?.let { (a, ageMs, json) ->
                 if (isUk) logUkStore(a, json)
-                if (ageMs > UK_STALE_MS && !recentFailure(k)) refreshScope.launch { refreshInBackground(profile, source, c, k) }
+                if (ageMs > UK_STALE_MS && !recentFailure(k) && !held(k)) refreshScope.launch { refreshInBackground(profile, source, c, k) }
                 return@withLock Pair<SafetyAssessment?, String?>(a, null)
             }
             if (recentFailure(k)) return@withLock Pair<SafetyAssessment?, String?>(null, "recent-failure")
@@ -328,7 +328,7 @@ class SafetyRepository(
         lockFor(k).withLock {
             val (at, _) = store.get(k) ?: return@withLock
             if (clock() - at <= UK_STALE_MS) return@withLock
-            if (recentFailure(k)) return@withLock
+            if (recentFailure(k) || held(k)) return@withLock
             val ok = try {
                 compute(profile, source, c, k).first != null
             } catch (e: CancellationException) {
@@ -369,7 +369,7 @@ class SafetyRepository(
     private suspend fun compute(profile: SafetyProfile, source: SafetySource, c: LatLng, k: String): Pair<SafetyAssessment?, String?> {
         val window = SafetyWindow(today())
         val baseline = (if (profile.placeBaseline) placeBaseline(source, c, window) else baselineFor(profile, source, window))
-            ?: return Pair(null, "no-baseline")
+            ?: return Pair(olderAnswer(profile, k, 0), "no-baseline")
         val req = SafetyRequest(c, window)
         val data = try {
             source.load(req)
@@ -377,11 +377,12 @@ class SafetyRepository(
             throw e
         } catch (e: Exception) {
             null
-        } ?: return Pair(null, "no-data")
+        } ?: return Pair(olderAnswer(profile, k, 0), "no-data")
         val now = clock()
+        var keptAt: () -> Long = { now }
         val a = when (data) {
             is PointData -> {
-                if (!SafetyScorer.hasLocalData(data, req)) return Pair(null, "no-local-data")
+                if (!SafetyScorer.hasLocalData(data, req)) return Pair(olderAnswer(profile, k, 0), "no-local-data")
                 val deferred = exposure?.let { ex ->
                     refreshScope.async {
                         try {
@@ -404,7 +405,9 @@ class SafetyRepository(
                     }
                 }
                 val scored = SafetyScorer.scorePoints(data, req, baseline, e, source.attribution, now)
-                if (e == null && deferred != null) launchExposureRefine(deferred, data, req, baseline, source, k)
+                olderAnswer(profile, k, scored.counts.values.sum())?.let { deferred?.cancel(); return Pair(it, null) }
+                keptAt = checkedAgainstCity(profile, source, window, k, now)
+                if (e == null && deferred != null) launchExposureRefine(deferred, data, req, baseline, source, k, keptAt)
                 scored
             }
             is AreaData -> {
@@ -418,8 +421,77 @@ class SafetyRepository(
                 SafetyScorer.scoreArea(data, c, source.attribution, now, e)
             }
         }
-        store.put(k, now, SafetyCodec.encode(a, (data as? PointData)?.monthsCovered))
+        store.put(k, keptAt(), SafetyCodec.encode(a, (data as? PointData)?.monthsCovered))
         return Pair(a, null)
+    }
+
+    /** The answers kept for an hour only, with its end: their stored time is old, and that alone must not ask for them again at once. */
+    private val heldTo = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun held(k: String): Boolean = (heldTo[k] ?: 0L) > clock()
+
+    /** The time to store the answer of [k] under so that it runs out in an hour. */
+    private fun hourOnly(k: String, sourceId: String): Long {
+        if (heldTo.size > MAX_BOOKKEEPING) heldTo.clear()
+        heldTo[k] = clock() + HOUR_MS
+        return clock() - ttlFor(sourceId) + HOUR_MS
+    }
+
+    /**
+     * Some feeds empty and refill their table every day (Edmonton: 56 of a place's 560 crimes for some ten minutes, none at the start). An answer of [rows] crimes counts as such a part when it is under [THIN_SHARE]
+     * of the last answer kept for the same place: that one is shown on and the feed asked again after an hour, for at most [THIN_GRACE_MS] beyond its time, after which the new count is believed.
+     * The UK source has its own refresh.
+     */
+    private fun olderAnswer(profile: SafetyProfile, k: String, rows: Int): SafetyAssessment? {
+        val json = store.get(k)?.second ?: return null
+        val old = SafetyCodec.decode(json)?.takeIf { it.tier == SafetyTier.POINT && profile.sourceId != "uk-police" } ?: return null
+        val was = old.counts.values.sum()
+        if (was < THIN_FROM || rows >= was * THIN_SHARE || clock() - old.computedAtMs > ttlFor(profile.sourceId) + THIN_GRACE_MS) return null
+        store.put(k, hourOnly(k, profile.sourceId), json)
+        return old
+    }
+
+    private val cityRows = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Int>>()
+
+    /**
+     * For a place without an older answer the city decides: the crimes counted with its rates (kept as `t:`) against the count of this hour. The answer is shown at once and kept for an hour; when
+     * the city's count, asked in the background, is whole, it is kept for its full time. Gives the time to store under, read at each store.
+     */
+    private fun checkedAgainstCity(profile: SafetyProfile, source: SafetySource, window: SafetyWindow, k: String, now: Long): () -> Long {
+        val was = store.get("t:${profile.id}")?.second?.toIntOrNull()?.takeIf { it >= THIN_FROM } ?: return { now }
+        val known = cityRows[profile.id]?.takeIf { clock() - it.first in 0 until HOUR_MS }?.second
+        if (known != null && known >= was * THIN_SHARE) return { now }
+        val hour = hourOnly(k, profile.sourceId)
+        if (known != null) return { hour }
+        val at = java.util.concurrent.atomic.AtomicLong(hour)
+        refreshScope.launch {
+            if (cityIsRefilling(profile, source, window, was)) return@launch
+            lockFor(k).withLock {
+                at.set(now)
+                store.get(k)?.takeIf { it.first == hour }?.let { store.put(k, now, it.second) }
+            }
+        }
+        return at::get
+    }
+
+    /** True when the city's count is under [THIN_SHARE] of [was]. The other way round its rates came from a part themselves: they are taken anew, and the answer scored with them counts as a part too. */
+    private suspend fun cityIsRefilling(profile: SafetyProfile, source: SafetySource, window: SafetyWindow, was: Int): Boolean {
+        val at = clock()
+        val totals = try { source.cityTotals(window) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return false
+        val n = totals.values.sum()
+        if (was < n * THIN_SHARE) { keepCity(profile, totals); return true }
+        cityRows[profile.id] = at to n
+        return n < was * THIN_SHARE
+    }
+
+    /** Stores a city's rates and the count they came from; null when the totals give no rate. */
+    private fun keepCity(profile: SafetyProfile, totals: Map<SafetyCategory, Int>): CityBaseline? {
+        val b = CityBaseline.fromTotals(profile.cityName, totals, profile.residents)
+        // No usable total: a baseline of "1.0 everywhere" would silently mean London's rates, so it is no baseline.
+        if (b.scale.isEmpty()) return null
+        store.put("b:${profile.id}", clock(), SafetyCodec.encodeBaseline(b))
+        store.put("t:${profile.id}", clock(), "${totals.values.sum()}")
+        cityRows[profile.id] = clock() to totals.values.sum()
+        return b
     }
 
     /** Rescores with the exposure reading when it arrives (bounded wait); the crime answer is already published. */
@@ -430,6 +502,7 @@ class SafetyRepository(
         baseline: CityBaseline,
         source: SafetySource,
         k: String,
+        keptAt: () -> Long,
     ) {
         refreshScope.launch {
             val e = try {
@@ -443,7 +516,7 @@ class SafetyRepository(
             lockFor(k).withLock {
                 try {
                     val refined = SafetyScorer.scorePoints(data, req, baseline, e, source.attribution, clock())
-                    store.put(k, clock(), SafetyCodec.encode(refined, data.monthsCovered))
+                    store.put(k, keptAt(), SafetyCodec.encode(refined, data.monthsCovered))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -464,12 +537,16 @@ class SafetyRepository(
         // One lock per city (not per cell): cells of one city opened together share one set of aggregate requests.
         return lockFor(k).withLock {
             stored()?.let { return@withLock it }
-            val totals = source.cityTotals(window) ?: return@withLock null
-            val b = CityBaseline.fromTotals(profile.cityName, totals, profile.residents)
-            // No usable total: a baseline of "1.0 everywhere" would silently mean London's rates, so it is no baseline.
-            if (b.scale.isEmpty()) return@withLock null
-            store.put(k, clock(), SafetyCodec.encodeBaseline(b))
-            b
+            val totals = source.cityTotals(window)
+            // Rates of a table that is being refilled do not replace the ones before it either ([olderAnswer]).
+            val (at, was) = store.get("t:${profile.id}")?.let { it.first to (it.second.toIntOrNull() ?: 0) } ?: (0L to 0)
+            val old = store.get(k)?.second
+            totals?.let { cityRows[profile.id] = clock() to it.values.sum() }
+            if (old != null && was >= THIN_FROM && (totals?.values?.sum() ?: 0) < was * THIN_SHARE && clock() - at <= ttlMs + THIN_GRACE_MS) {
+                store.put(k, clock() - ttlMs + HOUR_MS, old)
+                return@withLock SafetyCodec.decodeBaseline(profile.cityName, old)
+            }
+            keepCity(profile, totals ?: return@withLock null)
         }
     }
 
@@ -555,6 +632,12 @@ class SafetyRepository(
 
         /** How long a source whose load or city totals failed is skipped by every cell and map-layer box. */
         const val SOURCE_WAIT_MS = 30L * 60_000
+
+        /** An answer under this share of what the place or the city had before is a table being refilled ([olderAnswer]); fewer than [THIN_FROM] crimes prove nothing. */
+        const val THIN_SHARE = 0.6
+        const val THIN_FROM = 30
+        const val THIN_GRACE_MS = 3L * 24 * 3_600_000
+        private const val HOUR_MS = 3_600_000L
 
         /** How long a failed street-level UK lookup is remembered (the other sources keep [failTtlMs]). */
         const val UK_FAIL_TTL_MS = 60_000L

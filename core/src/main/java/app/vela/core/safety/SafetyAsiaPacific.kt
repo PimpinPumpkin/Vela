@@ -368,9 +368,24 @@ class HkPifSource(
     override val id = "hk-pif"
     override val attribution = "Hong Kong Police Force; peer rates: UNODC and Eurostat via crimewatches.com"
 
-    private class Cached(val atMs: Long, val body: String)
+    private class Cached(val atMs: Long, val data: AreaData?)
 
     @Volatile private var cached: Cached? = null
+
+    /** The police's year page ("Police in Figures <year>"), out in February, while the data file still ended with 2024 in December 2026: three columns, the newest last. Null when the page's last year is not [year]. */
+    internal fun parsePage(html: String, year: Int): AreaData? {
+        val cells = html.replace(Regex("(?s)<(style|script).*?</\\1>"), "").replace(Regex("<[^>]+>"), "|").replace("&nbsp;", " ").replace(' ', ' ').replace(Regex("\\|[|\\s]+"), "|")
+        val table = cells.substringAfter("|CRIMES", "").trimStart { it == '|' || it.isWhitespace() }
+        if (table.split("|").take(3).lastOrNull()?.trim() != "$year") return null
+        fun n(label: String): Int? = Regex("\\|" + Regex.escape(label) + "\\s*\\|[^|]*\\|[^|]*\\|([\\d ]+)\\|").find(table)?.groupValues?.get(1)?.replace(" ", "")?.toIntOrNull()
+        fun item(sub: String, item: String?, v: Int?) = v?.let { (if (item == null) "" else "\"Item EN\":\"$item\",") + "\"Sub-cat EN\":\"$sub\",\"Count\":\"$it\"" }
+        val rows = listOfNotNull(
+            item("Overall crime", null, n("Overall crime")), item("Overall crime", "Overall crime per 100 000 population", n("Overall crime per 100 000 population")),
+            item("Violent crime", null, n("Violent crime")), item("Robbery", null, n("Robbery")), item("Theft", "Pickpocketing", n("Pickpocketing")),
+            item("Theft", "Snatching", n("Snatching")), item("Theft", "Missing motor vehicles", n("Missing motor vehicles")),
+        )
+        return parse("{\"$year\":{" + rows.withIndex().joinToString(",") { (i, r) -> "\"$i\":{$r}" } + "}}")
+    }
 
     internal fun parse(body: String): AreaData? {
         val root = parseObject(body) ?: return null
@@ -420,10 +435,11 @@ class HkPifSource(
         // Territory source: answer only for points inside Hong Kong (the profile box also covers Shenzhen).
         val addr = Nominatim.lookup(fetcher, req.center.lat, req.center.lng, "en") ?: return null
         if (!isHongKong(addr)) return null
-        cached?.takeIf { clock() - it.atMs in 0 until CACHE_MS }?.let { return parse(it.body) }
-        val body = fetcher.get(PIF_URL) ?: return null
-        cached = Cached(clock(), body)
-        return parse(body)
+        cached?.takeIf { clock() - it.atMs in 0 until CACHE_MS }?.let { return it.data }
+        val file = fetcher.get(PIF_URL)?.let { parse(it) }
+        val year = req.window.end.year - 1
+        val page = if ((file?.period?.toIntOrNull() ?: 0) >= year) null else fetcher.get("https://www.police.gov.hk/info/doc/police_in_figure/$year/${year}_en.html")?.let { parsePage(it, year) }
+        return (page ?: file)?.also { cached = Cached(clock(), it) }
     }
 
     companion object {

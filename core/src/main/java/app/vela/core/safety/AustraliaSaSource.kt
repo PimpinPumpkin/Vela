@@ -57,14 +57,9 @@ class AustraliaSaSource(
     private val cache = HashMap<String, Pair<Long, AreaData?>>()
 
     override suspend fun load(req: SafetyRequest): SafetyData? {
-        val f = { d: Double -> String.format(Locale.ROOT, "%.5f", d) }
-        val url = "$ABS?geometry=${f(req.center.lng)},${f(req.center.lat)}&geometryType=esriGeometryPoint&inSR=4326" +
-            "&spatialRel=esriSpatialRelIntersects&outFields=sal_code_2021,sal_name_2021,state_code_2021&returnGeometry=false&f=json"
-        val attrs = ((fetcher.get(url)?.let { parseObject(it) }?.get("features") as? JsonArray)?.firstOrNull() as? JsonObject)
-            ?.get("attributes") as? JsonObject ?: return null
-        if (attrs.s("state_code_2021") != "4") return null
-        val code = attrs.s("sal_code_2021") ?: return null
-        val name = attrs.s("sal_name_2021")?.replace(Regex("""\s*\(SA\)$"""), "") ?: return null
+        val area = AreaTableSource.absArea(fetcher, "SAL", req.center.lat, req.center.lng) ?: return null
+        val code = area.key.takeIf { it.startsWith("4") } ?: return null // South Australia
+        val name = area.name?.replace(Regex("""\s*\(SA\)$"""), "") ?: return null
         synchronized(cache) { cache[code] }?.takeIf { clock() - it.first in 0 until CACHE_MS }?.let { return it.second }
         val t = SaSuburbData.table
         val row = t.suburbs[code]
@@ -85,7 +80,6 @@ class AustraliaSaSource(
 
     companion object {
         const val CACHE_MS = 12L * 3_600_000
-        const val ABS = "https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/SAL/MapServer/0/query"
         const val ATTRIBUTION = "South Australia Police (data.sa.gov.au, CC BY 4.0); Australian Bureau of Statistics Census 2021 and ASGS suburbs"
         val BOX = LatLngBounds(-38.2, 129.0, -25.9, 141.1)
     }

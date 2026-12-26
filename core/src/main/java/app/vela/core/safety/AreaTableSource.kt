@@ -176,13 +176,30 @@ class AreaTableSource(
 
         /** Australia: the local government area (ABS ASGS 2021, keyless ArcGIS point query), keyed by its five-digit code. */
         fun australiaLga(stateCodes: Set<String>) = AreaLocator { fetcher, _, lat, lng ->
-            val url = "https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/LGA/MapServer/0/query?geometry=${fmt(lng)},${fmt(lat)}" +
-                "&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects" +
-                "&outFields=lga_code_2021,lga_name_2021,state_code_2021&returnGeometry=false&f=json"
-            val attrs = ((fetcher.get(url)?.let { parseObject(it) }?.get("features") as? JsonArray)?.firstOrNull() as? JsonObject)
-                ?.get("attributes") as? JsonObject
-            if (attrs == null || attrs.s("state_code_2021") !in stateCodes) null
-            else attrs.s("lga_code_2021")?.let { AreaKey(it, attrs.s("lga_name_2021")) }
+            absArea(fetcher, "LGA", lat, lng)?.takeIf { it.key.take(1) in stateCodes }
+        }
+
+        /**
+         * The Australian area of [kind] ("LGA" council, "SAL" suburb; 2021) holding the point: the statistics bureau's map server, else the same areas under the bureau's census layers on
+         * arcgis.com (the server was closed on 2026-12-25, "precautionary measures"). A code's first digit is its state in both.
+         */
+        internal suspend fun absArea(fetcher: SafetyFetcher, kind: String, lat: Double, lng: Double): AreaKey? {
+            val k = kind.lowercase()
+            val twin = if (kind == "LGA") "ABS_2021_Census_G01_LGA" else "ABS_Socio_Economic_Indexes_for_Areas_SEIFA_by_2021_SAL"
+            for ((layer, state) in listOf(
+                "https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/$kind/MapServer/0" to ",state_code_2021",
+                "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/$twin/FeatureServer/0" to "",
+            )) {
+                val feats = fetcher.get(
+                    "$layer/query?geometry=${fmt(lng)},${fmt(lat)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects" +
+                        "&outFields=${k}_code_2021,${k}_name_2021$state&returnGeometry=false&f=json",
+                )?.let { parseObject(it) }?.get("features") as? JsonArray ?: continue
+                val a = (feats.firstOrNull() as? JsonObject)?.get("attributes") as? JsonObject ?: return null
+                val code = a.s("${k}_code_2021") ?: return null
+                if (a.s("state_code_2021")?.let { it != code.take(1) } == true) return null // the reply contradicts itself
+                return AreaKey(code, a.s("${k}_name_2021"))
+            }
+            return null
         }
 
         /** The UK local authority district (ONS Open Geography, keyless ArcGIS point query), keyed by its code; only codes starting with [codePrefix] answer. */

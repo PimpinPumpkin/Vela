@@ -118,11 +118,22 @@ different source happened to answer.
 
 Every live request passes `SafetyFetcher`: a 25 second limit, a pause per host after three failures in a row, and `openDataUrls`
 from the remote settings, which can move or stop any address here without a release (SPEC 11, Community services). The place is
-rounded to the center of its grid cell before anything is asked. No source needs an account or a captcha, and no key is written in
-Vela. The FBI's Crime Data Explorer hands every visitor of its page a key: `FbiPageKey` reads it from the page's script when a
-figure is wanted (24 US cities with no neighborhood table or police feed), keeps it in memory, and reads it again when the service
-refuses it. The service answers 503 to about half of the questions nobody asked lately, so a 503 is asked again up to three times. The script is about 3 MB. Queensland's crime map worked the same way, but its page has closed, so Queensland
-answers from the city and country tables. Low data mode asks for nothing live.
+rounded to the center of its grid cell before anything is asked. No source needs an account, a captcha or a
+key of its own. The FBI's service (24 US cities with no neighborhood table or police feed) is asked with `DEMO_KEY`, the public trial key
+of api.data.gov: 10 requests an hour per address, three for a city, whose answer is kept, so past the limit the bundled FBI table for 2025
+stands in. A 503 is asked once more. Queensland answers from the city and country tables. Low data mode asks for nothing live.
+
+**A feed that is being refilled.** Some feeds empty and refill their table every day (Edmonton showed 56 of a place's 560 crimes for ten
+minutes). A point answer with under 60 % of the crimes last kept for the same place is not taken: the older one stays, for an hour at a
+time and at most 3 days beyond its 30. A place without an older answer is judged by the city's count, asked in the background, and kept
+for an hour until that is whole. A city opened for the first time during a refill has nothing to compare with.
+
+**A new year.** Kansas City and Washington DC open a table each January. `YearTables` finds it by name in the portal's own list, asked at
+most once a day while it is missing; until then the known tables answer. France's commune column (`CODGEO_<year>`) falls back to last
+year's edition, and South Africa's year table to the year before.
+
+**A period that ends early.** Boston has placed no report on the map since 2026-10-28. Its twelve months, and the city's, end on the last
+day with positions, and the page says so: "from Nov 2025 to Oct 27, 2026".
 
 ## Limits
 

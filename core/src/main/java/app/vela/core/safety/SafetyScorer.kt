@@ -156,7 +156,7 @@ object SafetyScorer {
             if (level == SafetyLevel.NONE) continue
             val p = prior[c] ?: 0
             val trend = if (data.priorYearCovered && !data.truncated && p >= 10) ((n - p) * 100.0 / p).roundToInt() else null
-            val span = if (data.monthsCovered >= 12) "in the last 12 months" else "in the last ${data.monthsCovered} months with data"
+            val span = data.span ?: if (data.monthsCovered >= 12) "in the last 12 months" else "in the last ${data.monthsCovered} months with data"
             notices += notice(c, level, n, expected, ratio, weapon[c] ?: 0, trend, "within ${req.radiusM} m", baseline.cityName, span, atLeast = data.truncated)
         }
         notices.sortWith(compareByDescending<SafetyNotice> { it.level }.thenByDescending { it.ratio })
