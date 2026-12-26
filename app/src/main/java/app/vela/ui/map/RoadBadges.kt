@@ -367,7 +367,7 @@ ZW *=G
     private val face: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
     /** The badge at [d] pixels per dp of the browse map (a drive passes a larger one and [large]: its circle is 2 dp wider too). */
-    fun bitmap(badge: Badge, look: Look, d: Float, large: Boolean = false): Bitmap {
+    fun bitmap(badge: Badge, look: Look, d: Float, large: Boolean = false, rim: Float = 1f, letters: Float = 1f): Bitmap {
         val (name, color) = split(badge.form)
         val shape = SHAPES.getValue(name)
         val ink = INKS.getValue(color)[look.ordinal].split(' ').map { it.toInt(16) or (0xFF shl 24) }.toIntArray()
@@ -388,8 +388,8 @@ ZW *=G
         paint.strokeJoin = if (shape.miter) Paint.Join.MITER else Paint.Join.ROUND
         paint.strokeMiter = 4f
         paint.style = Paint.Style.FILL_AND_STROKE
-        paint.strokeWidth = 2 * RIM; paint.color = ink[0]; c.drawPath(path, paint)
-        paint.strokeWidth = RIM; paint.color = ink[1]; c.drawPath(path, paint)
+        paint.strokeWidth = 2 * RIM * rim; paint.color = ink[0]; c.drawPath(path, paint)
+        paint.strokeWidth = RIM * rim; paint.color = ink[1]; c.drawPath(path, paint)
         paint.style = Paint.Style.FILL
         paint.color = ink[2]; c.drawPath(path, paint)
         if (shape.band > 0f) {
@@ -412,7 +412,8 @@ ZW *=G
         if (name == "th") { paint.color = ink[3]; c.drawPath(polygon(GARUDA, mid), paint) }
         if (name == "flower") { paint.color = plate; c.drawOval(RectF(mid - width / 2 + 1.2f, PAD + 3.6f, mid + width / 2 - 1.2f, PAD + 12.6f), paint) }
         paint.color = ink[3]
-        c.drawText(badge.text, mid, PAD + shape.ty, paint)
+        paint.textSize = SP * letters
+        c.drawText(badge.text, mid, PAD + shape.ty - (1 - letters) * SP * 0.35f, paint) // about the middle of its capitals
         return bmp
     }
 

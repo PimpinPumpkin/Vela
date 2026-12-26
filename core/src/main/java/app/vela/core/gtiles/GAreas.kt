@@ -75,7 +75,7 @@ object GAreaJson {
      * Null when the tile has no [GAreaKind.LAND]: all 636 tiles looked at carry it, sea and city alike, so one without it means Google has renumbered
      * its types, and painting it would lay bare ground over the map.
      */
-    fun pack(t: GTile): Pack? {
+    fun pack(t: GTile, badge: ((GBadge) -> String?)? = null): Pack? {
         val kinds = t.areas.map { GAreaKind.of(it.type) }
         if (GAreaKind.LAND !in kinds) return null
         val w = Out(t)
@@ -97,6 +97,7 @@ object GAreaJson {
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
         for (l in t.lines) if (557 in l.type) w.lines(STREAM, l.paths) else border(l.type)?.let { w.lines(it, l.paths) }
         for (name in GStreetNames.of(t)) w.named(GStreetNames.KIND, name.words, GStreetNames.CLASS, name.cls, name.path)
+        if (badge != null) for (mark in GRoadNumbers.of(t, badge)) w.badge(mark)
         return Pack(w.sb.toString(), w.kinds)
     }
 
@@ -194,14 +195,27 @@ object GAreaJson {
 
         /** A line with the words written along it (`n`) and one more property. */
         fun named(kind: String, words: String, key: String, value: String, path: IntArray) {
-            val clean = buildString { for (c in words) when { c == '"' || c == '\\' -> append('\\').append(c); c < ' ' -> append(' '); else -> append(c) } }
-            more = ",\"n\":\"$clean\",\"$key\":\"$value\""
+            more = ",\"n\":\"${clean(words)}\",\"$key\":\"$value\""
             lines(kind, listOf(path))
             more = ""
         }
         /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter. */
         private val decimals = if (t.z <= 17) 6 else 7
         private val scale = if (t.z <= 17) 1_000_000L else 10_000_000L
+
+        /** A road number as a point: its picture and the zoom it is shown from. */
+        fun badge(mark: GRoadNumbers.Mark) {
+            more = ",\"b\":\"${clean(mark.picture)}\",\"${GRoadNumbers.FROM}\":${mark.from}" + if (mark.board) ",\"${GRoadNumbers.BOARD}\":1" else ""
+            open(GRoadNumbers.KIND, "Point")
+            lonLat(mark.x, mark.y)
+            sb.append("]}}")
+            more = ""
+        }
+
+        /** A text as it may stand between the quotes of a JSON string. */
+        private fun clean(text: String) = buildString {
+            for (c in text) when { c == '"' || c == '\\' -> append('\\').append(c); c == '\n' -> append("\\n"); c < ' ' -> append(' '); else -> append(c) }
+        }
 
         private fun open(kind: String, form: String) {
             if (sb.isNotEmpty()) sb.append(',')
@@ -232,10 +246,14 @@ object GAreaJson {
 
         private fun point(px: Int, py: Int) {
             sb.append('[')
+            lonLat(px, py)
+            sb.append(']')
+        }
+
+        private fun lonLat(px: Int, py: Int) {
             number((t.x + px / t.extent.toDouble()) / n * 360 - 180)
             sb.append(',')
             number(Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + py / t.extent.toDouble()) / n)))))
-            sb.append(']')
         }
 
         /** Written by hand: a double's own text is slow and long. */

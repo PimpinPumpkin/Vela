@@ -236,6 +236,7 @@ internal object RoadShields {
 
     /** The image for a name the map asks for, or null when it is not a badge's. */
     fun missing(id: String, d: Float): Bitmap? {
+        if (id.startsWith(GoogleNumbers.PICTURE)) return GoogleNumbers.picture(id, d, dark)
         val night = if (dark) RoadBadges.Look.DRIVE_NIGHT else RoadBadges.Look.DAY
         if (id.startsWith(SIGN_PREFIX)) {
             val (form, text) = id.removePrefix(SIGN_PREFIX).split('|', limit = 2).takeIf { it.size == 2 } ?: return null
@@ -255,8 +256,8 @@ internal object RoadShields {
     }
 
     /** An exit number's badge. */
-    private fun pill(wDp: Float, d: Float, hDp: Float, fill: Int, edge: Int): Bitmap {
-        val w = wDp * d; val h = hDp * d; val r = 4 * d; val inset = 0.9f * d
+    internal fun pill(wDp: Float, d: Float, hDp: Float, fill: Int, edge: Int, rDp: Float = 4f): Bitmap {
+        val w = wDp * d; val h = hDp * d; val r = rDp * d; val inset = 0.9f * d
         val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val rect = RectF(inset, inset, w - inset, h - inset)

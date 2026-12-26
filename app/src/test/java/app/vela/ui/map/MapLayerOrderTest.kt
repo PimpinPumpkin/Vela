@@ -421,6 +421,8 @@ class MapLayerOrderTest {
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
         // Google's street names: a layer a size of letters and level.
         "GoogleNames.kt: SymbolLayer(id" to listOf("vela-gstreet-name-minor", "vela-gstreet-name-far-minor"),
+        // Google's road numbers and exit boards, a layer a level.
+        "GoogleNumbers.kt: SymbolLayer(id" to listOf("vela-gstreet-badge", "vela-gstreet-badge-far", "vela-gboard", "vela-gboard-far"),
         // The groups of Google's ground.
         "GoogleAreas.kt: LineLayer(id" to listOf("vela-garea-far-stream", "vela-garea-close-stream", "vela-garea-close-edge"),
         "GoogleAreas.kt: FillLayer(id" to listOf("vela-garea-far-base", "vela-garea-close-base", "vela-garea-close-house"),
