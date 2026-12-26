@@ -2834,7 +2834,8 @@ class GoogleMapsDataSource @Inject constructor(
         )
         val url = "${cal.directionsEndpoint}&pb=${pb.enc()}"
         val routes = try {
-            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true, heal = "directions")), cal.directionsPaths)
+            val reply = get(url, refusals = true, heal = "directions")
+            DirectionsParser.parse(GoogleResponse.parse(reply, DirectionsParser.keepPaths(cal.directionsPaths)), cal.directionsPaths)
         } catch (e: CalibrationNeededException) {
             diag.record("drift", "directions parse drift: ${e.message}", url)
             throw e
