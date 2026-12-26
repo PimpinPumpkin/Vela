@@ -1092,7 +1092,7 @@
     <string name="map_parking_clear">Clear parking</string>
     <string name="map_parking_moved">Parking moved here</string>
     <string name="map_import_needs_google">A shared Google Maps list can\'t open while Vela runs without Google.</string>
-    <string name="map_link_needs_google">\"Open shared Google Maps links\" is off in Settings > Privacy.</string>
+    <string name="map_link_needs_google">\"Open shared Google Maps links\" is off in Settings > Location &amp; privacy.</string>
     <string name="map_link_unreadable">Couldn\'t open that link.</string>
     <string name="settings_performance">Performance</string>
     <string name="settings_hub_performance_sub">What loads ahead of time, map drawing</string>
@@ -1433,6 +1433,18 @@
     <string name="nav_bridge_opening_ahead">Bridge ahead: opening planned at %1$s</string> <!-- format: %1$s is a clock time -->
     <string name="settings_experiments">Experiments</string>
     <string name="settings_hub_places_sub">Source, map icons, place pages</string>
+    <string name="settings_app_display">App &amp; display</string>
+    <string name="settings_hub_app_display_sub">Theme, map, places</string>
+    <string name="settings_hub_nav_group_sub">Guidance, cameras, voice, Android Auto</string>
+    <string name="settings_your_vehicles">Your vehicles</string>
+    <string name="settings_hub_vehicles_sub">The marker for you on the map</string>
+    <string name="settings_location_privacy">Location &amp; privacy</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_hub_notifications_sub">Camera alerts, spoken alerts</string>
+    <string name="settings_notifications_intro">What Vela shows and says about cameras in a drive. The same switches are under Navigation.</string>
+    <string name="settings_about_terms">About &amp; terms</string>
+    <string name="settings_vela">Vela</string>
+    <string name="settings_hub_vela_sub">Search, saved places, backup, performance, diagnostics</string>
     <string name="settings_hub_appearance_sub">Theme, map style, units, language</string>
     <string name="settings_hub_map_sub">Traffic, transit, layers, 3D buildings</string>
     <string name="settings_hub_navigation_sub">Guidance, cameras, live rechecks</string>

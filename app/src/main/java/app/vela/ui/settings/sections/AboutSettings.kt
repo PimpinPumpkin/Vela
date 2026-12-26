@@ -50,7 +50,7 @@ internal fun AboutSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE) }
-    SettingsScaffold(stringResource(R.string.settings_about), onBack) { topRow ->
+    SettingsScaffold(stringResource(R.string.settings_about_terms), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
         PageIntro(stringResource(R.string.settings_about_hint))
         Spacer(Modifier.height(8.dp))

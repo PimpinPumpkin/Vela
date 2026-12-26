@@ -1,5 +1,19 @@
 package app.vela.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import app.vela.ui.dpadClickable
+import app.vela.ui.theme.isAppInDarkTheme
 import app.vela.ui.icons.Sym
 
 import androidx.compose.foundation.layout.Column
@@ -65,6 +79,9 @@ internal fun SettingsScaffold(
     title: String,
     onBack: () -> Unit,
     autoFocusBack: Boolean = true,
+    /** The page Settings opens on: a plain bar with a search button and an X. */
+    hub: Boolean = false,
+    onHubSearch: (() -> Unit)? = null,
     content: @Composable ColumnScope.(topRow: Modifier) -> Unit,
 ) {
     val backFocus = remember { FocusRequester() }
@@ -108,11 +125,86 @@ internal fun SettingsScaffold(
     // Stock-Settings top bar: a LARGE collapsing title (the big left-aligned heading that shrinks
     // into the bar as you scroll), in the Settings font. Transparent over the page background like
     // the Pixel Settings app - the old always-elevated pinned bar read dated (user 2026-07-23).
+    val colors = hubColors()
+    val searchFocus = remember { FocusRequester() }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val scrollBehavior = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = if (hub) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = if (hub) colors.page else MaterialTheme.colorScheme.background,
         topBar = {
-            androidx.compose.material3.LargeTopAppBar(
+            // The hub: the title, the search and an X. The X is this bar's Back, so the focus rules above hold for it too.
+            if (hub) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.ink,
+                        modifier = Modifier.weight(1f).padding(top = 5.dp),
+                    )
+                    if (onHubSearch != null) {
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .dpadHighlight(CircleShape)
+                                .clip(CircleShape)
+                                .background(colors.circle)
+                                .focusRequester(searchFocus)
+                                .onKeyEvent { ev ->
+                                    if (ev.key != Key.DirectionDown || ev.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                    runCatching { topRowFocus.requestFocus() }; true
+                                }
+                                .dpadClickable(onClick = onHubSearch),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Sym.Search,
+                                contentDescription = stringResource(R.string.settings_search_hint),
+                                tint = colors.ink,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .dpadHighlight(CircleShape)
+                            .clip(CircleShape)
+                            .background(colors.circle)
+                            .focusRequester(backFocus)
+                            .onFocusEvent { backFocused = it.isFocused }
+                            .onKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown) userDrove = true
+                                if (ev.key == Key.DirectionDown && ev.type == KeyEventType.KeyDown) {
+                                    runCatching { topRowFocus.requestFocus() }; true
+                                } else false
+                            }
+                            .dpadSwallowHorizontal()
+                            // The search button is beside it; every other sideways press stays here.
+                            .onKeyEvent { ev ->
+                                val toSearch = ev.key == (if (rtl) Key.DirectionRight else Key.DirectionLeft)
+                                if (!toSearch || onHubSearch == null || ev.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                runCatching { searchFocus.requestFocus() }; true
+                            }
+                            .dpadClickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Sym.Close,
+                            contentDescription = stringResource(R.string.settings_back),
+                            tint = colors.ink,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else androidx.compose.material3.LargeTopAppBar(
                 title = { Text(title) },
                 scrollBehavior = scrollBehavior,
                 colors = androidx.compose.material3.TopAppBarDefaults.largeTopAppBarColors(
@@ -156,7 +248,7 @@ internal fun SettingsScaffold(
                     } else false
                 }
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (hub) 20.dp else 16.dp),
         ) {
             // 44dp minimum interactive size for every Material control on Settings pages: the
             // default 48dp box is most of the "weird empty space" around radios, buttons and
@@ -169,4 +261,15 @@ internal fun SettingsScaffold(
             }
         }
     }
+}
+
+/** The colors of the hub and its rows. */
+internal class HubColors(val page: Color, val circle: Color, val ink: Color, val sub: Color)
+
+/** White with gray circles in the light theme; the theme's own colors in the dark one and with wallpaper colors on. */
+@Composable
+internal fun hubColors(): HubColors {
+    val cs = MaterialTheme.colorScheme
+    return if (isAppInDarkTheme() || app.vela.ui.theme.DynamicColor.on.value) HubColors(cs.background, cs.surfaceContainerHigh, cs.onSurface, cs.onSurfaceVariant)
+    else HubColors(Color.White, Color(0xFFF2F2F2), Color(0xFF1F1F1F), Color(0xFF5E5E5E))
 }

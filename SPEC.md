@@ -11456,15 +11456,30 @@ Per-surface audits and the contributor procedure are in `docs/dpad.md`. The regr
 ### 10.4 Settings
 
 Settings is hub and spoke. `SettingsScreen` hosts a Navigation Compose `NavHost` with the map and
-one destination per `SettingsSection`. `SettingsHub` holds the category rows and the search.
+one destination per `SettingsSection`. `SettingsHub` holds the rows (`HubRows`) and the search, which
+opens from an icon in its bar. The hub lists App & display, Navigation, Your vehicles, Location & privacy,
+Offline maps, Notifications, About & terms, and Vela. App & display, Navigation and Vela are pages that
+list other pages (`HubGroups`, `GroupSettingsScreen`):
+
+| Group | Pages |
+| --- | --- |
+| App & display | Appearance, Map, Places |
+| Navigation | Navigation, Voice, Android Auto |
+| Vela | Search, Saved places, Move to another phone, Performance, Diagnostics |
+
+"Your vehicles" opens the Navigation page at its map marker. Notifications shows the camera switches of
+Navigation > Cameras; both places set the same preference. `SettingsReachabilityTest` checks that every
+page is listed once. A path in these documents names the page and the row ("Settings > Map > Topography")
+and leaves the group out.
 `SettingsScaffold` holds the focus plumbing every page builds on.
 
 - The map is `MAP_ROUTE` (`main/map`), a transparent destination over the composed map, so the
   camera and the shared `MapViewModel` survive. Each page is `settings/<section>` in
   locale-independent lowercase. Navigation matches routes case-insensitively, so the map and Map
   settings have distinct paths.
-- Back from a spoke returns to the hub, then the map. Opening Voice from Offline replaces the
-  spoke. The voice-library shortcut puts the hub under Voice. The host is composed after the map,
+- `NavController.openSettingsPage` opens a page from anywhere, with its group and the hub under it, and
+  lights up a row when given one. Back from a page returns to its group, then the hub, then the map.
+  Opening Voice from Offline leaves Offline. The host is composed after the map,
   so its back handling wins while Settings is open.
 - `QUICK_CHIPS` (Settings > Search > Quick search buttons) is the one page under another: it is
   pushed on top of Search with no `popUpTo`, has no hub row, and Back returns to Search. Each
