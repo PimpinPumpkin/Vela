@@ -44,10 +44,40 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         liveConfig.value = android.content.res.Configuration(newConfig)
+        // A fold/unfold or a move to another display changes the panel without a pause: the pinned mode id belongs to the old one.
+        applyRefreshRate(wantHighRefresh)
+    }
+
+    /** Last requested state, so a display change (fold/unfold, external screen) re-picks the mode. */
+    private var wantHighRefresh = true
+
+    /** Votes for the current display's highest refresh rate at the CURRENT resolution (switching
+     *  resolution would trigger a mode-set flash), or clears the vote so the system decides. */
+    private fun applyRefreshRate(high: Boolean) {
+        wantHighRefresh = high
+        runCatching {
+            @Suppress("DEPRECATION")
+            val display = (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) this.display
+                else windowManager.defaultDisplay) ?: return
+            val cur = display.mode
+            val best = display.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: cur
+            val lp = window.attributes
+            val modeId = if (high) best.modeId else 0
+            val rate = if (high) best.refreshRate else 0f
+            if (lp.preferredDisplayModeId != modeId || lp.preferredRefreshRate != rate) {
+                lp.preferredDisplayModeId = modeId
+                lp.preferredRefreshRate = rate
+                window.attributes = lp
+            }
+            android.util.Log.i("VelaHz", "refresh vote: ${if (high) "${best.refreshRate} Hz (mode ${best.modeId})" else "system default"}; panel modes=${display.supportedModes.joinToString { "%.0f".format(it.refreshRate) }}")
+        }.onFailure { android.util.Log.w("VelaHz", "refresh vote failed", it) }
     }
 
     override fun onResume() {
         super.onResume()
+        applyRefreshRate(wantHighRefresh)
         // The 12/24-hour clock setting can change while Vela sits in the background (issue #357).
         app.vela.ui.Clock24.refresh(this)
     }
@@ -78,6 +108,19 @@ class MainActivity : ComponentActivity() {
                         .onFailure { android.util.Log.w("VelaPip", "setPictureInPictureParams failed", it) }
                 }
             }
+        }
+        // High refresh rate (120 Hz etc). Without a vote for a display mode the system picks the rate itself, and it
+        // can keep the window at 60 Hz: the map draws in its own SurfaceView whose frame cadence (paced by the 60 Hz
+        // vsync it was given) "proves" 60 is enough. MapLibre itself is uncapped (HeatCap.UNCAPPED), so ask for the
+        // panel's fastest mode. Released while a hot drive caps the map (HeatCap), where a fast panel only costs battery.
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                vm.state.map { it.navigating }.distinctUntilChanged(),
+                androidx.compose.runtime.snapshotFlow { app.vela.ui.map.DriveLive.on.value },
+                androidx.compose.runtime.snapshotFlow { app.vela.ui.map.HeatCap.hot.value },
+            ) { navigating, live, hot -> !((navigating || live) && hot) }
+                .distinctUntilChanged()
+                .collect { high -> applyRefreshRate(high) }
         }
         // Over the lock screen while a drive runs and is not paused (Settings > Navigation, on by
         // default): the power button wakes the phone to the route, not the PIN prompt.

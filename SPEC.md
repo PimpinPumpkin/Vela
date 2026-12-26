@@ -13267,6 +13267,12 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   notes the cap (`map: capped at 30 fps, phone hot`) beside the `heat:` notes.
 - A map nothing of which can be seen is not capped: its loops write nothing to it, and a low cap
   holds the main thread each time the map's surface changes (section 4.7b, A hidden map).
+- Refresh rate: `MainActivity.applyRefreshRate` votes for the display's fastest mode at the
+  current resolution (`preferredDisplayModeId` and `preferredRefreshRate`, among the modes with
+  the same physical width and height; a resolution switch would flash). The vote is re-applied on
+  resume and on a configuration change (a fold or a move to another display invalidates the
+  pinned mode id) and cleared (mode 0, rate 0, the system decides) while `HeatCap` caps a hot
+  drive. MapLibre itself is uncapped. Log tag `VelaHz`. Battery cost: not measured.
 - `:app:generateBaselineProfile` (`baseline-profile.yml`) writes
   `app/src/release/generated/baselineProfiles/baseline-prof.txt` on a Gradle-managed emulator,
   and a release build bakes in the profile it finds there. Never run it on a connected phone:
