@@ -282,6 +282,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // Mirrors into the :core flag NavEngine reads (issue #596).
         app.vela.ui.SpokenRoadNames.init(this)
         app.vela.ui.VoiceOverBluetooth.init(this) // mirrors into BluetoothVoice (issue #1220)
+        app.vela.ui.map.DriveStreetNames.init(this) // street names along the streets in a drive, off by default
         app.vela.ui.RoadNumbers.init(this) // numbered roads go by their number (issue #836), off by default
         app.vela.ui.SpokenDetail.init(this)
         app.vela.ui.RoutePicker.init(this)

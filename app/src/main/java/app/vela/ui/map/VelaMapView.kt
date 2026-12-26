@@ -1955,6 +1955,7 @@ fun VelaMapView(
             kotlinx.coroutines.delay(NAV_OVL_TICK_MS)
         }
     }
+    DriveStreetNamesEffect(styleRef, driveLive && navDriveMode, routePolyline, navLabelExclude + navUpcomingRoads) { navPuck.progressM }
     LaunchedEffect(driveLive && navDriveMode) {
         if (!(driveLive && navDriveMode)) return@LaunchedEffect
         placesNavHold = true
@@ -7560,7 +7561,7 @@ private const val NAV_XLABEL_FADE_MS = 1_200L
 private const val NAV_XLABEL_HANDOFF_MS = 250L
 private const val NAV_XLABEL_TICK_MS = 80L
 private const val NAV_XLABEL_FADE_SRC = "vela-nav-xlabels-fade-src"
-private const val NAV_ROADLABEL_FADE_LAYER = "vela-nav-roadlabels-fade"
+internal const val NAV_ROADLABEL_FADE_LAYER = "vela-nav-roadlabels-fade"
 private var navLabelFeatures: List<Feature> = emptyList() // the uploaded callouts, for the fade hand-off
 private val navLabelFading = ArrayList<Pair<Feature, Long>>() // callouts fading out, with their start time
 private var navLabelFadeAlpha = -1f

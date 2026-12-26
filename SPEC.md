@@ -1149,6 +1149,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Navigation icon | `PuckStyle.shape`, `puck_shape`, arrow | see below |
 | Appearance > Map | `AppTheme.mapMode`, `theme_map_mode`, `FOLLOW` | the map's light or dark apart from the app: the app's, Light, Dark, or Day and night by the sun under any app theme (`AUTO`, issue #874); 6.2 has the order of the rules |
 | Appearance > Map buttons | `MapButtonShape.mode`, `map_button_shape`, `round` | the locate and parking buttons round, or with 16 dp corners (`square`); the FABs read it through `mapButtonShape`, a getter in place of `CircleShape`'s, so `MapScreen` grows no bytecode |
+| Navigation > Street names along the streets in a drive | `DriveStreetNames`, `drive_street_names`, off | the streets the route crosses are named by the map's own street labels in a drive, without the cross-street bubbles (6.5, Street names) |
 | Navigation > Road numbers first | `RoadNumbers`, `road_numbers`, off | mirrored into `core/nav/RoadNumbers.preferred`: `roadLabel` and `instructionRoad` put the number on every road that has one (issue #836) |
 | Navigation > Turn toward the next turn | `ZoomToTurn.turn`, `zoom_to_turn_yaw`, off | shown under Zoom to the next turn while it is on: the drive camera turns toward the turn it frames, up to 90 degrees, instead of staying heading-up with the side fit (4.7, Framing) |
 | Navigation > Zoom out as far as | `ZoomToTurn.floor`, `zoom_to_turn_floor`, 0 | the floor of Zoom to the next turn, 12, 10 or 8 (Town, Region, Far); 0 is no pick, and the `turnZoomMin` dial decides (4.7, Framing) |
@@ -8423,6 +8424,16 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   Liberty's, Bright's and Positron's `highway-name-*`, Fiord's and Black's `highway_name_*`), and
   the cross-street bubbles name the streets, so no street is named twice, along the road and in
   its bubble.
+
+- `DriveStreetNames` (Navigation > Street names along the streets in a drive, off) shows the names
+  instead of the bubbles. The look's own street layers stay up with a filter on top of their own:
+  only streets whose line lies within 30 m of the route, none of the roads driven on or the next
+  two (by name), no motorway. The filter holds the route thinned to its bends from 500 m behind
+  the car's 8 km block to 4 km past it, so it changes, and lays out every tile again, once in a
+  block or when a step brings a new road. A loop looks once a second, and puts the names back when
+  another pass over the drive's layers has hidden them. The turn's and the exit's callouts stay. A new route
+  line within 40 m of the old one all along (the drawn line moves into its lane near a turn) leaves the filter as it is
+  (`sameRoad`).
 
 #### Route line
 
