@@ -82,8 +82,12 @@ class OkHttpSourceHttp(client: OkHttpClient, private val maxBytes: Long = 4L * 1
     private val client = client.newBuilder().cookieJar(CookieJar.NO_COOKIES).build()
 
     override suspend fun get(url: String, call: SourceCall): SourceAnswer = suspendCancellableCoroutine { cont ->
-        val b = Request.Builder().url(url)
-        call.headers.forEach { (k, v) -> b.header(k, v) }
+        val b = try {
+            Request.Builder().url(url).apply { call.headers.forEach { (k, v) -> header(k, v) } }
+        } catch (e: IllegalArgumentException) { // an address or a header the remote settings got wrong: no answer, not a crash
+            cont.resume(SourceAnswer.Failed)
+            return@suspendCancellableCoroutine
+        }
         call.json?.let { b.post(it.toRequestBody("application/json".toMediaType())) }
         val request = client.newCall(b.build())
         cont.invokeOnCancellation { request.cancel() }
