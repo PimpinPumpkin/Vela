@@ -510,7 +510,8 @@ so a zoom holds where it was put, even one made while a snapshot is drawing. A p
 center by the finger's travel in ground meters. Reading the new center off the last frame adds
 the framing offset to every scroll event. A pinch zooms about the fingers, and a fling glides to
 a stop. The overview button frames the remaining route north up and holds it until you press it
-again or recenter.
+again or recenter. With "Prefer buttons over swipes" on, the drive's map buttons also include
+zoom in and zoom out (which leave the overview) for head units that cannot pinch.
 
 [SPEC section 10.6](../../SPEC.md#106-android-auto) lists the rest of the car constants.
 
