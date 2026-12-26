@@ -30,6 +30,9 @@ data class Place(
     /** Google's language-independent place type from the search reply ("SearchResult.TYPE_GAS_STATION"),
      *  null for places from other sources. */
     val placeType: String? = null,
+    /** The sign Google's map draws for this search result ([app.vela.core.data.google.parse.ResultMark]); null when the reply names
+     *  none and for places from other sources. */
+    val mapIcon: String? = null,
     /** The place's country as Google gives it in the search reply ("GB", "FR"), null elsewhere. */
     val countryCode: String? = null,
     val phone: String? = null,

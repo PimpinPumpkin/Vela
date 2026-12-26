@@ -543,6 +543,8 @@ data class MapMarker(
     val areaZoom: Double? = null,
     /** Google's language-independent type (`Place.placeType`), which picks the icon first. */
     val placeType: String? = null,
+    /** The sign a search result's pin carries (`Place.mapIcon`). */
+    val sign: String? = null,
 )
 
 /** What the results fit keys on: the markers without their fuel prices, which can land after
@@ -11758,7 +11760,7 @@ private fun applyData(
                 // sort key places first = wins the slot). Rated food places get the rating
                 // bubble, everything else the red category pin; bitmaps are generated on demand
                 // per style (they're theme-dependent), see PoiIcons.ensureResultIcon.
-                val iconKey = PoiIcons.resultIconKey(m.name, m.category, m.rating, m.fuelPrice, m.placeType)
+                val iconKey = PoiIcons.resultIconKey(m.name, m.category, m.rating, m.fuelPrice, m.placeType, m.sign)
                 PoiIcons.ensureResultIcon(context, style, iconKey, dark, PoiIcons.resultBubbleLabel(m.name, m.category, m.rating, m.fuelPrice, m.placeType))
                 Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
                     addStringProperty("name", m.name)

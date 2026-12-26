@@ -7026,6 +7026,10 @@ when the feature ids match. Two requests at most.
   or the zoom buttons: `ResultCamera.movedByHand`), or when the results changed meanwhile (the
   same `markerFitKey` test the results fit uses). The results fit is held while a place is open
   (`holdMarkerFit`), so closing never frames the whole cluster again.
+- A result's pin carries the sign Google's map draws for it, read from the reply (`ResultMark`: the type in `[1][88]`,
+  and pin number 188 for the plain dot): a doctor's practice a case with a cross, a clinic a dot, a museum, a castle, a
+  venue or a tree among the sights. Without a sign the category decides, and the practices and clinics Google has none
+  for are dots, not hospitals (`PoiIcons.resultIconKey`).
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
 - The results sheet (`ui/map/ResultsList.kt`) opens with its top a quarter down the screen, goes up to

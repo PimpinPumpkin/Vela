@@ -143,18 +143,37 @@ object PoiIcons {
     /** The style-image key for a search result: a rating bubble for rated FOOD places
      *  ("vela-resb-food-45"), a fuel-PRICE bubble for gas stations that carry one
      *  ("vela-resb-fuel-534"), a red category pin for everything else ("vela-res-shop").
-     *  Bubble keys only need uniqueness - the drawn label is passed to [ensureResultIcon]. */
-    fun resultIconKey(name: String?, category: String?, rating: Double?, fuelPrice: String? = null, placeType: String? = null): String {
+     *  Bubble keys only need uniqueness - the drawn label is passed to [ensureResultIcon]. [sign]: the one Google's reply names
+     *  for this result ([app.vela.core.data.google.parse.ResultMark]); without it the category decides. */
+    fun resultIconKey(name: String?, category: String?, rating: Double?, fuelPrice: String? = null, placeType: String? = null, sign: String? = null): String {
         val price = fuelShort(fuelPrice)
         val group = resultGroup(name, category, price, placeType)
+        // The reply has a plain dot for a pizzeria or a bakery too; on the map they keep the fork.
+        val drawn = sign?.takeUnless { it == "default" && group == "food" }
+            ?: if (category?.trim()?.lowercase() in PLAIN_RESULTS) "default" else group
         return when {
             group == "fuel" && price != null ->
                 "vela-resb-$group-" + price.filter(Char::isLetterOrDigit).lowercase()
             group == "food" && rating != null ->
-                "vela-resb-$group-${(rating * 10).toInt().coerceIn(10, 50)}"
-            else -> "vela-res-$group"
+                "vela-resb-$drawn-${(rating * 10).toInt().coerceIn(10, 50)}"
+            else -> "vela-res-$drawn"
         }
     }
+
+    /** The practices and clinics Google has no sign for: a plain dot, not the hospital's H. */
+    private val PLAIN_RESULTS = setOf("medical clinic", "community health center", "urgent care center", "public health clinic", "womens health clinic",
+        "health and medical", "diagnostic services", "medical service organizations", "medical spa", "dialysis clinic", "clinical laboratories",
+        "physical therapy", "physical therapist", "physical therapy clinic", "chiropractor", "optometrist", "eye care clinic", "veterinarian", "animal hospital", "life coach")
+
+    /** The signs [GROUPS] has no glyph for, or another one: the icon font's letter of each. "default" is the plain dot. */
+    private val SIGN_GLYPHS = mapOf(
+        "airport" to 0xe539, "cafe" to 0xe541, "church" to 0xeaae, "storefront" to 0xea12, "doctor" to 0xf109, "ev" to 0xe56d, "venue" to 0xea66,
+        "emergency" to 0xef55, "castle" to 0xeab1, "museum" to 0xea36, "mountain" to 0xe3f7, "stadium" to 0xeb90, "culture" to 0xea52,
+        "transit" to 0xe570, "default" to 0xe061,
+    )
+    internal fun resultGlyph(sign: String): Int = SIGN_GLYPHS[sign] ?: (GROUPS.firstOrNull { it.first == sign } ?: GROUPS.last()).second
+    /** Whether [sign] has a glyph of its own (test). */
+    internal fun hasSign(sign: String): Boolean = sign in SIGN_GLYPHS || GROUPS.any { it.first == sign }
 
     /** The label a result's bubble should carry, or null for a plain pin: the rating ("4.5") or
      *  the short fuel price ("$5.34" from "$5.34/Regular"). */
@@ -195,7 +214,7 @@ object PoiIcons {
         val bubble = key.startsWith("vela-resb-")
         val rest = key.removePrefix(if (bubble) "vela-resb-" else "vela-res-")
         val group = if (bubble) rest.substringBeforeLast('-') else rest
-        val codepoint = (GROUPS.firstOrNull { it.first == group } ?: GROUPS.last()).second
+        val codepoint = resultGlyph(group)
         val bmp = if (bubble) {
             val label = bubbleLabel ?: (rest.substringAfterLast('-').toIntOrNull() ?: 40).let {
                 String.format(java.util.Locale.getDefault(), "%.1f", it / 10.0)
