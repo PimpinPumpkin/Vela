@@ -147,6 +147,7 @@ object GAreaJson {
             }
         }
         for (name in GStreetNames.of(t)) w.named(GStreetNames.KIND, name.words, GStreetNames.CLASS, name.cls, name.path)
+        GStreets.write(t, w)
         return Pack(w.sb.toString(), w.kinds)
     }
 
@@ -275,11 +276,17 @@ object GAreaJson {
         return out
     }
 
-    private class Out(val t: GTile) {
+    internal class Out(val t: GTile) {
         val sb = StringBuilder(8 * 1024)
         val kinds = HashSet<String>()
         private val n = (1L shl t.z).toDouble()
         private var more = ""
+
+        /** Further properties of the next features, as their JSON (`"v":0`); empty for none. */
+        fun props(json: String) { more = if (json.isEmpty()) "" else ",$json" }
+
+        /** One point; [x], [y] as in the tile. */
+        fun spot(kind: String, x: Int, y: Int) { open(kind, "Point"); sb.setLength(sb.length - 1); point(x, y); sb.append("}}") }
 
         /** A line with the property `n`, the words written along it. */
         fun named(kind: String, words: String, path: IntArray) = named(kind, words, "", path)

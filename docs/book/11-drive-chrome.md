@@ -621,6 +621,11 @@ All of it holds from Start to the end of the drive (`DriveLive`), through a miss
 reroute that follows, so nothing pops up at the turn where the driver has to look. A pause puts
 the map back as it is with no drive, since the car may go anywhere; resuming hides it all again.
 
+The street paint stays, brighter than on the browse map: crosswalks, lane lines, the center line, a
+freeway's edge lines and arrows, from z14.2. The app makes it from OpenStreetMap's streets one square
+of the road at a time, the first while you still look at the route and each next one while the road
+700 m ahead is still in the last ([SPEC 6.3](../../SPEC.md#street-paint)).
+
 Creek and river names stay, and read level with the screen for the whole drive. Drawn along
 their line, MapLibre keeps a name upright by flipping it whenever its first letter lands right of
 its last, with no margin, so the name of a stream running up the screen beside the road would

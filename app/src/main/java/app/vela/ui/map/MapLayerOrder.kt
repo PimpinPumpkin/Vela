@@ -86,6 +86,15 @@ object MapLayerOrder {
     /** One-way arrows, under Liberty's ids and Bright's and Black's. A drive hides them all. */
     val ONE_WAY_ARROWS = setOf("road_one_way_arrow", "road_one_way_arrow_opposite", "road_oneway", "road_oneway_opposite")
 
+    /** The streets' own pavement up close ([PavementLayer]), bottom to top. */
+    val PAVEMENT = listOf("vela-pavement-sidewalk", "vela-pavement-sidewalk-dots", "vela-pavement-surface", "vela-pavement-curb", "vela-pavement-freeway", "vela-pavement-freeway-curb")
+
+    /** The street paint of the browse map on the ground ([PaintedRoadsLayer]), bottom to top. */
+    val STREET_PAINT = setOf(
+        "vela-paint-casing", "vela-paint-surface", "vela-paint-box", "vela-paint-median", "vela-paint-zebra",
+        "vela-paint-lane", "vela-paint-lane-fw", "vela-paint-edge", "vela-paint-center", "vela-paint-arrow",
+    )
+
     class Group(
         val name: String,
         val level: Int,
@@ -134,6 +143,10 @@ object MapLayerOrder {
             setOf("vela-plaza", "vela-trails", "vela-bikeroutes"),
             listOf("road_", "highway_", "highway-", "railway"),
         ),
+        // On the road, under every bridge and the paint.
+        Group("pavement", 40, PAVEMENT.toSet(), highest = 45),
+        // On the road and under every bridge.
+        Group("street paint", 40, STREET_PAINT, highest = 45),
         // With the roads, under the route: Liberty's sit between its roads and bridges, Bright's
         // above its boundaries.
         Group("one-way arrows", 40, ONE_WAY_ARROWS, highest = 50),
@@ -144,7 +157,8 @@ object MapLayerOrder {
         ),
         // Liberty, Bright and Positron draw them under the labels, Fiord and Black among them.
         Group("boundaries", 50, prefixes = listOf("boundary"), highest = 115),
-        Group("painted roads (developer dial)", 52, prefixes = listOf("vela-paint-")),
+        // A bridge's own paint, and a drive's, which has no levels.
+        Group("street paint on bridges", 52, prefixes = listOf("vela-paint-")),
         // With imagery on they sit on it, or it buries them.
         Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
@@ -269,10 +283,11 @@ object MapLayerOrder {
 
     /** The road network, which the painted roads and the transit lines go above. */
     private val ROADS = setOf("tunnels and ferries", "roads", "one-way arrows", "bridges")
+    private val PAINT = setOf("pavement", "street paint", "street paint on bridges")
 
     /** Everything the imagery and the traffic raster cover: the roads, the buildings and the
      *  painted roads. */
-    private val GEOMETRY = ROADS + setOf("flat buildings", "3D buildings", "painted roads (developer dial)")
+    private val GEOMETRY = ROADS + setOf("flat buildings", "3D buildings") + PAINT
 
     /** "Under every label": the lowest symbol layer at the labels' level. Below it, and so skipped,
      *  are the symbol layers the looks and Vela draw among the roads and the route: the water names
@@ -413,7 +428,7 @@ object MapLayerOrder {
     /** Transit lines: on the imagery, else above the roads and bridges and any painted roads. */
     fun transit(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
-            ?: stack.topIn(ROADS + "painted roads (developer dial)")?.let { Slot.Above(it) }
+            ?: stack.topIn(ROADS + PAINT)?.let { Slot.Above(it) }
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
@@ -442,8 +457,14 @@ object MapLayerOrder {
 
     fun gpxTrack(stack: LayerStack): Slot = if (stack.has(ROUTE)) Slot.Below(ROUTE) else Slot.Top
 
-    /** Painted roads (a developer dial): above the roads and bridges, each next one above the last. */
-    fun paintedRoads(stack: LayerStack): Slot = stack.topIn(ROADS)?.let { Slot.Above(it) } ?: Slot.Top
+    /** The first layer of the pavement: above the roads, under the paint and the bridges, each next one above the last. */
+    fun pavement(stack: LayerStack): Slot = stack.topIn(ROADS - "bridges" - "one-way arrows")?.let { Slot.Above(it) } ?: Slot.Top
+
+    /** The first layer of the street paint on the ground: above the roads and the pavement and under the bridges, each next one above the last. */
+    fun streetPaint(stack: LayerStack): Slot = stack.topIn(ROADS - "bridges" - "one-way arrows" + "pavement")?.let { Slot.Above(it) } ?: bridgePaint(stack)
+
+    /** The first layer of the paint on bridges and of a drive's: above the roads and bridges, each next one above the last. */
+    fun bridgePaint(stack: LayerStack): Slot = stack.topIn(ROADS + PAINT)?.let { Slot.Above(it) } ?: Slot.Top
 
     /** Exit numbers: above the basemap's road shields, else its road names. */
     fun exitShields(stack: LayerStack): Slot = stack.topIn(setOf("shields", "road names"))?.let { Slot.Above(it) } ?: Slot.Top

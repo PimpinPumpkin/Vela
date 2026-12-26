@@ -880,11 +880,6 @@ private fun flightCb() = object : org.maplibre.android.maps.MapLibreMap.Cancelab
     override fun onCancel() { if (flightDepth[0] > 0) flightDepth[0]-- }
 }
 
-// The painted-roads test dial's own client (Overpass or `debug.vela.paintUrl`, never Google). One
-// per process, built on the first fetch: a client per style load sets up TLS on the main thread at
-// every theme flip, for a dial that is off outside a developer's phone.
-private val paintedRoadsHttp by lazy { okhttp3.OkHttpClient() }
-
 /**
  * MapLibre wrapped for Compose. Three camera behaviors:
  *  - [navMode]: heading-up, tilted, close follow (drives like a nav app);
@@ -3524,6 +3519,12 @@ fun VelaMapView(
         }
     }
 
+    StreetPaintEffect(
+        styleRef, mapRef, mapView, darkTheme || amoled, navMode, driving = navMode && navDriveMode, planned = !navMode && navDriveMode,
+        PaintRoute(routePolyline.size, { m -> pointAtMeters(routePolyline, routeCum, m).first }, { navPuck.progressM.takeIf { navPuck.engaged && routePolyline.size >= 2 } }),
+        myLocation, mapLifecycle,
+    )
+
     // Nav puck motion model (Google-style): a per-frame ticker glides the displayed
     // position forward along the route. Two pieces, both copied from how Google's puck
     // behaves: (1) **dead reckoning** — between the ~1 Hz GPS fixes, the goal keeps
@@ -3536,54 +3537,6 @@ fun VelaMapView(
     // Re-keyed on routePolyline too: a mid-nav reroute swaps the route geometry, so the
     // ticker relaunches with the fresh route + cum and re-acquires the puck onto it at the
     // next fix (engaged=false) instead of gliding along stale geometry.
-    // PAINTED ROADS TEST (developer dial `debug.vela.tune.paintedRoads`, user 2026-10-03): lane lines,
-    // center lines, bike lanes, crosswalks, stop lines, turn arrows and medians from OpenStreetMap,
-    // drawn at real scale from z16.5 (PaintedRoads, PaintedRoadsLayer). 1 = the California bake,
-    // streamed; 2 = built on the phone for a ~650 m box (Overpass, or `debug.vela.paintUrl`).
-    LaunchedEffect(styleRef, darkTheme) {
-        val style = styleRef ?: return@LaunchedEffect
-        var box: DoubleArray? = null
-        var marks: List<app.vela.core.data.PaintedRoads.Mark> = emptyList()
-        var mode = 0
-        while (true) {
-            MapHidden.awaitShown(mapLifecycle)
-            val dial = app.vela.ui.AppTune.local("paintedRoads")?.toInt() ?: 0
-            if (dial != mode) { runCatching { PaintedRoadsLayer.clear(style) }; box = null; marks = emptyList(); mode = dial }
-            when (dial) {
-                1 -> runCatching { PaintedRoadsLayer.applyBaked(style, darkTheme) }
-                2 -> {
-                    val cam = mapRef?.cameraPosition
-                    val t = cam?.target
-                    if (cam != null && t != null && cam.zoom >= PaintedRoadsLayer.MIN_ZOOM - 0.5) {
-                        val b = box
-                        val h = 0.006; val w = 0.0075
-                        val inside = b != null && t.latitude in (b[0] + h / 2)..(b[2] - h / 2) && t.longitude in (b[1] + w / 2)..(b[3] - w / 2)
-                        if (!inside) {
-                            val nb = doubleArrayOf(t.latitude - h, t.longitude - w, t.latitude + h, t.longitude + w)
-                            val url = runCatching {
-                                @Suppress("PrivateApi")
-                                val m = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-                                (m.invoke(null, "debug.vela.paintUrl") as? String).orEmpty().trim()
-                            }.getOrDefault("")
-                            val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                val http = paintedRoadsHttp // first use builds it, here on the IO thread
-                                if (url.isNotEmpty()) app.vela.core.data.PaintedRoads.fetchFrom(http, url)
-                                else runCatching { app.vela.core.data.PaintedRoads.fetch(http, nb[0], nb[1], nb[2], nb[3]) }.getOrNull()
-                            }
-                            if (got != null) {
-                                marks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.vela.core.data.PaintedRoads.build(got.first, got.second) }
-                                box = nb
-                                android.util.Log.i("VelaPaint", "${got.first.size} ways, ${got.second.size} nodes, ${marks.size} marks")
-                            } else android.util.Log.i("VelaPaint", "fetch failed")
-                        }
-                        runCatching { PaintedRoadsLayer.apply(style, marks, darkTheme) }
-                    }
-                }
-            }
-            kotlinx.coroutines.delay(if (dial == 0) 2000 else 1000)
-        }
-    }
-
     LaunchedEffect(navMode, routePolyline, navFreeDrawn) {
         if (!navMode) {
             // AUDIT FIX 7 (2026-07-15): only tear the camera down on an ACTUAL nav exit. This
@@ -9936,17 +9889,19 @@ private fun syncOnewayTwins(style: StyleLayers) {
  * its own minzoom however wide the line is. Paths keep their higher floor. Our zoom number reads
  * about one lower than Google's for the same extent (512 px tiles).
  */
-private fun widenStreets(style: StyleLayers) {
+internal fun widenStreets(style: StyleLayers, paved: Boolean = false) {
     val scale = roadWidthScale()
     val edges = roadEdgesOn() && !app.vela.ui.MapColors.classic()
     val oneway = Expression.neq(Expression.coalesce(Expression.get("oneway"), Expression.literal(0)), Expression.literal(0))
     runCatching {
-        for (cls in RoadWidths.BASE.keys) {
+        // [paved]: the roads on the ground lie under the pavement, the bridges and tunnels do not.
+        for (under in if (paved) listOf(false, true) else listOf(null)) for (cls in RoadWidths.BASE.keys) {
             val twoWayM = RoadWidths.WIDTH_M.getValue(cls) * scale
             val oneWayM = (RoadWidths.ONEWAY_WIDTH_M[cls] ?: RoadWidths.WIDTH_M.getValue(cls)) * scale
             val zs = (10..40).map { it / 2.0 } // z5 .. z20 every half level
-            fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, realM)
-            fun casingAt(z: Double, realM: Double) = RoadWidths.casing(cls, z, realM, edges)
+            fun at(z: Double, realM: Double) = if (under == true) RoadWidths.underPavement(cls, realM != twoWayM, realM, z) else realM
+            fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, at(z, realM))
+            fun casingAt(z: Double, realM: Double) = RoadWidths.casing(cls, z, at(z, realM), edges)
             // A one-way piece of a major class is usually one carriageway of a divided road, which
             // OSM draws as two ways: each at the whole road's width made a blob twice the road with
             // the route along one side of it (2026-10-03).
@@ -9965,6 +9920,7 @@ private fun widenStreets(style: StyleLayers) {
             val names = if (cls == "minor") listOf("road_minor", "bridge_street", "tunnel_minor", "tunnel_street")
                 else listOf("road_$cls", "bridge_$cls", "tunnel_$cls")
             for (n in names) {
+                if (under != null && n.startsWith("road_") != under) continue
                 if (split && onewayTwinsOn()) {
                     onewayTwin(style, n, oneway, byZoom { fillAt(it, twoWayM) }, byZoom { fillAt(it, oneWayM) }, fillW)
                     onewayTwin(style, n + "_casing", oneway, byZoom { casingAt(it, twoWayM) }, byZoom { casingAt(it, oneWayM) }, casingW)

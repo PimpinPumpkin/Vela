@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.vela.core.gtiles.GAreaJson
 import app.vela.core.gtiles.GRoad
 import app.vela.core.gtiles.GStreetNames
+import app.vela.core.gtiles.GStreets
 import app.vela.core.gtiles.GTileDecoder
 import app.vela.core.gtiles.GTileKey
 import app.vela.core.model.LatLng
@@ -74,8 +75,8 @@ internal fun GoogleAreasEffect(map: MapLibreMap?, style: Style?, dark: Boolean, 
 /**
  * Google's AREAS under Vela's own roads (SPEC 6.5): land, water, green, shop streets, campus, airport and building outlines from the vector tiles Google's
  * web map draws from, and their borders. Rails and paint stay Vela's; the roads are Google's too from zoom 9 to 15.5 ([GoogleRoads]), and so
- * are the names of waters ([GoogleWays]); street names are written where Google writes them ([GoogleNames]). The places and names of the same
- * tiles go to [GooglePlaces].
+ * are the names of waters ([GoogleWays]); street names are written where Google writes them ([GoogleNames]). Up close the streets are
+ * Google's as well ([GoogleStreets]). The places and names of the same tiles go to [GooglePlaces].
  *
  * It covers, it never hides: each delivered tile brings its own square of ground color, so the map's own ground shows wherever no tile lies, and a missing
  * tile, a refusal or an offline phone costs nothing but the difference. Two levels, one source each: `far` (tiles to zoom 16) above the basemap's
@@ -167,6 +168,7 @@ internal object GoogleAreas {
         roadsOff.clear()
         waysOff.clear()
         namesOff.clear()
+        streetsOff.clear()
         patchy = false
         if (GoogleMapDetail.active) sinkBorders(style)
         soon()
@@ -177,12 +179,13 @@ internal object GoogleAreas {
 
     /** Every step of the camera: what a level hides comes back before its border, or another zoom, reaches the screen. Next to nothing while all is well. */
     fun moved(map: MapLibreMap) {
-        if (far.under.isEmpty() && close.under.isEmpty() && roadsOff.isEmpty() && waysOff.isEmpty() && namesOff.isEmpty()) return
+        if (far.under.isEmpty() && close.under.isEmpty() && roadsOff.isEmpty() && waysOff.isEmpty() && namesOff.isEmpty() && streetsOff.isEmpty()) return
         val cam = map.cameraPosition
         val screen = screenOf(map, cam)
         if (roadsOff.isNotEmpty() && !roadsFill(cam.zoom, screen)) uncoverRoads()
         if (waysOff.isNotEmpty() && !waysFill(cam.zoom, screen)) uncoverWays()
         if (namesOff.isNotEmpty() && !namesFill(cam.zoom, screen)) uncoverNames()
+        if (streetsOff.isNotEmpty() && !streetsFill(cam.zoom, screen)) uncoverStreets()
         for (s in listOf(close, far)) if (s.under.isNotEmpty() && !hides(s, cam.zoom, screen)) uncover(s, further = cam.zoom < s.zoom)
     }
 
@@ -198,6 +201,8 @@ internal object GoogleAreas {
         GoogleWays.paint(style, dark || amoled)
         if (drive) uncoverNames()
         GoogleNames.paint(style, drive)
+        if (drive || !GoogleStreets.enabled(amoled)) { uncoverStreets(); GoogleStreets.lower(style, houseLayers()) }
+        GoogleStreets.paint(style, dark, amoled, drive)
     }
 
     /** The switch, "Use Vela without Google" or the network changed. */
@@ -351,6 +356,10 @@ internal object GoogleAreas {
         if (up.side === far && up.kinds.any { it.startsWith(GRoad.PREFIX) }) GoogleRoads.install(style, far.src, dark, amoled, drive)
         if (up.side === far) GoogleWays.install(style, far.src, dark || amoled, up.kinds)
         if (GStreetNames.KIND in up.kinds) GoogleNames.install(style, up.side.src, near = up.side === close, drive = drive)
+        if (up.side === close) {
+            lined = GStreets.LINED in up.kinds
+            GoogleStreets.install(style, close.src, up.kinds, houseLayers(), dark, amoled, drive)
+        }
         val t0 = System.nanoTime()
         uncover(side, further = false) // until the new tiles are drawn
         style.getSourceAs<GeoJsonSource>(side.src)?.setGeoJson(up.json)
@@ -494,6 +503,7 @@ internal object GoogleAreas {
         coverRoads(map, style)
         coverWays(map, style)
         coverNames(map, style)
+        coverStreets(map, style)
         val cam = map.cameraPosition
         if (finger || drive || cam.zoom < COVER_ZOOM || !AppTune.on("googleGroundCover", true)) return
         val screen = screenOf(map, cam) ?: return
@@ -611,12 +621,44 @@ internal object GoogleAreas {
         namesOff.clear()
     }
 
+    // ---- what lies under Google's streets (main thread) ---------------------------------------------------------------------------------
+
+    /** The basemap's road layers and Vela's paint that are switched off, each to its own highest zoom. */
+    private val streetsOff = HashMap<String, Float>()
+    /** A tile of the close level has streets as lines only: the map's own roads are needed there. */
+    private var lined = false
+
+    private fun houseLayers() = listOf(close.id(Group.HOUSE), close.id(Group.EDGE))
+
+    /** The close level is the one this zoom asks for, has pavement and has no gap on the screen. */
+    private fun streetsFill(zoom: Double, screen: GoogleAreasPlan.Box?) =
+        screen != null && !lined && zoom >= GoogleStreets.FULL_ZOOM && close.z == GoogleAreasPlan.tileZoom(zoom) && close.box?.contains(screen) == true
+
+    /** At rest, once Google's are drawn: what lies under them ends just past the whole zoom in use. */
+    private fun coverStreets(map: MapLibreMap, style: Style) {
+        if (streetsOff.isNotEmpty() || finger || drive || !GoogleStreets.enabled(amoled) || SystemClock.uptimeMillis() < close.drawnAt) return
+        val cam = map.cameraPosition
+        if (!streetsFill(cam.zoom, screenOf(map, cam)) || !GoogleStreets.stands(style)) return
+        val off = floor(cam.zoom).toFloat() + 0.001f
+        for (l in style.layers) if (GoogleStreets.hides(l.id) && l.maxZoom > cam.zoom) {
+            streetsOff[l.id] = l.maxZoom
+            l.maxZoom = off
+        }
+    }
+
+    private fun uncoverStreets() {
+        val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
+        for ((id, z) in streetsOff) style.getLayer(id)?.maxZoom = z
+        streetsOff.clear()
+    }
+
     /** [further]: zoomed out past the whole zoom it was done at, where a tile may have been made a moment before this. */
     private fun uncover(s: Side, further: Boolean) {
         val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
         if (s === far) uncoverRoads()
         if (s === far) uncoverWays()
         uncoverNames()
+        if (s === close) uncoverStreets()
         for ((id, z) in s.under) style.getLayer(id)?.minZoom = z
         if (further) { if (s === far) patchy = true else far.z = 0 } // the far level simply goes up again at rest
         s.under.clear()
@@ -629,6 +671,8 @@ internal object GoogleAreas {
         GoogleRoads.drop(style)
         GoogleWays.drop(style)
         GoogleNames.drop(style)
+        GoogleStreets.lower(style, houseLayers())
+        GoogleStreets.drop(style)
         far.clear(); close.clear()
         val layers = style.layers
         val roads = layers.indexOfFirst { it.id.startsWith("tunnel_") || it.id.startsWith("road_") }

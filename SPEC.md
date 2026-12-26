@@ -8246,7 +8246,8 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   water names under the roads, and the one-way arrows among them (Liberty's under its bridges,
   Bright's above its boundaries, Black's amid its road lines). The route line goes there, above
   every road, bridge and building. The place dots and the drawings go under the route's lowest
-  layer, and the transit lines and painted roads above the top road or bridge layer.
+  layer, and the transit lines above the top road or bridge layer, and the street paint above the roads and
+  under the bridges, a bridge's own above those.
 - The imagery and the traffic raster go above the top road, bridge or building layer, whichever
   the look draws last: Liberty draws its buildings above its roads, the other looks under them.
   Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are
@@ -8495,20 +8496,83 @@ take effect past z18.
   Repeated runs of one build on that phone vary by 5 to 7 fps of median, so a smaller gap is
   noise.
 
-#### Painted roads (developer test, not shipped)
+#### Street paint
 
-`core/data/PaintedRoads`, `ui/map/PaintedRoadsLayer`, dial `debug.vela.tune.paintedRoads` (1 =
-the California bake, 2 = built on the phone). Road markings from OpenStreetMap tags, drawn at
-real scale from z16.5 above the roads and below the route line: medians, road surface (3.3 m a
-lane; bike lanes 1.2 m, set 0.9 m outside), center and lane lines, crosswalks, stop lines
-(`STOP_BACK_M` 8.5 m back at a junction) and one turn arrow per lane (`ARROW_BACK_M` 18 m
-before the junction, `ARROW_M` 8, set by eye). Lines stop `JUNCTION_TRIM_M` (8 m) short of
-intersections. The crosswalk dash is 0.4 of its width, since at 0.22 MapLibre's dash texture
-draws nothing, and arrows are bitmaps, since as SDF icons the strokes thinned to nothing.
+`core/data/PaintedRoads`, `ui/map/PaintedRoadsLayer`, `ui/map/StreetPaintEffect`; Settings > Map > Street
+paint (`ui/StreetPaint`, pref `street_paint`), on by default. Crosswalks, lane lines, center lines, a
+freeway's edge lines, turn arrows and medians, made on the phone from OpenStreetMap's tags and drawn at
+real scale. Crosswalks show from z15.9, the rest of the browse map's paint from z16.5, a drive's from
+z14.2. The sizes and which road has which line were measured on the street paint Google Maps draws.
 
-The dial is polled from an effect that restarts at every style load, for every user. Mode 2
-fetches through one HTTP client per process (`paintedRoadsHttp`), built on the first fetch: a
-client built in that effect would set up TLS on the main thread at each style load.
+- **The generator** (`PaintedRoads.build`). A mapped crossing (`footway=crossing` ways, marked
+  crossing nodes where no such way passes) becomes one straight walk: square to its road, cut to the
+  road's drawn edges, one walk per carriageway of a divided road, two that touch pulled apart. Bars are
+  `ZEBRA_BAR_M` 0.86 m wide every `ZEBRA_STEP_M` 1.50 m, `bandDepth` 3.6 to 5.2 m deep. A crossing
+  tagged unmarked has none. Lane and center lines stop before a crosswalk, else 8 to 22 m short of an
+  intersection by the width of the road that crosses.
+  intersection by the width of the road that crosses. A line left under 5 m is not drawn, arrows stand
+  behind a second crosswalk where one lies at their place, and a median strip lies half way between the
+  two curbs, as wide as the gap at its narrowest, never over a road or a lane in between.
+- **Which road has which line** (`PaintedRoadRules`, `PaintConvention`). Lane lines need a lane count or
+  turn lanes in the tags. A center line is yellow in the Americas and white elsewhere, and outside the US
+  and Canada a street under secondary class has one only when it is tagged. Plazas, pavers, covered and
+  unpaved roads have no paint. The browse map draws left and right arrows only. A one-way freeway has
+  edge lines 0.84 m inside the deck, the one at the median cream in the US, Canada and the UK.
+- **The map's own road widths,** in a drive and further out. `PaintedRoads.basemapWidth40M` is the table of `RoadWidths` above
+  (`StreetPaintTest` holds them together). A crosswalk runs from edge to edge of the drawn road, a
+  median fills the gap the two drawn halves leave, and a road gets a surface of its own only where its
+  lanes need more room than the map gives it.
+- **The data** (`PaintSquares`, `PaintSquareStore`, `PaintSupply`). Streets, crossings, signals, stop
+  signs and curb points are read from Overpass by fixed squares (web map zoom 16, about 480 m) and kept
+  gzipped, one file each (3 to 9 KB in a city), in `no_backup/street-paint`. A square is used unasked
+  for 30 days; an older one is shown while a new one is read and stays when that fails. Over 80 MB the
+  least recently used go, those of an area saved with "Download an area" last (250 km2 of it at most).
+  One request brings all missing squares of the view, those ahead of a pan (up to 1.5 views) and along
+  the route (4 km); no square is in two requests; nothing is read ahead under Low data.
+- **The servers** (`OverpassEndpoints.first`). `overpassMirrors`, `overpassOff` and the cooldown hold as
+  for every Overpass request. The next mirror is asked at once when one fails, and as well when none has
+  begun to answer for 3 s; `Retry-After` is kept; the last mirror that answered is remembered across a
+  start. After a failure the next try waits 1.5, 4, 10, then 20 s and asks for half as much. An answer
+  with a `remark` of an error is a failure; one without a single street counts only when a second
+  mirror says the same.
+- **When it is drawn** (`StreetPaintFeed`). The browse map's paint is one box of 7 by 3 squares (3.3 by
+  1.4 km at 38 degrees), long the way the map goes; only squares the phone holds are drawn in it, and only
+  the 3 by 3 around the view are asked for. A place with no paint gets a box of 3 by 3 at once. The box
+  gives way when its edge comes nearer than 100 m plus the way made in 0.35 s, else only when the map has
+  been still for 300 ms, so a finger going back and forth changes nothing. The next box is made, with
+  the squares held, when the edge is 1.5 s away (at most 900 m) and lies ahead, at background priority
+  unless it is needed within a second: the screen stands in its rear part. With the edge near and nothing
+  ready the box is at most 5 squares long. A start makes the small box of the last place first. Crossings
+  are read against the roads near them (`RoadIndex`, cells of 0.001 degree), so a long box costs little
+  more than its squares. New squares of the same box go up when the camera is under 120 dp/s, after 0.8 s at the
+  latest (`MapPace`), and the lines and the crosswalks on different frames. The features are made off the
+  main thread and the last three sets are kept (`PaintedRoadsLayer.prepare`). The paint that stood last is
+  made again while the map opens. After a start, a new style or a jump (`StreetVeil`) the browse map's paint is
+  laid out at opacity 0.001 and shows, in one step, once the basemap has a street at 70 percent of up to eight
+  streets of the paint on the screen, asked on the map's own frames (at most every 30 ms) and every 0.1 s for
+  5 s, then every 0.8 s, or once every frame has been fully drawn for 60 ms. A move by hand never hides it. While a drive's route is looked at the first square of the drive is
+  made; on the way the next is made while the road 700 m ahead is still in the last (`DrivePaint`).
+- **On the map.** Ground paint lies above the roads and under the bridges, the paint of a bridge
+  (OpenStreetMap's `layer` 1 and up) above them, its crosswalks too, all of it under the route line and every label. In a
+  drive it is brighter, and the lanes are fitted to the width the drive's road has.
+- **The pavement** (`core/roadsurface/RoadSurface`, `ui/map/PavementLayer`). On the browse map from z16.5
+  the streets are pavement: one outline with corners rounded at 4.5 m, a 2 m sidewalk beside it (dotted from
+  z18.5) and, by night, a hairline curb. It is made from the ways the paint holds, for one window of the map 40
+  percent larger than the screen (at least 30 m), on a distance field with cells of 0.35 m or more, 300,000 of
+  them at most. A closing of the shape rounds the corners; what it adds is kept near junctions, so the gap
+  between the halves of a divided road stays open, and a hole under 10 m2 is filled. No library and no download.
+  - `PavementWidths`: a `width` tag up to 1.15 times the rule, else 2.25 m a lane and a constant by class and
+    direction, else the median of the class. One rule for the world, fitted on the outlines Google Maps draws at
+    103 junctions; at 65 others it is 1.75 m off at the median. Service roads have 5 m; parking aisles, driveways,
+    tunnels and bridges none (a bridge keeps the map's own line and the paint's surface above it).
+  - The browse map's marks reach its curbs (`PaintedRoads.build`, `pavement`); a drive's keep the map's widths.
+  - While it is drawn the map's own road lines on the ground get narrower from z16.5 to 17
+    (`RoadWidths.UNDER_PAVEMENT_M`), or they would show beside a narrow street's sidewalk, and the paint's own
+    surface line is hidden. Where the streets are not on the phone yet the map is as without it. It is made
+    again when the map has moved 60 percent of the margin or half a zoom, and waits for the basemap with the paint. It goes with the Street paint setting;
+    a drive and the other OpenFreeMap looks do not have it. logcat `VelaPavement`.
+- `debug.vela.tune.paintedRoads` 1 draws the California bake instead, 2 the paint of the phone in a
+  drive too, 0 nothing; `debug.vela.paintUrl` reads a saved Overpass reply. logcat `VelaPaint`.
 
 Bake: `scripts/bake-painted-roads.sh <pbf> <name> --upload` (osmium, `PaintedRoadsBakeTest` with
 `-DvelaPaintIn/-DvelaPaintOut`, tippecanoe z15 layer `paint`) onto the `painted-roads` release.
@@ -8841,6 +8905,17 @@ tiles mark each place a street's name may stand as a word on a short path. The n
 itself in a tile), each in the face, size, ink and halo of the basemap's own name of that class. The
 basemap's street name layers end while the level in use fills the screen. Not in a drive. Road numbers
 stay the basemap's.
+
+**Streets up close** (`GStreets`, `GoogleStreets`, dial `googleStreets`, on). The tiles of zoom 17 and
+up hold the street as shapes: pavement and sidewalks, one shape a crosswalk bar, lane and center lines,
+arrows, bike, bus and parking lanes, painted islands (most of the paint only in the United States),
+tracks, footpaths, and the arrows of one-way streets, each with its bridge level (field 4; under
+the ground is left out). From map zoom 16 they are drawn over the basemap's roads and Vela's street
+paint, by level, with Google's colors by day and night; the house outlines lie over the streets on the
+ground and under raised ones. At rest, when the close level fills the screen and no tile of it has
+streets as mere lines, the basemap's road layers and Vela's paint and pavement end just past the whole
+zoom in use (`maxzoom`), and come back on the camera step that leaves it. Not in a drive, not on the
+black or the classic palette. No request of its own.
 
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
@@ -13222,6 +13297,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleRoadsFar` | 1 | switch | remote+adb | `GoogleRoads.kt` | Google's own roads from zoom 9 to 15.5 out of its tiles (6.5); 0 keeps the basemap's |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `googleStreetNames` | 1 | switch | remote+adb | `GoogleNames.kt` | street names written where Google's tiles put them (6.5); 0 keeps the basemap's |
+| `googleStreets` | 1 | switch | remote+adb | `GoogleStreets.kt` | Google's streets up close out of its tiles (6.5); 0 keeps the basemap's roads and Vela's paint |
 | `googleTileFormat` | 807 (`GTileRequest.BUILT_IN`) | only a higher one counts | remote+adb | `GTileSource.kt` | the format number Google's vector tiles are asked with until the Maps page names a newer one (3.9) |
 | `googleTilePlaces` | 1 | switch | remote+adb | `GooglePlaces.kt` | places and names off Google's tiles (6.6); 0 leaves the place icons to "Place icons on the map" |
 | `googleTiles` | 1 | switch | remote+adb | `GTileSource.kt` | asks Google for vector tiles; 0 asks for none, and kept ones go on being drawn (3.9) |
@@ -13311,7 +13387,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
 | `overpassOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Overpass request; every caller gets null, as when every mirror failed |
-| `paintedRoads` | 0 | 1 or 2, else off | adb-only | `VelaMapView.kt` | the painted-roads test layers: 1 the baked file, 2 built on the phone |
+| `paintedRoads` | unset | 0, 1 or 2 | adb-only | `StreetPaintEffect.kt` | the street paint's source instead of its setting: 0 none, 1 the baked file, 2 made on the phone |
 | `parkBtMovingSec` | 5 (`ParkWatch.MOVING_FRESH_S`) | 1 to 120 | remote+adb | `AutoParking.kt` | a moving fix of Vela's this fresh when the car's Bluetooth drops is a glitch mid-drive and saves nothing; an older one leaves it to a new fix |
 | `parkBtTest` | 0 | switch | adb-only | `CarBluetoothReceiver.kt` | lets a test broadcast run the parking save path |
 | `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |
