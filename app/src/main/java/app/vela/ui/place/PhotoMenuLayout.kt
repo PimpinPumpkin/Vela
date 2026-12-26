@@ -195,7 +195,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
             } ?: continue
             kept.remove(scrap); r.scraps += scrap
         }
-        val rows = PhotoMenuList.rows(text, regions.map { PhotoMenuEntry(if (it.per) it.text else PhotoMenuText.nice(it.text), it.original, it.box, it.h, it.per, it.upright) } + doubts, pix.w, pix.h, pix::cut)
+        val rows = PhotoMenuList.rows(text, regions.map { PhotoMenuEntry(if (it.per) it.text else PhotoMenuText.nice(it.text), it.original, it.box, it.h, it.per, it.upright, lines = it.boxes) } + doubts, pix.w, pix.h, pix::cut)
         unreadPrices(text, regions, kept, left)
         val prices = kept.filter { it !in loose }
         trim(regions, prices)
