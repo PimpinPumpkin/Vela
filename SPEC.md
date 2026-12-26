@@ -5664,6 +5664,9 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   With Zoom to the next turn the camera goes as far out as z12, where they do not draw.
 - A level crossing or hump within 25 m of a light or stop sign is drawn offset down and left
   (`CONTROL_NUDGE_PROP`). Camera badges nudge up and right.
+- On a new style, and when a flight from below z8 comes down past z11, lights, signs, camera badges and parking wait until a
+  shape of the basemap is drawn in the middle of the screen, 6 s at most (`SignsLast`). Their data is on the phone, so before
+  that they stood alone on an empty map. The satellite view does not wait.
 - During a drive the light or stop sign that the next turn's blue callout shows is left out of the
   layer until the turn changes (4.9, Street callouts).
 - OSM maps signals more consistently than stop signs (Delaware's bake: 2,331 signals, 2,144

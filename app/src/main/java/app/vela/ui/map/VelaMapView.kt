@@ -5497,6 +5497,7 @@ fun VelaMapView(
                     osmFillHandler.postDelayed(fill, 500)
                 }
                 map.addOnCameraMoveListener {
+                    SignsLast.moved(map)
                     lastCameraMoveMs[0] = android.os.SystemClock.uptimeMillis()
                     ovlRenderSettled[0] = false
                     val tiltNow = map.cameraPosition.tilt
@@ -6042,6 +6043,7 @@ fun VelaMapView(
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
                 applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                SignsLast.begin(map, style)
                 ensureSatellite(style, satelliteOn)
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                 // The traffic raster is Google's tile server; off entirely without Google, and
