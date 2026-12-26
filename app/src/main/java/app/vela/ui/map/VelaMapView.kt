@@ -563,6 +563,7 @@ private var lastAccuracyM: Float? = null
 private var parkingApplied = false // distinguishes "never applied" from "applied null"
 private var lastAppliedSvPose: DoubleArray? = null // Street View pose identity-gate (same pattern)
 private var lastAppliedControls: List<app.vela.core.data.TrafficControl>? = null
+private var lastControlsNavMode = false // whether that upload was a drive's, with its humps and level crossings
 // The drawn light or stop sign the turn bubble shows in its text (TurnCallout.controlAt), left out
 // of the controls layer while the bubble is up.
 private var navTurnHiddenControl: LatLng? = null
@@ -3037,10 +3038,7 @@ fun VelaMapView(
                 PropertyFactory.iconSize(osmStationSize(sc)),
                 PropertyFactory.textSize(11f * lc),
             )
-            val controlsScaled = Expression.interpolate(
-                Expression.linear(), Expression.zoom(),
-                Expression.stop(15.5f, 0.98f * sc), Expression.stop(17f, 1.37f * sc), Expression.stop(19f, 1.95f * sc),
-            )
+            val controlsScaled = controlsIconSize(sc)
             st.getLayer(CONTROLS_LAYER)?.setProperties(PropertyFactory.iconSize(controlsScaled))
             st.getLayer(CONTROLS_CLAIM_LAYER)?.setProperties(PropertyFactory.iconSize(controlsScaled))
             // Layers the first cut MISSED (2026-07-20, car-screen report "POIs still a bit large
@@ -3057,14 +3055,7 @@ fun VelaMapView(
             // on screen and a prominent one 77; the list pin was 48 at 1x and 60 at 1.25x, so it read
             // smaller than every icon beside it (issue #618). 1.35x puts its ringed disc at 65.
             st.getLayer(SAVED_LAYER)?.setProperties(PropertyFactory.iconSize(savedPinSize(sc)))
-            st.getLayer(FLOCK_LAYER)?.setProperties(
-                PropertyFactory.iconSize(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(14f, 0.7f * sc), Expression.stop(17f, 1.0f * sc), Expression.stop(19f, 1.35f * sc),
-                    ),
-                ),
-            )
+            st.getLayer(FLOCK_LAYER)?.setProperties(PropertyFactory.iconSize(cameraBadgeSize(sc)))
         }
     }
 
@@ -7141,12 +7132,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // A third bigger than they were (user 2026-09-18, from a drive): a stop sign or a light is
         // something you act on in the next few seconds, and at the old size they read as map dust
         // next to the road shields.
-        val controlsSize = Expression.interpolate(
-            Expression.linear(), Expression.zoom(),
-            Expression.stop(15.5f, 0.98f),
-            Expression.stop(17f, 1.37f),
-            Expression.stop(19f, 1.95f),
-        )
+        val controlsSize = controlsIconSize()
         // The VISIBLE controls draw ABOVE the route lines and the bridge geometry but BELOW the
         // basemap text and every Vela POI layer. They used to sit at the very BOTTOM of the
         // symbol stack (under the bridges and both blue lines), so the route stripe painted
@@ -7215,13 +7201,7 @@ PropertyFactory.iconPadding(2f),
     if (style.getImage(FLOCK_DIR_IMG) == null) style.addImage(FLOCK_DIR_IMG, alprConeBitmap())
     if (style.getSource(FLOCK_SRC) == null) {
         style.addSource(GeoJsonSource(FLOCK_SRC, GeoJsonOptions().withMaxZoom(16)))
-        val flockSize = Expression.interpolate(
-            Expression.linear(), Expression.zoom(),
-            Expression.stop(11f, 0.55f),
-            Expression.stop(14f, 0.7f),
-            Expression.stop(17f, 1.0f),
-            Expression.stop(19f, 1.35f),
-        )
+        val flockSize = cameraBadgeSize()
         val flockLayer =
             SymbolLayer(FLOCK_LAYER, FLOCK_SRC).apply {
                 // One badge per install (the cone features in the same source are drawn by the
@@ -7303,13 +7283,7 @@ PropertyFactory.iconPadding(2f),
     if (style.getImage(SPEEDCAM_IMG) == null) style.addImage(SPEEDCAM_IMG, speedCamBitmap())
     if (style.getSource(SPEEDCAM_SRC) == null) {
         style.addSource(GeoJsonSource(SPEEDCAM_SRC, GeoJsonOptions().withMaxZoom(16)))
-        val camSize = Expression.interpolate(
-            Expression.linear(), Expression.zoom(),
-            Expression.stop(11f, 0.55f),
-            Expression.stop(14f, 0.7f),
-            Expression.stop(17f, 1.0f),
-            Expression.stop(19f, 1.35f),
-        )
+        val camSize = cameraBadgeSize()
         val camLayer = SymbolLayer(SPEEDCAM_LAYER, SPEEDCAM_SRC).apply {
             setMinZoom(11f)
             setProperties(
@@ -11879,7 +11853,8 @@ private fun applyData(
 
     // Traffic controls (lights + stop signs) → icon features. Identity-gated like markers/ambient so a
     // nav speedo tick doesn't re-tessellate them. Empty list clears the source (e.g. zoomed back out).
-    if (trafficControls != lastAppliedControls) {
+    if (trafficControls != lastAppliedControls || navMode != lastControlsNavMode) {
+        lastControlsNavMode = navMode
         uploadControls(style, trafficControls)
         lastAppliedControls = trafficControls
     }
@@ -12399,6 +12374,8 @@ private fun uploadControls(style: Style, trafficControls: List<app.vela.core.dat
     val hidden = navTurnHiddenControl
     val controlsFc = FeatureCollection.fromFeatures(
         trafficControls.mapNotNull { ctl ->
+            // A speed hump and a level crossing are signs for the drive; a browsed map draws neither, as Google's does not.
+            if (!lastControlsNavMode && (ctl.kind == app.vela.core.data.TrafficControl.Kind.SPEED_HUMP || ctl.kind == app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING)) return@mapNotNull null
             if (ctl.loc == hidden && (ctl.kind == app.vela.core.data.TrafficControl.Kind.SIGNAL || ctl.kind == app.vela.core.data.TrafficControl.Kind.STOP)) return@mapNotNull null
             Feature.fromGeometry(Point.fromLngLat(ctl.loc.lng, ctl.loc.lat)).apply {
                 if ((ctl.kind == app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING || ctl.kind == app.vela.core.data.TrafficControl.Kind.SPEED_HUMP) &&
@@ -12434,13 +12411,38 @@ internal fun stopSignBitmap(): Bitmap {
     return bmp
 }
 
+/** The hump and level-crossing discs are this wide on every screen, the stop sign's size in a drive; they do not grow with the zoom. */
+private const val ROAD_AID_DP = 21f
+
+/** A canvas of [ROAD_AID_DP] for a drawing laid out on 44 units. */
+private fun roadAidCanvas(): Pair<Bitmap, Canvas> {
+    val px = Math.round(ROAD_AID_DP * android.content.res.Resources.getSystem().displayMetrics.density)
+    val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    return bmp to Canvas(bmp).apply { scale(px / 44f, px / 44f) }
+}
+
+/** Lights and stop signs grow with the zoom; a hump or a level crossing is drawn at its own size. [sc]: the screen's icon scale. */
+private fun controlsIconSize(sc: Float = 1f): Expression {
+    fun at(zoom: Float, size: Float) = Expression.stop(
+        zoom,
+        Expression.match(Expression.get("icon"), Expression.literal(size * sc), Expression.stop(HUMP_IMG, sc), Expression.stop(RAILX_IMG, sc)),
+    )
+    return Expression.interpolate(Expression.linear(), Expression.zoom(), at(15.5f, 0.98f), at(17f, 1.37f), at(19f, 1.95f))
+}
+
+/** The plate-reader and speed-camera badges by zoom, never under 12 dp: far out they were 7 dp on a dense screen. */
+private fun cameraBadgeSize(sc: Float = 1f): Expression {
+    val floor = 12f * android.content.res.Resources.getSystem().displayMetrics.density / 42f // 42 of the badge's 46 px are seen
+    fun at(zoom: Float, size: Float) = Expression.stop(zoom, maxOf(size, floor) * sc)
+    return Expression.interpolate(Expression.linear(), Expression.zoom(), at(11f, 0.55f), at(14f, 0.7f), at(17f, 1.0f), at(19f, 1.35f))
+}
+
 /** Railway level-crossing marker: dark disc (the traffic-light housing color) with a white
  *  crossbuck X - the "tracks cross here" shorthand, deliberately monochrome so it can't be read
  *  as one of the red/amber regulatory signs. Static OSM road aid (2026-08-08). */
 private fun railCrossingBitmap(): Bitmap {
     val s = 44
-    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
+    val (bmp, c) = roadAidCanvas()
     val cx = s / 2f
     c.drawCircle(cx, cx, cx - 1f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }) // rim
     c.drawCircle(cx, cx, cx - 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263238.toInt() })
@@ -12458,8 +12460,7 @@ private fun railCrossingBitmap(): Bitmap {
  *  traffic_calming bump/hump/table/cushion - the shapes a driver feels. */
 private fun speedHumpBitmap(): Bitmap {
     val s = 44
-    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
+    val (bmp, c) = roadAidCanvas()
     val cx = s / 2f
     c.drawCircle(cx, cx, cx - 1f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }) // rim
     c.drawCircle(cx, cx, cx - 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFB300.toInt() }) // amber
