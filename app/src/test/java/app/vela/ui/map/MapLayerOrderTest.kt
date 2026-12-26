@@ -432,6 +432,10 @@ class MapLayerOrderTest {
         "PaintedRoadsLayer.kt: ZEBRA_LAYER + sfx" to listOf("vela-paint-zebra", "vela-paint-zebra-b"),
         "PaintedRoadsLayer.kt: SymbolLayer(id" to listOf("vela-paint-arrow", "vela-paint-arrow-b", "vela-paint-drive-arrow"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        // Google's streets up close: a layer a part and level.
+        "GoogleStreets.kt: FillLayer(id" to listOf("bridge_vela-g-pave-0"),
+        "GoogleStreets.kt: LineLayer(id" to listOf("bridge_vela-g-edge-0"),
+        "GoogleStreets.kt: SymbolLayer(id" to listOf("bridge_vela-g-way-0"),
         // The groups of Google's ground.
         "GoogleAreas.kt: LineLayer(id" to listOf("vela-garea-far-stream", "vela-garea-close-stream", "vela-garea-close-edge"),
         "GoogleAreas.kt: FillLayer(id" to listOf("vela-garea-far-base", "vela-garea-close-base", "vela-garea-close-house"),
