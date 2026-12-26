@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
@@ -76,6 +77,29 @@ internal object DriveStreetNames {
         return out.apply { add(part.last()) }
     }
 
+    /** A route this close to the one the filter has is the same road: the drawn line moves into its lane near a turn. */
+    private const val SAME_M = 40.0
+
+    /** True when [b] runs where [a] does, from the same start to the same end. A new filter lays every tile out anew, so the old one stays then. */
+    fun sameRoad(a: List<LatLng>, b: List<LatLng>): Boolean {
+        if (a.size < 2 || b.size < 2 || a.first().distanceTo(b.first()) > SAME_M || a.last().distanceTo(b.last()) > SAME_M) return false
+        val step = (b.size / 24).coerceAtLeast(1)
+        // On from where the last point was found: both lines run the same way, and a long route is walked once.
+        var from = 1
+        fun near(p: LatLng, k: Int) = nearPiece(p, a[k - 1], a[k]).also { if (it) from = k }
+        return (b.indices step step).all { i -> (from until a.size).any { near(b[i], it) } || (1 until from).any { near(b[i], it) } }
+    }
+
+    /** Whether [p] lies within [SAME_M] of the piece from [a] to [b]. */
+    private fun nearPiece(p: LatLng, a: LatLng, b: LatLng): Boolean {
+        val kx = 111_320.0 * cos(Math.toRadians(a.lat))
+        val bx = (b.lng - a.lng) * kx; val by = (b.lat - a.lat) * 110_540.0
+        val px = (p.lng - a.lng) * kx; val py = (p.lat - a.lat) * 110_540.0
+        val len2 = bx * bx + by * by
+        val t = if (len2 < 0.25) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        return hypot(px - bx * t, py - by * t) <= SAME_M
+    }
+
     /** Meters from [p] to the line through [a] and [b] (to [a] when they are one point). */
     private fun offLineM(p: LatLng, a: LatLng, b: LatLng): Double {
         val kx = 111_320.0 * cos(Math.toRadians(a.lat))
@@ -131,7 +155,11 @@ internal object DriveStreetNames {
 internal fun DriveStreetNamesEffect(style: Style?, driving: Boolean, route: List<LatLng>, driven: List<String>, alongM: () -> Double) {
     val roads by rememberUpdatedState(driven)
     val shown = driving && DriveStreetNames.on.value && route.size >= 2
-    LaunchedEffect(style, shown, driving, route) {
+    // The route the filter is made of: a line moved into its lane is no new one.
+    val held = remember { arrayOf(route, route) } // [0] the filter's, [1] the last one looked at
+    if (route !== held[1]) { held[1] = route; if (!DriveStreetNames.sameRoad(held[0], route)) held[0] = route }
+    val line = held[0]
+    LaunchedEffect(style, shown, driving, line) {
         val st = style ?: return@LaunchedEffect
         if (!shown) { runCatching { DriveStreetNames.restore(st, driving) }; return@LaunchedEffect }
         val names = LinkedHashSet<String>() // only grows, so a road just left does not bring its name back
@@ -142,7 +170,7 @@ internal fun DriveStreetNamesEffect(style: Style?, driving: Boolean, route: List
                 val block = DriveStreetNames.block(alongM())
                 val now = block to names.size
                 if (now != done || DriveStreetNames.covered(st)) {
-                    DriveStreetNames.show(st, DriveStreetNames.corridor(route, block), names)
+                    DriveStreetNames.show(st, DriveStreetNames.corridor(line, block), names)
                     done = now
                 }
             }

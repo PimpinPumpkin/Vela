@@ -8431,7 +8431,9 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   two (by name), no motorway. The filter holds the route thinned to its bends from 500 m behind
   the car's 8 km block to 4 km past it, so it changes, and lays out every tile again, once in a
   block or when a step brings a new road. A loop looks once a second, and puts the names back when
-  another pass over the drive's layers has hidden them. The turn's and the exit's callouts stay.
+  another pass over the drive's layers has hidden them. The turn's and the exit's callouts stay. A new route
+  line within 40 m of the old one all along (the drawn line moves into its lane near a turn) leaves the filter as it is
+  (`sameRoad`).
 
 #### Route line
 
