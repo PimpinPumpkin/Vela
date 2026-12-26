@@ -538,6 +538,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Vela can appear in the car's launcher, depending on how it was installed. See the [Android Auto
   guide](docs/ANDROID-AUTO.md).
+- "Follow car day and night signal" (off by default) starts the car map with your chosen theme,
+  then follows the car's day and night signal once it changes for headlights or tunnels.
 - The home list has Home, Work, recent and saved places, then nearby gas, charging, food, coffee and
   parking. Nearby results are numbered on the list and on the map.
 - Search from the car, preview up to three routes, and start the drive. "Navigate to Starbucks"

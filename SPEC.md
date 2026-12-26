@@ -1163,6 +1163,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Android Auto > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Android Auto > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
+| Android Auto > Follow car day and night signal | `AppTheme.carDayNightOverride`, `car_day_night_override`, false | on Android Auto, starts with the chosen theme and follows `carContext.isDarkMode` once it changes in the session (6.2, 10.6) |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -8002,7 +8003,12 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
   drive) under an AMOLED app or the switch. DARK stays gray. `amoledDarkMatters` hides the switch
   where nothing turns dark by itself and on the AMOLED theme. The map surface, its route colors and the scale bar take
   these. Sheets, cards, bars and settings keep `isAppInDarkTheme()`. The car map reads the app
-  theme alone (`CarMapRenderer.isNight`, 10.6).
+  theme alone (`CarMapRenderer.isNight`, 10.6), unless "Follow car day and night signal"
+  (`AppTheme.carDayNightOverride`, pref `car_day_night_override`, off) is on: then `CarDarkSignal`
+  keeps the chosen theme until `carContext.isDarkMode` changes from its initial value in the
+  session, and follows `carContext.isDarkMode` afterward (resetting in `CarMapRenderer.stop()`).
+  `CarMapRenderer` refreshes `AppTheme.night` on `start()`, updates `AppTheme.rememberLocation`
+  from car GPS fixes, and `VelaCarSession.onCarConfigurationChanged` refreshes the car map.
 - `AppTheme.night` is recomputed once a minute while the app is in the foreground (`VelaRoot`),
   in every mode: the sun at the last position rounded to 0.01 degree (`SunTimes.isNight`), or
   dark before 07:00 and from 19:00 when that position is more than 24 hours old or location is
