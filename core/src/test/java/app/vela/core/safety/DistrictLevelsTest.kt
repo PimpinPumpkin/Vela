@@ -156,6 +156,14 @@ class DistrictLevelsTest {
         }
     }
 
+    @Test fun `the tables with one total answer with many buildings around, as on a phone`() {
+        for ((id, p, name) in listOf(Triple("ph-region", LatLng(14.5547, 121.0244), "Metro Manila"), Triple("id-province", LatLng(-6.2088, 106.8456), "Greater Jakarta"), Triple("pk-punjab", LatLng(31.5204, 74.3587), "Lahore"))) {
+            val a = SafetyScorer.scoreArea(data(id, p.lat, p.lng), p, "t", 1L, Exposure(buildings = 900, pois = 200, stops = 30))
+            assertEquals(name, a.areaName)
+            assertEquals("all crimes together", SafetyPageModels.of(a)!!.only)
+        }
+    }
+
     private data class Case(val p: LatLng, val iso: String, val only: String, val year: String)
 
     @Test fun `old figures name their year in the row, new ones do not`() {

@@ -299,4 +299,16 @@ class AfricaSubnationalTest {
         assertEquals(1_820_702 + 3_446_241 + 773_792, k.residents.toInt())   // Kampala + Wakiso + Mukono, UBOS 2022 projection
         assertTrue(t.rows.values.none { it.name == "Wakiso" || it.name == "Mukono" })   // the one row named Kampala is the metropolitan unit
     }
+
+    @Test fun `a table with one total answers in a built-up place too`() {
+        // The buildings, shops and stops around the place are only known on a phone: a total has no elasticity, and Manila and Jakarta lost their row over it.
+        val d = AreaData(
+            "t", "Lilongwe", AreaUnit.MUNICIPALITY, mapOf(SafetyCategory.ALL_OFFENSES to 10_400), 2_600_000, mapOf(SafetyCategory.ALL_OFFENSES to 2.0),
+            "the national rate", "2023", setOf(SafetyCategory.ALL_OFFENSES), compare = true,
+        )
+        val bare = SafetyScorer.scoreArea(d, LatLng(-13.9626, 33.7741), "t", 1L)
+        val busy = SafetyScorer.scoreArea(d, LatLng(-13.9626, 33.7741), "t", 1L, Exposure(buildings = 400, pois = 120, stops = 20))
+        assertEquals(10_400, busy.counts[SafetyCategory.ALL_OFFENSES])
+        assertEquals(bare.notices.map { it.text }, busy.notices.map { it.text })
+    }
 }

@@ -62,8 +62,10 @@ object SafetyModel {
 
     fun areaFactor(category: SafetyCategory, e: Exposure?): Double {
         if (e == null || !areaUsable(e)) return 1.0
+        // A table with one total for all crimes has no fitted elasticity: it is left unadjusted (asking for one failed the whole answer in every built-up place).
+        val alpha = ALPHA[category] ?: return 1.0
         val activity = (e.pois * W_POI + e.stops * W_STOP) / e.buildings
-        return ((1.0 + activity) / (1.0 + AREA_K0)).coerceIn(AREA_MIN, AREA_MAX).pow(ALPHA.getValue(category))
+        return ((1.0 + activity) / (1.0 + AREA_K0)).coerceIn(AREA_MIN, AREA_MAX).pow(alpha)
     }
 
     /** The fit is for a 300 m circle; another radius scales the expected count with the circle's area. */
