@@ -595,6 +595,8 @@
     <string name="place_start">Start</string>
     <string name="place_steps">Steps</string>
     <string name="place_search_along_route">Search along route</string>
+    <!-- Read aloud for something a place does not have. %1$s = the thing, such as "Delivery". -->
+    <string name="place_not_offered">Not offered: %1$s</string>
     <string name="place_leave_now">Leave now</string>
     <string name="place_depart_at">Depart at</string>
     <string name="place_arrive_by">Arrive by</string>
