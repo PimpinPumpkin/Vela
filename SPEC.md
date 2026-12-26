@@ -10558,8 +10558,9 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   eSpeak reads "five nineteen B"): eSpeak reads a lone "A" after a word as the article. A round
   hundred with a letter keeps its digits ("one hundred A"). One and two digit exits are left
   alone.
-- `voice_volume` (0.6 softer, 1 normal, 1.6 louder, 2.2 loudest) scales the neural voice from a
-  leveled base (`VoiceLevel`). The voices render well under full scale: the default Vela voice
+- `voice_volume` (0.6 softer, 1 normal, 1.6 louder, 2.2 loudest, or a Custom slider from 0.2 to
+  5.0 when `voice_volume_custom` is true) scales the neural voice from a leveled base
+  (`VoiceLevel`). The voices render well under full scale: the default Vela voice
   (Piper `en_US-hfc_female-medium`) has a long-run RMS of about 0.053 on a Pixel 4a, a gain of
   2.43 at Normal. Each line gets one gain, `TARGET_RMS` (0.13) over
   the voice's long-run RMS, between 1 and `MAX_LIFT` (4), times the setting. The RMS is summed
@@ -10568,7 +10569,11 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   preferences, so the level is the same from the first line of a session. It is not set from
   the loudest sample: that rose from 0.23 to 0.42 over the first minute of a drive and took the
   gain from 3.8 to 2.0. Samples past `KNEE` (0.8) are bent toward full scale by a tanh curve,
-  so nothing clips flat.
+  so nothing clips flat. When `gain` exceeds 3.2 and pushes a chunk of at least 64 samples past
+  `KNEE`, `VoiceLevel.apply` runs an 85 Hz high-pass filter, two-band dynamic de-harshing
+  (around 1.2 kHz and 3.4 kHz), and a look-ahead peak envelope limiter scaled to `sampleRate`
+  before `limit`. `VelaCarAppService.onCreateSession` restores saved `voice_volume` and
+  `voice_speed` on `VoiceGuide` so car-only starts honor both settings.
 - A system TTS takes the setting as `KEY_PARAM_VOLUME` at Normal and below. The framework clips
   that parameter to 0..1, so above Normal the parameter is 1 and the line plays on an audio
   session of Vela's (`AudioManager.generateAudioSessionId`, passed as `KEY_PARAM_SESSION_ID`)
@@ -11267,7 +11272,8 @@ or last chip scrolls the row all the way to that end.
   map type tiles and Traffic (`DriveLayerTiles`, four to a row: the five looks and Satellite, one
   chosen, then Traffic), the rest of the panel left out; "Guidance volume" with Softer, Normal
   and Louder, the 0.6, 1.0 and 1.6 that Settings > Voice writes (`setVoiceVolume`; its Loudest,
-  2.2, shows as Louder), whose sample waits behind a line being spoken; and a Settings row, which
+  2.2, and higher Custom values show as Louder, and picking a tier clears `voice_volume_custom`),
+  whose sample waits behind a line being spoken; and a Settings row, which
   closes the list and opens Settings > Navigation over the hub
   (`DriveActions.openNavigationSettings`, set by `VelaRoot`), so Back twice returns to the drive.
   Every control is a D-pad stop with a focus ring.
