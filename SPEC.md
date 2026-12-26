@@ -1277,6 +1277,14 @@ The open router is asked for `polyline6` geometry. The default `polyline` is a 1
 grid, which scatters the vertices of a straight road. `TripLog` still writes 1e5 so existing trip
 files read back.
 
+**A route that cannot be real is no answer** (`RoutePlausibility`). A router puts each end on the
+nearest road of its own map, across an ocean if need be: a drive from California to Rome came back
+from Lisbon. A drive, walk or ride goes when it starts or ends more than 25 km (drive) or 5 km from
+where it was asked to, is shorter than 0.9 of the straight line less both, or beats 140 km/h over
+it. Judged on the open router's and Google's replies, so the next source gets its turn, and on the
+final list; with none left the picker says there is no route. Reroutes too. Transit, a GPX ride and
+a route without a line are not judged. `RoutePlausibilityTest`.
+
 ### 4.2 The hybrid route, traffic and alternates
 
 `HybridRoute` builds the `GOOGLE_HYBRID` route for DRIVE: the single-destination route, and each

@@ -14,6 +14,7 @@ import app.vela.core.data.RerouteFallback
 import app.vela.core.data.RouteBudget
 import app.vela.core.data.RouteEngine
 import app.vela.core.data.RouteGeometry
+import app.vela.core.data.RoutePlausibility
 import app.vela.core.data.RoutingPrefs
 import app.vela.core.data.ValhallaRouter
 import app.vela.core.data.abandonableAsync
@@ -1026,6 +1027,27 @@ class GoogleMapsDataSource @Inject constructor(
     ): List<Route> {
         // A GPX track being ridden answers bicycle trips to its end, reroutes included (TrackRide).
         if (mode == TravelMode.BICYCLE) app.vela.core.data.TrackRide.routeFor(http, destination, waypoints)?.let { return it }
+        val found = directionsAny(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound, googleSaid)
+        return RoutePlausibility.filter(found, origin, destination, mode).also {
+            if (it.size != found.size) diag.record("directions", "$mode: dropped ${found.size - it.size} of ${found.size} route(s) that cannot be real for these ends")
+        }
+    }
+
+    private suspend fun directionsAny(
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode,
+        waypoints: List<LatLng>,
+        avoidTolls: Boolean,
+        avoidHighways: Boolean,
+        avoidFerries: Boolean,
+        urgent: Boolean,
+        departBearingDeg: Double?,
+        budgetMs: Long?,
+        behind: List<LatLng>,
+        turnRound: app.vela.core.data.TurnRoundVerdict?,
+        googleSaid: MutableList<Route>? = null,
+    ): List<Route> {
         // A departure that names no road says which way to set off ("Head west"), on foot above all.
         if (mode != TravelMode.DRIVE) return directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs)
             .map(app.vela.core.nav.Heading::bareDeparture)
@@ -1443,7 +1465,7 @@ class GoogleMapsDataSource @Inject constructor(
                 if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.route(
                     http, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, tries, departBearingDeg,
                     callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail,
-                )
+                ).let { RoutePlausibility.filter(it, origin, destination, mode) } // no answer, so the others get their turn
             }
             // Outside the scope when phone first can return ahead of it: a scope waits for its
             // children, and as one this blocking call would hold the phone's route for the rest
@@ -2806,7 +2828,7 @@ class GoogleMapsDataSource @Inject constructor(
     private suspend fun googleDirectionsRetried(origin: LatLng, destination: LatLng, mode: TravelMode, tries: Int, avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false, waypoints: List<LatLng> = emptyList()): List<Route> {
         if (!app.vela.core.data.RoutingPrefs.googleTraffic) return emptyList()
         val asked = DirectionsDials.retried(tries, DirectionsDials.retryMs(calibration.current())) {
-            googleDirections(origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, waypoints)
+            RoutePlausibility.filter(googleDirections(origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, waypoints), origin, destination, mode)
         }
         if (asked.refused) diag.record("directions", "google refused directions (429, sorry or consent page) on try ${asked.tries}, not retried: trafficless fetch")
         else if (asked.answer.isEmpty()) diag.record("directions", "google directions empty after $tries attempt(s): trafficless fetch")
