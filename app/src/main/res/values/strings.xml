@@ -1002,6 +1002,17 @@
     <string name="place_transit_live">Live</string>
     <string name="place_transit_scheduled">Scheduled</string>
     <string name="place_transit_cancelled">Canceled</string>
+    <string name="place_previous_departures">Previous departures</string>
+    <string name="place_board_for">For %1$s</string> <!-- format: where a train goes -->
+    <string name="place_board_tomorrow">Tomorrow, %1$s</string> <!-- format: a date -->
+    <string name="place_board_now">Now</string>
+    <string name="place_board_min">min</string>
+    <string name="place_board_on_time">On time</string>
+    <string name="place_board_delayed">Delayed %1$d min</string> <!-- format -->
+    <string name="place_board_early">Early %1$d min</string> <!-- format -->
+    <string name="place_board_platform">Platform %1$s</string> <!-- format: a number or a letter -->
+    <string name="place_board_not_crowded">Not crowded</string>
+    <string name="place_board_crowding">Crowding reported</string>
     <string name="place_departures">Departures</string>
     <string name="place_transit_cached">Last seen %1$s. No connection, so times may have changed.</string>
     <string name="place_every">Every %1$s</string> <!-- format -->

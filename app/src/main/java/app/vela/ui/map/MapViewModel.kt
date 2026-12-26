@@ -4488,6 +4488,78 @@ class MapViewModel @Inject constructor(
      *  (needed for the `?cid=` deep-link); guarded to the still-selected place when it returns. */
     private var boardRefreshJob: kotlinx.coroutines.Job? = null
 
+    /** What the open stop's board is made of: the open feed's newest answer and Google's, which the
+     *  30 s refresh merges again without a new Google request. */
+    private class BoardParts(val ownerId: String) {
+        @Volatile var open: app.vela.core.model.StopDepartures? = null
+        @Volatile var google: app.vela.core.model.StopDepartures? = null
+        fun merged(): app.vela.core.model.StopDepartures? = app.vela.core.data.transit.StopBoardMerge.boardOf(open, google)
+    }
+    private var boardParts: BoardParts? = null
+    private var boardMergeJob: Job? = null
+    private val stopGoogleRefs by lazy { app.vela.data.StopGoogleRefs(java.io.File(appContext.filesDir, "stop_google_refs.json")) }
+    private val stopGoogleBoards = app.vela.core.data.transit.StopGoogleBoardCache()
+
+    /** A stop opened: what the one before it still waits for ends here. */
+    private fun newBoard(ownerId: String): BoardParts {
+        boardMergeJob?.cancel()
+        return BoardParts(ownerId).also { boardParts = it }
+    }
+
+    /**
+     * Fills what the open feed's board lacks from Google (SPEC 8.z, Two sources): routes it does not
+     * know, live times, crowding, colors. Asked once per opening, and only when the open board is
+     * empty, has a route without a color, or fewer than 30 percent of the next hour's departures are
+     * live (`StopBoardPolicy`). Never without Google or in low data mode. [fid] is the stop's own
+     * Google listing; without one it is looked up by name at its point and kept for 30 days
+     * ([app.vela.data.StopGoogleRefs]).
+     */
+    private fun fillBoardFromGoogle(parts: BoardParts, fid: String?, stopId: String, name: String, at: LatLng) {
+        val open = parts.open
+        val nowSec = app.vela.ui.DemoClock.nowSec()
+        fun done() = _state.update { if (it.selected?.id == parts.ownerId) it.copy(stopDeparturesLoading = false) else it }
+        if (!tuneOn("stopGoogleFill") || googleOff() || app.vela.core.data.LowDataMode.enabled || !app.vela.core.data.transit.StopBoardPolicy.needsGoogle(open, nowSec)) { done(); return }
+        boardMergeJob = viewModelScope.launch {
+            // A bus stop and the station it stands at share a name and are two listings.
+            val modes = open?.lines?.map { it.mode }?.toSet().orEmpty()
+            val bus = if (modes.isEmpty()) null else if (modes == setOf(app.vela.core.model.TransitMode.BUS)) true
+            else if (app.vela.core.model.TransitMode.BUS !in modes) false else null
+            val fids = if (fid != null) listOf(fid) else withContext(Dispatchers.IO) {
+                runCatching { stopGoogleRefs.resolve(dataSource, if (bus == true) "$stopId#bus" else stopId, name, at.lat, at.lng, bus) }
+                    .getOrNull()?.featureIds.orEmpty()
+            }
+            val key = fids.joinToString("|")
+            // Google splits a bus stop into its stands: each has its own board, and they are read together.
+            val board = stopGoogleBoards.fresh(key, System.currentTimeMillis()) ?: if (fids.isEmpty()) null else {
+                stopGoogleBoards.any(key)?.let { old -> open?.let { publishBoard(parts, app.vela.core.data.transit.StopBoardMerge.paintFrom(it, old.lines)) } }
+                val stands = kotlinx.coroutines.coroutineScope {
+                    fids.map { f -> async { runCatching { dataSource.stopBoard(f) ?: webStopDepartures.fetch(f) }.getOrNull() } }.awaitAll()
+                }
+                app.vela.core.data.transit.StopBoardMerge.combineStands(stands)
+                    ?.also { if (stands.none { s -> s == null }) stopGoogleBoards.put(key, it, System.currentTimeMillis()) }
+            }
+            android.util.Log.i("VelaDepartures", "google board: stands=${fids.size} lines=${board?.lines?.size ?: -1} over open=${open?.lines?.size ?: -1}")
+            if (board != null && board.lines.isNotEmpty()) {
+                parts.google = board
+                val merged = withContext(Dispatchers.Default) { runCatching { parts.merged() }.getOrNull() }
+                if (merged != null) {
+                    publishBoard(parts, merged)
+                    withContext(Dispatchers.IO) { runCatching { transitBoardCache.put(at.lat, at.lng, merged) } }
+                }
+            }
+            done()
+        }
+    }
+
+    /** Shows [board] on the stop's sheet while that stop is still the open one. */
+    private fun publishBoard(parts: BoardParts, board: app.vela.core.model.StopDepartures) {
+        if (boardParts !== parts || board.lines.isEmpty()) return
+        _state.update { st ->
+            if (st.selected?.id != parts.ownerId) st
+            else st.copy(stopDepartures = board, stopDeparturesFor = parts.ownerId, stopDeparturesCachedAt = null)
+        }
+    }
+
     /** Keep a Transitous board fresh while its sheet is open: re-query the open feed every 30 s
      *  (one small JSON call, same cadence as the countdown clock) and swap the board in place.
      *  It asks for the very [stop] the first board came from, so a station keeps every line its
@@ -4509,9 +4581,9 @@ class MapViewModel @Inject constructor(
                 }
                 android.util.Log.i("VelaDepartures", "refresh lines=${fresh?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")
                 if (fresh != null && fresh.lines.isNotEmpty()) {
-                    _state.update { st ->
-                        if (st.selected?.id == selId) st.copy(stopDepartures = fresh, stopDeparturesFor = selId) else st
-                    }
+                    val parts = boardParts?.takeIf { it.ownerId == selId } ?: return@launch
+                    parts.open = fresh
+                    publishBoard(parts, withContext(Dispatchers.Default) { runCatching { parts.merged() }.getOrNull() } ?: fresh)
                 }
             }
         }
@@ -4521,8 +4593,10 @@ class MapViewModel @Inject constructor(
         // A bike-share station's category says "station", which reads as transit: it has no board.
         if (p.id.startsWith(BikeShareStations.ID_PREFIX)) return
         val cat = p.category ?: ""
-        val isTransit = isTransitCategory(cat)
+        // Google's own type for the place holds in every language, the category's words are the fallback.
+        val isTransit = app.vela.core.transit.StationKind.isStation(p.placeType, cat) { isTransitCategory(it) }
         val isIntersection = cat.contains("intersection", ignoreCase = true)
+        val parts = newBoard(p.id)
         if (!isTransit && !isIntersection) return
         if (offlineNow()) { showCachedBoard(p); return }
         // A place with no Google listing (an open-data stop, any tap with Google off) still gets its
@@ -4546,7 +4620,10 @@ class MapViewModel @Inject constructor(
                     if (!owns(st)) st
                     else st.copy(stopDepartures = board, stopDeparturesLoading = false, stopDeparturesFor = p.id, stopDeparturesCachedAt = null)
                 }
+                if (boardParts !== parts) return@launch // the person is at another stop already
+                parts.open = board
                 startBoardRefresh(p.id, found.first)
+                if (fid != null) fillBoardFromGoogle(parts, fid, p.id, p.name, p.location)
                 return@launch
             }
             // The Google fallbacks need a Google listing and Google itself.
@@ -4583,7 +4660,8 @@ class MapViewModel @Inject constructor(
     private fun fetchBoardFrom(boardFid: String, selectedFid: String?, ownerId: String) {
         _state.update { if (it.selected?.featureId == selectedFid) it.copy(stopDeparturesLoading = true, stopDeparturesFor = ownerId) else it }
         viewModelScope.launch {
-            val board = runCatching { webStopDepartures.fetch(boardFid) }.getOrNull()
+            val board = runCatching { dataSource.stopBoard(boardFid) ?: webStopDepartures.fetch(boardFid) }.getOrNull()
+                ?.let(app.vela.core.data.transit.StopBoardMerge::shiftBoardToLive)
             android.util.Log.i("VelaDepartures", "board lines=${board?.lines?.size ?: -1}")
             _state.update { st ->
                 if (st.selected?.featureId != selectedFid) st
@@ -12136,18 +12214,24 @@ class MapViewModel @Inject constructor(
                 directionsOpen = false,
             )
         }
+        val parts = newBoard(placeholder.id)
         if (offlineNow()) { showCachedBoard(placeholder); return }
         viewModelScope.launch {
             val board = withContext(Dispatchers.IO) {
                 runCatching { app.vela.core.data.transit.Transitous.boardFor(http, stop, app.vela.ui.DemoClock.epochSec()) }.getOrNull()
                     ?.also { if (it.lines.isNotEmpty()) transitBoardCache.put(stop.lat, stop.lon, it) }
             }
+            val rows = board?.takeIf { it.lines.isNotEmpty() }
             _state.update { st ->
                 if (st.selected?.id != placeholder.id) st
-                else st.copy(stopDepartures = board?.takeIf { it.lines.isNotEmpty() }, stopDeparturesLoading = false, stopDeparturesFor = placeholder.id, stopDeparturesCachedAt = null)
+                // With nothing from the open feed the board still loads while Google is asked.
+                else st.copy(stopDepartures = rows, stopDeparturesLoading = rows == null, stopDeparturesFor = placeholder.id, stopDeparturesCachedAt = null)
             }
             android.util.Log.i("VelaDepartures", "stop icon lines=${board?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")
-            if (board != null && board.lines.isNotEmpty()) startBoardRefresh(placeholder.id, stop)
+            if (boardParts !== parts) return@launch
+            parts.open = rows
+            if (rows != null) startBoardRefresh(placeholder.id, stop)
+            fillBoardFromGoogle(parts, null, stop.stopId, stop.name, placeholder.location)
         }
     }
 

@@ -4,9 +4,10 @@
 
 From street zoom the map shows a blue badge at each transit stop: round with a bus at a bus stop,
 a larger rounded square with a train or a subway car at a station. Tap one and the sheet opens on
-its departure board: one row per route and direction, with the route's pill in the agency's
-color, the next departure and a countdown (green when the vehicle is tracked live), and the
-times after it. Tap Stops on a row for the run's stop list, which fills the screen over the map
+its departure board: every departure of all lines in one list by time, each with its line in the
+agency's color, where it goes, and whether it runs on time. A departure within the hour reads in
+minutes. A chip per line narrows the list to it, and "Previous departures" unfolds what has left.
+Tap a departure for the run's stop list, which fills the screen over the map
 and its buttons: stops already passed are gray, live times are green or red, canceled calls are
 struck through. Tap a stop there to open its board.
 
@@ -120,16 +121,22 @@ direction, sorted by next departure.
   agency is what matches, so a Central line in another city keeps the plain pill. A run's stop
   list and the planner's trips use the same table.
 
-The sheet shows up to 24 rows, each with five more times and an expander. While it is open the
+The sheet shows up to 80 departures. While it is open the open feed's
 board is fetched again every 30 seconds. The loop waits while the app is in the background and
 ends when you select something else.
 
-### The Google fallback board
+### What Google adds
 
-When Transitous has no board, a stop with a Google listing falls back to Google.
-`WebStopDeparturesFetcher` loads the stop's place page (`?cid=`, `hl=en&gl=us`) and
-`StopDeparturesParser` reads the board from the page's embedded state. It is fetched once,
-because a refresh would be a page load.
+The open feed's board shows first. Google is asked once, when that board is empty, has lines without
+a color, or has a live time for fewer than three in ten departures of the next hour. Its answer fills
+the gaps: lines the open feed does not have, live times, delays, crowding and colors. One train is one
+row even where the two sources name it differently, and nothing of either source is dropped
+(`StopBoardMerge`; [SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
+
+A stop opened from its own icon has no Google listing in hand. One search for its name at its point
+finds it, and the answer is kept for 30 days. The board itself takes two plain requests
+(`stopBoard`). When those do not bring it, `WebStopDeparturesFetcher` loads the stop's place page
+(`?cid=`, `hl=en&gl=us`) and `StopDeparturesParser` reads the board from the page's embedded state.
 
 The parser handles a station (line, direction, departures) and a busy bus stop (every departure
 flat, each with its own route badge). The transit node is looked for at `place[62]`, which
