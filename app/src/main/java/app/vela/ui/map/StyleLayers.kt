@@ -1,6 +1,5 @@
 package app.vela.ui.map
 
-import org.maplibre.android.maps.Style
 import org.maplibre.android.snapshotter.MapSnapshotter
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.Layer

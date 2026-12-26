@@ -140,6 +140,9 @@ Without a position from the last day, or without location permission, the app co
 ([chapter 10](10-android-auto.md#theme)). [SPEC 6.2](../../SPEC.md#62-palettes) has the rules in
 order.
 
+A switch loads the map's style anew, also in the middle of a drive. Whatever was still drawing on
+the old one is ignored, and the new one is drawn from the start ([SPEC 6.1](../../SPEC.md#61-basemap-and-fonts)).
+
 ### Where the map opens
 
 Settings > Map > "Where the map opens" has five choices: "Where I am" (the default), "Where I
