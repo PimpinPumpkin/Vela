@@ -5257,6 +5257,7 @@ class MapViewModel @Inject constructor(
                 }
                 val native = page?.photos.orEmpty()
                 if (cached == null && page != null) app.vela.web.GoogleStanding.onPhotoPage(appContext, native.size, page.nextToken != null)
+                app.vela.web.GoogleStanding.notePhotos(appContext, fid, native.size, page?.nextToken != null, page != null, cached != null)
                 android.util.Log.i("VelaPlaceLoad", "photos: ${if (cached != null) "cache" else "rpc"} ${native.size}${if (native.isEmpty()) ", nothing yet (More photos walks the page)" else ""}")
                 if (native.isEmpty()) {
                     // Three empty answers: keep the search's hero photo and leave the page walk (a whole
@@ -5641,6 +5642,7 @@ class MapViewModel @Inject constructor(
             val expected = _state.value.selected?.reviewCount ?: p.reviewCount ?: 0
             val limited = feed != null && ReviewLoadPolicy.feedLimited(feed.end, feed.reviews.size, expected, FIRST_REVIEWS)
             android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}")
+            app.vela.web.GoogleStanding.noteReviews(appContext, fid, feed?.reviews?.size ?: -1, limited, cached != null)
             if (feed != null && feed.reviews.isNotEmpty()) {
                 if (cached == null) placeCachePut(feedCache, fid, feed)
                 lightReviews = LightReviews.OK

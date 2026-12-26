@@ -422,7 +422,8 @@
     <string name="settings_google_session_limited">Right now Google is giving this phone a limited view: fewer photos per page, no popular times on some places, and More reviews loads nothing. It usually lifts on its own after a while. A brand-new session starts out limited too, so starting one rarely helps.</string>
     <string name="place_limited_view">Google is showing a limited view right now, so popular times and more reviews may be missing here.</string>
     <string name="settings_google_session_hint">Google remembers this phone by a cookie, so what Vela looks up while it lasts can be linked together, without any name or account. Starting a new one caps that. A new session gets a shorter view from Google for a while (fewer reviews, popular times missing on some places).</string>
-    <string name="settings_google_session_week">Start a new one every week (recommended)</string>
+    <string name="settings_google_session_never">Keep one session (recommended)</string>
+    <string name="settings_google_session_week">Start a new one every week</string>
     <string name="settings_google_session_day">Start a new one every day</string>
     <string name="settings_google_session_launch">Start a new one every time Vela opens (most private)</string>
     <string name="settings_google_session_launch_hint">What this costs: Google treats every session as a new visitor, so you mostly get its shorter view (about five reviews, popular times often missing). Places load a little slower and use more data, because a new session\'s first answers come back trimmed and are asked again. Android restarts apps in the background, so this can mean several new sessions a day, and many new visitors from one connection can draw more of Google\'s bot checks. Google still sees your IP address, which links sessions from one connection over a short time anyway.</string>

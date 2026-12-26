@@ -29,7 +29,8 @@ object CoreModule {
     @Singleton
     fun okHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
-            .cookieJar(InMemoryCookieJar())
+            // One Google session for every request, kept on disk by the app (SessionCookieJar).
+            .cookieJar(app.vela.core.net.SessionCookieJar.shared)
             // Google-host requests over Chrome's network stack when the app installs it (Cronet);
             // everything else, and any transport failure, stays on OkHttp. See GoogleTransport.
             // First, so it sees every response including the Cronet ones: proof the internet answered.
@@ -82,7 +83,7 @@ interface ResettableCookieJar : CookieJar {
 /**
  * Minimal per-host cookie store so session cookies from the bootstrap GET ride
  * along on later requests — enough to behave like one browser. Deliberately
- * tiny; swap for a persistent jar if cookies need to survive process death.
+ * tiny. It is the memory half of [app.vela.core.net.SessionCookieJar], which keeps Google's cookies on disk.
  *
  * Pre-seeds Google's **consent** cookies (`SOCS` + `CONSENT`) for google.com so a
  * fresh, cookieless session in the EU/EEA isn't bounced to the

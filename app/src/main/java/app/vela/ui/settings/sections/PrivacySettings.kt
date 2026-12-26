@@ -71,6 +71,7 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                 }
                 val rot = app.vela.web.SessionRotation
                 listOf(
+                    rot.NEVER to R.string.settings_google_session_never,
                     rot.WEEK to R.string.settings_google_session_week,
                     rot.DAY to R.string.settings_google_session_day,
                     rot.LAUNCH to R.string.settings_google_session_launch,

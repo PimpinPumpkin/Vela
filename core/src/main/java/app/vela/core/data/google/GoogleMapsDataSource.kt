@@ -2962,13 +2962,11 @@ class GoogleMapsDataSource @Inject constructor(
      *  The notes name the request's kind and the old session's cookies by count and bytes, never
      *  the URL, the query or a cookie's value. */
     private fun healed(heal: String, sentOn: Int, req: Request, client: OkHttpClient): Boolean {
-        // What the refused request carried, read before a new session empties the jar. An aged
-        // request carried the WebView's cookies, which `:core` cannot read.
-        val carried = if (req.tag(app.vela.core.net.AgedSession::class.java) != null) null
-        else runCatching { client.cookieJar.loadForRequest(req.url) }.getOrNull()
+        // What the refused request carried, read before a new session empties the jar.
+        val carried = runCatching { client.cookieJar.loadForRequest(req.url) }.getOrNull()
         val step = SessionHeal.after400(sentOn, renew = { session.emptyJar() })
         if (step == SessionHeal.Step.RENEWED) {
-            val sent = carried?.let { c -> "${c.size} cookies, ${cookieBytes(c)} bytes" } ?: "the WebView's cookies"
+            val sent = carried?.let { c -> "${c.size} cookies, ${cookieBytes(c)} bytes" } ?: "no cookies"
             val n = SessionHeal.count.get()
             android.util.Log.i("VelaSession", "new Google session after HTTP 400 on $heal ($n this run; the old one sent $sent)")
             diag.record("session", "new Google session after HTTP 400 on $heal, $n this run; the old one sent $sent")

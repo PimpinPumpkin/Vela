@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Behind calibration `webProxy` (default off): a Google WebView's requests are sent by the app over
  * Cronet instead of by the WebView, so they stop carrying `X-Requested-With: app.vela`, the one
  * header that names Vela in WebView traffic (SPEC 3.6). The WebView's OWN cookies go with them
- * ([WebViewCookieJar]), so the page keeps its aged session. Any failure returns null and the WebView
+ * ([app.vela.core.net.SessionCookieJar]), the one Google session the plain requests share. Any failure returns null and the WebView
  * loads the request itself, as before.
  *
  * GETs are intercepted directly. `shouldInterceptRequest` never sees a POST body, so for POSTs a
@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Nothing Vela reads depends on it, but a browser that never sends it looks less like one.
  */
 object WebProxy {
-    private val jar = WebViewCookieJar()
+    private val jar: okhttp3.CookieJar get() = app.vela.core.net.SessionCookieJar.shared
     @Volatile private var stream: WebStreamProxy? = null
     private val passed = java.util.Collections.synchronizedSet(HashSet<String>())
     private val stash = ConcurrentHashMap<String, Pair<String?, ByteArray>>()
@@ -94,9 +94,9 @@ object WebProxy {
         }
         // Telemetry blocking is its own choice (GoogleTelemetry, default off) and works with the
         // proxy off too; the dial overrides it when set.
-        if (isGoogle(host) && blockTelemetry() && isTelemetry(host, path)) {
+        if (!req.isForMainFrame && blockTelemetry() && BlockedHosts.telemetryUrl(host, path, !url.query.isNullOrEmpty())) {
             if (passed.add("blocked $path")) android.util.Log.i("VelaWebProxy", "answers locally: ${req.method} $host$path")
-            return empty(req)
+            return BlockedHosts.empty(req)
         }
         if (!on()) return null
         val s = stream ?: CronetHolder.engine()?.let { WebStreamProxy(it, jar).also { p -> stream = p } } ?: return null
@@ -146,25 +146,6 @@ object WebProxy {
     private fun blockTelemetry(): Boolean {
         val dial = AppTune.value("webProxyBlockLogs", -1.0)
         return if (dial >= 0.0) dial >= 0.5 else GoogleTelemetry.block.value
-    }
-
-    private fun isTelemetry(host: String, path: String): Boolean =
-        (host == "play.google.com" && path.startsWith("/log")) ||
-            host.startsWith("ogads-pa.") ||
-            path.endsWith("/gen_204")
-
-    /** An empty answer the page's script accepts, preflight included. */
-    private fun empty(req: WebResourceRequest): WebResourceResponse {
-        val origin = req.requestHeaders.entries.firstOrNull { it.key.equals("Origin", true) }?.value ?: "https://www.google.com"
-        val headers = mapOf(
-            "Access-Control-Allow-Origin" to origin,
-            "Access-Control-Allow-Credentials" to "true",
-            "Access-Control-Allow-Methods" to "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers" to (req.requestHeaders.entries.firstOrNull { it.key.equals("Access-Control-Request-Headers", true) }?.value ?: "*"),
-        )
-        // 200, not 204: an intercepted 204 reached the page WITHOUT these headers on a 4a (WebView
-        // 153), so every blocked log call became a CORS error in the console.
-        return WebResourceResponse("text/plain", "utf-8", 200, "OK", headers, ByteArrayInputStream(ByteArray(0)))
     }
 
     /** Wraps XHR, fetch and sendBeacon so a POST to a Google host carries a tag the proxy can pair

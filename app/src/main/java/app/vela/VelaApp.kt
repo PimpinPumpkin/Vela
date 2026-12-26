@@ -66,6 +66,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         app.vela.ui.MemoryPressure.dispatch(level)
+        // In the background: write the Google session to disk now.
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) app.vela.web.SessionCookies.flushSoon()
         app.vela.diag.TripNote.add("memory: the system asked for memory back (level $level)")
         if (app.vela.ui.MemoryPressure.isSevere(level)) {
             runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
@@ -139,13 +141,24 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // Google's turns kept even where both open routers find them banned (TurnBans). adb only.
         app.vela.core.data.naming.TurnBans.off = app.vela.ui.AppTune.localOn("turnBansOff")
         app.vela.ui.AppTune.local("turnBanSpliceMaxM")?.let { app.vela.core.data.naming.TurnBans.spliceMaxM = it }
+        // One Google session: the shared jar keeps Google's cookies in the WebView's store on disk, so
+        // plain requests, Cronet and the hidden pages use the same ones, across restarts.
+        app.vela.web.SessionCookies.install()
         app.vela.web.SessionRotation.appJar = http.cookieJar as? app.vela.core.di.ResettableCookieJar
         // A Google session answered with HTTP 400 is replaced the way the Settings button does it.
         app.vela.core.data.google.SessionHeal.startNew = { app.vela.web.SessionRotation.startNewNow(this, byHand = false) }
         app.vela.net.CronetHolder.init(this)
         app.vela.core.net.GoogleTransport.interceptor = app.vela.net.Session400Sim(
-            app.vela.net.SearchRefusalSim(app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())),
+            app.vela.net.SearchRefusalSim(app.vela.net.CronetTransport(http.cookieJar)),
         )
+        // One browser: plain Google requests say they are Chrome for Android at this phone's WebView
+        // version. Calibration `tuning.mobileIdentity` 0 goes back to the calibrated desktop one.
+        if (app.vela.ui.AppTune.on("mobileIdentity", true)) {
+            val major = app.vela.web.WebViewIdentity.webViewMajor()
+                ?: app.vela.core.data.google.BrowserHeaders.chromeMajor(app.vela.core.config.CalibrationStore.latest.userAgent)?.toIntOrNull()
+            major?.let { app.vela.core.data.google.BrowserHeaders.native = app.vela.core.data.google.BrowserHeaders.androidChrome(it) }
+        }
+        app.vela.core.data.google.GoogleSession.pageBootstrap = { app.vela.web.SessionBootstrap.maybeRun(this) }
         // Push the device class down to :core, which cannot read an :app holder (same seam as
         // CategoryFilter.enabled). Gates the ambient POI fan-out in GoogleMapsDataSource.
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam

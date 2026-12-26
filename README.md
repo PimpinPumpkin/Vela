@@ -245,7 +245,7 @@ There is **no Vela backend, no account and no Vela telemetry**. Vela fetches fro
 Google directly from your phone like a logged-out browser. Google sees your IP,
 your query and the map area, but **not a Google account or any app key**, much
 like `google.com/maps` in an incognito window. Google does keep its own
-logged-out session cookie; Vela starts a new one every week by default
+logged-out session cookie, one for everything Vela asks, until you start a new one
 (**Settings → Privacy → Google session**: weekly, daily, or every launch, plus a
 button to start one now). Your saved places, history and settings never leave the
 device. **[What each service receives is in `PRIVACY.md`](PRIVACY.md).**
@@ -263,7 +263,7 @@ turn-by-turn cannot work without them.
 | What Google gets | Google Maps app | Google Maps web | Vela |
 | --- | --- | --- | --- |
 | Tied to your Google account | Yes, always signed in | Yes unless incognito | Never. There is no login |
-| A persistent device identifier | Yes (device and ad IDs via Play Services) | Browser cookies | No account, no app key. A logged-out Google session cookie that Vela replaces weekly by default, and an IP like any website visitor |
+| A persistent device identifier | Yes (device and ad IDs via Play Services) | Browser cookies | No account, no app key. A logged-out Google session cookie that you can replace weekly, daily or at every start, and an IP like any website visitor |
 | Your precise GPS position | Continuously while open, plus Location History if enabled | While the tab is open | Never while browsing. Searches send the map area you are looking at and, to rank nearby places first, can ask about a small area around you. A route from your location sends that point as the start. While navigating, reroutes and the optional traffic re-check send your current position |
 | Every pan and zoom of the map | Yes, their servers render the map | Yes | No, by default. Map tiles come from OpenFreeMap and the places on them from Vela's own data |
 | Your searches | Yes, saved to your account history | Yes | The text reaches Google anonymously, as you type (autocomplete) and when you search |

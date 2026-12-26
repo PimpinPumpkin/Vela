@@ -199,7 +199,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   web/            HiddenWebView and its six pages (WebCidResolver, WebDirectionsFetcher,
                   WebPhotoFetcher, WebPopularTimesFetcher, WebReviewsFetcher,
                   WebStopDeparturesFetcher), ReviewsPanel, WebViewIdentity,
-                  WebViewCookieJar, WebProxy, SessionRotation, GoogleStanding,
+                  SessionCookies, SessionBootstrap, WebProxy, SessionRotation, GoogleStanding,
                   GoogleTelemetry
   net/            CronetTransport, SearchRefusalSim
   offline/        ObfStore, RegionCatalog, RegionPolys, PoiPackStore, PlacesTileStore
@@ -745,7 +745,7 @@ OkHttp (no GREASE, ECH or ALPS)
   `webProxy`: compiled default off, on for every install through `calibration.json`
   `tuning.webProxy` = 1.
   - GETs are intercepted in `shouldInterceptRequest` and streamed (`WebStreamProxy`) with the
-    WebView's own cookies (`WebViewCookieJar`), so the page keeps its session.
+    session's cookies (`SessionCookieJar`).
   - POSTs: a document-start script (`WebProxy.SHIM`, dial `webProxyPosts`, default 1) wraps
     XHR, fetch and sendBeacon on google.com, tags the URL with a one-time id and hands the body
     over a JS interface. Text goes as is; a Blob, ArrayBuffer, typed array or `Request` goes as
@@ -757,12 +757,13 @@ OkHttp (no GREASE, ECH or ALPS)
     `passes through:`.
   - Any proxy failure returns null and the WebView loads the request itself.
   - Cost on a Pixel 9 place tap: about 0.2 s on the review page's load (2.15 s against 1.92 s).
-- Ad, analytics and logging requests (`play.google.com/log`, `gen_204`, `log204`,
-  `csi.gstatic.com`, the ad hosts) are always answered with an empty body on the hidden pages
-  and All reviews (`BlockedHosts`, below). Settings > Privacy "Block Google's page telemetry"
-  (`web/GoogleTelemetry`, pref `block_google_telemetry`, default off) adds the account bar's
-  `ogads-pa.*` calls, answered locally with an empty 200. It works with the proxy on or off,
-  and the dial `webProxyBlockLogs` overrides it when set.
+- Ad and tracker hosts are always answered with an empty body on the hidden pages and All reviews
+  (`BlockedHosts`, below). Google's own page pings (`play.google.com/log`, `gen_204`, `log204`,
+  `csi.gstatic.com`, domain reliability, the account bar's `ogads-pa.*` calls) go out as from any
+  browser: a page that cannot send them logs errors, which is what a blocker looks like. Settings >
+  Privacy "Block Google's page telemetry" (`web/GoogleTelemetry`, pref `block_google_telemetry`,
+  default off) answers them on the phone with an empty 200 (`BlockedHosts.telemetryUrl`). It works with
+  the proxy on or off, and the dial `webProxyBlockLogs` overrides it when set.
 - A bridge object is visible to the page's scripts, so bridge names are random per process.
   Scripts are written with `VelaBridge` and `VelaPanel` and pass through `JsNames.of`.
 
@@ -793,29 +794,37 @@ the review retry. OSRM's retry backoff uses it too.
 
 #### Sessions
 
-- There are two cookie jars: the app's in-memory jar, new at every launch, and the WebView's,
-  kept on disk. One phone is two sessions from one IP.
-- The app's jar (`InMemoryCookieJar` in `CoreModule`) keeps one cookie per name and host. A
-  cookie past its expiry is not sent, and a `Set-Cookie` that has already expired removes the
-  cookie of that name. `GoogleSession.ensure` opens the start page (`sessionWarmUrl`) once per
-  session: before the first Google request after launch, and again after a new session starts
-  (`SessionHeal.epoch`). Only the start page sets the app session's cookies: `SEARCH_SAMESITE` and
-  `__Secure-ENID`, 4 cookies and 417 bytes with the consent pair, the same after searches, place
-  taps and directions (dev build on an emulator over Davis, 2026-12-09). Data calls set none.
-- Per-place requests (details, photo pages, the review feed) carry the `AgedSession` tag, and
-  `CronetTransport` sends them with the WebView's cookies (`WebViewCookieJar`; dial
-  `agedSession`, default 1). Google gives a new session a limited view: five reviews, and
-  popular times missing on busy places. Without Cronet the request keeps the app's session.
+- There is one Google session. `SessionCookieJar` is the jar of the OkHttp client, of `CronetTransport`
+  and of `WebProxy`, and it reads and writes the WebView's cookie store on disk (`web/SessionCookies`),
+  which the hidden pages use too. So a session lasts across restarts, and a phone is one visitor to
+  Google, not two from one IP. Only Google hosts go to that store; every other host keeps a jar in
+  memory, one cookie per name and host (`InMemoryCookieJar`). A store that throws (no WebView, or one
+  being updated) is dropped for the process and everything stays in memory. Writes reach the disk at
+  most every 30 s and when the app goes to the background.
+- `GoogleSession.ensure` opens the start page (`sessionWarmUrl`) once per session: before the first
+  Google request after launch, and again after a new session starts (`SessionHeal.epoch`). Data calls
+  set no cookies.
+- A session that never ran Google's page script holds no `NID`, a cookie every browser has.
+  `web/SessionBootstrap` then loads the start page once in a hidden view, 10 s after the first Google
+  request, without images, fonts or map tiles. Again after a day when it failed, after a week when it
+  loaded and left none. Not with "Use Vela without Google" and not on a phone with little memory. Dial
+  `sessionBootstrap` (1).
+- Plain requests say they are Chrome for Android at the version of the phone's WebView
+  (`BrowserHeaders.native`, set by `VelaApp`; UA string and client hints from one `Identity`), the same
+  as the bootstrap page and as the network stack under them. Dial `mobileIdentity` (1); 0 is the
+  calibrated desktop browser. The hidden pages stay desktop, because their readers are written for it.
+- Per-place requests (details, photo pages, the review feed) carry the `AgedSession` tag (dial
+  `agedSession`), which no longer changes the cookies: every request rides the saved session. Google
+  gives a new session a limited view: five reviews, and popular times missing on busy places.
 - `web/SessionRotation` (Settings > Privacy, pref `google_session_rotate`) discards the saved
-  session every week (default), every day, or at every process start, and on "Start a new
-  session now". A rotation clears the WebView's cookies and site storage, Cronet's disk cache
+  session never (default), every week, every day, or at every process start, and on "Start a new
+  session now". A period someone picked before stays. A rotation clears the WebView's cookies and site storage, Cronet's disk cache
   when the engine has not opened it yet, and the WebView HTTP cache when the next Google
-  WebView is built (`consumeCacheClear`). The button also empties the app's jar
+  WebView is built (`consumeCacheClear`). The button also empties the shared jar
   (`ResettableCookieJar`) and starts a new `SessionHeal.epoch`. Log tag `VelaSession`.
 - Google answers a data call whose `__Secure-ENID` it cannot read with HTTP 400, while the start
   page with the same cookie answers 200 and sets a new one, so a browser heals at its next page
-  load. The app's jar takes cookies from the start page alone, so without `SessionHeal` such a
-  session fails every search and directions request for the life of the process. Measured
+  load. Without `SessionHeal` such a session would fail every search and directions request. Measured
   2026-12-09 with the value reversed, over Cronet and from curl: `/search` 400, the start page 200
   with a new `__Secure-ENID`. The value cut in half, an empty `SEARCH_SAMESITE`, every cookie sent
   twice and a 20 KB Cookie header were each answered 200.
@@ -843,7 +852,8 @@ the review retry. OSRM's retry backoff uses it too.
   50 are asked for; a full session answers 50 and a limited one 10. The mark is stored against
   the session's start stamp and reset by a rotation. A missing popular-times chart is not
   evidence. While marked, a Google place without a chart shows `place_limited_view` where the
-  chart would be, and Settings > Privacy shows `settings_google_session_limited`.
+  chart would be, and Settings > Privacy shows `settings_google_session_limited`. One `VelaSession`
+  line per place names the photos and reviews it got, the session's age and the browser it said it is.
 
 #### Request counter
 
@@ -1047,7 +1057,7 @@ list is the scrape above.
 - All navigation is blocked once the page has loaded.
 - A downward drag from the top edge is forwarded as raw deltas for pull-to-close. Otherwise the
   WebView scrolls itself.
-- Ad, analytics and beacon requests are always answered with an empty body (`BlockedHosts`,
+- Ad and tracker requests are always answered with an empty body (`BlockedHosts`,
   shared with the hidden pages since issue #751: a tracker blocker on /e/OS counted
   googlesyndication every minute of use, from the pages the scrapes load).
 
@@ -12752,7 +12762,7 @@ posted.
   more. Failed again, the case is `BLOCKED`, and after three such cases in a row the rest are not
   asked. Only `MISS` fails the run; `KNOWN` and `BLOCKED` are warnings.
 - The spot checks and `SearchParityProbeTest` share a client (`LiveGoogle`) with the app's own
-  cookie jar (`InMemoryCookieJar`), and hand it Google's `Set-Cookie` headers themselves. Android's
+  cookie jar (`SessionCookieJar`), and hand it Google's `Set-Cookie` headers themselves. Android's
   OkHttp parses them against a public suffix list it reads from Android's assets and throws on
   the JVM, so without that the session warm fails quietly and a probe runs with no session
   cookies. `GoogleHealthProbeTest` keeps its own client.
@@ -12957,6 +12967,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `lowerAfterDistance` | 1 | switch | remote+adb | `NavStrings.kt` | English lowers an instruction's opening word after "In 500 feet," ("In 500 feet, turn right") (9.1); 0 keeps it as written ("In 500 feet, Turn right") |
 | `matchKeepsSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a stretch's match whose road pieces did not come keeps its own steps, and the tiles only name its plain turns (4.2, Steps for a stretch); 0 lets the tiles' steps replace it when they have names |
 | `matchTileNameM` | 40 (`StretchNamer.TILE_NAME_M`) | 10 to 100 | remote+adb | `NamingDials.kt` | meters from such a match's bare turn a tile step of the same type may be to name it |
+| `mobileIdentity` | 1 | switch | remote+adb | `VelaApp.kt` | 1 has plain Google requests say they are Chrome for Android at the WebView's version (3.6); 0 the calibrated desktop browser |
 | `modeEtaBike` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the bike time |
 | `modeEtaDrive` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the drive time when directions open in another mode |
 | `modeEtaTransit` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the transit time (a hidden Google page load) |
@@ -13068,6 +13079,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
 | `searchReviews` | 0 | switch | remote+adb | `MapViewModel.kt`, `GoogleMapsDataSource.kt` | 1 asks Google Search's 20-per-page review feed when the Reviews tab opens (`SearchReviewParser`, 3.7), the hidden page only when it comes back empty; 0 scrapes the hidden page |
 | `session400Sim` | 0 | 0 to 5 | adb-only | `Session400Sim.kt` | answers the next n searches typed after it is set with HTTP 400 on the phone and sends nothing; 0, then n again, arms it again (3.6, Sessions) |
+| `sessionBootstrap` | 1 | switch | remote+adb | `SessionBootstrap.kt` | 1 loads Google's start page once for a session without an `NID` cookie (3.6) |
 | `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
