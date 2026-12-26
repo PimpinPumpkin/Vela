@@ -49,6 +49,7 @@ import org.maplibre.android.style.layers.HillshadeLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.PropertyValue
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
@@ -2802,9 +2803,19 @@ fun VelaMapView(
     val accentMetro = transitMetro && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.METRO }
     val accentTrains = transitTrains && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.TRAIN }
     val driveNavNow = driveLive && navDriveMode
-    LaunchedEffect(transitLines, transitOn, transitMetro, transitTrains, styleRef, driveNavNow, darkTheme) {
+    // Which lines are drawn and where (LineStrokes), of the kinds that are on. A large city takes a moment, so it runs off the main thread and the strokes on
+    // screen stay until it is done.
+    var drawnLines by remember { mutableStateOf(emptyList<app.vela.core.data.transit.Transitous.MapLine>()) }
+    LaunchedEffect(transitLines, transitMetro, transitTrains) {
+        drawnLines = if (!app.vela.core.data.OpenServiceDials.transitLineMerge()) transitLines
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { app.vela.core.data.transit.LineStrokes.forDrawing(transitLines, transitMetro, transitTrains) }.getOrDefault(transitLines)
+            }
+    }
+    LaunchedEffect(transitLines, drawnLines, transitOn, transitMetro, transitTrains, styleRef, driveNavNow, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
-        runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
+        val linesUp = transitOn && !driveNavNow && transitLines.isNotEmpty()
+        runCatching { ensureTransitLines(style, if (linesUp) transitLines else emptyList(), if (linesUp) drawnLines else emptyList(), transitMetro, transitTrains, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
     }
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
@@ -9078,19 +9089,23 @@ private const val TRANSIT_LINES_SRC = "vela-transit-lines-src"
 private const val TRANSIT_LINES_LAYER = "vela-transit-lines"
 private var lastTransitLines: List<app.vela.core.data.transit.Transitous.MapLine>? = null
 
+/** The stroke under each line: near black on a dark map, white on a light one. */
+private const val TRANSIT_LINES_CASING_LAYER = "vela-transit-lines-casing"
+private fun transitCasingColor(dark: Boolean) = if (dark) "#0D0D0E" else "#FFFFFF"
+
 /**
- * Rail track in each line's own color (discussion #648), from the open transit data. One
- * feature per line color on a stretch: where several lines share the track (a trunk under an
- * avenue) each gets its own strand, side by side, by a line offset that grows with zoom. A
- * line with no color of its own takes the plain highlight's color for its kind. Drawn where the
- * plain highlight is, under the labels. The source is rebuilt only when the list changes.
+ * Rail track in each line's own color (discussion #648), from the open transit data: one stroke of one width per line color, the
+ * colors of one track side by side, each in its own casing ([TransitLineWidths]). A line with no color of its own takes the plain
+ * highlight's color for its kind. Drawn where the plain highlight is, under the labels. [lines] is the drawn list (LineStrokes), [named]
+ * the full one the line letters come from. The source is rebuilt only when the list changes.
  */
-private fun ensureTransitLines(style: Style, lines: List<app.vela.core.data.transit.Transitous.MapLine>, metro: Boolean, trains: Boolean, dark: Boolean = true) {
-    runCatching { ensureTransitLabels(style, lines, metro, dark) }
+private fun ensureTransitLines(style: Style, named: List<app.vela.core.data.transit.Transitous.MapLine>, lines: List<app.vela.core.data.transit.Transitous.MapLine>, metro: Boolean, trains: Boolean, dark: Boolean = true) {
+    runCatching { ensureTransitLabels(style, named, metro, dark) }
     val src = style.getSourceAs<GeoJsonSource>(TRANSIT_LINES_SRC)
     if (lines.isEmpty()) {
         if (src != null) {
             runCatching { style.removeLayer(TRANSIT_LINES_LAYER) }
+            runCatching { style.removeLayer(TRANSIT_LINES_CASING_LAYER) }
             runCatching { style.removeSource(TRANSIT_LINES_SRC) }
         }
         lastTransitLines = null
@@ -9106,8 +9121,8 @@ private fun ensureTransitLines(style: Style, lines: List<app.vela.core.data.tran
                 features += Feature.fromGeometry(geom).apply {
                     addStringProperty("color", c)
                     addStringProperty("kind", if (isMetro) "metro" else "train")
-                    // Strand position across the track, centered: -0.5 and 0.5 for two lines, -1, 0, 1 for three.
-                    addNumberProperty("slot", i - (colors.size - 1) / 2.0)
+                    // Strokes to the right of the track. A drawn line has one color; several, with the dial off, are centered.
+                    addNumberProperty("slot", l.slot + i - (colors.size - 1) / 2.0)
                 }
             }
         }
@@ -9120,34 +9135,27 @@ private fun ensureTransitLines(style: Style, lines: List<app.vela.core.data.tran
         Expression.all(Expression.literal(trains), Expression.eq(Expression.get("kind"), Expression.literal("train"))),
     )
     val existing = style.getLayer(TRANSIT_LINES_LAYER) as? LineLayer
-    if (existing != null) { existing.setFilter(filter); return }
-    fun width(z: Float) = when { z <= 8f -> 1.2f; z <= 11f -> 2.0f; z <= 14f -> 3.2f; else -> 4.6f }
-    val layer = LineLayer(TRANSIT_LINES_LAYER, TRANSIT_LINES_SRC).apply {
+    val casingUp = style.getLayer(TRANSIT_LINES_CASING_LAYER) as? LineLayer
+    if (existing != null && casingUp != null) {
+        existing.setFilter(filter); casingUp.setFilter(filter)
+        casingUp.setProperties(PropertyFactory.lineColor(transitCasingColor(dark)))
+        return
+    }
+    fun band(f: (Float) -> Expression) = Expression.interpolate(
+        Expression.linear(), Expression.zoom(), *TransitLineWidths.BAND_STOPS.map { (z, _) -> Expression.stop(z, f(z)) }.toTypedArray(),
+    )
+    fun line(id: String, color: PropertyValue<*>, width: (Float) -> Float) = LineLayer(id, TRANSIT_LINES_SRC).apply {
         setFilter(filter)
         setProperties(
-            PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
-            PropertyFactory.lineWidth(
-                Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(8, width(8f)), Expression.stop(11, width(11f)), Expression.stop(14, width(14f)), Expression.stop(17, width(17f)),
-                ),
-            ),
-            // Each strand sits one line-width from the next.
-            PropertyFactory.lineOffset(
-                Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(8, Expression.product(Expression.get("slot"), Expression.literal(width(8f)))),
-                    Expression.stop(11, Expression.product(Expression.get("slot"), Expression.literal(width(11f)))),
-                    Expression.stop(14, Expression.product(Expression.get("slot"), Expression.literal(width(14f)))),
-                    Expression.stop(17, Expression.product(Expression.get("slot"), Expression.literal(width(17f)))),
-                ),
-            ),
-            PropertyFactory.lineOpacity(0.95f),
+            color,
+            PropertyFactory.lineWidth(band { z -> Expression.literal(width(z)) }),
+            PropertyFactory.lineOffset(band { z -> Expression.product(Expression.get("slot"), Expression.literal(TransitLineWidths.stepDp(z))) }),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
     }
-    style.place(layer, MapLayerOrder.transitLines(StyleStack(style)))
+    style.place(line(TRANSIT_LINES_CASING_LAYER, PropertyFactory.lineColor(transitCasingColor(dark)), TransitLineWidths::stepDp), MapLayerOrder.transitLines(StyleStack(style)))
+    style.addLayerAbove(line(TRANSIT_LINES_LAYER, PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))), TransitLineWidths::bandDp), TRANSIT_LINES_CASING_LAYER)
 }
 
 private const val TRANSIT_LABELS_SRC = "vela-transit-labels-src"

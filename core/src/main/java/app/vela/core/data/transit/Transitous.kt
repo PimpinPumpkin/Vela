@@ -140,6 +140,8 @@ object Transitous {
         val pieceM: Double = 0.0,
         /** [REPAIR_NONE], [REPAIR_CUT] or [REPAIR_STRAIGHT]. */
         val repair: Int = REPAIR_NONE,
+        /** Of a drawn line ([LineStrokes]): how many strokes to the right of [points] it lies. */
+        val slot: Double = 0.0,
     )
 
     @Serializable private data class RoutesReply(

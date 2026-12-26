@@ -9638,6 +9638,25 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   draws 24 pieces, one per stop pair, 16 km, the longest hop 549 m. Over all metro lines, runs
   with a hop over 1 km went from 42 to 2. Of the track drawn before inside those cells, 0.6%
   (metro) and 1.1% (trains) is no longer drawn.
+- What is drawn (`transitLineMerge`, `LineStrokes`), for drawing only and off the main thread; the strokes
+  on screen stay until it is done. The rules were read off Google's transit layer at Shinjuku, King's
+  Cross and Penn Station at its zooms 14 to 16:
+  1. Every metro and tram, and a train line whose stops are at most 2.5 km apart (`URBAN_M`, the middle of its
+     pieces' lengths). Google draws train lines up to 2.1 km (Yamanote 1.4, Keio 1.5, Elizabeth 1.7)
+     and leaves out those from 2.8 km (Southeastern 2.8, Thameslink 3.7, Saikyo 3.7). The other trains stay the
+     basemap's gray railway while a metro or such a line is in view; without one they are all drawn.
+  2. One stroke per color: shapes of a color within 15 m, and the two bores between the same two stations,
+     are one. A second feed's copy of a line, whose names are train numbers, is left out.
+  3. Colors on one track lie side by side on the geometry of one of them, a whole step apart
+     (`MapLine.slot`), and a pair of colors keeps its sides everywhere. A color moves to its place over 48 m.
+- Widths (`TransitLineWidths`), measured on the same map: a stroke of 1.8, 2.0 and 2.4 dp at zoom 13, 14
+  and 15, 4.0, 4.2 and 4.6 dp from line to line, the gap filled by a casing (`vela-transit-lines-casing`), `#0d0d0e`
+  by night and white by day. The white one was not measured.
+- Strokes across three 500 m scan lines (south, middle, north), counted on Google's map by eye against
+  the rules of `LineStrokes` run as a script on the open data of one day: Shinjuku 5, 4, 4 against 6, 6, 5 (the Chuo-Sobu local is one too many),
+  King's Cross 6, 3, 2 against 5, 3, 2, Penn Station 2, 4, 3 against 2, 2, 1 (Google draws one blue line for
+  all trains through Penn's tunnels, which the open data does not have). Line letters come from the
+  full list. A kind that is switched off leaves first, so it never hides a track that is on.
 - The rules are on by default. A kept cell parsed under other values of their dials
   (`LineRules.signature`) is fetched again.
 - A run whose points average over `CHORD_MAX_M` (700 m) apart is dropped as a chord when it is a
@@ -12686,7 +12705,7 @@ a number is the compiled default.
   follows it. `transitousOff` makes no request, and each call answers as it does when Transitous
   fails (section 8 names each fallback): kept line cells and cached stops still draw. The dials
   are in section 8: `transitLineCells`, `transitLineConcurrency`, the piece rules'
-  `transitLinePieces`, `transitLineDetour`, `transitLineDetourX`, `transitLineDetourM`,
+  `transitLinePieces`, `transitLineMerge`, `transitLineDetour`, `transitLineDetourX`, `transitLineDetourM`,
   `transitLineCutM`, `transitLineTurnBack` and `transitLineTurnBackDeg`, `transitStopsMinZoom`,
   `stationNameMatch`, `osmStations`, `osmComplexM`, `departureTwins`, `bikeShareRefreshSec` and
   `bikeShareGroupsMin`.
@@ -13129,6 +13148,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitLineDetour` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a transit line piece over the detour limit is cut down to its stops, or drawn straight (metro) or left out (trains) (8, Lines on the map); 0 draws it as sent |
 | `transitLineDetourM` | 500 (`Transitous.DETOUR_M`) | 0 to 5000 | remote+adb | `OpenServiceDials.kt` | meters a transit line piece may run beyond `transitLineDetourX` times the straight line between its ends |
 | `transitLineDetourX` | 2 (`Transitous.DETOUR_X`) | 1.2 to 10 | remote+adb | `OpenServiceDials.kt` | times the straight line between its ends a transit line piece may run, plus `transitLineDetourM` |
+| `transitLineMerge` | 1 | switch | remote+adb | `OpenServiceDials.kt` | metros and trains with close stops are drawn, one stroke per color, colors of one track side by side (8, Lines on the map); 0 draws every shape as sent |
 | `transitLinePieces` | 1 | switch | remote+adb | `OpenServiceDials.kt` | one transit line piece per line and stop pair, in a cell and across the view's cells (8, Lines on the map); 0 draws every run pattern's piece |
 | `transitLineTurnBack` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a point where a transit line piece turns back on itself is dropped (8, Lines on the map); 0 keeps it |
 | `transitLineTurnBackDeg` | 160 (`Transitous.TURN_BACK_DEG`) | 120 to 179 | remote+adb | `OpenServiceDials.kt` | degrees a transit line piece must turn at a point for the point to be a turn-back |
