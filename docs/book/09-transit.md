@@ -163,6 +163,14 @@ The icons hide during a drive and a route preview. Settings has a "Transit stops
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
 stop or the business beside it, whichever is nearer on screen.
 
+### The lines of an opened stop
+
+"Highlight transit lines" draws rail everywhere. "Draw a stop's lines" is the other way round: it draws
+nothing until you open a stop, and then only what calls there, buses too. The board knows the next run of
+each line, and Transitous has the path of a run, so one request a line is enough, up to eight. A path
+is kept for the session, because those requests go to a volunteer service. [SPEC 8, Lines of a
+stop](../../SPEC.md#lines-of-a-stop) has the limits.
+
 ### Bike-share stations
 
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers
@@ -389,8 +397,9 @@ the map itself where that is possible.
 
 ### The stop list of a run
 
-Each Transitous departure carries its run's id. Tapping Stops fetches that run (`/api/v1/trip`):
-every stop it calls at, with realtime and timetable times and canceled flags.
+Each Transitous departure carries its run's id. Tapping a line on the board opens the line's page and
+fetches that run (`/api/v1/trip`): every stop it calls at, with realtime and timetable times,
+platforms and canceled flags, and the run's path.
 `Transitous.buildTripStep` boards the timeline at the stop nearest the one you tapped and puts
 the stops already called at above it. A tap at the terminus boards at the origin, since no ride
 is left.
@@ -405,6 +414,13 @@ that boards nearest (`BoardRide.pick`). The label must equal the line's name or 
 so "1" does not match "10". With no ride on that line, or no label on the board, there is no list:
 another line's stops under the tapped line's name would be wrong. This list has no earlier stops
 and no canceled flags.
+
+The page is half a screen over the map, because what it lists is best read beside where it runs. The
+next runs are tabs, so a later one needs no trip back to the board. The run is drawn from the stop
+you came from; what it passed before is gray. Where the source names only the stops (Google, or a
+feed without shapes) the straight pieces between them would cross blocks and water, so they are laid
+on the track or street lines already in the basemap's z14 tiles. That costs no new server: the same
+tiles the map draws, asked for once.
 
 The list is a page that fills the screen. The map's own buttons and the Street View preview are
 drawn under it, and a map link opened while it is up closes it. While it covers the map, nothing
@@ -465,7 +481,11 @@ The address is the calibration field `transitPageUrl`.
 
 A walk leg's steps come from the walk router when the leg is opened.
 
-The planner's trips take the same form. They lack a fare, service alerts and walk distances. The
+A tap on a trip opens its own page: every walk, stop and ride on one timeline, the wait between them, the alerts and
+the fare. Where Google's reply has no fare or alert, the same trip at the open planner fills it in, and for a ride
+about to leave the agency's live feed says how full it is.
+
+The planner's trips take the same form. They have a fare only where a feed lists prices, and no walk distances. The
 vehicle chips become its `transitModes`, and `TransitOrder.byPreference` sorts its answers
 because it has no route preference.
 
@@ -565,11 +585,10 @@ still waits for the service: over upper Manhattan on a Pixel 4a, 6.5 s for four 
 
 ### Guidance
 
-`TransitNavSheet` takes the bottom half of the screen, with the trip drawn above it and the
-camera on the current leg. Each leg is spoken as it begins. Next and Back step by hand, at
-the bottom of the sheet on every card. The current leg and the legs after it scroll between the
-header and those two buttons, which keep their full height when a leg's walk steps or stops are
-open. A leg left open closes on Next.
+`TransitGoSheet` takes the bottom half of the screen, with the current leg drawn above it. It shows the
+time left, the arrival clock and whether the next ride is on time, and every leg on one timeline with a mark
+on the current one. Each leg is spoken as it begins. A tap on a leg moves the guide there. On a walk the map
+follows you along blue dots and names the street of the next turn. End leads back to the trip's page.
 
 A leg advances by itself when you reach its end. It must first arm by being more than 90 m from
 that end (`TRANSIT_ARM_M`), then advances within 40 m (`TRANSIT_ARRIVE_M`). Arming keeps a
@@ -605,7 +624,8 @@ again on the way. Its notification names the same two stations, with no "next st
 - Offline boards exist only for stops whose Transitous board you opened online, and their times
   are old. A timetable bake per region is an open roadmap item, estimated at tens of megabytes
   for a mid-size state, with no realtime.
-- Transit directions need a connection. There is no on-phone transit router.
+- Transit directions need a connection, or a trip saved before ("Save trip", [SPEC 5.14](../../SPEC.md#514-saved-trips)). There is
+  no on-phone transit router.
 - The planner's times are the timetable plus current lateness, without Google's traffic history.
 - The plain-request downgrade was measured before Google requests moved to Cronet. Nobody has
   tried the transit request over Cronet with the page's own headers

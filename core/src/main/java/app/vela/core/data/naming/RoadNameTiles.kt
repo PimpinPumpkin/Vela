@@ -338,8 +338,23 @@ object RoadNameTiles {
         return decoded.filterNotNull().flatten()
     }
 
-    /** The car roads of one tile's `transportation` layer, with their class and service kind. */
-    fun decodeRoads(raw: ByteArray, z: Int, x: Int, y: Int): List<RoadLine> {
+    /** The `transportation` lines of [classes] (tracks, or streets) in the tiles [poly] passes through, for laying a transit
+     *  run on the map's own lines. Null when none can be read or the run crosses more than [MAX_TILES] tiles. */
+    suspend fun waysAlong(poly: List<LatLng>, classes: Set<String>): List<List<LatLng>>? {
+        if (fetch == null) return null
+        val tiles = tilesAlong(poly)
+        if (tiles.isEmpty() || tiles.size > MAX_TILES) return null
+        val decoded = coroutineScope {
+            tiles.map { (x, y) ->
+                async { bytes(x, y, fetchMissing = true)?.let { runCatching { decodeRoads(it, ZOOM, x, y, classes) }.getOrNull() } }
+            }.awaitAll()
+        }
+        return decoded.filterNotNull().flatten().map { it.points }.takeIf { it.isNotEmpty() }
+    }
+
+    /** The car roads of one tile's `transportation` layer, with their class and service kind. With [only], the lines of
+     *  those classes instead, rails included. */
+    fun decodeRoads(raw: ByteArray, z: Int, x: Int, y: Int, only: Set<String>? = null): List<RoadLine> {
         val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte())
             GZIPInputStream(ByteArrayInputStream(raw)).use { it.readBytes() } else raw
         val out = ArrayList<RoadLine>()
@@ -348,13 +363,13 @@ object RoadNameTiles {
             val (field, wire) = tile.key()
             if (field == 3 && wire == 2) {
                 val (s, e) = tile.lenRange()
-                readRoadsLayer(bytes, s, e, z, x, y, out)
+                readRoadsLayer(bytes, s, e, z, x, y, out, only)
             } else tile.skip(wire)
         }
         return out
     }
 
-    private fun readRoadsLayer(b: ByteArray, s: Int, e: Int, z: Int, x: Int, y: Int, out: MutableList<RoadLine>) {
+    private fun readRoadsLayer(b: ByteArray, s: Int, e: Int, z: Int, x: Int, y: Int, out: MutableList<RoadLine>, only: Set<String>?) {
         var name = ""
         val features = ArrayList<IntRange>()
         val keys = ArrayList<String>()
@@ -401,7 +416,7 @@ object RoadNameTiles {
                 when (k) { "class" -> cls = v; "service" -> service = v; "subclass" -> subclass = v }
                 i += 2
             }
-            if (cls in NOT_CAR_ROADS || subclass in NOT_CAR_ROADS) continue
+            if (if (only != null) cls !in only else cls in NOT_CAR_ROADS || subclass in NOT_CAR_ROADS) continue
             for (part in lineParts(geom) { gx, gy -> toLatLng(gx, gy) }) out += RoadLine(cls, service, part)
         }
     }

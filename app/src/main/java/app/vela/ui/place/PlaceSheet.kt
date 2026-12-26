@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,7 +54,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -63,7 +61,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -72,7 +69,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.Surface
@@ -84,11 +80,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.MyLocation
@@ -112,20 +104,14 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.LocalGroceryStore
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.TripOrigin
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.SportsScore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Streetview
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -135,8 +121,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -144,7 +128,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -154,12 +137,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -203,12 +188,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -244,9 +226,7 @@ import app.vela.ui.RatingStars
 import app.vela.ui.SheetPalette
 import app.vela.ui.formatDistance
 import app.vela.ui.formatDuration
-import app.vela.ui.map.TransitNavState
 import kotlin.math.roundToInt
-import app.vela.ui.placeStatusColor
 import java.util.Locale
 
 // Google-like, fixed sheet palette — independent of the Material You wallpaper
@@ -1016,10 +996,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -1127,6 +1112,8 @@ fun PlaceSheet(
                         item(stringResource(R.string.place_set_as_work)) { saveMenu = false; onSetShortcut(ShortcutKind.WORK) }
                     }
                 }
+                // Save trip: the place, the ways there and the map along them, kept for offline.
+                if (located && !isParking && !place.id.startsWith("shape:")) ActionPill(Sym.CloudDownload, stringResource(R.string.trip_save)) { app.vela.ui.SavedActions.saveTrip?.invoke(place) }
                 SharePill(place)
                 if (!app.vela.ui.HideExternalLinks.on.value) {
                     place.website?.let { site ->
@@ -1633,6 +1620,14 @@ fun DirectionsPanel(
     onWalkDirections: suspend (LatLng, LatLng) -> List<String> = { _, _ -> emptyList() },
     onStartTransit: (TransitItinerary) -> Unit = {},
     onTransitPreview: (TransitItinerary, Boolean) -> Unit = { _, _ -> },
+    /** The trip a guidance that just ended was started from: its page opens again. */
+    resumeTrip: TransitItinerary? = null,
+    onResumeConsumed: () -> Unit = {},
+    /** Keeps the chooser's trip for offline, and how that stands. */
+    onSaveTrip: (() -> Unit)? = null,
+    saveTrip: SaveTripPill = SaveTripPill.IDLE,
+    /** The name of the trip's start, null for the user's own position. */
+    originName: String? = null,
     onTimeSelected: (Int, Long?) -> Unit = { _, _ -> },
     transitPrefer: Set<Int> = emptySet(), // preferred vehicle kinds, transit only (issue #431)
     onTransitPrefer: (Set<Int>) -> Unit = {},
@@ -1656,6 +1651,13 @@ fun DirectionsPanel(
     val dark = isAppInDarkTheme()
     val ink = if (dark) InkDark else InkLight
     val dim = if (dark) DimDark else DimLight
+    // The transit trip whose own page is open, null for the list of options. Opening it also draws it on the map; Back, its
+    // close button, another mode or a new search return to the list.
+    var detailTrip by remember(destinationName) { mutableStateOf(resumeTrip) }
+    LaunchedEffect(resumeTrip) { if (resumeTrip != null) { detailTrip = resumeTrip; onTransitPreview(resumeTrip, true); onResumeConsumed() } }
+    val closeDetail = { detailTrip?.let { onTransitPreview(it, false) }; detailTrip = null }
+    LaunchedEffect(currentMode, transitLoading) { if (currentMode != TravelMode.TRANSIT || transitLoading) closeDetail() }
+    val detail = detailTrip.takeIf { currentMode == TravelMode.TRANSIT }
     // Keyed to the destination so opening directions for a different place starts
     // expanded again instead of inheriting the previous session's collapsed state.
     val collapsed = remember(destinationName) { mutableStateOf(false) }
@@ -1669,11 +1671,17 @@ fun DirectionsPanel(
     val bodyMax = (LocalConfiguration.current.screenHeightDp * 0.58f).let { cap -> bodyMaxDp?.let { minOf(cap, it) } ?: cap }
     val dirH = remember(destinationName) { Animatable(if (collapsed.value) 0f else bodyMax) }
     RoutePanelBack(collapsed.value) { collapsed.value = false }
+    BackHandler(enabled = detail != null && !collapsed.value) { closeDetail() }
     val dirSettle = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
     val dirDecay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
     val dirScope = rememberCoroutineScope()
     val dirDensity = LocalDensity.current
     val dirBodyScroll = rememberScrollState()
+    // A trip's page starts at its top, and the list comes back where it was.
+    var listScroll by remember(destinationName) { mutableStateOf(0) }
+    LaunchedEffect(detail != null) {
+        if (detail != null) dirBodyScroll.scrollTo(0) else { withFrameNanos { }; dirBodyScroll.scrollTo(listScroll) }
+    }
     LaunchedEffect(collapsed.value) {
         onCollapsedChange(collapsed.value)
         val target = if (collapsed.value) 0f else bodyMax
@@ -1780,7 +1788,9 @@ fun DirectionsPanel(
             // opens, so it's the active surface (else focus stays on the search bar behind it).
             // No-op under touch.
             val dirAutoFocus = rememberDpadAutoFocus()
-            if (googleHeader) {
+            if (detail != null) {
+                TransitDetailHeader(detail, dark, ink, dim, onBack = closeDetail)
+            } else if (googleHeader) {
                 Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         modeTitle(currentMode),
@@ -1832,6 +1842,13 @@ fun DirectionsPanel(
                       .nestedScroll(dirConn)
                       .verticalScroll(dirBodyScroll),
               ) {
+            if (detail != null) {
+                val origin = originName ?: stringResource(R.string.mapscreen_your_location)
+                TransitTripDetail(
+                    detail, remember(detail, origin, destinationName) { tripRows(detail, origin, destinationName) },
+                    sameChainLater(transit.take(6), detail), dark, ink, dim, onWalkDirections,
+                )
+            } else {
             Spacer(Modifier.height(10.dp))
             // Scrollable so all four mode pills keep full size on a narrow screen — without this the
             // 4th (Bike) overflowed the row and got clipped to the edge as an icon-only stub.
@@ -1841,7 +1858,7 @@ fun DirectionsPanel(
             ) {
                 listOf(
                     Triple(TravelMode.DRIVE, stringResource(R.string.place_mode_drive), Sym.DirectionsCar),
-                    Triple(TravelMode.TRANSIT, stringResource(R.string.place_mode_transit), Sym.DirectionsBus),
+                    Triple(TravelMode.TRANSIT, stringResource(transitModeLabelRes()), Sym.DirectionsBus),
                     Triple(TravelMode.WALK, stringResource(R.string.place_mode_walk), Sym.DirectionsWalk),
                     Triple(TravelMode.BICYCLE, stringResource(R.string.place_mode_bike), Sym.DirectionsBike),
                 ).forEach { (mode, label, icon) ->
@@ -1852,7 +1869,7 @@ fun DirectionsPanel(
                     FilterChip(
                         selected = currentMode == mode,
                         onClick = { onModeSelected(mode) },
-                        label = { Text(eta ?: label) },
+                        label = { Text(eta?.let(::tabEta) ?: label) },
                         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         shape = androidx.compose.foundation.shape.CircleShape,
                         modifier = (if (mode == TravelMode.DRIVE) Modifier.focusRequester(dirAutoFocus) else Modifier)
@@ -1990,7 +2007,7 @@ fun DirectionsPanel(
                 TrafficOnTapRow(onShowTraffic, ink, Modifier.padding(top = 8.dp))
             }
             if (currentMode == TravelMode.TRANSIT) {
-                TransitBoard(transit, transitLoading, ink, dim, dark, onWalkDirections, onStartTransit, onTransitPreview)
+                TransitBoard(transit, transitLoading, ink, dim, dark, onOpen = { listScroll = dirBodyScroll.value; detailTrip = it; onTransitPreview(it, true) }, googleStyle = googleHeader)
             } else {
                 if (currentMode == TravelMode.BICYCLE) BikeShareSection(ink, dim, dark)
                 Spacer(Modifier.height(12.dp))
@@ -2052,7 +2069,9 @@ fun DirectionsPanel(
                     }
                 }
             }
+            }
               }
+                if (detail != null) TransitTripBar(detail, destinationName, dark, ink, dim, saveTrip, onSaveTrip) { onStartTransit(detail) }
                 if (routes.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2086,7 +2105,8 @@ fun DirectionsPanel(
             // Grows in only over the SAME last-160dp window the body fades out in - starting
             // it at the first pixel of travel had two Start buttons on screen mid-drag.
             app.vela.ui.SheetFold(startComposed, { ((160f - dirH.value) / 160f).coerceIn(0f, 1f) }) {
-                Button(
+                if (detail != null) TransitTripBar(detail, destinationName, dark, ink, dim, saveTrip, onSaveTrip) { onStartTransit(detail) }
+                else Button(
                     onClick = startClick,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp),
                 ) {
@@ -2440,21 +2460,21 @@ private fun TransitBoard(
     ink: Color,
     dim: Color,
     dark: Boolean,
-    onWalkDirections: suspend (LatLng, LatLng) -> List<String> = { _, _ -> emptyList() },
-    onStartTransit: (TransitItinerary) -> Unit = {},
-    onPreview: (TransitItinerary, Boolean) -> Unit = { _, _ -> },
+    onOpen: (TransitItinerary) -> Unit = {},
+    /** The rows of the Google-style picker instead of cards. */
+    googleStyle: Boolean = false,
 ) {
-    Spacer(Modifier.height(10.dp))
-    when {
-        loading -> Row(
+    Spacer(Modifier.height(if (googleStyle) 4.dp else 10.dp))
+    when (transitListPhase(loading, trips.size)) {
+        TransitListPhase.LOADING -> Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Text(stringResource(R.string.place_finding_transit), style = MaterialTheme.typography.bodyMedium, color = dim)
         }
-        trips.isEmpty() -> Text(stringResource(R.string.place_no_transit), style = MaterialTheme.typography.bodyMedium, color = dim)
-        else -> {
+        TransitListPhase.EMPTY -> Text(stringResource(R.string.place_no_transit), style = MaterialTheme.typography.bodyMedium, color = dim)
+        TransitListPhase.ROWS -> {
             // One shared clock so every row's "departs in X min" countdown ticks together
             // (recomputed each minute against the parsed departure epochs).
             val nowSec by produceState(initialValue = app.vela.ui.DemoClock.nowSec()) {
@@ -2463,84 +2483,13 @@ private fun TransitBoard(
                     value = app.vela.ui.DemoClock.nowSec()
                 }
             }
-            // A new set of results drops the expansions kept for the old one (issue #812).
-            LaunchedEffect(trips) { app.vela.ui.TransitExpanded.prune(trips.map { app.vela.ui.TransitExpanded.keyOf(it) }) }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                trips.take(6).forEach { TransitRow(it, nowSec, ink, dim, dark, onWalkDirections, onStartTransit, onPreview) }
-            }
-        }
-    }
-}
-
-/** Full-screen step-by-step transit guidance (Moovit-style): the current leg large, the remaining
- *  legs as a timeline, Back / Next controls. Advances automatically as GPS reaches each leg's end. */
-@Composable
-fun TransitNavSheet(
-    nav: TransitNavState,
-    onNext: () -> Unit,
-    onBack: () -> Unit,
-    onEnd: () -> Unit,
-    onWalkDirections: suspend (LatLng, LatLng) -> List<String>,
-    modifier: Modifier = Modifier,
-) {
-    val dark = isAppInDarkTheme()
-    val ink = if (dark) InkDark else InkLight
-    val dim = if (dark) DimDark else DimLight
-    val itin = nav.itinerary
-    val step = itin.steps.getOrNull(nav.stepIndex)
-    // A BOTTOM PANE, not a full-screen takeover (issue #232, 2026-08-08): the top half stays live
-    // map, where the guided itinerary draws (colored ride legs + stop dots + dotted walks) and
-    // the camera frames the CURRENT leg, re-framing on each advance — the old full-screen sheet
-    // hid the map entirely and the guidance read as a text list ("it just tells you the
-    // instructions"). Same top-aligned-pane grammar as Street View's half-screen viewer.
-    Surface(
-        modifier.coversMap().fillMaxWidth().fillMaxHeight(0.48f),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        shadowElevation = 4.dp,
-        color = if (dark) SheetDark else SheetLight,
-    ) {
-        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (nav.arrived) stringResource(R.string.transit_nav_arrived)
-                    else "${nav.stepIndex + 1} / ${itin.steps.size}",
-                    style = MaterialTheme.typography.titleMedium, color = dim, modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onEnd) { Icon(Sym.Close, contentDescription = stringResource(R.string.place_close_directions), tint = dim) }
-            }
-            Spacer(Modifier.height(8.dp))
-            // The legs scroll in all the room between the header and the buttons, so Back and Next
-            // stay at the bottom on every card (issue #831) and a leg with its walk steps or stops
-            // open never squeezes them (issue #853).
-            val scroll = rememberScrollState()
-            LaunchedEffect(nav.stepIndex) { scroll.scrollTo(0) }
-            Column(Modifier.weight(1f).verticalScroll(scroll)) {
-                // Current leg, large. Keyed on the step, so a leg left open closes on Next.
-                if (step != null && !nav.arrived) key(nav.stepIndex) {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SheetPalette.row(dark)).padding(14.dp),
-                    ) { TransitStepRow(step, ink, dim, onWalkDirections) }
-                } else {
-                    Text(itin.arrivalText?.let { stringResource(R.string.place_arrive_approx, it) } ?: "", style = MaterialTheme.typography.bodyLarge, color = ink)
-                }
-                Spacer(Modifier.height(16.dp))
-                // Remaining legs as a compact timeline.
-                val remaining = itin.steps.drop(nav.stepIndex + 1)
-                if (remaining.isNotEmpty()) {
-                    Text(stringResource(R.string.transit_nav_next), style = MaterialTheme.typography.labelMedium, color = dim)
-                    Spacer(Modifier.height(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { remaining.forEach { TransitStepRow(it, ink, dim) } }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(onClick = onBack, enabled = nav.stepIndex > 0, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_back))
-                }
-                // The last card's button ends the guidance (issue #811): Next had nothing left
-                // to advance to and only said the arrival line again.
-                Button(onClick = if (nav.arrived) onEnd else onNext, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(if (nav.arrived) R.string.nav_done else R.string.transit_nav_next))
+            val shown = (if (googleStyle) transitRows(trips) else trips).take(6)
+            Column(verticalArrangement = Arrangement.spacedBy(if (googleStyle) 0.dp else 8.dp)) {
+                shown.forEachIndexed { i, t ->
+                    if (googleStyle) {
+                        if (i > 0) HorizontalDivider(color = dim.copy(alpha = 0.25f))
+                        TransitOptionRow(t, nowSec, alsoFrom(trips, t), ink, dim, dark, onOpen)
+                    } else TransitRow(t, nowSec, ink, dim, dark, onOpen = onOpen)
                 }
             }
         }
@@ -2575,7 +2524,7 @@ private fun departsInLabel(depEpochSec: Long?, nowSec: Long): String? {
 }
 
 @Composable
-private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color, dark: Boolean, onWalkDirections: suspend (LatLng, LatLng) -> List<String> = { _, _ -> emptyList() }, onStartTransit: (TransitItinerary) -> Unit = {}, onPreview: (TransitItinerary, Boolean) -> Unit = { _, _ -> }) {
+private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color, dark: Boolean, onWalkDirections: suspend (LatLng, LatLng) -> List<String> = { _, _ -> emptyList() }, onStartTransit: (TransitItinerary) -> Unit = {}, onPreview: (TransitItinerary, Boolean) -> Unit = { _, _ -> }, onOpen: ((TransitItinerary) -> Unit)? = null) {
     // Held outside the row (issue #812): the row leaves composition when the sheet drops to its
     // card and came back collapsed, with its itinerary still drawn on the map.
     val expandedKey = app.vela.ui.TransitExpanded.keyOf(t)
@@ -2597,7 +2546,10 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (canExpand) Modifier.dpadHighlight(RoundedCornerShape(12.dp)).clickable { app.vela.ui.TransitExpanded.open[expandedKey] = !expanded; onPreview(t, !expanded) } else Modifier)
+                .then(if (canExpand) Modifier.dpadHighlight(RoundedCornerShape(12.dp)).clickable {
+                    // A transit option opens its own page; a bike-share trip opens in place.
+                    if (onOpen != null) onOpen(t) else { app.vela.ui.TransitExpanded.open[expandedKey] = !expanded; onPreview(t, !expanded) }
+                } else Modifier)
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (expanded) 6.dp else 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2645,7 +2597,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
                 }
                 if (canExpand) {
                     Icon(
-                        if (expanded) Sym.ExpandLess else Sym.ExpandMore,
+                        if (onOpen != null) Sym.ChevronRight else if (expanded) Sym.ExpandLess else Sym.ExpandMore,
                         contentDescription = if (expanded) stringResource(R.string.place_hide_steps) else stringResource(R.string.place_show_steps),
                         tint = dim,
                         modifier = Modifier.padding(start = 4.dp).size(20.dp),
@@ -2730,7 +2682,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
 /** One leg in the expanded drill-down: a mode glyph + the line/"Walk" title and a
  *  times·duration·distance subtitle ("Bus 42B / 5:48 AM – 6:41 AM · 53 min"). */
 @Composable
-private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirections: suspend (LatLng, LatLng) -> List<String> = { _, _ -> emptyList() }) {
+internal fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirections: suspend (LatLng, LatLng) -> List<String> = { _, _ -> emptyList() }) {
     // Walk leg — "Walk · 11 min · 0.5 mi", tap to expand turn-by-turn walking directions
     // (fetched on demand via the walk router between this leg's endpoints).
     if (s.line == null) {
@@ -3030,209 +2982,6 @@ private fun DepartureLineRow(
     }
 }
 
-/**
- * The tap-through stop timeline for one route off the departure board. Reuses the proven
- * transit-itinerary parser: [MapViewModel.openRouteDetail] runs a keyless directions query
- * from the tapped stop toward the route's headsign, and the returned ride leg carries the
- * board / intermediate / alight stops with per-stop times. We render them as a vertical
- * timeline; tapping any stop opens that stop's own board (via [onStopTap]) so the user can
- * keep tapping down the line, mirroring Google's tap-through.
- */
-@Composable
-fun RouteDetailSheet(
-    step: TransitStep?,
-    title: String?,
-    loading: Boolean,
-    onClose: () -> Unit,
-    onStopTap: (TransitStopTime) -> Unit,
-) {
-    BackHandler(enabled = app.vela.ui.LocalSheetActive.current, onBack = onClose)
-    // D-pad: place focus on the back arrow when the sheet opens (same convention as the reviews page),
-    // so a D-pad-only user can immediately scroll the timeline / step onto a stop with no wake-up press.
-    val backFocus = rememberDpadAutoFocus()
-    val dark = isAppInDarkTheme()
-    val ink = if (dark) InkDark else InkLight
-    val dim = if (dark) DimDark else DimLight
-    val lineColor = parseHexColor(step?.line?.colorHex) ?: MaterialTheme.colorScheme.primary
-    // The full ordered call list: the stops the run ALREADY passed (grayed above, Google-style),
-    // then board, the in-betweens, and alight. Board/alight are often absent from
-    // intermediateStops, so stitch them on the ends and de-dupe by name.
-    val prior = step?.priorStops ?: emptyList()
-    val stops = remember(step) {
-        val mid = step?.intermediateStops ?: emptyList()
-        buildList {
-            addAll(prior)
-            step?.boardStop?.let { add(it) }
-            addAll(mid)
-            step?.alightStop?.let { a -> if (mid.none { it.name == a.name } && step.boardStop?.name != a.name) add(a) }
-        }
-    }
-    // The map draws nothing under the page. Not while it slides away: the map comes back under it.
-    app.vela.ui.map.CoversWholeMap(on = app.vela.ui.LocalSheetActive.current)
-    Surface(Modifier.fillMaxSize().coversMap(), color = if (dark) SheetDark else SheetLight) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // Header: back + the route pill + headsign.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                IconButton(onClick = onClose, modifier = Modifier.focusRequester(backFocus).dpadHighlight()) {
-                    Icon(Sym.ArrowBack, contentDescription = stringResource(R.string.place_close), tint = ink)
-                }
-                step?.line?.let { LinePill(it) }
-                Text(
-                    routeDetailHeader(title, step?.headsign, step?.line?.name),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ink,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            step?.numStops?.let { n ->
-                Text(
-                    pluralStringResource(R.plurals.place_transit_stops, n, n),
-                    style = MaterialTheme.typography.labelMedium, color = dim,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
-                )
-            }
-            HorizontalDivider(color = SheetPalette.row(dark))
-            if (stops.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (loading || step == null) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    else Text(stringResource(R.string.route_detail_unavailable), style = MaterialTheme.typography.bodyMedium, color = dim)
-                }
-                return@Column
-            }
-            // Open ON the boarding stop; the already-passed stops are a scroll-up away.
-            val listState = rememberLazyListState(initialFirstVisibleItemIndex = prior.size)
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 4.dp), state = listState) {
-                itemsIndexed(stops) { i, stop ->
-                    val isBoard = i == prior.size
-                    val isLast = i == stops.lastIndex
-                    RouteStopRow(stop, lineColor, ink, dim, isBoard, isLast, dark, past = i < prior.size, isTop = i == 0, onClick = { onStopTap(stop) })
-                }
-            }
-        }
-    }
-}
-
-/** One stop in the [RouteDetailSheet] timeline: a colored connector rail with a node, the stop
- *  name (board/alight emphasized), its call time in normal ink (the boarding stop's - the next
- *  departure - a step bigger) and a small status word under the time: a green "Live" when the
- *  agency feed adjusted this stop's time, else "Scheduled" (Google's treatment). The whole row
- *  taps through; a hairline between rows (inset past the rail, so the line stays continuous)
- *  separates the stops. */
-@Composable
-private fun RouteStopRow(
-    stop: TransitStopTime,
-    lineColor: Color,
-    ink: Color,
-    dim: Color,
-    isFirst: Boolean,
-    isLast: Boolean,
-    dark: Boolean,
-    past: Boolean = false, // the run already called here - grayed, no status word (Google-style)
-    isTop: Boolean = isFirst, // first VISIBLE row (no rail above); differs from isFirst when priors show
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .dpadHighlight(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 6.dp, end = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Vertical rail + node, drawn so the line is continuous between rows. Board/alight get a
-            // bigger node; intermediate stops a smaller one - all solid in the line color so they read
-            // on any sheet background.
-            val big = isFirst || isLast
-            // Passed stops gray their node and the rail segments touching them, so the colored
-            // line visually STARTS at the boarding stop (Google's treatment).
-            val nodeColor = if (past) dim.copy(alpha = 0.45f) else lineColor
-            val topRail = if (past || isFirst) dim.copy(alpha = 0.45f) else lineColor
-            val bottomRail = if (past) dim.copy(alpha = 0.45f) else lineColor
-            Box(Modifier.width(24.dp).fillMaxHeight().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
-                if (!isTop) Box(Modifier.width(3.dp).fillMaxHeight(0.5f).align(Alignment.TopCenter).background(topRail))
-                if (!isLast) Box(Modifier.width(3.dp).fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(bottomRail))
-                Box(Modifier.size(if (big) 14.dp else 9.dp).clip(CircleShape).background(nodeColor))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(
-                stop.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isFirst || isLast) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (past) dim else ink,
-                maxLines = 2,
-                modifier = Modifier.weight(1f).padding(vertical = 14.dp),
-            )
-            stop.timeText?.let { time ->
-                // Realtime = the feed gave this stop an adjusted time distinct from the timetable.
-                val live = stop.scheduledText != null && stop.scheduledText != stop.timeText
-                Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Google's treatment for a moved time: the timetable time crossed out
-                        // beside the live one, green when on time or early, red when late.
-                        if (live && !past && !stop.canceled) {
-                            Text(
-                                stop.scheduledText!!,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = dim,
-                                textDecoration = TextDecoration.LineThrough,
-                                modifier = Modifier.padding(end = 6.dp),
-                            )
-                        }
-                        Text(
-                            time,
-                            style = if (isFirst) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isFirst) FontWeight.SemiBold else FontWeight.Normal,
-                            color = when {
-                                stop.canceled || past -> dim
-                                live && (stop.delayMin ?: 0) > 0 -> SheetPalette.TrafficRed
-                                live -> SheetPalette.TrafficGreen
-                                else -> ink
-                            },
-                            textDecoration = if (stop.canceled) TextDecoration.LineThrough else null,
-                        )
-                    }
-                    // Passed stops carry no status word - the gray says it already.
-                    if (!past) {
-                        Text(
-                            stringResource(
-                                when {
-                                    stop.canceled -> R.string.place_transit_cancelled
-                                    live -> R.string.place_transit_live
-                                    else -> R.string.place_transit_scheduled
-                                },
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when {
-                                stop.canceled -> SheetPalette.TrafficRed
-                                live -> SheetPalette.TrafficGreen
-                                else -> dim
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        // Separator between stops, drawn INSIDE the row's bottom edge and inset past the rail:
-        // an item-level divider would open a visible gap in the connector line.
-        if (!isLast) {
-            HorizontalDivider(
-                Modifier.align(Alignment.BottomCenter).padding(start = 40.dp),
-                // A step above the row-surface tint: SheetPalette.row was near-invisible on the
-                // dark sheet (user 2026-07-13).
-                color = dim.copy(alpha = 0.35f),
-            )
-        }
-    }
-}
-
 private fun modeIcon(mode: TransitMode) = when (mode) {
     TransitMode.BUS -> Sym.DirectionsBus
     TransitMode.SUBWAY -> Sym.DirectionsSubway
@@ -3368,7 +3117,7 @@ private fun BikeShareTripCard(t: TransitItinerary, selected: Boolean, ink: Color
 
 /** The bike-share accent: the stations' badge and the map's cycleways ([app.vela.ui.map.BikeShareMapLayer]). */
 @Composable
-private fun bikeShareTeal(): Color =
+internal fun bikeShareTeal(): Color =
     Color(if (isAppInDarkTheme()) app.vela.ui.map.BikeShareMapLayer.FILL_DARK else app.vela.ui.map.BikeShareMapLayer.FILL_LIGHT)
 
 /** The Bike tab's "Bike share" chip (SPEC 8, Bike share in directions): flips
@@ -3402,7 +3151,7 @@ private fun bikeShareCountColor(n: Int, dim: Color): Color = when {
  *  free bikes where the bike is taken, the free docks where it is returned when the feed gives
  *  them. Nothing until the counts have landed. Lined up under the station's name. */
 @Composable
-private fun BikeShareStopCount(s: TransitStep, pickup: Boolean, dim: Color) {
+internal fun BikeShareStopCount(s: TransitStep, pickup: Boolean, dim: Color) {
     app.vela.ui.map.BikeShareCounts.version.intValue // redraws when the counts land
     val rental = s.rental
     val stop = if (pickup) s.boardStop else s.alightStop
@@ -3425,7 +3174,7 @@ private fun BikeShareStopCount(s: TransitStep, pickup: Boolean, dim: Color) {
  *  from the bike router through [app.vela.ui.RouteActions.bikeDirections], as a walk leg's come
  *  from the walk router (SPEC 8, Bike share in directions). */
 @Composable
-private fun BikeShareRideSteps(s: TransitStep, label: String, dim: Color) {
+internal fun BikeShareRideSteps(s: TransitStep, label: String, dim: Color) {
     val from = s.boardStop?.location
     val to = s.alightStop?.location
     val fetch = app.vela.ui.RouteActions.bikeDirections
@@ -3498,7 +3247,7 @@ internal fun routeDetailHeader(title: String?, headsign: String?, pillName: Stri
  *  system to the bike-share teal. A color that would melt into the sheet (a white line on the
  *  light sheet) keeps its fill and gets a thin outline ([BadgeContrast]). */
 @Composable
-private fun LinePill(line: TransitLine) {
+internal fun LinePill(line: TransitLine) {
     val fallback = if (line.mode == TransitMode.BIKE_SHARE) bikeShareTeal() else MaterialTheme.colorScheme.primary
     val bg = parseHexColor(line.colorHex) ?: fallback
     val fg = parseHexColor(line.textColorHex) ?: if (bg.luminance() > 0.5f) Color(0xFF202124) else Color.White
@@ -3518,7 +3267,7 @@ private fun LinePill(line: TransitLine) {
     }
 }
 
-private fun transitModeIcon(mode: TransitMode) = when (mode) {
+internal fun transitModeIcon(mode: TransitMode) = when (mode) {
     TransitMode.BUS -> Sym.DirectionsBus
     TransitMode.TRAM -> Sym.Tram
     TransitMode.SUBWAY -> Sym.DirectionsSubway
@@ -3530,7 +3279,7 @@ private fun transitModeIcon(mode: TransitMode) = when (mode) {
 }
 
 /** Parse a CSS hex color ("#rrggbb" / "#rgb"); null if absent/malformed. */
-private fun parseHexColor(hex: String?): Color? {
+internal fun parseHexColor(hex: String?): Color? {
     val h = hex?.trim()?.removePrefix("#") ?: return null
     return runCatching {
         when (h.length) {
@@ -5397,7 +5146,7 @@ internal fun Place.isListing(): Boolean =
 
 /** Lay a child out wider than its parent's padding allows, by [start] and [end], so a row can run
  *  edge to edge inside a padded column. */
-private fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { m, c ->
+internal fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { m, c ->
     if (!c.hasBoundedWidth) {
         val p = m.measure(c)
         return@layout layout(p.width, p.height) { p.place(0, 0) }

@@ -407,6 +407,8 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `phone` | `[1][178][0][0]` | |
 | `priceText` | `[1][4][2]` | a range such as "$10-20"; `SearchParser.priceLevelOf` derives the 1 to 4 level |
 | `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
+| `zone` | `[1][30]` | the place's IANA zone id ("Europe/London"); calibration key `zone`. `PlaceZoneParser` feeds it to `PlaceZones` |
+| `zoneRules` | `[0][5][1][0]` | on a focused result: `[id, names, standardOffsetMinutes, [utcHour, dstMinutes, ...]]`, the zone's own rules (`PlaceZone.fromBlock`); calibration key `zoneRules` |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
@@ -513,6 +515,26 @@ This runs with the search when Settings > Search "Find other locations automatic
 the reply returns `SearchResult.focus`, the list ends in a "Show other locations" row
 (`MapUiState.resultsBranches`), and the tap calls `searchBranches` and frames every branch
 (`resultsBranchesLoaded` lifts the hold-view rule).
+
+#### A place's own clock
+
+`PlaceZones` (`core/util/PlaceZone.kt`) holds the time zone of every place a reply described this
+session, so a time can be read in the place's clock and not the phone's. `PlaceZoneParser` fills it
+from each search reply: the zone id per result, and on a focused result the zone's rules block. A
+zone is looked up by feature id, else by the nearest described place within 60 km, else it is
+unknown and the caller keeps the phone's clock. Offsets follow Google's rules from their first
+transition on, so a phone with a stale zone database stays right after a law change; before that
+the phone's table for the id answers. `PlaceZone.epochSec` inverts `localDateTime`, taking the later
+instant in a repeated hour and the instant after the jump in a skipped one. The table keeps at most
+2,000 feature ids and 300 location samples (one per 0.05 degree cell and zone) and is never
+written to disk.
+
+Hours are judged on that clock: the place sheet's "Open · Closes 9 PM" from the weekly hours, the Open
+now filter and "Include places opening soon" (`PlaceZones.localClock`), and the warning that a place
+closes before you arrive. For a place no reply has described, the sheet uses the one zone of the
+country it lies in (`SingleZoneCountry`: 150 countries and territories with a single clock, placed by
+the Natural Earth outlines of `SafetyCountryOutlines`), else the phone's clock. A country with several
+zones is not in that table.
 
 ### 3.3 Hours node
 
@@ -2758,6 +2780,14 @@ During a drive:
   stop's time, distance and arrival with "To <stop>" after them, and the car's travel estimate is
   the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
   and then the trip's end as destinations in order of arrival.
+- The arrival clock (`formatArrivalClock`, `core/util/ArrivalClock`) is read in the destination's own
+  time zone, as Google's does. `NavController` sets `ArrivalClock.destination` at a start and at a
+  demo drive (`ArrivalClock.zoneForDestination`) from `PlaceZones` (the picked place when it is within
+  1 km of the destination, else the nearest described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
+  from the phone's offset now, the time carries a suffix: the platform's short zone name ("PST",
+  "EDT") where the locale has one, else "GMT+9", "GMT+5:30", "GMT-3". The phone's offset is read
+  at the call, the destination's at the arrival instant, so a daylight change on the way moves the
+  clock and the suffix. With no known zone the phone's clock is shown with no suffix.
 
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm
@@ -7906,6 +7936,26 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.14 Saved trips
+
+- "Save trip" on a place and on a transit trip's page (`SavedTripsControl`, `TripSaver`) keeps everything the way there needs
+  with no signal: the place with its reviews and up to 12 photos, up to three drives with their turns, up to two drives back, the
+  walk (up to 15 km), the departures of the rest of the day, Street View at the end and the last turns (up to four panoramas),
+  and the map along the roads. It starts from the user's position, or from the start the route picker shows.
+- A card lists the six parts while they save and stays until it is closed. A part says what it got ("3 routes, 2 way back"), that the
+  provider had nothing, or why it failed or was skipped; none claims more than is on the phone.
+- The map is a band 700 m either side of the routes at street zooms, 1.5 km around the place, and the whole trip at overview
+  zooms (`TripBundles.corridorBoxes`), at most 6,000 tiles. On a metered network a map over about 40 MB waits for Wi-Fi.
+- Transit is asked for now, every two hours until midnight at the place, and the last service: at most seven requests, one after
+  another. Offline the trips still ahead are listed, or the whole saved list with a note when all have left.
+- Offline, the ordinary screens read the copies: the place page and its street picture, the route picker (a trip to within 200 m of
+  the saved place, from within 2 km of its start, and the way back), Street View, and the map on and off a drive. The search page finds
+  a trip's destination by name. A line says when the trip was saved. Online nothing is read from it.
+- Settings > Offline maps > Saved trips lists them with their size, and opens, updates, opens the way back of or deletes one.
+  A trip is a folder under `files/tripbundles`, written to a new file and renamed; updating keeps the old one until the new one
+  is complete. All of them hold at most 400 MB, maps not counted. "Delete all offline data" deletes them.
+- A saved route (section 5.7) is a trip's ends and stops, planned again when it is opened. A saved trip is its data.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
@@ -9592,7 +9642,7 @@ The Transitous address, an off switch and the dials named below are in the remot
 | --- | --- |
 | Departure boards | Transitous: every route at a stop, realtime lateness, agency colors. Google's place page, which embeds as little as one route at a hub, is the fallback. A realtime time more than `Transitous.EARLY_DOUBT_S` (180 s) before its timetable time is replaced by the timetable time and loses its realtime mark (`trustLive`), on boards, trip stop lists and planned legs: a vehicle waiting to start its run is predicted as already on its way. |
 | Stop icons | Transitous positions from z15 (`transitStopsMinZoom`, 15 to 18); OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. The box is asked through `ViewFetch` (bike-share stations below), so a request that is out lands before the next view is asked. |
-| Route stop list | The run's own stops (`/trip` by the tapped run); the Google itinerary as fallback, its ride of the tapped line only (`BoardRide.pick`: the board label equals the line's name or its first token, nearest boarding wins). No ride of that line shows no list ("Route details unavailable"). |
+| A line's page | The run's own stops and path (`/trip` by the tapped run); the Google itinerary as fallback, its ride of the tapped line only (`BoardRide.pick`: the board label equals the line's name or its first token, nearest boarding wins). No ride of that line shows no list ("Route details unavailable"). See "A line's page" below. |
 | Directions | Google's page, for traffic-aware times; `Transitous.plan` when Google is off, answers nothing, or answers with walking only. After a walk-only answer the planner's itineraries that ride something are listed first and Google's walk last (`TransitOrder.ridesBeforeWalk`); Google's feed misses lines the open feeds carry (Niš's suburban lines). |
 | Bike-share stations | Transitous `/api/v1/rentals` from z15, behind the "Bike share" layer, off by default. A tapped station opens a sheet with its counts. |
 | Bike-share trips | Transitous `/api/v1/plan` with `RENTAL`, on the Bike tab above the bike routes, behind its "Bike share" chip, off by default. |
@@ -9675,6 +9725,27 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   equally, a pill at the middle of each part (`lineSlice`).
 - Settings (`TransitLayer`): lines metro / trains, stop icons bus / metro / train, all on by
   default. A stop's kinds come from its Transitous `modes`.
+
+#### A line's page
+
+A row of a departure board opens the line's page (`LinePage`), a sheet over the lower 55% of the map. A pull on its header or
+its list takes it up to the status bar; in landscape it takes the whole height. The place sheet under it waits off the screen
+and the locate button rides on the page.
+
+- Header: the mode, the line's badge in the feed's colors, the headsign, "from <stop>", and the board line's next runs as tabs
+  (up to 8). A tab, or a swipe across the list, fetches that run. A run without a trip id is asked of the directions as they
+  stand a minute before it leaves.
+- Rows: the stop, its status ("Scheduled" without a live time, else "On time", "N min late" or "N min early", "Departed..." for a
+  passed stop), the timetable time struck through when the live one moved, the platform where the source names it, and the
+  time. Stops the run already passed are folded behind "Show previous stops". The operator ends the list, linked where the
+  source gives its site.
+- Map (`LinePageEffect`): the run in the line's color, the part before your stop gray, its stops as dots (the ones in between
+  from zoom 12, names from zoom 13), framed from your stop to the end. Another stop's drawn lines are hidden meanwhile.
+- The line's way (`TripSheetWay`): a run whose source holds no path is laid along the mapped track (a bus: the streets) of the
+  z14 basemap tiles (`RoadNameTiles.waysAlong`, `TrackMatch`), with the transit layer's lines behind them for a train. Not
+  with "Use less data".
+- For a rail line without a trip id the headsign is also searched as a station, and of the stations so named the farthest is
+  taken as the line's end.
 
 #### Stops and boards
 
@@ -10043,6 +10114,19 @@ OpenStreetMap's own station objects decide.
 - `OsmStationsTest.replies` groups saved `map/stops` replies both ways for comparison
   (`-DvelaStations`, `-DvelaStopReplies`, `-DvelaStationsOut`).
 
+#### Lines of a stop
+
+- With "Draw a stop's lines" on (Settings > Map, `StopLinesPref`, key `stop_lines_on`, on by default),
+  opening a transit stop draws the lines that call there, each in its own color with a white casing
+  (`ui/map/StopLinesLayer.kt`). `StopLines.runs` takes the next run of each line and direction from the board,
+  the soonest first, at most 8. `Transitous.tripPath` reads each run's path (`/api/v1/trip`, `legGeometry`), 3
+  at a time. A Capitol Corridor train's reply was 8 KB on 2026-12-22.
+- A path is kept for the session (64 of them) and the board's 30 s refresh asks for nothing more. The other
+  direction of a line that runs within 60 m of the first is not drawn again.
+- The lines leave the map when the stop closes, directions open or a drive starts. Nothing is asked with "Use
+  less data" or offline. They sit over the roads and the transit highlight and under the place dots, the route
+  and every label (`MapLayerOrder.stopLines`).
+
 #### Bike-share stations
 
 - `BikeShareLayer` (key `bike_share_layer_on`, off by default) is the "Bike share" switch in
@@ -10166,12 +10250,35 @@ OpenStreetMap's own station objects decide.
   demand. `TransitOrder.byPreference` applies the route preference the planner lacks.
 - Durations Vela formats itself, the planner's included, use the platform's short units in
   every language but English ("6 h 16 min").
-- In the chooser an expanded row frames its legs; with none expanded the camera frames the
-  trip's own points (start, stops, destination). With the Google-style picker on, the transit
-  tab keeps the classic body under the picker's header.
-- The preview draws a ride along its real path where one is known, else straight lines through
+- The chooser lists the trips and the map draws the first one at once. A tap opens the trip's own page
+  (`TransitTripDetail`) and draws and frames that trip; Back, its close button, another mode or a new
+  search return to the list, where it was scrolled. With the Google-style picker on, the rows are
+  `TransitOptionRow`: the length large on the left, the clock window with the fare, the chain of walks (3
+  minutes and up) and lines, when and where it leaves with a live, delayed or early mark, the other
+  departures of its first line from the same stop ("Also scheduled at ...", two timetable clocks,
+  `alsoFrom`), and the first alert. A later run of the same chain is a row of its own and the same
+  vehicle twice is one (`transitRows`). A trip's two ends move by its first and last vehicle's delay
+  (`withLiveTimes`), and the countdown is to the first vehicle, not to the walk (`boardEpoch`). The
+  classic picker keeps its cards.
+- The page has the chain on top and one timeline under it (`tripRows`): the start, each walk with its
+  length and the wait after it, each ride with its boarding stop, line, headsign, status, time and
+  the next trips of the same chain, its stops behind "Ride N stops", and the destination. Below come the
+  service alerts with their long text and the agency's page, the fare, how to pay and the agency's
+  phone, "Add to Calendar" (the phone's calendar opens on a new event; nothing is stored before the
+  user saves it) and "Agency info", between thin rules. The rail has fixed measures. Start, Share and the trip's length and arrival stay at the bottom. A clock the feed
+  gave as text is shown as it is; one that is only an epoch is read in the stop's own time zone (`tripZone`).
+- `TransitTripExtrasLoader` fills in what Google's reply lacks, once per opened page and kept for 2
+  minutes: the fare (GTFS Fares v2, `withFares=true`) and alerts of the same trip at the open planner
+  (`TransitExtrasParser.match`: the same lines, boarding within 2 minutes), and for a ride leaving within 45
+  minutes how full its vehicle is, from the agency's live feed (`GtfsRtOccupancy`, matched by trip id
+  only). The feed is found in the Mobility Database's list (`FeedCatalog`, 0.3 MB, kept a week). A fare
+  that cannot be priced for every leg is not shown. Nothing is asked with "Use less data".
+- A trip whose printed ends do not agree with its length is rebuilt from its own legs (`tripTimes`).
+- "Transit" reads "Public transport" in English outside the US (`TransitTitle`).
+- The stop where a trip changes line is named on the map with the two lines ("A > B"), and the stops in
+  between show from zoom 12. The preview draws a ride along its real path where one is known, else straight lines through
   its stops, and a walk along the open router's foot route between its two ends, else a straight
-  line. Paths are looked up when a trip is expanded (the walks first, at most four of 40 m or more,
+  line. Paths are looked up when a trip is opened (the walks first, at most four of 40 m or more,
   then at most five rides; never offline or on a constrained link) and held in
   `ui/map/TransitShapes`. A walk's path starts and ends at the leg's own ends (the trip's start or
   end, or the stop), joined to where the router's line begins and ends. `Transitous.legShape` takes the open
@@ -10181,6 +10288,11 @@ OpenStreetMap's own station objects decide.
   straight line plus 500 m, is skipped. A bus without a path takes the road route through its
   stops (`busRoadPath`, at most `TRANSIT_ROAD_MAX_STOPS` (20) of them, both ends kept and the rest
   spread evenly) when that is at most 1.8 times their straight-line chain plus 300 m.
+- The guidance pane (`TransitGoSheet`) shows End, the time left over the arrival clock, the next ride's
+  line with its live state (`goStatus`), and every leg on one timeline with a mark on the current one; a tap
+  on a leg moves the guidance there. The map (`TransitGoMap`) draws the current leg alone: a walk as blue dots
+  along its walking route with its next turn and street, followed at zoom 16.5, or the ride in its line's
+  color with its stops, and hides the other stops' icons until the trip ends.
 - Guidance in a pocket (issue #880): `startTransitNav` starts `service/TransitGuideService`, a
   location foreground service that keeps the fixes and the voice going with the screen off, and
   `MapViewModel.publishTransitNotice` writes its card into `TransitGuide.notice` at every leg
@@ -11543,10 +11655,10 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   animated here. The nav bar and the step list share one height animation in `StepsSheet`, whose
   back handler finishes the close animation before clearing the state.
 - Transit guidance and the transit route-detail sheet use `SheetTransition` too. The guidance
-  pane's last card, "You have arrived", carries Done in place of Next and ends the guidance
-  (issue #811). Which itineraries are expanded in the directions panel is held in
-  `TransitExpanded`, keyed by the itinerary, so an expanded route survives the panel dropping
-  to its card (issue #812); a new set of results prunes the keys.
+  pane is `TransitGoSheet`; End leads back to the page the trip was started from
+  (`MapUiState.withTransitEnded`). Which bike-share trips are expanded in the Bike tab is held in
+  `TransitExpanded`, keyed by the itinerary, so an expanded trip survives the panel dropping
+  to its card (issue #812).
 - Outgoing content ignores pointer input, is hidden from accessibility, and reads
   `LocalSheetActive` as false, which disables its own back handlers.
 - Predictive back translates the current sheet by its measured height times the gesture

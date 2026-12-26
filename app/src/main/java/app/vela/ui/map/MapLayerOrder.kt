@@ -143,6 +143,8 @@ object MapLayerOrder {
         Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
+        // Beside the traffic and the drawn shapes, in the order they are switched on.
+        Group("lines of the open stop", 63, setOf("vela-stop-lines", "vela-stop-lines-casing"), highest = 66),
         Group("traffic raster", 64, setOf(TRAFFIC)),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
@@ -151,7 +153,8 @@ object MapLayerOrder {
         Group("route outlines", 72, ROUTE_PIECES.map { it + "-ol" }.toSet()),
         Group(
             "tracks and transit preview", 74,
-            setOf("vela-gpx-track-casing", "vela-gpx-track", "vela-transit-prev-walk", "vela-transit-prev-ride", "vela-transit-prev-stops"),
+            setOf("vela-gpx-track-casing", "vela-gpx-track", "vela-transit-prev-walk", "vela-transit-prev-ride", "vela-transit-prev-stops", "vela-line-page", "vela-line-page-stops"),
+            listOf("vela-transit-go-"),
         ),
         Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash", "vela-route-dash-past") + CAR_ROUTE.drop(1)),
         Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
@@ -180,7 +183,7 @@ object MapLayerOrder {
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
         Group("location", 185, setOf("vela-me-accuracy", "vela-me-accuracy-edge", "vela-me-arrow", "vela-me")),
-        Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
+        Group("on top", 190, setOf("vela-preview", "vela-line-page-names", "vela-transit-prev-transfer", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
         Group("car map marks", 190, CAR_MARKS.toSet()),
     )
 
@@ -397,6 +400,14 @@ object MapLayerOrder {
 
     fun transitLines(stack: LayerStack): Slot =
         stack.firstOf("vela-transit")?.let { Slot.Above(it) } ?: transit(stack)
+
+    /** The open stop's lines: above the roads, the transit highlight and the traffic, under the place dots, the route and every label. */
+    fun stopLines(stack: LayerStack): Slot =
+        stack.firstOf("vela-stop-lines-casing")?.let { Slot.Above(it) }
+            ?: stack.lowestIn(setOf("place dots"))?.let { Slot.Below(it) }
+            ?: routeFloor(stack)?.let { Slot.Below(it) }
+            ?: firstLabel(stack)?.let { Slot.Below(it) }
+            ?: Slot.Top
 
     fun transitLabels(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
 

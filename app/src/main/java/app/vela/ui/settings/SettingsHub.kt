@@ -335,6 +335,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Map
     R.string.settings_live_traffic to SettingsSection.MAP,
     R.string.settings_transit_layer to SettingsSection.MAP,
+    R.string.settings_stop_lines to SettingsSection.MAP,
     R.string.settings_topography to SettingsSection.MAP,
     R.string.settings_layers_button to SettingsSection.MAP,
     R.string.settings_transit_lines_metro to SettingsSection.MAP,
@@ -478,6 +479,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_clear_map_cache to SettingsSection.OFFLINE,
     R.string.settings_delete_offline_all to SettingsSection.OFFLINE,
     R.string.settings_offline_map_area to SettingsSection.OFFLINE,
+    R.string.settings_saved_trips to SettingsSection.OFFLINE,
     R.string.settings_offline_cached_places to SettingsSection.OFFLINE,
     R.string.settings_storage_title to SettingsSection.OFFLINE,
     R.string.settings_downloaded_title to SettingsSection.OFFLINE,
