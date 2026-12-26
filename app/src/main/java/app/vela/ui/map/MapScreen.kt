@@ -4045,7 +4045,7 @@ private fun MapSurface(
         onRoadLimitKmh = vm::onOverlayRoadLimit,
         speedOverlayOn = speedOverlayArmed, // motion-armed with hysteresis - NEVER on the parked browse map
 
-        trafficControls = state.trafficControls,
+        trafficControls = driveControls(state),
         flockCameras = state.flockCameras,
         speedCameras = state.speedCameras,
         // Hide the tapped stop's own badge while it is selected - the red selected-place pin
