@@ -9045,7 +9045,8 @@ tile. The pick runs off the main thread on camera idle and after every download 
   bundled Liberty pins an older tile snapshot than the one the cache holds. Without them, or with
   `offlineCachedStreets` at 0, the world archive mounts at every zoom and the other two cases
   stream the remote style.
-- The cache is MapLibre's ambient cache (50 MB, least recently used out first), filled by every
+- The cache is MapLibre's ambient cache (`LocalBasemapTiles.cacheBytes`: a twentieth of the free
+  space, 50 to 256 MB, least recently used out first), filled by every
   streamed tile and by the map saved along a route. OpenFreeMap serves tiles with a ten-year
   `max-age` and its TileJSON with one hour, neither `must-revalidate`, so an expired entry still
   draws. Tiles are found under the snapshot the cached TileJSON names, so those seen before
