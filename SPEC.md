@@ -8660,6 +8660,14 @@ shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, d
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.
 
+**Roads far out** (`GoogleRoads`, dial `googleRoadsFar`, on). From map zoom 9 to 15.5 the same tiles
+carry the roads as lines, classed by their type chain (`GRoad`: freeway, three ranks of highway, major,
+main, lesser, local, private, tunnel). They are drawn in two layers, all outlines and then all surfaces,
+with Google's widths from its style table and Vela's colors for the same classes. At rest, when the far
+level fills the screen and is the one the zoom asks for, the basemap's road lines end just past the
+whole zoom in use (`maxzoom`); they come back on the camera step that leaves it. Paths, rails and
+one-way arrows stay the basemap's. Not in a drive, not on the black or the classic palette.
+
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
 It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
