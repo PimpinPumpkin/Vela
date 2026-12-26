@@ -143,6 +143,8 @@
     <string name="settings_speed_cams_hint">Shows fixed radar and speed cameras mapped in OpenStreetMap. Fixed installations only; coverage follows the map, strongest in Europe. Off by default.</string>
     <string name="exp_chooser_fastest">Fastest route now</string>
     <string name="exp_chooser_slower">%1$s slower than the fastest route</string>
+    <string name="foot_climb_desc">Climb %1$s, descent %2$s</string>
+    <string name="foot_elevation_desc">Elevation, lowest %1$s, highest %2$s</string>
     <string name="exp_chooser_via">via %1$s</string>
     <string name="exp_chooser_options">Route options</string>
     <string name="exp_chooser_more">More options</string>

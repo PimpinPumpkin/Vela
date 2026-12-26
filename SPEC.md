@@ -153,6 +153,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     naming/               HybridRoute, LineNamer, RoadNameTiles
     RouteGeometry         OSRM steps, lanes, via snapping
     RouteEngine           on-phone routing interface
+    ElevationProfile, ElevationLoader, FarRoute, FarRouteTiming   route elevation from terrain tiles; the 500 km switch
     ObfRouteEngine        OsmAnd router over .obf files
     ValhallaRouter        bicycle routing, map matching
     RouteCorridor         search along a route; ahead() during a drive
@@ -5649,6 +5650,30 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   `#7FA9F0` in `#3566C4` on the light map, `#7C9FE0` in `#0E2247` on AMOLED, `#DCE7FF` in
   `#2F7BF0` on the dark map, where a mid blue is the roads' own family. A plain gray reads as
   one more road on a dense grid.
+
+### 4.8a Route elevation profile
+
+`ElevationProfile` (`core/data`) is the height of a walk or bike route along its line. The route panel shows
+the climb and descent under the time (`FootClimbLine`, "↑12 m ↓87 m", feet with imperial units; nothing on a flat
+route) and, once the panel is pulled up, a small chart with the highest and lowest point (`FootElevationChart`). Both
+ask only while they are on screen, and leave no gap without a profile. A drive shows neither.
+
+- Heights come from the open terrarium tiles (`s3.amazonaws.com/elevation-tiles-prod`, AWS Open Data), read at one
+  zoom (12, pixels about 30 m wide at 38 degrees north), so a route needs a handful of tiles. A pixel's height is
+  `R * 256 + G + B / 256 - 32768` meters, read with a bilinear blend of the four pixels around the point.
+- `Terrarium.sample` takes a point every 40 m along the line, stretched so a route has at most 200, the ends
+  included, the short way round the antimeridian. `ElevationProfile` holds the distances and heights, the lowest
+  and highest point, and the total climb and descent: a rise or fall counts only once it passes 3 m, since a
+  smaller wobble is the data, not a hill.
+- `ElevationLoader.load` fetches the tiles (twelve decoded tiles in memory, the PNGs on disk under `elevation/`
+  capped at 6 MB, oldest deleted first, a body over 400 KB refused as it streams) and keeps eight profiles by route.
+  Any failure (offline, a missing tile, a bad PNG) answers null and the chart is simply not drawn. Low data mode
+  turns it off. A cached file that does not decode is dropped and fetched again.
+- `FarRoute` marks a trip of 500 km or more (the endpoints, or the route's own length). A far route carries 200,000
+  line points, and each extra built for it is another reply of that size on the Java heap, so it does not ask for
+  the elevation tiles (nor, in later changes, the other modes' times or the road-feature regions).
+  `FarRouteTiming.log` writes `stage`, elapsed milliseconds and the heap in use under the tag `VelaFarRoute`, never a
+  coordinate or a name.
 
 ### 4.9 Road furniture, cameras and alerts
 

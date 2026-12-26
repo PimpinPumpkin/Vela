@@ -180,6 +180,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   with a toll price asks first. "Avoid tolls this trip" plans the trip again without them and
   leaves the saved Avoid tolls choice alone; Continue starts the drive. A drive started from
   Android Auto does not ask.
+- A walk or bike route shows how much it climbs and descends, and a small chart of its height with
+  the highest and lowest point.
 - Walking uses the open foot router, its sidewalks named after their streets from the map, and a
   crossing between two sidewalks is no turn. The dots already walked or ridden past turn gray. A walk started a corner or two along says nothing of
   the corners behind. "Bike routes prefer bike lanes and quiet streets" is on by default.
