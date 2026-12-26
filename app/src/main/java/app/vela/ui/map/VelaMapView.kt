@@ -9984,7 +9984,8 @@ private fun modernGround(dark: Boolean, amoled: Boolean): Boolean =
 @Composable
 private fun DriveGroundEffect(styleRef: Style?, dark: Boolean, amoled: Boolean, drive: Boolean) {
     LaunchedEffect(drive, styleRef) {
-        val style = styleRef ?: return@LaunchedEffect
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val style = styleRef?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         // Only a style painted as the Vela look has Vela's ground layers.
         if (style.getLayer(MapGround.FAR_LAYER) == null || !modernGround(dark, amoled)) return@LaunchedEffect
         runCatching {
