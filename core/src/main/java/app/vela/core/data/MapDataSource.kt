@@ -194,8 +194,15 @@ interface MapDataSource {
     suspend fun driveEta(
         origin: LatLng, destination: LatLng, waypoints: List<LatLng> = emptyList(),
         avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false,
-    ): Double? = directions(origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries)
-        .minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+    ): Double? = driveFastest(origin, destination, waypoints, avoidTolls, avoidHighways, avoidFerries)
+        ?.let { it.durationInTrafficSeconds ?: it.durationSeconds }
+
+    /** The route [driveEta]'s time is of, for the traffic beside it. Its line and steps are not for driving. */
+    suspend fun driveFastest(
+        origin: LatLng, destination: LatLng, waypoints: List<LatLng> = emptyList(),
+        avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false,
+    ): Route? = directions(origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries)
+        .minByOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
 
     /** Name a PROVISIONAL alternate ([Route.provisional]): the user picked it to drive, or it leads
      *  a drive's own answer, so its line gets real named turn-by-turn, built the way the top route

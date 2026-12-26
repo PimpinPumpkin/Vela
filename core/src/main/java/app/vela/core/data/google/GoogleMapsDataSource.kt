@@ -2658,20 +2658,20 @@ class GoogleMapsDataSource @Inject constructor(
      *  Google's course takes Google's), through the stops when Google's line passes them all.
      *  Google silent, or a reply that misses a stop: the whole chain, as the tab asks. The
      *  matcher, the tiles, the turn-ban probes and the lane detail are not asked for one number. */
-    override suspend fun driveEta(
+    override suspend fun driveFastest(
         origin: LatLng, destination: LatLng, waypoints: List<LatLng>,
         avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean,
-    ): Double? {
+    ): Route? {
         val google = io {
             runCatching {
                 googleDirectionsRetried(origin, destination, TravelMode.DRIVE, DirectionsDials.tries(false, calibration.current()), avoidTolls, avoidHighways, avoidFerries, waypoints)
             }.getOrDefault(emptyList())
         }.filter { waypoints.isEmpty() || (it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints)) }
-        google.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }?.let { return it }
+        google.minByOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }?.let { return it }
         return directions(
             origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries,
             urgent = false, departBearingDeg = null, budgetMs = null, behind = emptyList(), turnRound = null,
-        ).minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+        ).minByOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
     }
 
     /** Name a provisional alternate the moment the user picks it to drive, or when it leads a

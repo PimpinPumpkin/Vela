@@ -716,6 +716,15 @@
     <string name="mapscreen_shrink_list">Shrink list</string>
     <string name="mapscreen_expand_list">Expand list</string>
     <string name="mapscreen_close_results">Close search results</string>
+    <string name="settings_home_times">Travel times to Home and Work</string>
+    <string name="settings_home_times_hint">The search page shows how long the way takes, and the map how long it is home. The route is asked for while you are away from them, at most every 5 minutes.</string>
+    <string name="search_explore">Explore</string>
+    <string name="search_explore_restaurants">Top restaurants near me</string>
+    <string name="search_explore_hotels">Hotels near me</string>
+    <string name="search_explore_gas">Gas stations near me</string>
+    <string name="search_explore_doctor">Doctor near me</string>
+    <string name="search_explore_activities">Activities near me</string>
+    <string name="search_for_query">Search for %1$s</string> <!-- format: the typed text, already in quotes -->
     <string name="mapscreen_filter_open_now">Open now</string>
     <!-- Not shown. Added to a search sent to Google when "Open now" is on, to ask for places open now. Use the words Google Maps understands in your language, lower case. -->
     <string name="search_open_now_phrase">open now</string>
@@ -861,6 +870,14 @@
     <string name="search_placeholder">Search</string>
     <string name="search_offline">Offline</string>
     <string name="search_clear_cd">Clear search</string>
+    <string name="search_shortcut_transit">Transit</string>
+    <string name="search_shortcut_near_you">Near you</string>
+    <string name="search_shortcut_set_location">Set location</string>
+    <string name="search_recent_info_cd">About recent searches</string>
+    <string name="search_recent_info_title">Recent searches</string>
+    <string name="search_recent_info_body">Your recent searches are stored only on this device.</string>
+    <string name="search_recent_info_close">Close</string>
+    <string name="search_recent_info_settings">Clear history in Settings</string>
     <string name="search_settings_cd">Settings</string>
 
     <!-- mapvm: MapViewModel.kt -->

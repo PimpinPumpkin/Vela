@@ -7094,11 +7094,43 @@ when the feature ids match. Two requests at most.
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.
 - Every row except a contact has a fill-in arrow.
 - The search page lists these rows only while the box holds text (`SearchGates.typedRows`).
-  With the box empty it is the entry page: Home and Work, the pinned routes and places, then the
-  recent searches and places, newest first. Picking a start, an end or a stop puts Choose on map
+  With the box empty it is the entry page: Home, Work and Transit, the pinned routes and places,
+  then the recent searches and places, newest first. Picking a start, an end or a stop puts Choose on map
   above them, and a start also Your location. Starting a drive, picking a stop and opening the
   parked car empty the box without clearing the lists, and the gate keeps those rows off an
   empty box.
+- Home, Work and Transit are one row of cells that scrolls sideways (`SearchShortcutsRow`,
+  `ui/map/SearchHomeUi.kt`; sizes in `SearchHome`). A set Home or Work shows its address and opens
+  its place, with Change and Remove on a long press, or on a small button while keys drive the app.
+  An unset one reads "Set location" and starts the pick. Transit searches "Transit stations" around
+  the map's view and shows the transit lines while that search is open (`TransitLayer.searchArmed`,
+  `linesWanted`), without writing the Transit layer's own setting. It is left out while the page
+  picks Home, Work, a start, an end or a stop.
+- While you are more than 200 m away, the Home and Work cells show the travel time in place of the
+  address, and the map's category row starts with "Home · 39 min" (`HomeEta`, `HomeEtaUi`, `HomeEtaHub`);
+  a tap on it opens Home. It is the time of the fastest route by the last used way of traveling, with the
+  avoid settings, from the source a route's Drive chip uses (`MapDataSource.driveFastest`: Google's reply
+  alone, else the open router; without Google the open router), in the traffic color of the route list. In
+  low data mode and offline the downloaded roads answer, or the address stays. There is none for public
+  transport.
+  - The cells ask as the page opens. The chip asks 2 s after the bare map is up, then only when its time is
+    over 5 minutes old and you have moved 300 m, or it is over 10 minutes old, and never twice in 5 minutes.
+    Nothing is asked in the background, under a sheet or in a drive.
+  - A time is shown for 5 minutes and for the place it was asked for. Settings > Search "Travel times to
+    Home and Work" (`home_work_times`, on) turns both off. The log has times, never a position.
+- With no recent search or place to list, the page offers five ideas instead ("Top restaurants near
+  me", hotels, gas, a doctor, activities: `SearchExplore`); a tap searches for the words. A typed text
+  that has had no suggestion for 0.6 s (`nothingSuggested`) gets one row, "Search for" and the text.
+  Neither shows while the page picks a start, a stop, a destination, Home or Work.
+- A recent place shows a pin (a plane when its name or category is an airport), its name and its
+  address. When a kept copy of it is under 3 hours old (`RecentLine.STATUS_FRESH_MS`, the
+  `placecache` folder of "Keep viewed places for offline"), its open or closed line comes third. The copy is
+  matched by id, else by name within 60 m. No request is sent for it. A recent search shows a clock.
+- The first 7 recent rows compose with the page and the rest 0.9 s later (`SEARCH_FIRST_ROWS`,
+  `SEARCH_REST_DELAY_MS`): the whole list in one frame takes about 50 ms on a slow phone.
+- A search that has no answer when the app goes to the background for 1.5 s or longer is asked again
+  when it comes back (`SearchResume`). Some phones block a background app's network, and the request
+  that went out before made no progress. A search with results or an open place is left alone.
 - The bar's Your lists button shows on the bare map and while picking a start, an end or a stop
   (`listsButtonShown`). A list opened while picking lists its places as results, without its
   saved routes, and keeps the trip selected, so a tap on a row is a pick like a search result.
@@ -7509,10 +7541,11 @@ the shared 12 s timeout cuts it off.
   the platform flags as the long press (`KeyEvent.isLongPress`), or the click on a release before
   it.
 - On the search page a recent query or place row is a `SwipeActionRow` that removes it from
-  history, painted in the theme's `background` like the page itself (the `surface` default is
-  gray on the AMOLED theme and white on the light one, and the rows read as cards); Clear recents
-  is a `FilledTonalButton` beside the Recent heading. A place row's
-  start to end swipe opens its menu. A query row has no edit, cannot be dragged that way, and
+  history, painted in the page's own color (the `surface` default is
+  gray on the AMOLED theme and white on the light one, and the rows read as cards). An X on the row
+  does the same. Clear recents is in the box behind the info button beside the Recent heading, which
+  also says that recents stay on the phone and links to Settings. A place row's start to end swipe
+  opens the sheet that saves it to a list, and a long press opens the row's menu. A query row has no edit, cannot be dragged that way, and
   draws no edit background: the box reports the direction for a moment as it settles.
 
 #### Drawing
@@ -10999,6 +11032,16 @@ reuses it.
 - Landscape browse chrome is one line. The condition (`landscapeOneLine`) does not include
   `!searchOpen`: focusing the bar flips `searchOpen`, and moving the bar to another subtree would
   remount and blur it, which flips `searchOpen` back.
+- The search page fades (`SearchPageFade`): its color covers the map in 95 ms, then its list fades
+  in over 145 ms, and the keyboard is asked for 330 ms after the field takes focus. Closing takes
+  the list away in 25 ms and the page in 110 ms, and the typed rows stay as they were through it
+  (`TypedRowsHold`). A long frame moves a fade by one 60 Hz frame at most. "Page transitions" off
+  skips all of it. On the page the bar is a flat pill without the settings button, whose place on
+  the map's bar is one step back; while a search is loading it stays.
+- In landscape the page is a panel at the start, as wide as the place panel (`sidePanelWidth`), and
+  the map beside it is dimmed to 45%. A tap there leaves the search like Back. The panel ends above
+  the keyboard. The map keeps drawing, so the panel reports itself with `coversMap` and
+  `CoversWholeMap` is for portrait only.
 - The search page's full-size background (`SheetPalette.bg`) is drawn while `searchOpen`, except
   under `SearchGates.pickingResults`: a search submitted while picking a stop or an endpoint
   shows its results sheet over the map, and the background drawn there read as a black map

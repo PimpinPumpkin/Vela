@@ -38,8 +38,11 @@ and "what's my ETA" are read as actions first. With no signal the box searches t
 downloaded. With Google turned off it searches open data. While a route is up, the chips and the
 search field search along it.
 
-With nothing typed, the search page shows Home and Work, the routes and places you pinned, then
-your recent searches and places, newest first. Picking a start, a stop or a destination puts
+With nothing typed, the search page shows Home, Work and Transit in one row, the routes and places
+you pinned, then your recent searches and places, newest first. Transit searches for the stations
+around the map and shows the transit lines while that search is open. A recent place you opened in
+the last three hours also says whether it is open, from the copy Vela kept, with no new request.
+In landscape the page is a panel beside the map. Picking a start, a stop or a destination puts
 Choose on map above them, and a start also Your location. The Your lists button stays in the bar
 while picking: a list opened there shows its places as results, and a tap adds one like any other
 pick. Rows for typed text show only while the box holds some. Pins are off by default. The bookmark button's sheet lists everything you saved,
