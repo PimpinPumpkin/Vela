@@ -1259,7 +1259,8 @@ the page fills it after load, and a small stub sits beside it.
   area's feed has the place, and opens the page on its Menu tab.
 - The photo viewer (`PhotoViewer.kt`): a tap changes to the next photo at once, a swipe follows the
   finger, a pinch zooms about the fingers up to 5 times and the pan stays inside the photo, a tap on a
-  zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. It fades in where it is (70 ms), and closing goes to
+  zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. Until the 1280 px picture is decoded, the
+  smaller copy the page already holds stands in for it and for its backdrop (`rememberStandInRequest`, `standInKey`). It fades in where it is (70 ms), and closing goes to
   black for 140 ms. Behind the photo is
   the same photo blurred (Android 12 and up). Share sends the photo's address, Save writes it to
   Pictures/Vela (Android 10 and up, no permission), and the menu opens it in the browser or copies the
