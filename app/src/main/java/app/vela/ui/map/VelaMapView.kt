@@ -71,6 +71,11 @@ import kotlinx.coroutines.flow.collectLatest
 import org.maplibre.android.geometry.LatLng as MLLatLng
 import org.maplibre.android.geometry.LatLngBounds as MLLatLngBounds
 
+/** The drive camera's zoom by speed before framing: the speed-sensitive curve on a drive, else close in and wider by speed. */
+private fun navBaseZoom(speedMps: Float, drive: Boolean): Double =
+    if (drive && SpeedCameraPref.on.value) driveBaseZoom(speedMps.toDouble())
+    else 18.5 - (speedMps / 30f) * (18.5 - 15.8) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+
 private const val ROUTE_SRC = "vela-route-src"
 // A search from a view this tall (meters, north to south) keeps its camera when enough results
 // land in the visible strip, instead of flying out to frame every hit. How many is enough
@@ -1178,6 +1183,9 @@ fun VelaMapView(
     val northLockHolder = rememberUpdatedState(northLock)
     val navNorthUpOn = navNorthUp || northLock
     val navNorthUpHolder = rememberUpdatedState(navNorthUpOn)
+    val navDriveHolder = rememberUpdatedState(navDriveMode)
+    val speedCam = remember { SpeedCamera() } // SPEC 4.7f
+    val interchangeCam = remember { InterchangeCam() } // SPEC 4.7g
     val navTiltEase = remember { doubleArrayOf(55.0) } // eased so the compass toggle glides, not snaps
     val navTiltCeiling = remember { doubleArrayOf(Double.NaN) } // the pitch MapLibre holds the drive camera under, once seen (SPEC 4.7, Tilt)
     // The drive's first camera move is a CUT to the car, flat, and the tilt then eases in over
@@ -3623,6 +3631,7 @@ fun VelaMapView(
             navPuck.speed = 0.0
             navUserTilt[0] = Double.NaN // shove-set tilt is a per-drive override
             navTiltEase[0] = 55.0 // next drive starts at the default pitch, not wherever this one ended
+            speedCam.reset(); interchangeCam.reset()
             navTiltCeiling[0] = Double.NaN // the next drive's padding may differ
             navStartCutMs[0] = 0L
             navStartTilting[0] = false
@@ -4021,7 +4030,7 @@ fun VelaMapView(
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = NavFraming.zoom(navBaseZoom(navZoomSpeed[0], navDriveHolder.value), navPuck.framer.zoomOffset)
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
@@ -4043,7 +4052,16 @@ fun VelaMapView(
                     val turnToward = app.vela.ui.ZoomToTurn.turn.value
                     val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && navUserZoom[0].isNaN())
                         navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble(), navNorthUpHolder.value) else Double.NaN
-                    val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
+                    val turnZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
+                    // The speed feel and the interchange close-up (SPEC 4.7f, 4.7g): deltas on top, drives only, off for a zoom chosen by hand and north-up.
+                    val autoDrive = navDriveHolder.value && navUserZoom[0].isNaN() && !navNorthUpHolder.value
+                    val aheadM = NavTurnTarget.alongM - navPuck.progressM
+                    val sc = speedCam.step(dtEase, android.os.SystemClock.elapsedRealtime(), navPuck.speed.toDouble(), aheadM, NavTurnTarget.stepIndex, cam.height.toInt(), autoDrive && SpeedCameraPref.on.value)
+                    if (!navUserZoom[0].isNaN()) interchangeCam.cancelFor(NavTurnTarget.stepIndex)
+                    val ich = interchangeCam.step(dtEase, aheadM, navPuck.speed.toDouble(), NavTurnTarget.type, NavTurnTarget.stepIndex,
+                        autoDrive && InterchangeCloseupPref.on.value && !app.vela.ui.PipMode.active.value)
+                    val tgtZoom = if (!autoDrive) turnZoom else maxOf(turnZoom + sc.zoomDelta, SpeedCam.MIN_ZOOM)
+                        .let { minOf(it + InterchangeCamSpec.lift(ich.zoomDelta, it), InterchangeCamSpec.MAX_ZOOM) }
                     val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
                     if (camState[0].isNaN()) { // (re)seed from the live camera for a smooth hand-off
                         val cp = cam.cameraPosition
@@ -4097,8 +4115,11 @@ fun VelaMapView(
                     val kPos = (1f - kotlin.math.exp(-dtEase / 0.25f)).toDouble()
                     val kBrg = (1f - kotlin.math.exp(-dtEase / 0.55f)).toDouble()
                     val kZoom = (1f - kotlin.math.exp(-dtEase / 0.5f)).toDouble()
-                    camState[0] += (pt.lat - camState[0]) * kPos
-                    camState[1] += (pt.lng - camState[1]) * kPos
+                    // Acceleration lean: the camera trails the car under power and leads it under braking.
+                    val leanM = if (!autoDrive) 0.0 else speedCamLeanMeters(sc.leanPx, cam.projection.getMetersPerPixelAtLatitude(pt.lat))
+                    val brgRad = Math.toRadians(navPuck.displayBearing.toDouble())
+                    camState[0] += (pt.lat - leanM * kotlin.math.cos(brgRad) / 111_320.0 - camState[0]) * kPos
+                    camState[1] += (pt.lng - leanM * kotlin.math.sin(brgRad) / (111_320.0 * kotlin.math.cos(Math.toRadians(pt.lat)).coerceAtLeast(0.1)) - camState[1]) * kPos
                     // Back on the car: the cross-street bubbles hidden for the free camera return.
                     if (detachedBubblesHidden.isNotEmpty()) {
                         runCatching { detachedBubblesHidden.forEach { id -> style.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE)) } }
@@ -4146,7 +4167,7 @@ fun VelaMapView(
                     ) { applyOpenPlacesHidden(it) }
                     camState[3] += (tgtZoom - camState[3]) * kZoom
                     // Zoomed out by hand or to a far turn, the camera lies flatter (navTiltCap).
-                    val tiltTgt = NavFraming.tiltAt(tgtZoom, tiltWanted)
+                    val tiltTgt = NavFraming.tiltAt(tgtZoom, minOf(tiltWanted + ich.pitchDelta, maxOf(tiltWanted, 60.0)))
                     // The drive's opening tilt eases in slowly after the start cut; everything else
                     // (the compass toggle, a shove) keeps the bearing's constant.
                     val tiltTau = if (navStartTilting[0]) NAV_START_TILT_TAU_S.toFloat() else 0.55f
@@ -6227,7 +6248,7 @@ fun VelaMapView(
                         lastNavBearing = brg
                         val rawSp = (mySpeed ?: 0f).coerceIn(0f, 30f)
                         navZoomSpeed[0] += (rawSp - navZoomSpeed[0]) * 0.3f
-                        val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                        val speedZoom = NavFraming.zoom(navBaseZoom(navZoomSpeed[0], navDriveHolder.value), navPuck.framer.zoomOffset)
                         // The same zoom to the next turn as the ticker's, so a reroute does not
                         // zoom in while the car is off the line and back out when it is on the new one.
                         val zoom = when {
