@@ -5672,6 +5672,11 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 During a drive only controls on the route are drawn, tested on raw nodes before clustering,
 since a cluster's centroid sits in the junction's middle. The corridor fetch is 120 m wide.
 
+- Of the lights only the next three are drawn (`DriveLights`, `driveControls`): a light leaves 10 m before the car reaches it
+  and the one after the third comes on. With all of them, a street with a light at every corner showed a chain over the route.
+  Google's drive showed three in 59 of 59 stills on Van Ness Avenue (December 2026). Stop signs and crossings are all drawn.
+  Android Auto's map is not changed.
+
 - A light, hump or crossing counts within `SIGNAL_ON_ROUTE_M` (12 m) of the route
   (`RouteProjection.signalIsOnRoute`). The cross street's approach, the other carriageway and
   the parallel street are farther. Direction is not tested: a middle node is on two roads.
