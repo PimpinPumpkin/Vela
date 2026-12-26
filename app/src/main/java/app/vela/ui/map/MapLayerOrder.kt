@@ -64,7 +64,7 @@ object MapLayerOrder {
     val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-dest-ring", "vela-car-dest-dot")
 
     /** Camera badges the street callouts yield to. */
-    val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam", "vela-waze-police")
+    val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam", "vela-waze-police", "vela-waze-dots")
 
     /** Water names, under Liberty's ids (Bright and Positron share them) and Fiord's and Black's. */
     val WATER_LABELS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")

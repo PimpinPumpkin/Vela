@@ -48,7 +48,6 @@ internal class NavController(
     private val diag: app.vela.core.diag.DiagLog,
     private val http: okhttp3.OkHttpClient,
     private val host: Host,
-    private val webWazePolice: app.vela.web.WebWazePoliceFetcher? = null,
 ) {
     /** What the nav code needs from the view model. */
     interface Host {
@@ -1553,15 +1552,11 @@ internal class NavController(
             return
         }
         val alerts = withContext(Dispatchers.IO) {
-            runCatching {
-                val degPad = (250.0 / 111_000.0) * 1.5
-                val s = poly.minOf { it.lat } - degPad
-                val n = poly.maxOf { it.lat } + degPad
-                val w = poly.minOf { it.lng } - degPad
-                val e = poly.maxOf { it.lng } + degPad
-                webWazePolice?.fetchAlerts(s, w, n, e)
-                    ?: app.vela.core.data.WazePoliceAlerts.fetchAlongCorridor(http, poly)?.filter { it.category() in allowed }
+            val list = runCatching {
+                app.vela.core.data.WazePoliceAlerts.fetchAlongCorridor(http, poly)?.filter { it.category() in allowed }
             }.getOrNull()
+            withContext(Dispatchers.Main) { app.vela.ui.WazeAlertsPrefs.syncStatusFromClient() }
+            list
         } ?: run {
             android.util.Log.i("VelaWazePolice", "route corridor waze fetch FAILED")
             return

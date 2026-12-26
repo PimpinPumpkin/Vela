@@ -68,7 +68,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Traffic layer; satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, both off by default | Yes | No |
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
-| Road alerts (police, accidents, hazards, closures, jams) | Waze live map alerts (`georss`, hidden WebView + reCAPTCHA Enterprise token, OkHttp fallback), map display on by default | No | No |
+| Road alerts (police, accidents, hazards, closures, jams) | Waze Insights tile gRPC (`InsightsServingExternal/getInsightsTile` via automatic guest or optional verified Waze email), map display on by default | No | No |
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
 | Bridge openings (Netherlands) | NDW open data, `planningsfeed_brugopeningen` | No | No |
 | Transit boards and stop icons | Transitous (open GTFS + GTFS-Realtime); a Google-listed stop Transitous does not cover falls back to the stop's Google page | Only as the fallback | Last board seen, cached areas |
@@ -570,8 +570,8 @@ Not reachable without a key or a login. Each was probed and settled:
   (`reviewsEndpoint`, `reviewsPb`) and nothing sends it.
 - Review "helpful" counts, which are zero for logged-out sessions.
 - EV charger detail beyond the type marker, the recently-opened badge, and Google's own live incidents
-  (Google serves binary vector tiles; live crowdsourced incidents instead come from Waze's live-map
-  GeoRSS feed via `WebWazePoliceFetcher`).
+  (Google serves binary vector tiles; live crowdsourced incidents instead come from Waze's
+  `InsightsServingExternal/getInsightsTile` gRPC feed via `WazeInsightsClient`).
 - A full session's review feed from a native request (3.7).
 
 ### 3.5 Shared-list import
@@ -5075,15 +5075,20 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   is ignored: the feed keeps some that were never closed. The alert is the card for 6 s, the voice
   (a chime in Alerts only, like the camera alerts) and a car toast. A recorded-trip replay asks
   nothing.
-- Crowdsourced road alerts (`WazePoliceAlerts` + `WebWazePoliceFetcher`, on by default, pref `waze_alerts_master_on`):
-  viewport queries target `https://www.waze.com/live-map/api/georss` with bounding box coordinates and
-  regional `env` (`il`, `na`, `row`) via a hidden Chromium WebView executing reCAPTCHA Enterprise
-  (`X-Recaptcha-Token`, 30 s box cache, HTTP 403 session reset, optional local companion bridge on
-  `127.0.0.1:8765/georss`, and OkHttp fallback). Alerts cover police (splitting camera subtypes),
-  accidents, road hazards (including weather, construction, and dedicated pothole matching), road
-  closures, and traffic jams (preserving jam `line` geometry for severity-colored road polylines).
+- Crowdsourced road alerts (`WazePoliceAlerts` + `WazeInsightsClient`, on by default, pref `waze_alerts_master_on`):
+  viewport queries resolve the regional Waze gRPC gateway (`wig-am.waze.com`, `wig-il.waze.com`, or
+  `wig-row.waze.com`) via `ConfigurationDiscoveryService/GetEnvironmentDiscovery` on `mobile.wazeapis.com`,
+  then call `waze.insightsserving.InsightsServingExternal/getInsightsTile` by S2 level-10 cell token with
+  `Authorization: Waze <token>` from `com.waze.auth.AuthService/getToken`. When no Waze account is signed
+  in, Vela provisions a local guest account on `https://rt.waze.com/rtserver/distrib/command` (`Register`
+  element `2219`, `isGuest = true`) automatically; users can also sign in with their own Waze email via a
+  one-time inbox verification code (`VerifyEmailRequest` -> `CompleteVerifyEmailRequest` ->
+  `RegisterConnect`) under Settings > Waze crowd alerts (30 s per-cell cache, credentials kept in
+  `vela_waze_auth` and excluded from `SettingsBackup`). Alerts cover police
+  (splitting camera subtypes), accidents (`ACCIDENT` and `CRASH`), road hazards (including weather,
+  blocked lanes, animals, construction, and dedicated pothole matching), road closures, and traffic jams.
   Disabled when `GoogleFree` is on. A zoom floor of `MIN_ZOOM` (z7.0 browsing, z6.0 with an active
-  route) avoids Waze's ~200 alert response cap. `MapViewModel` polls every 45 s while foregrounded
+  route) keeps viewport cells bounded (`maxCells = 12`). `MapViewModel` polls every 45 s while foregrounded
   or navigating and prunes expired reports (`isExpired`), `VelaMapView` declutters same-category
   badges within 45 m (`MapDeclutter`) and gives rendered badges tap priority, and `WazePoliceAlerts.summarizeAlongRoute`
   feeds per-category counts (`WazeRouteAlertCounts`) into the route chooser. During an active drive,
@@ -11196,7 +11201,11 @@ Regressing one of these blocks a release.
 - The same page asks about saved drives (`TripChoices`): "Save my drives on this phone" writes
   `trip_recording_on` and "Delete drives after 30 days" writes `trip_auto_clear`
   (`MapViewModel.TRIP_AUTO_CLEAR`), both on, written on Continue; the second shows only while
-  the first is on. Installs from before it keep `trip_recording_on` as it was and read
+  the first is on.
+- While "Use Google" is selected on the same page, `WazeChoices` offers "Show live Waze alerts"
+  (on by default, written to `WazeAlertsPrefs.masterOn` on Continue) plus an optional "Sign in
+  with email" button opening `WazeEmailSignInDialog` (automatic guest remains the default when
+  signed out; "No Google" disables Waze alerts via `NoGoogle`). Installs from before it keep `trip_recording_on` as it was and read
   `trip_auto_clear` as off, so no saved drive is deleted on update. With it on,
   `TripStore.pruneExpired` deletes drives whose file was last written more than
   `TripRetention.KEEP_DAYS` (30) days ago, never the one recording, at launch

@@ -343,10 +343,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Bridge openings" in the Netherlands says when a movable bridge on your route is open, or due
   to open as you reach it. From NDW's open road data. On by default.
 - "Waze crowd alerts" draws live police, accident, road hazard (with dedicated pothole badge),
-  closure, and traffic jam reports (with severity-colored road lines) from Waze across the map,
-  route chooser, road-ahead bar, and Android Auto, with real-time polling, category filters, and
-  per-category spoken navigation warnings. Map display and road-closure voice warnings are on by
-  default; other spoken alert categories are off by default.
+  traffic jam, and closure reports from Waze (automatic guest session or optional email sign-in via
+  Insights tiles) across the map, route chooser, road-ahead bar, and Android Auto, with real-time
+  polling, category filters, and per-category spoken navigation warnings. Map display and road-closure
+  voice warnings are on by default; other spoken alert categories are off by default.
 - "Alert trigger distances" configures warning trigger distances in meters (dynamic speed-scaled,
   200–1500 m, or custom) globally and per alert category (cameras, police, accidents, hazards, closures, jams).
 - Plate camera data ships with the app, so it works offline.

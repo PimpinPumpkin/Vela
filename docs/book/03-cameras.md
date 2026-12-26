@@ -52,12 +52,13 @@ or a 5xx), none is asked for a minute, so a refusing server is not asked again o
 remote settings can replace the servers, change that minute or turn Overpass off
 ([SPEC 11](../../SPEC.md#community-services)).
 
-Waze crowd alerts come from Waze's live map alerts API (`/live-map/api/georss`) via a hidden WebView
-session with reCAPTCHA Enterprise (`WebWazePoliceFetcher`, with local bridge fast path and OkHttp
-fallback), covering police, accidents, hazards, closures, and traffic jams in the view (polled every
-45 s while visible or navigating) or along the active route corridor (refreshed every 60 s). Because
-Waze caps responses at around 200 alerts per query, the browse map draws from zoom 7 (zoom 6 when a
-route is active) and declutters same-category badges within 45 m.
+Waze crowd alerts come from Waze's regional mobile gRPC `InsightsServingExternal/getInsightsTile`
+endpoints (`WazeInsightsClient`, discovered per region via `GetEnvironmentDiscovery`) using an automatic
+guest session or optional email-verified Waze account (available on first-run setup under "Use Google"
+and in Settings > Waze crowd alerts), covering
+police, accidents, hazards, closures, and jams in the view (polled every 45 s while visible or
+navigating) or along the active route corridor (refreshed every 60 s). The browse map draws from zoom 7
+(zoom 6 when a route is active) and declutters same-category badges within 45 m.
 
 Plate camera counts and alerts make no request. Each try of the side-street pass is a full
 directions request to the open router and to Google, so it is off by default and capped at six

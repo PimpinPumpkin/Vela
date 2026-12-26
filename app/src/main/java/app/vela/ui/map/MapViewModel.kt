@@ -519,7 +519,6 @@ class MapViewModel @Inject constructor(
     private val webReviews: WebReviewsFetcher,
     private val webDirections: WebDirectionsFetcher,
     private val webStopDepartures: app.vela.web.WebStopDeparturesFetcher,
-    private val webWazePolice: app.vela.web.WebWazePoliceFetcher,
     private val diag: app.vela.core.diag.DiagLog,
     private val diagExporter: app.vela.diag.DiagExporter,
     private val webPopularTimes: app.vela.web.WebPopularTimesFetcher,
@@ -610,7 +609,7 @@ class MapViewModel @Inject constructor(
         override fun onNavRoadLatin(map: Map<String, String>) = this@MapViewModel.onNavRoadLatin(map)
         override suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? = this@MapViewModel.roadLimitLookup(near)
     }
-    private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost, webWazePolice)
+    private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
     // UK gas stations get their price from the Fuel Finder file (SPEC 5.8). Above init like nav.
     private val ukFuel = UkFuelPrices(appContext, viewModelScope, _state, http)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
@@ -10911,18 +10910,48 @@ class MapViewModel @Inject constructor(
     private var wazePoliceFetchRealtime: Long = 0L
     private var wazePoliceJob: Job? = null
 
-    /** Re-fetch (or clear) the Waze police/alerts layer when its toggle flips. */
+    /** Re-fetch (or clear) the Waze police/alerts layer when its toggle or account changes. */
     fun refreshWazePoliceNow() {
         wazePoliceBox = null
         wazePoliceFetchRealtime = 0L
-        webWazePolice.invalidateCache()
-        if (app.vela.ui.WazeAlertsPrefs.masterOn.value && !app.vela.ui.GoogleFree.on.value) {
-            webWazePolice.warmUp()
-        }
+        app.vela.core.data.WazeInsightsClient.invalidateCache()
         lastFlockViewport?.let { refreshWazePolice(it[0], it[1], it[2], it[3], it[4], force = true) }
         if (_state.value.routes.isNotEmpty()) {
             refreshPoliceOnRoute(_state.value.routes)
         }
+    }
+
+    suspend fun requestWazeEmailCode(email: String): app.vela.core.data.WazeInsightsClient.EmailCodeChallenge =
+        withContext(Dispatchers.IO) {
+            app.vela.core.data.WazeInsightsClient.requestEmailCode(http, email).also {
+                android.util.Log.d(
+                    "VelaWazeAuth",
+                    "requestEmailCode ok=${it.ok} digits=${it.pinDigits} tokLen=${it.verificationToken.length} err=${it.error}",
+                )
+            }
+        }
+
+    suspend fun completeWazeEmailSignIn(
+        verificationToken: String,
+        pinCode: String,
+    ): app.vela.core.data.WazeInsightsClient.AuthResult =
+        withContext(Dispatchers.IO) {
+            val res = app.vela.core.data.WazeInsightsClient.completeEmailSignIn(http, verificationToken, pinCode)
+            android.util.Log.d(
+                "VelaWazeAuth",
+                "completeEmailSignIn ok=${res.ok} userLen=${app.vela.core.data.WazeInsightsClient.username.length} err=${res.error}",
+            )
+            withContext(Dispatchers.Main) {
+                app.vela.ui.WazeAlertsPrefs.syncStatusFromClient()
+                if (res.ok) refreshWazePoliceNow()
+            }
+            res
+        }
+
+    fun signOutWaze() {
+        app.vela.ui.WazeAlertsPrefs.clearAccount(appContext)
+        _state.update { it.copy(wazePolice = emptyList()) }
+        refreshWazePoliceNow()
     }
 
     private suspend fun fetchWazeAlertsFiltered(
@@ -10932,10 +10961,11 @@ class MapViewModel @Inject constructor(
         e: Double,
         allowed: Set<app.vela.core.data.WazeAlertCategory>,
     ): List<app.vela.core.data.WazePoliceAlert>? = withContext(Dispatchers.IO) {
-        runCatching {
-            webWazePolice.fetchAlerts(s, w, n, e)
-                ?: app.vela.core.data.WazePoliceAlerts.fetchInBox(http, s, w, n, e)?.filter { it.category() in allowed }
+        val alerts = runCatching {
+            app.vela.core.data.WazePoliceAlerts.fetchInBox(http, s, w, n, e)?.filter { it.category() in allowed }
         }.getOrNull()
+        withContext(Dispatchers.Main) { app.vela.ui.WazeAlertsPrefs.syncStatusFromClient() }
+        alerts
     }
 
     private fun mergeWazeAlerts(
@@ -10958,8 +10988,8 @@ class MapViewModel @Inject constructor(
             .take(600)
     }
 
-    /** Live crowdsourced alerts from Waze GeoRSS API. Opt-in layer,
-     *  gated to z >= 7.0 so wide overviews aren't capped by Waze's 200 alert limit, padded area-cached,
+    /** Live crowdsourced alerts from Waze Insights gRPC API. Opt-in layer,
+     *  gated to z >= 7.0, padded area-cached,
      *  300 ms debounce, failure never cached so next viewport retries. */
     private fun refreshWazePolice(
         south: Double,
@@ -10983,22 +11013,23 @@ class MapViewModel @Inject constructor(
             wazePoliceBox?.let { b ->
                 val insLat = (b[2] - b[0]) * 0.25; val insLng = (b[3] - b[1]) * 0.25
                 if (nowRealtime - wazePoliceFetchRealtime < 60_000L &&
+                    (b[2] - b[0]) <= (north - south) * 2.2 &&
                     cLat in (b[0] + insLat)..(b[2] - insLat) && cLng in (b[1] + insLng)..(b[3] - insLng)) return
             }
         }
         wazePoliceJob?.cancel()
         wazePoliceJob = viewModelScope.launch {
             if (!force) delay(300)
-            val padLat = (north - south) * 0.5; val padLng = (east - west) * 0.5
+            val padLat = (north - south) * 0.15; val padLng = (east - west) * 0.15
             val s = south - padLat; val n = north + padLat; val w = west - padLng; val e = east + padLng
             val res = fetchWazeAlertsFiltered(s, w, n, e, allowed)
             if (res == null) {
-                diag.record("wazepolice", "alerts fetch failed at z${"%.1f".format(zoom)}", "box [$s,$w,$n,$e]")
+                diag.record("wazepolice", "alerts fetch failed at z${"%.1f".format(zoom)}", "fetch failed")
                 return@launch
             }
             wazePoliceFetchRealtime = android.os.SystemClock.elapsedRealtime()
             wazePoliceBox = doubleArrayOf(s, w, n, e)
-            diag.record("wazepolice", "showing ${res.size} waze alert(s) at z${"%.1f".format(zoom)}", "waze georss")
+            diag.record("wazepolice", "showing ${res.size} waze alert(s) at z${"%.1f".format(zoom)}", "waze insights")
             val nowMs = System.currentTimeMillis()
             _state.update { st ->
                 st.copy(wazePolice = mergeWazeAlerts(st.wazePolice, res, s, w, n, e, allowed, nowMs))

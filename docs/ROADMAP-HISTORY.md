@@ -518,9 +518,12 @@ it again without new evidence.
 
 - Live traffic incidents (crashes, closures, construction). The directions reply and the
   driving page carry none. Google draws them from its binary `/maps/vt` tiles, a private
-  format that would have to be reverse engineered and tracked. Waze's `live-map/api/georss`
-  feed is behind reCAPTCHA scoring: four approaches in August 2026, all 403. Official
-  government feeds remain, one region at a time (ROADMAP).
+  format that would have to be reverse engineered and tracked. Waze's anonymous `live-map/api/georss`
+  web endpoint added `hideUserReportsAndWazers: true` on `www.waze.com/live-map/` and
+  `embed.waze.com/iframe` alongside reCAPTCHA Enterprise scoring, so Vela switched to Waze's
+  regional `InsightsServingExternal/getInsightsTile` gRPC endpoints (`WazeInsightsClient`) using
+  automatic guest provisioning (`Register` command `2219`) or optional verified email sign-in.
+  Official government feeds remain, one region at a time (ROADMAP).
 - Live busyness ("busier than usual"). Stripped from every anonymous reply. The typical-week
   bars are all that arrives.
 - Questions and answers on a place page. The logged-out page renders no such section.

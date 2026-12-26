@@ -53,7 +53,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        activeActivity = java.lang.ref.WeakReference(this)
         installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && handOffToOwnTask()) return
@@ -233,7 +232,6 @@ class MainActivity : ComponentActivity() {
         runCatching { unregisterReceiver(screenOn) }
         if (isFinishing) app.vela.diag.DevCommands.detach(this)
         super.onDestroy()
-        if (activeActivity?.get() == this) activeActivity = null
     }
 
     override fun onStart() {
@@ -316,30 +314,5 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private val HANDOFF_SCHEMES = setOf("http", "https", "geo", "google.navigation")
-        @Volatile var activeActivity: java.lang.ref.WeakReference<MainActivity>? = null
-
-        fun attachHiddenView(view: android.view.View) {
-            val act = activeActivity?.get() ?: return
-            act.runOnUiThread {
-                if (view.parent != null && view.parent !== act.window.decorView) {
-                    (view.parent as? android.view.ViewGroup)?.removeView(view)
-                }
-                if (view.parent == null) {
-                    val decor = act.window.decorView as? android.view.ViewGroup
-                    view.alpha = 0.01f
-                    view.isClickable = false
-                    view.isFocusable = false
-                    decor?.addView(
-                        view,
-                        0,
-                        android.view.ViewGroup.LayoutParams(
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        ),
-                    )
-                    android.util.Log.i("VelaWazePolice", "attached WebView to MainActivity decorView (MATCH_PARENT)")
-                }
-            }
-        }
     }
 }
