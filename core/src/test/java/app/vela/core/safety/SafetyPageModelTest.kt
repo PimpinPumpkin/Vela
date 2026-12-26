@@ -410,4 +410,14 @@ class SafetyPageModelTest {
         assertEquals("in the past 12 months", SafetyPageModels.periodText("", FigureScope.POINT))
         assertEquals("", SafetyPageModels.periodText("", FigureScope.COUNTRY))
     }
+
+    @Test fun `a kind outside the level shows its count and no level word`() {
+        // Sacramento's police beat 4A: no bike theft and 22 weapons crimes in twelve months, both without a comparison.
+        val m = SafetyPageModels.of(SafetyHoods.assess(LatLng(38.5590, -121.4752), 1L)!!)!!
+        val shown = m.figures.associateBy { it.key }
+        assertEquals(0, shown.getValue("bike").count)
+        assertNull(shown.getValue("bike").level)
+        assertNull(shown.getValue("weapons").level)
+        assertTrue(m.figures.filter { it.included }.any { it.level != null })
+    }
 }
