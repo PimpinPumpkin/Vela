@@ -2776,6 +2776,13 @@ time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no le
 trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
 drive is checked on the replanned route, waited for up to 20 s.
 
+#### Trip options
+
+The options button in the route sheet's header (`GoogleStyleDirectionsPanel`) opens
+`TripOptionsPage` for a drive: Avoid tolls, highways, ferries and surveillance cameras as switches,
+and the navigation icon (`PuckPicker.SHAPES`). They write what the chips in the sheet write, at
+once. For a walk or a ride the button still opens the sheet at its time chips.
+
 #### Drive options
 
 Under the stops row the step sheet carries `DriveOptions` (`ui/nav/DriveOptions.kt`, issue #1121;

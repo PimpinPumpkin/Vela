@@ -523,6 +523,9 @@ trip starts and ends there. How the drive avoids arriving as it leaves is in
 
 ### Avoid tolls, highways and ferries
 
+On a drive the options button of the route sheet opens them as a page, "Trip options", with the
+cameras' switch and the icon the drive shows; the sheet's own chips are the same switches.
+
 The three switches apply to driving and ride every fetch, including the reroutes, rechecks and
 stop changes the drive makes itself. Avoiding cameras is [chapter 3](03-cameras.md).
 
