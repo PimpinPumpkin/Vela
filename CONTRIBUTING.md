@@ -79,7 +79,7 @@ can be acted on.
 - **A feature request says where the data would come from.** Vela has no server and no API
   keys and never signs in to Google. Each phone asks Google for what a logged-out browser
   would see, and everything else comes from open data. Things that need a Google account (your
-  saved lists, Timeline, live busyness), a paid API, or a server of our own cannot be built.
+  saved lists, Timeline), a paid API, or a server of our own cannot be built.
   If you do not know the source, say so and name what you checked. [ROADMAP.md](ROADMAP.md)
   lists what will not be built.
 - **A new issue gets an automatic first look.** A workflow compares it with earlier issues and
