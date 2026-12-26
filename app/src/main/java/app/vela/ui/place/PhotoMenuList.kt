@@ -93,7 +93,7 @@ internal object PhotoMenuList {
         val upright = rows.count { it.upright } * 10 > rows.size * 6
         // Upright writing reads its columns from the right, Arabic its lines: the same order rule on a turned or mirrored page.
         val page = rows.map { r -> val b = r.whole; if (upright) floatArrayOf(b[1], w - b[2], b[3], w - b[0]) else if (leftward) floatArrayOf(w - b[2], b[1], w - b[0], b[3]) else b }
-        val order = order(rows.indices.toList(), page, rows.map { it.h }.sorted()[rows.size / 2])
+        val order = settle(order(rows.indices.toList(), page, rows.map { it.h }.sorted()[rows.size / 2]), rows, page)
         val body = rows.map { it.h }.sorted()[rows.size / 2]
         val priced = rows.count { it.prices.isNotEmpty() } * 2 > rows.size
         return order.mapIndexed { k, i ->
@@ -183,6 +183,26 @@ internal object PhotoMenuList {
     private fun inside(line: FloatArray, r: FloatArray): Boolean {
         val x = min(line[2], r[2]) - max(line[0], r[0]); val y = min(line[3], r[3]) - max(line[1], r[1])
         return x > 0f && y > 0.5f * min(line[3] - line[1], r[3] - r[1]) && x > 0.5f * min(line[2] - line[0], r[2] - r[0])
+    }
+
+    /**
+     * Two fixes to the reading order. Heads that share a printed line ("100cl 50cl") read left to right, as the price columns under them do.
+     * A price with no name follows the row it stands under in its own column, so another column's heading does not seem to own it.
+     */
+    private fun settle(order: List<Int>, rows: List<Draft>, page: List<FloatArray>): List<Int> {
+        val out = order.toMutableList()
+        fun head(i: Int) = rows[i].prices.isEmpty() && rows[i].text.length in 1..8 && rows[i].text.any { it.isDigit() }
+        for (k in 1 until out.size) {
+            var j = k
+            while (j > 0 && head(out[j]) && head(out[j - 1]) && abs(mid(page[out[j]]) - mid(page[out[j - 1]])) < 0.5f * rows[out[j]].h && page[out[j]][0] < page[out[j - 1]][0]) { out[j] = out[j - 1].also { out[j - 1] = out[j] }; j-- }
+        }
+        for (i in order) {
+            if (rows[i].text.isNotEmpty() || rows[i].original.isNotEmpty() || rows[i].prices.isEmpty()) continue
+            val b = page[i]
+            val up = out.filter { it != i && over(page[it], b) && page[it][1] < b[1] && page[it][0] < b[0] - 0.5f * rows[i].h }.maxByOrNull { page[it][1] } ?: continue
+            out.remove(i); out.add(out.indexOf(up) + 1, i)
+        }
+        return out
     }
 
     /** Reading order: split at a free vertical strip (left column first); a headline across the columns is split off first. */
