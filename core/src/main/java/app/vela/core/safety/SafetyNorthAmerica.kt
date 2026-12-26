@@ -361,7 +361,7 @@ class MultiArcGisSource(
             for (e in feats) {
                 val a = (e as? JsonObject)?.get("attributes") as? JsonObject ?: continue
                 val n = (a["n"] ?: a["N"]).dbl()?.toInt() ?: continue
-                val m = OffenceMapper.map(layer.textFields.mapNotNull { a.s(it) }.joinToString(" ")) ?: continue
+                val m = OffenceMapper.map(layer.offence(a)) ?: continue
                 totals.merge(m.category, n, Int::plus)
             }
         }

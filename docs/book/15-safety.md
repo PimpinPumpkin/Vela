@@ -55,6 +55,11 @@ disclaimer. A route card shows the same warning for its destination. **Settings 
   pickpocketing, bicycle and vehicle theft, robbery; no violence kind). South Australia reads a bundled per-suburb table built
   from South Australia Police's file and Census 2021 residents, with the suburb found by the Bureau of Statistics' keyless
   ArcGIS lookup.
+- **More places by street.** Kazakhstan reads the prosecutor general's public map of criminal offenses (`gis.kgp.kz`, about 23,000 mapped
+  offenses a year; the articles of the criminal code are turned into words by `ArcGisLayer.words`; theft and fraud are not mapped because
+  the map does not split them, and sexual offenses are not on it). In the United States: Montgomery County and Prince George's County MD,
+  St. Louis County MO, Tempe and Mesa AZ, Colorado Springs CO, Boise ID, Gainesville FL and Buffalo NY, each from its police's open data
+  (`MoreFeeds`). Only the date, the kind and the position are asked for.
 - **Neighborhood tables.** 37 large North American cities are bundled as one file each (`hoods/<city>.json`): every
   neighborhood, community area, cluster or police beat the city's own open-data portal publishes, with 12 full months of
   counts per kind of crime, residents (2020 Census block groups in the US, the portal's own figures in Canada), jobs (US Census

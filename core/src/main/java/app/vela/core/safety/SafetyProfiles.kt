@@ -168,6 +168,8 @@ object SafetyProfiles {
         SafetyProfile("baltimore", "Baltimore", 570_000, listOf(b(39.20, -76.90, 39.45, -76.45)), "baltimore"),
         SafetyProfile("dc", "Washington DC", 700_000, listOf(b(38.80, -77.20, 39.00, -76.90)), "dc"),
         SafetyProfile("boston", "Boston", 650_000, listOf(b(42.20, -71.25, 42.45, -70.95)), "boston"),
+        // The feeds of MoreFeeds: after Washington and Denver, whose boxes reach into them, and before the FBI row of the same city.
+        *MoreFeeds.profiles,
         // FBI agency fallbacks (FbiSource, area = agency's municipality) for US metros without a city point feed.
         SafetyProfile("fbi-mesa", "Mesa", 520_000, listOf(b(33.25, -111.95, 33.55, -111.60)), "fbi-mesa", fixedBaseline = true),
         SafetyProfile("fbi-houston", "Houston", 2_410_000, listOf(b(29.55, -95.85, 30.15, -94.90)), "fbi-houston", fixedBaseline = true),
@@ -345,6 +347,6 @@ object SafetySources {
                     tracked = setOf(SafetyCategory.VEHICLE, SafetyCategory.ROBBERY, SafetyCategory.VIOLENCE),
                 ),
             ),
-        ) + WorldAreaSources.all(fetcher)).associateBy { it.id }
+        ) + MoreFeeds.sources(fetcher) + WorldAreaSources.all(fetcher)).associateBy { it.id }
     }
 }

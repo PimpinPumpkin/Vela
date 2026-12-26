@@ -147,7 +147,12 @@ class ArcGisLayer(
     val tracked: Set<SafetyCategory> = ALL_CATEGORIES,
     val hhmmHour: Boolean = false,
     val priorYearSupported: Boolean = true,
-)
+    /** For a layer that codes its offences (Kazakhstan's article numbers): code to the words [OffenceMapper] reads; a code not listed maps to nothing. */
+    val words: Map<String, String>? = null,
+) {
+    /** The offence text of one row, from [textFields]. */
+    internal fun offence(a: JsonObject): String = textFields.mapNotNull { f -> a.s(f)?.let { if (words == null) it else words[it.trim()] } }.joinToString(" ")
+}
 
 /**
  * ArcGIS FeatureServer layers (Toronto, Denver): `query` with a point + distance filter and a date `where`, paged by
@@ -201,7 +206,7 @@ class ArcGisSource(
                 val ms = a[layer.dateField].dbl() ?: continue
                 val lng = g["x"].dbl() ?: continue
                 val lat = g["y"].dbl() ?: continue
-                val m = OffenceMapper.map(layer.textFields.mapNotNull { a.s(it) }.joinToString(" ")) ?: continue
+                val m = OffenceMapper.map(layer.offence(a)) ?: continue
                 val hour = layer.hourField?.let { parseHour(a[it], layer.hhmmHour) }
                 records += CrimeRecord(lat, lng, m.category, (ms / 86_400_000.0).toLong(), hour, m.weapon)
             }
@@ -235,7 +240,7 @@ class ArcGisSource(
         for (e in feats) {
             val a = (e as? JsonObject)?.get("attributes") as? JsonObject ?: continue
             val n = (a["n"] ?: a["N"]).dbl()?.toInt() ?: continue
-            val m = OffenceMapper.map(layer.textFields.mapNotNull { a.s(it) }.joinToString(" ")) ?: continue
+            val m = OffenceMapper.map(layer.offence(a)) ?: continue
             totals.merge(m.category, n, Int::plus)
         }
         return totals.ifEmpty { null }
