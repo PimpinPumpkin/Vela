@@ -1527,7 +1527,8 @@ fun VelaMapView(
             )
         }
     }
-    var styleRef by remember { mutableStateOf<Style?>(null) }
+    val styleRefState = remember { mutableStateOf<Style?>(null) }
+    var styleRef by styleRefState
     val navPuck = remember { NavPuck() }
     // Bumped when the nav ticker restarts with a fresh fix in hand: the recomposition takes that fix
     // as new and engages the puck on it (see the restart in the nav ticker's effect).
@@ -2244,6 +2245,7 @@ fun VelaMapView(
         navBuildingFloor = driveLive
         applyBuildingFloor(StyleHost(style))
     }
+    SafetyLayerEffects(styleRefState, SafetyLayer.on.value, navMode)
     LaunchedEffect(navExitCallout, styleRef, navMode) {
         val style = styleRef ?: return@LaunchedEffect
         val src = style.getSourceAs<GeoJsonSource>(NAV_EXIT_SRC) ?: return@LaunchedEffect
@@ -4911,6 +4913,9 @@ fun VelaMapView(
                             shapeTap.value(idx, LatLng(tapped.latitude, tapped.longitude))
                             return@handleTap true
                         }
+                    }
+                    if (!navMode && SafetyLayerTap.handle(map, box, LatLng(tapped.latitude, tapped.longitude), navMode)) {
+                        return@handleTap true
                     }
                     val bldgLayers = (sequenceOf("building", "building-3d") +
                         (map.style?.layers?.asSequence()?.map { it.id }?.filter { it.startsWith("vela-ovl-") }
