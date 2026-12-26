@@ -1827,4 +1827,16 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <string name="settings_food_inspections">Health inspections</string>
+    <string name="settings_food_inspections_hint">Shows the latest official food inspection result of a restaurant on its place page (a grade, score or pass) with the earlier inspections on the page it opens. Asks the open-data service or the public web page of the health authority for that one place, with its name, address and position, and only for restaurants and other food places in areas it covers. Off = nothing is fetched and nothing shows. Off while offline.</string>
+    <string name="inspection_title">Health inspection</string>
+    <string name="inspection_back">Back</string>
+    <string name="inspection_track_record">Track record</string>
+    <string name="inspection_history">Inspection history</string>
+    <string name="inspection_no_violations">No violations</string>
+    <string name="inspection_violation_one">1 violation</string>
+    <string name="inspection_violations">%1$d violations</string>
+    <string name="inspection_translated">Translated by Vela</string>
+    <string name="inspection_view_on">View the inspection report</string>
+    <string name="inspection_row_desc">%1$s, %2$s</string>
 </resources>

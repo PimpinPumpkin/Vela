@@ -1,0 +1,69 @@
+[
+ {
+  "inspection_date": "2025-07-22T00:00:00.000",
+  "grade": "A",
+  "score": "4",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "09A"
+ },
+ {
+  "inspection_date": "2025-07-22T00:00:00.000",
+  "grade": "A",
+  "score": "4",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "10B"
+ },
+ {
+  "inspection_date": "2025-06-12T00:00:00.000",
+  "score": "19",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "06D"
+ },
+ {
+  "inspection_date": "2025-06-12T00:00:00.000",
+  "score": "19",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "10F"
+ },
+ {
+  "inspection_date": "2025-06-12T00:00:00.000",
+  "score": "19",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "02G"
+ },
+ {
+  "inspection_date": "2023-12-12T00:00:00.000",
+  "grade": "A",
+  "score": "11",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "10F"
+ },
+ {
+  "inspection_date": "2023-12-12T00:00:00.000",
+  "grade": "A",
+  "score": "11",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "04N"
+ },
+ {
+  "inspection_date": "2023-12-12T00:00:00.000",
+  "grade": "A",
+  "score": "11",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "08A"
+ },
+ {
+  "inspection_date": "2022-12-08T00:00:00.000",
+  "grade": "A",
+  "score": "12",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "02G"
+ },
+ {
+  "inspection_date": "2022-12-08T00:00:00.000",
+  "grade": "A",
+  "score": "12",
+  "action": "Violations were cited in the following area(s).",
+  "violation_code": "06D"
+ }
+]

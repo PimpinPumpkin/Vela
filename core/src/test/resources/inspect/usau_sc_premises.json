@@ -1,0 +1,7 @@
+{"objectIdFieldName":"OBJECTID","geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326,"latestWkid":4326},"features":[
+{"attributes":{"PERMIT_ID":"40-206-00101","FACILITY":"Saltmarsh Oyster Bar","ADDRESS":"1224 GERVAIS ST","CITY":"COLUMBIA","ZIPCODE":"29201"},"geometry":{"x":-81.0350,"y":34.0010}},
+{"attributes":{"PERMIT_ID":"40-206-00102","FACILITY":"BLUE LANTERN NOODLE HOUSE","ADDRESS":"1226 GERVAIS ST","CITY":"COLUMBIA","ZIPCODE":"29201"},"geometry":{"x":-81.0351,"y":34.0011}},
+{"attributes":{"PERMIT_ID":"10-206-00455","FACILITY":"King Street Biscuit Co","ADDRESS":"412 KING ST","CITY":"CHARLESTON","ZIPCODE":"29403"},"geometry":{"x":-79.9400,"y":32.7850}},
+{"attributes":{"PERMIT_ID":"10-206-00456","FACILITY":"MERIDIAN CHOWDER HOUSE","ADDRESS":"88 MEETING ST","CITY":"CHARLESTON","ZIPCODE":"29401"},"geometry":{"x":-79.9300,"y":32.7790}},
+{"attributes":{"PERMIT_ID":"40-206-00103","FACILITY":"Cedar Hollow Smokehouse","ADDRESS":"2001 DEVINE ST","CITY":"COLUMBIA","ZIPCODE":"29205"},"geometry":{"x":-81.0150,"y":33.9930}}
+]}
