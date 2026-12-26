@@ -436,6 +436,8 @@ private const val DETACHED_MOVING_MS = 250L
 private const val CAM_BRG_TAU_TURN = 0.35
 /** How long after a wrong turn the map waits for the new route before it turns to the course after all. */
 private const val OFF_ROUTE_HOLD_MS = 10_000L
+/** How long the overlay arrow stays when a drive leaves its line: the map's own arrow takes over and needs a few frames to show. */
+private const val ARROW_HANDOVER_MS = 600L
 /** Whether a drive that left its line at [sinceMs] (0: it has not) still keeps the map's heading at [nowMs]. */
 internal fun holdsHeading(sinceMs: Long, nowMs: Long): Boolean = sinceMs > 0L && nowMs - sinceMs < OFF_ROUTE_HOLD_MS
 /** Whether the map turns north-up and flat for having no [navMode] (the level-out, and the planner's route fit): not while a drive is only drawn free ([freeDrawn]: paused, or off its route). */
@@ -1575,8 +1577,8 @@ fun VelaMapView(
             style.getLayer(ME_ARROW_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
         }
     }
-    fun dropPuckOverlay() {
-        if (puckOverlayOn.value) puckOverlayOn.value = false
+    fun dropPuckOverlay(keepDrawn: Boolean = false) {
+        if (puckOverlayOn.value && !keepDrawn) puckOverlayOn.value = false
         lastPuckScreen[0] = Float.NaN
         lastPuckScreen[1] = Float.NaN
         if (puckOverlayHidLayer[0]) {
@@ -3626,12 +3628,20 @@ fun VelaMapView(
             // Nav ended (or never ran): the ticker that owns the overlay is gone, so drop it HERE -
             // the in-ticker drops never run once the effect is canceled (the arrow stayed on the
             // browse map after ending a demo, user 2026-09-03).
-            dropPuckOverlay()
+            // Drawn free, the overlay stays over the map's own arrow until that one shows.
+            val handOver = navFreeDrawn && puckOverlayHidLayer[0]
+            dropPuckOverlay(keepDrawn = handOver)
             turnDeclutter.restore(styleRef) { applyOpenPlacesHidden(it) }
             if (!wasNavRef[0]) return@LaunchedEffect
             // Drawn free, the drive's bearing, tilt and padding stay: snapping them flat spun the map
             // to north-up and back. This runs when the drive ends (paused is cleared then).
-            if (navFreeDrawn) return@LaunchedEffect
+            if (navFreeDrawn) {
+                if (handOver) {
+                    kotlinx.coroutines.delay(ARROW_HANDOVER_MS)
+                    puckOverlayOn.value = false
+                }
+                return@LaunchedEffect
+            }
             wasNavRef[0] = false
             navPuck.kalman.reset() // nav ended — don't carry a stale speed into the next trip
             navPuck.speed = 0.0

@@ -4520,7 +4520,7 @@ drive off its route until a new route lands, `navFreeDrawn`): the free-drive fol
 dot and the camera (4.7), heading-up from the first frame at the drive's last speed, since a
 paused drive is usually off its route and the route-held arrow would be wrong. A drive off its
 route and not paused is different in two points: the marker stays the drive's arrow instead of the
-browse dot, and the map keeps the heading it had on the old road and only the arrow turns, until the new route is there, 10 s at most (`holdsHeading`), as Google
+browse dot (the overlay arrow stays 0.6 s while the map's own arrow comes up), and the map keeps the heading it had on the old road and only the arrow turns, until the new route is there, 10 s at most (`holdsHeading`), as Google
 Maps does (filmed on 2026-12-25: its map turned when its new route came, after 5 and 10 s). The drive's
 bearing, tilt and padding stay through the pause, which keeps the map from turning north-up and
 back (neither the level-out for leaving `navMode` nor the trip planner's route fit runs while
