@@ -771,10 +771,22 @@ retries after it are silent. Every attempt writes a line to the diagnostics ring
 recorded trip: `reroute adopted: <source> in N ms`, or `reroute FAILED (streak s, deadline 20 s
 after N ms), will retry while off-route`.
 
+### Other routes on the map
+
+The routes you did not pick stay on the map when you set off, up to two, in the lighter blue of the
+route list, each with a bubble a short way past where it leaves your route: "3 min slower", "2 min
+faster", "About the same time". Tap the line or the bubble and you are on it; the route you left
+stays, so you can tap back. One goes when you have passed the place where it turns off. New ones
+come with each traffic re-check, which for this runs every minute and after a turn instead of every
+two minutes (`LiveAlternates`, `NavSession.acceptAlternate`, SPEC 4.6). The bubble keeps clear of the
+turn's own bubble, the street names, the arrow and the buttons, and goes away while it has no room.
+On foot the other ways are gray dots, and the next street over counts as one.
+
 ### Traffic rechecks and faster routes
 
 ```
 RECHECK_INTERVAL_MS           = 120_000   // every 2 minutes, spread by plus or minus 25%
+ALT_RECHECK_INTERVAL_MS       =  60_000   // while other routes stay on the map (not with "Use less data")
 DEGRADED_RECHECK_INTERVAL_MS  =  20_000   // while the route is degraded
 DEGRADED_FAST_TRIES           = 6         // then back to the normal interval
 NETWORK_BACK_MIN_GAP_MS       =  10_000   // a returning network asks at most this often

@@ -1163,6 +1163,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Android Auto > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Android Auto > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
+| Navigation > Engine type | `EngineType.engine`, `engine_type`, Gas | Which route of a drive gets the leaf (4.9a) |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -1874,8 +1875,8 @@ order:
   being driven (4.6, Rechecks and faster routes), is a route from the car, so its live and
   typical times are the trip's ahead. Its ratio and added seconds are kept
   (`NavSession.State.tripAhead`, for the line they were read against, by identity) and graded for
-  `TripTraffic.FRESH_MS` (180 s) after they came. The re-checks come every 120 s spread by a
-  quarter, 150 s apart at most, so on a steady cadence the next figure lands before the last
+  `TripTraffic.FRESH_MS` (180 s) after they came. The re-checks come every 60 s, or 120 s with
+  "Use less data", spread by a quarter, 150 s apart at most, so on a steady cadence the next figure lands before the last
   ages out, with 30 s for its fetch; past that a re-check failed or was skipped (off route, an
   offer on screen, re-checks off, the last 1.5 km) and the figure is for road the car may have
   passed (3 minutes is 5.4 km at 30 m/s).
@@ -4234,10 +4235,51 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 - A reroute that could not include the remaining stops is still adopted. The stops stay in the
   plan and the voice says so.
 
+#### Other routes
+
+The other ways to the destination stay on the map while driving or walking (`LiveAlternates`,
+pure; `NavSession.State.alternates`): up to `MAX` (2), each as the picker's lighter line with a
+bubble that says how much longer or shorter it takes. A tap on either takes it.
+
+- **Which.** From the picker's list when the drive starts (`start(offered = )`), then from every
+  re-check's reply, so none is asked for on their own account. One qualifies when it ends within
+  `REACH_TOLERANCE_M` of the destination, passes every stop left and leaves the driven line by more
+  than `splitM` (150 m driving, 40 m on foot, where the next street over is another way). From a
+  re-check it also has to start where the car is, not turn it round, and carry live traffic when
+  the driven route does. The candidate of a faster-route offer is left out while its card is up. A
+  reply with fewer routes does not take one off that is still ahead.
+- **How long.** One goes once the car is `PAST_M` (20 m) past its split (`forkOf`: the last point
+  within 30 m of the driven line before it stays apart for 300 m) and `OFF_M` (25 m) off its line.
+  Lines are measured, not vertices. A reroute and an edit of the stops clear them; a heal measures
+  them again against the new line. With "Live traffic re-checks while navigating" off only the
+  picker's stay, until they are passed.
+- **The time** is kept as the difference to the driven route from the moment both were asked for
+  (`Other.moreS`), which holds for as long as they share the road. The bubble says whole minutes,
+  cut, and "About the same time" under one.
+- **Taking one** (`acceptAlternate`): one of Google's is named first, as in the picker; the drive
+  goes on from where the car is on it, with the reroute chime and the next step said. The route
+  left leads the others, told against the new one, so a tap goes back.
+- **Cadence.** While a mode keeps other routes the re-checks come every `ALT_RECHECK_INTERVAL_MS`
+  (60 s, each wait +/-25%) and right after a turn, at least 20 s after the last (dials
+  `altRecheckSec`, `altTurnRecheck`), in place of every 120 s: about 60 requests an hour where it
+  was 30, and some more in a town with many turns. With "Use less data" it stays at 120 s. A walk
+  asks down to 100 m from its end, for its other ways alone.
+- **The bubble** (`DriveAlternatesEffect`) stands about 120 m along its line past the split, over the
+  side the route leaves by. It is placed every second, every 250 ms while the camera turns or
+  travels, wholly between the turn card and the bottom bar and 6 dp clear of the turn's bubble, the
+  street names, the arrow, the speed box and the buttons (`seatDriveBubble`), and keeps its place
+  while that holds. With no such place it gives way and comes back once one has lasted a second and
+  it has been gone for three (`DriveBubbleState`); its line stays, and stays tappable. Not in the
+  picture-in-picture window.
+- On foot the lines are gray dots (`vela-walk-alternates`), as the walk's own is blue ones. None for
+  a bike ride, a GPX ride or transit.
+- `LiveAlternatesTest`, `LiveAlternatesPickTest`, `LiveAlternatesDriveTest`, `DriveBubbleSeatTest`.
+
 #### Rechecks and faster routes
 
 ```
 RECHECK_INTERVAL_MS          120_000   each wait drawn +/-25% (Jitter), redrawn per recheck
+ALT_RECHECK_INTERVAL_MS       60_000   the same while other routes stay on the map
 DEGRADED_RECHECK_INTERVAL_MS  20_000   while the route is degraded, same spread
 DEGRADED_FAST_TRIES                6   then back to the normal interval
 CRAWL_RECHECK_INTERVAL_MS     45_000   while the car crawls (NavSession.crawling), same spread
@@ -4270,9 +4312,11 @@ TrafficHold.MISSES                 2   re-checks in a row that leave a shown str
 TrafficHold.CRAWL_M              300   ahead of a crawling car its misses do not count
 ```
 
-`RecheckDials` reads ten of these from calibration's `tuning` (11.5), so the cadence can
+`RecheckDials` reads these from calibration's `tuning` (11.5), so the cadence can
 change without a release, each clamped so a bad push can neither stop the re-checks nor flood
-Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
+Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `altRecheckSec`
+(`ALT_RECHECK_INTERVAL_MS`, 60 to 600, never over `recheckSec`), `altTurnRecheck` (a switch),
+`crawlRecheckSec`
 (`CRAWL_RECHECK_INTERVAL_MS`, 20 to 120, never over `recheckSec`), `crawlTries`
 (`CRAWL_FAST_TRIES`, 0 to 10, 0 turns the crawl watch off), `crawlResetSec` (`CRAWL_RESET_MS`,
 30 to 600), `crawlFraction` (`CRAWL_FRACTION`, 0.1 to 0.8), `crawlMinPaceMps`
@@ -5650,6 +5694,29 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   `#2F7BF0` on the dark map, where a mid blue is the roads' own family. A plain gray reads as
   one more road on a dense grid.
 
+### 4.8b Time bubbles of the route picker
+
+While either route picker is open each route wears its travel time on the map (`RouteBubblesEffect`,
+layer `vela-route-bubbles`); a tap picks that route. A single route has one too. Not for transit, in
+a drive, or after the arrival.
+
+- What it says: the time; a walking person before it on foot; a leaf after it on the route marked in
+  4.9a; under it the toll note of a drive, or, while the list of routes is open, the distance and how
+  much longer the route is than the fastest.
+- Where it would stand (`RouteBubblePoints`): on a stretch of the route's own. The picked route's
+  point is chosen first, near a third of its way.
+- Where it stands (`fitRouteBubbles`, pure): the whole bubble lies on the part of the map no card
+  covers, less the column of map buttons, with 12 dp to spare. It keeps its point when it fits, else
+  tries another corner for its tail, else slides along its route toward the middle. A bubble stays
+  off the trip's two ends, 6 dp from any other bubble, and, for a route not picked, off the other
+  routes' lines when a corner allows it. The picked route's is placed first and moves last. With no
+  room at all the best place found is taken.
+- Placed when the routes, the picked route or the cards over the map change, and when the camera
+  comes to rest. Nothing runs per frame.
+- Each is one drawn image with its tail at a corner, on the point; the picked one `#1A73E8` with
+  white text and on top, the others white.
+- `RouteBubbleFitTest`, `RouteBubblePointsTest`.
+
 ### 4.9 Road furniture, cameras and alerts
 
 #### Traffic controls
@@ -5942,6 +6009,45 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9a Lights, stop signs, surface and fuel per route
+
+What both route pickers say about each drive beside its time. The rules are `RouteExtras` and
+`RouteFuel` in `:core` (pure); `RouteExtrasShown.load` works them out for each new list of routes
+while directions are open, and keeps the last 24 by the route's line. Drives under 500 km only.
+
+- **Traffic lights and stop signs.** Read from the region's road file, the one a drive uses, through
+  the same tests as the drive's map (`controlsOnRoute`), one per junction (`JUNCTION_CLUSTER_M`,
+  45 m). Where no region file exists Overpass is asked once per route. With "Use less data" it is
+  not, and a file that is not on the phone is still fetched as a drive would. The lights stand as a
+  drawn light and a number beside the time, the stop signs as words in the list of routes. Not
+  known, or none: nothing.
+- **On the map.** The open route's lights draw on its line from z13.8 (`RouteLightsPreviewEffect`,
+  layer `vela-route-lights`) until the map's own controls begin at z19. In a drive the controls
+  layer draws them (4.9).
+- **Surface.** One Valhalla `trace_attributes` request per route up to 120 km
+  (`ValhallaRouter.surfaceEdges`, a point every 20 m), not with "Use less data". "Includes unpaved
+  roads" needs 400 m and 2% of the trip, "Includes roads in poor condition" (OSM smoothness bad or
+  worse) 1 km and 5%, and gives way to the first. The match must cover 80% of the route.
+- **Label.** At most one per route, on alternatives to the fastest: "Shortest" when it beats the next
+  by 100 m and 2%, "Fewer traffic lights" for the one with the fewest when that is at least 30% and
+  two fewer than the fastest route's.
+- **Fuel.** `RouteFuel.pick` marks one route with a leaf: "Uses less fuel", or "Uses about N% less
+  fuel" from 5% on, in steps of 5. It is an estimate made on the phone, never shown in liters:
+  distance at a consumption for the average speed in traffic, plus a cost per light, stop sign and
+  turn. A term that any route lacks is left out for all. Hills are not in it, and the sheet says so.
+  The route must beat the fastest one (or, when it is the fastest, the best of the others) by 3% and
+  take at most 10% longer. With the sheet open the line says what it is worked out from and leads to
+  the setting.
+- **Engine type** (Settings > Navigation, `EngineType`, pref `engine_type`, Gas): Diesel is 85% of
+  every term, Hybrid 70% of the curve and 40% of a stop, Electric its own curve in kWh, and the
+  words say "energy".
+- **In a drive** (`DriveExtras`): the bottom bar shows the lights still ahead beside the distance and
+  arrival, to the next stop when the figures are the stop's, and counts down as each is passed;
+  nothing when none are left, while paused or off the route. The leaf stands beside the time while
+  the drive is still on the route the picker marked. A reroute or a faster route takes it away.
+- Log, tag `VelaRouteExtras`: length, lights, stop signs and note per route, no coordinates.
+  `RouteExtrasTest`, `RouteFuelTest`, `DriveExtrasTest`.
 
 ### 4.10 Trips, replay and demo mode
 
@@ -12828,6 +12934,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `againstPassSkip` | 1 | switch | remote+adb | `NavEngine.kt` | when progress lands on the pass back by the against-pass rule's jump, the steps it went past are skipped with nothing said and guidance goes on with the step ahead (4.6, Progress and off route); 0 leaves the steps within 75 m behind the landing point to be said |
 | `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
 | `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
+| `altRecheckSec` | 60 (`ALT_RECHECK_INTERVAL_MS`) | 60 to 600, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while a drive or a walk keeps its other routes on the map (4.6, Other routes); 600 leaves `recheckSec` |
+| `altTurnRecheck` | 1 | switch | remote+adb | `RecheckDials.kt` | a re-check right after a turn, 20 s after the last at the soonest, for the other routes (4.6, Other routes); 0 keeps to the clock |
 | `ambientBothSettleMs` | 1500 | 300 to 5000 | remote+adb | `MapAskDials.kt` | the same wait in Both mode |
 | `ambientCapMax` | 140 | 20 to 300, not under `ambientCapMin` | remote+adb | `MapViewModel.kt` | nearby places on screen from z17.5 in (5.4) |
 | `ambientCapMin` | 45 | 10 to 200 | remote+adb | `MapViewModel.kt` | nearby places on screen at z14 and out; the cap ramps to `ambientCapMax` by z17.5 |

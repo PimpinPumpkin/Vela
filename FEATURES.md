@@ -159,7 +159,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
-- Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- Up to four routes with time, distance and traffic. Tap one on the map to switch. The times on the
+  map stay on the screen and never cover each other, the start or the destination.
+- Each drive shows how many traffic lights and stop signs it goes through, which one is shortest or
+  has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
+  least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the
+  lights still ahead.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the
@@ -261,6 +266,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the GPS is weak.
 - "Record a location test" in Diagnostics saves every location fix, step and dot position for
   1, 5 or 15 minutes into a new trip, for sharing when the dot misbehaves.
+- The other routes stay on the map during a drive or a walk, with how much longer or shorter each
+  takes. Tap one to take it, and tap the one you left to go back.
 - A faster route is offered when traffic changes. "Take faster routes automatically" accepts an
   unanswered offer.
 - "Only when it saves at least" (Any, 3, 5 or 10 minutes) limits that to offers that save that

@@ -249,24 +249,7 @@ private const val TRANSIT_PREV_STOPS_LAYER = "vela-transit-prev-stops"
 private const val TRANSIT_PREV_FALLBACK_COLOR = "#4285F4" // rides whose agency sends no line color
 private const val TRANSIT_PREV_BIKE_SHARE_COLOR = "#007B8B" // a bike-share leg: the stations' badge teal (BikeShareMapLayer)
 private const val TRANSIT_PREV_WALK_COLOR = "#7C8A99" // dotted walk links, legible on both themes
-private const val ALT_INDEX_PROP = "vela-alt-index"
-private const val ROUTE_BUBBLE_SRC = "vela-route-bubble-src"
-private const val ROUTE_BUBBLE_LAYER = "vela-route-bubbles"
-private const val ROUTE_BUBBLE_SEL_IMG = "vela-rb-sel"
-private const val ROUTE_BUBBLE_ALT_IMG = "vela-rb-alt"
-
-/** A route's travel-time bubble on the map (the Google-style chooser experiment): [index] is the
- *  route's position in the chooser list, [at] a point on that route where it runs apart from the
- *  others, [selected] draws it filled in the route color. Tapping one selects that route. */
-data class RouteBubble(
-    val index: Int,
-    val at: LatLng,
-    val label: String,
-    val selected: Boolean,
-    /** A second line under the time (distance, or how much longer than the fastest); shown while
-     *  the alternates list is open, so the map carries the same detail the rows do. */
-    val sub: String? = null,
-)
+internal const val ALT_INDEX_PROP = "vela-alt-index"
 private const val MARKERS_SRC = "vela-markers-src"
 private const val MARKERS_LAYER = MapLayerOrder.MARKERS
 // Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
@@ -2173,65 +2156,14 @@ fun VelaMapView(
     // supermarket, a branded chain) bypasses the rank so a lone landmark is never demoted by a
     // busier neighbor. The tile minzoom (bake) already leaves the long tail out of the z13-z16
     // tiles, so this is a cheap second cut on what the tile carries.
-    // Route time bubbles (chooser experiment). Their own effect rather than applyData: they change
-    // only when the route set or the selection does, never per recomposition.
-    LaunchedEffect(routeBubbles, styleRef, darkTheme) {
-        val style = styleRef ?: return@LaunchedEffect
-        // Experiment off (or no chooser open) on a fresh style: add nothing, so the default map is unchanged.
-        if (routeBubbles.isEmpty() && style.getSource(ROUTE_BUBBLE_SRC) == null) return@LaunchedEffect
-        runCatching {
-            val d = context.resources.displayMetrics.density
-            val sel = android.graphics.Color.parseColor("#1A73E8")
-            // Google keeps the other routes' bubbles WHITE with dark text in both themes.
-            val surf = 0xFFFFFFFF.toInt()
-            val edge = 0xFFDADCE0.toInt()
-            addRouteBubbleImage(style, ROUTE_BUBBLE_SEL_IMG, sel, sel, d)
-            addRouteBubbleImage(style, ROUTE_BUBBLE_ALT_IMG, surf, edge, d)
-            if (style.getSource(ROUTE_BUBBLE_SRC) == null) {
-                style.addSource(GeoJsonSource(ROUTE_BUBBLE_SRC))
-                val layer = SymbolLayer(ROUTE_BUBBLE_LAYER, ROUTE_BUBBLE_SRC).withProperties(
-                    PropertyFactory.textField(
-                        Expression.switchCase(
-                            Expression.has("sub"),
-                            Expression.concat(Expression.get("label"), Expression.literal("\n"), Expression.get("sub")),
-                            Expression.get("label"),
-                        ),
-                    ),
-                    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                    PropertyFactory.textSize(13f),
-                    PropertyFactory.textLineHeight(1.15f),
-                    PropertyFactory.textJustify(Property.TEXT_JUSTIFY_CENTER),
-                    PropertyFactory.textColor(
-                        Expression.switchCase(Expression.get("sel"), Expression.color(android.graphics.Color.WHITE),
-                            Expression.color(0xFF202124.toInt())),
-                    ),
-                    PropertyFactory.iconImage(
-                        Expression.switchCase(Expression.get("sel"), Expression.literal(ROUTE_BUBBLE_SEL_IMG), Expression.literal(ROUTE_BUBBLE_ALT_IMG)),
-                    ),
-                    PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
-                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-                    PropertyFactory.textOffset(arrayOf(0f, -0.9f)), // the tail hangs below onto the route
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.textAllowOverlap(true),
-                    PropertyFactory.symbolSortKey(Expression.switchCase(Expression.get("sel"), Expression.literal(0), Expression.literal(1))),
-                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-                    PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
-                )
-                style.addLayer(layer) // on top: a bubble must never hide under a place icon
-            }
-            val fc = FeatureCollection.fromFeatures(
-                routeBubbles.map { b ->
-                    Feature.fromGeometry(Point.fromLngLat(b.at.lng, b.at.lat)).apply {
-                        addStringProperty("label", b.label)
-                        b.sub?.let { addStringProperty("sub", it) }
-                        addBooleanProperty("sel", b.selected)
-                        addNumberProperty(ALT_INDEX_PROP, b.index)
-                    }
-                },
-            )
-            style.getSourceAs<GeoJsonSource>(ROUTE_BUBBLE_SRC)?.setGeoJson(fc)
-        }
-    }
+    RouteLightsPreviewEffect(styleRef, routePolyline, navMode)
+    // Their own effect rather than applyData: they change with the route set, the selection, the
+    // cards over the map and a camera at rest, never per recomposition.
+    RouteBubblesEffect(
+        mapRef, styleRef, if (navMode) emptyList() else routeBubbles, routePolyline, alternates, darkTheme,
+        BubbleInsets(cameraLeftInsetPx, cameraTopInsetPx, mapButtonsPx, cameraBottomInsetPx),
+    )
+    DriveAlternatesEffect(mapRef, styleRef, navMode, myLocation, darkTheme, ::navBubbleBoxes)
     // The open places source is on but its lookup (the manifest, on a cold start) has not answered:
     // keep OSM's business icons down meanwhile, or they flash up and vanish again when the source
     // lands (user 2026-09-17). A lookup that answers with nothing hands them back.
@@ -4780,8 +4712,9 @@ fun VelaMapView(
                     } ?: feats
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
+                    if (navModeHolder.value && tapDriveAlternate(map, RectF(p.x - r, p.y - r, p.x + r, p.y + r))) return@handleTap true
                     val altHit = map.queryRenderedFeatures(
-                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), ROUTE_BUBBLE_LAYER, ALT_ROUTE_LAYER,
+                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), RouteBubblesLayer.LAYER, ALT_ROUTE_LAYER,
                     ).firstOrNull { it.hasProperty(ALT_INDEX_PROP) }
                     if (altHit != null) {
                         selectAlt.value(altHit.getNumberProperty(ALT_INDEX_PROP).toInt())
@@ -7768,30 +7701,6 @@ private fun fillKey(n: String): String =
  *  registered as a STRETCHABLE style image (stretch zones skip the corners AND the tail so
  *  icon-text-fit can widen the body around any street name without smearing either). One
  *  bitmap per theme; addImage with the same id replaces, so a theme flip just re-registers. */
-/** A route time bubble: the nav callout's chip-with-tail in a given fill, registered stretchable
- *  with the same zones so icon-text-fit widens it around any label. */
-private fun addRouteBubbleImage(st: Style, id: String, fill: Int, edge: Int, d: Float) {
-    val w = (46 * d).toInt(); val bodyH = 26 * d; val h = (bodyH + 7 * d).toInt(); val r = 8 * d
-    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val inset = 0.8f * d
-    val cx = w / 2f
-    val p = android.graphics.Path().apply { addRoundRect(android.graphics.RectF(inset, inset, w - inset, bodyH), r, r, android.graphics.Path.Direction.CW) }
-    val tail = android.graphics.Path().apply { moveTo(cx - 5.5f * d, bodyH - 2 * d); lineTo(cx + 5.5f * d, bodyH - 2 * d); lineTo(cx, h - inset); close() }
-    p.op(tail, android.graphics.Path.Op.UNION)
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = fill })
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d; color = edge })
-    st.addImage(
-        id, bmp,
-        listOf(
-            org.maplibre.android.maps.ImageStretches(r + d, cx - 7 * d),
-            org.maplibre.android.maps.ImageStretches(cx + 7 * d, w - r - d),
-        ),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, bodyH - r - d)),
-        org.maplibre.android.maps.ImageContent(8 * d, 4 * d, w - 8 * d, bodyH - 4 * d),
-    )
-}
-
 /** The callout chip with its tail under the middle, or, with [tail] -1 or 1, under its left or right
  *  end ([NAV_TURN_TAIL_DP] in from the edge), for a bubble that reaches right or left of its tail. */
 private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blue: Boolean = false, tail: Int = 0): android.graphics.Bitmap {
@@ -7885,6 +7794,29 @@ private const val NAV_TURN_BUBBLE_L_IMG = "vela-nav-turn-bubble-l" // tail at it
 private const val NAV_TURN_TAIL_DP = 9f
 private const val NAV_TURN_SRC = "vela-nav-turn-src"
 private const val NAV_TURN_LAYER = MapLayerOrder.NAV_TURN
+
+/** The turn's bubble and the street names on the screen now, as boxes nothing else may cover: a
+ *  rendered query on their layers and the width of their words. */
+private fun navBubbleBoxes(map: MapLibreMap, d: Float): List<PxBox> {
+    val style = map.style ?: return emptyList()
+    val layers = listOf(NAV_TURN_LAYER, NAV_TURN_CARD_LAYER, NAV_ROADLABEL_LAYER, NAV_ROADLABEL_MINOR_LAYER).filter { style.getLayer(it) != null }
+    if (layers.isEmpty()) return emptyList()
+    val ink = Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = NAV_TURN_TEXT_DP * d }
+    return map.queryRenderedFeatures(RectF(0f, 0f, map.width, map.height), *layers.toTypedArray()).mapNotNull { f ->
+        val at = f.geometry() as? Point ?: return@mapNotNull null
+        val name = sequenceOf("name", "name:latin", "name:en").firstOrNull { !f.getStringProperty(it).isNullOrBlank() }?.let(f::getStringProperty) ?: return@mapNotNull null
+        val s = map.projection.toScreenLocation(MLLatLng(at.latitude(), at.longitude()))
+        val card = f.hasProperty(NAV_TURN_CARD_PROP)
+        val k = if (card) TURN_CARD_SCALE else 1f
+        val w = (minOf(ink.measureText(name), NAV_TURN_TEXT_DP * NAV_TURN_MAX_EM * d) + (if (card) 48f else 24f) * d) * k
+        val h = (if (card) 60f else 40f) * d * k
+        when (f.getStringProperty("side")) {
+            TurnCallout.RIGHT -> PxBox(s.x - 12f * d, s.y - h, s.x + w, s.y)
+            TurnCallout.LEFT -> PxBox(s.x - w, s.y - h, s.x + 12f * d, s.y)
+            else -> PxBox(s.x - w / 2f, s.y - h, s.x + w / 2f, s.y)
+        }
+    }
+}
 /** How far the turn bubble moves off a corner with a light, stop sign or camera on it, dp. */
 private const val NAV_TURN_NUDGE_DP = 32.0
 private const val NAV_TURN_CARD_LAYER = MapLayerOrder.NAV_TURN_CARD
@@ -11689,6 +11621,8 @@ private fun applyData(
             style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             hideRouteDots(style)
             style.routeSet(ROUTE_LAYER, PropertyFactory.visibility(Property.VISIBLE))
+            // A drive's other routes (DriveAlternates).
+            for (id in arrayOf(ALT_ROUTE_LAYER, ALT_ROUTE_EDGE_LAYER)) style.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
         }
     }
     lastRouteMode = routeMode

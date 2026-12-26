@@ -64,6 +64,8 @@ class NavSession @Inject constructor(
         val remainingDuration: Double = 0.0,
         val fasterRoute: Route? = null,
         val fasterSavingSeconds: Double = 0.0,
+        /** The other ways still open from here ([LiveAlternates]); [acceptAlternate] takes one. */
+        val alternates: List<LiveAlternates.Other> = emptyList(),
         // Trip summary, populated on arrival (and carried for the arrival card).
         val destinationLabel: String = "",
         // The destination's address line, when it adds anything beyond [destinationLabel]
@@ -381,6 +383,9 @@ class NavSession @Inject constructor(
         // (a stale dot), null for a start at a chosen place, a simulated position or an unknown
         // accuracy. A poor one holds the drive's voice until a good fix places the car (PoorStart).
         originAccuracyM: Double? = null,
+        // The routes the picker had on offer: the others stay on the map from the start
+        // ([LiveAlternates]) instead of from the first re-check.
+        offered: List<Route> = emptyList(),
     ) {
         // The arrival says its side whichever router made the route (NavEngine.withArrivalSide).
         @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination, addressAt)
@@ -476,7 +481,10 @@ class NavSession @Inject constructor(
             destinationLabel = destinationLabel,
             destinationAddress = destinationAddress,
             tripDistanceMeters = route.distanceMeters,
+            alternates = othersOf(offered, route, LiveAlternates.etaS(route), null, stops, destination),
         )
+        altLine = route.polyline
+        altStep = -1
         // speakOpener (not speak): briefly hold the opener until the first road's real romanized name
         // has loaded from the map tiles, so a foreign street isn't read as an ICU skeleton at T=0 while
         // the nav-zoom tiles are still loading (issue #184). Falls through to speaking after a short cap.
@@ -1065,6 +1073,7 @@ class NavSession @Inject constructor(
         if (_state.value.navigating && !_state.value.arrived) updateWalkAway(loc, speedMps)
         // A recheck starts from where the phone is, never from a dead-reckoned or held point, a
         // poor fix, or a fix the engine is already counting as off the line ([recheckFrom]).
+        pruneAlternates(loc)
         if (recheckFrom(trusted, next.offRouteHits)) maybeRecheck(loc, next)
     }
 
@@ -1397,12 +1406,121 @@ class NavSession @Inject constructor(
                 fasterRoute = null,
                 nextStop = seededNextStop(faster, faster.durationInTrafficSeconds ?: faster.durationSeconds),
                 fasterSavingSeconds = 0.0,
+                alternates = altRules?.let { rules -> LiveAlternates.afterSwap(it.alternates, it.route, faster, LiveAlternates.etaS(faster) - it.remainingDuration, rules) }.orEmpty(),
             )
         }
+        altLine = faster.polyline
         voice.speak(fasterRouteLine(faster, firstSpoken), interrupt = true)
         note("accepted faster route $answer")
     }
 
+
+    // --- the other ways to go -----------------------------------------------
+
+    private val altRules get() = if (app.vela.core.data.TrackRide.isTrack(_state.value.route)) null else LiveAlternates.Rules.of(mode)
+
+    /** The line [State.alternates] were measured against. Another one under the car means they are
+     *  measured again, or gone. */
+    @Volatile private var altLine: List<LatLng>? = null
+
+    /** Each alternate's split from [altLine], worked out once per pair of lines. */
+    private val altForks = java.util.IdentityHashMap<List<LatLng>, Pair<List<LatLng>, LiveAlternates.Fork?>>()
+
+    /** The step the last re-check was made on ([altTurnDue]); -1 before the first. */
+    @Volatile private var altStep = -1
+
+    /** [routes] as other ways beside [driven], which has [drivenS] seconds left. */
+    private fun othersOf(routes: List<Route>, driven: Route, drivenS: Double, apart: Route?, stops: List<NavStop>, dest: LatLng): List<LiveAlternates.Other> {
+        if (app.vela.core.data.TrackRide.isTrack(driven)) return emptyList()
+        val rules = LiveAlternates.Rules.of(mode) ?: return emptyList()
+        return LiveAlternates.pick(routes.map { LiveAlternates.Other(it, LiveAlternates.etaS(it) - drivenS) }, driven, apart, stops.map { it.location }, dest, rules)
+    }
+
+    /** A re-check's [replies] from the car: those that start where it is and do not turn it round
+     *  are the other ways now, against the [drivenS] seconds left on [driven]. A time without
+     *  traffic is not told against one with it. One offered as a faster route ([apart]) has its own
+     *  card. */
+    private fun refreshAlternates(replies: List<Route>, driven: Route, drivenS: Double, apart: Route?, car: LatLng, stops: List<NavStop>, dest: LatLng) {
+        val rules = altRules ?: return
+        val heading = lastBearing ?: movingCourse
+        val fromHere = replies.filter { r ->
+            startsAtCar(r.polyline, car) && (r.hasLiveTraffic || !driven.hasLiveTraffic) && (heading == null || mode == TravelMode.WALK ||
+                !app.vela.core.data.RouteGeometry.startsAgainst(r.polyline, heading) && !app.vela.core.data.RouteGeometry.startsBehind(r.polyline, heading))
+        }
+        val fresh = othersOf(fromHere, driven, drivenS, apart, stops, dest)
+        _state.update { s ->
+            if (!s.navigating || s.route?.polyline !== driven.polyline) s
+            else s.copy(alternates = LiveAlternates.merge(fresh, s.alternates, driven, apart, stops.map { it.location }, dest, rules))
+        }
+        altLine = driven.polyline
+    }
+
+    /** Per fix while there are any: one whose split is behind the car goes. On a new line they are
+     *  measured against it, and a reroute or an edit of the stops clears them, since they belong to
+     *  a place the car has left. */
+    private fun pruneAlternates(loc: LatLng) {
+        val s = _state.value
+        if (s.alternates.isEmpty() || !s.navigating) return
+        val rules = altRules
+        val driven = s.route
+        val dest = destination
+        val kept = if (rules == null || driven == null || dest == null || s.arrived) emptyList()
+        else if (driven.polyline !== altLine) {
+            altLine = driven.polyline
+            if (lastSwapReason == "heal" || lastSwapReason == "stand-in") {
+                LiveAlternates.pick(s.alternates, driven, null, synchronized(stopLock) { stops.drop(passedStops) }.map { it.location }, dest, rules)
+            } else emptyList()
+        } else s.alternates.filter { a -> LiveAlternates.stillAhead(a.route.polyline, forkFrom(driven.polyline, a.route.polyline), loc, s.nav.traveledM, rules) }
+        if (kept.size == s.alternates.size) return
+        _state.update { if (it.alternates === s.alternates) it.copy(alternates = kept) else it }
+        note("other routes: ${kept.size} of ${s.alternates.size} still ahead")
+    }
+
+    private fun forkFrom(driven: List<LatLng>, alt: List<LatLng>): LiveAlternates.Fork? = synchronized(altForks) {
+        altForks[alt]?.takeIf { it.first === driven }?.let { return it.second }
+        if (altForks.size > 8) altForks.clear()
+        LiveAlternates.forkOf(driven, alt).also { altForks[alt] = driven to it }
+    }
+
+    /** Take the other way at [index] of [State.alternates]. One of Google's is named first, as one
+     *  picked before the drive is; the route left stays on the map. */
+    fun acceptAlternate(index: Int) {
+        val other = _state.value.alternates.getOrNull(index) ?: return
+        val dest = destination ?: return
+        val real = other.route
+        recheckJob?.cancel() // one in flight must not offer over the driver's own choice
+        lastRecheckMs = SystemClock.elapsedRealtime()
+        val gen = sessionGen
+        val ahead = synchronized(stopLock) { stops.drop(passedStops) }
+        scope.launch {
+            val taken = driveable(listOf(real), real.polyline.first(), dest) ?: run { note("other route: could not be named, not taken"); return@launch }
+            val rules = altRules ?: return@launch
+            // Ended, started again, off the map or its stops changed while it was being named.
+            if (gen != sessionGen || _state.value.alternates.none { it.route === real } || synchronized(stopLock) { stops.drop(passedStops) } != ahead) return@launch
+            val was = _state.value
+            lastSwapReason = "faster"
+            // Its own time counts from where it was asked for: the time left on it is the driven
+            // route's and the difference.
+            // It may start well behind the car: the drive goes on from where the car is on it.
+            val at = lastLoc?.let { car -> RouteProjection.alongMeters(taken.polyline, RouteProjection.cumulative(taken.polyline), car, SAME_COURSE_M) }
+            val others = LiveAlternates.afterSwap(was.alternates, was.route, taken, other.moreS, rules)
+            altLine = taken.polyline
+            // The route, the car's place on it and the others change as one: in three steps the route
+            // just taken was for a moment still on the map as another way to go.
+            adoptRecheck(taken, (was.remainingDuration + other.moreS).coerceAtLeast(60.0), ahead) { s ->
+                val nav = if (at == null) s.nav else NavEngine.resumedAt(taken, s.nav, at, lastTrustedSpeedMps)
+                s.copy(nav = nav, maneuverText = taken.maneuvers.getOrNull(nav.stepIndex)?.instruction ?: s.maneuverText, alternates = others)
+            }
+            voice.reroutingChime()
+            voice.speak(resumeLine(), interrupt = true)
+            note("took another route from the map (${taken.maneuvers.size} steps), ${_state.value.alternates.size} left on it")
+        }
+    }
+
+    /** A turn was just passed: the next fork's other way matters now, so a re-check comes early, not
+     *  sooner than [ALT_TURN_GAP_MS] after the last. */
+    private fun altTurnDue(step: Int, now: Long): Boolean =
+        altRules != null && RecheckDials.altTurnRecheck() && altStep in 0 until step && now - lastRecheckMs >= ALT_TURN_GAP_MS
 
     /** When the faster-route offer now up was made (elapsedRealtime), for its expiry
      *  ([fasterOfferExpired]). */
@@ -1535,8 +1653,9 @@ class NavSession @Inject constructor(
         _state.update { if (it.route?.polyline === current.polyline) it.copy(tripAhead = ahead) else it }
     }
 
-    /** Drive [candidate] from here, a re-check's route on a line the car is on. */
-    private fun adoptRecheck(candidate: Route, candidateEta: Double, remainingStops: List<NavStop>) {
+    /** Drive [candidate] from here, a re-check's route on a line the car is on. What [also] changes is
+     *  published with it, so nobody sees the new route with the old one's numbers. */
+    private fun adoptRecheck(candidate: Route, candidateEta: Double, remainingStops: List<NavStop>, also: (State) -> State = { it }) {
         val cued = cuedStop(_state.value.nav)
         val marks = NavEngine.stopMarks(candidate, remainingStops.map { it.location })
         synchronized(stopLock) {
@@ -1563,7 +1682,7 @@ class NavSession @Inject constructor(
                 remainingDuration = candidateEta,
                 fasterRoute = null,
                 nextStop = seededNextStop(candidate, candidateEta),
-            )
+            ).let(also)
         }
     }
 
@@ -1650,18 +1769,21 @@ class NavSession @Inject constructor(
         val fastCrawl = crawl && crawlFastRechecks < crawlTries
         // Spread by +/-25%, redrawn after every recheck: an exact 120 s beat is a rhythm every
         // install shares (see Jitter).
-        val interval = ((when { fastHeal -> RecheckDials.degradedRecheckMs(); fastCrawl -> RecheckDials.crawlRecheckMs(); else -> RecheckDials.recheckMs() }) * recheckSpread).toLong()
+        val interval = ((when { fastHeal -> RecheckDials.degradedRecheckMs(); fastCrawl -> RecheckDials.crawlRecheckMs(); altRules != null && !app.vela.core.data.LowDataMode.enabled -> RecheckDials.altRecheckMs(); else -> RecheckDials.recheckMs() }) * recheckSpread).toLong()
         // A stand-in that waited for a turn to pass asks again soon, whatever the cadence, and so
         // does a re-check whose route parted from the line just ahead, once the car is past it.
         val partDue = partRetryOn.let { it != null && it === currentRoute } && nav.traveledM >= partRetryAtM
         val retryDue = standInRetryAtMs in 1..now || partDue
-        if (!retryDue && now - lastRecheckMs < interval) return
-        if (nav.offRoute || nav.remainingDistance < (if (offLine && fastHeal) RecheckDials.offLineMinRecheckM() else MIN_RECHECK_DISTANCE_M)) return
+        if (!retryDue && now - lastRecheckMs < interval && !altTurnDue(nav.stepIndex, now)) return
+        // A short walk asks for its other ways alone, never for a faster route.
+        val altsOnly = mode == TravelMode.WALK && altRules != null && nav.remainingDistance < MIN_RECHECK_DISTANCE_M
+        if (nav.offRoute || nav.remainingDistance < (if (altsOnly) ALT_WALK_MIN_M else if (offLine && fastHeal) RecheckDials.offLineMinRecheckM() else MIN_RECHECK_DISTANCE_M)) return
         if (recheckJob?.isActive == true) return
         // An offer is already on screen — don't fetch/re-speak over it every interval.
         if (_state.value.fasterRoute != null) return
         val dest = destination ?: return
         lastRecheckMs = now
+        altStep = nav.stepIndex
         standInRetryAtMs = 0L
         partRetryOn = null
         recheckSpread = app.vela.core.util.Jitter.factor()
@@ -1746,6 +1868,9 @@ class NavSession @Inject constructor(
             if (courseAlt != null && courseEta != null) aheadFrom(current, courseAlt)
             val baseline = drivenEta ?: courseEta ?: remaining
             val apartSaving = byStretch.takeIf { courseEta == null }
+            val drivenS = if (sameCourse && trafficAware) drivenEta ?: candidateEta else baseline
+            refreshAlternates(replies, current, drivenS, null, car, remainingStops, dest)
+            if (altsOnly) return@launch
             // ABBREVIATED-STEPS SELF-HEAL: an OSRM blip mid-drive makes a reroute fall back to
             // Google's abbreviated steps (complete polyline, a fraction of the turns - the banner
             // and voice disagree with the blue line, user real-drive report 2026-07-14), and an
@@ -1920,6 +2045,7 @@ class NavSession @Inject constructor(
                     "faster ${candidate.distanceMeters.toInt()} m / ${(candidate.durationInTrafficSeconds ?: candidate.durationSeconds).toInt()} s; measured against $against")
                 fasterPartAtM = partAt ?: Double.NaN
                 fasterOfferedAtMs = SystemClock.elapsedRealtime()
+                refreshAlternates(replies, current, drivenS, candidate, car, remainingStops, dest)
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
                 voice.fasterRouteChime()
                 kotlinx.coroutines.delay(FASTER_CHIME_LEAD_MS) // let the chime finish before the voice
@@ -2690,6 +2816,9 @@ class NavSession @Inject constructor(
         /** A paused drive resumes itself only going within this of the route's own way. */
         const val AUTO_RESUME_DEG = 45.0
         const val RECHECK_INTERVAL_MS = 120_000L   // re-check traffic every ~2 min
+        const val ALT_RECHECK_INTERVAL_MS = 60_000L // the same while other routes stay on the map (RecheckDials)
+        private const val ALT_TURN_GAP_MS = 20_000L // two turns close together ask once
+        private const val ALT_WALK_MIN_M = 100.0    // a walk asks for its other ways down to here
         const val DEGRADED_RECHECK_INTERVAL_MS = 20_000L // fast heal cadence while the route is degraded (RecheckDials)
         const val NETWORK_BACK_MIN_GAP_MS = 10_000L // [onNetworkBack] at most this often
         const val BACK_TO_ROUTE_BEHIND_M = 500.0  // the way back may point this far behind where the car left the route

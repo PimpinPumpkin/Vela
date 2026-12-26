@@ -32,6 +32,8 @@ object MapLayerOrder {
     const val MARKERS = "vela-markers"
     const val CONTROLS = "vela-controls"
     const val CONTROLS_CLAIM = "vela-controls-claim"
+    const val ROUTE_LIGHTS = "vela-route-lights"
+    const val WALK_ALTERNATES = "vela-walk-alternates"
     const val FLOCK = "vela-flock"
     const val TRANSIT_STOPS = "vela-transit-stops"
     const val TRAFFIC = "vela-traffic"
@@ -147,7 +149,7 @@ object MapLayerOrder {
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
-        Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", CAR_ROUTE.first())),
+        Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", WALK_ALTERNATES, CAR_ROUTE.first())),
         Group("route outlines", 72, ROUTE_PIECES.map { it + "-ol" }.toSet()),
         Group(
             "tracks and transit preview", 74,
@@ -156,7 +158,7 @@ object MapLayerOrder {
         Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash", "vela-route-dash-past") + CAR_ROUTE.drop(1)),
         Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
         Group("route shields", 80, setOf(NAV_SHIELDS, CAR_SHIELDS)),
-        Group("traffic controls", 82, setOf(CONTROLS)),
+        Group("traffic controls", 82, setOf(CONTROLS, ROUTE_LIGHTS)),
         Group("basemap places", 100, setOf("vela-osm-parking"), listOf("poi")),
         Group(
             "road names", 110,
