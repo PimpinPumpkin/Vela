@@ -150,6 +150,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
       PolylineCodec, StreetViewParser
       parse/                Search, Directions, Transit, Photos, Reviews, EntityList,
                             PopularTimes, Reveal (a point's address) parsers
+  gtiles/             GTileRequest, GTileDecoder, GTileSource (asks and keeps), GTileStore,
+                      GTileGate   Google's vector tiles (3.9)
     naming/               HybridRoute, LineNamer, RoadNameTiles
     RouteGeometry         OSRM steps, lanes, via snapping
     RouteEngine           on-phone routing interface
@@ -289,6 +291,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
 | Street View metadata | `POST` to `streetViewSearchUrl`; by pano id `photometa/v1` (`streetViewPanoUrl`) (10.7) |
 | Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` (`streetViewTileUrl`) |
+| Map detail | `GET /maps/vt/proto?bpb=<request>&authuser=0` (`mapTilesUrl`): many vector tiles in one reply (3.9) |
 | Reverse geocoding | `GET /maps/preview/reveal?authuser=0&hl=en&gl=us&pb=<revealPb>` (`revealEndpoint`, the request Google Maps' dropped-pin card makes; Reverse geocoding, below), when the phone has no earlier answer. Nominatim `/reverse` through `NominatimGate`, which the remote settings can space a second or more apart, comes after it and the address packs |
 
 The OSRM, Valhalla, Transitous and Overpass addresses are bundle fields, and each open service
@@ -806,6 +809,8 @@ the review retry. OSRM's retry backoff uses it too.
   `CronetTransport` sends them with the WebView's cookies (`WebViewCookieJar`; dial
   `agedSession`, default 1). Google gives a new session a limited view: five reviews, and
   popular times missing on busy places. Without Cronet the request keeps the app's session.
+- The map detail requests (3.9) carry the `NoSession` tag: no cookie of either session goes with
+  them and none they set is kept, with Cronet and without.
 - `web/SessionRotation` (Settings > Privacy, pref `google_session_rotate`) discards the saved
   session every week (default), every day, or at every process start, and on "Start a new
   session now". A rotation clears the WebView's cookies and site storage, Cronet's disk cache
@@ -1212,6 +1217,50 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
    `calibration.json.sig` in the same commit.
 6. Bring `Calibration.DEFAULT` in step at the next release. `DEFAULT.version` stays 1 so that
    any remote bundle is newer.
+
+### 3.9 Google's vector tiles
+
+`core/gtiles` reads the plain vector tiles Google's own web map draws from: ground, water,
+buildings, streets and their painted arrows, places and names. Nothing draws them yet, so
+nothing is asked for.
+
+- **Request** (`GTileRequest`, `mapTilesUrl`). One GET names any number of tiles of any zooms, a
+  language and a country, in a base64 protobuf. 100 tiles came back in one reply and 196 were
+  refused as too long an address, so at most 96 are asked for (`googleTilesPerAsk`). It carries the
+  browser headers of a data call (3.6) and no cookie (`NoSession`), key or account.
+- **Format number.** Field 28 of the request is a number Google retires every two or three weeks:
+  805 answered on December 2, 2026 and got HTTP 410 on December 22, when 806 and 807 answered. The
+  page `GoogleSession` opens at every start names today's as `["/maps/vt"],807,`, and
+  `GTileRequest.learn` takes it from there. Numbers only grow. The dial `googleTileFormat` can move
+  it for everyone, and the newest one is kept on the phone.
+- **Reply** (`GTileDecoder.split`). A protobuf of tiles. Each payload (field 3) is XORed with one
+  byte: 0x9b is tried first, then every other value. A reply over 24 MB is not read (40 tiles in the
+  middle of a large city are 6 MB). One that is too long, or holds no tile, is asked again once with
+  its first 20 tiles.
+- **Geometry** (`GTileDecoder.decode`). A tile is 4096, 1024, 2048, 8192 or 16384 units wide
+  (payload field 2.2, 1 to 5), y down, its shapes about one percent over the edge, its points as
+  zigzag steps. An area has up to three groups of points: rings with their cuts (its triangles
+  cover the same ground and are not read), fans and strips; or a flag that it fills the tile. Rings
+  that turn against the largest one are holes. A damaged shape is left out, a damaged tile is null,
+  and nothing throws.
+- **Types.** Every shape and name carries a chain of type numbers from the general to the exact
+  (`0/581/903` is built-up ground, business streets). They are Google's own values.
+- **Names** (`GName`): text lines, icon numbers, a position or a path, a rank, Google's feature id,
+  and the name of a place whose text the tile leaves out.
+- **Keeping** (`GTileStore`). One file a tile and language in `cacheDir/gtiles`, 30 days, 48 MB at
+  most, each with a checksum; the oldest go first.
+- **Asking** (`GTileSource`). `mayAsk` is false under "Use Vela without Google" and Low data, with
+  the dial `googleTiles` at 0, and while the gate is closed. While the map follows a car at most
+  one request goes out in 20 seconds. A tile the answer leaves out is not asked for again while the
+  app runs. Counted as "map detail" (3.6, Request counter).
+- **When Google does not answer** (`GTileGate`). 403, 429, the "sorry" page or a consent wall stop
+  asking for an hour, and nothing is tried another way. 410 reads the Maps page once for the new
+  number; without one asking stops for 6 hours. A lost or unreadable answer waits 15 seconds, then
+  30, then half an hour. The times outlive a restart.
+- **The switch** is `ui/GoogleMapDetail` (pref `google_map_detail`, on by default). It gets its row
+  in Settings with the first thing the tiles draw.
+
+The tests write their own tiles (`TileWriter`). No tile of Google's is in the repository.
 
 ---
 
@@ -12597,8 +12646,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Other Google addresses: `reviewFeedEndpoint`, `searchReviewsUrl` (`{HL} {REQPLD}`),
   `searchReviewsPayload` (`{FID} {TOKEN}`), `searchPopularTimesUrl` (`{QUERY} {HL} {GL}`),
   `streetViewSearchUrl`, `streetViewPanoUrl` (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`),
-  `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
-  MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
+  `streetViewThumbUrl` (`{PANOID} {YAW}`), `mapTilesUrl` (`{BPB}`, 3.9), `trafficTileUrl` and
+  `satelliteTileUrl` (`{z} {x} {y}`, filled by MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
   `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
@@ -12929,6 +12978,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleReqLog` | 0 | switch | adb-only | `VelaApp.kt` | logs every Google request's kind and host/path under `VelaGoogleReq` (without query parameters); read at launch |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
+| `googleTileFormat` | 807 (`GTileRequest.BUILT_IN`) | only a higher one counts | remote+adb | `GTileSource.kt` | the format number Google's vector tiles are asked with until the Maps page names a newer one (3.9) |
+| `googleTiles` | 1 | switch | remote+adb | `GTileSource.kt` | asks Google for vector tiles; 0 asks for none, and kept ones go on being drawn (3.9) |
+| `googleTilesPerAsk` | 96 (`GTileRequest.MAX_TILES`) | 1 to 96 | remote+adb | `GTileSource.kt` | tiles in one request at most (3.9) |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
