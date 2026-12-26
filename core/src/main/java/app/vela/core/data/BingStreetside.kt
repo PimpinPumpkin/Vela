@@ -154,18 +154,20 @@ object BingStreetside {
         val line = IntArray(width)
         for (j in 0 until height) {
             val lat = PI / 2 - (j + 0.5) / height * PI
-            val flat = cos(lat); val y = sin(lat); val ay = abs(y)
-            for (i in 0 until width) {
-                val x = sinLon[i] * flat; val z = cosLon[i] * flat
-                val ax = abs(x); val az = abs(z)
-                line[i] = when {
-                    ay > ax && ay > az -> if (y > 0) sample(faces[4], side, x / ay, -z / ay) else sample(faces[5], side, x / ay, z / ay)
-                    az >= ax -> if (z > 0) sample(faces[0], side, x / z, y / z) else sample(faces[2], side, x / z, y / -z)
-                    x > 0 -> sample(faces[1], side, -z / x, y / x)
-                    else -> sample(faces[3], side, z / -x, y / -x)
-                }
-            }
+            val flat = cos(lat); val y = sin(lat)
+            for (i in 0 until width) line[i] = colorAt(faces, side, sinLon[i] * flat, y, cosLon[i] * flat)
             row(j, line)
+        }
+    }
+
+    /** The color seen in a direction: x right, y up, z the way the car drove. */
+    internal fun colorAt(faces: List<IntArray>, side: Int, x: Double, y: Double, z: Double): Int {
+        val ax = abs(x); val ay = abs(y); val az = abs(z)
+        return when {
+            ay > ax && ay > az -> if (y > 0) sample(faces[4], side, x / ay, -z / ay) else sample(faces[5], side, x / ay, z / ay)
+            az >= ax -> if (z > 0) sample(faces[0], side, x / z, y / z) else sample(faces[2], side, x / z, y / -z)
+            x > 0 -> sample(faces[1], side, -z / x, y / x)
+            else -> sample(faces[3], side, z / -x, y / -x)
         }
     }
 

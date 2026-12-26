@@ -12588,6 +12588,11 @@ nothing. No key and no cookie is sent.
   edge is pulled toward the geometric mean of the two strips, at most 1.25 times, fading out over
   1/16 of the face. The black patch under the car (all channels 12 or less) is faded to the color
   around it.
+- The camera joins (`core/data/BingCameraJoins`). The larger steps lie inside the faces, where the
+  car's six cameras meet: five look around, 72 degrees apart, and one looks up, whose part of the
+  sky is a five-sided patch. Each join is looked for within 3 degrees of its nominal place (it moves
+  from car to car), as a line that steps the same way along most of its flat parts. The step found
+  is taken out, half on each side, fading over 14 degrees. A join that is not found is left as it is.
 - Ahead of you (`core/data/BingAhead`). Once the picture on screen is in, the next 6 along the way
   you face are listed (one request each) and built small (6 tiles each, 3 at a time). When the
   viewer opens, 3 each way along the drive. A step takes the arrow closest to the way, within 60

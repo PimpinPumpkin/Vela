@@ -9,7 +9,8 @@ import kotlin.math.sqrt
 /**
  * Evens out a Streetside cube before it is turned flat (SPEC 10.7). The six faces are separate
  * exposures, so neighbors differ by a few percent in brightness and tint, which shows as lines in the
- * sky. Three steps, on the faces themselves:
+ * sky. After the hole is faded, [BingCameraJoins] evens out the joins between the car's cameras,
+ * inside the faces. Three steps of its own, on the faces themselves:
  *
  *  1. the black hole under the car on the down face is faded to the color around it;
  *  2. one gain per face and channel is solved so the average color along every shared edge agrees
@@ -44,6 +45,7 @@ object BingCubeBlend {
     fun equalize(faces: List<IntArray>) {
         val size = kotlin.math.sqrt(faces[0].size.toDouble()).toInt()
         fadeHole(faces[5], size)
+        BingCameraJoins.even(faces) // the larger steps lie inside the faces
         applyGains(faces, solveGains(faces, size))
         feather(faces, size)
     }
