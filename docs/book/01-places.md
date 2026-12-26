@@ -36,8 +36,11 @@ The spider is AllThePlaces' scraper for that chain. An OSM row's line links to i
 relation, so a wrong place can be fixed at its source. "Hide website & external links"
 removes the link.
 
-While Google is asked, the rating, review tabs and photos pulse as gray bars. The listing then
-replaces the sheet in place. Where its photos, reviews and details come from is in
+While Google is asked, the rating, review tabs and photos pulse as gray bars, and a section with
+nothing to show yet is drawn as gray rows of the size that is coming. The listing then replaces the
+sheet in place. A dropped pin and a tapped house number open the same way, with two gray rows until
+the address is in, 1.8 seconds at most. A pin with no house at its point is titled with its
+coordinates, with the road in its address. Where its photos, reviews and details come from is in
 [chapter 7](07-talking-to-google.md#a-place-tap-photos-reviews-and-details). A long press on the
 address, phone, website or hours copies it.
 
