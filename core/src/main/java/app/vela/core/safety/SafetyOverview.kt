@@ -25,6 +25,10 @@ class OverviewItem(
     val dot: Boolean = false,
     /** A close-view fallback figure (the US agency table): drawn lighter than the overview tints so streets and labels keep their contrast. */
     val local: Boolean = false,
+    /** A table of one part of crime (thefts only, homicides only): it has no overall level, so it draws under the chip of its kind and never under All. */
+    val gradeless: Boolean = false,
+    /** A district of [DistrictOverview]: the legend says "by area". */
+    val district: Boolean = false,
 ) {
     /** The drawn outline: the municipality's own rings, else a 24-gon of [radiusKm] around the center (flat lat/lng pairs). */
     fun polygons(): List<DoubleArray> {
@@ -91,10 +95,11 @@ object SafetyOverview {
         root?.mapNotNull { (iso, v) -> (v as? JsonArray)?.mapNotNull { it.dbl() }?.takeIf { it.size == 2 }?.let { iso to it.toDoubleArray() } }?.toMap() ?: emptyMap()
     }
 
-    /** The items inside the view box (a box that crosses the antimeridian has west greater than east). */
-    fun items(tier: OverviewTier, south: Double, west: Double, north: Double, east: Double): List<OverviewItem> {
+    /** The items inside the view box (a box that crosses the antimeridian has west greater than east). [districts] adds the areas of [DistrictOverview] under the city circles. */
+    fun items(tier: OverviewTier, south: Double, west: Double, north: Double, east: Double, districts: Boolean = false): List<OverviewItem> {
         fun inView(lat: Double, lng: Double) = lat in south..north && SafetyRepository.lngInBox(lng, west, east)
         val out = ArrayList<OverviewItem>()
+        val areas = if (districts && tier == OverviewTier.CITY) DistrictOverview.items(south, west, north, east) else emptyList()
         when (tier) {
             OverviewTier.COUNTRY -> {
                 val table = SafetyWorld.countries()
@@ -118,14 +123,16 @@ object SafetyOverview {
                     // A bundled city is a circle sized by its residents, drawn over any municipality outline: a dense city stands out from a large rural municipality.
                     // A city inside Sao Paulo state reads the municipality's own figures, so the circle and the outline under it agree.
                     val muni = if (row.iso2 == "BR") SaoPauloData.muniAt(row.lat, row.lng) else null
-                    val cls = (if (muni != null) SafetyClassifier.city(SaoPauloData.row(muni), peer) else SafetyClassifier.city(row, SafetyWorld.peers[row.iso2])) ?: continue
+                    val cls = (if (muni != null) SafetyClassifier.city(SaoPauloData.row(muni), peer)
+                    else (if (districts) DistrictOverview.cityClass(row.iso2, row.name, row.lat, row.lng) else null) ?: SafetyClassifier.city(row, SafetyWorld.peers[row.iso2])) ?: continue
                     val pop = muni?.residents?.toLong() ?: row.population
                     val radius = if (pop > 0) cityRadiusKm(pop) else row.radiusKm.coerceIn(3.0, 25.0)
                     out += item(cls, row.lat, row.lng, radius, emptyList(), row.year?.toString() ?: "")
                 }
             }
         }
-        return if (out.size > MAX_ITEMS) out.sortedByDescending { it.label.ordinal }.take(MAX_ITEMS) else out
+        // The districts come first (they lie under the circles) and carry their own cap: cutting them by level would leave only the high ones on the map.
+        return areas + if (out.size > MAX_ITEMS) out.sortedByDescending { it.label.ordinal }.take(MAX_ITEMS) else out
     }
 
     private fun item(cls: CrimeClassification, lat: Double, lng: Double, radiusKm: Double, rings: List<DoubleArray>, year: String): OverviewItem {
@@ -142,7 +149,7 @@ object SafetyOverview {
 
     /** The label an item shows under a chip: the whole-place label for All, else the highest label among the chip's kinds; null = it has none of them (hidden). */
     fun labelUnder(item: OverviewItem, cats: Set<SafetyCategory>?): CrimeLabel? =
-        if (cats == null) item.label else cats.mapNotNull { item.byCategory[it] }.maxByOrNull { it.ordinal }
+        if (cats == null) item.label.takeIf { !item.gradeless } else cats.mapNotNull { item.byCategory[it] }.maxByOrNull { it.ordinal }
 
     /** The country holding the view center as one dot at the center: the last level before the pill, so a regional view with no bundled city still shows the country figure. */
     fun centerCountryItem(south: Double, west: Double, north: Double, east: Double): OverviewItem? {

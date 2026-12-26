@@ -12934,6 +12934,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `safetyDistricts` | 0 | switch | remote+adb | `SafetyLayer.kt` | 1 draws the bundled districts of the zoomed-out Safety layer under the city circles (5.10); off until seen on a phone |
 | `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |

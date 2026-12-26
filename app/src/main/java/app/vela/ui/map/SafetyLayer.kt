@@ -373,7 +373,9 @@ object SafetyLayerFeed {
         loading.value = false
         scope.launch {
             var shown = tier
-            var items = SafetyOverview.items(shown, south, west, north, east)
+            // The district areas: off until somebody has seen them on a phone (`adb shell setprop debug.vela.tune.safetyDistricts 1`).
+            val districts = app.vela.ui.AppTune.on("safetyDistricts", false)
+            var items = SafetyOverview.items(shown, south, west, north, east, districts)
             // No bundled city in a regional view: fall back to the countries in view, then to the country under the view center.
             if (items.isEmpty() && shown == OverviewTier.CITY) {
                 shown = OverviewTier.COUNTRY
@@ -866,7 +868,7 @@ private fun SafetyLegend(dark: Boolean) {
             text = stringResource(R.string.safety_local_pill, local.name, level, scopeWord, local.year); swatches = false
         }
         ov != null -> {
-            text = stringResource(if (ov.tier == OverviewTier.COUNTRY) R.string.safety_ov_country_rate else R.string.safety_ov_city_rate); swatches = true
+            text = stringResource(if (ov.tier == OverviewTier.COUNTRY) R.string.safety_ov_country_rate else if (ov.items.any { it.district }) R.string.safety_ov_area_rate else R.string.safety_ov_city_rate); swatches = true
         }
         country != null -> { text = stringResource(R.string.safety_ov_country_only, country.ifBlank { "This view" }); swatches = false }
         else -> return

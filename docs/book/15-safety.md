@@ -181,6 +181,11 @@ faintly with a dashed border and named "Country data" in the legend, so unshaded
 by residents and drawn over the municipality fills, which fade below zoom 7. While the layer is on, its chips take the place of
 the category chips under the search bar.
 
+**Districts in the zoomed-out layer (`DistrictOverview`; dial `debug.vela.tune.safetyDistricts`, off until seen on a phone).** The bundled
+districts of India, Mexico, Argentina, Italy, Bangladesh, Bogota, the Dominican Republic, Panama and Japan are tinted under the city
+circles, labeled by the place sheet's own classifier, at most 900 in a view. India and Mexico draw their states while the view is taller
+than 9 degrees. A table of one part of crime shows under the chip of its kind only, never under All.
+
 **Page content by tier (`SafetyPageModels`, `core/safety/SafetyPageModel.kt`).** The row and the page read one model built from the
 classified assessment, so they cannot disagree. A figure's scope is what the numbers cover: point (the 300 m circle), neighborhood
 (a bundled table's unit), city, borough, commune, municipality, region, or country. A place sheet shows the finest figures it has

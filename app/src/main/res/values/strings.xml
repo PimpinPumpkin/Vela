@@ -1866,6 +1866,7 @@
     <string name="safety_ov_country">Country level (homicide rates)</string>
     <string name="safety_ov_city">City and municipality level</string>
     <string name="safety_ov_city_rate">Per 100,000 people, by municipality</string>
+    <string name="safety_ov_area_rate">Per 100,000 people, by district and city</string>
     <string name="safety_ov_country_rate">Homicides per 100,000, by country</string>
     <string name="safety_ov_backdrop">Country data</string>
     <string name="safety_local_pill">%1$s: %2$s · %3$s data, %4$s</string>

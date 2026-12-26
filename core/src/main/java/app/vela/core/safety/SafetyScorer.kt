@@ -199,15 +199,16 @@ object SafetyScorer {
     /**
      * The common-scale reading of an area table row: its rates against the table's reference row (the country, or the state the table covers) through the same
      * classifier as a bundled city row, so every counted kind gets a level and a comparison in words ("Half the national average"), never a bare count.
+     * [iso] is the country when the caller knows it (else the outlines are asked).
      */
-    internal fun areaClassification(d: AreaData, center: LatLng, sourceName: String = ""): CrimeClassification? {
+    internal fun areaClassification(d: AreaData, center: LatLng, sourceName: String = "", iso: String? = null): CrimeClassification? {
         val residents = d.residents?.takeIf { it > 0 } ?: return null
         if (d.referencePer1000.isEmpty()) return null
-        val iso = SafetyWorld.countryIsoAt(center) ?: return null
+        val country = iso ?: SafetyWorld.countryIsoAt(center) ?: return null
         val counts = d.counts.filterKeys { it in d.tracked }
         val rates = counts.mapValues { it.value * 100_000.0 / residents }
-        val peer = CityPeer(iso, d.referenceName, d.referencePer1000.mapValues { it.value * 100.0 })
-        val row = WorldCity(d.areaName, iso, center.lat, center.lng, 0.0, null, rates, counts, residents.toLong(), sourceName = sourceName, generalTheft = d.generalTheft)
+        val peer = CityPeer(country, d.referenceName, d.referencePer1000.mapValues { it.value * 100.0 })
+        val row = WorldCity(d.areaName, country, center.lat, center.lng, 0.0, null, rates, counts, residents.toLong(), sourceName = sourceName, generalTheft = d.generalTheft)
         val c = SafetyClassifier.city(row, peer) ?: return null
         val ref = d.referenceName.removeSuffix(" rate").let { if (it == d.referenceName) it else "$it average" }
         return CrimeClassification(

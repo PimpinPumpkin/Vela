@@ -126,9 +126,11 @@ object EuropeMunicipal {
     private val indexes = ConcurrentHashMap<AreaTable, Index>()
 
     /** The unit holding the point, else the nearest within the 600 m edge rule. */
-    val LOCATOR = AreaLocator { _, table, lat, lng ->
+    val LOCATOR = AreaLocator { _, table, lat, lng -> unitAt(table, lat, lng)?.let { AreaKey(it) } }
+
+    internal fun unitAt(table: AreaTable, lat: Double, lng: Double): String? {
         val ix = indexes.getOrPut(table) { Index(table) }
-        (ix.keyAt(lat, lng) ?: ix.keyNear(lat, lng))?.let { AreaKey(it) }
+        return ix.keyAt(lat, lng) ?: ix.keyNear(lat, lng)
     }
 
     fun profiles(): List<SafetyProfile> = countries.map {
