@@ -12,20 +12,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.getSystemService
 
 /**
- * Heading follow, the locate button's second tap: the map sits on you and turns with the way the phone faces, tilted a little.
+ * Heading follow, the locate button's second tap: the map sits on you and turns with the way the phone faces (in a moving car too), tilted.
  * [on] is the whole state: the button reads it for its look, the map's follow loop for the camera. It ends with the follow
  * (a pan, a place, a route, a drive), at a third tap and at a tap on the compass.
  */
 internal object HeadingFollow {
     val on = mutableStateOf(false)
 
-    fun leave() { on.value = false }
+    /** Ended by two fingers turning or zooming the map: no flight back to north then. */
+    private var turned = false
+
+    fun leave() { turned = false; on.value = false }
+    fun leaveByTurn() { if (on.value) { turned = true; on.value = false } }
+    fun takeTurned(): Boolean = turned.also { turned = false }
 
     /** The locate button was tapped. True: center the map on you. False: the tap only entered or left the heading. */
     fun tapCenters(context: Context, following: Boolean): Boolean {
         val can = !app.vela.ui.NorthLock.on.value && CompassSensor.present(context)
         return when (HeadingFollowMath.tap(following, on.value, can)) {
-            HeadingFollowMath.Tap.ENTER_HEADING -> { on.value = true; false }
+            HeadingFollowMath.Tap.ENTER_HEADING -> { turned = false; on.value = true; false }
             HeadingFollowMath.Tap.LEAVE_HEADING -> { leave(); false }
             HeadingFollowMath.Tap.CENTER -> { leave(); true }
         }
@@ -123,19 +128,25 @@ internal object HeadingFollowMath {
     /** A started turn runs until the error is below this (deg). */
     const val STOP_DEG = 0.12
 
-    /** Camera tilt while following the heading (deg). */
-    const val TILT_DEG = 48.0
+    /** Camera tilt while following the heading (deg), and the zoom the second and the third locate tap land at (Google's 17 and 16). */
+    const val TILT_DEG = 45.0
+    const val ENTER_ZOOM = 16.0
+    const val LEAVE_ZOOM = 15.0
 
-    /** How far the second locate tap zooms in past the plain follow zoom, and how much of it the third takes back. */
-    const val ENTER_ZOOM = 1.44
-    const val LEAVE_ZOOM = 0.36
+    /** A pan that ends with the dot this near the middle of the map (dp) has not left it: the follow goes on (Google). */
+    const val HOLD_DP = 20.0
 
-    /** The zoom a second tap lands at from [zoom]; [browseZoom] is the first tap's. Never out: a closer view stays, and repeated taps do not add up. */
-    fun enterZoom(zoom: Double, browseZoom: Double): Double = maxOf(zoom, browseZoom + ENTER_ZOOM)
-
-    /** The zoom a third tap lands at: back by [LEAVE_ZOOM] when the view is still the second tap's, else the user's own zoom. */
-    fun leaveZoom(zoom: Double, browseZoom: Double): Double =
-        if (kotlin.math.abs(zoom - browseZoom - ENTER_ZOOM) < 0.1) zoom - LEAVE_ZOOM else zoom
+    /**
+     * Where the first locate tap lands, Google's rule: the user's own zoom [zoom]; from further out than 12, 14; never so near that the
+     * circle of a fix good to [accuracyM] outgrows the shorter side of the map, [sideDp].
+     */
+    fun locateZoom(zoom: Double, accuracyM: Float?, sideDp: Double, latDeg: Double): Double {
+        // MapLibre's scale: meters per dp at zoom 0 with 512 px tiles.
+        val fits = if (accuracyM == null || accuracyM <= 0f || sideDp <= 0.0) MAX_ZOOM
+        else kotlin.math.floor(kotlin.math.ln(sideDp * 78271.517 * kotlin.math.cos(Math.toRadians(latDeg)) / (2.0 * accuracyM)) / kotlin.math.ln(2.0)).coerceIn(1.0, MAX_ZOOM)
+        return if (zoom > fits) fits else if (zoom < 12.0) minOf(fits, 14.0) else zoom
+    }
+    private const val MAX_ZOOM = 21.0
 
     /** During the second tap's flight, a compass this far off the aimed bearing re-aims it (deg). */
     const val REAIM_DEG = 3.0

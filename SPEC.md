@@ -5054,23 +5054,28 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   flat and clears it, as does starting a drive. A tilt ending under `BROWSE_TILT_KEEP_MIN_DEG`
   (8) is a pinch's wobble and is dropped. The idle test compares against the active tilt target.
 - The locate button has three steps (`HeadingFollowMath.tap`). Not following, a tap flies to the dot and follows. Following, a tap
-  starts heading follow (`HeadingFollow.on`): zoom to 1.44 levels past the standard zoom, tilt 48 degrees, and the map turns with
-  the phone. A third tap or the compass goes back to north up and flat, and gives 0.36 of a level back. Heading follow ends with the
+  starts heading follow (`HeadingFollow.on`): zoom 16, tilt 45 degrees, and the map turns with the phone, in a moving car too (the
+  compass, not the course). A third tap or the compass goes back to zoom 15, north up and flat. A pinch or a two-finger turn ends
+  heading follow and keeps the follow, with the zoom, turn and tilt the fingers left. Heading follow also ends with the
   follow (a pan, a place, a route, a drive, driving mode) and with "Keep north up". With that setting on, or with no rotation sensor, every tap
-  centers. At driving speed the road turns the map, in heading follow too.
+  centers.
+- A one-finger pan ends the follow only once the dot is more than 20 dp from the middle of the map (`HeadingFollowMath.HOLD_DP`);
+  a shorter one is taken back when the finger lifts, and the map does not fling.
 - `CompassSensor` runs only in heading follow with the app on screen: the rotation vector at game rate, smoothed over 0.18 s
   and corrected to true north. The camera turns once it is 0.6 degrees off and stops within 0.12, so a phone lying still draws nothing.
 - The flights are `CameraFlight` plans that `flyCamera` steps on the wall clock, one `moveCamera` a frame. To the dot: 890 ms for
   326 dp of map, 1,720 ms for 1,971 dp, by the logarithm between and past them, at most 2,200 ms, and up to 2,140 ms when the zoom
   changes by 5 levels. A long way lifts the camera on its way (0.39 of a level at 1,971 dp, one more per doubling). Heading follow
-  starts in 1,090 ms and ends in 420 ms. The tap keeps a zoom closer than the standard one, up to z19. Moving with no route, the
+  starts in 1,090 ms and ends in 420 ms, and both aim at the dot where it is in each frame. The first tap keeps your zoom; from
+  further out than 12 it goes to 14, and never so close that the accuracy circle of a vague fix is larger than the screen
+  (`HeadingFollowMath.locateZoom`). Moving with no route, the
   flight lands in the heading-up pose. A finger that moves the map, or any other camera move, ends a flight.
   From 1,200 m away the landing view's tiles load during the flight (`FlightTiles`, an off-screen snapshot of the style's vector
   sources, up to z14), except in low data mode.
 - The button's glyph is the location dot when the map is not on you, a compass when it is, and the compass on teal in heading
   follow (`LocateMode`).
 - A turn by two fingers keeps the follow, at the new bearing (4.7, `browseUserTurn`), except at driving
-  speed, in heading follow or with "Smooth zoom" off: there it releases the follow.
+  speed or with "Smooth zoom" off: there it releases the follow. In heading follow it ends the heading and keeps the follow.
 
 #### Driving mode
 
@@ -12740,8 +12745,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
-| `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to, of Re-center with nothing open, and of a fly to a place with its sheet up |
-| `browseZoomFocus` | 16.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of Re-center with a sheet or side panel up |
+| `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to and of a fly to a place with its sheet up |
 | `browseZoomWide` | 14.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of a fly to a target with no sheet up |
 | `camLeadS` | 0.4 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow the drive camera aims; 0 aims at the arrow. Read every 2 s |
 | `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |

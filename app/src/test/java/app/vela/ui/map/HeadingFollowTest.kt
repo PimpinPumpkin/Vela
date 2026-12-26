@@ -20,6 +20,16 @@ class HeadingFollowTest {
         assertEquals(LocateMode.Heading, locateMode(following = true, heading = true))
     }
 
+    @Test fun aTurnByTheFingersEndsTheHeadingAndSaysSoOnce() {
+        HeadingFollow.on.value = true
+        HeadingFollow.leaveByTurn()
+        assertFalse(HeadingFollow.on.value)
+        assertTrue(HeadingFollow.takeTurned())
+        assertFalse(HeadingFollow.takeTurned())
+        HeadingFollow.leaveByTurn()
+        assertFalse("nothing to end", HeadingFollow.takeTurned())
+    }
+
     @Test fun smoothingTakesTheShortWayRoundTheNorthSeam() {
         val a = HeadingFollowMath.smooth(350f, 10f, 0.05f)
         assertTrue("moved toward 10 across 0, got $a", a > 350f || a < 10f)

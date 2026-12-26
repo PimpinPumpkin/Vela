@@ -53,13 +53,16 @@ class LocateFlightTest {
         near("enter", listOf(.0, .06, .28, .51, .74, .94, 1.09, 1.23, 1.32, 1.39, 1.44).map { it / 1.44 }, .06, { it.ez }, CameraFlight.HEADING_ENTER)
         assertEquals(420, CameraFlight.HEADING_LEAVE.ms)
         near("leave", listOf(.07, .70, .84, .92, .96, .98, .99), .06, { it.e }, CameraFlight.HEADING_LEAVE)
-        val browse = 15.5
-        val second = HeadingFollowMath.enterZoom(browse, browse)
-        assertEquals(browse + 1.44, second, 1e-9)
-        val third = HeadingFollowMath.leaveZoom(second, browse)
-        assertEquals(second - .36, third, 1e-9)
-        assertEquals("tapping round and round does not creep in", second, HeadingFollowMath.enterZoom(third, browse), 1e-9)
-        assertEquals("a zoom of the user's own stays", 18.2, HeadingFollowMath.leaveZoom(HeadingFollowMath.enterZoom(18.2, browse), browse), 1e-9)
+    }
+
+    @Test fun theFirstTapKeepsYourZoomAsGoogleDoes() {
+        fun z(zoom: Double, accuracy: Float? = null) = HeadingFollowMath.locateZoom(zoom, accuracy, 360.0, 38.55)
+        assertEquals(17.3, z(17.3), 1e-9)
+        assertEquals(12.0, z(12.0), 1e-9)
+        assertEquals("from far out", 14.0, z(9.0), 1e-9)
+        assertEquals("a good fix changes nothing", 17.3, z(17.3, 12f), 1e-9)
+        assertEquals("a 2 km circle stays on the screen", 12.0, z(16.0, 2_000f), 1e-9)
+        assertEquals(12.0, z(9.0, 2_000f), 1e-9)
     }
 
     @Test fun lookAheadIsReadBackFromTheCameraAndNotCountedTwice() {
