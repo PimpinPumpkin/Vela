@@ -443,7 +443,9 @@ Shape rules:
   country, so it is never read as a business hiding its address.
 - A list reply carries no popular times. The details request (3.7) returns them.
   `PopularTimesParser` takes rating, count, hours, address and the other backfill fields only
-  from the entry whose feature id matches, and `mergeDetails` fills blank fields only.
+  from the entry whose feature id matches, and `mergeDetails` fills blank fields only. A place with
+  no feature id (a car park from the map's data, a dropped pin) takes no blurb and no popular times:
+  its reply answers a search for a name, which can find another business of that name.
 - The status text is `statusRich`, else `status118`, else `openStatus`, and the hours come from
   the same block. `[203]` is the main entity's schedule and `[118]` a department's. Mixing them
   reports a department's closing time against the store's hours.
@@ -7631,6 +7633,21 @@ the shared 12 s timeout cuts it off.
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
+- "Parking nearby" lists the public garages and lots around a point (`ParkingNearbyHost`, drawn by
+  `MapFloaters`). The parking button's menu has it, for the middle of the map; with no spot saved a
+  long press opens that menu, which then has Save parking spot, Parking history and Parking nearby.
+  A car park's own page (`ParkingNearby.isParking`, by its category) has a row that opens the list
+  around it. A row says the kind, the spaces, paid or free where the map knows, the distance, and
+  the walk in minutes (the straight line times 1.25 at 80 m a minute). A tap opens the car park as
+  a place. Nothing is asked before the list is open. `NearbyParking` (`:core`) asks Overpass once
+  for `amenity=parking` within 550 m and keeps the answer per 55 m grid cell while the app runs; a
+  failed request says so and is asked again on the next opening.
+  - Left out: closed to the public (`access` private, customers, permit and the like, or a name
+    that says so), park and ride, along a street, and surface lots with neither a name nor a fee.
+  - The list is empty unless a garage, a paid lot or two lots with a name stand within 450 m: one
+    free lot with a name is a shop's.
+  - Nearest first, with a head start for a name (90 m), a building (65 m) and 80 or more spaces
+    (50 m). At most 8 rows, each car park once.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix

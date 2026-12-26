@@ -95,6 +95,12 @@ within 25 m of where it stopped. When Vela was away for more than two minutes an
 over 25 m from the stop, it forgets both the drive and the stop, because what the car did in
 the gap is unknown. Fixes from the simulated location never count.
 
+"Parking nearby" in the P button's menu (hold the button when no spot is saved) lists the public
+garages and lots around the middle of the map, and a car park's own page has the same list around
+it. The list comes from OpenStreetMap when you open it. Lots for customers or residents, parking
+along a street, park and rides, and lots with neither a name nor a fee stay out. Where nothing but
+one free lot with a name is near, the list is empty, since that lot is almost always a shop's.
+
 "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which works with
 Vela closed. It asks for Nearby devices, to tell a car from headphones, and for location all the
 time. A drop while Vela's last fix, under 5 s old, shows the car moving saves nothing. After an

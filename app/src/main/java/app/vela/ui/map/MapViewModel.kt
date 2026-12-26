@@ -6823,6 +6823,13 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
     }
 
+    /** The middle of the map on screen: where the parking button's "Parking nearby" looks. */
+    fun mapMiddle(): LatLng? = mapCenter ?: _state.value.myLocation
+
+    /** The public car parks around [at], or null when no server answered. */
+    suspend fun nearbyParking(at: LatLng): List<app.vela.core.data.ParkingLot>? =
+        withContext(Dispatchers.IO) { runCatching { app.vela.core.data.NearbyParking.fetch(http, at) }.getOrNull() }
+
     fun clearParkingSpot() {
         // Only the CURRENT spot clears — history stays (it's the safety net).
         parkingStore.clearCurrent()
