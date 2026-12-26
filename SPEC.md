@@ -1186,9 +1186,20 @@ the page fills it after load, and a small stub sits beside it.
     result is kept (`PhotoTextStore`, 200 photos, in the cache folder, filed under a hash).
   - The script of the text picks the packs; among those of one script the user's pick on the language chip comes
     first, then a clear score over the text, then the place's country (`OfflinePhotoPolicy.packFor`).
-  - Lines that wrap are translated as one (`OfflineParagraphs`). A line that already stands beside its English is
-    left alone (`PhotoBilingual`). A translation longer than its line goes over two, smaller, or ends in "..." with
-    the whole of it on a tap (`PhotoOverlayFit`, `PhotoTranslateLayout`).
+  - Lines that wrap are translated as one (`OfflineParagraphs`). English beside a line leaves the line alone when it
+    says the same thing, or when the photo prints most of its lines that way (`PhotoBilingual`).
+  - **Drawing** (`PhotoMenuLayout`, `PhotoMenuPixels`, `PhotoMenuPaint`). The print is painted over with the colors of
+    the paper beside it, and the translation stands in the printed line's own box, at its turn and in its color,
+    running on only over plain free ground beside or below it. A photo taken at a tilt is laid out leveled.
+  - **Prices stay as printed.** A figure with a currency mark, or in a menu's price place, is never painted over or
+    written again; the text is cut at it (`PhotoMenuText.prices`). A unit printed after a price ("/份") is translated
+    into the same place. A column of names whose prices were not read keeps its print. Small raised cents, which a
+    reader gives as plain digits, get their point back from the photo's pixels (`PhotoCents`).
+  - **Size.** One size per column, at most 1 sp apart, never under 8 sp unless the print itself is smaller (then down
+    to 6 sp). The fullest wording that goes in is taken: the whole text, then abbreviations, then without the words
+    that say how a dish is cut or cooked (`PhotoMenuText.wordings`); no text ends in "...". What finds no room stays
+    as printed. Pinched in, the photo is laid out again at 1.4, 2, 2.8 and 4 times, with more and fuller text.
+  - A tap on a translated text shows the printed words and the whole translation; a tap anywhere closes it.
   - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
     of memory. Log tag `VelaPhotoTranslate`.
 - A Menu tab, an About tab or a list of updates in another language than the app's has a Translate row on top
