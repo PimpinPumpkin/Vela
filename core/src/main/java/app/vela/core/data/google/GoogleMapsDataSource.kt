@@ -3134,7 +3134,7 @@ class GoogleMapsDataSource @Inject constructor(
 
     private companion object {
         /** Every Nominatim lookup of the process waits its turn here (Nominatim's usage policy). */
-        val NOMINATIM = app.vela.core.data.NominatimGate()
+        val NOMINATIM = app.vela.core.data.NominatimGate.app
         /** Google pin lookups at once ([googleReverse]). */
         private const val REVEAL_AT_ONCE = 3
         private val REVEAL_LINE = kotlinx.coroutines.sync.Semaphore(REVEAL_AT_ONCE)

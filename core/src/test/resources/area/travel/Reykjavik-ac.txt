@@ -1,0 +1,6 @@
+)]}'
+
+482
+[["wrb.fr","H028ib","[[[[3,\"Reykjavík, Iceland\",\"Reykjavík\",\"Capital of Iceland\",\"/m/06flg\",null,null,null,null,null,null,3,0.9790791869163513],[[[1,\"Keflavík International Airport\",\"Reykjavík\",null,\"/m/06flg\",\"KEF\",null,null,\"KEF\",null,null,1],\"22 mi\"],[[1,\"Reykjavík Domestic Airport (RKV)\",\"Reykjavík\",null,\"/m/06flg\",\"RKV\",null,null,\"RKV\",null,null,1],\"1 mi\"]]]]]",null,null,null,"generic"],["di",31],["af.httprm",31,"-1671370450485791659",37]]
+25
+[["e",4,null,null,524]]

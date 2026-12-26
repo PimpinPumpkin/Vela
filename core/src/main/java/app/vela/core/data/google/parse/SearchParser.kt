@@ -58,7 +58,7 @@ object SearchParser {
 
         val focused = root.atPath(pathOf(paths, "results")).arr().isNullOrEmpty()
         // A business that hides its address has a stand-in point: it is set aside (unlocated).
-        val (unlocated, places) = entries.mapNotNull { entry -> toPlace(entry, near, paths) }.partition { it.locationHidden }
+        val (unlocated, places) = PlaceViewportParser.attach(root, entries.mapNotNull { entry -> toPlace(entry, near, paths) }, paths).partition { it.locationHidden }
         // "People also search for" is a sibling of a FOCUSED result (root [2][11][0]) — absent
         // from multi-result lists. When present, attach it to the primary (first) place so its
         // sheet can show the related-places row.
@@ -272,7 +272,14 @@ object SearchParser {
             ?.let { addr -> stripNamePrefix(addr, name) }
         val phone = field("phone").str()
         val website = field("website").str()
-        val hidden = locationHidden(address, field("region").str(), phone, website)
+        val areaType = app.vela.core.area.AreaClassifier.decodePlaceType(field("areaType").str())
+        // A country has a website and no address, like a business that hides where it is, but it is where it is.
+        val hidden = locationHidden(address, field("region").str(), phone, website) &&
+            app.vela.core.area.AreaClassifier.classify(areaType, null) == app.vela.core.area.AreaKind.OTHER
+        val summary = field("editorialSummary").str()?.trim()?.ifBlank { null }
+        val areaText = if (summary == null) field("areaDescription").str()?.trim()?.ifBlank { null } else null
+        val hotel = field("hotelBlock")
+        fun hotelField(i: Int) = hotel.at(i).str()?.trim()?.ifBlank { null }
         return Place(
             id = "g:" + name.hashCode() + ":" + (lat * 1e4).toInt(),
             name = name,
@@ -346,12 +353,22 @@ object SearchParser {
                     a.at(0).str()?.endsWith("wheelchair_accessible_entrance") == true
                 } == true
             } == true,
-            editorialSummary = field("editorialSummary").str()?.trim()?.ifBlank { null },
+            editorialSummary = summary ?: areaText,
+            descriptionSourceLabel = areaText?.let { field("areaDescriptionLabel").str()?.trim()?.ifBlank { null } },
+            descriptionSourceUrl = areaText?.let { field("areaDescriptionUrl").str()?.trim()?.takeIf { u -> u.startsWith("http://", true) || u.startsWith("https://", true) } },
+            areaType = areaType,
+            nativeName = field("nativeName").str()?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) },
+            parentLine = field("addressComponents").arr()?.mapNotNull { it.str()?.trim()?.ifBlank { null } }
+                ?.filterNot { it.equals(name, ignoreCase = true) }?.joinToString(", ")?.ifBlank { null },
+            hotelPriceText = hotelField(9) ?: hotelField(37),
+            hotelStarClass = hotelField(6),
+            hotelCheckIn = hotelField(0),
+            hotelCheckOut = hotelField(1),
             ownerDescription = field("ownerDescription").str()?.trim()?.ifBlank { null },
             popularTimes = parsePopularTimes(entry, paths),
             distanceMeters = if (hidden) null else near?.distanceTo(loc),
             locationHidden = hidden,
-        )
+        ).let { app.vela.core.area.AreaClassifier.withInferredType(it) } // no type and no category, but exactly a country's or a state's name
     }
 
     private val SV_THUMB = Regex(

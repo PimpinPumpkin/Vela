@@ -1523,7 +1523,8 @@ fun MapScreen(
                         // surfaces below, Google-style); the top bar keeps only the category
                         // chips, and only on the bare map (in landscape they already rendered
                         // beside the bar above).
-                        !landscapeOneLine && state.selected == null && state.results.isEmpty() -> CategoryChips(
+                        // They also stay over an open city or neighborhood, to look for something in it.
+                        !landscapeOneLine && (state.selected == null || chipsOverArea(state)) && state.results.isEmpty() -> CategoryChips(
                             onPick = vm::quickSearch,
                             modifier = Modifier.padding(top = 8.dp),
                         )
@@ -2685,7 +2686,7 @@ private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMar
         // A custom map's markers draw as pins in their own icon and color (savedPinData); here they
         // only frame the view and keep the tap index, except the one that is selected. A bike-share
         // station's pin is drawn from PIN_CATEGORY: its own category is the translated label.
-        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == state.selected?.id, areaZoom = it.areaZoom(), placeType = it.placeType) }
+        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = (!it.ownPin() || it.id == state.selected?.id) && it.id != state.outlinedArea, areaZoom = it.areaZoom(), placeType = it.placeType) }
 
 /** The nav bar and the step sheet it opens into: flush with the screen's bottom edge in portrait
  *  (the card pads its own content off the system bar), a floating card in the landscape column. */

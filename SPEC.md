@@ -237,7 +237,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
-  `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
+  `PipTurnCard`, `PlaceOutline`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RouteBarPref`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
@@ -7906,6 +7906,35 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.13 City, region and country pages
+
+- A city, a region, a country, a continent or a neighborhood opens as a page of its own instead of a business page with empty
+  rows (`AreaSheetBody`, "City and country pages" in Settings > Places, key `area_pages`, on by default): photos, a description
+  with its source, "When to visit", "Where to stay", "Fan favorite attractions" and About. A section with nothing to show is left
+  out. The page has no Start, no Street View and no distance.
+- Which places: `AreaClassifier` reads Google's type marker in the search reply (`areaType` in the calibrated paths), then
+  OpenStreetMap's own kind for a hit of the open search. A place with neither is an area only when its exact name is a country, a
+  state or a continent and the line under it fits (`AreaNames`), or when that line is only a region or a country
+  (`AreaOpen.typed`). A place with opening hours, a rating or a street address is never one. A big city Google gives no type
+  (Turin, Taipei) is recognized by its Google Travel destination, one lookup for such a place.
+- However it is opened, the page is the same: `AreaSheetControl` watches the open place and loads it once. A tapped name label
+  is looked up as the area its map class says (`LabelTap`), never as a business of that name, and still gets a page when Google
+  has no row for it. A typed text that is exactly a city's or a country's name opens that page. Recent and saved areas keep their
+  type (`SavedPlace.areaType`).
+- "When to visit" starts folded. Opened, it has twelve months from the current one, each with its icon and its average high and
+  low. The table is Google Search's own for "<city> weather by month" (a hidden page), else Open-Meteo's last five years.
+  Peak season, off season and the one to three dots of crowding are Google Travel's. A coastal city also has the sea's temperature
+  by month, from three years of Open-Meteo's marine history. Cities only.
+- "Where to stay" (cities and neighborhoods) and the attractions are two searches around the area's own center, limited to its
+  own box and country (`AreaSearchWindow`). Hotels need a photo; those with a price come first.
+- About has the region, the weather now (a country's is its capital's, named), and "Add a missing place" without Google.
+- With "Use Vela without Google" the page is made from open sources (`VelaAreaLoader`): Wikipedia's summary and pictures,
+  Wikivoyage's pictures, Wikidata's population, a table of countries in the app (`countries.tsv`, built from Wikidata by `tools/build-countries.py`) and NASA POWER's 30-year
+  averages, with Open-Meteo behind it. The best and hardest months are worked out from the table and say so. Answers are kept
+  for 14 days.
+- One load when the page opens, kept for 30 minutes. With "Use less data" there is no climate, no weather and no open source.
+  `areaPageServers` (section 11) moves a server or switches it off.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
@@ -8252,6 +8281,49 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   dense-city towers lean over the roads.
 - Overlay footprints (`vela-ovl-<i>`, minzoom 16) draw beneath `building`, so OSM wins wherever it
   has data. Their colors are in 6.2, their visibility in 6.4.
+
+#### The open place
+
+The place you open is marked on the map (`PlaceOutline`, pref `place_outline`, on; Settings > Map >
+"Outline the open place"). `PlaceFootprint` (core) finds the outline, `PlaceOutlineControl` keeps it
+on the open place, and `PlaceOutlineLayer` draws it (`vela-outline-*`), above the buildings and any
+imagery and under every label.
+
+- **What each kind gets** (`FootprintRules`, one table, by the category and the area type). A
+  business or a sight: its building, filled and edged; a school or a police station with the wings
+  that join it, a hospital only the building at its point, a stadium only when its point stands in a
+  building. A park, a neighborhood, a town, a region or a country: a dotted border and no fill, and
+  the four kinds of area lose their pin while it is up. A street: a blue line. Water, a mountain, a
+  trail, a campus, an airport, a station, parking, a mall, a hotel and a dropped pin: nothing.
+- **Colors.** Building fill and edge: `#f6dfdd` and `#f1cbca` light, `#574755` and `#7f4d53` dark.
+  Dotted borders: `#ea4335` light, `#e25142` dark.
+- **Where it comes from.** A building, a park and a street from the z14 basemap tiles, from a
+  downloaded region or the tile host: the building that holds the point or lies within 25 m, up to
+  400,000 m2, joined across tile edges. The two halves of a building are one when their stretches
+  along the tile line cover each other by 80 percent, also where one tile holds it split into more
+  polygons. Half a shape is never drawn: a shape that runs into a tile that was not read is asked
+  again after 1.5, 3 and 4.5 s, and an area takes the web's whole outline. A park or a neighborhood
+  the tiles do not name: Nominatim by its name in a small box, then Overpass. A town, a region or a country: Nominatim by its name, and
+  Overpass when it has not answered in 2.5 s (5 s for a town). For a town whose search gives a point
+  only: Nominatim's boundary at that point, then the polygon in Who's On First that the town's
+  Wikidata item links (dial `outlineWikidata`). A result counts only with the place's name and a type
+  and level that fit, holding the point or near it. Any doubt is no outline.
+- **Land only.** Borders in OpenStreetMap reach out over the sea. A country is drawn from the bundled
+  Natural Earth coast when its border is 12 percent bigger than its land. A town, a region or a small
+  country is cut with the basemap's own ocean polygons (`LandClip`, at most 24 tiles); a cut that
+  fails twice is no outline. At most 4,000 vertices.
+- **Requests.** Nominatim only in the app's one line for it and a second apart. Borders are kept for
+  30 days in the cache folder (60 at most, `AreaOutlineCache`); clearing the history deletes them. With
+  "Use less data" only the tiles are read.
+- **The camera.** An area opens on the box its search reply gives (`Place.viewport`,
+  `OpenFarName.frameBox`), else by its kind (`areaZoom`). Without such a box the map moves to the
+  outline when it arrives, unless it was moved by hand since; with one only for a country or a region
+  whose land takes under half of it. The main body is framed: far islands and territories are drawn
+  and not framed (`AreaFitBounds`). A town is not framed farther out than 9.5, a neighborhood 11.5, a
+  street 10.5; then its point is the middle. A building never moves the map.
+- A route takes the outline off. A drive keeps the building it goes to.
+- Tests: `PlaceFootprintTest` and the others in `core/data/footprint` replay recorded Nominatim,
+  Overpass, Wikidata and tile replies; `PlaceOutlineControlTest`, `PlaceViewportTest`. Log: `VelaOutline`.
 
 #### House numbers
 
@@ -12644,6 +12716,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `areaPageServers`: replacement servers for the page of a city or a country (5.13) by host, such as
+  `archive-api.open-meteo.com`; "" switches one off.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -13009,6 +13083,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `osmComplexM` | 160 (`OsmStations.COMPLEX_M`) | 0 to 400 | remote+adb | `OpenServiceDials.kt` | meters between the outlines of two OSM stations whose names say one station, for them to be one icon (8, Stations from OSM) |
 | `osmStations` | 0 | switch | remote+adb | `OpenServiceDials.kt`, `OsmStationFiles.kt` | station stops join the OSM station a downloaded station table places them in, one icon per OSM station complex under OSM's name (8, Stations from OSM); 0 groups by the feed rules alone and downloads no table |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
+| `outlineWikidata` | 1 | switch | remote+adb | `PlaceFootprint.kt` | a city's border through Wikidata and Who's On First when OpenStreetMap's search has none (6.4, The open place); 0 asks neither |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |

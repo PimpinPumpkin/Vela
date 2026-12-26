@@ -124,6 +124,8 @@ data class MapUiState(
     val startHold: Boolean = false,
     // That view's zoom, for the map's creation only: cleared once the map has settled on it.
     val startZoom: Double? = null,
+    // The open area whose border is on the map (PlaceOutlineControl): it needs no pin.
+    val outlinedArea: String? = null,
     // The satellite imagery's capture year for the viewport (Esri metadata), shown in the attribution.
     val imageryYear: String? = null,
     // Deep satellite imagery for this area (issues #244, #1018): 0 = none known, 20..22 = Esri
@@ -550,11 +552,36 @@ class MapViewModel @Inject constructor(
     private val http: okhttp3.OkHttpClient,
     private val selfUpdater: app.vela.update.SelfUpdater,
     private val asrRecognizer: app.vela.voice.AsrRecognizer,
+    private val areaSheets: app.vela.data.AreaSheetRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
+
+    /** The page of an open city, region or country (SPEC 5.13). */
+    private val areaPage = AreaSheetControl(
+        viewModelScope, areaSheets, state,
+        setType = { id, type -> _state.update { st -> if (st.selected?.id == id) st.copy(selected = st.selected?.copy(areaType = type)) else st } },
+        searchAround = { query ->
+            _state.value.selected?.let { p ->
+                clearSelection()
+                _state.update { it.copy(query = query) }
+                runSearch(query, p.location)
+            }
+        },
+    ).also { it.start() }
+
+    /** The outline of the open place (SPEC 6.4, The open place). */
+    private val placeOutline = PlaceOutlineControl(
+        viewModelScope, state,
+        frame = { id, box, point, minZoom ->
+            val cfg = appContext.resources.configuration
+            app.vela.core.search.OpenFarName.frameBox(box, point, minZoom, cfg.screenWidthDp.toDouble(), cfg.screenHeightDp.toDouble())
+                ?.let { f -> _state.update { if (it.selected?.id == id) it.copy(center = f.center, centerZoom = f.zoom) else it } }
+        },
+        outlinedArea = { id -> _state.update { it.copy(outlinedArea = id) } },
+    ).also { it.start() }
 
     private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -1591,7 +1618,7 @@ class MapViewModel @Inject constructor(
      *  lands after the user has started looking around used to yank the camera back and zoom in
      *  (issue #362, and the same complaint on the 4a; 2026-09-13). */
     @Volatile private var userPannedSinceLaunch = false
-    fun onUserPanned() { userPannedSinceLaunch = true }
+    fun onUserPanned() { userPannedSinceLaunch = true; placeOutline.pannedAtMs = android.os.SystemClock.uptimeMillis() }
 
     // --- where the map opens (app.vela.ui.StartView) -------------------------------------------
     private var startDecided = false
@@ -2017,6 +2044,7 @@ class MapViewModel @Inject constructor(
     fun clearRecents() {
         recentStore.clear()
         recentPlaceStore.clear()
+        viewModelScope.launch(Dispatchers.IO) { app.vela.core.data.footprint.AreaOutlineCache.clear() }
         _state.update { it.copy(recents = emptyList(), recentPlaces = emptyList()) }
     }
 
@@ -2468,6 +2496,7 @@ class MapViewModel @Inject constructor(
         val q = _state.value.query.trim()
         val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation)
         if (handleQueryIntent(q, near)) return
+        typedArea = app.vela.core.area.AreaSuggest.typedAreaRow(q, _state.value.suggestions)?.let { q to it }
         runSearch(q, near, kindOpenNow = true)
     }
 
@@ -2476,6 +2505,9 @@ class MapViewModel @Inject constructor(
     // my ETA" are ACTIONS, not search strings. `QueryIntents` (:core, per app language, English as
     // the fallback) reads the shape; anything it does not recognize runs as a plain search, so a
     // business called "Home Depot" still searches. Rule-based and on-device: no server, no model.
+
+    /** The suggestion row of the city or country the text sent last names exactly, with that text. */
+    private var typedArea: Pair<String, Place>? = null
 
     /** One-shot: the next search result set opens the route chooser on its top hit. */
     @Volatile private var openDirectionsOnResult = false
@@ -3512,7 +3544,13 @@ class MapViewModel @Inject constructor(
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
                     if (viewBox != null) android.util.Log.i("VelaSearch", "this area: ${shownPlaces.size} of ${res.places.size} result(s) are in the view")
                     val google = addressFirst(geocoded, shownPlaces, near, ::carries)
-                    val listed = localAddrs + google + shownExtra + (if (viewBox == null) unlocatedShown else emptyList())
+                    // A text that is exactly a country's, a region's or a city's name leads with that area, not with a business of the name.
+                    val listed = (localAddrs + google + shownExtra + (if (viewBox == null) unlocatedShown else emptyList()))
+                        .let { if (app.vela.ui.AreaPages.on.value) app.vela.core.area.AreaClassifier.areaFirst(q, it) else it }
+                    val areaTop = if (viewBox == null && app.vela.ui.AreaPages.on.value) app.vela.core.area.AreaContinents.exactLead(q, listed) else null
+                    // The search can list only businesses with the word in their name: then the suggestion's own row for the city is what was meant.
+                    val areaRow = typedArea?.takeIf { it.first == q }?.second.takeIf { areaTop == null && viewBox == null }
+                    typedArea = null
                     // "Include places opening soon": Google's open now answer joins when too few pass,
                     // inside the view this search was narrowed to, ranked as this answer was.
                     soonAsked = null
@@ -3547,7 +3585,10 @@ class MapViewModel @Inject constructor(
                     if (openDirectionsOnResult) {
                         openDirectionsOnResult = false
                         (localAddrs + addressFirst(geocoded, res.places, near, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
-                    } else landmarkTop?.let { top ->
+                    } else if (landmarkTop == null && areaTop == null && areaRow != null) {
+                        val s = _state.value
+                        if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(areaRow)
+                    } else (landmarkTop ?: areaTop)?.let { top ->
                         val s = _state.value
                         // A city, a state or a country is framed whole, as Google flies to it (OpenFarName.frame).
                         val cfg = appContext.resources.configuration
@@ -4228,6 +4269,7 @@ class MapViewModel @Inject constructor(
      *  aims the camera there in place of [p]'s point and `Place.areaZoom` (an area a search opens
      *  on its own, `OpenFarName.frame`). */
     fun selectPlace(p: Place, lookup: Boolean = true, frame: app.vela.core.search.OpenFarName.Frame? = null) {
+        val view = frame ?: appContext.resources.configuration.let { viewportFrame(p, it.screenWidthDp.toDouble(), it.screenHeightDp.toDouble()) }
         // A custom map's planned route, picked from the list: its line's own sheet.
         if (p.id.startsWith(ROUTE_ROW_ID)) {
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
@@ -4284,7 +4326,7 @@ class MapViewModel @Inject constructor(
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
                 // A business that hides its address leaves the map where it is: its point is a stand-in.
-                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = view?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = view?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                 placesHere = placesAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
@@ -5070,6 +5112,8 @@ class MapViewModel @Inject constructor(
 
     /** Fill what the selected place is missing from [d]; the fuller hours list wins. */
     private fun mergeDetails(p: Place, d: app.vela.core.model.PlaceDetails) {
+        // Details are searched by name: a shop called Germany never puts its hours and phone on the country.
+        if (_state.value.selected?.takeIf { it.id == p.id }?.let { app.vela.core.area.AreaClassifier.rejectsDetails(it, d.category, d.hours) } == true) return
         _state.update { st ->
             val sel = st.selected
             if (sel?.id != p.id) st else st.copy(
@@ -5103,6 +5147,11 @@ class MapViewModel @Inject constructor(
                     // A map label opens on a summary that may lack both (issue #930).
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
+                    areaType = sel.areaType ?: d.areaType,
+                    nativeName = sel.nativeName ?: d.nativeName,
+                    parentLine = sel.parentLine ?: d.parentLine,
+                    descriptionSourceLabel = if (sel.editorialSummary == null) d.descriptionSourceLabel else sel.descriptionSourceLabel,
+                    descriptionSourceUrl = if (sel.editorialSummary == null) d.descriptionSourceUrl else sel.descriptionSourceUrl,
                 ),
                 // An address's own reply lists the businesses at it ("At this place"), ahead of
                 // the search rows already shown there.
@@ -6038,7 +6087,14 @@ class MapViewModel @Inject constructor(
         // Capture the placeholder so the async resolve can gate on FULL equality (name AND location) — two
         // same-named POIs tapped in quick succession (a chain's two branches) otherwise let the slower
         // resolve for the first hijack the second's sheet, since the old gate matched name only (audit 2026-07-06).
-        val placeholder = seed ?: Place(id = app.vela.core.model.LabelPlace.basemapId(name), name = name, location = location)
+        // The name of a city, a state, a country, a neighborhood or an island is looked up as that area, not as a business
+        // that carries the name, and stays an area when Google has no row for it.
+        val labelClass = poiKind?.takeIf { seed == null && app.vela.ui.AreaPages.on.value && app.vela.core.area.LabelTap.isNameLabel(it) }
+        val labelKind = app.vela.core.area.LabelTap.kindFor(labelClass)
+        val placeholder = seed ?: Place(
+            id = app.vela.core.model.LabelPlace.basemapId(name), name = name, location = location,
+            areaType = labelKind?.let { app.vela.core.area.LabelTap.typeToken(it) },
+        )
         // A transit STOP is usually named by its intersection ("Main St & 1st Ave"), and Google resolves
         // that bare string to the road JUNCTION, not the stop - so a tapped stop opened as an "Intersection"
         // with no board (issue #71 follow-up; verified in a live capture: "<x> & <y>" -> Intersection,
@@ -6146,10 +6202,13 @@ class MapViewModel @Inject constructor(
             val tTap = android.os.SystemClock.elapsedRealtime()
             var tSearch = 0L
             val resolved = if (remembered != null) (remembered to emptyList<Place>()) else runCatching {
-                val results = dataSource.searchOnce(searchQuery, location)
+                val results = if (labelClass == null) dataSource.searchOnce(searchQuery, location)
+                    else dataSource.search(searchQuery, location, spanMeters = app.vela.core.area.LabelTap.spanMeters(labelClass)).places
                 tSearch = android.os.SystemClock.elapsedRealtime() - tTap
                 var tapWhy = "" // filled by the business branch below, printed with the tap line
-                val pick = if (transitHint != null) {
+                val pick = if (labelClass != null) {
+                    app.vela.core.area.LabelTap.pick(labelClass, name, location, results)
+                } else if (transitHint != null) {
                     // Transit tap: pick the OPERATING stop, not the nearest/most-reviewed thing at the
                     // coordinate. A stop's spot usually ALSO has a road junction (Google's "Intersection")
                     // and can carry a stale PERMANENTLY-CLOSED old shelter; nearest/most-reviewed lands on
@@ -6404,6 +6463,12 @@ class MapViewModel @Inject constructor(
                 if (found != null && board != null && board.lines.isNotEmpty()) {
                     startBoardRefresh(placeholder.id, found.first)
                 }
+            } else if (labelKind != null && isPlaceholder(_state.value.selected, placeholder)) {
+                // Google has no row for this label: its page is still made, and asks for this place and not for a
+                // better known one of the name, so it needs the city and country at the point.
+                val line = runCatching { dataSource.reverseGeocode(location, packs = false) }.getOrNull()?.address
+                    ?.let { app.vela.core.area.AreaContext.fromAddress(it) }
+                if (line != null) _state.update { st -> if (isPlaceholder(st.selected, placeholder)) st.copy(selected = st.selected?.copy(address = line)) else st }
             }
           } finally {
             stopResolving() // nothing resolved, an error, or a cancel: the label's own data shows
@@ -6412,7 +6477,7 @@ class MapViewModel @Inject constructor(
                 _state.update {
                     if (isPlaceholder(it.selected, placeholder)) it.copy(tapUnlinkedFor = placeholder.id) else it
                 }
-                if (isPlaceholder(_state.value.selected, placeholder)) fillUnlinkedAddress(_state.value.selected ?: placeholder, placeholder)
+                if (labelKind == null && isPlaceholder(_state.value.selected, placeholder)) fillUnlinkedAddress(_state.value.selected ?: placeholder, placeholder)
             }
           }
         }
@@ -11399,6 +11464,7 @@ class MapViewModel @Inject constructor(
 
     override fun onCleared() {
         app.vela.offline.EngineOnline.hold("phone", false)
+        areaPage.stop()
         super.onCleared()
     }
     private var lastBasemapSwapMs = 0L

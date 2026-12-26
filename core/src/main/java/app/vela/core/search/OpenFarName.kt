@@ -128,15 +128,7 @@ object OpenFarName {
         val byExtent = box?.let { extentZoom(it, wDp, hDp) }
         val useBox = box != null && byExtent != null && !(byKind != null && byExtent < byKind - OVERSIZE_ZOOMS)
         val zoom = (if (useBox) byExtent!! else byKind ?: return null).coerceIn(MIN_FRAME_ZOOM, MAX_FRAME_ZOOM)
-        val middle = if (useBox) {
-            val east = if (box!!.east < box.west) box.east + 360.0 else box.east
-            var lng = (box.west + east) / 2
-            if (lng > 180.0) lng -= 360.0
-            LatLng(latOf((mercY(box.north) + mercY(box.south)) / 2), lng)
-        } else p.location
-        // The camera's center sits [downDp] above the strip's middle: aim that far north of it.
-        val center = LatLng(latOf(mercY(middle.lat) + downDp * 2 * PI / (WORLD_DP * 2.0.pow(zoom))), middle.lng)
-        return Frame(center, zoom)
+        return aim(if (useBox) middleOf(box!!) else p.location, zoom, downDp)
     }
 
     /**
@@ -145,13 +137,36 @@ object OpenFarName {
      * all round. The camera centers in the part the sheet leaves, so the strip's middle, below the
      * search bar, is half the bar's height under the camera's center.
      */
-    fun frame(p: Place, on: Boolean, screenWdp: Double, screenHdp: Double): Frame? {
+    fun frame(p: Place, on: Boolean, screenWdp: Double, screenHdp: Double): Frame? =
+        strip(screenWdp, screenHdp) { w, h, down -> frameIn(p, on, w, h, down) }
+
+    /** [box] framed whole in the same strip, no farther out than [minZoom]: a box that needs more is
+     *  framed at [minZoom] around [point] (a city's whole municipality can be mostly water or farms). */
+    fun frameBox(box: LatLngBounds, point: LatLng, minZoom: Double, screenWdp: Double, screenHdp: Double): Frame? =
+        strip(screenWdp, screenHdp) { w, h, down ->
+            val fit = extentZoom(box, w, h) ?: return@strip null
+            if (fit < minZoom) aim(point, minZoom.coerceIn(MIN_FRAME_ZOOM, MAX_FRAME_ZOOM), down)
+            else aim(middleOf(box), fit.coerceIn(MIN_FRAME_ZOOM, MAX_FRAME_ZOOM), down)
+        }
+
+    /** The camera [downDp] above [middle], so that point is in the strip's middle. */
+    private fun aim(middle: LatLng, zoom: Double, downDp: Double): Frame =
+        Frame(LatLng(latOf(mercY(middle.lat) + downDp * 2 * PI / (WORLD_DP * 2.0.pow(zoom))), middle.lng), zoom)
+
+    private fun middleOf(box: LatLngBounds): LatLng {
+        val east = if (box.east < box.west) box.east + 360.0 else box.east
+        var lng = (box.west + east) / 2
+        if (lng > 180.0) lng -= 360.0
+        return LatLng(latOf((mercY(box.north) + mercY(box.south)) / 2), lng)
+    }
+
+    private fun strip(screenWdp: Double, screenHdp: Double, fit: (Double, Double, Double) -> Frame?): Frame? {
         val portrait = screenHdp >= screenWdp
         val top = if (portrait) TOP_CHROME_DP else TOP_CHROME_LAND_DP
         val w = (if (portrait) screenWdp else screenWdp * (1 - SHEET_SHARE)) - 2 * MARGIN_DP
         val camH = if (portrait) screenHdp * (1 - SHEET_SHARE) else screenHdp
         val h = camH - top - 2 * MARGIN_DP
-        return frameIn(p, on, w.coerceAtLeast(MIN_STRIP_DP), h.coerceAtLeast(MIN_STRIP_DP), top / 2)
+        return fit(w.coerceAtLeast(MIN_STRIP_DP), h.coerceAtLeast(MIN_STRIP_DP), top / 2)
     }
 
     /**

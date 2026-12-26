@@ -169,6 +169,8 @@
     <string name="settings_read_all_reviews_hint">Adds a “Read all reviews” button that opens Google\'s full reviews page inside the app, with every review. Off = Vela\'s own review list only.</string>
     <string name="settings_buildings_3d">3D buildings</string>
     <string name="settings_buildings_3d_hint">Raised buildings at close zoom when the map is tilted. Turning this off can make panning smoother on older phones.</string>
+    <string name="settings_place_outline">Outline the open place</string>
+    <string name="settings_place_outline_hint">Marks the building of the place you opened, the border of a park, a town or a country, or the line of a street. A border the map does not have comes from OpenStreetMap or Who\'s On First, which then get the name of the place and where it is.</string>
     <string name="settings_building_overlay">Fill missing buildings</string>
     <string name="settings_building_overlay_hint">Draws building shapes in suburbs where the map is missing them. Auto-skipped in dense areas that already have them. Turn off to render no extra buildings.</string>
     <string name="settings_building_debug">Building overlay debug</string>
@@ -1827,4 +1829,54 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <!-- The page of a city, a region or a country (SPEC 5.13) -->
+    <string name="settings_area_pages">City and country pages</string>
+    <string name="settings_area_pages_hint">On = a city, a region or a country opens as a page made for it: the climate by month, hotels, sights and facts. The climate and the weather come from Open-Meteo, the photos and facts without Google from Wikipedia, Wikidata and NASA.</string>
+    <string name="area_when_to_visit">When to visit</string>
+    <string name="area_weather">Weather</string>
+    <string name="area_weather_popularity">Weather &amp; popularity</string>
+    <string name="area_popularity">Popularity</string>
+    <string name="area_avg_temp">Avg. Temp (°%1$s)</string>
+    <string name="area_water_title">Water temperature (°%1$s)</string>
+    <string name="area_water_caption">Water: Open-Meteo Marine, %1$s average</string>
+    <string name="area_source_google_weather">Google Weather</string>
+    <string name="area_source_open_meteo">Open-Meteo</string>
+    <string name="area_source_travel">Seasons and popularity: Google Travel</string>
+    <string name="area_peak_season">Peak Season</string>
+    <string name="area_peak_desc">Most popular and higher prices</string>
+    <string name="area_off_season">Off Season</string>
+    <string name="area_off_desc">Less popular and lower prices</string>
+    <string name="vela_area_best_months">Best weather</string>
+    <string name="vela_area_best_desc">Mild temperatures and less rain</string>
+    <string name="vela_area_hard_months">Hardest weather</string>
+    <string name="vela_area_hard_desc">Coldest, hottest or wettest</string>
+    <string name="vela_area_source_nasa">Climate: NASA POWER, 30-year averages</string>
+    <string name="vela_area_source_note">Climate of %1$s, the capital</string>
+    <string name="area_expand">Expand</string>
+    <string name="area_collapse">Collapse</string>
+    <string name="area_where_to_stay">Where to stay</string>
+    <string name="area_prices_for">Prices for %1$s to %2$s</string>
+    <string name="area_hotel_stars">%1$d-star hotel</string>
+    <string name="area_see_all_hotels">See all hotels</string>
+    <string name="area_fan_favorites">Fan favorite attractions</string>
+    <string name="area_attractions_subtitle">Your guide to must-see sights</string>
+    <string name="area_see_all_attractions">See all attractions</string>
+    <string name="area_about">About</string>
+    <string name="area_fact_capital">Capital</string>
+    <string name="area_fact_population">Population</string>
+    <string name="area_fact_area">Area</string>
+    <string name="area_fact_currency">Currency</string>
+    <string name="area_fact_languages">Languages</string>
+    <string name="area_fact_calling_code">Calling code</string>
+    <string name="vela_area_add_place">Add a missing place</string>
+    <string name="weather_sky_clear">Sunny</string>
+    <string name="weather_sky_clear_night">Clear</string>
+    <string name="weather_sky_partly">Mostly sunny</string>
+    <string name="weather_sky_partly_night">Partly cloudy</string>
+    <string name="weather_sky_cloudy">Cloudy</string>
+    <string name="weather_sky_fog">Fog</string>
+    <string name="weather_sky_drizzle">Drizzle</string>
+    <string name="weather_sky_rain">Rain</string>
+    <string name="weather_sky_snow">Snow</string>
+    <string name="weather_sky_thunder">Thunderstorms</string>
 </resources>
