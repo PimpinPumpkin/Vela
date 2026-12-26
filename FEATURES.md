@@ -98,7 +98,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   outside links.
 - Official health inspection results on the page of a restaurant, cafe, bar or other food place: the
   UK, US cities, counties and states, Canada, 16 more European countries and islands, Australia,
-  Singapore, Hong Kong, Taiwan, South Korea, India, Punjab and Bermuda. Tapping the row opens the
+  Singapore, Hong Kong, Taiwan, South Korea, India, Punjab, Bermuda and Abu Dhabi. Tapping the row opens the
   earlier inspections, a strip of past results and the link to the authority's report. Settings >
   Places > "Health inspections" turns it off.
 

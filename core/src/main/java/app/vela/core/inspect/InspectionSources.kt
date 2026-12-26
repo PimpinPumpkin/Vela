@@ -473,6 +473,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
                 UkFsaSource(fetcher), NycSource(fetcher), ChicagoSource(fetcher), TorontoSource(fetcher), SanFranciscoSource(fetcher), AustinSource(fetcher),
             ) +
                 genericInspectionSources(http) + // official feeds read by the generic readers (InspectionAuthorities.kt)
+                ZadnaSource(http) + // Abu Dhabi (InspectionZadna.kt)
                 hyg2Sources(http) + // Durham, Grand Erie, Vancouver Coastal, Windsor-Essex, Interior Health and Eastern Ontario (InspectionOntarioBc.kt); the authorities' own portals come before the Pass or Fail aggregator
                 listOf(PassOrFailSource(http), OpenWarningSource(http), OivakarttaSource(http), TaiwanHygieneSource(), TaiwanNationalHygieneSource(), NswPenaltySource(), SfaSafeSource(http), FehdSuspensionSource(http)) +
                 europeInspectionSources(http) + // Stockholm, Linkoping and the bundled enforcement lists (InspectionEurope.kt)
