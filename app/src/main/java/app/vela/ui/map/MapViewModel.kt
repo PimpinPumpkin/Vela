@@ -550,11 +550,14 @@ class MapViewModel @Inject constructor(
     private val http: okhttp3.OkHttpClient,
     private val selfUpdater: app.vela.update.SelfUpdater,
     private val asrRecognizer: app.vela.voice.AsrRecognizer,
+    private val otherSites: app.vela.data.OtherSites,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
+
+    init { otherSites.follow(viewModelScope, state) } // what Google lacks of the open place (SPEC 5.15)
 
     private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -657,6 +660,11 @@ class MapViewModel @Inject constructor(
     private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
     // UK gas stations get their price from the Fuel Finder file (SPEC 5.8). Above init like nav.
     private val ukFuel = UkFuelPrices(appContext, viewModelScope, _state, http)
+    // The open feeds: ride waits, free parking spaces, fuel prices in Portugal (SPEC 5.14).
+    private val openFeeds = app.vela.core.feed.OpenFeeds(http, java.io.File(appContext.cacheDir, "feeds"), app.vela.ui.FeedSwitches::isOn)
+        .also { app.vela.ui.FeedSwitches.feeds = it }
+    private val ptFuel = PtFuelPrices(openFeeds, viewModelScope, _state)
+    private val siteFuel = SiteFuelPrices(viewModelScope, _state)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
     private val bikeShare = BikeShareStations(appContext, viewModelScope, _state, http)
     // Bike-share trips beside the bike routes while the Bike tab's chip is on (SPEC 8).
@@ -1059,6 +1067,8 @@ class MapViewModel @Inject constructor(
         app.vela.data.StreamedSpeedLimit.useClient(http)
         nav.bind()
         ukFuel.bind()
+        ptFuel.bind()
+        siteFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.
@@ -2024,6 +2034,7 @@ class MapViewModel @Inject constructor(
      *  parking history and every recorded trip in one go. Saved places and lists are untouched. */
     fun clearAllHistory() {
         clearViewedPlaces()
+        viewModelScope.launch(Dispatchers.IO) { otherSites.clear() }
         clearRecents()
         clearParkingHistory()
         tripStore.list().forEach { runCatching { tripStore.delete(it.id) } }
@@ -4706,6 +4717,8 @@ class MapViewModel @Inject constructor(
     private var routeDetailJob: kotlinx.coroutines.Job? = null
 
     private var streetViewJob: kotlinx.coroutines.Job? = null
+    private val bingAhead by lazy { app.vela.streetview.BingPicture.ahead(viewModelScope, http) }
+    private val localStreet by lazy { app.vela.streetview.LocalStreetPictures(http, viewModelScope) } // national sites (SPEC 10.7)
 
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
@@ -4717,10 +4730,10 @@ class MapViewModel @Inject constructor(
         // the fallback for places whose response ships no thumbnail.
         val pid = place.svPanoId
         if (pid != null) {
-            loadStreetView(faceHeading = place.svYawDeg, panoIdHint = pid, nearLocation = place.location) { dataSource.streetViewByPano(pid) }
+            loadStreetView(faceHeading = place.svYawDeg, panoIdHint = pid, nearLocation = place.location, fresh = true) { dataSource.streetViewByPano(pid) }
             return
         }
-        loadStreetView(faceToward = place.location, nearLocation = place.location) {
+        loadStreetView(faceToward = place.location, nearLocation = place.location, fresh = true) {
             dataSource.streetView(place.location, preferStreet = svStreet(place))
         }
     }
@@ -4737,17 +4750,22 @@ class MapViewModel @Inject constructor(
      *  "December 2022" label). The new pano carries its own neighbors + history, so you keep
      *  walking. Face the way you walked (the link's bearing) so it reads as moving forward. */
     fun moveStreetView(link: app.vela.core.model.StreetViewLink) =
-        loadStreetView(faceHeading = link.bearingDeg, panoIdHint = link.panoId, nearLocation = LatLng(link.lat, link.lng)) { dataSource.streetViewByPano(link.panoId) }
+        loadStreetView(faceHeading = link.bearingDeg, panoIdHint = link.panoId, nearLocation = LatLng(link.lat, link.lng)) {
+            if (app.vela.core.data.BingStreetside.isBing(link.panoId)) null
+            else if (app.vela.core.source.StreetShot.isLocal(link.panoId)) localStreet.pano(LatLng(link.lat, link.lng), link.panoId)
+            else dataSource.streetViewByPano(link.panoId)
+        }
 
     /** Tap on the mini-map while Street View is open: jump the viewer to the nearest pano at the
      *  tapped point (pegman-drop), looking toward what was tapped. */
     fun moveStreetViewTo(location: LatLng) =
-        loadStreetView(faceToward = location, nearLocation = location) { dataSource.streetView(location) }
+        loadStreetView(faceToward = location, nearLocation = location, fresh = true) { dataSource.streetView(location) }
 
     /**
      * @param faceToward when set, the initial camera faces from the resolved pano TOWARD this point
      *   (the place we opened Street View on), so you look at the address, not the pano's capture
      *   heading. @param faceHeading an explicit initial heading (used when walking).
+     *   @param fresh not a step of a walk: a national site's picture two years newer than Google's opens instead.
      */
     private fun loadStreetView(
         faceToward: app.vela.core.model.LatLng? = null,
@@ -4757,6 +4775,7 @@ class MapViewModel @Inject constructor(
         // cached pano. Both are just hints - a miss falls through to the fetch.
         panoIdHint: String? = null,
         nearLocation: app.vela.core.model.LatLng? = null,
+        fresh: Boolean = false,
         fetch: suspend () -> app.vela.core.model.StreetViewPano?,
     ) {
         streetViewJob?.cancel()
@@ -4771,7 +4790,17 @@ class MapViewModel @Inject constructor(
             // The network is always asked first. The saved copy is only for when it gives nothing:
             // deciding "offline" up front and skipping the request showed "no imagery" on streets
             // that have it whenever the phone's offline guess was wrong.
-            val fetched = runCatching { fetch() }.getOrNull()
+            suspend fun bingPano() = nearLocation?.takeIf { app.vela.ui.BingStreetPref.on.value && isOnline() }
+                ?.let { at -> panoIdHint?.let(bingAhead::pano) ?: app.vela.core.data.BingStreetside.pano(http, at, panoIdHint) }
+            // In Google's limited view Bing is asked first, and Google only where Bing has nothing.
+            val bingFirst = app.vela.web.GoogleStanding.limited.value
+            val usual = (if (bingFirst) bingPano() else null)
+                ?: runCatching { fetch() }.getOrNull()
+                ?: (if (bingFirst) null else bingPano())
+            // A national site: where neither has a picture, or one over two years newer than Google's at the same spot.
+            val fetched = if (usual == null) nearLocation?.let { localStreet.pano(it, panoIdHint) }
+                else if (fresh && nearLocation != null && !app.vela.core.data.BingStreetside.isBing(usual.panoId)) localStreet.newerThan(usual, nearLocation) ?: usual
+                else usual
             val cachedMeta = if (fetched != null) null else withContext(Dispatchers.IO) {
                 val dir = svCacheDir()
                 panoIdHint?.let { app.vela.core.data.StreetViewCache.loadMeta(dir, it) }
@@ -4802,27 +4831,53 @@ class MapViewModel @Inject constructor(
             // initialFacingDeg carries the desired view; headingDeg must STAY the capture heading -
             // it's the texture's compass reference (overwriting it skewed the whole compass frame).
             val pano = if (facing != null) raw.copy(initialFacingDeg = facing) else raw
+            // Bing's pictures are built ahead of you: a ready one goes on screen with the step itself.
+            val bing = fetched != null && app.vela.core.data.BingStreetside.isBing(pano.panoId)
+            val local = app.vela.core.source.StreetShot.isLocal(pano.panoId)
+            val ready = if (bing) bingAhead.ready(pano.panoId) else null
             _state.update {
-                it.copy(streetView = pano, streetViewBitmap = null,
+                it.copy(streetView = pano, streetViewBitmap = ready, streetViewLoading = ready == null,
                     streetViewShownYear = pano.captureYear, streetViewShownMonth = pano.captureMonth,
                     streetViewHistorical = false)
             }
             // A two-tile picture first, so the next spot shows at once and sharpens when the full
             // level lands (32 tiles on a modern pano); the walk can go on from the preview.
-            val full = if (fetched != null) async { runCatching { app.vela.streetview.StreetViewTiles.load(dataSource, pano) }.getOrNull() } else null
+            var fromDisk = false // a sharp picture kept from an earlier visit is not fetched or saved again
+            suspend fun picture(quick: Boolean) = runCatching {
+                if (bing && quick) bingAhead.picture(pano.panoId)
+                else if (bing) savedStreetViewImage(pano.panoId)
+                    ?.takeIf { it.width == app.vela.streetview.BingPicture.sharpWidth() }?.also { fromDisk = true }
+                    ?: app.vela.streetview.BingPicture.load(http, pano.panoId, quick = false)
+                else if (local) localStreet.picture(pano.panoId, quick)
+                else if (quick) app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W)
+                else app.vela.streetview.StreetViewTiles.load(dataSource, pano)
+            }.getOrNull()
+            val full = if (fetched != null) async {
+                // Bing's sharp picture is 96 tiles: only once you stand still, so a walk does not pay for it.
+                if (bing) kotlinx.coroutines.delay(700)
+                picture(quick = false)
+            } else null
             if (full != null) launch {
-                val quick = runCatching { app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W) }.getOrNull()
+                val quick = ready ?: picture(quick = true)
+                // A step taken meanwhile has its own way ahead; picture() swallows the cancel.
+                ensureActive()
+                // The way ahead comes after the picture you are waiting for. A step says which way you
+                // face; a fresh open does not, so both ways are built.
+                if (bing) bingAhead.walk(pano, faceHeading?.takeIf { panoIdHint?.let(app.vela.core.data.BingStreetside::isBing) == true })
+                if (ready != null) return@launch
                 if (quick == null || full.isCompleted) { quick?.recycle(); return@launch }
                 _state.update { it.copy(streetViewBitmap = quick, streetViewLoading = false) }
             }
             val live = full?.await()
             val bmp = live ?: savedStreetViewImage(pano.panoId)
+            // A sharp picture that did not come leaves Bing's quick one on screen.
+            if (bmp == null && bing && _state.value.streetViewBitmap != null) return@launch
             if (bmp == null) {
                 _state.update { it.copy(streetViewLoading = false, streetView = null) }
                 flashStatus(appContext.getString(if (offlineNow()) R.string.street_view_offline else R.string.street_view_none))
                 return@launch
             }
-            if (live != null) saveStreetView(pano, live)
+            if (live != null && !fromDisk) saveStreetView(pano, live)
             // The preview goes once the GPU has surely copied it (the upload runs on the next GL
             // frame; recycling under it would crash).
             val preview = _state.value.streetViewBitmap?.takeIf { it !== bmp }
@@ -4882,7 +4937,8 @@ class MapViewModel @Inject constructor(
             val histLive = if (time.panoId == base.panoId) base else runCatching { dataSource.streetViewByPano(time.panoId) }.getOrNull()
             val hist = histLive ?: withContext(Dispatchers.IO) { app.vela.core.data.StreetViewCache.loadMeta(svCacheDir(), time.panoId) }
             val live = runCatching {
-                if (hist != null) app.vela.streetview.StreetViewTiles.load(dataSource, hist)
+                if (app.vela.core.source.StreetShot.isLocal(time.panoId)) localStreet.picture(time.panoId, quick = false)
+                else if (hist != null) app.vela.streetview.StreetViewTiles.load(dataSource, hist)
                 else app.vela.streetview.StreetViewTiles.load(dataSource, time.panoId, base.tileSize, base.levelDims)
             }.getOrNull()
             val bmp = live ?: savedStreetViewImage(time.panoId)
@@ -4913,6 +4969,7 @@ class MapViewModel @Inject constructor(
 
     fun closeStreetView() {
         streetViewJob?.cancel()
+        bingAhead.release()
         _state.value.streetViewBitmap?.recycle()
         _state.update {
             it.copy(streetView = null, streetViewBitmap = null, streetViewLoading = false,
@@ -6822,6 +6879,13 @@ class MapViewModel @Inject constructor(
         val history = parkingStore.save(app.vela.core.model.ParkedSpot(here.lat, here.lng, now))
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
     }
+
+    /** The middle of the map on screen: where the parking button's "Parking nearby" looks. */
+    fun mapMiddle(): LatLng? = mapCenter ?: _state.value.myLocation
+
+    /** The public car parks around [at], or null when no server answered. */
+    suspend fun nearbyParking(at: LatLng): List<app.vela.core.data.ParkingLot>? =
+        withContext(Dispatchers.IO) { runCatching { app.vela.core.data.NearbyParking.fetch(http, at) }.getOrNull() }
 
     fun clearParkingSpot() {
         // Only the CURRENT spot clears — history stays (it's the safety net).

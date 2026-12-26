@@ -7631,6 +7631,21 @@ the shared 12 s timeout cuts it off.
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
+- "Parking nearby" lists the public garages and lots around a point (`ParkingNearbyHost`, drawn by
+  `MapFloaters`). The parking button's menu has it, for the middle of the map; with no spot saved a
+  long press opens that menu, which then has Save parking spot, Parking history and Parking nearby.
+  A car park's own page (`ParkingNearby.isParking`, by its category) has a row that opens the list
+  around it. A row says the kind, the spaces, paid or free where the map knows, the distance, and
+  the walk in minutes (the straight line times 1.25 at 80 m a minute). A tap opens the car park as
+  a place. Nothing is asked before the list is open. `NearbyParking` (`:core`) asks Overpass once
+  for `amenity=parking` within 550 m and keeps the answer per 55 m grid cell while the app runs; a
+  failed request says so and is asked again on the next opening.
+  - Left out: closed to the public (`access` private, customers, permit and the like, or a name
+    that says so), park and ride, along a street, and surface lots with neither a name nor a fee.
+  - The list is empty unless a garage, a paid lot or two lots with a name stand within 450 m: one
+    free lot with a name is a shop's.
+  - Nearest first, with a head start for a name (90 m), a building (65 m) and 80 or more spaces
+    (50 m). At most 8 rows, each car park once.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix
@@ -7905,6 +7920,113 @@ prices under the Open Government Licence v3.0.
 - A place is filled once. A newer file reaches the next search or tap.
 
 ---
+
+### 5.14 Live numbers from open feeds
+
+Waits at theme parks, free parking spaces and fuel prices in Portugal, from feeds that are published
+for others to use (`core/feed`). A feed joins `Feed` only when its terms allow this and its robots file
+does not forbid the address asked.
+
+| `Feed` | What | Asked when | It learns | Kept | On condition of |
+| --- | --- | --- | --- | --- | --- |
+| `THEME_PARKS` | ride waits, `api.themeparks.wiki/v1` | a theme park is opened | which park | 5 min; the park list a week, a park's position 4 weeks | the credit "Powered by ThemeParks.wiki"; not passed on as data |
+| `QUEUE_TIMES` | ride waits, `queue-times.com` | a theme park is opened | which park | 5 min; the park list a week | the credit "Powered by Queue-Times.com" with its link |
+| `MOBIDATA_BW` | free spaces in Germany, `api.mobidata-bw.de/park-api` | "Parking nearby" is opened | the point to three decimals, about 100 m | 5 min | Datenlizenz Deutschland, attribution 2.0 |
+| `HONG_KONG` | free spaces and hourly price, `api.data.gov.hk` | the same, in Hong Kong | nothing about the point | 5 min; the list of car parks 30 days | credit to the department and DATA.GOV.HK |
+| `SINGAPORE` | free spaces, `data.gov.sg`, `api.data.gov.sg` | the same, in Singapore | nothing about the point | 5 min; the list 30 days | Singapore Open Data Licence 1.0, a notice with its link |
+| `DGEG` | fuel prices, `precoscombustiveis.dgeg.gov.pt` | a gas station in Portugal without a price is among the results or open | nothing about the point | one list for the country, 24 h | the source and the time of the last report are shown, the numbers unchanged |
+
+- `OpenFeeds` asks with the app's own name (`VELA_UA`), one caller per address at a time, 20 s and 6 MB
+  at most, never with "Use less data". A server that answers 401, 403, 429 or 503 is left alone for 30
+  minutes. An old reply is never shown as new. Settings > Places > "Live numbers" has a switch for each
+  feed (`FeedSwitches`, `feed_<name>`, on), and each has a dial (11.5).
+- **Ride waits** (`RideWaits`, `RideWaitsCard` on the place sheet). The park is the one whose telling
+  words are the place's name's and that lies within 2 km. Open rides with a posted wait; one both feeds
+  post counts once, and not at all when they are more than 15 minutes apart. At least 3 rides, measured
+  within 30 minutes. The card has the average, the five longest, all on a tap, the time and the credits.
+- **Free spaces** (`ParkingSpaces`) are put on the lots of the "Parking nearby" list: the lot within
+  40 m, or of the same name within 150 m. A counted car park the map does not have is added after them.
+  A count is at most 30 minutes old. A price is shown only when one holds at all times. The rows wait
+  2.5 s at most for the counts, so that none grows under a finger; the distance stands first in a row.
+- **Portugal** (`FuelPt`, `PtFuelPrices`): the nearest station within 75 m, as in 5.8, with its price for
+  gasolina 95 and gasóleo. `Place.fuelSource` puts "DGEG" and the exact time beside them. Reports older
+  than 21 days are not shown. The car screen does not have them.
+- `OpenFeedsTest`, on recorded replies.
+
+### 5.15 Other sites for what a place page lacks
+
+When Google has had its turn and the open place still lacks a rating, hours, photos or a phone
+number, other sites are asked for it (`core/source`, `OtherSites`). When its reviews are on the
+screen, theirs are added below, each site under its name.
+
+| Site (`PlaceReader`) | Asked for | Has | Request |
+| --- | --- | --- | --- |
+| Wanderlog | any place, when Google gave no review count; not with "Use Vela without Google" | Google's own rating, hours, phone, photos and eight newest reviews | `wanderlog.com/api/placesAPI`, by Google's place id (worked out from the feature id) or by name |
+| Yandex Maps | any place | rating, reviews, photos, hours, phone | the JSON in `yandex.com/maps` search and place pages |
+| Tripadvisor | a place with a Tripadvisor link | rating, count, the openings of the newest reviews | the box it makes for other websites (`WidgetEmbed-...`) |
+| KAYAK | hotels | rating, reviews, photos, phone (not its price, which is for no night and no room it names) | its hotel search and page, schema.org and the page's JSON |
+| Trip.com | sights | rating, reviews, photos, phone | three JSON posts |
+| Komoot | peaks, lakes, trails and the like | tips and photos | `api.komoot.de` |
+| Fresha | a salon with a Fresha link | rating, reviews, hours, phone | the salon's page, schema.org |
+| Naver Map, KakaoMap | places in South Korea | rating, reviews, photos, hours, phone | their search and place replies |
+
+- **Only the same place counts** (`SourceMatch`). Google's id settles it both ways where a site has it;
+  else the name and the spot within 75 m, or the name and the street or phone. A sight, a mall or a hotel
+  may be 250 m apart. The place's own kind and town may stand in one name only ("India Gate Indian
+  Restaurant - Istanbul"). Any doubt is no match.
+- **At most two sites** for the details and two for the reviews, in the order of `order.<need>`, each at
+  most three requests of 4 s. Never for a pin, an address, a street, a stop or a closed place,
+  in a drive, or with "Use less data". Settings > Places > "Other sites" has a switch for each (`source_<site>`, on).
+- **A refusal is never read or gone around.** A sign-in, a human check, a 403 or a 429 is no data. The site
+  is then left alone for an hour, the next time a day (`SourceHealth`, kept across restarts). Three
+  failures in a row pause it for ten minutes first, then an hour, then a day. No keys, no accounts, no cookies.
+- **Nothing passes for Google's.** The answers live beside the place, not in it (`OtherSiteInfo`), so no
+  cache or saved place holds them, and a value of Google's that comes later wins. A line under the rating
+  names the site for each field. Two readings of one number that disagree are no number.
+- **Nothing jumps.** The rating's line and the photo strip keep their room from the first frame while a
+  site that can fill them is being asked (`PlaceSources.likely`), eight seconds at most, and nothing is
+  added while the page is scrolled.
+- The log has a line per question, tag `VelaSource`: the site, the kind of place, what came, the time and
+  the requests, and who was left out and why. Never a name, an address or a position.
+- Answers are kept six days in the app's files (`place_sources`, 400 at most) and are deleted with the
+  history. The addresses, field paths and markers are data (`SourceDefaults`), and the signed
+  calibration's `sources` can replace them one by one or switch a site off (`"off": "1"`), but cannot send
+  a reader to another host.
+- `PlaceSourcesTest`: recorded replies of all nine, then cut, renamed, refused and offline ones.
+
+### 5.16 More live numbers from other sites
+
+What 5.14 does with open feeds, for more places, on the readers and the rules of 5.15 (`LiveSources`,
+rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data and pauses the site.
+
+| Site (`source_<key>`) | What | Where it is asked | It learns |
+| --- | --- | --- | --- |
+| Affluences (`affluences`) | how full a library, museum or pool is, or the wait at its door | western Europe, not the British Isles | the place to three decimals |
+| Crunch Fitness (`crunch`) | people in the club and its room | the Americas | which club |
+| McFIT, John Reed, Heimat (`magicline`), FitX (`fitx`) | how full the gym is | Europe | which gym |
+| Yandex Maps (the switch of 5.15) | the usual busy hours of a week | Turkey, Russia to Central Asia, the Caucasus, Belarus, Serbia, the Emirates; elsewhere malls | the place's name and position |
+| Osservaprezzi (`fuelit`), prix-carburants.gouv.fr (`fuelfr`), goriva.si (`fuelsi`), PetrolSpy (`petrolspy`) | fuel prices | Italy, France, Slovenia, Australia and New Zealand | the station's area, two decimals |
+| E-Control (`fuelat`) | fuel prices, the ten nearest stations | Austria | the station, four decimals |
+| mzoe-gor.hr (`fuelhr`), Bencina en Línea (`fuelcl`), OK (`fueldk`), FuelWatch (`fuelwa`), CNE (`fuelmx`) | fuel prices, one list for all | Croatia, Chile, Denmark (OK stations), Western Australia, Mexico | nothing about the place |
+| ParkWhiz (`parkwhiz`), SpotHero (`spothero`) | what a stay of two hours costs, booked there | the US and Canada | the point to three decimals and the hours |
+| Paris (`parkparis`) | the price of an hour | Paris | the area, two decimals |
+| Ghent, Basel, Bologna, Nantes, Strasbourg (`parkgent`, `parkbasel`, `parkbologna`, `parknantes`, `parkstrasbourg`) | free spaces | those cities | nothing about the point |
+
+- **How full** (`crowd`, `CrowdCard`): the club or library must match as in 5.15, a chain's club also by
+  street, phone or spot. The number and the site's own word for it ("moderate") must agree. Counted within
+  30 minutes, else nothing; asked again every five minutes while the page is open and on the screen.
+- **Busy hours** (`week`) only when Google gave none. Seven days of 24 shares; a week that is busy while the
+  place is closed is dropped.
+- **Fuel** (`pumps`, `pumpAt`, `SiteFuelPrices`): stations within 5 km of the first one without a price,
+  matched by name or brand and street or spot; several that fit equally well are no match. A price must be
+  possible in its currency, not older than the site's limit (10 to 35 days), and within a quarter of the
+  middle one around it. The sheet shows the first grade and diesel, the site, and the time where the list
+  has one (Austria, Croatia, Slovenia, Western Australia and Mexico have none). The car screen does not
+  have them.
+- **Parking** (`parking`) joins the "Parking nearby" list as in 5.14: at most 800 m away, a count at most 30
+  minutes old. A car park two sites have is shown once, at the lower price.
+- Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
+  history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
 
 ## 6. Map rendering
 
@@ -12554,6 +12676,75 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   opens the viewer through `openStreetView`, the card button's lookup; nothing is requested
   before the tap. Not for a drawn shape, and not with Google off or offline.
 
+#### Where Google has none
+
+With Settings > Privacy > "Street pictures from Bing" on (`BingStreetPref`, pref `bing_street`, on
+by default), a spot Google answers no pano for, or any spot with Google off, is asked of Bing
+Streetside (`core/data/BingStreetside`, `streetview/BingPicture`). Google is asked first when it is
+on, except in its limited view (`GoogleStanding`): then Bing is first and Google only where Bing has
+nothing. No key and no cookie is sent.
+
+- The list. One request to `tiles.virtualearth.net` (`bingStreetListPath`) names the pictures in a
+  box of 40 m to each side, then of 200 m when that has none, at most 300 rows. A reply is cut at
+  its limit in no order, so in a town the wide box alone can miss the nearest picture. The nearest
+  one is taken. It is asked for uncompressed
+  (`Accept-Encoding: identity`): its gzip form ends without the closing bytes, and OkHttp throws such a reply away.
+- The picture. Six cube faces from `t0.ssl.ak.tiles.virtualearth.net` (`bingStreetTilePath`) in
+  256 px tiles: 6 tiles for the quick first picture, 96 for the sharp one (faces of 1,024 px). A
+  tile's key is the picture's number in base 4 on 16 digits, the face (`01`, `02`, `03`, `10`
+  clockwise from the way the car drove, `11` up, `12` down) and one digit per level. The cube is
+  turned into the flat picture the viewer takes, 4,096 by 2,048 px, the drive's direction in the
+  middle (`toEquirect`). A low-memory phone takes the faces at 512 px (24 tiles) and makes 2,048 by
+  1,024 px. One missing tile gives no picture. A sharp picture kept from an earlier visit (10.7,
+  `StreetViewCache`) is used instead of the tiles.
+- The pano is a `StreetViewPano` whose id starts with `bing:`, so it is never asked of Google. It
+  has no older captures. The credit reads "© Microsoft".
+- Arrows (`core/data/BingWalk`) come from where every listed picture stands, not from the few the
+  list names as neighbors: forward and back are the nearest within 45 degrees of the way the car
+  drove and of the reverse, from the same drive (taken within 36 hours) when there is one; up to 2
+  side arms are at least 55 degrees off the street, within 25 m, one each side first and 45 degrees
+  apart. Nothing closer than 3.5 m or farther than 45 m gets an arrow.
+- Evened out (`core/data/BingCubeBlend`), on the faces before they are turned flat, because the six
+  are separate exposures. One gain per face and color channel, clamped to e^0.3 either way, makes
+  the average color agree along all 12 cube edges (least squares, 3 px strips). Then each side of an
+  edge is pulled toward the geometric mean of the two strips, at most 1.25 times, fading out over
+  1/16 of the face. The black patch under the car (all channels 12 or less) is faded to the color
+  around it.
+- Ahead of you (`core/data/BingAhead`). Once the picture on screen is in, the next 6 along the way
+  you face are listed (one request each) and built small (6 tiles each, 3 at a time). When the
+  viewer opens, 3 each way along the drive. A step takes the arrow closest to the way, within 60
+  degrees; with none that way after a step, the drive's direction is used. At most 8 pictures of
+  2 MB are kept, the ones behind going first, so a step is a picture swap with no request. The
+  sharp picture starts 700 ms after a step, so walking on never pays for it, and if it fails the
+  small one stays. Closing the viewer or a memory warning frees them.
+- The picture above the place card stays Google's alone.
+- `bingStreetOff` stops the requests for everyone.
+
+#### Sites of one country
+
+Four sites have street pictures where Google and Bing have none, or old ones (`core/source/StreetSources`,
+`streetview/LocalStreetPictures`), on the rules, pauses and switches of 5.15.
+
+| Site (its switch) | Where | Picture | Requests for one spot |
+| --- | --- | --- | --- |
+| Naver Map (`naver`) | South Korea | six cube faces of 1,024 px, first a small strip of all six | 2, then 1 and 24 tiles |
+| KakaoMap (`kakao`) | South Korea | one picture 1,280 px wide | 1 and 1 |
+| Yandex Maps (`yandex`) | Turkey, Russia to Central Asia, Belarus | 21 tiles of a level 1,792 px wide | 1 and 21 |
+| Panoramax (`panoramax`) | France | one picture 2,048 px wide, by the person who took it | 1 and 1 |
+
+- They come after Google and Bing: only where neither has a picture for the spot.
+- **Newest first.** When Street View opens, not on a walk, and Google's picture is over two years old, the
+  site of the country is asked. Its picture opens instead when it is over two years newer, both are dated
+  and it stands within 30 m. Google's waits 3.5 s at most for the site's word, before anything is
+  shown; a later answer is kept for the next opening. The dates row then has the
+  site's date before Google's, and a tap switches both ways.
+- The spot must be within 60 m. A newer picture counts like a nearer one, a year as five meters. The arrows
+  are chosen as for Bing's. One tile that does not come means no picture, never one with a hole.
+- Nothing is loaded ahead, nothing is asked before Street View opens, and nothing with "Use less data".
+  The credit names the site. The picture above the place card stays Google's.
+- Naver's and KakaoMap's addresses are asked with the site's own page as `Referer`, as its map does.
+- `StreetSourcesTest`: recorded replies, then cut, refused and far away ones.
+
 ### 10.8 Content gating
 
 `ShowReviews` and `LoadPhotos` (`ui/PlaceContent.kt`) gate the fetch as well as the render, so
@@ -12562,8 +12753,8 @@ the `search` and `nearbyPlaces` seam on category only, never name, with multilin
 lists. It also drops the bars chip from the quick categories, which the filter would empty.
 `HideExternalLinks` hides the website pill and row, the OpenStreetMap link on the source line and
 the book/order action. The Street View pill opens the in-app viewer, so that switch leaves it
-alone. It is hidden only when Google is off. A new review, photo or external-link surface goes
-behind the matching holder.
+alone. It is hidden only when Google is off and "Street pictures from Bing" (10.7) is off too. A
+new review, photo or external-link surface goes behind the matching holder.
 
 ---
 
@@ -12644,6 +12835,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingStreetListPath` and `bingStreetTilePath`: the paths of Bing Streetside's picture list and
+  tiles (10.7). The hosts are compiled in. One that misses a placeholder, does not start with `/`,
+  or is longer than 1,000 characters is dropped and the compiled path stands.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12849,6 +13043,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bingStreetOff` | 0 | switch | remote+adb | `BingStreetside.kt` | no request to Bing for street pictures (10.7) |
 | `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
 | `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
 | `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |
@@ -12912,7 +13107,13 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `fasterTurnOffDropS` | 4 (`FASTER_TURN_OFF_DROP_S`) | 0 to 30 | remote+adb | `NavSession.kt` | an offer up is withdrawn once its turn off this road is this many seconds ahead at the car's speed (at least 40 m) |
 | `fasterTurnOffLeadS` | 12 (`FASTER_TURN_OFF_LEAD_S`) | 0 to 60 | remote+adb | `NavSession.kt` | a faster route is offered only when its turn off this road is at least this many seconds ahead at the car's speed, or `fasterTurnOffMinM` |
 | `fasterTurnOffMinM` | 150 (`FASTER_TURN_OFF_MIN_M`) | 0 to 2000 | remote+adb | `NavSession.kt` | the least meters ahead that turn must be when offered |
+| `feedDgeg` | 1 | switch | remote+adb | `OpenFeeds.kt` | fuel prices in Portugal (5.14); 0 asks nothing |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
+| `feedHongKong` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Hong Kong (5.14); 0 asks nothing |
+| `feedMobidataBw` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Germany (5.14); 0 asks nothing |
+| `feedQueueTimes` | 1 | switch | remote+adb | `OpenFeeds.kt` | ride waits from Queue-Times (5.14); 0 asks nothing |
+| `feedSingapore` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Singapore (5.14); 0 asks nothing |
+| `feedThemeParks` | 1 | switch | remote+adb | `OpenFeeds.kt` | ride waits from ThemeParks.wiki (5.14); 0 asks nothing |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |

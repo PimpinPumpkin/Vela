@@ -129,6 +129,9 @@ data class Calibration(
     /** Dials for canary builds only ([TuneOverride.canaryBuild]), read ahead of [tuning] there and
      *  never elsewhere, so a pushed value reaches canary builds alone. */
     val tuningCanary: Map<String, Double> = emptyMap(),
+    // The other place sites (SPEC 5.15): per site the addresses, field paths and markers that differ from
+    // [app.vela.core.source.SourceDefaults], and "off": "1" to switch one off for everybody.
+    val sources: Map<String, Map<String, String>> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly
     // the kind of thing that should be a config edit, not an app release (the transit gate had no
@@ -206,6 +209,10 @@ data class Calibration(
     val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
     val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
     val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
+    // Bing Streetside's picture list and its tiles (SPEC 10.7), without their hosts, which are
+    // compiled in (`BingStreetside`): {N} {S} {E} {W} the box, {COUNT} the most rows; {KEY} the tile.
+    val bingStreetListPath: String = app.vela.core.data.BingStreetside.DEFAULT_LIST_PATH,
+    val bingStreetTilePath: String = app.vela.core.data.BingStreetside.DEFAULT_TILE_PATH,
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:

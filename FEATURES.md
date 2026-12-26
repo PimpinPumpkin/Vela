@@ -88,6 +88,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
   UK station's last report is.
+- "Street pictures from Bing" (on by default) opens Bing's picture where Google has no Street View,
+  or with Google off, or first while Google gives its limited view, and you can walk on from it,
+  with arrows to the pictures around you. The pictures ahead are loaded before you step,
+  and the edges of their six faces are evened out.
+- Where Google and Bing have no street picture, or Google's is much older, Naver Map, KakaoMap, Yandex Maps
+  and Panoramax (France) can show theirs, and the dates row switches between them and Google's.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos
@@ -140,6 +146,17 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
   way" under half a minute), least detour first.
+- A theme park shows the wait at its rides, from ThemeParks.wiki and Queue-Times.
+- "Parking nearby" shows how many spaces are free in many car parks in Germany, Hong Kong and Singapore.
+- Gas stations in Portugal show the prices they report to the state.
+- Gas stations in Italy, France, Austria, Croatia, Slovenia, Denmark, Chile, Mexico, Australia and New
+  Zealand show the prices of the lists there, with who published them.
+- "Parking nearby" shows what a booked stay costs in the US and Canada, the price of an hour in Paris, and
+  the free spaces in Ghent, Basel, Bologna, Nantes and Strasbourg.
+- Gyms of a few chains and many libraries and museums in Europe show how full they are right now.
+- What a place page lacks (a rating, hours, photos, a phone number) can come from other
+  sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
+  Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a
@@ -485,6 +502,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   is and when you parked. "Parking history" keeps past spots. When a drive ends, the arrival card
   offers to save the spot too. "Parking button" off hides the button while no spot is saved, and
   the arrival card stops offering it.
+- "Parking nearby", in the parking button's menu, lists the public garages and lots around the
+  middle of the map, with the walk to each and, where OpenStreetMap knows, the number of spaces and
+  whether it costs money. With no spot saved, hold the button for the menu. A car park's page has
+  the same list around it.
 - "Save where I park" (off by default) saves the spot by itself after a drive: when you walk
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.
