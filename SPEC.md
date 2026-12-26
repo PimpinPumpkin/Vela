@@ -12523,7 +12523,12 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   there.
 - A `SurfaceView`'s window hole does not follow a pure-Compose resize, so the full-screen toggle
   recreates the view (`remember(full)` inside `key(view) { AndroidView(...) }`) and re-feeds the
-  texture and the current yaw.
+  texture, the current yaw, pitch and zoom. A new view is black for its first frames, so a still in
+  the shape of the new pane, cut from the panorama in memory (`cutView`), covers it for `NEW_VIEW_MS`.
+- The dates of a spot are a row of cards (`StreetViewDates`), newest first, each with its picture in
+  the direction the view had when the row opened. The date on screen is cut from the panorama in memory.
+  The others are `streetViewThumbUrl` by their own panorama id, one request each, when their card comes
+  onto the row. With Load photos off or on tap, or on a constrained network, a card has its date alone.
 - Viewed panoramas are kept in `core/data/StreetViewCache` (`files/svcache`: one metadata JSON
   and one stitched JPEG per pano, `MAX_BYTES` 150 MB, oldest dropped) under the "keep viewed
   places" setting (`OfflinePlaces`). The network is asked first and the saved copy is used only
