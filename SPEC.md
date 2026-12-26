@@ -8647,7 +8647,8 @@ theme's colors, and no later layout helps.
 - `StuckTiles` listens to the tile and letter events. A second after the camera rests, or after a new style, it looks for tiles of
   the zoom on screen that have been in layout for 1 s with no letters on their way and no tile of the map worked on for 350 ms.
 - A source seen so twice, 300 ms apart, has its layers switched off for two frames, which makes the engine drop its tiles and read
-  them again. Not while a finger moves the map or the camera flies, and at most twice for a source under one style.
+  them again. Not while a finger moves the map or the camera flies, and at most twice for a source under one style. Never a
+  source whose tiles are made on the phone (`CustomVectorSource`): dropping those can leave one empty for good.
 - `RoadShields.bare` takes the style's own badge pictures out of the style text before it loads (`RoadShields.install` writes
   Vela's), so no question for one of them can be open.
 

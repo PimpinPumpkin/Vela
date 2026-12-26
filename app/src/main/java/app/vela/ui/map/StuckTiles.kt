@@ -16,6 +16,7 @@ import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.CustomVectorSource
 import org.maplibre.android.tile.TileOperation
 import java.lang.ref.WeakReference
 import kotlin.math.floor
@@ -123,7 +124,10 @@ internal object StuckTiles {
         val style = map.style?.takeIf { it.isFullyLoaded } ?: return
         // Of the zoom on screen alone: tiles further out are asked for as stand-ins, and the engine drops some without a word.
         val zoom = floor(map.cameraPosition.zoom).toInt()
-        val stuck = open.longer(LONG_MS, SystemClock.uptimeMillis(), zoom).filter { (tries[it] ?: 0) < MOST_TRIES }
+        // Not a source whose tiles are made on the phone: laying a large one out may take over a second, and MapLibre can drop the
+        // new wish for a tile along with the old one (`CustomVectorTileLoader::removeTile` knows a tile by its place alone).
+        val stuck = open.longer(LONG_MS, SystemClock.uptimeMillis(), zoom)
+            .filter { (tries[it] ?: 0) < MOST_TRIES && style.getSource(it) !is CustomVectorSource }
         // Seen twice: after a long moment of the main thread its answers are only just on their way.
         val twice = stuck.filter { it in suspects }
         suspects = stuck.toSet()
