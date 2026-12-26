@@ -8365,6 +8365,9 @@ z14.2. The sizes and which road has which line were measured on the street paint
   `ZEBRA_BAR_M` 0.86 m wide every `ZEBRA_STEP_M` 1.50 m, `bandDepth` 3.6 to 5.2 m deep. A crossing
   tagged unmarked has none. Lane and center lines stop before a crosswalk, else 8 to 22 m short of an
   intersection by the width of the road that crosses.
+  intersection by the width of the road that crosses. A line left under 5 m is not drawn, arrows stand
+  behind a second crosswalk where one lies at their place, and a median strip lies half way between the
+  two curbs, as wide as the gap at its narrowest, never over a road or a lane in between.
 - **Crosswalks the map data lacks** (`GCrossings`, `ui/map/StreetTiles`). With "Detailed map from Google" on,
   the street tiles of Google's map (3.9) hold every painted bar as a small shape of its own (type 3579, from
   tile zoom 17). Bars next to each other are one walk; it goes through the same steps as a mapped crossing
