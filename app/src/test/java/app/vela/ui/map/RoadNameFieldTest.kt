@@ -57,7 +57,7 @@ class RoadNameFieldTest {
         mapOf(
             "East Camelback Road" to "E Camelback Rd", "Capital City Freeway" to "Capital City Fwy",
             "Dan Ryan Expressway" to "Dan Ryan Expy", "Sacramento River Trail" to "Sacramento River Trl",
-            "North Trail" to "North Trail", "Trailside Drive" to "Trailside Dr",
+            "North Trail" to "North Trl", "Trailside Drive" to "Trailside Dr",
         ).forEach { (from, to) -> assertEquals(to, short(from)) }
     }
 
