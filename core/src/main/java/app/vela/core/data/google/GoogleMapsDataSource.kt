@@ -1433,7 +1433,15 @@ class GoogleMapsDataSource @Inject constructor(
             if (lead !== routes.first()) diag.record("directions", "$stage: the router's best turns the car round, an alternate that turns round less leads")
             return out
         }
-        val fetched = coroutineScope {
+        // EARLY ROUTES: a planned drive's caller may carry an EarlyRoutes.Sink. It gets Google's
+        // routes, provisional, when this fetch is still out EarlyRoutes.graceMs after them.
+        val earlySink = if (!urgent && !bounded && mode == TravelMode.DRIVE && departBearingDeg == null && !avoidTolls && !avoidHighways && !avoidFerries)
+            currentCoroutineContext()[app.vela.core.data.EarlyRoutes.Sink] else null
+        // A child of this fetch's job, not of the scope below, which would wait for it. Ended as
+        // soon as the scope has its answer, or fails.
+        val earlyParent = currentCoroutineContext()
+        var earlyJob: kotlinx.coroutines.Job? = null
+        val fetched = try { coroutineScope {
             val phoneFirst = (urgent || deadLink) && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
             // PRIMARY: the open router (OSRM) — complete, street-named turn-by-turn + real geometry.
             // Google's keyless directions endpoint hands back ABBREVIATED steps for longer routes
@@ -1464,6 +1472,16 @@ class GoogleMapsDataSource @Inject constructor(
             val googleD = if (bounded || phoneFirst) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
                 googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
             } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
+            if (earlySink != null) earlyJob = kotlinx.coroutines.CoroutineScope(earlyParent).launch {
+                val google = try { googleD.await() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (e: Exception) { emptyList() }
+                kotlinx.coroutines.delay(app.vela.core.data.EarlyRoutes.graceMs(google))
+                val early = app.vela.core.data.EarlyRoutes.pick(google)
+                ensureActive() // delay(0) does not look: the answer may be in already
+                if (early.isNotEmpty()) {
+                    runCatching { android.util.Log.i("VelaDirections", "early routes: ${early.size} after ${budget.elapsedMs()} ms") }
+                    earlySink.onEarly(early)
+                }
+            }
             // PHONE FIRST: an urgent reroute over a downloaded region computes the on-device route
             // in parallel and takes it when the open router is not back inside the short wait.
             val phoneD = if (phoneFirst) {
@@ -1905,7 +1923,7 @@ class GoogleMapsDataSource @Inject constructor(
                     )
                 dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted).take(MAX_ROUTES)
             }
-        }
+        } } finally { earlyJob?.cancel() }
         // The open router's turn names, checked against the road pieces under its line: a turn
         // whose street is not the one the line is on right after it is renamed or goes out bare
         // (ValhallaRouter.recheck). Only the route on that very line; the hybrid's carried-over

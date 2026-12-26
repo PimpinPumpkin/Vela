@@ -645,6 +645,7 @@ class MapViewModel @Inject constructor(
         override fun clearSelection() = this@MapViewModel.clearSelection()
         override fun neuralSynthFor(engineId: String?): PiperSynth? = this@MapViewModel.neuralSynthFor(engineId)
         override suspend fun nameIfNeeded(route: Route): Route = this@MapViewModel.nameIfNeeded(route)
+        override fun planning(): kotlinx.coroutines.Job? = routeJob?.takeIf { it.isActive }
         override suspend fun roadFeaturesCoverRoute(poly: List<LatLng>): RoadCover = this@MapViewModel.roadFeaturesCoverRoute(poly)
         override fun sanePosition(here: LatLng, prev: LatLng?, lastSpeed: Float?, dt: Double, outlierStreak: IntArray): LatLng =
             this@MapViewModel.sanePosition(here, prev, lastSpeed, dt, outlierStreak)
@@ -7996,9 +7997,11 @@ class MapViewModel @Inject constructor(
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
         routeJob = viewModelScope.launch {
             try {
-                val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                val routes = if (plan == null) withEarlyRoutes(::stillWanted) { dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries) }
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
                 ensureActive()
+                // The drive began on the first answer: the rest of the plan is laid over it.
+                if (nav.awaitsDetails) { nav.details(routes); return@launch }
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
                 _state.update {
                     it.copy(
@@ -8038,6 +8041,28 @@ class MapViewModel @Inject constructor(
                 if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_routing_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
             }
         }
+    }
+
+    /**
+     * Runs a planned trip's [fetch] with a sink for the routes to show before it is finished
+     * ([app.vela.core.data.EarlyRoutes]). They go on screen only while this is still the route
+     * being asked for and no start waits for it. Everything here is on the main thread, so the
+     * finished answer always wins.
+     */
+    private suspend fun withEarlyRoutes(stillWanted: () -> Boolean, fetch: suspend () -> List<Route>): List<Route> {
+        val mine = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        var landed = false
+        val early = app.vela.core.data.EarlyRoutes.Sink { r ->
+            viewModelScope.launch {
+                // A Start that is waiting takes these too, when they can be driven (not with the camera count, which picks the route).
+                val drivable = app.vela.core.nav.DriveFirst.ready(r.first()) && !app.vela.ui.FlockRouteAlert.on.value
+                if (landed || routeJob !== mine || mine?.isActive != true || !stillWanted() || autoStartPending() && !drivable) return@launch
+                _state.update {
+                    it.copy(routes = r, activeRoute = r.first(), flockOnRoute = emptyList(), transit = emptyList(), transitLoading = false, status = null)
+                }
+            }
+        }
+        return try { withContext(early) { fetch() } } finally { landed = true }
     }
 
     /**
@@ -8914,6 +8939,21 @@ class MapViewModel @Inject constructor(
             return
         }
         val s = _state.value
+        // A tap that cannot start yet says so: while the plan is still being finished (EarlyRoutes)
+        // the start is armed once and goes with the finished route.
+        // Google's whole answer is a route to drive (DriveFirst): the drive begins on it while the plan is still being finished.
+        val stepsHeld = s.activeRoute?.let(app.vela.core.nav.DriveFirst::ready) == true && !app.vela.ui.FlockRouteAlert.on.value
+        when (StartTap.decide(s.activeRoute != null, s.activeRoute?.provisional == true, routeJob?.isActive == true, stepsHeld)) {
+            StartTap.Action.WAIT_FOR_ROUTE -> {
+                autoStartOnRoute = true
+                // The chooser asked about tolls when the route on screen named them; else the finished one is asked about.
+                autoStartAsksTolls = s.activeRoute?.tolls != app.vela.core.model.TollNote.MAY_HAVE_TOLLS
+                showStatus(appContext.getString(R.string.mapvm_start_waiting))
+                return
+            }
+            StartTap.Action.NO_ROUTE -> { showStatus(appContext.getString(R.string.mapvm_start_no_route)); return }
+            StartTap.Action.START -> {}
+        }
         val start = if (s.directionsReversed) null else s.directionsOrigin
         val me = s.myLocation
         val demo = settingsPrefs.getBoolean("demo_drive", false)
