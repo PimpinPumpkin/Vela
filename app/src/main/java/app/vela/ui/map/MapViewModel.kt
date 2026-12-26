@@ -11831,7 +11831,7 @@ class MapViewModel @Inject constructor(
             if (app.vela.ui.SpeedCams.on.value) LayerState.report(LayerState.SPEED_CAMERAS, LayerStatus.ZoomIn)
             return
         }
-        if (!LayerState.holder.mayFetch(LayerState.SPEED_CAMERAS)) return
+        if (!LayerState.holder.mayFetch(LayerState.SPEED_CAMERAS, doubleArrayOf(south, west, north, east))) return
         val cLat = (south + north) / 2; val cLng = (west + east) / 2
         speedCamBox?.let { b ->
             val insLat = (b[2] - b[0]) * 0.25; val insLng = (b[3] - b[1]) * 0.25
@@ -12279,7 +12279,7 @@ class MapViewModel @Inject constructor(
             }
             return
         }
-        if (!LayerState.holder.mayFetch(LayerState.PLATE_CAMERAS)) return
+        if (!LayerState.holder.mayFetch(LayerState.PLATE_CAMERAS, doubleArrayOf(south, west, north, east))) return
         flockJob?.cancel()
         LayerState.report(LayerState.PLATE_CAMERAS, LayerStatus.Loading)
         flockJob = viewModelScope.launch {

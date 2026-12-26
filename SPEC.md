@@ -10921,7 +10921,8 @@ reuses it.
 - The two camera layers are fetched for the view, so their tiles say what came of it (`LayerState`): a ring in
   the tile's corner once a look has taken 600 ms, and one status line each time the layer is turned on and
   cannot show, "Zoom in to see speed cameras", "No speed cameras in this area", "Could not load", or offline.
-  A failed look is repeated at most every 10 s as the map moves; a tap on the tile repeats it at once, and the
+  A failed look is repeated at most every 10 s while the map stays at that place, and at once for another
+  place; a tap on the tile repeats it at once, and the
   next tap turns the layer off.
 - The layers button takes `primary` while satellite, traffic, transit or terrain is on. The gate that shows the button stays in
   `MapScreen`: on the browse map, and beside a place sheet whose measured top edge clears the
