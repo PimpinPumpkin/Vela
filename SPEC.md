@@ -10327,7 +10327,9 @@ Other heads keep their words. A language without its own `cue` gets `spokenSign`
 Every table rounds a spoken distance the same way (`spokenDistance`): under 100 feet to the
 nearest 10, at least 10; under 800 feet to the nearest 50; then miles to a tenth. Under 950 m to
 the nearest 10 m, then kilometers to a tenth. English has its own steps between 800 feet and a
-mile (4.6, Guidance). English's `inThen` lowers the instruction's first letter when its first word
+mile (4.6, Guidance). A distance on the phone's screen (`formatDistance`) goes in the car's steps
+(`ManeuverMapper.carDistance`): under 100 feet or meters to the nearest 10, at least 10; then to
+the nearest 50; miles from 1,000 feet and kilometers from 1,000 m, to a tenth. English's `inThen` lowers the instruction's first letter when its first word
 is one a line of Vela's own or a Google step opens with (`EN_LEAD_WORDS`: "Turn", "Take", "At",
 "Your" and the like), so the line is one sentence: "In 500 feet, at the roundabout, take the 2nd
 exit onto Elm Street", "In 500 feet, your destination will be on the left". A route number or a

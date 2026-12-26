@@ -434,6 +434,10 @@ of a mile". A numbered exit is said as its junction, "At junction 9, take the ex
 American phone hears "Take exit 9". The turn card and the car screen show yards too, and the
 written step keeps "Take exit 9" (switch `ukEnglish`).
 
+The turn card counts down in the car screen's steps: to the nearest 10 under 100 feet or meters,
+then to the nearest 50, so a turn reads 950 m, 900 m, 850 m on the way. Miles and kilometers
+start at 1,000 feet and 1,000 m and keep their tenth.
+
 A road named in a script the voice cannot read is said by the name Google's directions give it at
 the same step, or by its English or Latin name from the map, where OpenStreetMap has one, and
 otherwise transliterated into Latin letters a whole word at a time
