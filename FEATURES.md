@@ -489,6 +489,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.
 - Recent searches and places can be removed one by one or cleared together.
+- The empty search page has Home, Work and Transit (the stations near you) in one row, then what you
+  searched and opened lately. A place opened in the last three hours shows whether it is open.
+- With no history yet it offers ideas such as restaurants and gas stations near you. A text without a
+  suggestion still has a row that searches for it.
+- A search cut off by leaving the app is asked again when you come back.
 
 ## Privacy controls
 

@@ -1067,6 +1067,27 @@ class MapViewModel @Inject constructor(
                 viewport?.let { v -> refreshTransitLines(v[0], v[1], v[2], v[3], v[4]) }
             }
         }
+        // So does opening or closing the search page's Transit search.
+        viewModelScope.launch {
+            _state.map { app.vela.ui.TransitLayer.searchWants(it.query) }.distinctUntilChanged().collect {
+                viewport?.let { v -> refreshTransitLines(v[0], v[1], v[2], v[3], v[4]) }
+            }
+        }
+        // A search still running when the app returns from the background is asked again (SearchResume).
+        viewModelScope.launch {
+            var awayAt = 0L
+            app.vela.ui.AppVisibility.foreground.collect { shown ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!shown) { awayAt = now; return@collect }
+                val away = if (awayAt == 0L) 0L else now - awayAt
+                awayAt = 0L
+                val s = _state.value
+                if (SearchResume.shouldRestart(s, away)) {
+                    android.util.Log.i("VelaSearch", "a search still running after $away ms away is asked again")
+                    runSearch(s.query.trim(), plausibleBias(mapCenter) ?: plausibleBias(s.myLocation))
+                }
+            }
+        }
     }
 
     /** Decide the displayed position from a new fix. Rejects GPS OUTLIERS — a coarse NETWORK /
@@ -1971,6 +1992,7 @@ class MapViewModel @Inject constructor(
      *  browse instead returns to the trip it belongs to (restore the destination + panel) —
      *  the user was hunting for a stop, not abandoning the drive. */
     fun clearSearch() {
+        app.vela.ui.TransitLayer.searchArmed.value = false // the Transit cell's lines go with its search
         openDirectionsOnResult = false
         linkMode = null
         suggestJob?.cancel()
@@ -11970,7 +11992,7 @@ class MapViewModel @Inject constructor(
     private var transitLinesJob: Job? = null
 
     private fun refreshTransitLines(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
-        val off = !app.vela.ui.TransitLayer.on.value || zoom < TRANSIT_LINES_MIN_ZOOM ||
+        val off = !app.vela.ui.TransitLayer.linesWanted(_state.value.query) || zoom < TRANSIT_LINES_MIN_ZOOM ||
             (_state.value.navigating && _state.value.travelMode == TravelMode.DRIVE)
         if (off) {
             transitLinesKey = null
