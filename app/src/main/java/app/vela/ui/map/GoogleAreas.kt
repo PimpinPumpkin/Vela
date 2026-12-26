@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -120,6 +122,8 @@ internal object GoogleAreas {
         fun clear() { z = 0; tiles = emptySet(); box = null }
     }
 
+    /** Counts up when tiles came: what is read out of them may know more now ([GoogleLights]). */
+    val tilesCame = MutableStateFlow(0)
     private val far = Side("far")
     private val close = Side("close")
     private val main = Handler(Looper.getMainLooper())
@@ -221,9 +225,8 @@ internal object GoogleAreas {
         val me = ++pass
         jobAt = SystemClock.uptimeMillis(); jobView = plan.must.view
         val ask = online() && GoogleMapDetail.source.mayAsk(moving)
-        val locale = app.vela.ui.AppLocale.effective()
-        val country = locale.country
-        val lang = if (country.isNotEmpty() && locale.language in setOf("zh", "pt")) "${locale.language}-$country" else locale.language
+        val country = app.vela.ui.AppLocale.effective().country
+        val lang = tileLang()
         job = scope.launch {
             runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }, me) }.onFailure { Log.w(TAG, "pass failed: $it") }
             withContext(Dispatchers.Main) {
@@ -232,6 +235,12 @@ internal object GoogleAreas {
                 else if (ask && wait in 1L..60_000L) main.postDelayed({ soon() }, wait) // one lost answer: tried again though the map lies still
             }
         }
+    }
+
+    /** The language the tiles are asked and kept in. */
+    fun tileLang(): String {
+        val l = app.vela.ui.AppLocale.effective()
+        return if (l.country.isNotEmpty() && l.language in setOf("zh", "pt")) "${l.language}-${l.country}" else l.language
     }
 
     /** The part of the world on the screen; a tilted view ends one and a half screens from its middle, not at the horizon. */
@@ -259,6 +268,7 @@ internal object GoogleAreas {
                 val t0 = SystemClock.elapsedRealtime()
                 val keys = plan.ask { !tiles.lacks(lang, it) }
                 val came = tiles.fetch(keys, lang, country)
+                if (came) tilesCame.update { it + 1 }
                 Log.i(TAG, "asked ${keys.size} tiles z${keys.first().z}: ${if (came) "answered" else "nothing"}, ${SystemClock.elapsedRealtime() - t0} ms")
             }
             listOf(far to plan.far, close to plan.close).mapNotNull { (side, level) -> level?.let { build(side, it, lang) } }

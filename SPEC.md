@@ -8660,6 +8660,12 @@ shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, d
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.
 
+**Traffic lights** (`GLights`, `GoogleLights`). The tiles of zoom 18 and 19 mark a light as a symbol
+without words or type in one letter style (17164). Where the phone holds such a tile, the browse map's
+lights stand at Google's points instead of at the middle of OpenStreetMap's nodes, which at a junction
+of three streets can be the grass inside it; elsewhere, and in a drive, the mapped ones stay. No request
+of its own.
+
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
 It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
