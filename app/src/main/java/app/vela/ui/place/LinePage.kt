@@ -201,8 +201,7 @@ fun RouteDetailSheet(
                             }
                         }
                         Text(
-                            step?.headsign?.takeIf { it.isNotBlank() } ?: step?.alightStop?.name?.takeIf { it.isNotBlank() }
-                                ?: title ?: step?.line?.name.orEmpty(),
+                            routeDetailHeader(title, step?.headsign?.takeIf { it.isNotBlank() }, step?.line?.name),
                             style = TripType.barTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = 4.5.dp, end = 8.dp),
                         )

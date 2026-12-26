@@ -1801,4 +1801,7 @@
         <item quantity="other">Importul a fost oprit. S-au păstrat %1$d de elemente în %2$s.</item>
     </plurals>
     <string name="car_screen_group">Ecranul mașinii</string>
+    <string name="place_at_this_place">În acest loc</string>
+    <string name="settings_voice_bluetooth">Redare voce prin Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Când telefonul este conectat prin Bluetooth la o mașină sau la o pereche de căști, redarea indicațiilor de navigare este oprită. Apelurile și Android Auto nu sunt afectate.</string>
 </resources>
