@@ -7917,6 +7917,9 @@ The basemap is an OpenFreeMap style loaded from its live URL so tile paths follo
 current snapshot. Vela's zoom reads about one level lower than Google's for the same visible area
 (512-pixel tiles). Compare against Google by visible area, never by zoom number.
 
+A basemap tile asked for twice at once (two sources over the same tiles, the car's map beside the phone's) is downloaded once:
+`offline/OneFetch`, an interceptor of MapLibre's HTTP client, has the second wait up to 6 s and hands it a copy of a 200.
+
 Settings > Appearance > Map look (`MapLook.style`, pref `map_look`, default `liberty`) picks the
 style (`MapStyle`): Liberty is the Vela look, and Bright, Positron, Fiord and Black load as
 OpenFreeMap serves them (Black is OpenFreeMap's Dark style, named so in the app so it is not
