@@ -169,6 +169,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   net/            GoogleTransport (the Cronet hook, AgedSession)
   location/       LocationProvider (AOSP), HeadingProvider, MotionProvider, SpeedKalman,
                   AlongRouteFilter, DemoTrace
+  incident/       IncidentFeeds, IncidentParsers, RoadIncident (road incident readers; nothing calls them yet)
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
                   AheadAlerts, LimitDrops, ExitLabel
@@ -5942,6 +5943,40 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9a Road incident feeds
+
+`core/incident` reads the official road-incident feeds. Nothing in the app asks for them yet.
+
+- `IncidentFeeds.all` is the catalog: one `Feed` per source with its `Format`, a rough coverage box (a view
+  outside it never asks), its URLs and a cache time (5 minutes unless the entry says otherwise). `covering(view)`
+  gives the feeds whose box meets a map view. Open511 and the Korean traffic center take the view as a bounding
+  box (the Korean call only for a view under one degree across); the Castle Rock 511 sites take layer names;
+  every other feed is one fixed URL cached whole and cut to the view.
+- Formats: WZDx work zones, Open511, Castle Rock 511, Digitraffic, Transport for London, NSW Live Traffic,
+  NZTA, DATEX II (v2 and v3 GML), Quebec, Calgary, South Australia and the Korean UTIC. Taiwan's
+  events need a key of their own, so they are not here. Each parser in `IncidentParsers` takes the raw reply and returns the
+  `RoadIncident`s inside the box that are active at the given time; a reply that does not parse gives an empty list.
+- `IncidentKind` ranks closure, lane closure, crash, weather hazard, construction and hazard. A feed's closure
+  wording is read with word boundaries, and a full closure wins over a mentioned lane.
+- `IncidentMath.onRoute` keeps the incidents within 40 m of a route, 75 m for a weather report (or
+  whose own stretch crosses it), worst kind first, at most 12. `boxesAlong` cuts a route into view boxes of at most 0.4 by 0.5 degrees, merged down
+  to 10 with the first and last kept. Both work across the antimeridian. `dedupe` drops a later incident
+  within 120 m of an earlier one when both report one event: the same kind, or a crash that another feed lists
+  as a closure, a lane closure or a hazard.
+- No feed needs a key or an account. `Feed.urlsFor` applies `openDataUrls` from the remote settings, so a feed
+  that moves or asks Vela to stop is a push (11, Community services).
+- Japan's JARTIC regulations take two steps, so they are not a `Feed`: `target.json` names the current batch,
+  then one `d/301/<area>.json` file per area (a 404 for an area means no events there). `Jartic.areasFor(view)`
+  returns at most four of the 47 prefecture, 5 metro-expressway and 10 expressway-block areas that meet a view,
+  smallest box first with the smallest of each kind kept before the size fill, so a dense Tokyo view never loses
+  its expressway block. Only the `d/` files are read: the `s/` replies carry shifted coordinates. The parser builds
+  its labels from the structured fields, so the English wording needs no Japanese text.
+- CityAlert (`IncidentFeeds.cityAlertUrl`, `IncidentParsers.cityAlert`) republishes official 511 items worldwide, so it is
+  not in the catalog: the app asks it when no official feed covers the view or has nothing in it. News and police rows are
+  dropped, and `IncidentMath.credit` names it.
+- `RegexScan` (`Regex.scan`) reads a long reply through one matcher: `findAll` makes a new native matcher per
+  match, and a DATEX reply of several MB filled the native heap.
 
 ### 4.10 Trips, replay and demo mode
 
@@ -12643,7 +12678,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   (`https://github.com/SirioNero/MyCar`). The card names the first, the suggested one. A `note`
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
-  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below), and `openDataUrls`,
+  where a public open-data reader's address moved to (same place).
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12690,6 +12726,12 @@ a number is the compiled default.
   `transitLineCutM`, `transitLineTurnBack` and `transitLineTurnBackDeg`, `transitStopsMinZoom`,
   `stationNameMatch`, `osmStations`, `osmComplexM`, `departureTwins`, `bikeShareRefreshSec` and
   `bikeShareGroupsMin`.
+- Open-data readers. `openDataUrls` maps the start of a compiled address to its new start
+  (`{"https://old.example.org/api": "https://new.example.org/v2"}`), so a moved endpoint is a push.
+  An empty value stops that reader, which then answers as it does when its server fails. The
+  longest start that ends at a `/`, `?`, `&` or `#` wins. A key or value that is not an address as
+  above is dropped alone; at most 64 are kept. `OpenServiceDials.openDataUrl` applies it in the
+  reader's transport.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
   switched off it without an update, and asks for caching. It answers a point's address when
   the phone's earlier answers, Google (unless it is off) and the address packs have no mapped
