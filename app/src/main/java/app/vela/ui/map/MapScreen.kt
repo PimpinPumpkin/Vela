@@ -3313,6 +3313,11 @@ private fun SearchResults(
     } // Box overlay for the list FAB
 } // SearchResults end
 
+/** A result card's full address, shown to [tellApart] places of one name. A gas station has none: its street stands under
+ *  its hours, and the card would say it twice. */
+internal fun fullAddressLine(place: Place, tellApart: Boolean): String? =
+    place.address?.takeIf { tellApart && !app.vela.core.search.CategoryRelevance.isFuelStation(place) }
+
 /** One Google-style result card: photo strip, text block, action pills. Split out of
  *  SearchResults: the list body overflowed the 64KB per-method bytecode limit. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -3423,7 +3428,7 @@ private fun ResultPlaceCard(
         // and identical-looking residential addresses. A rated business whose name is the
         // only one of its kind in the list goes without, as on Google's cards, but only when
         // the card has its photos to tell it by (they can be turned off).
-        place.address?.takeIf { showAddress || gallery.isEmpty() }?.let { addr ->
+        fullAddressLine(place, showAddress || gallery.isEmpty())?.let { addr ->
             Text(
                 addr,
                 style = MaterialTheme.typography.bodyMedium,
