@@ -1,0 +1,62 @@
+[
+{
+"inspectionID": "130B2CD0-D67F-4A57-9EF5-1695F728E981",
+"inspectionDate": "09/09/2026",
+"score": 0,
+"inspectionType": "Fast Food",
+"purpose": "Follow-Up",
+"establishmentName": "& Pizza ",
+"addressLine1": "3924-A Wilson Blvd",
+"addressLine2": null,
+"city": "Arlington",
+"state": "VA",
+"zip": "22203",
+"permitID": "D05A3D26-E2DF-48E5-95C4-331B3FE480AB",
+"programName": "Food Establishment"
+},
+{
+"inspectionID": "F4F07059-CDA0-4C18-907B-BB30D50744AF",
+"inspectionDate": "02/03/2026",
+"score": 0,
+"inspectionType": "Full Service Restaurant",
+"purpose": "Routine",
+"establishmentName": "Andy's Pizza ",
+"addressLine1": "901 N Pollard St",
+"addressLine2": "Unit C",
+"city": "Arlington",
+"state": "VA",
+"zip": "22203",
+"permitID": "B30564B0-D6FE-4805-9CA0-B0EBD390DCCC",
+"programName": "Food Establishment"
+},
+{
+"inspectionID": "00A77B36-4D0A-4434-BC3D-E547AC63F8B4",
+"inspectionDate": "10/22/2026",
+"score": 0,
+"inspectionType": "Fast Food",
+"purpose": "Risk Factor",
+"establishmentName": "Angolino Pizza",
+"addressLine1": "3125 Wilson Blvd",
+"addressLine2": "",
+"city": "Arlington",
+"state": "VA",
+"zip": "22201",
+"permitID": "6EA06C6F-A7F4-40C5-AC12-83E23634BB55",
+"programName": "Food Establishment"
+},
+{
+"inspectionID": "11282269-7C32-4567-9880-1F8BE15EBDCE",
+"inspectionDate": "10/22/2026",
+"score": 0,
+"inspectionType": "Fast Food",
+"purpose": "Risk Factor",
+"establishmentName": "Big Tony's Pizza Bar ",
+"addressLine1": "3100 Clarendon Blvd",
+"addressLine2": "#PL 10",
+"city": "Arlington",
+"state": "VA",
+"zip": "22201",
+"permitID": "55D27870-AD4A-4848-B638-42C2E5593EF9",
+"programName": "Food Establishment"
+}
+]

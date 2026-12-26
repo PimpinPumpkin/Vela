@@ -70,6 +70,15 @@ class SearchSnapTest {
         assertEquals(null, places[1].fuelPrice)
     }
 
+    /** [101] is the name in the place's own script; it is kept only when it says something else than the name. */
+    @Test fun nativeNameIsKeptOnlyWhenItDiffers() {
+        fun place(name: String, native: String) = "[null," + arr(102, 9 to "[null,null,38.55,-121.74]", 11 to "\"$name\"", 101 to "\"$native\"") + "]"
+        val root = arr(65, 64 to "[" + place("Golden Ox", "\u91d1\u725b") + "," + place("Copper Kettle", "Copper Kettle") + "]")
+        val places = SearchParser.parse("food", Json.parseToJsonElement(root)).places
+        assertEquals("\u91d1\u725b", places[0].nativeName)
+        assertEquals(null, places[1].nativeName)
+    }
+
     /** [88][0] is a fuel price on a gas station only: a vacation rental has its guest count there. */
     @Test fun fuelPriceOnlyOnAGasStation() {
         val gas = "SearchResult.TYPE_GAS_STATION"

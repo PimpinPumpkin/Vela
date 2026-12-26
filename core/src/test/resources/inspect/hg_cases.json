@@ -1,0 +1,92 @@
+[
+ {
+  "id": "ca-on-ottawa",
+  "fixture": "hg_ca-on-ottawa.json",
+  "name": "QUINN'S ALE HOUSE",
+  "address": "1070 BANK St, OTTAWA ON K1S 3X3",
+  "rating": "Green",
+  "date": "2026-11-29",
+  "lat": 45.3947293,
+  "lng": -75.6838081
+ },
+ {
+  "id": "ca-on-ottawa",
+  "fixture": "hg_ca-on-ottawa.json",
+  "name": "HOUSE OF TARG",
+  "address": "1077 BANK St, OTTAWA ON K1S 3W9",
+  "rating": "Green",
+  "date": "2026-11-29",
+  "lat": 45.3945333,
+  "lng": -75.683434
+ },
+ {
+  "id": "ca-on-ottawa",
+  "fixture": "hg_ca-on-ottawa.json",
+  "name": "GWALIA SWEETS AND RESTAURANT",
+  "address": "1460 Merivale Rd, Ottawa ON K2E 5P2",
+  "rating": "Yellow",
+  "date": "2026-11-29",
+  "lat": 45.3620293,
+  "lng": -75.7345305
+ },
+ {
+  "id": "ca-on-middlesex",
+  "fixture": "hg_ca-on-middlesex.json",
+  "name": "McDonald's",
+  "address": "61 Oxford St W, London ON N6H 5S8",
+  "rating": "Low",
+  "date": "2026-11-30",
+  "lat": 42.9921369,
+  "lng": -81.2653694
+ },
+ {
+  "id": "ca-on-middlesex",
+  "fixture": "hg_ca-on-middlesex.json",
+  "name": "Full Moon Breakfast Family Restaurant",
+  "address": "222 236 Main St, Glencoe ON N0L 1M0",
+  "rating": "Low",
+  "date": "2026-11-30",
+  "lat": 42.74836902399251,
+  "lng": -81.7117485862791
+ },
+ {
+  "id": "ca-on-middlesex",
+  "fixture": "hg_ca-on-middlesex.json",
+  "name": "Canada Life Place - Dippin Dots",
+  "address": "99 Dundas St, London ON N6A 6K1",
+  "rating": "Low",
+  "date": "2026-11-27",
+  "lat": 42.9825034,
+  "lng": -81.2527345
+ },
+ {
+  "id": "ca-on-hkpr",
+  "fixture": "hg_ca-on-hkpr.json",
+  "name": "KAWARTHA LAKES FOOD SOURCE",
+  "address": "164 NEEDHAM ST, LINDSAY ON K9V 5R7",
+  "rating": "PASS",
+  "date": "2026-11-30",
+  "lat": 44.3709734,
+  "lng": -78.7260098
+ },
+ {
+  "id": "ca-on-hkpr",
+  "fixture": "hg_ca-on-hkpr.json",
+  "name": "FIVE STAR CHINESE",
+  "address": "500 DIVISON ST, COBOURG ON K9A 3R3",
+  "rating": "PASS",
+  "date": "2026-11-30",
+  "lat": 43.971763610839844,
+  "lng": -78.17086029052734
+ },
+ {
+  "id": "ca-on-hkpr",
+  "fixture": "hg_ca-on-hkpr.json",
+  "name": "ST. PETER'S CHURCH",
+  "address": "240 COLLEGE ST, COBOURG ON K9A 4K2",
+  "rating": "PASS",
+  "date": "2026-11-30",
+  "lat": 43.961143493652344,
+  "lng": -78.16191864013672
+ }
+]

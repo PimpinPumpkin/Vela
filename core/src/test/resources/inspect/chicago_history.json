@@ -1,0 +1,30 @@
+[
+ {
+  "inspection_date": "2024-12-05T00:00:00.000",
+  "results": "Pass"
+ },
+ {
+  "inspection_date": "2024-12-04T00:00:00.000",
+  "results": "Pass w/ Conditions",
+  "violations": "2. CITY OF CHICAGO FOOD SERVICE SANITATION CERTIFICATE - Com | 22. PROPER COLD HOLDING TEMPERATURES - Comments: 3-501.16(A2 | 33. PROPER COOLING METHODS USED; ADEQUATE EQUIPMENT FOR TEMP"
+ },
+ {
+  "inspection_date": "2023-04-06T00:00:00.000",
+  "results": "Pass",
+  "violations": "40. PERSONAL CLEANLINESS - Comments: 2-402.11 OBSERVED A MAL | 57. ALL FOOD EMPLOYEES HAVE FOOD HANDLER TRAINING - Comments"
+ },
+ {
+  "inspection_date": "2023-03-27T00:00:00.000",
+  "results": "Fail",
+  "violations": "1. PERSON IN CHARGE PRESENT, DEMONSTRATES KNOWLEDGE, AND PER | 2. CITY OF CHICAGO FOOD SERVICE SANITATION CERTIFICATE - Com | 38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: 6-50 | 40. PERSONAL CLEANLINESS - Comments: 2-402.11 OBSERVED A MAL | 57. ALL FOOD EMPLOYEES HAVE FOOD HANDLER TRAINING - Comments"
+ },
+ {
+  "inspection_date": "2022-02-10T00:00:00.000",
+  "results": "Pass w/ Conditions",
+  "violations": "22. PROPER COLD HOLDING TEMPERATURES - Comments: FOUND TIME/ | 33. PROPER COOLING METHODS USED; ADEQUATE EQUIPMENT FOR TEMP | 40. PERSONAL CLEANLINESS - Comments: FOUND 2  FOOD EMPLOYEES | 41. WIPING CLOTHS: PROPERLY USED & STORED - Comments: FOUND  | 49. NON-FOOD/FOOD CONTACT SURFACES CLEAN"
+ },
+ {
+  "inspection_date": "2020-08-19T00:00:00.000",
+  "results": "Pass"
+ }
+]
