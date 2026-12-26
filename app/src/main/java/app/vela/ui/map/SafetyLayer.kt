@@ -158,6 +158,12 @@ object SafetyLayerLogic {
     /** A reply for the view with [replyKey] is applied only while that is still the view wanted; a late reply for an earlier view is dropped. */
     fun replyCurrent(replyKey: String, wanted: DoubleArray?): Boolean = wanted != null && cacheKey(wanted) == replyKey
 
+    /**
+     * True while the view [key] failed under 10 s ago: it is not asked again until a later idle. Only that view: a move from a place without a feed
+     * straight to one with a feed was held too, and as nothing moved after it the map stayed bare without a word.
+     */
+    fun heldAfterFailure(key: String, failedKey: String, failedMs: Long, nowMs: Long): Boolean = key == failedKey && nowMs - failedMs < 10_000L
+
     fun categoriesFor(chip: SafetyChip): Set<SafetyCategory> = when (chip) {
         SafetyChip.ALL -> SafetyCategory.entries.toSet()
         SafetyChip.VIOLENCE -> setOf(SafetyCategory.VIOLENCE, SafetyCategory.ROBBERY, SafetyCategory.WEAPONS)
@@ -286,6 +292,7 @@ object SafetyLayerFeed {
     @Volatile private var lastKey = ""
     @Volatile private var answeredBox: DoubleArray? = null // the view the pill, local figure and layer on screen were computed for
     @Volatile private var lastFailMs = 0L
+    @Volatile private var lastFailKey = ""
 
     fun allowedNow(zoom: Double, offline: Boolean, navMode: Boolean): Boolean =
         SafetyLayerLogic.allowed(SafetyLayer.on.value, offline || SafetyNotes.offline.value, LowDataMode.enabled, zoom, navMode)
@@ -445,7 +452,7 @@ object SafetyLayerFeed {
             box = wanted ?: return
             key = SafetyLayerLogic.cacheKey(box)
             if (running || key == lastKey) return
-            if (cache[key] == null && System.currentTimeMillis() - lastFailMs < 10_000L) return // failed less than 10 s ago: a later idle tries again
+            if (cache[key] == null && SafetyLayerLogic.heldAfterFailure(key, lastFailKey, lastFailMs, System.currentTimeMillis())) return
             cache[key]?.takeIf { System.currentTimeMillis() - it.atMs < SafetyLayerLogic.CACHE_MS }?.let {
                 publish(it.points, it.cells, box); lastKey = key; return
             }
@@ -462,7 +469,7 @@ object SafetyLayerFeed {
                     if (!SafetyLayerLogic.replyCurrent(key, cur) || !SafetyLayer.on.value) return@launch
                     if (got == null) {
                         lastKey = ""
-                        lastFailMs = System.currentTimeMillis()
+                        lastFailMs = System.currentTimeMillis(); lastFailKey = key
                         val l = localFor(box[0], box[1], box[2], box[3])
                         if (l != null) publishLocal(l, box) else publish(emptyList(), emptyList(), box, failed = true)
                     } else {
@@ -479,7 +486,7 @@ object SafetyLayerFeed {
                     val cur = wanted ?: return@launch
                     if (SafetyLayerLogic.cacheKey(cur) != key) return@launch
                     lastKey = ""
-                    lastFailMs = System.currentTimeMillis()
+                    lastFailMs = System.currentTimeMillis(); lastFailKey = key
                     val l = localFor(box[0], box[1], box[2], box[3])
                     if (l != null) publishLocal(l, box) else publish(emptyList(), emptyList(), box, failed = true)
                 }
