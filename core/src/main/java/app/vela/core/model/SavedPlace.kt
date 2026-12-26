@@ -24,13 +24,24 @@ data class SavedPlace(
     /** The street has already been moved into [address] by a rename or a label, so a later
      *  rename does not put the name in front of it again. */
     val streetKept: Boolean = false,
+    /** The place's Google feature id when it had one, so a listing starred before its details
+     *  loaded can be looked up when it is opened from Saved. Defaulted, so older payloads decode. */
+    val featureId: String? = null,
 ) {
     val location: LatLng get() = LatLng(lat, lng)
 
     /** A pin or an address rather than a listing: marked [bare], a dropped pin's id, or a name
      *  that is the first line of its own address (how one saved before the mark existed reads). */
-    val isPoint: Boolean get() = bare || id.startsWith("pin:") ||
-        (address != null && name.isNotBlank() && address.trim().startsWith(name.trim(), ignoreCase = true))
+    val isPoint: Boolean get() = bare || id.startsWith("pin:") || nameIsAddressLine
+
+    /** The name is the first line of its own address: an address saved as itself. */
+    val nameIsAddressLine: Boolean get() =
+        address != null && name.isNotBlank() && address.trim().startsWith(name.trim(), ignoreCase = true)
+
+    /** A listing starred from a suggestion or a list row before its details loaded: kept as a
+     *  point, with its Google id and a name of its own. It opens as that listing, and the mark comes
+     *  off when the details land. A pin, an address under its own street or a map label is none. */
+    val listingAwaitingDetails: Boolean get() = bare && !featureId.isNullOrBlank() && !id.startsWith("pin:") && !nameIsAddressLine
 
     /** The address with the street kept when [name] is about to stop being the street: an address
      *  saved from a search carries its street as the name and only the locality as the address, so
@@ -76,13 +87,14 @@ data class SavedPlace(
     fun linked(listing: Place): SavedPlace = copy(
         lat = listing.location.lat, lng = listing.location.lng,
         address = listing.address?.ifBlank { null } ?: address, bare = false,
+        featureId = listing.featureId ?: featureId,
     )
 
     /** Whether this is the star put on [p]'s own sheet (same id, same name) while it was kept as
      *  a point. A contact's label on a business's address has another name and is not. */
     fun isStarOf(p: Place): Boolean = bare && id == p.id && name == p.name
 
-    fun toPlace(): Place = Place(id = id, name = name, location = location, address = address)
+    fun toPlace(): Place = Place(id = id, name = name, location = location, address = address, featureId = featureId)
 
     companion object {
         private val NUMBER_FIRST = Regex("""^\d+[A-Za-z]?(-\d+)?\s+\p{L}""")
@@ -91,7 +103,7 @@ data class SavedPlace(
         /** A house number at the start or the end of [s], with letters on the other side. */
         fun isStreetLine(s: String): Boolean = NUMBER_FIRST.containsMatchIn(s) || NUMBER_LAST.containsMatchIn(s)
 
-        fun of(p: Place) = SavedPlace(p.id, p.name, p.location.lat, p.location.lng, p.address)
+        fun of(p: Place) = SavedPlace(p.id, p.name, p.location.lat, p.location.lng, p.address, featureId = p.featureId)
     }
 }
 

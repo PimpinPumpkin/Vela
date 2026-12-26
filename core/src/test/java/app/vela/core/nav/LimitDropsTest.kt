@@ -110,4 +110,35 @@ class LimitDropsTest {
         val spans = LimitDrops.sample(poly, cum, 0.0, 1_000.0, emptyList()) { null }
         assertTrue(spans.isEmpty())
     }
+
+    @Test fun `nextChange previews drops and increases within lookAhead`() {
+        val spans = listOf(span(0.0, 500.0, 80.0), span(500.0, 1_000.0, 50.0), span(1_000.0, 1_500.0, 100.0))
+        assertEquals(LimitDrops.Upcoming(500.0, 50.0), LimitDrops.nextChange(spans, 250.0, 300.0))
+        assertEquals(LimitDrops.Upcoming(1_000.0, 100.0), LimitDrops.nextChange(spans, 750.0, 300.0))
+        assertNull(LimitDrops.nextChange(spans, 100.0, 300.0))
+    }
+
+    @Test fun `nextChange ignores short spans and past spans`() {
+        val spans = listOf(
+            span(0.0, 300.0, 50.0),
+            span(300.0, 400.0, 30.0),
+            span(400.0, 800.0, 50.0),
+            span(800.0, 1_200.0, 80.0),
+        )
+        // The 100 m stretch of 30 is skipped, and the continuing 50 span is not a change.
+        assertEquals(LimitDrops.Upcoming(800.0, 80.0), LimitDrops.nextChange(spans, 200.0, 700.0))
+        assertNull(LimitDrops.nextChange(spans, 900.0, 300.0))
+    }
+
+    @Test fun `nextChange bridges short gaps and falls back to currentKmh after long ones`() {
+        val spans = listOf(span(0.0, 400.0, 100.0), span(600.0, 1_000.0, 50.0))
+        // 100 m past 400 m is within GAP_BRIDGE_M (300 m).
+        assertEquals(LimitDrops.Upcoming(600.0, 50.0), LimitDrops.nextChange(spans, 500.0, 300.0))
+
+        val farGap = listOf(span(0.0, 400.0, 100.0), span(900.0, 1_400.0, 50.0))
+        // 400 m past 400 m exceeds GAP_BRIDGE_M, so currentKmh decides whether a change is shown.
+        assertNull(LimitDrops.nextChange(farGap, 800.0, 300.0, currentKmh = null))
+        assertNull(LimitDrops.nextChange(farGap, 800.0, 300.0, currentKmh = 50.0))
+        assertEquals(LimitDrops.Upcoming(900.0, 50.0), LimitDrops.nextChange(farGap, 800.0, 300.0, currentKmh = 70.0))
+    }
 }

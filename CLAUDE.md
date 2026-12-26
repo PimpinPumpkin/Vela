@@ -25,6 +25,23 @@ A change to behavior updates the docs it touches in the same commit:
   until it has.
 - This file: only for a new rule or trap.
 
+`scripts/check-docs.sh [range]` checks this. A commit that changes `app/src/main/` or
+`core/src/main/` must also change `SPEC.md`, `FEATURES.md`, `README.md`, `ROADMAP.md`,
+`PRIVACY.md` or a Markdown file under `docs/`. Tests, translations and files a tool writes are not
+code to it, and a commit whose subject starts with `Docs:` is skipped. A change no reader of the
+docs could notice (a refactor, a log line, a crash fix the docs already describe) says so on a
+line of its own in the commit body:
+
+```
+Docs: none (refactor)
+```
+
+The pre-push hook runs it on the commits being pushed that no branch on GitHub has yet
+(`--new-only`, so a branch with canary merged in is not held to canary's older commits), and the
+Location guard workflow fails a push that misses. A pull request gets a warning per commit instead. Add the docs before it lands: a docs
+commit on the pull request that the squash merge folds in, or the `Docs: none` line in the squash
+message. A cherry-picked commit is amended the same way.
+
 A new doc file is not published until it is in `PAGES` in `scripts/build-docs-site.py` and in
 the nav in `site/mkdocs.yml`. Run `python3 scripts/build-docs-site.py --strict` before pushing
 a docs change.
@@ -169,12 +186,35 @@ screen silently stops recomposing.
 
 ## Releases
 
-- `canary` is the working branch. Pushing it replaces the one rolling `canary` release. The
-  release's tag is also named `canary`, so the bare name is ambiguous to git: push with
-  `git push origin HEAD:refs/heads/canary`, and name the local branch something else.
-- `main` builds and tests on push. A daily job (10:30 UTC) cuts a nightly prerelease
-  `v0.5.<run>` when main has moved. Mondays 16:00 UTC the newest nightly is promoted to stable.
-  Do not dispatch CI per merge.
+- Each channel has its own repository (SPEC 15, Channels): stables here, every nightly in
+  `PimpinPumpkin/vela-nightly` (each kept), the one `canary` release in
+  `PimpinPumpkin/vela-canary`. Each newly published release is an item in the GitHub feed of
+  everyone who stars or follows the repository it is in; an edit or a moved tag is not. So the
+  only release made here is the weekly stable. `scripts/app-release.sh` does every publish
+  (`--dry-run` prints the writes).
+- The release repositories are written with the secret `RELEASE_REPOS_TOKEN` (Contents read and
+  write on those two only). Their tags point at their own README commit, so each release's notes
+  end with `commit: <sha>`, the commit here; the updater, the nightly cut and the promotion read
+  that line. Keep it the last line, keep their releases full releases (not prereleases) and the
+  newest nightly marked Latest: the updater reads `releases/latest` there.
+- Never make a `v0.*` tag here without a release. Builds from before the move read the newest
+  three app tags here on the nightly channel and offer nothing when none has a release. Never
+  delete the `canary` release here or the `v0.*` releases still here: older builds read them.
+- `canary` is the working branch. Pushing it updates the `canary` release in the canary
+  repository in place. The one here stopped with the repository variable `CANARY_IN_MAIN` at
+  `false` and stays as it is. The release's tag is also named `canary`, so the bare name is
+  ambiguous to git: push with `git push origin HEAD:refs/heads/canary`, and name the local branch
+  something else.
+- Refresh a release in place, never by deleting and creating it again. GitHub lists releases by
+  the UTC date of the tag's commit, then by tag name, so moving the tag is what moves a release up
+  the list.
+- Two workflows commit to `canary` as `github-actions[bot]`: `baseline-profile.yml` (the startup
+  profile, monthly) and `cronet-build.yml` (the Cronet pin, after its 7-day soak). Fetch and
+  rebase before pushing canary. A forced push drops their commits.
+- `main` builds and tests on push. A daily job (10:30 UTC) cuts a nightly `v0.5.<run>` in the
+  nightly repository when main has moved. Mondays 16:00 UTC the newest nightly is published here
+  as the stable: same tag name, same files, on the commit its notes name. Do not dispatch CI per
+  merge.
 - Releases are cut inside `ci.yml` because the version code is `(2000 + run number) * 10`
   plus a chip digit. Another workflow would restart the count.
 - Commit subjects are the changelog users read in the app. Write them as plain sentences
@@ -188,6 +228,8 @@ screen silently stops recomposing.
   and is the only by-hand path: it cuts through `ci.yml` and promotes the build it cut, with
   the What's new list as an input. It is the maintainer's to start, or to approve each time.
 - Never name a release `v0.5.0` by hand. The updater reads the run number out of the tag.
+- Never push `apiNightly` or `apiCanary` in the signed file's `links` while builds without those
+  keys are in use. A build rejects the whole bundle over a link name it does not know.
 - Contributor pull requests are read in full and tested before they land, and are taken by
   cherry-pick with the author kept.
 - A pull request is presented for review in this order: what it does, what was tested and on
@@ -209,17 +251,22 @@ map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist
 - Anything that deletes or edits releases selects by the tag pattern `v0.*`. Never by
   "prerelease" or age. A cleanup that did otherwise took four offline features down.
 - The repository has hundreds of releases. Page through `gh release list`, or bound it by tag.
-- A workflow lists the app's releases with `scripts/app-releases.sh`. The REST release listing
+- A workflow lists the app's releases here with `scripts/app-releases.sh`. The REST release listing
   returns every asset of every release: a page of 100 is 25 MB and takes 9 s, and a promotion
   failed on HTTP 504.
-- A release that is one of many (the `cells-<region>` set) is created on the root commit.
-  GitHub sorts by the target commit's date and Obtainium reads the first hundred.
+- A new data release, and each of the `cells-<region>` set, is created on the root commit
+  (`CELLS_RELEASE_TARGET`). Made on HEAD, it sorts above the app's releases, and Obtainium reads
+  the first hundred.
 - The Actions token has 1,000 API requests an hour for the whole repository. GitHub calls in
   a workflow go through `scripts/gh-retry.sh`, and a bake leaves 200 for everything else.
+  `RELEASE_REPOS_TOKEN` has its own limit and goes through `gh-retry.sh` too.
 - Bakes have no schedules of their own. `bake-conductor.yml` starts one at a time from
   `tools/bake-schedule.json`. A new bake is an entry there. The exceptions are `fuel-gb.yml` (UK
   fuel prices, hourly) and `tolls.yml` (toll prices, weekly), each on its own cron: each fetches
   one small file and spends no API request while its source is unchanged.
+- A release holds at most 1,000 assets. A bake that adds a file per run deletes the ones its
+  manifest can no longer name (`scripts/prune-patches.sh` for archive patches), or new regions
+  stop uploading.
 - Every OSM extract download goes through `scripts/fetch-pbf.sh`.
 - A manifest is derived from the files on its release (`scripts/repair-*-manifest.sh`), never
   from one run's own output. A pending job in a concurrency group is canceled when a newer
@@ -273,6 +320,8 @@ signed file the app fetches at launch (SPEC 11).
 - Before pushing a change, run the health probe against it:
   `./gradlew :core:testDebugUnitTest --tests '*GoogleHealthProbeTest' -DvelaLive=true`.
 - Read the live file before saying a dial is off. Compiled defaults and fleet values differ.
+- `tuningCanary` sets a dial for canary builds alone (version name ending in `-canary`). Try a
+  new rule there before it goes in `tuning`.
 - A dial that opens the app up for inspection (WebView inspector, network log, reply dumps)
   reads `AppTune.localOn`, which only adb can set.
 - A new dial is read through `Calibration.tune` or `AppTune` with its key as a literal, is
@@ -320,6 +369,10 @@ signed file the app fetches at launch (SPEC 11).
 - `Locale("zh-TW")` makes a bogus language. Use `Locale.forLanguageTag`.
 - Read the device locale from `Resources.getSystem()`. `Locale.getDefault()` is the in-app
   language once `AppLocale.wrap` has run.
+- `createConfigurationContext` takes an override: a `Configuration()` with only the fields to
+  change. A full copy holds the window size, density and orientation the Activity was created
+  with for its whole life (it handles rotation and picture-in-picture itself), and a context made
+  from another configuration context drops the first one's override.
 - The 12 or 24 hour clock is a device setting, not the locale. Use `Clock24` / `ClockFormat`.
 - `InputStream.readNBytes` is API 33. minSdk is 26.
 - An early `return@forEachIndexed` inside a composable lambda can crash the Compose compiler.
@@ -412,6 +465,10 @@ signed file the app fetches at launch (SPEC 11).
   time and distance, never per frame or per idle event. A busy or capped render thread makes each
   one wait a frame or more: count a time floor from the end of the last query, not its start,
   stop a run of them when one waits long, and never query a hidden map (`OverlayGate`).
+- `setMaximumFps` is slept out on the render thread after each frame, and the main thread waits
+  on that thread when the map's surface changes (the app coming back, the screen turning on, the
+  phone turning). A cap of 1 under Settings froze the app for a second each time. Keep a hidden
+  map quiet by writing nothing to it, not with a cap.
 - Camera-idle fires after every `moveCamera`, 60 times a second while a ticker follows. A finger
   drag fires none until the finger lifts, so a drag cannot stand in for a followed fix.
 - The view model hears the view once a second while the map follows a moving fix. A per-view
@@ -433,6 +490,10 @@ signed file the app fetches at launch (SPEC 11).
 - Never keep a `Layer` object from `style.layers` past the call that fetched it. Keep the id
   and the style, and look the layer up again on that same style: after a reload the old
   objects point into a style that is gone.
+- A coroutine that holds a `Style` across a suspension checks `style.isFullyLoaded` before it
+  touches it again. A reload (satellite, the map look, light or dark, all reachable mid-drive from
+  the step list) kills the old style before an effect keyed on `styleRef` restarts, and any call
+  on it throws.
 - `setAllGesturesEnabled(true)` turns every gesture on, tilt and rotation included. Apply a
   gesture setting after it.
 - Three things move the camera to the fix in the first second of a launch: the first run of the
@@ -482,6 +543,9 @@ signed file the app fetches at launch (SPEC 11).
 - `adb shell input text` flips the app into keyboard mode. Type test input by tapping keys.
 - A `LaunchedEffect` keyed on a tick fires on first composition too. A sheet that takes a
   tick remembers the value it mounted with.
+- `AnimatedContent` keeps every target it is handed under one content key until that key
+  leaves. Give it a small key, never `MapUiState`, and hold the snapshots beside it
+  (`HeldSnapshots`), or every dismissed route stays in memory.
 - A drag list keeps one modifier chain and varies the values. Changing the chain when the
   drag starts kills the gesture.
 - An `IconButton` is 48 dp at least, whatever `Modifier.size` says.
@@ -518,6 +582,9 @@ signed file the app fetches at launch (SPEC 11).
 - When a new car `Surface` arrives, release the old one. It holds the buffer queue's connection.
 - A row image that has colors is `Row.IMAGE_TYPE_SMALL`. The host tints `IMAGE_TYPE_ICON`.
 - Only `VelaCarSession` pushes the drive screen.
+- The host can call a template's listeners after its screen is gone: the route list's selection
+  listener fires once the drive screen has replaced the preview. A listener that changes the
+  shared map renderer checks that its screen is started.
 - `updateTrip()` goes out at most once a second. The host drops faster ones.
 - `MapSnapshot.pixelForLatLng` answers for a point behind a tilted camera with its mirror image.
   Anything drawn on the car map goes through `project` or `pathOf`, which leave such points out.
@@ -573,6 +640,10 @@ signed file the app fetches at launch (SPEC 11).
 - A string for a feature still behind a switch is not `translatable="false"`. That flag is
   for the app name and the map credits.
 - A count that can be 1 is a `<plurals>` with the right categories per language.
+- Text made away from the screen reads `AppLocale.appResources`, which a language change replaces.
+  A service's own context is in the phone's language and the car context in the head unit's: a
+  new Service overrides `getResources` with it, and car text goes through `CarContext.appString`.
+  `AppTextLanguageTest` checks both.
 - Names, addresses and reviews are data and are never translated.
 - Text that decides something (open or closed, transit categories, review page labels) is
   matched against per-language word tables that calibration can replace. When a language
@@ -595,7 +666,7 @@ signed file the app fetches at launch (SPEC 11).
 - A fixed time of day for transit and opening hours: `setprop debug.vela.tune.demoClock 720`
   (minutes after midnight). Clear it afterward.
 - Any tuning dial (SPEC 11.5 lists them): `setprop debug.vela.tune.<key> <n>`.
-- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward.
+- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward. `scripts/devtools-mcp.py` gives an agent the same commands, the dials, Gearslip's debug commands and the car screen as MCP tools.
 - A route without the map matcher (tile names, the nudged line): `setprop debug.vela.tune.noMatch 1`,
   then restart the app. `VelaDirections` logs how each stretch was named and the meters nudged.
 - Low-memory path: `setprop debug.vela.lowram true`.

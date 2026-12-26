@@ -193,6 +193,35 @@ class SpeechTextTest {
         assertEquals(listOf("Turn right onto Main Street"), clauses("Turn right onto Main Street"))
     }
 
+    @Test fun `with towardJoin on the comma before toward stays inside the phrase`() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "towardJoin") 1.0 else null }
+        try {
+            val spoken = app.vela.core.i18n.EnNavStrings.expandForSpeech("Take exit 72B toward Richards Blvd")
+            assertEquals("take the 72B exit, toward Richards Boulevard", spoken)
+            assertEquals(listOf(spoken), clauses(spoken))
+            assertEquals(
+                listOf("In 1 mile,", "take the 72B exit, toward Richards Boulevard"),
+                clauses("In 1 mile, take the 72B exit, toward Richards Boulevard"),
+            )
+            assertEquals(listOf("Head west,", "towards the river"), clauses("Head west, towards the river"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
+    @Test fun `with towardJoin off toward starts a phrase of its own`() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "towardJoin") 0.0 else null }
+        try {
+            assertEquals(listOf("take the 72B exit,", "toward Richards Boulevard"), clauses("take the 72B exit, toward Richards Boulevard"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
+    @Test fun `by default the comma before toward stays inside the phrase`() {
+        assertEquals(listOf("take the 72B exit, toward Richards Boulevard"), clauses("take the 72B exit, toward Richards Boulevard"))
+    }
+
     @Test fun `speechFragments tags a firm pause at periods and a short one at commas`() {
         val frags = SpeechText.speechFragments("In a quarter mile, turn right. Then merge.", 0.32f, 0.16f)
         assertEquals(3, frags.size)

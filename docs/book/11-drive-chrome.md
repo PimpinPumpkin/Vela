@@ -31,17 +31,21 @@ when it reroutes, is [chapter 4](04-navigation.md).
 ## How it is decided
 
 Every rule and constant is in [SPEC 4.7](../../SPEC.md#47-the-puck-and-the-camera) to
-[SPEC 4.11](../../SPEC.md#411-tap-to-stop-during-a-drive) (the map) and
+[SPEC 4.11](../../SPEC.md#411-tap-to-stop-during-a-drive) (the map),
+[SPEC 6.3](../../SPEC.md#63-layer-rules) (turn arrows, route shields and road names in a
+drive), [SPEC 6.4](../../SPEC.md#64-the-building-overlay-gate) (the building check) and
 [SPEC 10.2](../../SPEC.md#102-chrome) (the chrome).
 
 ### The turn banner
 
 `ManeuverBanner` (`ui/nav/NavOverlays.kt`) shows the maneuver's glyph, its distance and the
 instruction, and pulls up to three shields out of the step: the exit tab, the maneuver's route
-number and route numbers in the text. Lane arrows and the "Then" tab appear within
-`max(800 m, speed x 30 s)` of the turn, so a highway exit shows its lanes about a kilometer out.
-Off route the headline reads "Rerouting". In landscape the banner and the bar are a column on
-the left.
+number and route numbers in the text. Lane arrows appear within `max(800 m, speed x 30 s)` of
+the turn, so a highway exit shows its lanes about a kilometer out. The "Then" tab needs the same
+distance, and also a next step within 500 m of this one, as Google's compound turns do. Neither
+shows off the route, and a swiped-ahead step has no "Then". Off route the headline reads
+"Rerouting". In landscape the banner and the bar are a column on the left, or on the right in a
+right-to-left language.
 
 The card leads with where you are going and is laid out the way Google's is, at Google's text
 sizes: green by day and teal at night, and a swiped-ahead step on Google's gray with no "Then"
@@ -75,13 +79,22 @@ A screen reader hears the whole instruction from the arrow. A roundabout keeps "
 exit onto" above the road. The road is found by its own text in any language; the sign
 destinations need the language's "toward" marker (`TurnCardText`, `NavStrings.signDestination`),
 which English and Romanian have. Other languages, the first and last steps, and a step neither
-rule fits keep the distance row and the sentence.
+rule fits keep the distance row and the sentence. The first step shows Google's straight arrow
+with a dashed tail.
+
+On a short screen (under 500 dp tall, as in landscape) the card is compact: a smaller arrow, the
+large line in a smaller type, and lane arrows 24 dp tall against 37 dp on the full card.
 
 The "Then" tab names the next step in its short form (`NavStrings.cue`), as Android Auto does:
 "Ramp toward I 80 E" for "Take the ramp on the right toward I 80 East: Sacramento". The arrow
 beside it shows the side. A roundabout's own exit step repeats the roundabout, so the tab after a
 roundabout names the step past it, and swiping ahead or back skips it; the glance screen and the
 car do the same (`CardSteps`).
+
+Settings > Navigation > Written directions on the turn card, when off, leaves the card its arrow,
+the distance, the shields and the lanes, and the "Then" tab its arrow. It sits with the road name,
+the route line and the arrow settings. Spoken directions are set under Voice and do not change. A
+screen reader still hears each step from its arrow.
 
 A ramp, a fork or a keep shows the slight-left or slight-right arrow, the way you go and nothing
 else. A picture with both branches looked like a road sign offering either one. The step list,
@@ -112,11 +125,37 @@ once a slow stretch was behind you. The car's time left
 takes the same grade from the same function (`TripTraffic`). The `eta:` trip note says which
 figures it used.
 
-A swipe or a tap on the grab bar opens the step list on the current step, with the driven steps
-grayed above it and a divider at each stop.
+A swipe or a tap on the grab bar opens the step list on the stops row, the Drive options under
+it, then the current step, with the driven steps grayed above it and a divider at each stop.
 
-With a stop ahead the figures are the stop's, a third line names it ("To Davis Food Co-op",
-cut short when long) and a fourth has the whole trip ("Trip 12 min · 6:12 PM"); the stops row at
+The Drive options are what Google's swipe-up menu offers during a drive, since the search bar's
+Settings gear and the layers button are hidden then. They are one row with a chevron, so the
+steps stay in view, and a tap opens them in place. The row stays open or closed for the rest of
+the drive and starts closed on the next one. Closed, it names what is set away from the defaults,
+such as "Avoiding: Tolls · Satellite". Open, it holds:
+
+- The route picker's avoid chips: Tolls, Highways, Ferries and Cameras. A change replans at once
+  from where the car is, the way a stops edit does, and every reroute and traffic recheck after
+  it keeps to it. Writing the setting alone would change nothing until the next reroute, and the
+  recheck would never offer a slower toll-free route.
+- "Remember for next time", off by default. Off, a chip holds for this drive and the next trip
+  opens on the saved choices. On, a chip saves like the route picker's, and turning it on saves
+  the drive's choices as they stand. Google's help sends a driver to Settings during a drive to
+  avoid toll roads but does not say whether that lasts past the trip, so the trip is the default.
+- With Cameras on, the replan leads with the answer that passes the fewest mapped cameras, if it
+  adds at most a quarter of the fastest answer's time and 10 minutes: the route picker's rule.
+- The layers panel's map tiles: the five looks and Satellite, one chosen, and Traffic. Transit,
+  bike share, terrain, place icons, Driving mode and Measure are left out.
+- Guidance volume: Softer, Normal and Louder, the setting Settings > Voice has. Its Loudest shows
+  as Louder. The sample line waits for a direction being spoken.
+- Settings: it closes the list and opens Settings > Navigation with the settings list one Back
+  behind it, and Back from there is the drive.
+
+The bar's drag preview draws the same block, so nothing moves when the sheet takes over. The
+numbers are in SPEC 4.4, Drive options.
+
+With a stop ahead the figures are the stop's, a third line names it ("To Target", cut short
+when long) and a fourth has the whole trip ("Trip 12 min · 6:12 PM"); the stops row at
 the top of the step list has the trip in full ([chapter 4](04-navigation.md)).
 
 ### The buttons and the road name
@@ -133,7 +172,8 @@ The compass shows for the whole drive, and a tap switches between heading-up and
 to switch and fades at north as it does on the browse map. It also turns off two-finger rotation
 everywhere, and the map goes back to north at the next camera rest if anything else turns it.
 North-up, the arrow sits in the middle of the map between the turn card and the bar, because the
-road ahead can run toward any edge of the screen.
+road ahead can run toward any edge of the screen. With "Zoom to the next turn" on it slides away
+from the next turn (below).
 
 "Current road name" (Settings > Navigation) puts the name under the arrow (the default), above
 the bar, inside the bar, or nowhere. Under the arrow it stays clear of the speed readout, so a
@@ -175,11 +215,13 @@ real turn and the pill takes the new name, as Google's "Stay on CA-1 N" does.
 
 A pass reads the loaded road names and keeps the streets that meet the route from 200 m behind to
 2,200 m ahead: those that cross it and those that end within 25 m of it, since most side streets
-end at an arterial. The road you are on is left out per step, so the road you turn onto next is
-still named.
+end at an arterial. A street one of the next two turns enters may end up to 60 m from the line. The road you are on is left out per step, so the road you turn onto next is
+still named. Left out means every name the steps so far entered, the names a road takes partway
+along a step included, matched however each is spelled ("5th St SE" is "5th Street Southeast").
 
 The pass runs once per 400 m of progress, or when the next two turns change. Each run pulls every
-loaded road name onto the main thread, so it never runs on a short timer. A pass that places
+loaded road name onto the main thread, so it never runs on a short timer, and never below zoom
+14.6, where the loaded tiles hold too many names. A pass that places
 nothing retries every 2 seconds, four more times, for tiles that land late.
 
 Each callout is a point Vela places (`crossLabelPoint`), because the basemap's own label sits
@@ -211,12 +253,47 @@ symbol placement on every tick.
 reroute, an added stop, a faster route you accept. When it did not, the white callouts stayed
 hidden after the change for as far as you had already driven.
 
+While the camera is off the car (a pan, a pinch, a step preview) the white callouts are hidden;
+the turn and exit callouts stay. On a tilted view every symbol is placed again on each frame the
+view turns or zooms, and on a Pixel 4a spinning and zooming during a drive ran 40 fps with them
+and 46 without. The dial `navBubblesDetached` keeps them.
+
 The street the next turn enters gets a blue callout with its tail on the corner. The bubble reaches
 away from the turn, right of the corner for a left and left of it for a right, so it never sits on
-the turn arrow. A light, stop sign or camera on the corner moves the bubble 32 dp on screen along
-the cross street, away from the turn, the same at every zoom; the tail stays on the corner. When
+the turn arrow.
+
+When the route marks the turn at a light or a stop sign and the map draws one of that kind within
+30 m of the corner, the bubble shows it, the light first, and the map leaves that sign out until
+the turn is passed. A mark with nothing drawn there shows nothing, so the bubble never shows a
+light on a corner the map gives a stop sign.
+
+The marks are the voice's: a slight turn, a turn in a parking lot and a drive with "Lights and stop
+signs in directions" off have none. There the bubble shows the light or stop sign the map draws at
+the corner, unless it stands nearer the corner before or after, or is a stop sign more than 5 m
+into the new street. The `lightInBubble` dial at 0 puts the plain bubble back for everyone.
+
+That bubble copies Google's layout: a white callout carries the tail, the sign stands in a square
+white tile at the tail's end, right over the corner it marks, and the blue pill with the name sits
+beside it. The proportions are Google's, measured on its own drive frames and applied to Vela's 19
+dp pill: the light's housing or the stop sign's red field 16 dp (0.84 of the pill), 3 dp from the
+callout's edge and 2 dp from the pill, with 2 dp of white around the pill. The whole callout, name
+included, is then drawn 1.3 times that size (`turnCardScale`), so the light's housing is about 21
+dp, as tall as Google's. The sign is the map's
+own art with Google's rings added: a white ring 0.09 of the housing or field, inside a near-black
+line around the light and a thin dark red one around the stop sign, so it reads against the white
+and the blue. The rings make the whole sign about 20 dp. The pill and the name are the plain
+bubble's. The callout is white on a light map and pale blue on a dark one, rimmed by a faint dark
+shadow, darkest under it, as Google's is. Because the tile must sit at a fixed end and stay the
+same size however long the name is, the whole bubble is drawn as one image for the turn, and again
+if it has to reach the other way at the screen's edge. Android lays out the name, so a long name
+breaks into balanced lines and a right-to-left name reads right.
+
+Any other light, stop sign or camera on the corner moves the bubble 32 dp on screen along the
+cross street, away from the turn, the same at every zoom; the tail stays on the corner. When
 its side would run off the screen, the bubble reaches the other way until its own side has room
-again, checked every 150 ms against its measured width. A ramp, fork or keep whose
+again, checked every 150 ms against its measured width. A roundabout's exit gets its callout
+centered over its tail, stepped up to 60 m into the new street until it is 30 m clear of the
+signs and lights there. A ramp, fork or keep whose
 instruction names a numbered exit gets a green one `EXIT_CALLOUT_AHEAD_M = 70` m past the
 maneuver point, on the ramp. `ExitLabel.of` finds the number beside an exit word from a
 per-language table. A bare number is usually a route number and never counts. These two never
@@ -225,7 +302,9 @@ yield in a collision. The white ones yield to cameras, lights, stop signs and pl
 ### The road-ahead bar
 
 "Road ahead bar" (Settings > Navigation, off by default) draws the next `WINDOW_M = 5_000` m of
-the route as a strip on the left edge (`RouteBarStrip`). Scaled to a whole long trip, everything
+the route as a strip on the left edge (`RouteBarStrip`). "Road ahead bar on the car screen" (off by
+default) draws it on the car screen beside the cards (`CarMapRenderer.drawRouteBar`), whatever the
+phone's switch says. Scaled to a whole long trip, everything
 nearby lands in one pixel. With under 400 m left the bar holds nothing. Once on, it stays up for
 the whole drive, an empty track included, so a bar the driver turned on never looks broken.
 "Hide when nothing is ahead" under it (off by default) hides it while the next 5 km hold no
@@ -243,7 +322,7 @@ traffic, light, sign, crossing, hump or camera (`RouteBar.Model.shown`).
 - Marks within `PIN_MERGE_M = 60` m merge, and the kind that says most wins: limit drop, camera,
   crossing, hump, stop sign, light. A plate camera on a signal mast would otherwise hide behind the light.
 
-The bar is portrait only, since in landscape the left side is the chrome column.
+On the phone the bar is portrait only, since in landscape the left side is the chrome column.
 
 ### Whose stop sign it is
 
@@ -282,24 +361,35 @@ runs into the shaft. The corner is where the line turns, which for a fork or a r
 point the route puts the maneuver at, so the arrow runs on through the split. A continue, a merge
 and a roundabout's entry get none.
 
+On a trip with stops the arrows end at the next stop. The turns of the leg after it appear when
+the stop is reached, so on a round trip the turns of the way back do not show on the streets the
+drive takes out. Each arrow sits where the drive counts its turn, which on a trip with stops is on
+that leg's stretch of the line ([chapter 4, Stops](04-navigation.md#stops)), so it is at the turn
+the card and the voice are on. The route preview draws no arrows. The `turnArrowsByLeg` dial
+turns the end at the next stop off ([SPEC 6.3, Turn arrows](../../SPEC.md#turn-arrows)).
+
 The part of an arrow the car has driven over is not drawn. As the car reaches an arrow its tail
 shortens under the car every frame, through the corner and out the other side, until the head
 goes too; nothing of the arrow is ever behind the car. The two arrows the car can be on (the one
 it is driving through and the next) each have a source of their own, and the cut is a paint
-change on them, never new geometry (SPEC 4.7, Turn arrows).
+change on them, never new geometry ([SPEC 6.3, Turn arrows](../../SPEC.md#turn-arrows)).
 
 ### The route line during a drive
 
 The line is as wide as a two-lane street (`ROUTE_REAL_M = 8.5` m), with a dark blue outline of
-`ROUTE_OUTLINE_DP = 1.25` dp a side. Where two roads' centers meet at a junction the line turns
-on a curve that starts 10 m before the corner and ends 10 m after it, a right angle passing
-3.5 m inside the corner, so the arrow on the line goes round the turn the way the car does
-(SPEC 4.8, The geometry drawn). It is blue, with the slow stretches Google reports in amber, red
-and dark red; the delay of the trip as a whole colors the time left in the bar and never the
-line, so a trip with no slow stretch is never amber end to end. In the first 1.5 km ahead a slow
-stretch holds until two rechecks in a row leave it out, so the colors just ahead of the car do
-not flicker ([chapter 4](04-navigation.md#traffic-rechecks-and-faster-routes)). The line is split
-into pieces so that no geometry moves per frame:
+`ROUTE_OUTLINE_DP = 1.25` dp a side. Settings > Navigation > Route line thickness draws it 1.35
+(Thick) or 1.7 (Extra thick) times as wide at every zoom, with its outline, the alternates and
+the turn arrows in step, in the route preview, during a drive and on the car screen
+([SPEC 6.3](../../SPEC.md#63-layer-rules), Route line). Where two roads' centers meet at a
+junction the line turns on a curve that starts 10 m before the corner and ends 10 m after it, a
+right angle passing 3.5 m inside the corner, so the arrow on the line goes round the turn the
+way the car does (SPEC 4.8, The geometry drawn). It is blue, with the slow stretches Google
+reports in amber, red and dark red; the delay of the trip as a whole colors the time left in the
+bar and never the line, so a trip with no slow stretch is never amber end to end. In the first
+1.5 km ahead a slow stretch holds until two rechecks in a row leave it out, so the colors just
+ahead of the car do not flicker
+([chapter 4](04-navigation.md#traffic-rechecks-and-faster-routes)). The line is split into pieces
+so that no geometry moves per frame:
 
 ```
 full line     the whole route in gray, uploaded once per route
@@ -323,7 +413,8 @@ over the whole route smears the cut across `routeLength / 256` meters.
   (`paintReset`). Re-anchoring them showed a strip of the wrong color behind the arrow, because
   paint lands at once and geometry a few frames later.
 - "Road behind you" (Settings > Navigation, off by default) keeps the driven part gray. Off,
-  nothing is drawn behind the arrow.
+  nothing is drawn behind the arrow. A walk or a ride is drawn as dots, and the ones already passed
+  turn gray either way.
 - A paused drive draws the line ahead in `ROUTE_PAUSED_COLOR` (`#9C8AD6`, lavender). The arrow
   and the camera are then the bare map's (the free-drive follow): a paused drive is usually off
   its route, where an arrow held to the route is wrong. The camera keeps the drive's
@@ -392,6 +483,10 @@ three fixes, does it glide back onto where the fixes put the car, since sitting 
 a light reads as nothing and moving backwards does not. The first fix of a pull-away is taken at
 once when its own speed says the car is moving.
 
+The arrow is 202 px times "Arrow size" (Settings > Navigation) on a screen 1080 px wide or more,
+and scales down with a narrower screen, never under 0.4 of that: on an 800 by 480 screen it is
+90 px, where it would have been 42% of the width.
+
 "Navigation icon" (Settings > Navigation) swaps the arrow for a car, a UFO, a pirate ship or a
 rubber duck, which in a drive are 3D (`ui/map/Puck3D.kt`): low-poly meshes for the car, UFO and
 ship, and a smooth, glossy duck ray cast per pixel on a worker thread. They are drawn at the
@@ -399,6 +494,10 @@ heading rounded to a quarter degree, so on a straight they are not redrawn every
 shadow is built once. A tap on the arrow
 while navigating opens the same choice over the map; a pick shows at once and Cancel puts back
 the old one. The new icon replaces the map symbol's image in place, so the map does not reload.
+
+During a pinch or a pan the arrow stays the overlay, projected again every frame. Handing it to
+the map's own flat symbol for the gesture was tried: the car vanished for several frames at each
+end of a pinch on a Pixel 4a, so that swap sits behind a test dial, off.
 
 ### The camera
 
@@ -437,13 +536,39 @@ minor roads and the route. A turn farther than the floor allows sits off the top
 nearer. Street names, lights and stop signs do not draw that far out. Below
 z15 the camera lies flatter, the way it does for a pinch, and the zoom allows for that, as it
 allows for the pitch MapLibre holds the camera under (52.6 degrees on a Pixel 4a, less on a
-denser screen). A turn off to the side pulls the camera toward it, up to 90 degrees off the
-heading, once the framing has taken the zoom a level out, and the camera turns back as the turn
-nears, so the arrow points off vertical by that much on the way and straight up through the turn.
-On a 1080 x 2340 px, 420 dpi phone the speed zoom at 30 m/s frames a turn 1.02 km ahead, a turn
-3 km ahead frames at about z12.8 with the camera at 7.5 degrees, and z12 frames one 5.1 km ahead,
-flat. The car screen runs the same zoom and turn on the phone's switch. The numbers are in SPEC
-4.7, Framing.
+denser screen). The map stays heading-up, as Google's does, so a turn off to the side also needs
+room across: the zoom keeps it 48 dp in from the side of the map, worked out for where the turn
+lands in the tilted view. On a 1080 x 2340 px, 420 dpi phone the speed zoom at 30 m/s frames a
+turn 1.02 km ahead, a turn 3 km ahead frames at about z12.8 with the camera at 7.5 degrees, and
+z12 frames one 5.1 km ahead, flat. A turn 1 km out and 20 degrees off the heading frames at
+z15.2, and 3 km out and 40 degrees off at z12.3.
+
+North-up, from the compass or "Keep north up", the map stays north-up and flat, and the road to
+the turn can run toward any edge. The zoom keeps the turn inside the map: 72 dp under the turn
+card, and 48 dp in from the sides and above the bar (or the road-name pill over it). A flat map
+shows less road per dp than a tilted one, so with the arrow in the middle a turn 1 km north
+would frame at about z13.5, 1 km east at z13.2 and 1 km south at z13.7. So the arrow slides away
+from the turn, toward the bottom for a turn to the north, toward the left for one to the east.
+On a flat map every dp the arrow moves away is a dp more toward the turn, so the slide is what
+the turn needs to fit at the speed's zoom, and the zoom goes out only for what still does not
+fit. It slides at most 160 dp, and keeps 100 dp of map behind the arrow, about one block at
+highway zoom, before the bar, the card, the map's edge, the speed box or the button column, and
+its glyph and the street name under it stay clear of all of them. The same turns then frame at
+about z14.4 north, z14.0 east and z14.5 south, and z12 reaches 3.9 to 5.6 km instead of 2.4 to
+3.2. A turn near enough to fit with the arrow in the middle does not move it.
+
+The slide is worked out again only for a new next turn, when the bearing to the turn has moved
+more than 20 degrees, or when the chrome around the map changes, so the GPS and the line's wiggles
+never move it, and a bearing change in the last stretch before a turn leaves it where it is. It
+glides over about a second and a quarter, and a pinch holds it as it holds the zoom. Landscape
+and picture-in-picture keep the arrow in the middle, and the car screen frames the turn
+heading-up only. The constants and the dials are in SPEC 4.7, Framing.
+
+"Turn toward the next turn", under it and off by default, brings back the older framing: the
+camera turns toward a turn off to the side, up to 90 degrees off the heading, once the framing
+has taken the zoom a level out, and turns back as the turn nears, so the arrow points off
+vertical by that much on the way and straight up through the turn. The car screen runs the same
+zoom, side fit and turn on the phone's switches. The numbers are in SPEC 4.7, Framing.
 
 Start cuts to the car: the camera jumps to the nav zoom, flat, and tilts in with
 `NAV_START_TILT_TAU_S = 3` s. A pan or overview left from the drive before, a simulated drive or a
@@ -451,9 +576,21 @@ replay ended with the map moved, is cleared at every start, however the drive be
 zoom it crosses. On a Pixel 4a, seconds 2 to 4 after Start ran 6 to 20 fps flying and 29 to 59
 cutting.
 
+A route that drives a street both ways on one line, out to a U-turn and back, puts two passes at
+the same distance from the car. The arrow is drawn on the pass that runs the car's way when the
+nearest one runs against it. It used to let go at the U-turn and show the raw fix, which moves once
+a second with no smoothing, for the whole way back (SPEC 4.7, dial `puckPassByHeading`).
+
 A phone in a driveway can be farther from the route than the arrow's 22 m snap tolerance. Until
 the car reaches the road the icon is drawn off the line at the fused position, and the map still
-tilts in.
+tilts in. Before the car is on the line, and while a reroute is asked, the camera turns with the
+GPS course at 2 m/s or more and holds its heading below that, where the course is noise.
+
+When a new route lands after a reroute, the arrow takes the fix in hand if it is under a second
+old, the camera starts from where the live camera is, and the arrow from the fix's course at
+2 m/s or more. Waiting for the next fix held the camera still for up to a second, and the bearing
+kept from before the reroute swung the map back 75 degrees on a Davis emulator drive that turned
+while off the route, with the arrow spinning 89 degrees in a quarter second.
 
 The overview button is a toggle. It cuts to a fit of the remaining route, and a second press or
 Re-center cuts back and tilts in like a start. Each cut fades off a veil in the map's land color
@@ -467,7 +604,18 @@ do not.
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street
 names and one-way arrows are hidden. For the first `NAV_PLACES_HOLD_MS = 7` s the place icons are
-hidden entirely, so their sources request no tiles while the start cut loads.
+hidden entirely, so their sources request no tiles while the start cut loads. Deferring the
+declutter, a slower zoom, hiding Vela's symbol layers until the fly-in settles and tile workers at
+background priority were each tried there and gained nothing.
+
+A drive also hides the basemap's road numbers, which every numbered road in view carried, the
+other carriageway's too. The road you drive gets its own shield on the line instead: 350 m into
+each numbered stretch of 900 m or more, then every 1,600 m, none within 300 m of the stretch's end.
+3D buildings, the traffic raster and the transit line accent are off, and trails, bike routes and
+minor place labels go with them. Far tiles that the tilted camera loads at lower detail keep
+their houses: the buildings take tiles from zoom 14 in a drive and fade in from camera zoom 15.5
+to 16. At their usual minimum of 16 they came and went a tile at a time ahead of the car, and a
+step at 16 dropped every house in one frame.
 
 All of it holds from Start to the end of the drive (`DriveLive`), through a missed turn and the
 reroute that follows, so nothing pops up at the turn where the driver has to look. A pause puts
@@ -480,13 +628,18 @@ flip between reading up and reading down with every small turn of the camera. Th
 puts them back along their lines. Water names draw under the roads and the route line at all times,
 drive or not, so a road crossing a river covers the name the way a bridge would.
 
+In a drive a name that the route would cross is not drawn at all. Unseen 36 dp boxes run along the
+route, one every 40 dp, and MapLibre leaves out a water name that touches one. A river keeps the
+names that stand clear of the route, and a creek whose name only fits under the freeway shows none.
+
 In a turn, `TurnDeclutter` hides every symbol layer except street names, shields, exit numbers,
 the callouts, the arrow and the turn arrows' heads, because symbol placement re-runs on every
 frame the camera rotates. The names and shields are kept under every look's layer ids.
 On a Pixel 4a Davis demo drive at 3x, turn seconds ran 40 to 49 fps with all layers and 48 to 60
 without. The hide starts when the bearing error holds `START_DEG = 15` for three frames and ends
-after 1 s under `CALM_DEG = 4`. "Simplify the map in turns" (Settings > Performance, on by
-default) turns it off.
+after 1 s under `CALM_DEG = 4`. A start at 10 degrees was tried: a gentle curve holds an 8 to 11
+degree error, and the map flipped through every bend. "Simplify the map in turns" (Settings >
+Performance, on by default) turns it off.
 
 The overview hides places, minor street names, house numbers, lights and signs, cameras, transit
 stops, the callouts and 3D buildings. A new layer that should vanish there needs its id prefix in
@@ -502,14 +655,18 @@ to 0, so the next drive does not start on the last one's. On a Pixel 4a a parked
 the gates it drew 59 fps and held about 93% of a core. A new per-frame write in that loop needs
 the same gate.
 
-A map nobody can see draws nothing either: under the turn wake's glance screen, under a Settings
-page and under a page that fills the screen (the search page, search along the route in
+A map nobody can see draws next to nothing either: under the turn wake's glance screen, under a
+Settings page and under a page that fills the screen (the search page, search along the route in
 portrait, the photo viewer, the reviews page, a transit line's stops, Street View at full screen),
-the map is capped at one frame a second and the loops write nothing to it. With the screen off
-the map's timer loops wait too. On a Pixel 4a in a simulated drive, the map under search along
-the route went from 39 to 60 frames a second to 1. The arrow keeps moving underneath, so the
-frame the map shows again lands on where the drive is. The cap comes off before that frame is drawn: MapLibre sleeps out a capped frame
-after drawing it, and a capped first frame would hold the next one for up to a second.
+the loops write nothing to it, and the free-drive follow drops to its idle pace. With the screen
+off the map's timer loops wait too. The arrow keeps moving underneath, so the frame the map shows
+again lands on where the drive is. On a Pixel 4a, a simulated drive from Davis under Settings
+draws about 2 map frames a second, against about 41 with the map shown.
+
+Such a map gets no frame cap. MapLibre sleeps out a capped frame on its render thread after
+drawing it, and the main thread waits on that thread whenever the map's surface changes. At one
+frame a second under Settings, coming back to the app froze it for a second, and so did turning
+the phone ([SPEC 4.7b](../../SPEC.md#a-hidden-map)).
 
 The building-overlay check asks the map from the main thread which buildings it drew, and each
 question waits on the map's render thread. During a drive it asks once per cell of about 550 m
@@ -525,7 +682,8 @@ phone cools or the drive ends.
 
 ### Picture-in-picture
 
-Leaving the app during a drive shrinks it to a 3:4 mini map. All chrome is behind one `!pipUi`
+Leaving the app during a drive shrinks it to a 3:4 mini map, which Android 13 and later can
+expand to 9:16. All chrome is behind one `!pipUi`
 gate. "Turn card in the mini map" (on by default) shows the turn card across the top and the time
 left along the bottom. Off, one bar along the bottom carries the road, the distance to the turn
 and the arrival time. Both name the road the turn enters as the card does, "Russell Blvd" rather
@@ -534,7 +692,8 @@ Off the route both say "Rerouting", or "No signal" and where the route is, as th
 and show no turn. The compass and all gestures are off in the window, because the system's
 taps on it reach the map as gestures and detach the camera. While a car screen is connected
 there is no mini map: the car already shows the drive, and a second map would cost the phone
-its battery for nothing.
+its battery for nothing. A mini map already open when the car connects shows the next turn in
+place of the map, as the phone does ([chapter 10](10-android-auto.md#the-phone-while-a-car-is-connected)).
 
 ### The notification and pause
 
@@ -557,7 +716,8 @@ Pausing or ending the drive puts the lock screen back over it, and Settings asks
 "Wake the screen before each turn" (on by default, under that switch) lights a dark screen
 about 25 seconds before each turn at the route's pace: about 200 m out in town, 750 m on a
 freeway, never more than 1 km. It shows the glance screen: black, with the turn's arrow, the
-distance, the instruction and the lanes in large type. Off the route it says "rerouting", or "No
+distance, the instruction and the lanes in large type, and "then" with the next arrow when the
+next turn follows within 500 m. Off the route it says "rerouting", or "No
 signal" and where the route is, as the turn card does, and shows no turn. Black costs an OLED screen almost nothing
 and does not glare at night. It lets go 4 seconds after the turn, and the screen goes dark at the
 phone's own screen timeout, since an app cannot turn the screen off. A touch, a key or the power
@@ -629,6 +789,14 @@ opens" > "Driving mode" starts Vela in it ([chapter 13](13-settings.md)).
   ([SPEC 4.7, Free-drive follow](../../SPEC.md#free-drive-follow)). The location dot stays the
   dot: the arrow is drawn on a route. At driving speed the dot is moved onto the road it runs along, so a weak GPS,
   such as a head unit's, does not draw the car beside the street. It lets go at forks and turns.
+- Behind the `roadHeading` dial, off for now, the map also turns with that road rather than with
+  the GPS course. A weak receiver's course wanders a few degrees each second on a straight road,
+  and the heading-up map wobbled with it. The road's direction is fitted over 40 m of its line
+  around the car, so a line drawn in jagged pieces does not turn the map either. Once the course
+  is more than 10 degrees off the road the view blends toward the course, and from 25 degrees it
+  is the course alone, so a turn still turns the map at once. The car screen does the same
+  ([chapter 10](10-android-auto.md)). Numbers and rules: [SPEC 4.7, Free-drive
+  follow](../../SPEC.md#free-drive-follow).
 - The bar is the drive's bar with an X where End sits, the mode's name and the time of day.
   The X is the only way out; Back works as it does on the plain map.
 - The right-edge column has a locate button and the voice button with its three choices. The

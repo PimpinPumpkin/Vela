@@ -95,6 +95,58 @@ internal object CarFraming {
     const val FIT_MARGIN = 0.8
     /** A box narrower than this share of the world (about 30 m) fits as if it were this wide. */
     private const val MIN_FRACTION = 7.5e-7
+
+    /**
+     * Vertical top and bottom bounds `(topY, botY)` for the road-ahead bar on the car surface, or
+     * null when there is not enough room: centered in the corner area from [visTop] to
+     * [visBottom], the part of the map no host card covers. The open band between a turn card and
+     * an ETA card along the surface's left wall is not used: its height follows the cards (a turn
+     * card grows with lanes and its next step), and on an 800 by 480 screen the ETA card covered
+     * the bar's end there.
+     */
+    fun routeBarBounds(visTop: Float, visBottom: Float, k: Float): Pair<Float, Float>? {
+        val topAvail = visTop + 14f * k
+        val botAvail = visBottom - 28f * k
+        val availH = botAvail - topAvail
+        val minH = 100f * k
+        if (availH < minH) return null
+        val barH = (availH * 0.78f).coerceIn(minH, 320f * k)
+        val topY = topAvail + (availH - barH) * 0.5f
+        return topY to (topY + barH)
+    }
+
+    data class CorridorFetchPlan(
+        val fetchControls: Boolean,
+        val fetchCams: Boolean,
+    )
+
+    /** Decide which corridor datasets still need loading for [key], throttling retries independently
+     *  so a camera fetch failure or late toggle does not share or block controls completion. */
+    fun planCorridorFetch(
+        key: String,
+        controlsDoneKey: String?,
+        camsDoneKey: String?,
+        controlsTryMs: Long,
+        camsTryMs: Long,
+        nowMs: Long,
+        jobActive: Boolean,
+        allowLive: Boolean,
+        camsEnabled: Boolean,
+        retryMs: Long = 60_000L,
+    ): CorridorFetchPlan {
+        if (jobActive) return CorridorFetchPlan(fetchControls = false, fetchCams = false)
+        val needControls = controlsDoneKey != key
+        val needCams = camsEnabled && allowLive && camsDoneKey != key
+        val dueControls = needControls && (controlsTryMs == 0L || nowMs - controlsTryMs >= retryMs)
+        val dueCams = needCams && (camsTryMs == 0L || nowMs - camsTryMs >= retryMs)
+        return CorridorFetchPlan(fetchControls = dueControls, fetchCams = dueCams)
+    }
+
+    /** True when the active route's polyline actually changed and cached route-bar marks/key must be invalidated. */
+    fun shouldResetRouteBarMarks(
+        cachedPoly: List<app.vela.core.model.LatLng>?,
+        currentPoly: List<app.vela.core.model.LatLng>,
+    ): Boolean = cachedPoly == null || (cachedPoly !== currentPoly && cachedPoly != currentPoly)
 }
 
 /**

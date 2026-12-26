@@ -8,8 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -59,6 +58,10 @@ internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: Sh
     MapKeysCrosshair(state)
 }
 
+/** The map strip beside the landscape panel the Street View window needs: 12 dp off the panel, the
+ *  window's 96, 12 dp, then the map buttons' 72 (a 56 dp button 16 dp in from the edge). */
+private val SV_THUMB_LAND_ROOM = 192.dp
+
 /** Google's own Street View preview of the open place, above the place card's left corner (beside
  *  the panel in landscape); a tap opens the viewer. The search reply names the view (pano id and
  *  heading), so this is the image request and nothing else, and it follows the photo settings.
@@ -79,6 +82,9 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     // Portrait: only while the card leaves map above it to float on.
     val room by remember(windowH) { derivedStateOf { sheetTop.value > windowH * 0.35f } }
     if (!landscape && !room) return
+    val panel = sidePanelWidth()
+    // Landscape: only while the strip beside the panel holds the window clear of the map buttons.
+    if (landscape && cfg.screenWidthDp.dp - panel < SV_THUMB_LAND_ROOM) return
     val url = remember(pano, place.svYawDeg) {
         pano?.let { app.vela.core.config.CalibrationStore.latest.streetViewThumb(it, place.svYawDeg ?: 0.0) }
     }
@@ -88,15 +94,18 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     var failed by remember(place.id) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     val label = stringResource(R.string.place_street_view)
-    val panel = sidePanelWidth()
     Surface(
         shape = shape,
         border = BorderStroke(2.dp, Color.White),
         shadowElevation = 4.dp,
         modifier = (
+            // Landscape: 12 dp off the panel's edge, over the map credit (which starts there too).
+            // The panel's width already holds the cutout and a start-side nav bar
+            // (landscapeColumn), so they are not added again: that left the window floating a
+            // cutout's width out in the map (issue #1188).
             if (landscape) Modifier.align(Alignment.BottomStart)
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
-                .navigationBarsPadding().padding(start = panel + 12.dp, bottom = 44.dp) // clear of the map credit
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .padding(start = panel + 12.dp, bottom = 44.dp) // clear of the map credit
             else Modifier.align(Alignment.TopStart).padding(start = 12.dp)
                 .offset { IntOffset(0, sheetTop.value - 64.dp.roundToPx() - 12.dp.roundToPx()) }
             )

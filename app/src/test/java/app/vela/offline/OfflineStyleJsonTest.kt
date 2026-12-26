@@ -42,6 +42,20 @@ class OfflineStyleJsonTest {
         assertEquals(sprite, o.getString("sprite"))
     }
 
+    @Test fun `the streamed map held offline keeps its sources and reads fonts and sprite from disk`() {
+        val out = OfflineStyleJson.filesFonts(style, glyphs, sprite)
+        val o = JSONObject(out)
+        val sources = o.getJSONObject("sources")
+        assertEquals("https://t.example/planet", sources.getJSONObject("openmaptiles").getString("url"))
+        assertTrue(sources.has("ne2_shaded"))
+        assertFalse(sources.has(OfflineStyleJson.LOCAL_SRC))
+        assertEquals(JSONObject(style).getJSONArray("layers").length(), layers(out).size)
+        assertTrue(layers(out).filter { it.has("source") && it.getString("type") != "raster" }.all { it.getString("source") == "openmaptiles" })
+        assertEquals("Noto Sans Regular", layers(out).last().getJSONObject("layout").getJSONArray("text-font").getString(0))
+        assertEquals(glyphs, o.getString("glyphs"))
+        assertEquals(sprite, o.getString("sprite"))
+    }
+
     @Test fun `without the pack on disk the phone keeps the remote glyphs`() {
         val o = JSONObject(OfflineStyleJson.mount(style, null, null).json)
         assertEquals("https://fonts.example/{fontstack}/{range}.pbf", o.getString("glyphs"))
@@ -77,6 +91,34 @@ class OfflineStyleJsonTest {
         assertFalse(label.has("text-field"))
         assertEquals("dot", label.getString("icon-image"))
         assertFalse(o.has("sprite"))
+    }
+
+    @Test fun `the car's cached map keeps the streamed source and drops every source that needs the network`() {
+        val car = CarStyle.inject(style, "https://traffic.example/{z}/{x}/{y}.png")
+        val out = OfflineStyleJson.cachedStreets(car, glyphs, sprite)!!
+        val o = JSONObject(out)
+        val sources = o.getJSONObject("sources")
+        assertEquals(listOf("openmaptiles"), sources.keys().asSequence().toList())
+        val src = sources.getJSONObject("openmaptiles")
+        assertEquals("https://t.example/planet", src.getString("url")) // the cache's own addresses
+        assertFalse(src.has("tiles"))
+        val ids = layers(out).map { it.getString("id") }
+        assertFalse("natural_earth" in ids)
+        assertFalse(CarStyle.TRAFFIC_LAYER in ids)
+        assertTrue("background" in ids)
+        assertTrue("vela-trails" in ids)
+        assertEquals("Noto Sans Regular", layers(out).last().getJSONObject("layout").getJSONArray("text-font").getString(0))
+        assertEquals(glyphs, o.getString("glyphs"))
+        assertEquals(sprite, o.getString("sprite"))
+    }
+
+    @Test fun `the car's cached map without the pack or the sprite copy drops the labels and the sprite`() {
+        val out = OfflineStyleJson.cachedStreets(style, null, null)!!
+        assertFalse(layers(out).last().getJSONObject("layout").has("text-field"))
+        assertFalse(JSONObject(out).has("sprite"))
+        val raster = """{"version":8,"sources":{"sat":{"type":"raster","tiles":["https://s/{z}/{x}/{y}.jpg"]}},"layers":[]}"""
+        assertNull(OfflineStyleJson.cachedStreets(raster, glyphs, sprite))
+        assertNull(OfflineStyleJson.cachedStreets("not json", glyphs, sprite))
     }
 
     @Test fun `a style without the basemap source cannot be drawn from the files`() {

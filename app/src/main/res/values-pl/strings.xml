@@ -16,7 +16,7 @@
     <string name="settings_units_metric">Metryczne (kilometry, metry)</string>
     <string name="settings_language">Język</string>
     <string name="settings_follow_system_language">Zgodnie z językiem systemu</string>
-    <string name="settings_language_hint">Zmienia język aplikacji i mówionych wskazówek. Pobierz pasujący głos w bibliotece głosów.</string>
+    <string name="settings_language_hint">Zmienia język aplikacji i wypowiadanych wskazówek. Pobierz pasujący głos w bibliotece głosów.</string>
     <string name="settings_search">Wyszukiwanie</string>
     <string name="settings_voice_search_toggle">Mikrofon wyszukiwania głosowego</string>
     <string name="settings_voice_search_hint">Pokazuje mikrofon w pasku wyszukiwania do dyktowania.</string>
@@ -94,7 +94,7 @@
     <!-- format -->
     <string name="settings_get_places">Pobierz miejsca</string>
     <string name="settings_update_places">Zaktualizuj miejsca</string>
-    <string name="settings_routing_update_available">Zainstalowano · dostępna aktualizacja miejsc</string>
+    <string name="settings_routing_update_available">Zainstalowano · dostępna aktualizacja</string>
     <string name="settings_routing_remove">Usuń trasy offline</string>
     <string name="settings_download">Pobierz</string>
     <string name="settings_region_whole_or_pieces">Jeden plik albo %1$d części poniżej</string>
@@ -600,7 +600,7 @@
     </plurals>
     <string name="navservice_notif_eta">Przyjazd %1$s</string>
     <string name="settings_advanced">Zaawansowane</string>
-    <string name="settings_advanced_hint">Opcje, których większość nigdy nie potrzebuje.</string>
+    <string name="settings_advanced_hint">Opcje których większość nigdy nie potrzebuje.</string>
     <string name="settings_developer">Deweloper</string>
     <string name="settings_developer_hint">Narzędzia do wersji demo, zrzutów ekranu i testów. Wyłącz je do zwykłego użytku.</string>
     <string name="settings_browse_voices">Przeglądaj głosy</string>
@@ -888,7 +888,7 @@
     <string name="settings_clear_history_confirm_body">Ostatnie wyszukiwania, ostatnie miejsca, historia parkowania i każda zapisana podróż zostaną usunięte. Tej operacji nie można cofnąć. Zapisane miejsca i listy pozostają bez zmian.</string>
     <string name="settings_clear_history_done">Wyczyszczono historię</string>
     <string name="settings_trip_share_title">Udostępnij tę podróż</string>
-    <string name="settings_trip_share_explain">Zapisany przejazd zaczyna się i kończy tam gdzie ty. Przycięcie usuwa wszystkie punkty w pobliżu startu, końca, celu oraz twojego Domu i Pracy, zachowując środek w pełnej dokładności.</string>
+    <string name="settings_trip_share_explain">Przycinanie usuwa wszystkie punkty znajdujące się w pobliżu początku, końca, miejsca docelowego oraz lokalizacji „Dom” i „Praca”, zachowując przy tym pełną dokładność środkowej części trasy. Ustawienie 0 m oznacza zachowanie całego śladu.</string>
     <string name="settings_trip_share_radius">Odległość przycięcia</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <string name="settings_trip_share_summary">Usuwa %1$d z zapisanych punktów zachowując %2$d. To %3$d m z początku i %4$d m z końca.</string>
@@ -905,7 +905,7 @@
     <string name="settings_trip_select_all">Zaznacz wszystkie</string>
     <string name="settings_trip_more">Więcej dla tej podróży</string>
     <string name="settings_trip_batch_title">Udostępnij wybrane podróże</string>
-    <string name="settings_trip_batch_explain">Podróże trafiają razem do jednego pliku zip. Każda jest przycinana o tę samą odległość: usuwane są wszystkie punkty w pobliżu jej startu, końca, celu oraz twojego Domu i Pracy, a środek zostaje w pełnej dokładności.</string>
+    <string name="settings_trip_batch_explain">Trasy są eksportowane łącznie w jednym pliku ZIP a każda z nich zostaje przycięta w ten sam sposób: usuwane są wszystkie punkty znajdujące się w pobliżu początku, końca, miejsca docelowego oraz lokalizacji „Dom” i „Praca”. Opcja „0 m” pozwala zachować je w całości.</string>
     <string name="settings_trip_batch_summary">Podróże w pliku zip: %1$d z %2$d. Usunięte punkty: %3$d. Zachowane punkty: %4$d.</string>
     <string name="settings_trip_batch_left_out">Pominięte bo są krótsze niż odległość przycięcia: %1$d. Mniejsza odległość może je zachować.</string>
     <string name="settings_trip_batch_none">Każda wybrana podróż jest krótsza niż odległość przycięcia więc nie zostaje nic do udostępnienia. Spróbuj wybrać krótszą trasę.</string>
@@ -1019,7 +1019,7 @@
     <string name="settings_bike_safe_hint">Trasy rowerowe preferują oznakowane trasy rowerowe, ścieżki rowerowe i ulice osiedlowe zamiast najszybszej drogi, tak jak wyznacza trasy rowerowe Google. Korzysta z mapy offline, jeśli została pobrana a w przeciwnym razie z tras dostępnych online. Opcja „Wyłącz” wyznacza najszybszą trasę rowerową bez dodatkowych ograniczeń.</string>
     <string name="settings_route_picker">Wybór trasy w stylu Google</string>
     <string name="settings_route_picker_hint">Pokazuje jedną trasę naraz, pozostałe po dotknięciu z czasami na mapie a Start na dole. Wyłącz aby wrócić do klasycznego panelu Veli który pokazuje wszystkie trasy naraz.</string>
-    <string name="settings_route_bar">Pasek drogi przed tobą</string>
+    <string name="settings_route_bar">Pasek trasy przed tobą</string>
     <string name="settings_route_bar_hint">Pasek obok mapy pokazujący ruch i to co czeka cię na dalszej części trasy. Pokazuje tylko to co Vela naprawdę wie, korki, sygnalizację, znaki stop, przejazdy kolejowe, progi zwalniające i kamery monitoringu. Tylko w pionie.</string>
     <string name="settings_font">Czcionka</string>
     <string name="settings_font_system">Czcionka systemowa</string>
@@ -1599,7 +1599,7 @@
     <string name="settings_location_test_stop">Stop</string>
     <string name="diag_location_test_name">Test lokalizacji</string>
     <string name="trip_back_to_start">Powrót do początku</string>
-    <string name="trip_start_point">Punkt wyjścia</string>
+    <string name="trip_start_point">Punkt początkowy</string>
     <string name="nav_turn_may_be_banned">Ten manewr może być niedozwolony. Sprawdź znaki.</string>
     <string name="nav_turn_may_be_banned_short">może nie być dozwolone</string>
     <string name="nav_no_signal">Brak sygnału</string>
@@ -1651,7 +1651,7 @@
     <string name="nav_route_updated_traffic">Trasa zaktualizowana z uwzględnieniem bieżącej sytuacji drogowej</string>
     <string name="nav_reached_stop">Osiągnąłeś %1$s</string>
     <string name="nav_reached_your_stop">Dotarłeś do swojego przystanku</string>
-    <string name="settings_auto_parking_bt_hint">Wymaga dostępu do funkcji „Urządzenia w pobliżu” aby odróżnić samochód od słuchawek oraz stałego dostępu do lokalizacji dzięki czemu działa nawet przy zamkniętej aplikacji Vela.</string>
+    <string name="settings_auto_parking_bt_hint">Wymaga dostępu do funkcji „Urządzenia w pobliżu” aby informować twój samochód ze słuchawek oraz stałego dostępu do lokalizacji dzięki czemu działa nawet przy zamkniętej aplikacji Vela.</string>
     <string name="settings_house_numbers_furthest">Najdalej (wolniej w dużych miastach)</string>
     <string name="settings_location_test_hint">Rejestruje każde ustalenie pozycji, każdy krok oraz położenie kropki w wybranym przedziale czasowym a następnie zatrzymuje się. Każdy test stanowi nową trasę na poniższej liście, gotową do udostępnienia.</string>
     <string name="settings_map_keys_crosshair_hint">Zaznacza miejsce naciśnięcia klawisza wyboru podczas korzystania z klawiszy mapy i znika kilka sekund po ostatnim naciśnięciu.</string>
@@ -1714,7 +1714,7 @@
     <string name="settings_backup_empty">Ten plik nie zawiera żadnych ustawień.</string>
     <string name="settings_bike_share_layer_hint">Wyświetla stacje wypożyczania rowerów miejskich (z dostępnymi jednośladami) w widoku ulicy, korzystając z otwartego serwisu Transitous. Stuknij wybraną stację, aby sprawdzić liczbę wolnych stanowisk. Dane są aktualizowane co minutę, gdy aplikacja Vela jest otwarta.</string>
     <string name="transit_nav_bike_take">Wypożycz rower w %1$s.</string>
-    <string name="transit_nav_bike_return">Zwróć to w %1$s.</string>
+    <string name="transit_nav_bike_return">Zwróć w %1$s.</string>
     <string name="settings_backup_title">Kopia zapasowa ustawień</string>
     <string name="settings_backup_hint">Utwórz kopię zapasową ustawień urządzenia Vela w pliku lub przywróć je na innym urządzeniu. Kopia obejmuje: motyw, mapę, jednostki miar, nawigację, komunikaty głosowe, ustawienia prywatności, czcionkę interfejsu oraz – opcjonalnie – lokalizacje takie jak „Dom”, „Praca” i inne zapisane miejsca. Importowanie danych zastępuje bieżące ustawienia tymi zawartymi w pliku i powoduje ponowne uruchomienie aplikacji Vela.</string>
     <string name="settings_backup_export_title">Eksportuj ustawienia</string>
@@ -1733,7 +1733,7 @@
     <string name="settings_open_now_default_hint">W przypadku wyszukiwania określonych typów miejsc takich jak kawiarnie czy pizzerie, domyślnie włączony jest filtr „Otwarte teraz”. Przy każdym wyniku wyświetlana jest jego nazwa oraz adres.</string>
     <string name="settings_result_tap_zoom">Powiększ wybrany element</string>
     <string name="settings_result_tap_zoom_hint">Gdy ta opcja jest wyłączona, po stuknięciu w pinezkę wyniku na mapie poziom powiększenia pozostaje bez zmian,a mapa przesuwa się tylko wtedy gdy pinezka miałaby zostać ukryta.</string>
-    <string name="settings_maps_links_owned">Link, który jest wyszarzony lub samoczynnie się wyłącza jest powiązany z usługą Google Maps lub aplikacją Google. Najpierw wyłącz opcję „Otwieraj obsługiwane linki w tej aplikacji” w ustawieniach domyślnych tej aplikacji.</string>
+    <string name="settings_maps_links_owned">Link który jest wyszarzony lub samoczynnie się wyłącza jest powiązany z usługą Google Maps lub aplikacją Google. Najpierw wyłącz opcję „Otwieraj obsługiwane linki w tej aplikacji” w ustawieniach domyślnych tej aplikacji.</string>
     <string name="settings_android_auto">Android Auto</string>
     <string name="settings_hub_android_auto_sub">Vela na ekranie Twojego samochodu</string>
     <string name="car_alt_title">Alternatywy dla Android Auto</string>
@@ -1754,7 +1754,7 @@
     <string name="car_check_record_yes_body">Android Auto wyświetla tylko te aplikacje nawigacyjne które zostały zainstalowane za pośrednictwem sklepu Play przy czym system Android traktuje taką instalację jako jedną.</string>
     <string name="car_check_record_body">Android Auto wyświetla tylko te aplikacje nawigacyjne które zostały zainstalowane za pośrednictwem sklepu Play. Instalacja za pomocą aplikacji King Installer liczy się jako jedna.</string>
     <string name="car_check_guide">Zapoznaj się z instrukcją konfiguracji</string>
-    <string name="car_check_manual">Kroki których Vela nie może sprawdzić</string>
+    <string name="car_check_manual">Etapy których Vela nie może sprawdzić</string>
     <string name="car_check_unknown_title">Nieznane źródła w Android Auto</string>
     <string name="car_check_unknown_body">W ustawieniach Android Auto stuknij dziesięciokrotnie pozycję „Wersja” a następnie w menu opcji programistycznych włącz ustawienie „Nieznane źródła”. Aplikacja Vela nie jest w stanie wykryć czy ta opcja jest włączona.</string>
     <string name="car_check_updates_title">Aktualizacje</string>
@@ -1769,7 +1769,7 @@
     <string name="car_prompt_body_no_play">Android Auto nie może działać na tym telefonie bez Usług Google Play. %1$s – bezpłatny zamiennik systemu Android Auto o otwartym kodzie źródłowym umożliwia wyświetlanie aplikacji Vela na ekranie w Twoim samochodzie.</string>
     <string name="car_prompt_open">Pokaż mi</string>
     <string name="settings_faster_auto_min">Tylko wtedy gdy oszczędzi co najmniej</string>
-    <string name="settings_faster_auto_min_any">Każdy</string>
+    <string name="settings_faster_auto_min_any">Dowolnie</string>
     <string name="settings_faster_auto_min_hint">Wciąż dostępna jest szybsza trasa która pozwala zaoszczędzić mniej a Switch i tak ją wybiera. Jeśli pytanie pozostaje bez odpowiedzi zostaje odrzucone.</string>
     <string name="settings_route_bar_hide_empty">Ukryj gdy przed nami nic nie ma</string>
     <string name="settings_route_bar_hide_empty_hint">Ukrywa pasek o ile na kolejnych 5 km nie ma żadnego z nich.</string>
@@ -1794,5 +1794,74 @@
     <string name="mapvm_google_refused">Google obecnie nie odpowiada na wyszukiwania. Spróbuj ponownie za chwilę.</string>
     <string name="mapvm_google_refused_open">Google obecnie nie udziela odpowiedzi na wyszukiwania. Poniższe wyniki pochodzą z otwartych danych mapowych.</string>
     <string name="mapvm_google_refused_none">Google obecnie nie odpowiada na wyszukiwania, a w otwartych danych mapowych nie ma żadnych informacji dotyczących „%1$s”.</string>
-    <string name="settings_faster_offer_smaller">Nadal oferują mniejsze oszczędności</string>
+    <string name="settings_faster_offer_smaller">Nadal oferuje mniejsze oszczędności</string>
+    <string name="car_save_parking">Zapisz miejsce parkingowe</string>
+    <string name="car_parking_saved">Miejsce parkingowe zapisane</string>
+    <string name="car_open_data">Wyniki z otwartych danych mapowych</string>
+    <string name="car_search_down">Wyszukiwanie obecnie nie działa</string>
+    <string name="car_phone_group">Przez telefon</string>
+    <string name="car_phone_map_setting">Pokaż mapę również na telefonie</string>
+    <string name="car_phone_map_setting_hint">Gdy ta opcja jest wyłączona, telefon wyświetla wskazówki dotyczące następnego skrętu zamiast mapy, gdy podłączony jest ekran samochodowy, i mapa w samochodzie działa płynniej.</string>
+    <string name="car_phone_title">Aplikacja Vela jest wyświetlana na ekranie Twojego samochodu</string>
+    <string name="car_phone_show_map">Pokaż mapę tutaj</string>
+    <string name="settings_places_source_no_google">Usługa Google jest wyłączona więc mapa korzysta z danych Vela. Po włączeniu usługi Google znów będziesz mieć możliwość wyboru.</string>
+    <string name="settings_open_soon">Uwzględnij miejsca które wkrótce zostaną otwarte</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="few">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="many">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="other">Het filter \'Nu open\' vermeldt ook plaatsen die de volgende %1$d minuten geopend zijn.</item>
+    </plurals>
+    <string name="settings_route_line_width">Pogrubienie linii trasy</string>
+    <string name="settings_route_line_width_normal">Normalne</string>
+    <string name="settings_route_line_width_thick">Pogrubione</string>
+    <string name="settings_route_line_width_hint">Pogrubiona linia trasy jest lepiej widoczna podczas jazdy.</string>
+    <string name="settings_route_line_width_extra">Mocne pogrubienie</string>
+    <string name="keep_updating_title">Zadbaj o aktualizacje Veli</string>
+    <string name="keep_updating_body">W 2027 roku system Android zacznie blokować aktualizacje aplikacji takich jak Vela, chyba że zostanie włączone odpowiednie ustawienie. Aktywacja tej opcji wymaga wykonania kilku kroków oraz odczekania jednego dnia.</string>
+    <string name="keep_updating_show_me">Pokaż mi jak</string>
+    <string name="keep_updating_never">Nie przypominaj mi</string>
+    <string name="update_not_installed_title">Aktualizacja nie została zainstalowana</string>
+    <string name="update_not_installed_body">Jeśli system Android zablokował tę aplikację, w instrukcji wskazano ustawienie które zezwala na pobieranie aktualizacji.</string>
+    <string name="settings_keep_updating_hint">W 2027 roku system Android zacznie blokować aktualizacje aplikacji takich jak Vela, chyba że w opcjach programistycznych zostanie włączone odpowiednie ustawienie.</string>
+    <string name="settings_keep_updating_dev_options">Otwórz opcje programistyczne</string>
+    <string name="settings_keep_updating_dev_off">Włącz opcje programistyczne</string>
+    <string name="settings_keep_updating_not_needed">W tym telefonie nie da się nic zrobić. Nie blokuje on aktualizacji aplikacji takich jak Vela.</string>
+    <string name="settings_keep_updating_build_number">Stuknij siedem razy w numer kompilacji aby włączyć opcje programistyczne.</string>
+    <string name="settings_speed_upcoming">Pokaż nadchodzące zmiany ograniczeń prędkości</string>
+    <string name="settings_speed_upcoming_hint">Wyświetla kolejne ograniczenie prędkości oraz odległość do niego na wyznaczonej trasie.</string>
+    <string name="settings_turn_instruction_text">Pisemne wskazówki na karcie manewru skrętu</string>
+    <string name="drive_options_title">Opcje jazdy</string>
+    <string name="drive_options_remember">Zapamiętaj na przyszłość</string>
+    <string name="settings_car_route_bar">Pasek trasy na ekranie samochodu</string>
+    <string name="settings_car_route_bar_hint">Wyświetla pasek trasy w systemie Android Auto, niezależnie od tego czy jest on włączony w telefonie. Na małym ekranie samochodowym pasek ten jest wąski.</string>
+    <string name="settings_turn_instruction_text_hint">Wyłączone, na karcie manewru skrętu znajdującej się na górze trasy pozostają jedynie strzałka, odległość, znaki drogowe i pasy ruchu. Wskazówki głosowe są oddzielne i nie ulegają zmianie.</string>
+    <string name="settings_zoom_to_turn_yaw">Skręć w stronę kolejnego zakrętu</string>
+    <string name="settings_speed_upcoming_distance">Zasięg podglądu: %1$s</string>
+    <string name="navservice_car_all_time">Zezwól na dostęp do lokalizacji przez cały czas aby mapa samochodowa działała nawet wtedy gdy telefon jest zablokowany.</string>
+    <string name="navservice_car_all_time_action">Zezwól</string>
+    <string name="car_all_time_title">Zezwolić na dostęp do lokalizacji przez cały czas?</string>
+    <string name="car_all_time_body">Gdy samochód nawiąże połączenie a telefon jest zablokowany, system Android zezwala aplikacji Vela na dostęp do twojej lokalizacji tylko wtedy gdy opcja ta jest włączona przez cały czas. Na kolejnym ekranie wybierz opcję „Zezwalaj zawsze”.</string>
+    <string name="car_all_time_continue">Kontynuuj</string>
+    <string name="car_all_time_denied">Bez tego mapa w samochodzie nie będzie w stanie Cię zlokalizować jeśli połączenie z autem nastąpi w momencie gdy telefon jest zablokowany.</string>
+    <string name="car_all_time_row_title">Lokalizacja przez cały czas</string>
+    <string name="car_all_time_row_body">Wymagane przy zablokowanym telefonie</string>
+    <string name="car_all_time_row_toast">Wybierz „Zezwalaj zawsze” na swoim telefonie</string>
+    <string name="settings_zoom_to_turn_yaw_hint">Mapa obraca się też w stronę odległego zakrętu, przez co strzałka nie jest już skierowana prosto w górę.</string>
+    <string name="drive_options_avoiding">Unikanie: %1$s</string>
+    <string name="settings_region_updates_metered_wifi">Uwzględnij sieci Wi-Fi z limitem danych</string>
+    <string name="settings_region_updates_metered_wifi_hint">Dokonaj również aktualizacji w przypadku sieci Wi-Fi oznaczonych jako taryfowe, np. hotspotów w telefonie.</string>
+    <string name="car_home_unset">Najpierw ustaw lokalizację dla Dom w telefonie</string>
+    <string name="car_work_unset">Najpierw ustaw lokalizację dla Praca w telefonie</string>
+    <string name="settings_takeout_notice">miejsca dla %1$s</string>
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Import wstrzymany. %1$d miejsce zachowano w %2$s.</item>
+        <item quantity="few">Import wstrzymany. %1$d miejsc zachowano w %2$s.</item>
+        <item quantity="many">Import wstrzymany. %1$d miejsc zachowano w %2$s.</item>
+        <item quantity="other">Importeren gestopt. %1$d plaatsen behouden in %2$s.</item>
+    </plurals>
+    <string name="car_screen_group">Ekran samochodowy</string>
+    <string name="place_at_this_place">W tym miejscu</string>
+    <string name="settings_voice_bluetooth">Odtwarzaj głos przez Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Funkcja jest wyłączona – wskazówki nawigacyjne są odtwarzane z telefonu gdy samochód lub zestaw słuchawkowy są połączone przez Bluetooth. Nie ma to wpływu na połączenia telefoniczne ani na działanie Android Auto.</string>
 </resources>

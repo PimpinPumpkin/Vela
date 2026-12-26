@@ -63,6 +63,7 @@ object GoogleTransport {
             GoogleUsage.record(
                 request.tag(GoogleUsage.Kind::class.java)?.name
                     ?: GoogleUsage.kindOf(request.url.host, request.url.encodedPath, request.url.encodedQuery),
+                url = if (GoogleUsage.trace != null) request.url.toString() else null,
             )
         }
         if (t == null || !carries(request.url.host)) return@Interceptor chain.proceed(request)

@@ -333,6 +333,8 @@
     <string name="settings_region_updates_off">Never on its own</string>
     <string name="settings_region_updates_wifi">On Wi-Fi</string>
     <string name="settings_region_updates_mobile">On Wi-Fi and mobile data</string>
+    <string name="settings_region_updates_metered_wifi">Include metered Wi-Fi</string>
+    <string name="settings_region_updates_metered_wifi_hint">Also update on Wi-Fi marked as metered, like a phone\'s hotspot.</string>
     <string name="settings_offline_places_with_downloads">Include places with downloads</string>
     <string name="settings_offline_route_strip">Save the map along the route</string>
     <string name="settings_offline_route_strip_hint">A drive that starts with signal saves the map along its route, so it still shows without one. The map server gets the route\'s tiles all at once.</string>
@@ -422,12 +424,14 @@
     <string name="settings_car_speed_hint">Off, the car screen shows the posted limit alone; the car has its own speedometer.</string>
     <string name="settings_car_lanes">Lane guidance on the car screen</string>
     <string name="settings_car_lanes_hint">Off, the car\'s turn card leaves out the lane arrows, so it does not grow as a turn comes near. The phone still shows them.</string>
+    <string name="settings_car_route_bar">Road ahead bar on the car screen</string>
+    <string name="settings_car_route_bar_hint">Shows the road ahead bar on Android Auto, whether or not it is on for the phone. On a small car screen it is narrow.</string>
     <string name="mapvm_area_pack_big">Offline search here uses the place pack for all of %1$s. Get it from Settings > Offline maps.</string> <!-- format: %1$s country or state name -->
     <string name="settings_places_shared_pack">Places cover all of %1$s (%2$s)</string> <!-- format: %1$s country or state name, %2$s a size like "1.9 GB" -->
     <string name="settings_routing_places_downloading">Saving places · %1$d%%</string> <!-- format -->
     <string name="settings_get_places">Get places</string>
     <string name="settings_update_places">Update places</string>
-    <string name="settings_routing_update_available">Installed · places update available</string>
+    <string name="settings_routing_update_available">Installed · update available</string>
     <string name="settings_routing_size_installed_here">About %1$s once installed · covers your location</string> <!-- format -->
     <string name="settings_routing_size_installed">About %1$s once installed</string> <!-- format -->
     <string name="settings_storage_title">Storage</string>
@@ -487,6 +491,7 @@
     <string name="settings_places_source_open_hint">Icons come from Vela\'s own data. Panning never contacts Google, and it works offline.</string>
     <string name="settings_places_source_google_hint">Icons come from Google. Every pan sends your map position to Google, and nothing draws offline.</string>
     <string name="settings_places_source_both_hint">Vela\'s icons, plus anything extra Google has once you stop panning.</string>
+    <string name="settings_places_source_no_google">Google is off, so the map uses Vela data. Your choice comes back when Google is on.</string>
     <string name="settings_places_source_note">Searching, or tapping a place, still asks Google for hours, reviews and photos whichever you pick.</string>
     <string name="settings_places_source_more">Learn more</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
@@ -695,6 +700,7 @@
     <string name="place_origin_unlinked">From %1$s · not matched on Google</string>
     <string name="place_origin_plain">From %1$s</string>
     <string name="place_also_at_location">Also at this location</string>
+    <string name="place_at_this_place">At this place</string>
     <string name="place_open">Open</string>
     <string name="place_people_also_search">People also search for</string>
     <string name="place_photo_caption">Photo · %1$s</string> <!-- format -->
@@ -848,6 +854,11 @@
     <string name="search_open_now_none">Nothing is open now. Showing all results.</string>
     <string name="settings_open_now_default">Open now on by default</string>
     <string name="settings_open_now_default_hint">Searches for a kind of place, like coffee or pizza, start with the Open now filter on. Names and addresses show every result.</string>
+    <string name="settings_open_soon">Include places opening soon</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">The Open now filter also keeps places that open in the next %1$d minute.</item>
+        <item quantity="other">The Open now filter also keeps places that open in the next %1$d minutes.</item>
+    </plurals>
     <string name="mapscreen_more_results">More results</string>
     <string name="mapscreen_other_locations">Show other locations</string>
     <string name="settings_other_locations_auto">Find other locations automatically</string>
@@ -1077,6 +1088,12 @@
     <string name="navservice_channel_turns_name">Spoken turn alerts</string>
     <string name="navservice_channel_car_name">Car connection</string>
     <string name="navservice_car_title">Connected to your car</string>
+    <string name="navservice_car_all_time">Allow location all the time so the car map works when the phone is locked.</string>
+    <string name="navservice_car_all_time_action">Allow</string>
+    <string name="car_all_time_title">Allow location all the time?</string>
+    <string name="car_all_time_body">When your car connects while the phone is locked, Android only lets Vela see your location if it\'s allowed all the time. On the next screen, choose \"Allow all the time\".</string>
+    <string name="car_all_time_continue">Continue</string>
+    <string name="car_all_time_denied">Without it, the car map can\'t find you if the car connects while the phone is locked.</string>
 
     <string name="update_available_title">Vela %1$s is available</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
@@ -1160,6 +1177,8 @@
     <!-- Android Auto -->
     <string name="car_search">Search</string>
     <string name="car_search_hint">Type to search for a destination</string>
+    <string name="car_home_unset">Set Home on your phone first</string>
+    <string name="car_work_unset">Set Work on your phone first</string>
     <string name="car_go">Go</string>
     <string name="car_map_reloading">Loading the map</string>
     <string name="car_end">End</string>
@@ -1191,6 +1210,9 @@
     <string name="car_setting_lanes">Lane guidance</string>
     <string name="car_location_title">Allow location</string>
     <string name="car_location_body">Vela needs it to show where you are and give directions</string>
+    <string name="car_all_time_row_title">Location all the time</string>
+    <string name="car_all_time_row_body">Needed with the phone locked</string>
+    <string name="car_all_time_row_toast">Choose \"Allow all the time\" on your phone</string>
     <string name="car_location_denied">Location is off. Turn it on for Vela in your phone\'s settings.</string>
     <string name="car_no_route">No route available. Check your location.</string>
     <string name="map_parking_saved">Parking spot saved</string>
@@ -1316,6 +1338,8 @@
     <string name="settings_voice_volume_louder">Louder</string>
     <string name="settings_voice_volume_loudest">Loudest</string>
     <string name="settings_voice_volume_hint">How loud spoken directions play over your media, with the Vela voice or a voice from your phone.</string>
+    <string name="settings_voice_bluetooth">Play voice over Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Off, directions play from the phone while a car or headset is connected over Bluetooth. Calls and Android Auto are not affected.</string>
     <string name="place_avoid_not_honored">These routes may still use tolls, highways, or ferries: Google could not be reached to route around them, and the open router cannot. In a downloaded area Vela avoids them offline.</string>
     <string name="settings_lists_export_hint">Back up your lists to a file, or restore them on another device. Import also takes a list from Google Takeout\'s Saved folder (one CSV per list); each place in it is looked up, so it needs a connection.</string>
     <string name="settings_backup_title">Settings backup</string>
@@ -1360,6 +1384,12 @@
         <item quantity="other">%1$d places need Google to be looked up, so %2$s was not made.</item>
     </plurals>
     <string name="settings_takeout_busy">A list is still being imported, so wait for it to finish first.</string>
+    <string name="settings_takeout_notice">places for %1$s</string> <!-- format: the list name; shown after "Downloading" in the download notice -->
+    <!-- format: the count of places, then the list's name -->
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Import stopped. %1$d place kept in %2$s.</item>
+        <item quantity="other">Import stopped. %1$d places kept in %2$s.</item>
+    </plurals>
     <string name="settings_places_imported">Imported %1$d place(s)</string> <!-- format -->
     <string name="settings_no_lists">No lists to export yet</string>
     <string name="mapvm_export_lists_subject">Vela lists (%1$d)</string>
@@ -1545,7 +1575,7 @@
     <string name="settings_hub_search_sub">Voice search, speech models and quick search buttons</string>
     <string name="settings_android_auto">Android Auto</string>
     <string name="settings_hub_android_auto_sub">Vela on your car\'s screen</string>
-    <!-- Settings > Android Auto. The page and the card are behind the carReadiness switch (SPEC 10.6). -->
+    <!-- Settings > Android Auto. The readiness check on the page and the card are behind the carReadiness switch (SPEC 10.6). -->
     <string name="car_alt_title">Android Auto replacements</string>
     <!-- Under each Android Auto replacement's name, the same line for every app -->
     <string name="car_alt_body">Free and open source. It shows Vela on your car\'s screen in place of Android Auto.</string>
@@ -1575,6 +1605,8 @@
     <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
     <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
     <string name="car_check_no_play_body">It needs Google Play services.</string>
+    <!-- Settings > Android Auto: the group of switches that change only the car screen -->
+    <string name="car_screen_group">Car screen</string>
     <string name="car_phone_group">On the phone</string>
     <string name="car_phone_map_setting">Show the map on the phone too</string>
     <string name="car_phone_map_setting_hint">When this is off, the phone shows the next turn in place of its map while a car screen is connected, and the car\'s map runs smoother.</string>
@@ -1587,6 +1619,18 @@
     <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
     <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
     <string name="car_prompt_open">Show me</string>
+    <!-- Keep Vela updating: KeepUpdatingPrompt.kt, AboutSettings.kt -->
+    <string name="keep_updating_title">Keep Vela updating</string>
+    <string name="keep_updating_body">In 2027, Android will start blocking updates of apps like Vela unless a setting is on. Turning it on takes a few steps and a one-day wait.</string>
+    <string name="keep_updating_show_me">Show me how</string>
+    <string name="keep_updating_never">Don\'t remind me</string>
+    <string name="update_not_installed_title">The update didn\'t install</string>
+    <string name="update_not_installed_body">If Android blocked it, the guide shows the setting that lets updates through.</string>
+    <string name="settings_keep_updating_hint">In 2027, Android will start blocking updates of apps like Vela unless a setting in Developer options is on.</string>
+    <string name="settings_keep_updating_dev_options">Open Developer options</string>
+    <string name="settings_keep_updating_dev_off">Turn on Developer options</string>
+    <string name="settings_keep_updating_not_needed">Nothing to do on this phone. It doesn\'t block updates of apps like Vela.</string>
+    <string name="settings_keep_updating_build_number">Tap Build number seven times to turn on Developer options.</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>
@@ -1607,6 +1651,11 @@
     <string name="settings_road_label_bar">Above the bottom bar</string>
     <string name="settings_road_label_puck">Under the arrow</string>
     <string name="settings_road_label_inbar">Inside the bottom bar</string>
+    <string name="settings_route_line_width">Route line thickness</string>
+    <string name="settings_route_line_width_normal">Normal</string>
+    <string name="settings_route_line_width_thick">Thick</string>
+    <string name="settings_route_line_width_extra">Extra thick</string>
+    <string name="settings_route_line_width_hint">A thicker route line is easier to see while you drive.</string>
     <string name="settings_puck_size">Arrow size</string>
     <string name="settings_puck_size_normal">Normal</string>
     <string name="settings_puck_size_large">Large</string>
@@ -1674,6 +1723,9 @@
     <string name="settings_turn_declutter">Simplify the map in turns</string>
     <string name="settings_turn_declutter_hint">While the map swings through a turn, only street names stay on it. Places, signs and cameras come back as soon as it settles. Keeps turns smooth on slower phones.</string>
     <string name="settings_route_trail_hint">Keeps the part of the route you have already driven drawn in gray behind the arrow. Off hides it, so only the road ahead is drawn.</string>
+    <string name="settings_speed_upcoming">Show upcoming speed limit changes</string>
+    <string name="settings_speed_upcoming_hint">Shows the next speed limit and distance ahead on your route.</string>
+    <string name="settings_speed_upcoming_distance">Look-ahead distance: %1$s</string>
     <string name="settings_bike_safe">Bike routes prefer bike lanes and quiet streets</string>
     <string name="settings_bike_safe_hint">Cycling routes favor signed cycle routes, bike lanes and residential streets over the fastest road, the way Google routes bikes. Uses the offline map where you have one downloaded, otherwise an open router online. Off gives the plain fastest bike route.</string>
     <string name="settings_route_picker">Google-style route picker</string>
@@ -1684,6 +1736,8 @@
     <string name="route_no_tolls">No tolls</string>
     <string name="settings_turn_arrows">Turn arrows on the route</string>
     <string name="settings_turn_arrows_hint">Short arrows on the route at the turns ahead while you drive.</string>
+    <string name="settings_turn_instruction_text">Written directions on the turn card</string>
+    <string name="settings_turn_instruction_text_hint">Off, the turn card at the top of a drive keeps only its arrow, distance, road signs and lanes; spoken directions are separate and do not change.</string>
     <string name="settings_route_bar">Road ahead bar</string>
     <string name="settings_route_bar_hint">A strip beside the map showing traffic and what is coming up on the rest of your route. Shows only what Vela actually knows: congestion, lights, stop signs, level crossings, speed bumps and surveillance cameras. Portrait only.</string>
     <string name="settings_route_bar_hide_empty">Hide when nothing is ahead</string>
@@ -1814,7 +1868,9 @@
     <string name="settings_fused_position">FreeFused</string>
     <string name="settings_fused_position_hint">Guidance blends the GPS fix with the speed and heading the GPS measures, so a jump off a tall building is ignored. Off follows the raw GPS fix, as Vela did before.</string>
     <string name="settings_zoom_to_turn">Zoom to the next turn</string>
-    <string name="settings_zoom_to_turn_hint">The map zooms out until the next turn sits just under the turn card, turns toward a turn off to the side, and zooms back in as you near it. Made for long stretches between turns; street names and traffic lights do not show that far out. On the car screen too.</string>
+    <string name="settings_zoom_to_turn_hint">The map zooms out until the next turn sits just under the turn card, and back in as you near it. Made for long stretches between turns; street names and traffic lights do not show that far out. On the car screen too.</string>
+    <string name="settings_zoom_to_turn_yaw">Turn toward the next turn</string>
+    <string name="settings_zoom_to_turn_yaw_hint">The map also turns toward a far turn off to the side, so the arrow no longer points straight up.</string>
     <string name="settings_zoom_to_turn_floor">Zoom out as far as</string>
     <string name="settings_zoom_to_turn_floor_town">Town</string>
     <string name="settings_zoom_to_turn_floor_region">Region</string>
@@ -1900,6 +1956,9 @@
     <string name="place_avoid_short_highways">Highways</string>
     <string name="place_avoid_short_ferries">Ferries</string>
     <string name="place_avoid_short_cameras">Cameras</string>
+    <string name="drive_options_title">Drive options</string>
+    <string name="drive_options_remember">Remember for next time</string>
+    <string name="drive_options_avoiding">Avoiding: %1$s</string>
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>

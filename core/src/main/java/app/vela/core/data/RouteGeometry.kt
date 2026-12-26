@@ -75,9 +75,14 @@ object RouteGeometry {
     // a few meters to a lane's width short of the junction's middle.
     internal const val STOP_AT_TURN_M = 30.0
     internal const val STOP_PAST_TURN_M = 5.0
-    /** A sign with no known road counts past the turn only this far: on the junction's own node.
-     *  Further on it can as well hold the street or the lot the car turns into. */
-    internal const val STOP_NO_ROAD_PAST_M = 1.5
+    /** A sign with no known road counts past the turn this far: the radius the map takes for a
+     *  junction's own node (`RouteProjection.STOP_JUNCTION_NODE_M`). Such a sign is on the
+     *  junction's node or is an all-way stop, and either holds the car too; the route's corner can
+     *  sit a few meters off the node, so a tighter limit dropped signs the map draws at the corner.
+     *  The `stopNoRoadPastM` dial. */
+    internal const val STOP_NO_ROAD_PAST_M = 5.0
+    internal fun stopNoRoadPastM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("stopNoRoadPastM", STOP_NO_ROAD_PAST_M).takeIf { it.isFinite() }?.coerceIn(0.0, STOP_PAST_TURN_M) ?: STOP_NO_ROAD_PAST_M
     private val json = Json { ignoreUnknownKeys = true }
 
     /** The FOSSGIS OSRM backend for each mode. Transit has none → null geometry. */
@@ -425,6 +430,9 @@ object RouteGeometry {
         val dur = r["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
         val cum by lazy { app.vela.core.nav.RouteProjection.cumulative(poly) }
         var along = 0.0 // where the step sits on the line: the steps of every leg tile it in order
+        // Steps at a node where no other road the car may take meets the route: a rename there is
+        // the road's own bend ([bentRenames]).
+        val curveOnly = HashSet<LatLng>()
         val raw = (r["legs"]?.jsonArray ?: return null).flatMap { leg ->
             val steps: List<JsonObject> =
                 leg.jsonObject["steps"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
@@ -438,6 +446,9 @@ object RouteGeometry {
                 val prevRef = app.vela.core.nav.signedRefList(steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull)
                 osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1)) { cornerAt(poly, cum, here) }
                     ?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
+                    ?.also { m ->
+                        if (junctionRoads(s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject)?.isEmpty() == true) curveOnly += m.location
+                    }
             }
         }
         // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
@@ -462,7 +473,7 @@ object RouteGeometry {
                 maneuvers += foldVia(prev, m)
             }
         }
-        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers)))))))))
+        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers, curveOnly)))))))))
         maneuvers.clear(); maneuvers.addAll(consolidated)
         if (maneuvers.size < 2) return null
         return Route(
@@ -475,6 +486,9 @@ object RouteGeometry {
             summary = maneuvers.filter { it.road != null }.maxByOrNull { it.distanceMeters }?.road,
             diverges = r["legs"]?.jsonArray?.flatMap { leg ->
                 leg.jsonObject["steps"]?.jsonArray?.flatMap { divergesOf(it.jsonObject) }.orEmpty()
+            }.orEmpty(),
+            passLanes = r["legs"]?.jsonArray?.flatMap { leg ->
+                leg.jsonObject["steps"]?.jsonArray?.flatMap { passLanesOf(it.jsonObject) }.orEmpty()
             }.orEmpty(),
         )
     }
@@ -503,18 +517,20 @@ object RouteGeometry {
     }
 
     /**
-     * The ramps and fork branches that leave a freeway at the junctions a step passes, after its
-     * own (OSRM's `intersections[1..]`): at a junction whose road out is a motorway (`classes`),
-     * each road other than the ones in and out that the car may enter (`entry`) and that leaves
-     * within 90 degrees of straight on, on the side its bearing lies from the road out. An
-     * on-ramp joining the freeway points back and cannot be entered, so it is not one.
+     * The roads that leave the route's road at the junctions a step passes, after its own (OSRM's
+     * `intersections[1..]`): each road other than the ones in and out that the car may enter
+     * (`entry`) and that leaves within 90 degrees of straight on, on the side its bearing lies
+     * from the road out. An on-ramp joining the freeway points back and cannot be entered, so it
+     * is not one. [app.vela.core.model.Diverge.freeway] where the road out is a motorway
+     * (`classes`); the FOSSGIS server sends no classes, and there [freewayDiverges] reads the
+     * junction's road class from the matcher's road pieces instead.
      */
     internal fun divergesOf(step: JsonObject): List<app.vela.core.model.Diverge> {
         val ixs = step["intersections"]?.jsonArray ?: return emptyList()
         val out = ArrayList<app.vela.core.model.Diverge>()
         for (k in 1 until ixs.size) {
             val ix = ixs[k] as? JsonObject ?: continue
-            if (ix["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "motorway" } != true) continue
+            val motorway = ix["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "motorway" } == true
             val loc = ix["location"]?.jsonArray ?: continue
             val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: continue
             val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: continue
@@ -527,8 +543,80 @@ object RouteGeometry {
             for (b in bearings.indices) {
                 if (b == inAt || b == outAt || entry?.getOrNull(b) != true || bearings[b].isNaN()) continue
                 if (kotlin.math.abs(bearingDelta(ahead, bearings[b])) >= 90.0) continue
-                out += app.vela.core.model.Diverge(LatLng(lat, lng), left = bearingDelta(bearings[outAt], bearings[b]) < 0.0)
+                out += app.vela.core.model.Diverge(LatLng(lat, lng), left = bearingDelta(bearings[outAt], bearings[b]) < 0.0, freeway = motorway)
             }
+        }
+        return out
+    }
+
+    /**
+     * [diverges] with each one not yet on a freeway marked as one where the matcher's road piece
+     * that begins at its junction, within [reachM], is in Valhalla's `motorway` class ([edges], the
+     * pieces under the open route's own line, asked for its turn names: `ValhallaRouter.edges`).
+     * Valhalla puts a link between two motorways in that class too, as OSRM's `motorway` class
+     * does, and a link to any other road in that road's class. A junction with no piece beginning
+     * near it stays as it was. Off ([on], dial `divergeEdges`), only the open router's own classes
+     * count. A road piece's class is the road the route stays on there, so a town street's
+     * junctions stay off the lane advice.
+     */
+    internal fun freewayDiverges(
+        diverges: List<app.vela.core.model.Diverge>, edges: List<ValhallaRouter.Edge>,
+        on: Boolean = divergeEdges(), reachM: Double = divergeEdgeM(),
+    ): List<app.vela.core.model.Diverge> {
+        if (!on || diverges.all { it.freeway } || edges.none { it.roadClass != null }) return diverges
+        // The pieces' starts in cells at least [reachM] across all along the route (sized at its
+        // junction farthest from the equator), so a junction's piece is in its own cell or one
+        // beside it.
+        val farLat = diverges.maxOf { kotlin.math.abs(it.at.lat) }
+        val cellLat = reachM / 111_320.0
+        val cellLng = reachM / (111_320.0 * kotlin.math.cos(Math.toRadians(farLat)).coerceAtLeast(0.05))
+        fun key(i: Long, j: Long) = (i shl 32) xor (j and 0xffffffffL)
+        val cells = HashMap<Long, MutableList<Int>>()
+        edges.forEachIndexed { k, e ->
+            cells.getOrPut(key(kotlin.math.floor(e.begin.lat / cellLat).toLong(), kotlin.math.floor(e.begin.lng / cellLng).toLong())) { ArrayList(1) } += k
+        }
+        return diverges.map { d ->
+            if (d.freeway) return@map d
+            val ci = kotlin.math.floor(d.at.lat / cellLat).toLong(); val cj = kotlin.math.floor(d.at.lng / cellLng).toLong()
+            var best: ValhallaRouter.Edge? = null; var bestD = reachM
+            for (di in -1L..1L) for (dj in -1L..1L) cells[key(ci + di, cj + dj)]?.forEach { k ->
+                val dist = edges[k].begin.distanceTo(d.at)
+                if (dist <= bestD) { best = edges[k]; bestD = dist }
+            }
+            if (best?.roadClass == FREEWAY_CLASS) d.copy(freeway = true) else d
+        }
+    }
+
+    /** Valhalla's `edge.road_class` for a motorway and the links between motorways ([freewayDiverges]). */
+    internal const val FREEWAY_CLASS = "motorway"
+    /** How far a junction may be from the start of the road piece that leaves it ([freewayDiverges]). */
+    const val DIVERGE_EDGE_M = 15.0
+
+    /** Dial `divergeEdges` (on): the matcher's road class marks the open router's freeway
+     *  junctions where the router gives none ([freewayDiverges]). */
+    internal fun divergeEdges(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("divergeEdges", 1.0) >= 0.5
+
+    /** Dial `divergeEdgeM` ([DIVERGE_EDGE_M], 2 to 50). */
+    internal fun divergeEdgeM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("divergeEdgeM", DIVERGE_EDGE_M).takeIf { it.isFinite() }?.coerceIn(2.0, 50.0) ?: DIVERGE_EDGE_M
+
+    /**
+     * The lanes at the junctions step [step] passes through after its own (OSRM's
+     * `intersections[1..]`, [ixLanes]), where at least two lanes are given and some go the route's
+     * way and some do not. A freeway split the map draws as ramps off a main line that runs
+     * straight on has no step, and its lanes are only here.
+     */
+    internal fun passLanesOf(step: JsonObject): List<app.vela.core.model.PassLanes> {
+        val ixs = step["intersections"]?.jsonArray ?: return emptyList()
+        val out = ArrayList<app.vela.core.model.PassLanes>()
+        for (k in 1 until ixs.size) {
+            val ix = ixs[k] as? JsonObject ?: continue
+            val lanes = ixLanes(ix)
+            if (lanes.size < 2 || lanes.none { it.valid } || lanes.all { it.valid }) continue
+            val loc = ix["location"]?.jsonArray ?: continue
+            val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: continue
+            val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: continue
+            out += app.vela.core.model.PassLanes(LatLng(lat, lng), lanes)
         }
         return out
     }
@@ -696,10 +784,13 @@ object RouteGeometry {
      * becomes 2nd Street" round a 90 degree corner) came out as a silent rename while Google says
      * "Turn left onto 2nd St", and a left from one street onto another read "straight" and went
      * unsaid. Measured on [poly], which the steps tile, as the most the line turns within
-     * [RENAME_TURN_REACH_M] of the step. A curve that keeps its name stays silent.
+     * [RENAME_TURN_REACH_M] of the step. A curve that keeps its name stays silent, and so does a
+     * rename at a node no other road meets, whichever way it runs ([curveOnly], from the step's
+     * intersection; dial `renameCurveOnly`): there Google writes "X turns left and becomes Y".
      */
-    internal fun bentRenames(poly: List<LatLng>, list: List<Maneuver>): List<Maneuver> {
+    internal fun bentRenames(poly: List<LatLng>, list: List<Maneuver>, curveOnly: Set<LatLng> = emptySet()): List<Maneuver> {
         if (poly.size < 2 || list.size < 3) return list
+        val curveQuiet = renameCurveOnly()
         val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
         val total = cum.last()
         var along = 0.0
@@ -711,6 +802,10 @@ object RouteGeometry {
             if (i == 0 || i == list.lastIndex || m.type != ManeuverType.CONTINUE || road.isNullOrBlank() || prev == null ||
                 app.vela.core.model.continueHasGenuineFork(m.lanes) || here < RENAME_TURN_REACH_M || here > total - RENAME_TURN_REACH_M ||
                 road.equals(prev.road ?: prev.ref, ignoreCase = true)) return@mapIndexed m
+            // No other road meets it there: the road bends and takes another name, which Google
+            // writes "X turns left and becomes Y" and does not say as a turn.
+            // A ramp's end (an unnamed step before) keeps its turn.
+            if (curveQuiet && m.location in curveOnly && (prev.road ?: prev.ref) != null) return@mapIndexed m
             val bend = cornerAt(poly, cum, here) ?: return@mapIndexed m
             if (kotlin.math.abs(bend) < RENAME_TURN_DEG) return@mapIndexed m
             val sharp = kotlin.math.abs(bend) >= RENAME_SHARP_DEG
@@ -1428,7 +1523,12 @@ object RouteGeometry {
                 }
                 var stopsBefore = emptyList<Double>()
                 var stopAtTurn = false
-                val turnAlong = if (stops.isEmpty()) 0.0 else cum[toIdx]
+                // At the step's own point on the line, which can lie between two vertices: measured
+                // from the nearest vertex, a sign on the corner read as past it and was left out.
+                val turnAlong = if (stops.isEmpty()) 0.0 else {
+                    val lo = maxOf(fromIdx, toIdx - 1); val up = minOf(poly.size - 1, toIdx + 1)
+                    app.vela.core.nav.RouteProjection.alongMeters(poly.subList(lo, up + 1), cum.copyOfRange(lo, up + 1), m.location, STEP_PLACE_OFF_M) ?: cum[toIdx]
+                }
                 // From STOP_AT_TURN_M past the step before: a sign just past a corner the car has
                 // turned at holds the traffic coming the other way, or is that corner's.
                 val fromAlong = if (stops.isEmpty()) 0.0 else maxOf(cum[fromIdx] + STOP_AT_TURN_M, turnAlong - LIGHT_APPROACH_M)
@@ -1441,12 +1541,13 @@ object RouteGeometry {
                     val sub = poly.subList(fromIdx, hi + 1)
                     val subCum = cum.copyOfRange(fromIdx, hi + 1)
                     val stopClusters = ArrayList<Pair<LatLng, Double>>()
+                    val noRoadPast = stopNoRoadPastM()
                     for (c in stops) {
                         if (c.kind != TrafficControl.Kind.STOP) continue
                         val reach = if (c.roadBearingDeg == null) app.vela.core.nav.RouteProjection.STOP_NO_BEARING_M else app.vela.core.nav.RouteProjection.STOP_ON_ROUTE_M
                         val at = app.vela.core.nav.RouteProjection.alongMeters(sub, subCum, c.loc, reach) ?: continue
                         if (at < fromAlong || at > turnAlong + STOP_PAST_TURN_M) continue
-                        if (c.roadBearingDeg == null && at > turnAlong + STOP_NO_ROAD_PAST_M) continue
+                        if (c.roadBearingDeg == null && at > turnAlong + noRoadPast) continue
                         // The approach's heading, also for a sign on the junction's own node.
                         val heading = app.vela.core.nav.RouteProjection.bearingAt(sub, subCum, minOf(at, turnAlong - 1.0))
                         if (c.roadBearingDeg != null && !app.vela.core.nav.RouteProjection.alignedWithRoad(heading, c.roadBearingDeg)) continue
@@ -1652,13 +1753,7 @@ object RouteGeometry {
      */
     private fun stepLanes(s: JsonObject, at: LatLng): List<Lane> {
         val ixs = s["intersections"]?.jsonArray ?: return emptyList()
-        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> =
-            ix.jsonObject["lanes"]?.jsonArray?.mapNotNull { el ->
-                val o = el.jsonObject
-                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
-                    ?: return@mapNotNull null
-                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
-            }.orEmpty()
+        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> = (ix as? JsonObject)?.let(::ixLanes).orEmpty()
         val own = ixs.firstOrNull()?.let(::lanesOf).orEmpty()
         if (own.size < 2 || !own.all { it.valid }) return own
         val approach = s["maneuver"]?.jsonObject?.get("bearing_before")?.jsonPrimitive?.doubleOrNull ?: return own
@@ -1674,6 +1769,15 @@ object RouteGeometry {
         }
         return own
     }
+    /** The lanes OSRM gives at junction [ix] (`lanes`), each valid where it goes the route's way. */
+    private fun ixLanes(ix: JsonObject): List<Lane> =
+        ix["lanes"]?.jsonArray?.mapNotNull { el ->
+            val o = el.jsonObject
+            val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                ?: return@mapNotNull null
+            Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
+        }.orEmpty()
+
     /** How far past a step's first carriageway its second one is looked for, in meters. */
     private const val DIVIDED_LANES_M = 30.0
     /** The second carriageway lies within this of straight on from the approach, in degrees. */
@@ -1795,6 +1899,31 @@ object RouteGeometry {
         "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest",
         "n", "s", "e", "w", "ne", "nw", "se", "sw",
     )
+
+    /** The headings, away from the junction, of the roads at a step's node other than the route's
+     *  way in and way out, whichever way they run (a one-way street toward the node is one), from
+     *  OSRM's `intersections[0]`: empty where the road only bends there. Null with no bearings or
+     *  no way in or out. */
+    internal fun junctionRoads(ix: JsonObject?): List<Double>? {
+        val bearings = ix?.get("bearings")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull ?: return null } ?: return null
+        val inAt = ix["in"]?.jsonPrimitive?.intOrNull ?: return null
+        val outAt = ix["out"]?.jsonPrimitive?.intOrNull ?: return null
+        if (inAt !in bearings.indices || outAt !in bearings.indices) return null
+        return bearings.indices.filter { k -> k != inAt && k != outAt }.map { bearings[it] }
+    }
+
+    /** Dial `renameCurveOnly` (on): a rename where no other road meets the route stays a rename,
+     *  however the road bends there ([bentRenames], `ValhallaRouter.carRenameBend`). */
+    internal fun renameCurveOnly(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("renameCurveOnly", 1.0) >= 0.5
+
+    /** Dial `renameSlightQuiet` (on): the map matcher's slight bend onto a road of another name,
+     *  with no road going on ahead, is a rename (`ValhallaRouter.carRenameBend`). */
+    internal fun renameSlightQuiet(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("renameSlightQuiet", 1.0) >= 0.5
+
+    /** Dial `renameSlightMaxDeg` ([CURVE_QUIET_DEG], 10 to 59): the most a slight bend onto a road of
+     *  another name may turn and still be a rename. Under [RENAME_TURN_DEG]. */
+    internal fun renameSlightMaxDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("renameSlightMaxDeg", CURVE_QUIET_DEG).coerceIn(10.0, 59.0)
 
     /** Whether a road the car may enter, other than the route's, leaves the step's junction within
      *  [RIVAL_AHEAD_DEG] of straight on, or within [RIVAL_RATIO] times the route's own angle off
@@ -2399,6 +2528,15 @@ object RouteGeometry {
     internal fun turnRank(r: Route, back: (Route) -> Boolean, now: (Route) -> Boolean): Int =
         if (!back(r)) 0 else if (now(r)) 2 else 1
 
+    /** A reroute's [sorted] routes with the first of them that turns the car round no more than
+     *  [lead], the route [forwardPick] chose, moved to the front. The sort is by time alone, and put
+     *  a route that turns round a minute sooner ahead of the one that goes on. */
+    internal fun leadFirst(sorted: List<Route>, lead: Route, rank: (Route) -> Int): List<Route> {
+        val most = rank(lead)
+        val first = sorted.firstOrNull { rank(it) <= most } ?: return sorted
+        return if (first === sorted.first()) sorted else listOf(first) + sorted.filter { it !== first }
+    }
+
     /** Going on instead of turning around may cost this much over Google's best route... */
     const val FORWARD_MAX_EXTRA_S = 180.0
     /** ...or this share of the best route's time, when that is more. */
@@ -2513,16 +2651,16 @@ object RouteGeometry {
 
     /** True when [candidate] runs on [current]'s roads all the way: every point read along it
      *  (every [STEP_M] or more, at most [SAME_ROAD_SAMPLES] of them, past its first
-     *  [SAME_ROAD_SKIP_M]) lies within [tolM] of [current]'s line. [divergent]'s five samples at
+     *  [skipM]) lies within [tolM] of [current]'s line. [divergent]'s five samples at
      *  250 m cannot tell a parallel street from the same road; this can. */
-    internal fun sameRoad(current: List<LatLng>, candidate: List<LatLng>, tolM: Double = SAME_ROAD_TOL_M): Boolean {
+    internal fun sameRoad(current: List<LatLng>, candidate: List<LatLng>, tolM: Double = SAME_ROAD_TOL_M, skipM: Double = SAME_ROAD_SKIP_M): Boolean {
         if (current.size < 2 || candidate.size < 2) return false
         val cumCur = app.vela.core.nav.RouteProjection.cumulative(current)
         val cumCand = app.vela.core.nav.RouteProjection.cumulative(candidate)
         val len = cumCand.last()
-        if (len <= SAME_ROAD_SKIP_M) return true
-        val step = maxOf(SAME_ROAD_STEP_M, (len - SAME_ROAD_SKIP_M) / SAME_ROAD_SAMPLES)
-        var m = SAME_ROAD_SKIP_M
+        if (len <= skipM) return true
+        val step = maxOf(SAME_ROAD_STEP_M, (len - skipM) / SAME_ROAD_SAMPLES)
+        var m = skipM
         while (m <= len) {
             val p = app.vela.core.nav.RouteProjection.pointAt(candidate, cumCand, m)
             if (app.vela.core.nav.RouteProjection.alongMeters(current, cumCur, p, tolM) == null) return false

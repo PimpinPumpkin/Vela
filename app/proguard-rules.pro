@@ -13,6 +13,11 @@
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -dontwarn com.k2fsa.sherpa.onnx.**
 
+# Cronet from 159 refers to a platform class newer than compileSdk 37, which it only uses on a
+# device that has it. scripts/build-cronet-aar.sh puts the same rule in AARs it packs; the ones
+# already on the cronet-runtime release lack it.
+-dontwarn android.net.http.FinishedRequestTimings
+
 # kotlinx.serialization (also in :core consumer rules; harmless to repeat).
 -keepclasseswithmembers class **$$serializer { *; }
 -keepclassmembers class **.Companion {

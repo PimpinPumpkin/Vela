@@ -291,11 +291,31 @@ class OsrmRouterTest {
         assertTrue(!turnWith(stop(300.0, 0.0, 0)).stopAtTurn)
     }
 
-    @Test fun aSignWithNoKnownRoadPastTheCornerIsNotTheCars() {
-        // A few meters up the street turned onto, its road unknown: it can hold that street.
-        assertTrue(!turnWith(stop(300.0, 3.0, null)).stopAtTurn)
-        // On the junction's own node it still counts (an all-way stop).
+    @Test fun aSignWithNoKnownRoadOnTheCornersNodeMarksTheTurn() {
+        // On the junction's own node (an all-way stop, or two equal streets).
         assertTrue(turnWith(stop(300.0, 0.0, null)).stopAtTurn)
+        // The route's corner a couple of meters off that node: the sign lands just past the corner.
+        assertTrue(turnWith(stop(300.1, 1.7, null)).stopAtTurn)
+        assertTrue(turnWith(stop(300.0, 4.5, null)).stopAtTurn)
+        // Farther up the street turned onto it is that street's.
+        assertTrue(!turnWith(stop(300.0, 8.0, null)).stopAtTurn)
+    }
+
+    @Test fun aStopSignOnTheCornerMarksATurnPlacedBetweenTwoVertices() {
+        // A line with no vertex on the corner: they are 5 m before it and 9 m past, and the
+        // sign stands 2 m past the corner on the junction's node, 7 m past the nearest vertex.
+        val poly = (0..29).map { cornerPt(it * 10.0, 0.0) } + cornerPt(295.0, 0.0) + (0..20).map { cornerPt(309.0 + it * 6.0, it * 8.0) }
+        val mans = listOf(
+            app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head east", poly[0], 300.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", cornerPt(300.0, 0.0), 209.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val route = Route(poly, listOf(RouteLeg(509.0, 0.0, null, mans)), 509.0, 0.0, null)
+        fun at(e: Double) = RouteGeometry.enrichWithLights(route, emptyList(), listOf(stop(e, 0.0, 90))).legs[0].maneuvers[1].stopAtTurn
+        assertTrue(at(302.0))
+        assertTrue(at(293.0))
+        // Farther past the corner it is the next street's.
+        assertTrue(!at(307.0))
     }
 
     @Test fun aTurnIntoAParkingLotAndTheTurnsAfterItTakeNoStopSign() {

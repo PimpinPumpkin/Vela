@@ -86,6 +86,18 @@ object AddressQuery {
         return null
     }
 
+    /** The house number and the street of a query that ends in a number but names no kind of street
+     *  ("Кнеза Милоша 12", "Kneza Miloša 12"), or null. It may as well be a name ("Pier 39"), so it
+     *  is no address by [parse]: only a house that is really there settles it
+     *  (`OfflineAddressStore.lookup`). */
+    fun numberLast(query: String): Pair<String, String>? {
+        if (splitAddress(query) != null) return null
+        val m = TRAIL.find(normalize(query)) ?: return null
+        val street = m.groupValues[1].trim()
+        if (street.lowercase().split(SPLIT).none { it.length >= 3 && it !in HIGHWAY_WORDS }) return null
+        return m.groupValues[2].lowercase() to street
+    }
+
     /** The words of a typed address's street name, without its type, direction, number or town
      *  ("Legislative" from "Legislative Ave 411, Dover" and from "411 Legislative Ave, Dover");
      *  null when [query] is not an address. */
@@ -115,6 +127,9 @@ object AddressQuery {
     )
     private val CANON_DIRS = setOf("north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest")
     private val CANON_TYPES = TYPES.map { CANON[it] ?: it }.toSet() - setOf("apt", "unit", "suite", "ste")
+
+    /** [word], lowercase, names a kind of street or a compass direction. */
+    internal fun isStreetWord(word: String): Boolean = word in TYPES || word in STREET_WORDS || word in STREET_SUFFIXES || word in DIRECTIONS
 
     private fun canon(text: String): List<String> =
         normalize(text).lowercase().split(SPLIT).filter { it.isNotEmpty() }.map { CANON[it] ?: it }

@@ -126,7 +126,11 @@ so. Set the language, or the directions language alone, to Spanish and the voice
 ## Where do updates come from?
 
 GitHub releases, through Obtainium, the F-Droid repo or a manual APK. There is a weekly
-stable channel, a nightly one, and a canary channel for testers in the in-app updater only.
+stable channel, published in [PimpinPumpkin/Vela](https://github.com/PimpinPumpkin/Vela/releases),
+a nightly one in [PimpinPumpkin/vela-nightly](https://github.com/PimpinPumpkin/vela-nightly/releases),
+and a canary channel for testers in
+[PimpinPumpkin/vela-canary](https://github.com/PimpinPumpkin/vela-canary/releases). Following or
+watching the main repository on GitHub brings the stable only, one release a week.
 The in-app updater follows the one you pick under Settings > About > "Update channel". Every
 channel is signed with the same key, so switching never needs a reinstall.
 Since October 22, 2026 a release carries one APK per chip type beside an all-in-one one;

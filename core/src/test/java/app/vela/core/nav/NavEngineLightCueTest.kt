@@ -55,7 +55,7 @@ class NavEngineLightCueTest {
         val said = spokenOnApproach(route(lightBeforeM = 80.0))
         assertEquals("far, near, turn-now: $said", 3, said.size)
         assertTrue(said[0], !said[0].contains("light"))
-        assertTrue(said[1], said[1].contains("Go past this light, then turn left onto North Road"))
+        assertTrue(said[1], said[1].contains("go past this light, then turn left onto North Road", ignoreCase = true))
         assertTrue(said[2], !said[2].contains("light"))
     }
 
@@ -63,7 +63,7 @@ class NavEngineLightCueTest {
         val said = spokenOnApproach(route(lightBeforeM = 80.0) { copy(lightAtTurn = true) })
         assertEquals("far, near, turn-now: $said", 3, said.size)
         assertEquals("the far line goes past the one before: ${said[0]}", "Go past this light. Then, at the next one, turn left onto North Road", said[0])
-        assertTrue(said[1], said[1].contains("At the light, turn left onto North Road"))
+        assertTrue(said[1], said[1].contains("at the light, turn left onto North Road", ignoreCase = true))
         assertTrue(said[2], said[2].startsWith("At the light, turn left"))
     }
 
@@ -71,14 +71,14 @@ class NavEngineLightCueTest {
         val said = spokenOnApproach(route(lightBeforeM = null) { copy(stopAtTurn = true) })
         assertEquals("far, near, turn-now: $said", 3, said.size)
         assertEquals("the sign stands in for the distance", "At the next stop sign, turn left onto North Road", said[0])
-        assertTrue(said[1], said[1].contains("At the stop sign, turn left onto North Road"))
+        assertTrue(said[1], said[1].contains("at the stop sign, turn left onto North Road", ignoreCase = true))
         assertTrue(said[2], said[2].startsWith("At the stop sign, turn left"))
     }
 
     @Test fun `another stop sign first keeps the far line's distance`() {
         val said = spokenOnApproach(route(lightBeforeM = null) { copy(stopAtTurn = true, stopsBeforeM = listOf(300.0)) })
         assertTrue(said[0], said[0].startsWith("In ") && !said[0].contains("stop sign"))
-        assertTrue(said[1], said[1].contains("At the stop sign, turn left onto North Road"))
+        assertTrue(said[1], said[1].contains("at the stop sign, turn left onto North Road", ignoreCase = true))
     }
 
     @Test fun `a route with no marked light speaks as before`() {

@@ -51,20 +51,20 @@ class ExitForkTest {
 
     @Test fun `a fork just past the exit rides on the exit's line`() {
         val lines = said(route(forkM = 60.0))
-        assertTrue(lines.toString(), lines.any { "Take the exit toward Downtown" in it && "then keep left" in it.lowercase() })
+        assertTrue(lines.toString(), lines.any { it.contains("Take the exit toward Downtown", ignoreCase = true) && "then keep left" in it.lowercase() })
     }
 
     @Test fun `a fork due as soon as the exit is taken is said with it, once`() {
         val lines = said(route(forkM = 300.0))
         assertTrue(lines.toString(), lines.any { it.startsWith("Take the exit") && "then keep left" in it.lowercase() })
         // Not again a second later as its own approach line; only at the fork itself.
-        assertTrue(lines.toString(), lines.none { it.startsWith("In ") && "Keep left" in it })
+        assertTrue(lines.toString(), lines.none { it.startsWith("In ") && "keep left" in it })
         assertTrue(lines.toString(), lines.any { it == "Keep left" })
     }
 
     @Test fun `a fork well down the ramp gets its own lines`() {
         val lines = said(route(forkM = 800.0))
-        assertTrue(lines.toString(), lines.any { "Keep left toward Downtown" in it })
+        assertTrue(lines.toString(), lines.any { it.contains("Keep left toward Downtown", ignoreCase = true) })
         assertTrue(lines.toString(), lines.none { "then keep left" in it.lowercase() })
     }
 
@@ -80,7 +80,7 @@ class ExitForkTest {
         )
         val lines = said(Route(poly, listOf(RouteLeg(2000.0, 200.0, null, ms)), 2000.0, 200.0, null), mps = 9.0)
         assertTrue(lines.toString(), lines.any { it.startsWith("Turn right onto Oak Street, then turn left") })
-        assertTrue(lines.toString(), lines.any { it.startsWith("In ") && "Turn left onto Elm Street" in it })
+        assertTrue(lines.toString(), lines.any { it.startsWith("In ") && "turn left onto Elm Street" in it })
         assertTrue(lines.toString(), lines.none { it.startsWith("In a quarter") && "Elm" in it })
     }
 }

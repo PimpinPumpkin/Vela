@@ -82,8 +82,11 @@ the stop list for every route. Light and dark themes, set in the app.*
 
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/PimpinPumpkin/Vela)&nbsp;&nbsp;[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid (Vela's own repo)" height="54">](FDROID.md)
 
-Obtainium tracks the **weekly stable** release. Turn on "include prereleases" for
-the **nightly** channel.
+Obtainium tracks the **weekly stable** release. For the **nightly** channel, add
+`https://github.com/PimpinPumpkin/vela-nightly` instead, with default settings: every
+nightly is published there, and the canary build in
+[vela-canary](https://github.com/PimpinPumpkin/vela-canary). Following this repository on
+GitHub brings one release a week, the stable.
 
 The F-Droid badge is **Vela's own repository**, not the f-droid.org catalog. Add
 `https://pimpinpumpkin.github.io/Vela/repo` to any F-Droid client and it serves
@@ -93,6 +96,11 @@ the same signed APKs, weekly stable by default (fingerprint and nightly setup in
 nightly of October 22, 2026 on carry one APK per chip type, and almost every phone
 wants `vela-maps-arm64.apk`. `vela-maps-all.apk` runs on any phone. Obtainium, the
 F-Droid repo and the in-app updater pick the right one by themselves.
+
+From 2027, Android on phones with Google Play will block installs and updates of apps whose
+developer has not registered with Google, Vela included for now, unless a setting is on.
+[Keep Vela updating](docs/keep-updating.md) shows how to turn it on once, and how the in-app
+updater, Obtainium, F-Droid clients and adb each behave.
 
 ### Check you got the real thing
 

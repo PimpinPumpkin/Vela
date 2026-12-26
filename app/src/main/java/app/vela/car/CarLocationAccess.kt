@@ -3,6 +3,7 @@ package app.vela.car
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,4 +29,18 @@ object CarLocationAccess {
         _granted.value = ok
         return ok
     }
+
+    /** Location allowed all the time. Android 10 and older have no such limit. */
+    fun allTheTime(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Location allowed only while Vela is in use, from Android 11. A car that connects with the
+     * phone locked then gets no location until Vela opens on the phone (SPEC 10.6), so the car
+     * notification and the car's card ask for all the time.
+     */
+    fun wantsAllTheTime(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && check(context) && !allTheTime(context)
 }

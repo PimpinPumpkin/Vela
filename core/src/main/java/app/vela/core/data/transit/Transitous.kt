@@ -116,6 +116,13 @@ object Transitous {
         else -> null
     }
 
+    /** One line on a stretch: its short name, its color ("#rrggbb", null when the feed has none)
+     *  and whether it is a metro line (subway, tram, light rail) or a train. */
+    data class LineRef(val name: String, val color: String?, val metro: Boolean) {
+        /** Routes with the same key are one line to [pickPieces]. */
+        val key: String = (if (metro) "m|" else "t|") + name + "|" + (color ?: "")
+    }
+
     /** One stretch of track with the colors of the lines that run on it. */
     data class MapLine(
         val points: List<LatLng>,
@@ -124,12 +131,33 @@ object Transitous {
         /** The metro lines on this stretch as (short name, "#rrggbb"), sorted the way a station
          *  sign lists them (numbers, then letters). Empty for trains. */
         val labels: List<Pair<String, String>> = emptyList(),
+        /** The lines on this stretch; [colors] and [labels] are made from them. */
+        val refs: List<LineRef> = emptyList(),
+        /** The stop pairs the piece runs between, "from>to" by parent station (by stop when a stop
+         *  has none). Empty when the reply names none. */
+        val pairs: List<String> = emptyList(),
+        /** Length in meters of the piece this stretch came from, after its repairs. */
+        val pieceM: Double = 0.0,
+        /** [REPAIR_NONE], [REPAIR_CUT] or [REPAIR_STRAIGHT]. */
+        val repair: Int = REPAIR_NONE,
     )
 
-    @Serializable private data class RoutesReply(val routes: List<RouteDto> = emptyList(), val polylines: List<PolyDto> = emptyList())
+    @Serializable private data class RoutesReply(
+        val routes: List<RouteDto> = emptyList(),
+        val polylines: List<PolyDto> = emptyList(),
+        val stops: List<RouteStopDto> = emptyList(),
+    )
     // pathSource: where the route's drawn path came from. "NONE" is a straight line from stop to stop.
-    @Serializable private data class RouteDto(val mode: String = "", val transitRoutes: List<RouteNameDto> = emptyList(), val pathSource: String? = null)
+    // segments: each pair of consecutive stops in the box, as indexes into stops and polylines.
+    @Serializable private data class RouteDto(
+        val mode: String = "",
+        val transitRoutes: List<RouteNameDto> = emptyList(),
+        val pathSource: String? = null,
+        val segments: List<SegmentDto> = emptyList(),
+    )
     @Serializable private data class RouteNameDto(val color: String? = null, val shortName: String? = null)
+    @Serializable private data class SegmentDto(val from: Int = -1, val to: Int = -1, val polyline: Int = -1)
+    @Serializable private data class RouteStopDto(val stopId: String = "", val parentId: String? = null)
     @Serializable private data class PolyDto(val polyline: EncodedDto = EncodedDto(), val routeIndexes: List<Int> = emptyList())
     @Serializable private data class EncodedDto(val points: String = "", val precision: Int = 6)
 
@@ -137,8 +165,9 @@ object Transitous {
      * The rail lines in a box, each stretch with its lines' own colors (discussion #648): the
      * service's `map/routes`, which answers every route's shape in the box. Buses, coaches and
      * boats are dropped here (most of the answer); what is left is metro and train track,
-     * thinned to [LINE_SIMPLIFY_M]. [zoom] is the service's own filter: under about 9 it sends
-     * long-distance rail only, which keeps a wide view's answer small. Null on any failure.
+     * repaired and picked per line and stop pair (SPEC 8, Lines on the map) and thinned to
+     * [LINE_SIMPLIFY_M]. [zoom] is the service's own filter: under about 9 it sends long-distance
+     * rail only, which keeps a wide view's answer small. Null on any failure.
      * The endpoint is marked experimental upstream, so a changed shape reads as "no lines" and
      * the map keeps its plain rail highlight.
      */
@@ -148,36 +177,89 @@ object Transitous {
             if (!resp.isSuccessful) return null
             val body = resp.body ?: return null
             // Read as a stream: a city's answer is tens of megabytes of text once unpacked.
-            linesOf(json.decodeFromStream(RoutesReply.serializer(), body.byteStream()))
+            linesOf(json.decodeFromStream(RoutesReply.serializer(), body.byteStream()), doubleArrayOf(south, west, north, east))
         }
     }.getOrNull()
 
-    /** Public for the parser test. */
-    fun parseLines(text: String): List<MapLine> = runCatching { linesOf(json.decodeFromString(RoutesReply.serializer(), text)) }.getOrDefault(emptyList())
+    /** Public for the parser test. [box] is the request's (south, west, north, east). */
+    fun parseLines(text: String, box: DoubleArray? = null): List<MapLine> =
+        runCatching { linesOf(json.decodeFromString(RoutesReply.serializer(), text), box) }.getOrDefault(emptyList())
 
-    private fun linesOf(reply: RoutesReply): List<MapLine> {
+    /** The piece rules' dials, read once per reply (SPEC 8, Lines on the map). */
+    internal data class LineRules(
+        val onePiece: Boolean,
+        val detour: Boolean,
+        val detourX: Double,
+        val detourM: Double,
+        val cutM: Double,
+        val turnBack: Boolean,
+        val turnBackDeg: Double,
+    ) {
+        /** Kept with a cell on the phone: a cell parsed under other rules is fetched again. */
+        val signature: String get() = "p${if (onePiece) 1 else 0} d${if (detour) 1 else 0}/$detourX/$detourM c$cutM t${if (turnBack) 1 else 0}/$turnBackDeg"
+
+        companion object {
+            fun now(c: app.vela.core.config.Calibration = app.vela.core.data.OpenServiceDials.source()) = with(app.vela.core.data.OpenServiceDials) {
+                LineRules(
+                    transitLinePieces(c), transitLineDetour(c), transitLineDetourX(c), transitLineDetourM(c),
+                    transitLineCutM(c), transitLineTurnBack(c), transitLineTurnBackDeg(c),
+                )
+            }
+        }
+    }
+
+    /** The signature of the piece rules in force ([LineRules.signature]). */
+    fun lineRulesSignature(): String = LineRules.now().signature
+
+    private fun linesOf(reply: RoutesReply, box: DoubleArray?, rules: LineRules = LineRules.now()): List<MapLine> {
+        // The stop pairs each polyline runs between, from the rail routes' segments.
+        val pairsOf = HashMap<Int, LinkedHashSet<String>>()
+        for (r in reply.routes) {
+            if (kindOf(r.mode).let { it != Kind.METRO && it != Kind.TRAIN }) continue
+            for (s in r.segments) {
+                val a = reply.stops.getOrNull(s.from) ?: continue
+                val b = reply.stops.getOrNull(s.to) ?: continue
+                pairsOf.getOrPut(s.polyline) { LinkedHashSet() } += stationOf(a) + ">" + stationOf(b)
+            }
+        }
         val out = ArrayList<MapLine>()
-        for (p in reply.polylines) {
+        for ((pi, p) in reply.polylines.withIndex()) {
             val routes = p.routeIndexes.mapNotNull { reply.routes.getOrNull(it) }
             val rail = routes.filter { kindOf(it.mode).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
             if (rail.isEmpty()) continue
             val kind = if (rail.any { kindOf(it.mode) == Kind.METRO }) Kind.METRO else Kind.TRAIN
-            val colors = rail.mapNotNull { r -> r.transitRoutes.firstOrNull()?.color?.trim()?.lowercase()?.takeIf { c -> c.length == 6 && c.all { it in '0'..'9' || it in 'a'..'f' } } }
-                .distinct().take(MAX_LINE_COLORS).map { "#$it" }
-            // Line letters for the metro stretches (#648: same-color lines like the M and F could
-            // not be told apart; shared colors are one strand, so only a name tells them apart).
-            val labels = rail.filter { kindOf(it.mode) == Kind.METRO }.mapNotNull { r ->
-                val t = r.transitRoutes.firstOrNull() ?: return@mapNotNull null
-                val name = t.shortName?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_LABEL_CHARS } ?: return@mapNotNull null
-                val c = t.color?.trim()?.lowercase()?.takeIf { c -> c.length == 6 && c.all { it in '0'..'9' || it in 'a'..'f' } }
-                name to (if (c != null) "#$c" else "#9AA0A6")
-            }.distinctBy { it.first }
-                // An express variant ("6X", "FX") is the same line as its base: list the base once.
-                .let { all -> val names = all.map { it.first }.toSet(); all.filterNot { it.first.length > 1 && it.first.endsWith("X") && it.first.dropLast(1) in names } }
-                .sortedWith(compareBy<Pair<String, String>>({ it.first.toIntOrNull() == null }, { it.first.toIntOrNull() ?: 0 }, { it.first }))
-                .take(MAX_LABELS)
-            val pts = runCatching { app.vela.core.data.google.PolylineCodec.decode(p.polyline.points, p.polyline.precision) }.getOrNull() ?: continue
+            val refs = rail.map { r ->
+                val t = r.transitRoutes.firstOrNull()
+                LineRef(t?.shortName?.trim().orEmpty(), hexColor(t?.color), kindOf(r.mode) == Kind.METRO)
+            }.distinct()
+            val colors = colorsOf(refs)
+            val labels = labelsOf(refs)
+            var pts = runCatching { app.vela.core.data.google.PolylineCodec.decode(p.polyline.points, p.polyline.precision) }.getOrNull() ?: continue
             if (pts.size < 2) continue
+            // A piece far longer than the way between its two stops runs off to the end of the line
+            // and back, or to a stray point: it is cut down to the stretch between its stops, or
+            // else drawn straight between them (metro) or left out (trains).
+            var repair = REPAIR_NONE
+            if (rules.detour) {
+                val first = pts.first(); val last = pts.last()
+                val straight = distM(first.lat, first.lng, last.lat, last.lng)
+                val limit = rules.detourX * straight + rules.detourM
+                if (lengthM(pts) > limit) {
+                    val cut = if (rules.cutM > 0) cutToEnds(pts, minOf(rules.cutM, straight / 4)) else null
+                    when {
+                        cut != null && lengthM(cut) <= limit -> { pts = cut; repair = REPAIR_CUT }
+                        kind == Kind.METRO -> { pts = listOf(first, last); repair = REPAIR_STRAIGHT }
+                        else -> continue
+                    }
+                }
+            }
+            // A piece that leaves a stop the wrong way and comes back: the spur goes.
+            if (rules.turnBack) pts = withoutTurnBacks(pts, rules.turnBackDeg)
+            if (pts.size < 2) continue
+            // A repaired piece nowhere near the box was in the reply only for its broken part.
+            if (repair != REPAIR_NONE && box != null && !touches(pts, box)) continue
+            val pieceM = lengthM(pts)
+            val pairs = pairsOf[pi]?.toList().orEmpty()
             // A feed with no shapes gives a straight chord from stop to stop. Between two subway
             // stations that is close enough; between two cities it is a ruler line across the
             // map (a first look at Manhattan was a fan of them), so sparse long ones are left out.
@@ -192,9 +274,9 @@ object Transitous {
             var run = ArrayList<LatLng>()
             fun flush() {
                 if (run.size >= 2) {
-                    var len = 0.0
-                    for (i in 1 until run.size) len += distM(run[i - 1].lat, run[i - 1].lng, run[i].lat, run[i].lng)
-                    if (!spacingTest || len / (run.size - 1) <= CHORD_MAX_M) out += MapLine(simplify(run, LINE_SIMPLIFY_M), colors, kind, labels)
+                    if (!spacingTest || lengthM(run) / (run.size - 1) <= CHORD_MAX_M) {
+                        out += MapLine(simplify(run, LINE_SIMPLIFY_M), colors, kind, labels, refs, pairs, pieceM, repair)
+                    }
                 }
                 run = ArrayList()
             }
@@ -204,7 +286,150 @@ object Transitous {
             }
             flush()
         }
+        return if (rules.onePiece) pickPieces(out) else out
+    }
+
+    private fun stationOf(s: RouteStopDto): String = s.parentId?.takeIf { it.isNotBlank() } ?: s.stopId
+
+    private fun hexColor(raw: String?): String? =
+        raw?.trim()?.lowercase()?.takeIf { c -> c.length == 6 && c.all { it in '0'..'9' || it in 'a'..'f' } }?.let { "#$it" }
+
+    private fun colorsOf(refs: List<LineRef>): List<String> = refs.mapNotNull { it.color }.distinct().take(MAX_LINE_COLORS)
+
+    // Line letters for the metro stretches (#648: same-color lines like the M and F could not be
+    // told apart; shared colors are one strand, so only a name tells them apart).
+    private fun labelsOf(refs: List<LineRef>): List<Pair<String, String>> =
+        refs.filter { it.metro && it.name.isNotEmpty() && it.name.length <= MAX_LABEL_CHARS }
+            .map { it.name to (it.color ?: "#9AA0A6") }
+            .distinctBy { it.first }
+            // An express variant ("6X", "FX") is the same line as its base: list the base once.
+            .let { all -> val names = all.map { it.first }.toSet(); all.filterNot { it.first.length > 1 && it.first.endsWith("X") && it.first.dropLast(1) in names } }
+            .sortedWith(compareBy<Pair<String, String>>({ it.first.toIntOrNull() == null }, { it.first.toIntOrNull() ?: 0 }, { it.first }))
+            .take(MAX_LABELS)
+
+    /**
+     * One piece per line and stop pair. The reply holds a polyline per pair of consecutive stops
+     * for every run pattern of a line, and the patterns' pieces differ by meters, or run off to the
+     * end of the line and back; each one drawn is one more strand. For each line and pair the best
+     * piece wins: one as sent before a cut one before a straight one, then the shortest. A stretch
+     * keeps the lines it is the best piece of, with its colors and labels made again from them,
+     * and is left out when it is the best of none. A stretch with no pair or no line stays as it
+     * is. Runs per cell and across a view's cells (a cell may hold only a pair's broken piece).
+     */
+    fun pickPieces(lines: List<MapLine>): List<MapLine> {
+        fun better(a: MapLine, b: MapLine) = a.repair < b.repair || (a.repair == b.repair && a.pieceM < b.pieceM)
+        // Keyed by (line, pair): the strings keep their hashes, so no long key is built per lookup.
+        val best = HashMap<Pair<String, String>, MapLine>()
+        for (l in lines) for (r in l.refs) {
+            for (p in l.pairs) {
+                val g = r.key to p
+                val cur = best[g]
+                if (cur == null || better(l, cur)) best[g] = l
+            }
+        }
+        val out = ArrayList<MapLine>(lines.size)
+        for (l in lines) {
+            if (l.pairs.isEmpty() || l.refs.isEmpty()) { out += l; continue }
+            val kept = l.refs.filter { r -> l.pairs.any { p -> best[r.key to p]?.let { b -> !better(b, l) } == true } }
+            when (kept.size) {
+                0 -> Unit
+                l.refs.size -> out += l
+                else -> out += l.copy(refs = kept, colors = colorsOf(kept), labels = labelsOf(kept))
+            }
+        }
         return out
+    }
+
+    /**
+     * The shortest stretch of [pts] from a pass within [nearM] of its first point to a later pass
+     * within [nearM] of its last point: a piece that runs on past its stop, or jumps from its stop
+     * to the end of the line, still passes both stops on the track between them. A pass is a run of
+     * segments within [nearM]; its point is the closest one. Null when there is none.
+     */
+    internal fun cutToEnds(pts: List<LatLng>, nearM: Double): List<LatLng>? {
+        if (pts.size < 3 || nearM <= 0) return null
+        val arc = DoubleArray(pts.size)
+        for (i in 1 until pts.size) arc[i] = arc[i - 1] + distM(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng)
+        class Pass(val seg: Int, val t: Double, val at: Double)
+        fun passes(target: LatLng): List<Pass> {
+            val found = ArrayList<Pass>()
+            var best: Pass? = null; var bestD = Double.MAX_VALUE
+            for (i in 0 until pts.size - 1) {
+                val (t, d) = onSegment(target, pts[i], pts[i + 1])
+                if (d <= nearM) {
+                    if (d < bestD) { bestD = d; best = Pass(i, t, arc[i] + t * (arc[i + 1] - arc[i])) }
+                } else if (best != null) {
+                    found += best; best = null; bestD = Double.MAX_VALUE
+                }
+            }
+            if (best != null) found += best
+            return found
+        }
+        val starts = passes(pts.first())
+        val ends = passes(pts.last())
+        var from: Pass? = null; var to: Pass? = null; var span = Double.MAX_VALUE
+        var k = -1
+        for (e in ends) {
+            // The latest start before this end makes the shortest stretch to it.
+            while (k + 1 < starts.size && starts[k + 1].at < e.at) k++
+            if (k < 0) continue
+            if (e.at - starts[k].at < span) { span = e.at - starts[k].at; from = starts[k]; to = e }
+        }
+        if (from == null || to == null) return null
+        fun at(p: Pass) = pts[p.seg].let { a -> val b = pts[p.seg + 1]; LatLng(a.lat + (b.lat - a.lat) * p.t, a.lng + (b.lng - a.lng) * p.t) }
+        val cut = ArrayList<LatLng>()
+        cut += at(from)
+        for (i in from.seg + 1..to.seg) if (cut.last() != pts[i]) cut += pts[i]
+        at(to).let { if (cut.last() != it) cut += it }
+        return cut.takeIf { it.size >= 2 }
+    }
+
+    /** Drops every point where the line turns back by more than [maxTurnDeg], and repeats point
+     *  by point, so a spur that runs out and back along the same track goes whole. */
+    internal fun withoutTurnBacks(pts: List<LatLng>, maxTurnDeg: Double): List<LatLng> {
+        val out = ArrayList<LatLng>(pts.size)
+        for (p in pts) {
+            if (out.isNotEmpty() && out.last() == p) continue
+            out += p
+            while (out.size >= 3 && turnDeg(out[out.size - 3], out[out.size - 2], out[out.size - 1]) > maxTurnDeg) {
+                out.removeAt(out.size - 2)
+                if (out.size >= 2 && out[out.size - 1] == out[out.size - 2]) out.removeAt(out.size - 1)
+            }
+        }
+        return out
+    }
+
+    /** How far the line a, b, c turns at b, in degrees: 0 straight on, 180 straight back. */
+    private fun turnDeg(a: LatLng, b: LatLng, c: LatLng): Double {
+        val k = Math.cos(Math.toRadians(b.lat))
+        val ix = (b.lng - a.lng) * k; val iy = b.lat - a.lat
+        val ox = (c.lng - b.lng) * k; val oy = c.lat - b.lat
+        val n = Math.hypot(ix, iy) * Math.hypot(ox, oy)
+        if (n == 0.0) return 0.0
+        return Math.toDegrees(Math.acos(((ix * ox + iy * oy) / n).coerceIn(-1.0, 1.0)))
+    }
+
+    /** Where on the segment a-b the point nearest [p] is (0 to 1), and how far it is in meters. */
+    private fun onSegment(p: LatLng, a: LatLng, b: LatLng): Pair<Double, Double> {
+        val k = Math.cos(Math.toRadians(p.lat)) * 111_320.0
+        val ax = (a.lng - p.lng) * k; val ay = (a.lat - p.lat) * 111_320.0
+        val bx = (b.lng - p.lng) * k; val by = (b.lat - p.lat) * 111_320.0
+        val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
+        val t = if (l2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+        return t to Math.hypot(ax + t * dx, ay + t * dy)
+    }
+
+    private fun lengthM(pts: List<LatLng>): Double {
+        var len = 0.0
+        for (i in 1 until pts.size) len += distM(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng)
+        return len
+    }
+
+    /** Whether the bounds of [pts] meet the (south, west, north, east) [box]. */
+    private fun touches(pts: List<LatLng>, box: DoubleArray): Boolean {
+        val s = pts.minOf { it.lat }; val n = pts.maxOf { it.lat }
+        val w = pts.minOf { it.lng }; val e = pts.maxOf { it.lng }
+        return s <= box[2] && n >= box[0] && w <= box[3] && e >= box[1]
     }
 
     const val MAX_LINE_COLORS = 4
@@ -221,6 +446,22 @@ object Transitous {
      *  Above a long bridge's one straight hop (2 to 2.5 km over the East River: at 2 km the subway
      *  lines stopped at the water, #648), far below a ruler line between towns (15 km and more). */
     private const val CHORD_SPLIT_M = 4000.0
+
+    /** A piece as the service sent it (turn-backs aside). */
+    const val REPAIR_NONE = 0
+    /** A piece cut down to the stretch between its two stops ([cutToEnds]). */
+    const val REPAIR_CUT = 1
+    /** A metro piece drawn as a straight line between its two stops. */
+    const val REPAIR_STRAIGHT = 2
+    /** A piece longer than DETOUR_X times the straight line between its ends plus DETOUR_M is
+     *  repaired (dials `transitLineDetourX`, `transitLineDetourM`). */
+    const val DETOUR_X = 2.0
+    const val DETOUR_M = 500.0
+    /** How near a cut piece must pass its stops (dial `transitLineCutM`); a quarter of the stops'
+     *  distance at most, so the two passes stay apart. */
+    const val CUT_M = 50.0
+    /** A point where a piece turns back by more than this is dropped (dial `transitLineTurnBackDeg`). */
+    const val TURN_BACK_DEG = 160.0
 
     /** Douglas-Peucker: drops points that sit within [tolM] of the line through their neighbors. */
     internal fun simplify(pts: List<LatLng>, tolM: Double): List<LatLng> {
@@ -491,6 +732,70 @@ object Transitous {
         return buildBoard(times, stationName = stop.name)
     }
 
+    /**
+     * [times] with each run that two feeds list kept once (dial `departureTwins`, on by default). A
+     * station whose icon holds several feeds' stops gets each train from each feed that carries it:
+     * Prague's main station listed "S9 (Os 9129)" and "S9", both 12:01 to Říčany, Vienna's "EC 203"
+     * and "IC 203 Danubius". Two calls are one run when they come from different feeds ([feedOf] of
+     * the stop or trip id), leave in the same scheduled minute, and their lines match ([sameLine]:
+     * one line's words inside the other's, or one train number of three digits or more) and, unless
+     * they share such a train number, their destinations share a word ([sameDestination]). The copy
+     * with a live time is kept, then the shorter line name.
+     */
+    internal fun withoutTwins(times: List<StopTime>): List<StopTime> {
+        if (times.size < 2) return times
+        val minute = times.map { t -> (t.place.scheduledDeparture ?: t.place.departure)?.let { parseIso(it) }?.div(60) }
+        val feed = times.map { t -> (t.place.stopId ?: t.tripId)?.let { feedOf(it) } }
+        val drop = BooleanArray(times.size)
+        val byMinute = times.indices.filter { minute[it] != null }.groupBy { minute[it]!! }
+        for (same in byMinute.values) {
+            if (same.size < 2) continue
+            for (a in same.indices) for (b in a + 1 until same.size) {
+                val i = same[a]; val j = same[b]
+                if (drop[i] || drop[j]) continue
+                if (feed[i] == null || feed[j] == null || feed[i] == feed[j]) continue
+                val ti = times[i]; val tj = times[j]
+                val number = trainNumbers(ti.routeShortName).any { it in trainNumbers(tj.routeShortName) }
+                if (!sameLine(ti.routeShortName, tj.routeShortName)) continue
+                if (!number && !sameDestination(ti.headsign, tj.headsign)) continue
+                drop[if (keepFirst(ti, tj)) j else i] = true
+            }
+        }
+        return times.filterIndexed { k, _ -> !drop[k] }
+    }
+
+    /** Which of two copies of one run a board keeps: the live one, then the shorter line name. */
+    private fun keepFirst(a: StopTime, b: StopTime): Boolean = when {
+        a.realTime != b.realTime -> a.realTime
+        else -> (a.routeShortName?.length ?: 99) <= (b.routeShortName?.length ?: 99)
+    }
+
+    /** Two feeds' names for one line: the same words, one's words in a row inside the other's ("S9"
+     *  in "S9 (Os 9129)", "EC 143" in "Ex1 (EC 143)"), or one train number ("EC 203", "IC 203
+     *  Danubius"). Two missing names match. */
+    internal fun sameLine(a: String?, b: String?): Boolean {
+        val wa = lineWords(a); val wb = lineWords(b)
+        if (wa.isEmpty() || wb.isEmpty()) return wa.isEmpty() && wb.isEmpty()
+        if (wa == wb) return true
+        val (short, long) = if (wa.size <= wb.size) wa to wb else wb to wa
+        if ((0..long.size - short.size).any { long.subList(it, it + short.size) == short }) return true
+        return trainNumbers(a).any { it in trainNumbers(b) }
+    }
+
+    /** Two feeds' destinations for one run share a word of three letters or more that is not a
+     *  generic one ("Brno hlavní nádraží" and "Brno hl.n."), or one has none. */
+    internal fun sameDestination(a: String?, b: String?): Boolean {
+        val wa = looseWords(a.orEmpty()).filter { it.length >= 3 && telling(it) }
+        val wb = looseWords(b.orEmpty()).filter { it.length >= 3 && telling(it) }
+        return wa.isEmpty() || wb.isEmpty() || wa.any { it in wb }
+    }
+
+    private fun lineWords(name: String?): List<String> = name.orEmpty().lowercase().split(WORD_SPLIT).filter { it.isNotEmpty() }
+
+    /** The numbers of three digits or more in a line's name: a train's number. */
+    private fun trainNumbers(name: String?): Set<String> =
+        lineWords(name).filter { w -> w.length >= 3 && w.all { it in '0'..'9' } }.toSet()
+
     /** The ids a stop's board asks for: its parent station's id or its own, then its siblings', at
      *  most [BOARD_MAX_IDS]. */
     fun boardIds(stop: MapStop): List<String> =
@@ -534,14 +839,15 @@ object Transitous {
 
     /** Pure half of [stopAt]. */
     internal fun pickStop(stops: List<MapStop>, lat: Double, lng: Double, station: Boolean): MapStop? {
-        val groups = groupStops(stops)
-        val near = groups.flatten().sortedBy { distM(lat, lng, it.lat, it.lon) }
+        val groups = grouped(stops)
+        val near = groups.flatMap { it.first }.sortedBy { distM(lat, lng, it.lat, it.lon) }
         val target = near.firstOrNull { isStation(it) == station } ?: near.firstOrNull() ?: return null
-        return iconOf(groups.first { g -> g.any { it === target } })
+        val (group, complex) = groups.first { g -> g.first.any { it === target } }
+        return iconOf(group, complex)
     }
 
     /** A metro, subway or train stop: the kind of station a same-name bus stop stays apart from. */
-    private fun railStation(stop: MapStop): Boolean = stop.modes.any { it == "SUBWAY" || it == "METRO" || kindOf(it) == Kind.TRAIN }
+    internal fun railStation(stop: MapStop): Boolean = stop.modes.any { it == "SUBWAY" || it == "METRO" || kindOf(it) == Kind.TRAIN }
 
     /** Whether a metro or a train calls at [stop]. */
     fun isStation(stop: MapStop): Boolean = stop.modes.any { kindOf(it).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
@@ -571,23 +877,54 @@ object Transitous {
      * A bus stop never takes the station links, so a bus stop named for a station keeps its own
      * icon. A stop with no modes has nothing calling at it (an entrance or a generic node, should
      * the service list one): it is left out and links nothing, unless no stop in the list has modes.
+     *
+     * With [osm] (dial `osmStations` and a station table loaded, [OsmStations.around]), each station
+     * stop first joins its OSM station ([OsmStations.assign]): the stops of one OSM station complex
+     * are one icon, and no link above puts two complexes in one icon but one feed's own: a parent
+     * station, or the equal station key within one feed (the MTA lists Times Sq-42 St's line groups
+     * as four parents of one name, Berlin's feed U Stadtmitte's two lines under one parent, and OSM
+     * maps each as several stations). A stop no station takes links by the rules above. The
+     * icon takes the name and point of the complex most of its stops joined. A tram stop
+     * ([OsmStations.tramStop]) that joined no station complex, a tram stop row's or none, and a
+     * group that holds a station complex are linked only by a parent or by standing within
+     * [COLOCATED_M]: Berlin's tram stop at Alexanderplatz keeps its own icon, and the trams VBB
+     * lists under Berlin Hauptbahnhof's parent stay in the station's.
      */
     fun stopIcons(
         stops: List<MapStop>,
         radiusM: Double = PAIR_MERGE_M,
         nameMatch: Boolean = app.vela.core.data.OpenServiceDials.stationNameMatch(),
-    ): List<MapStop> = groupStops(stops, radiusM, nameMatch).map { iconOf(it) }
+        osm: OsmStations.View? = OsmStations.around(stops),
+    ): List<MapStop> = grouped(stops, radiusM, nameMatch, osm).map { (g, complex) -> iconOf(g, complex) }
 
     /** The groups behind [stopIcons], each in input order. */
     internal fun groupStops(
         stops: List<MapStop>,
         radiusM: Double = PAIR_MERGE_M,
         nameMatch: Boolean = app.vela.core.data.OpenServiceDials.stationNameMatch(),
-    ): List<List<MapStop>> {
+        osm: OsmStations.View? = OsmStations.around(stops),
+    ): List<List<MapStop>> = grouped(stops, radiusM, nameMatch, osm).map { it.first }
+
+    /** The groups behind [stopIcons] with the OSM station complex each stands for, if any. */
+    internal fun grouped(
+        stops: List<MapStop>,
+        radiusM: Double = PAIR_MERGE_M,
+        nameMatch: Boolean = app.vela.core.data.OpenServiceDials.stationNameMatch(),
+        osm: OsmStations.View? = OsmStations.around(stops),
+    ): List<Pair<List<MapStop>, OsmStations.Complex?>> {
         val use = if (stops.any { it.modes.isNotEmpty() }) stops.filter { it.modes.isNotEmpty() } else stops
         val n = use.size
         if (n == 0) return emptyList()
+        val assigned = osm?.let { OsmStations.assign(use, it) }
         val up = IntArray(n) { it }
+        // The OSM complexes each group holds, by its root. Only one feed's own links join two:
+        // children of one parent, and two stations under one key.
+        val complexOf = Array<Set<String>>(n) { i -> assigned?.keys?.get(i)?.let { setOf(it) } ?: emptySet() }
+        // Which groups hold a tram stop kept apart from stations, and which a station complex.
+        val tramIn = BooleanArray(n) { i ->
+            assigned != null && OsmStations.tramStop(use[i]) && assigned.keys[i].let { k -> k == null || assigned.complexes[k]?.tram == true }
+        }
+        val stationIn = BooleanArray(n) { i -> assigned?.keys?.get(i)?.let { k -> assigned.complexes[k]?.tram == false } ?: false }
         fun find(i: Int): Int {
             var r = i
             while (up[r] != r) r = up[r]
@@ -595,7 +932,27 @@ object Transitous {
             while (up[j] != r) { val next = up[j]; up[j] = r; j = next }
             return r
         }
-        fun join(a: Int, b: Int) { val ra = find(a); val rb = find(b); if (ra != rb) up[maxOf(ra, rb)] = minOf(ra, rb) }
+        fun join(a: Int, b: Int, crossing: Boolean = false, parent: Boolean = false, sameSpot: Boolean = false): Boolean {
+            val ra = find(a); val rb = find(b)
+            if (ra == rb) return true
+            if (!parent && !sameSpot && ((tramIn[ra] && stationIn[rb]) || (stationIn[ra] && tramIn[rb]))) return false
+            val ka = complexOf[ra]; val kb = complexOf[rb]
+            if (!crossing && !parent && ka.isNotEmpty() && kb.isNotEmpty() && ka.none { it in kb }) return false
+            val lo = minOf(ra, rb)
+            up[maxOf(ra, rb)] = lo
+            complexOf[lo] = if (kb.isEmpty()) ka else if (ka.isEmpty()) kb else ka + kb
+            tramIn[lo] = tramIn[ra] || tramIn[rb]
+            stationIn[lo] = stationIn[ra] || stationIn[rb]
+            return true
+        }
+        if (assigned != null) {
+            val firstOf = HashMap<String, Int>()
+            for (i in 0 until n) {
+                val k = assigned.keys[i] ?: continue
+                val first = firstOf.getOrPut(k) { i }
+                if (first != i) join(first, i)
+            }
+        }
         // Meters on a plane through the first stop: a reply spans a few kilometers.
         val mPerLng = 111_320.0 * Math.cos(Math.toRadians(use[0].lat))
         val xs = DoubleArray(n) { use[it].lon * mPerLng }
@@ -603,26 +960,26 @@ object Transitous {
         val feeds = Array(n) { feedOf(use[it].stopId) }
         fun d2(i: Int, j: Int): Double { val dx = xs[i] - xs[j]; val dy = ys[i] - ys[j]; return dx * dx + dy * dy }
         fun acrossFeeds(i: Int, j: Int) = feeds[i] != null && feeds[j] != null && feeds[i] != feeds[j]
-        fun joinWithin(members: List<Int>, meters: Double, across: Boolean = false) {
+        fun joinWithin(members: List<Int>, meters: Double, across: Boolean = false, oneFeedCrosses: Boolean = false, sameSpot: Boolean = false) {
             for (a in members.indices) for (b in a + 1 until members.size) {
                 val i = members[a]; val j = members[b]
-                if ((!across || acrossFeeds(i, j)) && d2(i, j) < meters * meters) join(i, j)
+                if ((!across || acrossFeeds(i, j)) && d2(i, j) < meters * meters) join(i, j, oneFeedCrosses && feeds[i] != null && feeds[i] == feeds[j], sameSpot = sameSpot)
             }
         }
         val firstOfParent = HashMap<String, Int>()
         for (i in 0 until n) {
             val parent = use[i].parentId ?: continue
             val first = firstOfParent.getOrPut(parent) { i }
-            if (first != i) join(first, i)
+            if (first != i) join(first, i, parent = true)
         }
-        joinWithin((0 until n).toList(), COLOCATED_M)
+        joinWithin((0 until n).toList(), COLOCATED_M, sameSpot = true)
         // A metro or rail station and a bus stop under one name stay apart (#999); a tram stop
         // still pairs with the bus stop of the same name.
         for ((key, members) in (0 until n).groupBy { stopKey(use[it].name) to railStation(use[it]) }) if (key.first.isNotEmpty()) joinWithin(members, radiusM)
         val allStations = (0 until n).filter { isStation(use[it]) }
         for ((key, members) in allStations.groupBy { stationKey(use[it].name) }) {
             if (key.isEmpty()) continue
-            joinWithin(members, STATION_MERGE_M)
+            joinWithin(members, STATION_MERGE_M, oneFeedCrosses = true)
         }
         val coded = HashMap<String, MutableList<Int>>()
         for (i in allStations) if (feeds[i] != null) for (c in stationCodes(use[i])) coded.getOrPut(c) { ArrayList() } += i
@@ -647,7 +1004,7 @@ object Transitous {
                     if (ri == rj) continue
                     val fi = feedsOf.getValue(ri); val fj = feedsOf.getValue(rj)
                     if (fi.any { it in fj }) continue
-                    join(ri, rj)
+                    if (!join(ri, rj)) continue
                     feedsOf[find(ri)] = HashSet(fi).apply { addAll(fj) }
                 }
             }
@@ -676,7 +1033,11 @@ object Transitous {
             }
             for ((a, b) in links) join(a, b)
         }
-        return (0 until n).groupBy { find(it) }.values.map { g -> g.map { use[it] } }
+        // A group that holds several complexes shows the one most of its stops joined.
+        return (0 until n).groupBy { find(it) }.values.map { g ->
+            val key = assigned?.let { a -> g.mapNotNull { a.keys[it] }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key }
+            g.map { use[it] } to key?.let { assigned.complexes[it] }
+        }
     }
 
     /** A stop where only long-distance, high-speed or night trains call, and perhaps coaches or
@@ -738,7 +1099,8 @@ object Transitous {
     /**
      * The words the looser station test compares ([namesNest]): [stopKey]'s folding with the
      * spellings [spelledOut] evens out, apostrophes dropped, a platform suffix ([PLATFORM_SUFFIX])
-     * dropped, a leading "Gare du" ("Gare du Midi" is {midi}), the station and direction words
+     * dropped, a leading "Gare du" ("Gare du Midi" is {midi}), a French "l'" or "d'" ("Paris Gare de
+     * l'Est" is {paris, gare, de, est}), the station and direction words
      * dropped (also "estació", "estación", "estação"), then any parenthesis or bracket that ends
      * the name, then the street-type, "Hbf", "nádr." and "Centralstation" abbreviations, a last
      * "C" after another word read as "central" ("Stockholm C"), and the German and Danish vowels
@@ -748,7 +1110,7 @@ object Transitous {
      */
     internal fun looseWords(name: String): Set<String> {
         val s = java.text.Normalizer.normalize(spelledOut(name), java.text.Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
-            .replace(GARE_OF, "").replace(APOSTROPHES, "").replace(PLATFORM_SUFFIX, "").replace(ORDINAL, "$1")
+            .replace(GARE_OF, "").replace(ELISION, "").replace(APOSTROPHES, "").replace(PLATFORM_SUFFIX, "").replace(ORDINAL, "$1")
         val tokens = LOOSE_TOKEN.findAll(s).map { it.value }.filter { it !in LOOSE_DROP }.toMutableList()
         while (tokens.isNotEmpty() && tokens.last()[0].let { it == '(' || it == '[' }) tokens.removeAt(tokens.size - 1)
         val words = tokens.flatMap { t -> if (t[0] == '(' || t[0] == '[') WORD.findAll(t).map { it.value }.toList() else listOf(t) }
@@ -784,6 +1146,12 @@ object Transitous {
     /** A word that tells one station from another: not a [GENERIC_WORDS] word or a single letter. */
     private fun telling(word: String): Boolean = word !in GENERIC_WORDS && !(word.length == 1 && word[0] in 'a'..'z')
 
+    /** A name that ends in a parenthesis naming a line: "Paddington (Circle and Hammersmith & City
+     *  lines)", "Bond Street (Elizabeth line)". One that names modes ("(Bus/Tram)", "(U, Tram)") is
+     *  not one. */
+    internal fun namesLine(name: String): Boolean =
+        TRAILING_PAREN.find(name.trim())?.let { m -> m.groupValues[1].lowercase().split(WORD_SPLIT).any { it == "line" || it == "lines" } } ?: false
+
     /** One icon for a group: at the members' mean position, with every mode of every member. Its
      *  board ids are the members' parent or own ids, the most used first, so a station with many
      *  platforms leads; the rest are [MapStop.siblingIds]. A station shows the name most of its
@@ -791,8 +1159,10 @@ object Transitous {
      *  Underground Station"), without a platform's suffix or direction ([stationLabel]). An
      *  intercity stop ([intercityOnly]) whose name shares no word with the icon's local and
      *  regional station stops does not count: Amtrak's "Philadelphia" with SEPTA's stop shows "Gray
-     *  30th St Station". An all-caps name reads in title case ([displayName]). */
-    private fun iconOf(group: List<MapStop>): MapStop {
+     *  30th St Station". An all-caps name reads in title case ([displayName]). A group that stands
+     *  for an OSM station complex takes the complex's name and point. */
+    internal fun iconOf(group: List<MapStop>, complex: OsmStations.Complex? = null): MapStop {
+        if (complex != null) return iconOf(group).copy(name = complex.name, lat = complex.lat, lon = complex.lon)
         if (group.size == 1) {
             val only = group[0]
             val shown = if (isStation(only)) stationLabel(only.name) else only.name
@@ -869,6 +1239,8 @@ object Transitous {
     private val PLATFORM_SUFFIX = Regex("\\s+-\\s+[^-]*\\bplatform\\b.*$|\\s+(?:gl\\.|gleis\\s)\\s*\\d[\\w ,.\\-\u2013]*$", RegexOption.IGNORE_CASE)
     /** "Gare du", "Gare de la", "Gare d'" at the front of a folded name: French for "the station of". */
     private val GARE_OF = Regex("^gare\\s+(?:de\\s+la\\s+|de\\s+l['’]|du\\s+|des\\s+|de\\s+|d['’])")
+    /** French "l'" or "d'" before a word: "Paris Gare de l'Est" reads "est", as "Gare de l'Est" does. */
+    private val ELISION = Regex("\\b[ld]['’](?=\\p{L})")
     private val HL_N = Regex("\\bhl\\.\\s?n\\b\\.?", RegexOption.IGNORE_CASE)
     /** "ae", "oe", "ue", the transliterations of "ä", "ö" and "ü", read as the bare vowel. */
     private val SPELLED_UMLAUT = Regex("([aou])e")
@@ -959,11 +1331,16 @@ object Transitous {
     private const val COLOCATED_M = 3.0
 
     /** Pure grouping of raw stop times into the board model (unit-tested; no network). */
-    internal fun buildBoard(times: List<StopTime>, stationName: String?, nowMs: Long = System.currentTimeMillis()): StopDepartures? {
+    internal fun buildBoard(
+        times: List<StopTime>,
+        stationName: String?,
+        nowMs: Long = System.currentTimeMillis(),
+        twins: Boolean = app.vela.core.data.OpenServiceDials.departureTwins(),
+    ): StopDepartures? {
         data class Key(val label: String?, val headsign: String?)
         val groups = LinkedHashMap<Key, MutableList<StopTime>>()
-        for (t in times) {
-            if (t.place.cancelled || t.cancelled || t.tripCancelled) continue
+        val running = times.filter { t -> !(t.place.cancelled || t.cancelled || t.tripCancelled) }
+        for (t in if (twins) withoutTwins(running) else running) {
             groups.getOrPut(Key(t.routeShortName, t.headsign)) { mutableListOf() }.add(t)
         }
         if (groups.isEmpty()) return null

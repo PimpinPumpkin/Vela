@@ -47,7 +47,7 @@ class SearchKindTest {
 
     @Test fun `a kind of place gets Open now by default`() {
         // The map's category chips.
-        listOf("Restaurants", "Coffee", "Gas station", "Groceries", "Bars", "Pharmacy", "Things to do").forEach {
+        listOf("Restaurants", "Coffee", "Gas station", "Grocery store", "Groceries", "Bars", "Pharmacy", "Things to do").forEach {
             assertTrue(it, SearchKind.isKindQuery(it))
         }
         // Words that only describe a business, dishes included.

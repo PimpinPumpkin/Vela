@@ -28,6 +28,7 @@ data class RoutingRegion(
     val deltaUrl: String? = null,           // row-level delta from [deltaFromRev] to [rev], if published
     val deltaFromRev: Int = 0,
     val deltaSizeMb: Int = 0,
+    val updatedAt: String = "",             // when the pack was baked (ISO 8601 UTC); its rev is a counter, not a date
 ) {
     /** Whether this region holds the point: its real boundary where [RegionPolys] has one, else
      *  the box. Every "which region is this point in" decision goes through here (issue #599). */

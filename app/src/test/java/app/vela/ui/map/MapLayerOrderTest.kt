@@ -187,6 +187,7 @@ class MapLayerOrderTest {
             // ensureNavRoadLabels: the exit and turn callouts, the street callouts, the fade.
             top("vela-nav-exit", "symbol")
             top(MapLayerOrder.NAV_TURN, "symbol")
+            top(MapLayerOrder.NAV_TURN_CARD, "symbol")
             place(L(MapLayerOrder.NAV_LABELS, "symbol"), MapLayerOrder.callouts(stack))
             place(L(MapLayerOrder.NAV_LABELS_MINOR, "symbol"), MapLayerOrder.callouts(stack))
             top("vela-nav-roadlabels-fade", "symbol")
@@ -199,6 +200,8 @@ class MapLayerOrderTest {
                 slot = MapLayerOrder.Slot.Above(id)
             }
             place(L(MapLayerOrder.NAV_SHIELDS, "symbol"), MapLayerOrder.routeShields(stack))
+            // DriveWaterLabels: the boxes the water names keep off, none with imagery on.
+            if (!sat) MapLayerOrder.waterClaim(stack)?.let { place(L(MapLayerOrder.WATER_CLAIM, "symbol"), it) }
             return this
         }
 
@@ -317,6 +320,20 @@ class MapLayerOrderTest {
         assertTrue("KNOWN entries that no longer happen, remove them: ${stale.map { it.why }}", stale.isEmpty())
     }
 
+    @Test fun `in a drive the water names' claim draws above every water name and under the route`() {
+        var seen = 0
+        for (look in looks.keys) for ((name, ids) in scenarios(look)) {
+            val claim = ids.indexOf(MapLayerOrder.WATER_CLAIM)
+            if (claim < 0) continue
+            seen++
+            val top = ids.indices.filter { ids[it] in MapLayerOrder.WATER_LABELS }.maxOrNull()
+            if (top != null) assertTrue("$look $name: a water name above its claim", claim > top)
+            val route = ids.indices.filter { ids[it] in MapLayerOrder.ROUTE_PIECES }.minOrNull()
+            if (route != null) assertTrue("$look $name: the claim above the route", claim < route)
+        }
+        assertTrue("no drive with a claim", seen >= looks.size)
+    }
+
     @Test fun `water names draw under the roads and the route`() {
         for (look in looks.keys) for ((name, ids) in scenarios(look)) {
             val bad = MapLayerOrder.check(ids).misorders.filter {
@@ -343,6 +360,7 @@ class MapLayerOrderTest {
             m.place(L(id, if (id.endsWith("head") || id.endsWith("head-edge")) "symbol" else "line"), slot)
             if (slot is MapLayerOrder.Slot.Above) slot = MapLayerOrder.Slot.Above(id)
         }
+        m.place(L(MapLayerOrder.CAR_SHIELDS, "symbol"), slot)
         for (id in MapLayerOrder.CAR_MARKS) m.top(id, if (id.endsWith("dots") || id.startsWith("vela-car-dest")) "circle" else "symbol")
         return m.ids()
     }
@@ -350,7 +368,7 @@ class MapLayerOrderTest {
     @Test fun `the car map's style agrees with the table, apart from what KNOWN lists`() {
         for ((look, layers) in looks) {
             val ids = carStack(look, layers)
-            assertTrue("car $look: the live map's layers missing", ids.containsAll(MapLayerOrder.CAR_ROUTE + MapLayerOrder.CAR_ARROWS + MapLayerOrder.CAR_MARKS))
+            assertTrue("car $look: the live map's layers missing", ids.containsAll(MapLayerOrder.CAR_ROUTE + MapLayerOrder.CAR_ARROWS + MapLayerOrder.CAR_SHIELDS + MapLayerOrder.CAR_MARKS))
             val report = MapLayerOrder.check(ids)
             assertTrue("car $look: in no group: ${report.unknown}", report.unknown.isEmpty())
             val problems = report.groupPairs().filter { (pair, _) ->

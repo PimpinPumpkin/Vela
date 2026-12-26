@@ -3,6 +3,7 @@ package app.vela.car
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
+import app.vela.core.nav.CardSteps
 import app.vela.core.nav.NavState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,20 +17,22 @@ class TrackCardTest {
         Maneuver(ManeuverType.ARRIVE, "Arrive", LatLng(38.5615, -121.7510), 0.0, 0.0),
     )
 
+    private fun shown(nav: NavState, text: String) = ManeuverMapper.shownStep(CardSteps.lead(nav, null), nav.stepIndex, steps, text)
+
     @Test fun `away from the track the car shows the way to it at its distance`() {
-        val (m, meters) = ManeuverMapper.shownStep(NavState(stepIndex = 1, distanceToNextManeuver = 2_300.0, toTrackM = 60.0), steps, "Go to the start of the route")!!
+        val (m, meters) = shown(NavState(stepIndex = 1, distanceToNextManeuver = 2_300.0, toTrackM = 60.0), "Go to the start of the route")!!
         assertEquals(ManeuverType.DEPART, m.type)
         assertEquals("Go to the start of the route", m.instruction)
         assertEquals(60.0, meters, 0.0)
     }
 
     @Test fun `on the track the car shows the next step`() {
-        val (m, meters) = ManeuverMapper.shownStep(NavState(stepIndex = 1, distanceToNextManeuver = 700.0), steps, "")!!
+        val (m, meters) = shown(NavState(stepIndex = 1, distanceToNextManeuver = 700.0), "")!!
         assertEquals(ManeuverType.TURN_LEFT, m.type)
         assertEquals(700.0, meters, 0.0)
     }
 
     @Test fun `off the route the car shows no step`() {
-        assertNull(ManeuverMapper.shownStep(NavState(stepIndex = 1, offRoute = true), steps, ""))
+        assertNull(shown(NavState(stepIndex = 1, offRoute = true), ""))
     }
 }

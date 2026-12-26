@@ -84,6 +84,7 @@ class WorldDrivesTest {
         "saopaulo" to Country("BR", false, false, "pt-BR"),
         "stockholm" to Country("SE", false, false, "sv"),
         "warsaw" to Country("PL", false, false, "pl"),
+        "riyadh" to Country("SA", false, false, null),
         "seoul" to Country("KR", false, false, null),
     )
 
@@ -313,6 +314,8 @@ class WorldDrivesTest {
                     val cum = app.vela.core.nav.RouteProjection.cumulative(route.polyline)
                     val placed = NavEngine.placeSteps(route, cum)
                     say("WORLD $tag $lang ${c.code}${if (c.leftHand) " left-hand" else ""}: ${(cum.last() / 1000).toInt()} km, ${route.source}, ${route.maneuvers.size} steps | ${route.made}")
+                    // Google's Latin names for the streets the map names in another script (GoogleLatinNames).
+                    if (en) route.roadNamesLatin.forEach { (local, latin) -> say("WORLD   LATIN $local -> $latin") }
                     if (en) {
                         val audit = StepAudit.check(route)
                         say("WORLD   ${audit.summary()}")
@@ -426,8 +429,10 @@ class WorldDrivesTest {
                                     if (what == "turn" && s.left != null && leftOf(m.type) != null && leftOf(m.type) != s.left && m.type in hardTurns)
                                         mismatches += "A $tag ${along.toInt()} m: turn ${if (leftOf(m.type) == true) "left" else "right"} where Google turns ${if (s.left) "left" else "right"}: Vela \"${m.instruction}\" | Google \"${s.text}\""
                                     val gRoad = s.onto
-                                    if (gRoad != null && m.road != null && !sameStreet(gRoad, m.road!!) && !sameStreet(gRoad, m.ref.orEmpty()))
-                                        mismatches += "F $tag ${along.toInt()} m: street \"${m.road}\" where Google says \"$gRoad\""
+                                    // As an English reader sees it: a street in another script by its Latin name.
+                                    val ours = m.road?.let { app.vela.core.voice.SpokenScript.forDisplay(it, "en", route.roadNamesLatin) }
+                                    if (gRoad != null && ours != null && !sameStreet(gRoad, ours) && !sameStreet(gRoad, m.ref.orEmpty()))
+                                        mismatches += "F $tag ${along.toInt()} m: street \"$ours\" where Google says \"$gRoad\""
                                 }
                                 "keep" -> {
                                     val i = near(exitLike + anyTurn + setOf(ManeuverType.MERGE), 150.0, 300.0)

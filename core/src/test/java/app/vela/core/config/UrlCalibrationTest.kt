@@ -61,6 +61,14 @@ class UrlCalibrationTest {
             Regex("""https://www\.google\.com/maps/_/MapsWizUi/data/batchexecute\?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us&_reqid=\d+&rt=c""")
                 .matches(RequestShape.batchUrl(d.reviewFeedEndpoint)),
         )
+        assertEquals(
+            "https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetLocalBoqProxy?msc=gwsrpc&hl=fr&reqpld=abc",
+            d.searchReviews("fr", "abc"),
+        )
+        assertEquals(
+            "https://www.google.com/search?q=coffee+shop&hl=de&gl=de",
+            d.searchPopularTimes("coffee+shop", "de", "de"),
+        )
     }
 
     @Test fun `a bundle without the fields keeps every compiled url`() {
@@ -76,6 +84,8 @@ class UrlCalibrationTest {
             "streetViewTileUrl" to "https://streetviewpixels-pa.googleapis.com/v2/tile?panoid={PANOID}&x={X}&y={Y}&zoom={ZOOM}",
             "streetViewThumbUrl" to "https://streetviewpixels-pa.googleapis.com/v2/thumbnail?panoid={PANOID}&yaw={YAW}",
             "reviewFeedEndpoint" to "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&hl=en&_reqid=1&rt=c&v=2",
+            "searchReviewsUrl" to "https://www.google.com/httpservice/web/GetLocalBoqProxy2?hl={HL}&reqpld={REQPLD}",
+            "searchPopularTimesUrl" to "https://www.google.com/search?q={QUERY}&hl={HL}&gl={GL}&v=2",
             "trafficTileUrl" to "https://www.google.com/maps/vt/pb=!1i{z}!2i{x}!3i{y}!2straffic2",
             "satelliteTileUrl" to "https://mt1.google.com/vt/lyrs=s&v=2&x={x}&y={y}&z={z}",
             "transitPageUrl" to "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}",
@@ -93,6 +103,8 @@ class UrlCalibrationTest {
             "streetViewTileUrl" to c.streetViewTileUrl,
             "streetViewThumbUrl" to c.streetViewThumbUrl,
             "reviewFeedEndpoint" to c.reviewFeedEndpoint,
+            "searchReviewsUrl" to c.searchReviewsUrl,
+            "searchPopularTimesUrl" to c.searchPopularTimesUrl,
             "trafficTileUrl" to c.trafficTileUrl,
             "satelliteTileUrl" to c.satelliteTileUrl,
             "transitPageUrl" to c.transitPageUrl,
@@ -108,6 +120,9 @@ class UrlCalibrationTest {
         // The fills use the pushed templates.
         assertEquals("https://www.google.com/maps/place?cid=7&hl=de", c.placePage("7", "de"))
         assertEquals("https://streetviewpixels-pa.googleapis.com/v2/tile?panoid=P&x=1&y=2&zoom=3", c.streetViewTile("P", 1, 2, 3))
+        assertEquals("https://www.google.com/httpservice/web/GetLocalBoqProxy2?hl=es&reqpld=p1", c.searchReviews("es", "p1"))
+        assertEquals("https://www.google.com/search?q=cafe&hl=es&gl=es&v=2", c.searchPopularTimes("cafe", "es", "es"))
+        assertEquals("[[\"{FID}\"],{TOKEN}]", bundle("searchReviewsPayload" to "[[\"{FID}\"],{TOKEN}]").searchReviewsPayload)
     }
 
     @Test fun `a template that drops a placeholder keeps the compiled one, field by field`() {
@@ -122,6 +137,9 @@ class UrlCalibrationTest {
             "cidPageUrl" to "https://www.google.com/maps?hl=en",
             "myMapsKmlUrl" to "https://www.google.com/maps/d/kml?forcekml=1",
             "myMapsViewerUrl" to "https://www.google.com/maps/d/viewer",
+            "searchReviewsUrl" to "https://www.google.com/httpservice/web/GetLocalBoqProxy?hl={HL}", // no {REQPLD}
+            "searchReviewsPayload" to "[[\"{FID}\"]]", // no {TOKEN}
+            "searchPopularTimesUrl" to "https://www.google.com/search?q={QUERY}&hl={HL}", // no {GL}
             // Plain endpoints have nothing to drop and are taken as pushed.
             "photoWarmUrl" to "https://www.google.com/maps?hl=en&gl=gb",
         )
@@ -135,6 +153,9 @@ class UrlCalibrationTest {
         assertEquals(d.cidPageUrl, c.cidPageUrl)
         assertEquals(d.myMapsKmlUrl, c.myMapsKmlUrl)
         assertEquals(d.myMapsViewerUrl, c.myMapsViewerUrl)
+        assertEquals(d.searchReviewsUrl, c.searchReviewsUrl)
+        assertEquals(d.searchReviewsPayload, c.searchReviewsPayload)
+        assertEquals(d.searchPopularTimesUrl, c.searchPopularTimesUrl)
         assertEquals("https://www.google.com/maps?hl=en&gl=gb", c.photoWarmUrl)
         // A field left whole beside a broken one is still taken.
         val mixed = bundle(
@@ -152,6 +173,8 @@ class UrlCalibrationTest {
             "satelliteTileUrl" to d.satelliteTileUrl, "transitPageUrl" to d.transitPageUrl,
             "placePageUrl" to d.placePageUrl, "cidPageUrl" to d.cidPageUrl,
             "myMapsKmlUrl" to d.myMapsKmlUrl, "myMapsViewerUrl" to d.myMapsViewerUrl,
+            "searchReviewsUrl" to d.searchReviewsUrl, "searchReviewsPayload" to d.searchReviewsPayload,
+            "searchPopularTimesUrl" to d.searchPopularTimesUrl,
             "revealPb" to d.revealPb,
         )
         assertEquals(Calibration.TEMPLATE_PLACEHOLDERS.keys, byKey.keys)
@@ -173,12 +196,13 @@ class UrlCalibrationTest {
         val keys = listOf(
             "searchEndpoint", "directionsEndpoint", "reviewsEndpoint", "photosEndpoint", "sessionWarmUrl", "suggestEndpoint",
             "streetViewSearchUrl", "streetViewPanoUrl", "streetViewTileUrl", "streetViewThumbUrl", "reviewFeedEndpoint",
+            "searchReviewsUrl", "searchPopularTimesUrl",
             "trafficTileUrl", "satelliteTileUrl", "transitPageUrl", "placePageUrl", "cidPageUrl", "homeWarmUrl",
             "photoWarmUrl", "myMapsKmlUrl", "myMapsViewerUrl", "revealEndpoint",
         )
         assertEquals(d.requestUrls.size, keys.size)
         // Every placeholder a template may need, so the template check keeps the pushed value.
-        val evil = "https://evil.example/x?{PANOID}{X}{Y}{ZOOM}{YAW}{z}{x}{y}{ORIGIN}{DESTINATION}{DATA}{HL}{CID}{MID}"
+        val evil = "https://evil.example/x?{PANOID}{X}{Y}{ZOOM}{YAW}{z}{x}{y}{ORIGIN}{DESTINATION}{DATA}{HL}{CID}{MID}{REQPLD}{QUERY}{GL}"
         for (k in keys) {
             val c = bundle(k to evil)
             assertTrue("$k was not read", evil in c.requestUrls)

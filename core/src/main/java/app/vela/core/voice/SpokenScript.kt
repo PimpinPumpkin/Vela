@@ -80,6 +80,41 @@ object SpokenScript {
     fun forDisplay(text: String, uiLang: String?, dict: Map<String, String>): String =
         applyDict(text, uiLang, dict)
 
+    /** [m] as a reader of [uiLang] sees it ([forDisplay] on its words): the instruction, the road,
+     *  the instruction without the road and each name change's road. For a surface that builds its
+     *  text from the step itself (the car's card, the picture-in-picture cards). The same
+     *  instance when nothing changes. */
+    fun forDisplay(m: app.vela.core.model.Maneuver, uiLang: String?, dict: Map<String, String>): app.vela.core.model.Maneuver {
+        if (dict.isEmpty()) return m
+        val instruction = applyDict(m.instruction, uiLang, dict)
+        val road = m.road?.let { applyDict(it, uiLang, dict) }
+        val noRoad = m.instructionNoRoad?.let { applyDict(it, uiLang, dict) }
+        var renamed = false
+        val renames = m.renames.map { x ->
+            val r = x.road?.let { applyDict(it, uiLang, dict) }
+            if (r == x.road) x else { renamed = true; x.copy(road = r) }
+        }
+        if (instruction == m.instruction && road == m.road && noRoad == m.instructionNoRoad && !renamed) return m
+        return m.copy(instruction = instruction, road = road, instructionNoRoad = noRoad, renames = if (renamed) renames else m.renames)
+    }
+
+    /** [base] with [extra]'s entries on top, for a surface that holds the drive's route itself (the
+     *  voice, the car): the map's dictionary and the route's own names ([app.vela.core.model.Route.roadNamesLatin]).
+     *  [base] itself when [extra] adds nothing to it, so the phone's screen and these share one
+     *  digest ([preparedFor]); else one map per pair of instances, kept until either changes. */
+    class Merged {
+        @Volatile private var last: Triple<Map<String, String>, Map<String, String>, Map<String, String>>? = null
+
+        fun of(base: Map<String, String>, extra: Map<String, String>): Map<String, String> {
+            if (extra.isEmpty()) return base
+            if (base.isEmpty()) return extra
+            last?.let { (b, e, out) -> if (b === base && e === extra) return out }
+            val out = if (extra.all { (k, v) -> base[k] == v }) base else base + extra
+            last = Triple(base, extra, out)
+            return out
+        }
+    }
+
     /** Replace each local name in [text] with its [dict] Latin form, but only names in a script that
      *  [lang] can't read (so a Hebrew UI/voice keeps Hebrew). Longest names first so an overlapping
      *  shorter name can't pre-empt a longer one. */
@@ -114,10 +149,11 @@ object SpokenScript {
     /** [dict] digested for [applyDict]: only the entries that can ever match for a reader of
      *  [script] (a local name in a script it can't read, with a real, different Latin form),
      *  longest first. Keyed by the dict INSTANCE: the road-name map is replaced wholesale when it
-     *  changes and never mutated in place, so identity is both cheap and exact. Two slots because
-     *  the banner (UI language) and the voice (voice language) hold their own map instances. */
+     *  changes and never mutated in place, so identity is both cheap and exact. Four slots: the
+     *  phone's banner (UI language), the voice (voice language), the car and the route preview can
+     *  each hold their own instance or script. */
     private class Prepared(val dict: Map<String, String>, val script: Character.UnicodeScript, val entries: List<Pair<String, String>>)
-    private val prepared = arrayOfNulls<Prepared>(2)
+    private val prepared = arrayOfNulls<Prepared>(4)
 
     private fun preparedFor(dict: Map<String, String>, script: Character.UnicodeScript): List<Pair<String, String>> {
         synchronized(prepared) {
@@ -131,7 +167,7 @@ object SpokenScript {
             .map { it.key to it.value }
             .toList()
         synchronized(prepared) {
-            prepared[1] = prepared[0]
+            for (i in prepared.lastIndex downTo 1) prepared[i] = prepared[i - 1]
             prepared[0] = Prepared(dict, script, entries)
         }
         return entries

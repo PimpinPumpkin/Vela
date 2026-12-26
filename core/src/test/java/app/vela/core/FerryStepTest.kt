@@ -50,6 +50,73 @@ class FerryStepTest {
         assertEquals(listOf(ManeuverType.DEPART, ManeuverType.ARRIVE), steps.map { it.first })
         assertEquals("Continue onto River Ferry", RouteGeometry.osrmPhrase("notification", "straight", "River Ferry", null, null, null))
     }
+    // ---- The on-phone router (ObfRouteEngine): OsmAnd's segments, a ferry way tagged route=ferry ----
+
+    private fun turn(value: Int, angle: Float) = net.osmand.router.TurnType.valueOf(value, false).also { it.turnAngle = angle }
+
+    private fun seg(turn: net.osmand.router.TurnType?, ferry: Boolean, road: String, at: LatLng, dist: Double) =
+        app.vela.core.data.ObfRouteEngine.Seg(turn, ferry, road, null, null, at, dist, dist / 5.0)
+
+    /** Road, ferry, road ashore, a right turn: [boardTurn] and [ashoreTurn] are OsmAnd's turns there. */
+    private fun obfSteps(boardTurn: net.osmand.router.TurnType?, ashoreTurn: net.osmand.router.TurnType?, ferrySteps: Boolean = true): List<app.vela.core.model.Maneuver> {
+        val poly = (0..4).map { east(it * 300.0) }
+        val segs = listOf(
+            seg(net.osmand.router.TurnType.straight(), false, "Elm St", poly[0], 300.0),
+            seg(boardTurn, true, "River Ferry", poly[1], 300.0),
+            seg(ashoreTurn, false, "Elm St", poly[2], 300.0),
+            seg(turn(net.osmand.router.TurnType.TR, 90f), false, "Oak Ave", poly[3], 300.0),
+        )
+        return app.vela.core.data.ObfRouteEngine.maneuversOf(segs, poly, ferrySteps)
+    }
+
+    @Test fun `the on-phone router's straight-on ferry says to take the ferry`() {
+        // OsmAnd puts no turn on a crossing that goes straight on: the ferry went unsaid.
+        val ms = obfSteps(boardTurn = null, ashoreTurn = null)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.STRAIGHT, ManeuverType.TURN_RIGHT, ManeuverType.ARRIVE), ms.map { it.type })
+        val ferry = ms[1]
+        assertEquals("Take the ferry", ferry.instruction)
+        assertEquals("Take the ferry", ferry.instructionNoRoad)
+        assertEquals("River Ferry", ferry.road)
+        assertEquals(east(300.0), ferry.location)
+        // Leaving is a silent continue folded into the ferry step, its road kept as a rename.
+        assertEquals(600.0, ferry.distanceMeters, 1e-9)
+        assertEquals(listOf(300.0 to "Elm St"), ferry.renames.map { it.atMeters to it.road })
+        assertEquals("Turn right onto Oak Ave", ms[2].instruction)
+    }
+
+    @Test fun `the on-phone router's ferry from a pier is no U-turn`() {
+        // A ferry boarded from a pier came out "Make a U-turn onto <ferry name>".
+        val ms = obfSteps(boardTurn = turn(net.osmand.router.TurnType.TU, 180f), ashoreTurn = null)
+        assertEquals(ManeuverType.STRAIGHT to "Take the ferry", ms[1].type to ms[1].instruction)
+        assertEquals(null, ms[1].roundaboutExit)
+    }
+
+    @Test fun `a turn ashore stays a turn and a turn on board is dropped`() {
+        val ashore = obfSteps(boardTurn = null, ashoreTurn = turn(net.osmand.router.TurnType.TL, 85f))
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.STRAIGHT, ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.ARRIVE), ashore.map { it.type })
+        assertEquals("Turn left onto Elm St", ashore[2].instruction)
+        assertEquals(300.0, ashore[1].distanceMeters, 1e-9)
+        // Two ferry ways in a row (a crossing mapped in pieces): one step, the turn between them unsaid.
+        val poly = (0..3).map { east(it * 300.0) }
+        val ms = app.vela.core.data.ObfRouteEngine.maneuversOf(
+            listOf(
+                seg(null, false, "Elm St", poly[0], 300.0),
+                seg(null, true, "River Ferry", poly[1], 300.0),
+                seg(turn(net.osmand.router.TurnType.TR, 60f), true, "River Ferry", poly[2], 300.0),
+            ),
+            poly,
+            ferrySteps = true,
+        )
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.STRAIGHT, ManeuverType.ARRIVE), ms.map { it.type })
+        assertEquals(600.0, ms[1].distanceMeters, 1e-9)
+    }
+
+    @Test fun `the obfFerry switch off keeps OsmAnd's own steps`() {
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_RIGHT, ManeuverType.ARRIVE), obfSteps(null, null, ferrySteps = false).map { it.type })
+        val pier = obfSteps(turn(net.osmand.router.TurnType.TU, 180f), null, ferrySteps = false)
+        assertEquals(ManeuverType.UTURN, pier[1].type)
+    }
+
     // The online bicycle router is Valhalla: its ferry entry (type 28) was folded away silently.
     @Test fun `a Valhalla ferry entry says to take the ferry`() {
         val (type, mod) = app.vela.core.data.ValhallaRouter.osrmGrammar(28, "River Ferry", false)

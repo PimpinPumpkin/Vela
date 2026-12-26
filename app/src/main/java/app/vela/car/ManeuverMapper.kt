@@ -96,6 +96,32 @@ object ManeuverMapper {
      *  False while the width is not known yet (0). */
     fun narrowCue(widthDp: Int): Boolean = widthDp in 1 until NARROW_CUE_DP
 
+    /**
+     * The [narrowCue] rule a step's card takes: decided when the step first shows, then changed
+     * at most once while it stays. A host that sizes its card to the words and leaves the card out
+     * of the visible area narrows the map for the long text and widens it for the short one, and
+     * the card would swap texts at every update.
+     */
+    class NarrowLatch {
+        private var key: Any? = null
+        private var changed = false
+        var narrow = false
+            private set
+
+        /** The rule for the step [key] (a route and step index) when the map asks for [want]. */
+        fun of(key: Any?, want: Boolean): Boolean {
+            if (key != this.key) {
+                this.key = key
+                changed = false
+                narrow = want
+            } else if (want != narrow && !changed) {
+                changed = true
+                narrow = want
+            }
+            return narrow
+        }
+    }
+
     /** A car [Step] for the current maneuver: the short on-screen cue (`NavStrings.cue`, issue
      *  #851) with its street words abbreviated as on the phone's pill (`RoadNameShort`, issue #837),
      *  and the road name being entered. The host gives the cue two lines on the turn card and one
@@ -178,21 +204,31 @@ object ManeuverMapper {
     }
 
     /**
-     * The step the car's card shows and the meters to it, led as the phone's card is
-     * (`CardSteps.lead`): the next step of [maneuvers]; away from a GPX track the way to it, as a
-     * departure whose text is the session's ([trackText], "Go to the start of the route") at the
-     * distance to the track, since the track's own turns count from the track; none off the route,
-     * where the card says why.
+     * The step the car's card shows and the meters to it, for what the phone's card leads with
+     * ([lead], `CardSteps.lead`): the next step of [maneuvers] ([stepIndex]); away from a GPX track
+     * the way to it, as a departure whose text is the session's ([trackText], "Go to the start of
+     * the route") at the distance to the track, since the track's own turns count from the track;
+     * with the next step waiting for the stop before it, the stop, as an arrival named for it at
+     * the distance to it; none off the route, where the card says why.
      */
-    fun shownStep(nav: app.vela.core.nav.NavState, maneuvers: List<VelaManeuver>?, trackText: String): Pair<VelaManeuver, Double>? =
-        when (val lead = app.vela.core.nav.CardSteps.lead(nav)) {
+    fun shownStep(lead: app.vela.core.nav.CardSteps.Lead, stepIndex: Int, maneuvers: List<VelaManeuver>?, trackText: String): Pair<VelaManeuver, Double>? =
+        when (lead) {
             is app.vela.core.nav.CardSteps.Lead.Off -> null
             is app.vela.core.nav.CardSteps.Lead.ToTrack -> {
                 val at = maneuvers?.firstOrNull()?.location ?: app.vela.core.model.LatLng(0.0, 0.0)
                 VelaManeuver(ManeuverType.DEPART, trackText, at, 0.0, 0.0) to lead.meters
             }
-            is app.vela.core.nav.CardSteps.Lead.Step -> maneuvers?.getOrNull(nav.stepIndex)?.let { it to lead.meters }
+            is app.vela.core.nav.CardSteps.Lead.Stop -> {
+                val at = maneuvers?.getOrNull(stepIndex)?.location ?: app.vela.core.model.LatLng(0.0, 0.0)
+                VelaManeuver(ManeuverType.ARRIVE, lead.label, at, 0.0, 0.0) to lead.meters
+            }
+            is app.vela.core.nav.CardSteps.Lead.Step -> maneuvers?.getOrNull(stepIndex)?.let { it to lead.meters }
         }
+
+    /** The car's "then" step for [lead] and the meters from what the card leads with to it
+     *  (`CardSteps.then`): behind a stop the step waiting for it, else the step after the next. */
+    fun thenStep(lead: app.vela.core.nav.CardSteps.Lead, stepIndex: Int, maneuvers: List<VelaManeuver>?): Pair<VelaManeuver, Double>? =
+        maneuvers?.let { ms -> app.vela.core.nav.CardSteps.then(lead, ms, stepIndex)?.let { (i, gap) -> ms[i] to gap } }
 
     /** Up close, the turn after this one shows as "then" only when it follows within 500 m
      *  ([gapM]) and this turn is within [laneShow] (the speed-scaled gate), the phone's rule and

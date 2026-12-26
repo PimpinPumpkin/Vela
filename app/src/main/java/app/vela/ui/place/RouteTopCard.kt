@@ -99,7 +99,8 @@ fun RouteTopCard(
     val link = LinkTrip.view.value
     val resolving = link?.resolving == true
     Card(
-        modifier.coversMap().fillMaxWidth(),
+        // The layers button's column hangs under the card, as it does under the bar (TopButtons).
+        modifier.then(app.vela.ui.map.rememberTopEdge(chips = false)).coversMap().fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         // Same tone as the search bar it replaces, so the top chrome reads as one family.
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

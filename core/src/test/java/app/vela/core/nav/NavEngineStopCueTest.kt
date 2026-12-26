@@ -74,10 +74,10 @@ class NavEngineStopCueTest {
         val said = drive(route(), stopAt(route(), 200.0))
         val withStop = said.filter { "Davis Food Co-op" in it }
         assertEquals("$said", 2, withStop.size)
-        assertTrue(said.toString(), withStop[0].startsWith("In 400 meters, Turn left onto North Road, then Davis Food Co-op will be on your right"))
+        assertTrue(said.toString(), withStop[0].startsWith("In 400 meters, turn left onto North Road, then Davis Food Co-op will be on your right"))
         assertEquals("Turn left onto North Road, then Davis Food Co-op will be on your right", withStop[1])
         // The near prompt in between stays short, and nothing else names the stop.
-        assertTrue(said.any { it == "In 150 meters, Turn left onto North Road" })
+        assertTrue(said.any { it == "In 150 meters, turn left onto North Road" })
     }
 
     @Test fun `on a drive the stop after a town turn is said on the turn's near line`() {
@@ -88,7 +88,7 @@ class NavEngineStopCueTest {
             val said = drive(r, stopAt(r, north), quiet = true)
             assertEquals("$north: $said", listOf("Turn left onto North Road, then Davis Food Co-op will be on your right"),
                 said.filter { "Davis Food Co-op" in it })
-            assertTrue("$north: $said", said.contains("In 400 meters, Turn left onto North Road"))
+            assertTrue("$north: $said", said.contains("In 400 meters, turn left onto North Road"))
         }
     }
 
@@ -110,7 +110,7 @@ class NavEngineStopCueTest {
         val r = route(road = null)
         val said = drive(r, stopAt(r, 80.0, intoLot = true))
         assertTrue(said.toString(), said.contains("Turn left into the parking lot, then Davis Food Co-op is on your right"))
-        assertTrue(said.toString(), said.any { it.startsWith("In 400 meters, Turn left into the parking lot, then Davis Food Co-op is on your right") })
+        assertTrue(said.toString(), said.any { it.startsWith("In 400 meters, turn left into the parking lot, then Davis Food Co-op is on your right") })
     }
 
     @Test fun `the lot wording needs the map to say it is a lot, and a road with no name`() {
@@ -132,7 +132,7 @@ class NavEngineStopCueTest {
     @Test fun `brief says the turn and the stop once`() {
         SpokenDetail.mode = SpokenDetail.Mode.BRIEF
         val said = drive(route(), stopAt(route(), 200.0))
-        assertEquals(said.toString(), listOf("In 150 meters, Turn left, then Davis Food Co-op will be on your right"), said.filter { "Turn" in it || "Davis" in it })
+        assertEquals(said.toString(), listOf("In 150 meters, turn left, then Davis Food Co-op will be on your right"), said.filter { "Turn" in it || "Davis" in it })
     }
 
     @Test fun `highway exits only still says the stop is coming, as it says the destination`() {

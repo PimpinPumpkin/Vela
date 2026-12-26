@@ -101,10 +101,20 @@ data class Maneuver(
  *  which side it leaves on ([left]; null when Google's icon does not say). */
 data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val left: Boolean? = null)
 
-/** A road leaving a freeway the route stays on, where the route does not take it: the ramp or
- *  fork branch's point ([at]) and side ([left]). Read from the open router's junctions between
- *  steps (`RouteGeometry.parseOsrmRoute`), for `NavEngine`'s lane advice. */
-data class Diverge(val at: LatLng, val left: Boolean)
+/** A road leaving the route's road near straight on, where the route does not take it: the ramp
+ *  or fork branch's point ([at]) and side ([left]), and whether the road the route stays on there
+ *  is a freeway ([freeway]). Read from the open router's junctions between steps
+ *  (`RouteGeometry.divergesOf`); one the router gives no road class for becomes a freeway one when
+ *  the matcher's road piece at the junction is a motorway (`RouteGeometry.freewayDiverges`).
+ *  `NavEngine`'s lane advice reads the freeway ones only. */
+data class Diverge(val at: LatLng, val left: Boolean, val freeway: Boolean = true)
+
+/** The lanes at a junction a step of the open router passes straight through (OSRM's
+ *  `intersections[1..]`), where some go the route's way and some do not: the junction's point
+ *  ([at]) and its [lanes], valid where they go the route's way. Read by
+ *  `RouteGeometry.parseOsrmRoute`, for the lanes of a keep of Google's put in there
+ *  (`GoogleKeepFill`). */
+data class PassLanes(val at: LatLng, val lanes: List<Lane>)
 
 /** One of Google's steps: its point ([at]), the street it goes onto ([road], as Google writes it,
  *  "E 8th St"), the side it turns ([left]; null when the step does not say), what its words say it
@@ -115,6 +125,11 @@ data class StepName(val at: LatLng, val road: String?, val left: Boolean?, val k
 /** What one of Google's steps does, by its words: "Keep left" ([KEEP]), "Turn slightly right" or
  *  "Slight left" ([SLIGHT]), or a step onto a ramp ([RAMP]). */
 enum class StepKind { KEEP, SLIGHT, RAMP }
+
+/** One of Google's departures ("Head west on M1 toward A4"): its point ([at]), the street it
+ *  starts on ([on]; null when its words name none, "Head toward Al Urubah Rd") and the one named
+ *  after "toward" ([toward]). */
+data class StepHead(val at: LatLng, val on: String?, val toward: String?)
 
 /** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref].
  *  [refHeading] is the compass letter Google signs [ref] with from there (HybridRoute.headRefs). */
@@ -333,11 +348,13 @@ data class Route(
     val tolls: TollNote? = null,
     // See [RouteSource]. Stamped by every constructor; UNKNOWN only for old trip files.
     val source: RouteSource = RouteSource.UNKNOWN,
-    /** Local road name -> its Latin alias (OSM `name:en`, else a Latin `name:latin`) for the roads this
-     *  route drives, from data the router had in hand (the obf carries the tags natively). Empty for
-     *  every online route: the tiles supply those names as they load. Merged into the drive's
-     *  romanized-name dictionary when the route is adopted, so offline guidance in a non-Latin
-     *  region says and shows real names instead of the ICU skeleton (issue #184). */
+    /** Local road name -> its Latin alias for the roads this route drives, from data the router had
+     *  in hand: OSM `name:en`, else a Latin `name:latin`, on an obf route (the obf carries the tags
+     *  natively), and Google's own name for the street at the same step on a route built against
+     *  Google's reply ([app.vela.core.data.naming.GoogleLatinNames]). The tiles supply more as
+     *  they load. Merged into the romanized-name dictionary when the route is shown or adopted, so
+     *  guidance in a non-Latin region says and shows real names instead of the local script or
+     *  the ICU skeleton (issue #184). */
     val roadNamesLatin: Map<String, String> = emptyMap(),
     /** The line to DRAW, when it is not [polyline] (2026-10-03): a route that follows Google's line
      *  is drawn on OpenStreetMap's geometry instead (the open router's line where the two agree,
@@ -374,19 +391,34 @@ data class Route(
      *  by `DirectionsParser`). A turn the map tiles leave unnamed takes the street of the one at
      *  its corner (`LineNamer`). Empty for every other router. */
     val stepNames: List<StepName> = emptyList(),
+    /** Google's departures along [polyline] that name a street, one per leg (read by
+     *  `DirectionsParser`). The route's first street takes its Latin name from them
+     *  (`GoogleLatinNames`). Empty for every other router. */
+    val stepHeads: List<StepHead> = emptyList(),
     /** The point of every one of Google's steps along [polyline] (read by `DirectionsParser`), for
      *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
      *  other router. */
     val stepPoints: List<LatLng> = emptyList(),
+    /** Google's side of the road for the end of each of its legs, the last one the destination
+     *  (read by `DirectionsParser`): "left", "right", "" where Google's reply gives no side, or null
+     *  where the reply lacks the leg's end block. The arrival says Google's side
+     *  (`NavEngine.withArrivalSide`). Empty for every other router. */
+    val googleLegSides: List<String?> = emptyList(),
     /** The posted limits along [polyline], when the router read them from its own data (the
      *  on-device obf router). Empty for every other source: the drive samples those ahead of the
      *  car instead ([app.vela.core.nav.LimitDrops.sample]). */
     val limitSpans: List<LimitSpan> = emptyList(),
-    /** The ramps and fork branches that leave a freeway along [polyline] where the route goes on,
-     *  from the open router's junctions ([Diverge]). Empty for a route with none or a router that
-     *  gives no junctions. A lane phrase is not spoken while one to the same side lies between
-     *  the car and its step (`NavEngine.divergeBefore`). */
+    /** The roads that leave the route's road near straight on along [polyline] where the route
+     *  goes on, from the open router's junctions ([Diverge]), the ones on a freeway marked. Empty
+     *  for a route with none or a router that gives no junctions. A lane phrase is not spoken
+     *  while a freeway one to the same side lies between the car and its step
+     *  (`NavEngine.divergeBefore`). */
     val diverges: List<Diverge> = emptyList(),
+    /** The open router's lanes at the junctions along [polyline] that its steps pass straight
+     *  through, where the lanes split ([PassLanes]). Empty for a route with none or a router that
+     *  gives none. A keep of Google's put in at such a junction takes its lanes
+     *  (`GoogleKeepFill`). */
+    val passLanes: List<PassLanes> = emptyList(),
 ) {
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 

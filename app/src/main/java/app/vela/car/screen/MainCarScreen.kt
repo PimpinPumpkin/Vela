@@ -15,10 +15,15 @@ import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import app.vela.car.CarLocationAccess
 import app.vela.car.CarMapRenderer
 import app.vela.core.model.LatLng
 import app.vela.core.model.ShortcutKind
+import app.vela.car.appString
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Car landing screen. It opens on the map alone, the way Google Maps' car screen does: a
@@ -40,6 +45,11 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
     /** The destinations card is up; off, the map is alone on the screen. */
     private var listShown = false
 
+    /** No fix [ALL_TIME_WAIT_MS] in, with location allowed only while in use: Android gives Vela
+     *  none with the phone locked, so the card shows and its first row asks for all the time. */
+    private var lockedOut = false
+    private var lockWatch: Job? = null
+
     override fun onStart(owner: LifecycleOwner) {
         // Shared renderer, browse mode (clean live map, no route). Never clear the callback / stop the
         // collector on transitions — the shared renderer lives for the session (VelaCarSession stops it).
@@ -48,14 +58,34 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         renderer.setDriveScreen(!showsList())
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
+        lockWatch?.cancel()
+        lockWatch = lifecycleScope.launch { watchLockedOut() }
+    }
+
+    /** Sets [lockedOut] after [ALL_TIME_WAIT_MS] with no fix, and clears it when one arrives or
+     *  the permission changes. */
+    private suspend fun watchLockedOut() {
+        val renderer = deps.mapRenderer(carContext)
+        delay(ALL_TIME_WAIT_MS)
+        while (true) {
+            val stuck = renderer.lastFix() == null && CarLocationAccess.wantsAllTheTime(carContext)
+            if (stuck != lockedOut) {
+                lockedOut = stuck
+                renderer.setDriveScreen(!showsList())
+                invalidate()
+            }
+            if (renderer.lastFix() != null) return
+            delay(ALL_TIME_POLL_MS)
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {
         // A screen pushed on top (search, a preview) frames the map its own way.
         deps.mapRenderer(carContext).setDriveScreen(false)
+        lockWatch?.cancel()
     }
 
-    private fun showsList(): Boolean = listShown || !CarLocationAccess.check(carContext)
+    private fun showsList(): Boolean = listShown || lockedOut || !CarLocationAccess.check(carContext)
 
     private fun showList(on: Boolean) {
         listShown = on
@@ -73,7 +103,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .addAction(mapAction(app.vela.R.drawable.ic_car_zoom_out) { renderer.zoomBy(-1.0) })
             .build()
         val search = Action.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_search))
+            .setTitle(carContext.appString(app.vela.R.string.car_search))
             .setIcon(icon(app.vela.R.drawable.ic_car_search))
             .setOnClickListener { screenManager.push(SearchCarScreen(carContext, deps)) }
             .build()
@@ -103,14 +133,15 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // location. The first row asks here; the map shows the world until the answer comes back.
         val needsLocation = !CarLocationAccess.check(carContext)
         if (needsLocation) list.addItem(locationRow())
-        var free = if (needsLocation) MAX_ROWS - 1 else MAX_ROWS
+        else if (lockedOut) list.addItem(allTimeRow())
+        var free = if (needsLocation || lockedOut) MAX_ROWS - 1 else MAX_ROWS
 
         // Destinations first (at most MAX_DESTINATIONS; Saved has the rest), then nearby
         // categories fill what is left, so the list is never empty on a new install. When not
         // every category fits, the last row opens all of them.
         val shown = rows.take(minOf(MAX_DESTINATIONS, free))
         shown.forEach { d ->
-            list.addItem(destinationRow(carContext, d, browsable = true) { screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location)) })
+            list.addItem(destinationRow(carContext, d, browsable = true) { screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location, address = d.address)) })
         }
         free -= shown.size
         val categories = NearbyCarScreen.driving()
@@ -131,14 +162,14 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .build()
         return PlaceListNavigationTemplate.Builder()
             .setItemList(list.build())
-            .setTitle(carContext.getString(app.vela.R.string.app_name))
+            .setTitle(carContext.appString(app.vela.R.string.app_name))
             .setHeaderAction(Action.APP_ICON)
             .setActionStrip(
                 ActionStrip.Builder()
                     .addAction(listSearch)
                     // Puts the card away and leaves the map alone (issue #899). Not offered while
-                    // the card's first row is the location prompt.
-                    .apply { if (CarLocationAccess.check(carContext)) addAction(mapAction(app.vela.R.drawable.ic_car_drive) { showList(false) }) }
+                    // the card's first row is a location prompt.
+                    .apply { if (CarLocationAccess.check(carContext) && !lockedOut) addAction(mapAction(app.vela.R.drawable.ic_car_drive) { showList(false) }) }
                     .addAction(saved)
                     .addAction(settings)
                     .build(),
@@ -152,7 +183,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
 
     private fun moreNearbyRow(): Row =
         Row.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_more_nearby))
+            .setTitle(carContext.appString(app.vela.R.string.car_more_nearby))
             .setImage(icon(app.vela.R.drawable.ic_car_search))
             .setBrowsable(true)
             .setOnClickListener { screenManager.push(NearbyCarScreen(carContext, deps)) }
@@ -160,14 +191,33 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
 
     private fun locationRow(): Row =
         Row.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_location_title))
-            .addText(carContext.getString(app.vela.R.string.car_location_body))
+            .setTitle(carContext.appString(app.vela.R.string.car_location_title))
+            .addText(carContext.appString(app.vela.R.string.car_location_body))
             .setImage(icon(app.vela.R.drawable.ic_car_recenter))
             // PlaceListNavigationTemplate throws on a row that is neither browsable nor carries a
             // distance span; this one leads somewhere (the permission prompt), so browsable.
             .setBrowsable(true)
             .setOnClickListener { askForLocation() }
             .build()
+
+    private fun allTimeRow(): Row =
+        Row.Builder()
+            .setTitle(carContext.appString(app.vela.R.string.car_all_time_row_title))
+            .addText(carContext.appString(app.vela.R.string.car_all_time_row_body))
+            .setImage(icon(app.vela.R.drawable.ic_car_recenter))
+            .setBrowsable(true)
+            .setOnClickListener { askForAllTheTime() }
+            .build()
+
+    /** From Android 11 the phone opens Vela's location page in its settings for this. Opening it
+     *  puts Vela on the phone's screen, which already gives the car location for this drive. */
+    private fun askForAllTheTime() {
+        CarToast.makeText(carContext, carContext.appString(app.vela.R.string.car_all_time_row_toast), CarToast.LENGTH_LONG).show()
+        carContext.requestPermissions(listOf(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)) { _, _ ->
+            app.vela.service.NavigationService.holdForCar(carContext)
+            invalidate()
+        }
+    }
 
     /** Shows Android's own permission prompt on the phone; the car keeps its screen meanwhile. */
     private fun askForLocation() {
@@ -176,7 +226,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
                 deps.mapRenderer(carContext).follow()
                 deps.mapRenderer(carContext).setDriveScreen(!showsList())
             } else {
-                CarToast.makeText(carContext, app.vela.R.string.car_location_denied, CarToast.LENGTH_LONG).show()
+                CarToast.makeText(carContext, carContext.appString(app.vela.R.string.car_location_denied), CarToast.LENGTH_LONG).show()
             }
             invalidate()
         }
@@ -188,6 +238,10 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
     companion object {
         // PlaceListNavigationTemplate hard-caps its list at 6 rows (exceeding it throws at build).
         private const val MAX_ROWS = 6
+        // With no fix this long into the landing, location allowed only while in use is the
+        // likely reason, and the card asks for all the time; then checked this often.
+        private const val ALL_TIME_WAIT_MS = 10_000L
+        private const val ALL_TIME_POLL_MS = 2_000L
         // Destinations on the landing list; the rest of the rows are nearby categories.
         private const val MAX_DESTINATIONS = 3
         // A map narrower than this has no room for the card and a titled Search side by side.

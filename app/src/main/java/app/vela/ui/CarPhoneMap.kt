@@ -80,7 +80,8 @@ object CarPhoneMap {
 }
 
 /** What the card shows of a drive. It leads as the phone's turn card does ([CardSteps.lead]): off
- *  the route why, with no turn; away from a GPX track the way to it; else the next turn. */
+ *  the route why, with no turn; away from a GPX track the way to it; while the next step waits
+ *  for the stop before it, the stop; else the next turn. */
 internal data class CarPhoneTurn(val lead: CardSteps.Lead, val maneuver: Maneuver?, val text: String) {
     /** The card's content with its distances as they read, so it recomposes only when that changes. */
     fun shown(): List<Any?> {
@@ -89,15 +90,19 @@ internal data class CarPhoneTurn(val lead: CardSteps.Lead, val maneuver: Maneuve
     }
 }
 
-/** What the card shows for [s]: nothing outside a drive. */
-internal fun carPhoneTurn(s: MapUiState): CarPhoneTurn? {
+/** What the card shows for [s]: nothing outside a drive. A street in a script the app's language
+ *  cannot read shows its Latin name, as on the turn card ([app.vela.ui.nav.DriveNames]).
+ *  [stopLabel] is the drive's next stop's name, as the turn card reads it. */
+internal fun carPhoneTurn(s: MapUiState, stopLabel: String? = app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label): CarPhoneTurn? {
     if (!s.navigating) return null
-    val lead = CardSteps.lead(s.nav)
-    val m = if (lead is CardSteps.Lead.Step) s.activeRoute?.maneuvers?.getOrNull(s.nav.stepIndex) else null
+    val lead = CardSteps.lead(s.nav, stopLabel)
+    val m = if (lead is CardSteps.Lead.Step) s.activeRoute?.maneuvers?.getOrNull(s.nav.stepIndex)?.let { app.vela.ui.nav.DriveNames.step(it, s.roadNameLatin) } else null
+    val said = app.vela.ui.nav.DriveNames.text(s.maneuverText, s.roadNameLatin)
     val text = when (lead) {
         is CardSteps.Lead.Off -> ""
-        is CardSteps.Lead.ToTrack -> s.maneuverText
-        is CardSteps.Lead.Step -> app.vela.core.util.RoadNameShort.inText(s.maneuverText, m?.road)
+        is CardSteps.Lead.ToTrack -> said
+        is CardSteps.Lead.Stop -> lead.label
+        is CardSteps.Lead.Step -> app.vela.core.util.RoadNameShort.inText(said, m?.road)
     }
     return CarPhoneTurn(lead, m, text)
 }
@@ -112,7 +117,7 @@ internal fun carPhoneTurn(s: MapUiState): CarPhoneTurn? {
 @Composable
 fun CarPhoneCard(vm: MapViewModel, backActive: Boolean) {
     val turnFlow = remember(vm) {
-        vm.state.map(::carPhoneTurn).distinctUntilChanged { a, b -> a?.maneuver === b?.maneuver && a?.shown() == b?.shown() }
+        vm.state.map { carPhoneTurn(it) }.distinctUntilChanged { a, b -> a?.maneuver === b?.maneuver && a?.shown() == b?.shown() }
     }
     val turn by turnFlow.collectAsStateWithLifecycle(null)
     // MapScreen's Back during a drive: always ask first, since a Back swipe is easy to make by
@@ -138,7 +143,9 @@ fun CarPhoneCard(vm: MapViewModel, backActive: Boolean) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).systemBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        // A drive's mini map open when the car connects stays open (MainActivity opens none while
+        // a car is up), and the whole card does not fit its window.
+        if (PipMode.active.value) CarPhonePip(turn) else Column(
             Modifier.padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -154,25 +161,13 @@ fun CarPhoneCard(vm: MapViewModel, backActive: Boolean) {
             val t = turn
             if (t != null) {
                 Spacer(Modifier.height(36.dp))
-                val m = t.maneuver
-                val off = t.lead as? CardSteps.Lead.Off
-                val glyph = when {
-                    off != null -> if (off.why == CardSteps.OffLine.NO_SIGNAL) Sym.PublicOff else Sym.Refresh
-                    t.lead is CardSteps.Lead.ToTrack -> app.vela.ui.nav.maneuverIcon(ManeuverType.DEPART)
-                    m == null -> null
-                    app.vela.ui.nav.isRoundabout(m.type) -> app.vela.ui.nav.rememberRoundaboutGlyph(m.roundabout)
-                    else -> app.vela.ui.nav.maneuverIcon(m.type)
-                }
+                val glyph = carTurnGlyph(t)
                 if (glyph != null) {
                     Icon(glyph, contentDescription = null, tint = onColor, modifier = Modifier.size(112.dp))
                     Spacer(Modifier.height(8.dp))
                 }
                 Text(
-                    when (off?.why) {
-                        CardSteps.OffLine.NO_SIGNAL -> stringResource(R.string.nav_no_signal)
-                        CardSteps.OffLine.REROUTING -> stringResource(R.string.nav_rerouting)
-                        null -> formatDistance(t.lead.meters ?: 0.0)
-                    },
+                    carTurnHead(t),
                     color = onColor,
                     fontSize = 48.sp,
                     lineHeight = 52.sp,
@@ -180,9 +175,8 @@ fun CarPhoneCard(vm: MapViewModel, backActive: Boolean) {
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
-                val back = off?.back
                 Text(
-                    if (back != null) stringResource(app.vela.ui.nav.backToRouteRes(back.side), formatDistance(back.meters)) else t.text,
+                    carTurnUnder(t, t.text),
                     color = soft,
                     fontSize = 24.sp,
                     lineHeight = 30.sp,
@@ -201,4 +195,93 @@ fun CarPhoneCard(vm: MapViewModel, backActive: Boolean) {
             }
         }
     }
+}
+
+/**
+ * The card in a picture-in-picture window, a few hundred pixels across, whose content takes no
+ * taps: the car glyph, then the turn as the card shows it, smaller, under the road the turn enters
+ * as the mini map names it ([app.vela.ui.map.pipRoad]); with no drive the car glyph and the title.
+ * No "Show map here": opening the window shows the whole card and its button.
+ */
+@Composable
+private fun CarPhonePip(t: CarPhoneTurn?) {
+    val onColor = MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier.fillMaxSize().padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            Sym.DirectionsCar,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(if (t == null) 36.dp else 20.dp),
+        )
+        if (t == null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.car_phone_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = onColor,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Spacer(Modifier.height(4.dp))
+            val glyph = carTurnGlyph(t)
+            if (glyph != null) Icon(glyph, contentDescription = null, tint = onColor, modifier = Modifier.size(44.dp))
+            Text(
+                carTurnHead(t),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = onColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // Last, and given what height is left, so a large font cuts it short instead of
+            // pushing the turn out of the window.
+            Text(
+                carTurnUnder(t, t.maneuver?.let { app.vela.ui.map.pipRoad(it) } ?: t.text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+}
+
+/** The card's glyph: off the route why, away from a GPX track the departure, before a stop the
+ *  arrival, else the turn. */
+@Composable
+private fun carTurnGlyph(t: CarPhoneTurn): androidx.compose.ui.graphics.vector.ImageVector? {
+    val m = t.maneuver
+    val off = t.lead as? CardSteps.Lead.Off
+    return when {
+        off != null -> if (off.why == CardSteps.OffLine.NO_SIGNAL) Sym.PublicOff else Sym.Refresh
+        t.lead is CardSteps.Lead.ToTrack -> app.vela.ui.nav.maneuverIcon(ManeuverType.DEPART)
+        t.lead is CardSteps.Lead.Stop -> app.vela.ui.nav.maneuverIcon(ManeuverType.ARRIVE)
+        m == null -> null
+        app.vela.ui.nav.isRoundabout(m.type) -> app.vela.ui.nav.rememberRoundaboutGlyph(m.roundabout)
+        else -> app.vela.ui.nav.maneuverIcon(m.type)
+    }
+}
+
+/** The card's large line: the distance, or off the route why. */
+@Composable
+private fun carTurnHead(t: CarPhoneTurn): String = when ((t.lead as? CardSteps.Lead.Off)?.why) {
+    CardSteps.OffLine.NO_SIGNAL -> stringResource(R.string.nav_no_signal)
+    CardSteps.OffLine.REROUTING -> stringResource(R.string.nav_rerouting)
+    null -> formatDistance(t.lead.meters ?: 0.0)
+}
+
+/** The line under it: off the route where the route is, else [text]. */
+@Composable
+private fun carTurnUnder(t: CarPhoneTurn, text: String): String {
+    val back = (t.lead as? CardSteps.Lead.Off)?.back
+    return if (back != null) stringResource(app.vela.ui.nav.backToRouteRes(back.side), formatDistance(back.meters)) else text
 }

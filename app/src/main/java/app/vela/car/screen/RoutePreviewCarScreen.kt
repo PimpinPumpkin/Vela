@@ -26,17 +26,20 @@ import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
+import app.vela.car.appString
 
 /** Route preview for a chosen destination: fetches routes via [app.vela.core.data.MapDataSource],
  *  lists them with live ETAs on a map showing the route framed, and on "Go" names the picked route
  *  and starts [NavSession]. [place], when the destination is a Google place, is asked for as the
- *  place, so the route ends at its entrance as the phone's does ([app.vela.core.data.DestinationPlaces]). */
+ *  place, so the route ends at its entrance as the phone's does ([app.vela.core.data.DestinationPlaces]).
+ *  [address] goes to the drive for its arrival card, on the car and the phone. */
 class RoutePreviewCarScreen(
     carContext: CarContext,
     private val deps: CarDeps,
     private val destName: String,
     private val dest: LatLng,
     private val place: app.vela.core.model.Place? = null,
+    private val address: String? = place?.address,
 ) : Screen(carContext), DefaultLifecycleObserver {
 
     private var routes: List<Route> = emptyList()
@@ -44,6 +47,9 @@ class RoutePreviewCarScreen(
     private var loading = true
     private var fetched = false
     private var origin: LatLng? = null
+    /** The routes were planned from the plain last-known position, with no fresh, good fix: the
+     *  drive waits for a good one before it speaks ([app.vela.core.nav.PoorStart]). */
+    private var originNoFix = false
 
     init { lifecycle.addObserver(this) }
 
@@ -55,8 +61,11 @@ class RoutePreviewCarScreen(
         showSelected(renderer)
     }
 
-    /** The selected route framed in blue, the other listed routes in gray under it. */
+    /** The selected route framed in blue, the other listed routes in gray under it, only while this
+     *  screen is started. The host calls the route list's selection listener after the drive screen
+     *  has replaced this one, and a preview set then would hold the drive in its framing. */
     private fun showSelected(renderer: app.vela.car.CarMapRenderer) {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
         val shown = routes.take(3)
         renderer.showPreview(shown.getOrNull(selected), shown.filterIndexed { i, _ -> i != selected })
     }
@@ -75,7 +84,7 @@ class RoutePreviewCarScreen(
             // No location / no route found. RoutePreviewNavigationTemplate REQUIRES a navigate action
             // whenever its list is set (non-loading) — a "no items" list with none throws
             // "navigation action cannot be null". So show a MessageTemplate instead of the preview.
-            return MessageTemplate.Builder(carContext.getString(app.vela.R.string.car_no_route))
+            return MessageTemplate.Builder(carContext.appString(app.vela.R.string.car_no_route))
                 .setTitle(destName)
                 .setHeaderAction(Action.BACK)
                 .build()
@@ -90,7 +99,7 @@ class RoutePreviewCarScreen(
         builder.setItemList(list.build())
         builder.setNavigateAction(
             Action.Builder()
-                .setTitle(carContext.getString(app.vela.R.string.car_go))
+                .setTitle(carContext.appString(app.vela.R.string.car_go))
                 .setOnClickListener { startNav() }
                 .build(),
         )
@@ -142,7 +151,11 @@ class RoutePreviewCarScreen(
             // The GPS fix may still be locking when this screen opens — poll up to ~15 s for a location
             // instead of giving up immediately (which left the screen stuck on "loading" forever).
             // A fresh, good fix first ([app.vela.core.location.StartFix]); the plain last-known one only without it.
-            fun here() = deps.locationProvider.startFix()?.at ?: deps.locationProvider.lastKnown()
+            var noFix = false
+            fun here(): LatLng? {
+                deps.locationProvider.startFix()?.let { noFix = false; return it.at }
+                return deps.locationProvider.lastKnown().also { noFix = it != null }
+            }
             var from = here()
             var tries = 0
             while (from == null && tries < 30) {
@@ -151,6 +164,7 @@ class RoutePreviewCarScreen(
                 tries++
             }
             origin = from
+            originNoFix = noFix
             // Reroutes and rechecks to the same point ask for the place too.
             place?.let { p -> app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId) }
             routes = if (from == null) emptyList()
@@ -193,9 +207,12 @@ class RoutePreviewCarScreen(
             // away from the route plans again quietly from it, pinned to the car's course while it
             // moves, and one started rolling along the route opens with "Continue on".
             val start = deps.locationProvider.startFix()
+            // The name and the address the arrival card shows, as the phone's start makes them.
+            val (label, addr) = app.vela.core.nav.NavSession.destinationDisplay(destName, address, dest)
             deps.navSession.start(
-                named, dest, destName, engine, emptyList(), TravelMode.DRIVE,
-                from = start?.at, fromCourseDeg = start?.courseDeg,
+                named, dest, label, engine, emptyList(), TravelMode.DRIVE,
+                destinationAddress = addr.orEmpty(), from = start?.at, fromCourseDeg = start?.courseDeg,
+                originAccuracyM = if (originNoFix) Double.POSITIVE_INFINITY else null,
             )
             runCatching { NavigationService.start(carContext.applicationContext) }
             // VelaCarSession opens the drive screen when the session reports the drive.

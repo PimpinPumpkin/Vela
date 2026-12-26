@@ -134,6 +134,10 @@ interface NavStrings {
     /** The pre-turn frame combining a distance phrase and the instruction — EN "In X, Y" / FR "Dans X, Y". */
     fun inThen(distancePhrase: String, instruction: String): String
 
+    /** [inThen] for a line that opens with a place's name ("In 500 feet, Davis Food Co-op will be
+     *  on your right"): the name is kept as written. Default = [inThen]. */
+    fun inThenName(distancePhrase: String, line: String): String = inThen(distancePhrase, line)
+
     /** The at-arrival spoken callout — EN "You have arrived". */
     fun arrived(): String
 
@@ -337,7 +341,21 @@ object EnNavStrings : NavStrings {
         }
     }
 
-    override fun inThen(distancePhrase: String, instruction: String): String = "In $distancePhrase, $instruction"
+    // One sentence, as Google's: "In 500 feet, turn right onto Elm Street". Only the words a line
+    // of Vela's own opens with are lowered ([EN_LEAD_WORDS]), so a route number or a name at the
+    // start keeps its capital. Dial `lowerAfterDistance` (on); off keeps the instruction as written.
+    override fun inThen(distancePhrase: String, instruction: String): String =
+        "In $distancePhrase, " + (if ((app.vela.core.config.CalibrationStore.latest.tune("lowerAfterDistance", 1.0).takeIf { it.isFinite() } ?: 1.0) >= 0.5) lowerLead(instruction) else instruction)
+
+    override fun inThenName(distancePhrase: String, line: String): String = "In $distancePhrase, $line"
+
+    /** [text] with its first letter lowered when its first word is one a line of Vela's own opens
+     *  with ("Turn", "At", "Your", ...): "Turn right onto Elm Street" -> "turn right onto Elm
+     *  Street". Anything else, a route number or a name, is left as written. */
+    internal fun lowerLead(text: String): String {
+        val first = text.substringBefore(' ').trimEnd(',', '.')
+        return if (first in EN_LEAD_WORDS) text.replaceFirstChar { it.lowercaseChar() } else text
+    }
 
     override fun passLights(count: Int): String = if (count <= 1) "Go past this light" else "Go past $count lights"
 
@@ -548,16 +566,14 @@ object EnNavStrings : NavStrings {
         if (app.vela.core.config.CalibrationStore.latest.tune("letterRouteJoin", 1.0) >= 0.5) {
             s = EN_LETTER_ROUTE.replace(s) { it.groupValues[1] + it.groupValues[2] }
         }
-        // Break the maneuver clause off the sign destination with a comma before " toward ":
-        // espeak's G2P is context-sensitive, and on a full "take the ramp toward Woodland" it
-        // mis-voweled "take" to "tyke" — chopping "toward Woodland" made it correct (user
-        // 2026-07-11). The comma is a fragment boundary (see SpeechText.speechFragments), so the
-        // model phonemizes "take the ramp" in isolation, where it's right, and reads the
-        // destination as its own beat (Google pauses there too). "toward" only appears on ramp/
-        // exit/highway-sign steps, so plain turns ("... onto Main St") are untouched. Not before an
-        // Interstate: a clause that opens with "toward" loses its first sound, and the I after it
-        // ran into it ("toward I 80" heard as "or die 80"). Said in one breath with the clause
-        // before it, "toward eye 80" is heard (SPEC 9.1 has the counts).
+        // A comma before " toward " gives the sign destination its own beat, as Google pauses
+        // there, and ends espeak's clause after "take the ramp": read through to the destination,
+        // "take" came out as "tyke". The voice says the comma inside the phrase
+        // (SpeechText.splitClauses, dial towardJoin): a phrase that opens with "toward" loses its
+        // first sound. "toward" only appears on ramp, exit and highway-sign steps, so plain turns
+        // ("... onto Main St") are untouched. Not before an Interstate: the I after the comma ran
+        // into it ("toward I 80" heard as "or die 80"), and "toward eye 80" with no comma is heard
+        // (SPEC 9.1 has the counts).
         s = (if (eye) EN_TOWARD_NOT_INTERSTATE else EN_TOWARD).replace(s, ", toward ")
         // On a UK phone a numbered exit is its junction, as the signs number it and Google's UK
         // steps say it ("At junction 9, exit toward Gatwick").
@@ -594,6 +610,15 @@ object EnNavStrings : NavStrings {
 
 /** An English line's opening "At the roundabout, " that [EnNavStrings.useLanesToDo] keeps in front. */
 private val EN_AT_LEAD = Regex("""^At [^,]+, """)
+
+/** The first words of Vela's own English lines and of Google's English steps, which
+ *  [EnNavStrings.inThen] lowers after the distance. A word not here (a place's name, "I 80") is
+ *  left as written. */
+private val EN_LEAD_WORDS = setOf(
+    "Arrive", "At", "Bear", "Board", "Continue", "Cross", "Drive", "Enter", "Exit", "Follow", "Get", "Go",
+    "Head", "Keep", "Leave", "Make", "Merge", "Pass", "Proceed", "Return", "Ride", "Sharp", "Slight", "Start",
+    "Stay", "Take", "Then", "Turn", "Use", "Walk", "You", "Your",
+)
 
 /** "Take exit 9" as [EnNavStrings.expandForSpeech] says it on a UK phone: the junction opens the
  *  clause ("At junction 9, take the exit", "At junction 7, use the left 2 lanes to take the exit"),
@@ -636,10 +661,10 @@ private val EN_DOTTED_DIRECTION = Regex(EN_NAME_START + """([NSEW])\. (?=[A-Z])"
 
 /** A lone compass letter: "N Main Street" is North Main Street. It stays a letter before a street
  *  word (a lettered street: "E Street", "N St NW"), touching a '.', an apostrophe or a '&' ("U.S.",
- *  "AT&T"), and right after "Take", where the transit guidance names its line ("Take N towards
+ *  "AT&T"), and right after "Take" or "take", where the transit guidance names its line ("Take N towards
  *  Ocean Beach"). Run after [EN_SPEECH_WORDS], so the street word is already spelled out. */
 private val EN_LONE_DIRECTION = Regex(
-    """(?<![.'’&])(?<!Take )\b[NSEW]\b(?![.'’&])(?! (?:Street|Avenue|Boulevard|Road|Drive|Lane|Court|""" +
+    """(?<![.'’&])(?<![Tt]ake )\b[NSEW]\b(?![.'’&])(?! (?:Street|Avenue|Boulevard|Road|Drive|Lane|Court|""" +
         """Place|Terrace|Circle|Square|Trail|Way|Alley|Parkway|Highway|Expressway|Freeway|Plaza|Loop|Row|Path|Walk)\b)"""
 )
 

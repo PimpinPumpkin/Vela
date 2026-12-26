@@ -3,25 +3,28 @@ package app.vela.ui
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import app.vela.core.model.Route
+import app.vela.core.nav.NavSession
 
 /**
  * The arrows drawn on the route at its turns while navigating (issue #804): whether they are
- * wanted (Settings > Navigation, on by default) and which route and step they are for.
- * `NavController` writes [update] per nav tick, change-gated on the route and the step;
- * `VelaMapView` reads [input] directly and cuts the arrows from the line it draws
+ * wanted (Settings > Navigation, on by default) and which route, step and leg they are for.
+ * `NavController` writes [update] per nav tick, change-gated on the route, the step and the leg's
+ * end; `VelaMapView` reads [input] directly and cuts the arrows from the line it draws
  * (`TurnArrowGeometry.arrows`), so `MapScreen` carries no new parameter.
  */
 object TurnArrows {
     val on = mutableStateOf(true)
 
-    /** The route and the step in hand the arrows are for. */
-    class Input(val route: Route, val step: Int)
+    /** The route and the step in hand the arrows are for, and the end of the leg being driven
+     *  ([untilM], meters along the route's line). */
+    class Input(val route: Route, val step: Int, val untilM: Double)
 
     /** Null outside a drive or with the switch off. */
     val input = mutableStateOf<Input?>(null)
 
     private var route: Route? = null
     private var step = -1
+    private var lastUntil = Double.NaN
 
     fun init(context: Context) {
         on.value = prefs(context).getBoolean(KEY, true)
@@ -33,11 +36,26 @@ object TurnArrows {
         route = null // recomputed on the next tick
     }
 
-    fun update(route: Route?, stepIndex: Int) {
-        if (route === this.route && stepIndex == step) return
+    /**
+     * The arrows stop at the next stop during a drive with stops: the turns after it, the next
+     * leg's, are drawn once the stop is reached. Dial `turnArrowsByLeg` (on); off draws every turn
+     * ahead. Where each turn is placed is the drive engine's (`NavEngine.placeSteps`).
+     */
+    fun byLeg(): Boolean = AppTune.on("turnArrowsByLeg", true)
+
+    /** Where the arrows end for a drive in state [s]: the next stop's mark, or no end on the last
+     *  leg, on a drive with no stop ahead, or with [byLeg] off. */
+    fun untilM(s: NavSession.State, leg: Boolean = byLeg()): Double =
+        if (leg) s.nextStop?.atM ?: Double.POSITIVE_INFINITY else Double.POSITIVE_INFINITY
+
+    fun update(route: Route?, s: NavSession.State) {
+        val until = untilM(s)
+        val stepIndex = s.nav.stepIndex
+        if (route === this.route && stepIndex == step && until == lastUntil) return
         this.route = route
         step = stepIndex
-        input.value = if (route == null || !on.value) null else Input(route, stepIndex)
+        lastUntil = until
+        input.value = if (route == null || !on.value) null else Input(route, stepIndex, until)
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)

@@ -72,6 +72,7 @@ class WorldLinesTest {
         Trip("seoul-1", LatLng(37.5600, 126.8000), LatLng(37.4979, 127.0276), "Gimpo Airport to Gangnam Station: Olympic-daero"),
         Trip("stockholm-1", LatLng(59.6510, 17.9290), LatLng(59.3300, 18.0580), "Arlanda to Stockholm Central: E4 exits"),
         Trip("warsaw-1", LatLng(52.1700, 20.9730), LatLng(52.2395, 21.0458), "Chopin Airport to the National Stadium: S2, S79"),
+        Trip("riyadh-1", LatLng(24.7136, 46.6753), LatLng(24.7230, 46.6650), "Central Riyadh, Al Urubah Road to King Fahd Branch Road: Arabic street names"),
     )
 
     private fun calibration(): Calibration {

@@ -50,6 +50,25 @@ object OpeningHours {
         return Status(false, "Closed")
     }
 
+    /**
+     * Minutes from [now] to the next opening in the weekly [hours]: 0 when they say open now, null
+     * when they do not parse or never open. Read with the same rules as [statusAt].
+     */
+    fun minutesUntilOpen(hours: List<String>, now: LocalDateTime): Int? {
+        val byDay = parse(hours)?.takeIf { it.isNotEmpty() } ?: return null
+        val today = now.dayOfWeek
+        val nowMin = now.hour * 60 + now.minute
+        val todayIv = byDay[today].orEmpty()
+        if (todayIv.any { nowMin >= it.first && nowMin < it.second }) return 0
+        if (byDay[today.minus(1)].orEmpty().any { it.second > DAY && nowMin < it.second - DAY }) return 0
+        todayIv.filter { it.first > nowMin }.minOfOrNull { it.first }?.let { return it - nowMin }
+        for (d in 1..7) {
+            val first = byDay[today.plus(d.toLong())].orEmpty().minOfOrNull { it.first } ?: continue
+            return d * DAY + first - nowMin
+        }
+        return null
+    }
+
     private const val DAY = 1440
 
     /** "Monday: 6 AM–1 AM" lines → DayOfWeek → intervals (minutes; a past-midnight close is `close+1440`).

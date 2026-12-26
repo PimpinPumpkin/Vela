@@ -61,12 +61,16 @@ object SettingsBackup {
         "sim_location", "demo_drive",
         // the Google session, which must not be the same on two phones
         "google_session_started", "browser_viewport", "google_limited_session",
+        "popular_blank_verdict", "popular_blank_checked_at", "popular_blank_session",
         // the sun position cached from the last fix, worked out again from the next one
         "theme_sun_lat", "theme_sun_lng", "theme_sun_at",
         // permission prompts: the new phone has not granted them
-        "location_prompt_done", "notif_prompt_done",
+        "location_prompt_done", "notif_prompt_done", "car_all_time_asked",
         // the Android Auto card: read against this phone's install, which the new phone does not share
         "car_prompt_done",
+        // the Keep Vela updating notice and the update handed to the installer: the setting they
+        // point to is the phone's own
+        "keep_updating_done", "keep_updating_shown_ms", "update_handed_off_code",
         // where this phone keeps its downloads: set alone it moves where they are looked for, not the files
         "offline_storage",
         // Waze account session/credentials (never export credentials or tokens)

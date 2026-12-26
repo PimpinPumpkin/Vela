@@ -2,6 +2,7 @@ package app.vela.ui
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.mutableStateOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,10 +11,10 @@ import org.json.JSONObject
  * When a downloaded region may update itself (Settings > Offline maps > Update downloaded regions).
  *
  * [Mode.WIFI] is the default. On an automatic setting, MapViewModel.maybeAutoPatch checks the
- * manifests at most once a day and brings every installed file with a newer bake up to date: a
- * published patch on any network the setting allows, the whole file only on an unmetered network
- * ([AutoUpdate]). [Mode.MOBILE] lets patches use mobile data; a whole file still waits for Wi-Fi.
- * [Mode.OFF] leaves every update to the Update button.
+ * manifests at most once a day and brings every installed file with a newer bake up to date, a
+ * published patch where one fits and the whole file otherwise ([AutoUpdate]), on the networks
+ * [allows] names. [Mode.WIFI] runs on an unmetered network, and with [meteredWifi] on any Wi-Fi.
+ * [Mode.MOBILE] runs on any network. [Mode.OFF] leaves every update to the Update button.
  */
 object RegionUpdates {
     enum class Mode { OFF, WIFI, MOBILE }
@@ -21,12 +22,18 @@ object RegionUpdates {
     // Someone who picked "Never" keeps it; only an untouched setting follows the default.
     val mode = mutableStateOf(Mode.WIFI)
 
+    /** "Include metered Wi-Fi": under [Mode.WIFI], a Wi-Fi network the system marks metered counts
+     *  as Wi-Fi. An Android phone's hotspot tells the devices on it that it is metered, so a car
+     *  stereo on one never updated on "On Wi-Fi". Off unless chosen. */
+    val meteredWifi = mutableStateOf(false)
+
     fun init(context: Context) {
         mode.value = when (prefs(context).getString(KEY, "wifi")) {
             "off" -> Mode.OFF
             "mobile" -> Mode.MOBILE
             else -> Mode.WIFI
         }
+        meteredWifi.value = prefs(context).getBoolean(KEY_METERED_WIFI, false)
     }
 
     fun set(context: Context, value: Mode) {
@@ -34,19 +41,39 @@ object RegionUpdates {
         prefs(context).edit().putString(KEY, value.name.lowercase()).apply()
     }
 
-    /** True when an automatic patch may run right now. */
-    fun allowedNow(context: Context): Boolean = when (mode.value) {
-        Mode.OFF -> false
-        Mode.MOBILE -> true
-        Mode.WIFI -> unmeteredNow(context)
+    fun setMeteredWifi(context: Context, on: Boolean) {
+        meteredWifi.value = on
+        prefs(context).edit().putBoolean(KEY_METERED_WIFI, on).apply()
     }
 
-    /** The active network is unmetered, the system's own answer: a metered Wi-Fi network counts as
-     *  metered, the same as mobile data. A whole-file download runs only when this is true. */
-    fun unmeteredNow(context: Context): Boolean = runCatching {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        cm != null && !cm.isActiveNetworkMetered
-    }.getOrDefault(false)
+    /** What the network allows right now: an automatic pass at all, and whole files in it. */
+    data class Allowed(val pass: Boolean, val whole: Boolean)
+
+    /**
+     * The rule, pure: [mode] with [meteredWifi] on a network that is [unmetered] and [wifi], with
+     * Data Saver on ([saver]) and on a bandwidth-constrained link such as satellite ([constrained]).
+     * A whole file never downloads on a metered network under Data Saver or on a constrained link;
+     * the pass still takes patches there and the file waits.
+     */
+    fun allows(mode: Mode, meteredWifi: Boolean, unmetered: Boolean, wifi: Boolean, saver: Boolean, constrained: Boolean): Allowed {
+        val pass = when (mode) {
+            Mode.OFF -> false
+            Mode.WIFI -> unmetered || (meteredWifi && wifi)
+            Mode.MOBILE -> true
+        }
+        return Allowed(pass, pass && !constrained && (unmetered || !saver))
+    }
+
+    fun allowedNow(context: Context): Allowed {
+        val cm = runCatching { context.getSystemService(ConnectivityManager::class.java) }.getOrNull()
+            ?: return Allowed(false, false)
+        val unmetered = runCatching { !cm.isActiveNetworkMetered }.getOrDefault(false)
+        val wifi = runCatching {
+            cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        }.getOrDefault(false)
+        val saver = runCatching { cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED }.getOrDefault(false)
+        return allows(mode.value, meteredWifi.value, unmetered, wifi, saver, ConstrainedNetwork.isConstrained(cm))
+    }
 
     /** What the last attempt did, for the Settings row and the diagnostics export. Kept in memory
      *  on purpose: it describes this session, and a stale line from last week explains nothing. */
@@ -71,6 +98,7 @@ object RegionUpdates {
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "region_update_mode"
     private const val KEY_TRIES = "region_autowhole_tries"
+    private const val KEY_METERED_WIFI = "region_update_metered_wifi"
 }
 
 /**
@@ -83,9 +111,9 @@ object AutoUpdate {
         NONE,
         /** A published patch starts from the installed revision. */
         PATCH,
-        /** No patch fits and the network is unmetered: download the whole file. */
+        /** No patch fits and the network allows whole files: download the whole file. */
         WHOLE,
-        /** No patch fits and the network is metered: the whole file waits for Wi-Fi. */
+        /** No patch fits and the network allows no whole file: it waits for one that does. */
         WAIT_FOR_WIFI,
         /** Whole downloads of this revision failed lately: wait out [retryAfterMs]. */
         HELD,
@@ -110,7 +138,7 @@ object AutoUpdate {
         installedRev: Int,
         rev: Int,
         patchFromRev: Int?,
-        unmetered: Boolean,
+        wholeOk: Boolean,
         tries: Tries? = null,
         nowMs: Long = 0L,
     ): Step {
@@ -118,7 +146,7 @@ object AutoUpdate {
         return when {
             rev <= installedRev -> Step.NONE
             patchFromRev != null && patchFromRev == installedRev -> Step.PATCH
-            !unmetered -> Step.WAIT_FOR_WIFI
+            !wholeOk -> Step.WAIT_FOR_WIFI
             failed != null && nowMs - failed.lastAtMs < retryAfterMs(failed.count) -> Step.HELD
             else -> Step.WHOLE
         }

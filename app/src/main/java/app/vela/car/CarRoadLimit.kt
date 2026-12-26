@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
  * else the streamed speed-limit archives. A car session can run with the phone's map never opened,
  * so it looks the limit up itself. One lookup at a time, off the main thread, once the car has
  * moved [STEP_M] since the last; a limit is kept across an untagged stretch until [FORGET_M] past
- * the road that last had one, as the phone's badge keeps it. The car map's sign and the car's
+ * the road that last had one, or [RoadLimit.STREAMED_FORGET_M] for a streamed one, as the phone's
+ * badge keeps it. The car map's sign and the car's
  * speeding alert ([app.vela.ui.DriveAlerts]) read the same value.
  */
 object CarRoadLimit {
@@ -41,6 +42,8 @@ object CarRoadLimit {
 
     @Volatile private var kmh: Double? = null
     @Volatile private var hit: LatLng? = null
+    @Volatile private var hitStreamed = false // the limit in hand came from the streamed archives
+    @Volatile private var streamed = false // the last lookup read the streamed archives
     private var asked: LatLng? = null
     private var job: Job? = null
 
@@ -70,7 +73,8 @@ object CarRoadLimit {
                 if (found != null) {
                     kmh = found
                     hit = here
-                } else if (hit.let { it == null || it.distanceTo(here) > FORGET_M }) {
+                    hitStreamed = streamed
+                } else if (hit.let { it == null || it.distanceTo(here) > (if (hitStreamed) RoadLimit.STREAMED_FORGET_M else FORGET_M) }) {
                     kmh = null
                 }
             }
@@ -82,7 +86,7 @@ object CarRoadLimit {
     @Synchronized
     fun clear() {
         job?.cancel()
-        kmh = null; hit = null; asked = null
+        kmh = null; hit = null; asked = null; hitStreamed = false
     }
 
     /** The limit at [p] from the badge's sources. Blocking reads: run off the main thread. */
@@ -97,6 +101,7 @@ object CarRoadLimit {
         val onPhone = RoadLimit.holdsRoads(p, cells, regions, installed) {
             runCatching { s.engine.covers(p, p, TravelMode.DRIVE) }.getOrDefault(false)
         }
+        streamed = !onPhone
         if (onPhone) return runCatching { s.engine.currentRoadLimit(p.lat, p.lng) }.getOrNull().also { source("a downloaded region") }
         val uris = runCatching { s.maxspeed.sourcesFor(p, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
         if (uris.isEmpty()) return null.also { source("nowhere: no download or streamed archive here") }
@@ -114,7 +119,8 @@ object CarRoadLimit {
 
     /** The car moves this far before the limit is looked up again (the phone badge's 18 m). */
     const val STEP_M = 18.0
-    /** An untagged stretch this long past the last known limit clears it (the phone's `SPEED_LIMIT_FORGET_M`). */
+    /** An untagged stretch this long past the last known limit from a downloaded region clears it
+     *  (the phone's `SPEED_LIMIT_FORGET_M`). */
     const val FORGET_M = 300.0
     private const val REGIONS_MS = 30_000L
 }

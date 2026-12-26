@@ -61,8 +61,8 @@ data class Place(
     // Empty for the search-response preview; the WebView gallery fills it in (the dates
     // live in the gallery RPC, not the search response). Read by the full-screen viewer.
     val photoDates: List<String?> = emptyList(),
-    /** Rating distribution as [5-star, 4-star, 3-star, 2-star, 1-star] counts, when known
-     *  (scraped in passing from the place page during the photo walk). */
+    /** Rating distribution as [5-star, 4-star, 3-star, 2-star, 1-star] counts, when known: from the
+     *  search reply (`ratingHistogram`), or read in passing by the photo walk and the reviews page. */
     val ratingHistogram: List<Int>? = null,
     // Gallery category per photo ("Menu" / "Food & drink" / "Vibe" / "By owner" / null = All),
     // index-aligned with [photoUrls]. Filled by the WebView gallery scrape; drives the gallery's
@@ -97,7 +97,22 @@ data class Place(
      *  point itself is on the road (`NavEngine.withArrivalSide`). Never saved. */
     @kotlinx.serialization.Transient
     val addressAt: LatLng? = null,
+    /** An open search hit's OpenStreetMap kind as Photon gives it (`app.vela.core.search.OpenFarName`).
+     *  Null for places from other sources. Never saved. */
+    @kotlinx.serialization.Transient
+    val osmKind: OsmKind? = null,
+    /** Google lists the place with no address and no country, and a phone number or a website: a
+     *  business that hides its address and serves an area. The point Google gives it is a stand-in
+     *  (one sat 600 km out at sea), and Google's own page shows no pin and no Directions. Such a
+     *  place has no distance, no pin and no Directions here either. Never saved. */
+    @kotlinx.serialization.Transient
+    val locationHidden: Boolean = false,
 )
+
+/** A Photon hit's main OpenStreetMap tag, [key]=[value] (`place=city`, `boundary=administrative`,
+ *  `shop=supermarket`), Photon's own [type] for it (`city`, `state`, `house`, `street`), and the
+ *  box Photon gives for an area ([extent]; null for a point). */
+data class OsmKind(val key: String?, val value: String?, val type: String?, val extent: LatLngBounds? = null)
 
 /** A bike-share station's counts as the service gave them at [atMs] (wall clock, ms). [docks] is
  *  null when the feed gives no free-dock count. */
@@ -143,6 +158,8 @@ data class PlaceDetails(
     // FULL node, so lift these off too and merge into any field the summary left blank.
     val rating: Double? = null,
     val reviewCount: Int? = null,
+    /** As [Place.ratingHistogram], from the focused search reply. */
+    val ratingHistogram: List<Int>? = null,
     val hours: List<String> = emptyList(),
     val address: String? = null,
     val phone: String? = null,
@@ -162,12 +179,15 @@ data class PlaceDetails(
     /** The place's category and a closure Google marked: a map label's first reply may lack both. */
     val category: String? = null,
     val temporarilyClosed: Boolean = false,
+    /** An address's reply: the businesses Google lists "At this place" on it
+     *  (`AddressBusinesses.fromReply`). Empty for a business. */
+    val atThisPlace: List<Place> = emptyList(),
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
-        rating == null && reviewCount == null && hours.isEmpty() && address == null && phone == null &&
+        rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed
+        category == null && !temporarilyClosed && atThisPlace.isEmpty()
 }
 
 /** One business post: its text, when it was posted, an optional link and photo. */
@@ -244,6 +264,13 @@ data class SearchResult(
     /** The query as Google read it, when that is not what was typed ("nepture oyster" read as
      *  "neptune oyster"). Google's site searches it again when the reply holds no place. */
     val corrected: String? = null,
+    /** The list keeps Google's order (a name, `SearchKind.keepsGoogleOrder`); false when it is
+     *  ranked nearest first, or not Google's. */
+    val nameOrder: Boolean = false,
+    /** Places whose location Google hides ([Place.locationHidden]). They are kept out of [places],
+     *  so nothing that takes a result as a pin, a destination or a stop gets one; the search list
+     *  shows them after the rest. */
+    val unlocated: List<Place> = emptyList(),
 )
 
 private val STREET_LINE = Regex("""^\d+[A-Za-z]?\s+\S""")
@@ -254,15 +281,28 @@ internal fun hasStreetLine(address: String): Boolean = address.substringBefore('
 private val HOUSE_NUMBER = Regex("""^\d+[A-Za-z]?$|^\d+[-/]\d+[A-Za-z]?$""")
 private val ORDINAL = Regex("""^\d+(st|nd|rd|th)$""", RegexOption.IGNORE_CASE)
 
+/** The last part of a US or Canadian address: a two-letter state or province code, then the
+ *  ZIP or postal code when there is one ("CA", "CA 95616", "ON M5V 2T6"). */
+private val COUNTRY_TAILS = setOf("usa", "us", "united states", "canada")
+
+private val NA_REGION = Regex("""^[A-Z]{2}( \d{5}(-\d{4})?| [A-Z]\d[A-Z] ?\d[A-Z]\d)?$""")
+
 /**
  * Whether [address]'s first part has a house number: a plain number among its words ("1004 24th
- * St", "Hauptstraße 5", "12-14 King St"), never an ordinal ("24th St", "1st Ave"). A numbered
- * street is not an address: the street the on-device index gives when it knows no house there
- * ("East 8th Street, Davis, CA") has digits and no number.
+ * St", "Hauptstraße 5", "12-14 King St"), never an ordinal ("24th St", "1st Ave"). In a US or
+ * Canadian address (its last part [NA_REGION]) the house number starts the street line, so a
+ * number later in it is the road's ("Highway 9, Davis, CA", "California 113, Davis, CA": Google's
+ * suggestions name a place on a state route that way). A numbered street is not an address: the
+ * street the on-device index gives when it knows no house there ("East 8th Street, Davis, CA") has
+ * digits and no number.
  */
 fun hasHouseNumber(address: String?): Boolean {
-    val first = address?.substringBefore(',')?.trim().orEmpty()
-    return first.split(' ', '\t', '#').any { w -> HOUSE_NUMBER.matches(w) && !ORDINAL.matches(w) }
+    val parts = address?.split(',')?.map { it.trim() }.orEmpty()
+        .let { if (it.size > 2 && it.last().lowercase() in COUNTRY_TAILS) it.dropLast(1) else it }
+    val words = parts.firstOrNull().orEmpty().split(' ', '\t', '#').filter { it.isNotEmpty() }
+    fun house(w: String) = HOUSE_NUMBER.matches(w) && !ORDINAL.matches(w)
+    return if (parts.size > 1 && NA_REGION.matches(parts.last())) words.firstOrNull()?.let(::house) == true
+    else words.any(::house)
 }
 
 /**

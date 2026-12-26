@@ -143,7 +143,8 @@ class VoiceGuide @Inject constructor(
         chime(listOf(1046.5 to 110, 1046.5 to 110), ignoreMute = true)
     }
 
-    /** Plays [notes] (hertz to milliseconds, 30 ms apart) on the navigation-guidance stream. */
+    /** Plays [notes] (hertz to milliseconds, 30 ms apart) on the navigation-guidance stream, on
+     *  the phone's own output when [BluetoothVoice] keeps the voice off Bluetooth. */
     private fun chime(notes: List<Pair<Double, Int>>, ignoreMute: Boolean = false) {
         if (muted && !ignoreMute) return
         Thread {
@@ -159,6 +160,14 @@ class VoiceGuide @Inject constructor(
                 }
                 val gap = ShortArray(sr * 30 / 1000)
                 val pcm = notes.map { (hz, ms) -> tone(hz, ms) }.reduce { a, b -> a + gap + b }
+                // A car app that takes Vela's voice plays the chime too (CarVoice).
+                CarVoice.sink()?.let { sink ->
+                    val f = FloatArray(pcm.size) { pcm[it] / 32768f }
+                    if (sink.write(f, 0, f.size, sr)) {
+                        sink.finish()
+                        return@runCatching
+                    }
+                }
                 val track = android.media.AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
@@ -176,6 +185,8 @@ class VoiceGuide @Inject constructor(
                     .setTransferMode(android.media.AudioTrack.MODE_STATIC)
                     .setBufferSizeInBytes(pcm.size * 2)
                     .build()
+                // Off Bluetooth when "Play voice over Bluetooth" is off (BluetoothVoice).
+                BluetoothVoice.device(context)?.let { track.setPreferredDevice(it) }
                 track.write(pcm, 0, pcm.size)
                 track.play()
                 Thread.sleep(500)
@@ -337,12 +348,17 @@ class VoiceGuide @Inject constructor(
             override fun onStart(utteranceId: String?) {}
             // The lead-in silence before a line (issue #802) has no focus of its own: its
             // callbacks are skipped, so focus follows the words.
-            override fun onDone(utteranceId: String?) { if (!isLead(utteranceId)) releaseFocus() }
+            override fun onDone(utteranceId: String?) {
+                if (isCar(utteranceId)) carRendered(utteranceId!!) else if (!isLead(utteranceId)) releaseFocus()
+            }
             // QUEUE_FLUSH fires onStop (not onDone) for the flushed utterance — without this
             // override every interrupt stranded a refcount and focus never released.
-            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (!isLead(utteranceId)) releaseFocus() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (isCar(utteranceId)) carDropped(utteranceId!!) else if (!isLead(utteranceId)) releaseFocus()
+            }
             @Deprecated("deprecated") override fun onError(utteranceId: String?) {
                 if (isLead(utteranceId)) return
+                if (isCar(utteranceId)) { carDropped(utteranceId!!); return }
                 working = false // the engine accepted text but couldn't synthesize it
                 releaseFocus()
             }
@@ -474,6 +490,15 @@ class VoiceGuide @Inject constructor(
      *  foreign street; empty by default so nothing changes without it (issue #184). */
     @Volatile var roadNameLatin: Map<String, String> = emptyMap()
 
+    /** The drive's route's own Latin names (`Route.roadNamesLatin`), read at each line and laid
+     *  over [roadNameLatin]: `NavSession` sets it, so a drive with no phone screen open (one started
+     *  from the car) says them too. */
+    @Volatile var routeNameLatin: () -> Map<String, String> = { emptyMap() }
+    private val latinMerge = SpokenScript.Merged()
+
+    /** The dictionary a line is said with: [roadNameLatin] with the route's names on top. */
+    private fun latin(): Map<String, String> = latinMerge.of(roadNameLatin, routeNameLatin())
+
     // Bumped by stop()/a new opener so a deferred nav-start opener (see speakOpener) that is still
     // waiting for its road name to romanize gets canceled instead of speaking into a dead session.
     @Volatile private var openerToken = 0
@@ -527,7 +552,7 @@ class VoiceGuide @Inject constructor(
     fun prepare(text: String, onDone: () -> Unit = {}) {
         val n = preparer() ?: run { onDone(); return }
         logPrepare(text)
-        n.prepare(forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: targetLang(), roadNameLatin)), onDone)
+        n.prepare(forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: targetLang(), latin())), onDone)
     }
 
     /** [prepare] the drive's next [lines], most needed first, replacing the ones still waiting
@@ -536,7 +561,7 @@ class VoiceGuide @Inject constructor(
         val n = preparer() ?: return
         lines.forEach(::logPrepare)
         val lang = n.voiceLanguage ?: targetLang()
-        val spoken = { t: String -> forSpeech(SpokenScript.forVoice(t, lang, roadNameLatin)) }
+        val spoken = { t: String -> forSpeech(SpokenScript.forVoice(t, lang, latin())) }
         n.prepareAll(lines.map(spoken), keep.map(spoken))
     }
 
@@ -571,7 +596,7 @@ class VoiceGuide @Inject constructor(
             if (token != openerToken) return // a newer start / a stop superseded this opener
             // Only a name in a script the speaking voice cannot read waits: a Russian voice reads
             // a Cyrillic street as it is, and waited the whole 2.5 s for a romanization it never uses.
-            val ready = !SpokenScript.waitsForLatin(text, speakingLang(), roadNameLatin) || SystemClock.elapsedRealtime() >= deadline
+            val ready = !SpokenScript.waitsForLatin(text, speakingLang(), latin()) || SystemClock.elapsedRealtime() >= deadline
             // Urgent: nothing is playing at a start, and it must not wait for the voice to load at
             // background priority or behind prepare-ahead work (9 s on a cold start, 4a 2026-10-03).
             // A line the drive said while the opener waited is not cut off: the opener follows it.
@@ -604,7 +629,7 @@ class VoiceGuide @Inject constructor(
             val fresh = acquireFocus()
             // Romanize any foreign-script name for this (Latin) neural voice so it isn't dropped
             // (issue #184); the on-screen banner keeps the real local-script name.
-            val spoken = forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: t, roadNameLatin))
+            val spoken = forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: t, latin()))
             afterFocusLead(fresh) { n.speak(spoken, interrupt) { releaseFocus() } }
             return
         }
@@ -650,6 +675,12 @@ class VoiceGuide @Inject constructor(
     }
 
     private fun speakViaSystemNow(engine: TextToSpeech, text: String, interrupt: Boolean, t: String) {
+        // A car app that takes Vela's voice gets the system voice's lines too (speakRendered).
+        if (CarVoice.takesNow() && speakRendered(engine, text, interrupt, t, toCar = true)) return
+        // "Play voice over Bluetooth" off with a Bluetooth output connected (BluetoothVoice): the
+        // engine plays its own audio, where Vela cannot steer it, so the line is rendered the same
+        // way and played on the phone's own output.
+        if (BluetoothVoice.device(context) != null && speakRendered(engine, text, interrupt, t, toCar = false)) return
         val mode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
         val setting = volume
         val session = boostSessionFor(setting)
@@ -664,7 +695,7 @@ class VoiceGuide @Inject constructor(
         // Bluetooth head unit above all, dropped the first syllables. Longer on Bluetooth
         // ([SpeechLeadIn]); the neural voice does the same in its player.
         engine.playSilentUtterance(SpeechLeadIn.ms(context), mode, "$LEAD_ID${text.hashCode()}")
-        val result = engine.speak(forSpeech(SpokenScript.forVoice(text, t, roadNameLatin)), TextToSpeech.QUEUE_ADD, params, "vela-${text.hashCode()}")
+        val result = engine.speak(forSpeech(SpokenScript.forVoice(text, t, latin())), TextToSpeech.QUEUE_ADD, params, "vela-${text.hashCode()}")
         if (result == TextToSpeech.ERROR) {
             // The utterance was never enqueued, so NONE of the onDone/onStop/onError callbacks that
             // release focus will ever fire for it — roll back the acquire here or music stays ducked
@@ -672,6 +703,94 @@ class VoiceGuide @Inject constructor(
             releaseFocus()
             working = false
         }
+    }
+
+    // The system voice through a car app that takes Vela's voice (CarVoice, SPEC 10.6), or kept off
+    // Bluetooth (BluetoothVoice): the engine plays its own audio, which no other app can take and
+    // Vela cannot steer, so each line is rendered to a file instead and the file's audio goes to
+    // the car, or to the phone's own output. In order, one at a time, on [carPlayer].
+    private class RenderedLine(val file: java.io.File, val text: String, val lang: String, val gen: Int, val toCar: Boolean)
+    private val carLines = java.util.concurrent.ConcurrentHashMap<String, RenderedLine>()
+    private val carPlayer = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "vela-car-voice").apply { isDaemon = true } }
+    @Volatile private var carGen = 0
+    private val carSeq = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Renders the line to a file for the car app ([toCar]) or the phone's own output; false when
+     *  the engine refused, and the line plays through the engine as before. An interrupting line
+     *  cuts the one playing and drops the rest. */
+    private fun speakRendered(engine: TextToSpeech, text: String, interrupt: Boolean, t: String, toCar: Boolean): Boolean {
+        if (interrupt) {
+            carGen++
+            engine.stop()
+        }
+        val n = carSeq.incrementAndGet()
+        val id = "$CAR_ID$n"
+        val file = java.io.File(context.cacheDir, "car-voice-$n.wav")
+        carLines[id] = RenderedLine(file, text, t, carGen, toCar)
+        val result = runCatching {
+            engine.synthesizeToFile(forSpeech(SpokenScript.forVoice(text, t, latin())), android.os.Bundle(), file, id)
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (result == TextToSpeech.ERROR) {
+            carLines.remove(id)
+            file.delete()
+            return false
+        }
+        return true
+    }
+
+    private fun carRendered(id: String) {
+        val line = carLines.remove(id) ?: return releaseFocus()
+        carPlayer.execute { playRendered(line) }
+    }
+
+    private fun carDropped(id: String) {
+        carLines.remove(id)?.file?.delete()
+        releaseFocus()
+    }
+
+    /** One rendered line to the car app or the phone's own output, at the guidance volume; through
+     *  the engine when the car app has gone or stops taking it. Focus is released when it has played. */
+    private fun playRendered(line: RenderedLine) {
+        try {
+            if (line.gen != carGen) return
+            val (pcm, rate) = runCatching { WavPcm.read(line.file.readBytes()) }.getOrNull() ?: run {
+                android.util.Log.w("VelaSpeak", "rendered voice: the engine's file could not be read, the engine plays the line")
+                phoneLine(line)
+                return
+            }
+            var peak = 0f
+            for (v in pcm) peak = maxOf(peak, kotlin.math.abs(v))
+            val gain = minOf(volume.coerceAtMost(SystemVoiceBoost.MAX_SETTING), if (peak > 0f) 0.98f / peak else 1f)
+            for (i in pcm.indices) pcm[i] *= gain
+            val sink = (if (line.toCar) CarVoice.sink() else SpeakerSink.open(rate, BluetoothVoice.device(context)))
+                ?: run { phoneLine(line); return }
+            val piece = (rate / 5).coerceAtLeast(1)
+            var off = 0
+            while (off < pcm.size) {
+                if (line.gen != carGen) { sink.abort(); return }
+                val n = minOf(piece, pcm.size - off)
+                if (!sink.write(pcm, off, n, rate)) {
+                    android.util.Log.w("VelaSpeak", if (line.toCar) "car voice: the car app stopped taking the line" else "rendered voice: the phone's output stopped taking the line")
+                    return
+                }
+                off += n
+            }
+            sink.finish()
+        } finally {
+            line.file.delete()
+            releaseFocus()
+        }
+    }
+
+    /** A rendered line spoken through the engine after all, as a fresh utterance (it takes focus again). */
+    private fun phoneLine(line: RenderedLine) {
+        val engine = tts ?: return
+        if (line.gen != carGen) return
+        acquireFocus()
+        val r = runCatching {
+            engine.speak(forSpeech(SpokenScript.forVoice(line.text, line.lang, latin())), TextToSpeech.QUEUE_ADD, android.os.Bundle(), "vela-${line.text.hashCode()}")
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (r == TextToSpeech.ERROR) releaseFocus()
     }
 
     /** Lazily create the DEFAULT system TTS engine as the neural-mismatch fallback, without touching
@@ -694,6 +813,7 @@ class VoiceGuide @Inject constructor(
     fun stop() {
         openerToken++ // cancel any deferred nav-start opener still waiting for its road name
         lead.stop() // and any line still waiting out its focus lead
+        carGen++ // and a system-voice line on its way to the car app
         tts?.stop()
         neural?.stop()
         // Drop any queued-but-unspoken prompts: once guidance stops (nav end / mute), a backlog is
@@ -760,6 +880,8 @@ class VoiceGuide @Inject constructor(
         const val FOCUS_LEAD_MS = 350L
         const val LEAD_ID = "vela-lead-"
         private fun isLead(utteranceId: String?) = utteranceId?.startsWith(LEAD_ID) == true
+        const val CAR_ID = "vela-car-"
+        private fun isCar(utteranceId: String?) = utteranceId?.startsWith(CAR_ID) == true
     }
 }
 // (Road-abbreviation → spoken-form expansion moved to EnNavStrings.expandForSpeech in core/i18n, so it's

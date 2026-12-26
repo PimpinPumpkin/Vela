@@ -1,43 +1,77 @@
 name: New pull requests start as drafts
 
-# A pull request from outside the project opens as a draft, so "Ready for review" is the one
-# signal that it is finished: contributors kept pushing to pull requests already up for review,
-# and nobody could tell when one was done. The maintainer, collaborators, Weblate and Dependabot
-# are left alone. Already a draft: nothing to do.
+# A pull request from outside the project that opens ready for review is made a draft, so "Ready
+# for review" is the one signal that it is finished. The maintainer, collaborators, Weblate and
+# Dependabot are left alone, and so is any pull request that has been turned into a draft or
+# marked ready before: one a contributor marked ready is never turned back.
 #
-# Safety: pull_request_target runs this file from the base branch with a token for this
-# repository. Nothing from the pull request is checked out or run; only its number and node id
-# are used, passed through the environment.
+# It runs when the Location guard finishes, which happens on every push to every pull request.
+# GitHub blocks pull_request_target on public repositories unless an Actions policy allows it.
+#
+# Safety: workflow_run runs main's copy of this file with a token for this repository. Nothing
+# from the pull request is checked out or run. The head repository and branch from the event
+# only pick the pull request out of the open ones, passed through the environment.
 
 on:
-  pull_request_target:
-    types: [ opened ]
+  workflow_run:
+    workflows: [ Location guard ]
+    types: [ completed ]
 
 permissions:
   contents: read
 
+# One run at a time per branch, so two quick pushes do not both comment.
+concurrency:
+  group: pr-draft-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+
 jobs:
   draft:
-    if: >-
-      github.event.pull_request.draft == false &&
-      github.event.pull_request.user.type != 'Bot' &&
-      github.event.pull_request.user.login != 'weblate' &&
-      github.event.pull_request.author_association != 'OWNER' &&
-      github.event.pull_request.author_association != 'MEMBER' &&
-      github.event.pull_request.author_association != 'COLLABORATOR'
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
+      contents: read
       pull-requests: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/gh-retry.sh
+          sparse-checkout-cone-mode: false
       - name: Make it a draft and say why
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_ID: ${{ github.event.pull_request.node_id }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_RETRY_TRIES: 3
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          # Pull requests opened before this rule worked are left as they are.
+          SINCE: 2026-12-16T00:00:00Z
         run: |
-          # shellcheck disable=SC2016 # $id is a GraphQL variable, not the shell's
-          gh api graphql \
+          # shellcheck source=/dev/null
+          . scripts/gh-retry.sh
+          # shellcheck disable=SC2016 # $o, $n and $id are GraphQL variables, not the shell's
+          q='query($o: String!, $n: String!) { repository(owner: $o, name: $n) {
+            pullRequests(states: OPEN, last: 100) { nodes {
+              id number isDraft createdAt authorAssociation headRefName
+              headRepository { nameWithOwner } author { __typename login }
+              timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT]) { totalCount }
+            } } } }'
+          prs=$(gh_retry gh api graphql -f query="$q" -f o="${GITHUB_REPOSITORY%/*}" -f n="${GITHUB_REPOSITORY#*/}")
+          pick=$(jq -r --arg repo "$HEAD_REPO" --arg branch "$HEAD_BRANCH" --arg since "$SINCE" '
+            .data.repository.pullRequests.nodes[]
+            | select(.headRepository.nameWithOwner == $repo and .headRefName == $branch)
+            | select((.isDraft | not) and .createdAt >= $since and .timelineItems.totalCount == 0)
+            | select(.author.__typename != "Bot" and .author.login != "weblate")
+            | select(.authorAssociation as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | index($a) | not)
+            | "\(.id) \(.number)"' <<<"$prs" | sed -n 1p)
+          if [ -z "$pick" ]; then
+            echo "Nothing to make a draft." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          read -r id number <<<"$pick"
+          # shellcheck disable=SC2016
+          gh_retry gh api graphql \
             -f query='mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }' \
-            -f id="$PR_ID"
-          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "This pull request starts as a draft, so it's clear when it is finished. Push everything it needs, then press **Ready for review** at the bottom of this page: that is when it gets reviewed. After that, please push again only when a review asks for a change."
+            -f id="$id" > /dev/null
+          gh_retry gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body "This pull request is now a draft, so it's clear when it is finished. Push everything it needs, then press **Ready for review** at the bottom of this page: that is when it gets reviewed. After that, push again only when a review asks for a change. If it needs more work of your own later, convert it back to a draft first. Several open pull requests at once are fine."
+          echo "Made #$number a draft." >> "$GITHUB_STEP_SUMMARY"

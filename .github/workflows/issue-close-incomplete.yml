@@ -1,0 +1,39 @@
+name: Close incomplete issues
+
+# Daily: closes an open issue whose `incomplete` label the issue bot (issue-triage.yml) added 7 or
+# more days ago, when neither its "Vela version" field nor a reply from the reporter names a good
+# build. One comment says why and that a reply with the version reopens it. Pull requests, the maintainer's,
+# collaborators' and bots' issues, issues with a label such as `pinned` or `planned`, and an
+# `incomplete` label someone else added are left alone. scripts/issue-triage.py --close-incomplete:
+# one list call, then one timeline call per issue old enough. Refused for the API rate limit, it
+# ends green with a warning and the next day's run catches up.
+
+on:
+  schedule:
+    - cron: "47 15 * * *" # daily 15:47 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue-close-incomplete
+  cancel-in-progress: false
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/issue-triage.py
+          sparse-checkout-cone-mode: false
+      - name: Close
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/issue-triage.py --close-incomplete

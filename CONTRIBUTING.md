@@ -24,7 +24,9 @@ and traps for changing the code are in [CLAUDE.md](CLAUDE.md), which is written 
 5. **Docs go in the same commit.** A change to behavior updates `SPEC.md`, the book chapter for
    that subsystem, and `FEATURES.md` as needed. When something on `ROADMAP.md` ships or turns
    out to be impossible, move its entry to `docs/ROADMAP-HISTORY.md`. If a change needs no doc
-   edit, say why in the commit message. CLAUDE.md says how the docs are written.
+   edit, say why on a line of its own in the commit body: `Docs: none (refactor)`.
+   `scripts/check-docs.sh` checks this, and a pull request gets a warning for each commit that
+   misses. CLAUDE.md says how the docs are written.
 6. **Every string a user sees is translatable.** Add new strings to the English file,
    `res/values/strings.xml`. Translations arrive through Weblate
    ([docs/TRANSLATING.md](docs/TRANSLATING.md)), and an untranslated string shows in English
@@ -55,7 +57,8 @@ The tracker is a work queue for one maintainer. The rules keep every open issue 
 can be acted on.
 
 - **One problem or one request per issue.** A report that bundles several is closed and you
-  are asked to split it.
+  are asked to split it. The same goes for replies: a new request in a comment is not answered
+  there. Open its own issue.
 - **A bug report must be reproducible from what is written in it:** the steps in order, the
   version (Settings > About), and for anything about routes, places or the map, the start, the
   destination or the place. If you would rather not say where you were, use the location
@@ -81,8 +84,12 @@ can be acted on.
   lists what will not be built.
 - **A new issue gets an automatic first look.** A workflow compares it with earlier issues and
   comments with the closest few by shared wording. If one is the same thing, add your detail
-  there. A bug report naming a build older than the current stable is labeled `incomplete`.
-  This is plain text matching (`scripts/issue-triage.py`), and it never closes anything.
+  there. This is plain text matching (`scripts/issue-triage.py`).
+- **Bug reports and feature requests give the exact version** from Settings > About, such as
+  0.5.3244. "Latest", "canary" or a date is not a version. Without one, or with a bug report on
+  a build older than the current stable, the issue is labeled `incomplete` and closes after 7
+  days. Edit the version in, or reply with it, and the label comes off. A reply with the version
+  reopens it after it closed.
 - **Incomplete issues are closed without further explanation** and labeled `incomplete`. Fill
   in the template and it will be read.
 
@@ -107,10 +114,12 @@ AI help is welcome, for code and for reports, as long as a person stands behind 
 
 ## Pull requests
 
-- Small and focused: one change each.
-- Open it as a draft. Push everything it needs, then press **Ready for review**: that is when it
-  gets reviewed. After that, push again only when a review asks for a change. A pull request
-  opened ready is made a draft automatically.
+- Small and focused: one change each. Several open at once are fine.
+- Open it as a draft and keep it one while you are still changing it. Push everything it needs,
+  then press **Ready for review**: that is when it gets reviewed. After that, push again only when
+  a review asks for a change. If it needs more work of your own after you marked it ready, press
+  **Convert to draft** (under Reviewers) before you push. A pull request opened ready is made a
+  draft automatically.
 - Say what changed and why. If it touches the interface or navigation, say which device you
   checked it on. If an AI assistant wrote part of it, say which model and version.
 - A change that lands goes to the canary build first, then to the nightly once `main` moves, and

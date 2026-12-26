@@ -283,9 +283,10 @@ object HybridRoute {
     private const val GOOGLE_TURN_M = 60.0
 
     /** One of Google's own steps with no step for it: [atM] along Google's line, an [exit], a [keep]
-     *  (a keep or slight turn off onto another road, where the line need not bend) or a turn, and
-     *  the side Google gives it ([left], null when it gives none). */
-    data class GoogleStep(val atM: Double, val exit: Boolean, val keep: Boolean = false, val left: Boolean? = null)
+     *  (a keep or slight turn off onto another road, where the line need not bend) or a turn, the
+     *  side Google gives it ([left], null when it gives none), and for a keep the road its words
+     *  name ([road], null when they name none). */
+    data class GoogleStep(val atM: Double, val exit: Boolean, val keep: Boolean = false, val left: Boolean? = null, val road: String? = null)
 
     /** A step placed on Google's line for [googleStepsWithout]: [atM] along it, its [type], and the
      *  exit number its words carry ([app.vela.core.nav.ExitLabel]). */
@@ -345,7 +346,7 @@ object HybridRoute {
             }
             if (most < GOOGLE_TURN_DEG) {
                 if (!keeps || sn.stays || (sn.kind != app.vela.core.model.StepKind.KEEP && sn.kind != app.vela.core.model.StepKind.SLIGHT)) continue
-                if (steps.none { s -> s.atM - g in -EXIT_SIGN_EARLY_M..EXIT_SIGN_LATE_M && saysSide(s.type, left) }) out += GoogleStep(g, false, keep = true, left = left)
+                if (steps.none { s -> s.atM - g in -EXIT_SIGN_EARLY_M..EXIT_SIGN_LATE_M && saysSide(s.type, left) }) out += GoogleStep(g, false, keep = true, left = left, road = sn.road)
                 continue
             }
             if (steps.none { kotlin.math.abs(it.atM - g) <= GOOGLE_TURN_M && saysSide(it.type, left) }) out += GoogleStep(g, false, left = left)
@@ -613,6 +614,7 @@ object HybridRoute {
             source = RouteSource.GOOGLE_HYBRID,
             // The open route's freeway diverges; NavEngine keeps the ones on Google's line.
             diverges = open.diverges,
+            passLanes = open.passLanes,
         )
     }
 

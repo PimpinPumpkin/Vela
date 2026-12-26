@@ -8,6 +8,7 @@ import app.vela.core.model.RoadRename
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.model.RouteSource
+import app.vela.core.model.StepHead
 import app.vela.core.model.StepName
 import app.vela.core.model.TrafficSpan
 import org.junit.Assert.assertEquals
@@ -50,6 +51,7 @@ class StopLegsTest {
             legTimes = listOf(LegTime(1000.0, 90.0, 100.0), LegTime(2000.0, 210.0, 230.0)),
             stepNames = listOf(StepName(pt(500.0), "B Street", true), StepName(pt(2500.0), "Covell Boulevard", false)),
             stepPoints = listOf(pt(0.0), pt(500.0), pt(2500.0)),
+            stepHeads = listOf(StepHead(pt(0.0), "Anderson Road", null), StepHead(pt(1500.0), null, "Russell Boulevard")),
             source = RouteSource.GOOGLE_NAMED,
         )
         val legs = StopLegs.googleLegs(g, listOf(1000.0))
@@ -59,6 +61,8 @@ class StopLegsTest {
         assertEquals(listOf(100.0, 230.0), legs.map { it.durationInTrafficSeconds })
         assertEquals(listOf("B Street"), legs[0].stepNames.map { it.road })
         assertEquals(listOf("Covell Boulevard"), legs[1].stepNames.map { it.road })
+        assertEquals(listOf("Anderson Road"), legs[0].stepHeads.map { it.on })
+        assertEquals(listOf("Russell Boulevard"), legs[1].stepHeads.map { it.toward })
         // The span from 800 to 1200 m is cut at the stop.
         // (Line meters, a few meters off the stated ones on this fixture.)
         assertEquals(1, legs[0].trafficSpans.size)

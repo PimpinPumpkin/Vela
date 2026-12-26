@@ -73,7 +73,7 @@ class NavEngineCornerQuietTest {
     @Test fun `a town turn says a far and a near line and nothing at the corner`() {
         val quiet = drive(route(), quiet = true)
         val turnLines = quiet.filter { "North Road" in it.second }
-        assertEquals("$quiet", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road"), turnLines.map { it.second })
+        assertEquals("$quiet", listOf("In 400 meters, turn left onto North Road", "Turn left onto North Road"), turnLines.map { it.second })
         assertTrue("$quiet", quiet.none { it.first in 1460.0..1530.0 })
         // Without it (walking, cycling) the line at the turn stays.
         val loud = drive(route(), quiet = false)
@@ -85,7 +85,7 @@ class NavEngineCornerQuietTest {
         val near = said.first { it.second.startsWith("Turn left onto North Road") }.second
         assertEquals("Turn left onto North Road. Then you'll turn right", near)
         // As Google's, the far line says the turn alone; the "then" is on the near line only.
-        assertEquals("In 400 meters, Turn left onto North Road", said.first { it.second.startsWith("In 400") }.second)
+        assertEquals("In 400 meters, turn left onto North Road", said.first { it.second.startsWith("In 400") }.second)
         // Nothing inside either corner: from 30 m before the first to 15 m past it, and from 25 m
         // before the second.
         assertTrue("$said", said.none { it.first in 1470.0..1514.0 })
@@ -98,11 +98,11 @@ class NavEngineCornerQuietTest {
 
     @Test fun `a town turn 300 m after another is not its then, and its first line says how far`() {
         val said = drive(route(northM = 300.0, second = true), quiet = true)
-        assertEquals("$said", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road"),
+        assertEquals("$said", listOf("In 400 meters, turn left onto North Road", "Turn left onto North Road"),
             said.filter { "North Road" in it.second }.map { it.second })
         assertTrue("$said", said.none { "Then" in it.second && "turn right" in it.second })
         val own = said.filter { "Elm Street" in it.second }
-        assertEquals("$said", listOf("In 280 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), own.map { it.second })
+        assertEquals("$said", listOf("In 280 meters, turn right onto Elm Street", "Turn right onto Elm Street"), own.map { it.second })
         assertTrue("$said", own[0].first in 1515.0..1530.0)
     }
 
@@ -116,7 +116,7 @@ class NavEngineCornerQuietTest {
         val said = drive(route(northM = 230.0, second = true), quiet = true, speed = 15.0)
         val own = said.filter { "Elm Street" in it.second }
         assertEquals("$said", 1, own.size)
-        assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, Turn right onto Elm Street"))
+        assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, turn right onto Elm Street"))
     }
 
     @Test fun `a town turn's near line comes about 9 s out, not at 150 m`() {
@@ -126,13 +126,13 @@ class NavEngineCornerQuietTest {
         assertTrue("$said", near.first in 1385.0..1395.0)
         // At 230 m on at 10 m/s the far line is 12 s before the near one, so both are said.
         val two = drive(route(northM = 230.0, second = true), quiet = true).filter { "Elm Street" in it.second }
-        assertEquals("$two", listOf("In 210 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), two.map { it.second })
+        assertEquals("$two", listOf("In 210 meters, turn right onto Elm Street", "Turn right onto Elm Street"), two.map { it.second })
         assertTrue("$two", two[1].first in 1635.0..1645.0)
         // A crawl still hears it with time to spare.
         assertEquals(60.0, NavEngine.townNearBand(3.0), 0.0)
         // Walking and cycling keep the 150 m near band.
         val walk = drive(route(), quiet = false, speed = 1.4)
-        assertTrue("$walk", walk.any { it.second == "In 150 meters, Turn left onto North Road" && it.first in 1345.0..1355.0 })
+        assertTrue("$walk", walk.any { it.second == "In 150 meters, turn left onto North Road" && it.first in 1345.0..1355.0 })
     }
 
     @Test fun `the voice prepares the lines of a town turn too far on to be a then`() {
@@ -149,7 +149,7 @@ class NavEngineCornerQuietTest {
     @Test fun `a ramp says Google's two lines too and nothing at the turn`() {
         val said = drive(route(type = ManeuverType.RAMP_RIGHT), quiet = true)
         val ramp = said.filter { "ramp" in it.second }
-        assertEquals("$said", listOf("In 400 meters, Take the ramp on the right toward I 80 East", "Take the ramp on the right"), ramp.map { it.second })
+        assertEquals("$said", listOf("In 400 meters, take the ramp on the right toward I 80 East", "Take the ramp on the right"), ramp.map { it.second })
         assertTrue("$said", said.none { it.first in 1460.0..1530.0 })
     }
 
@@ -158,7 +158,7 @@ class NavEngineCornerQuietTest {
         val lines = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, nearestFirst = false, cornerQuiet = true)
         // The far line, then the near line with no distance and the turn after: nothing else
         // names North Road, so nothing is prepared for the corner.
-        assertEquals("$lines", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road. Then you'll turn right"),
+        assertEquals("$lines", listOf("In 400 meters, turn left onto North Road", "Turn left onto North Road. Then you'll turn right"),
             lines.filter { "North Road" in it }.distinct())
     }
 
@@ -369,12 +369,12 @@ class NavEngineCornerQuietTest {
         fun lane(ind: String, valid: Boolean) = app.vela.core.model.Lane(listOf(ind), valid)
         val one = drive(withLanes(listOf(lane("left", true), lane("none", false), lane("none", false))), quiet = true)
         assertTrue("$one", one.none { "lane" in it.second })
-        assertTrue("$one", one.any { it.second == "In 400 meters, Turn left onto North Road" })
+        assertTrue("$one", one.any { it.second == "In 400 meters, turn left onto North Road" })
         val two = drive(withLanes(listOf(lane("left", true), lane("left", true), lane("none", false))), quiet = true)
-        assertTrue("$two", two.any { it.second.startsWith("In 400 meters, Use the left 2 lanes to turn left") })
+        assertTrue("$two", two.any { it.second.startsWith("In 400 meters, use the left 2 lanes to turn left") })
         // One lane that is not at the turn's own edge is still said.
         val middle = drive(withLanes(listOf(lane("none", false), lane("left", true), lane("none", false))), quiet = true)
-        assertTrue("$middle", middle.any { it.second.startsWith("In 400 meters, Use the center lane to turn left") })
+        assertTrue("$middle", middle.any { it.second.startsWith("In 400 meters, use the center lane to turn left") })
     }
 
     @Test fun `a drive started at a standstill says Google's continue line once, rolling along its first road`() {

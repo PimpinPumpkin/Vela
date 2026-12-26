@@ -50,9 +50,9 @@ class NavEngineRoundaboutTest {
         val said = drive(route())
         val texts = said.map { it.second.text }
         // The line at the first entry does not name the same roundabout as its "then".
-        assertTrue("$texts", texts.none { it.contains("$first, then") })
-        val firstSaid = said.filter { first in it.second.text }
-        val secondSaid = said.filter { second in it.second.text }
+        assertTrue("$texts", texts.none { it.contains("$first, then", ignoreCase = true) })
+        val firstSaid = said.filter { it.second.text.contains(first, ignoreCase = true) }
+        val secondSaid = said.filter { it.second.text.contains(second, ignoreCase = true) }
         assertTrue("$texts", firstSaid.isNotEmpty() && secondSaid.isNotEmpty())
         assertTrue("$texts", firstSaid.all { it.first < 1000.0 })
         assertTrue("$texts", secondSaid.all { it.first < 1150.0 })

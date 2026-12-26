@@ -69,7 +69,7 @@ class NavAuditRegressionTest {
         val (_, fastEvents) = NavEngine.update(r, state, loc, speedMps = 34.0) // highway: 500
         assertTrue(
             "prompt fires at 480 m at highway speed",
-            fastEvents.filterIsInstance<NavEvent.Speak>().any { it.text.contains("Turn right onto Exit Rd") },
+            fastEvents.filterIsInstance<NavEvent.Speak>().any { it.text.contains("Turn right onto Exit Rd", ignoreCase = true) },
         )
     }
 
@@ -192,7 +192,7 @@ class NavAuditRegressionTest {
         val state = NavState(stepIndex = 1, traveledM = 850.0)
         val (next, events) = NavEngine.update(r, state, at(880.0))
         assertTrue(
-            events.filterIsInstance<NavEvent.Speak>().any { it.text.contains("You will arrive at your destination") },
+            events.filterIsInstance<NavEvent.Speak>().any { it.text.contains("You will arrive at your destination", ignoreCase = true) },
         )
         assertFalse("not arrived yet at 120 m", next.arrived)
     }

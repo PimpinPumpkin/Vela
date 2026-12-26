@@ -4,13 +4,12 @@ Written weekly by `scripts/download-stats.sh` (workflow `.github/workflows/downl
 Vela has no telemetry. Every figure here is a byproduct of hosting files on GitHub, counted
 whether anyone looks or not, and none of it can be tied to a person.
 
-The numbers are written down because they expire. The nightly prune deletes old releases and
-their counters, the traffic API covers a rolling fourteen days, and a rebuilt file starts
-counting from zero.
+The numbers are written down because they expire. The traffic API covers a rolling fourteen
+days, a rebuilt file starts counting from zero, and a deleted release takes its counters with it.
 
 | File | What it is |
 | --- | --- |
-| `downloads.csv` | One row per app release file, appended each run. `v0.*` only. |
+| `downloads.csv` | One row per app release file, appended each run. `v0.*` only. `channel` is `stable` or `prerelease` (a nightly cut in this repository before nightlies moved out), or `nightly` (a release in `PimpinPumpkin/vela-nightly`). A stable and the nightly it was promoted from share a tag and count separately. |
 | `data-releases.csv` | One row per data release, appended. `kind` says how to read it. |
 | `regions.csv` | Current per-region counters, overwritten each run. |
 | `traffic.csv` | Views, clones, stars, forks, open issues, appended. |

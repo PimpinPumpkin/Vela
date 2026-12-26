@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.bearingTo
+import app.vela.core.model.distanceTo
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -12,7 +13,8 @@ import kotlin.math.hypot
  * The arrows drawn on the route at its turns while navigating (issue #804): a short stretch of the
  * route from [BEFORE_M] before the maneuver point through the corner to [AFTER_M] past it, with the
  * bearing the stretch ends on for the arrowhead. One arrow per maneuver that bends the course,
- * from the step in hand onward; a continue, a merge or a roundabout's entry gets none.
+ * from the step in hand onward to the next stop; a continue, a merge or a roundabout's entry gets
+ * none.
  *
  * The corner is found on the line rather than taken from the maneuver point: a fork's or a
  * ramp's split sits past the point the route puts the maneuver at, and an arrow cut at a fixed
@@ -108,23 +110,40 @@ object TurnArrowGeometry {
         ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
     )
 
-    /** The arrows for [route] from [fromStep] on, cut from [line], the line the map draws for it. */
-    fun arrows(route: Route, fromStep: Int, line: List<LatLng> = route.polyline): List<Arrow> {
+    /**
+     * The arrows for [route] from [fromStep] on, cut from [line], the line the map draws for it.
+     * Steps placed past [untilM] meters along the route's own line are left out: during a drive
+     * with stops it is the next stop's mark, so the turns after the stop wait until it is reached.
+     * Each step is placed on the route's own line where the drive engine counts it
+     * ([NavEngine.placeSteps]), so an arrow is drawn at the turn the card and the voice are on.
+     */
+    fun arrows(
+        route: Route,
+        fromStep: Int,
+        line: List<LatLng> = route.polyline,
+        untilM: Double = Double.POSITIVE_INFINITY,
+    ): List<Arrow> {
         val poly = line
         if (poly.size < 2) return emptyList()
         val cum = RouteProjection.cumulative(poly)
         val total = cum.last()
         val guide = route.polyline
+        if (guide.size < 2) return emptyList()
         val guideCum = if (guide === poly) cum else RouteProjection.cumulative(guide)
-        val scale = if (guide === poly || guideCum.isEmpty() || guideCum.last() <= 0.0) 1.0 else total / guideCum.last()
+        val scale = if (guide === poly || guideCum.last() <= 0.0) 1.0 else total / guideCum.last()
         val out = ArrayList<Arrow>()
         val maneuvers = route.maneuvers
+        val placed = NavEngine.placeSteps(route, guideCum)
         for (i in maxOf(fromStep, 0) until maneuvers.size) {
             val m = maneuvers[i]
+            val g = placed[i]
+            if (g > untilM) continue
             if (m.type !in TYPES) continue
-            val at = if (guide === poly) RouteProjection.alongMeters(poly, cum, m.location, MATCH_M) ?: continue else {
-                val g = RouteProjection.alongMeters(guide, guideCum, m.location, MATCH_M) ?: continue
-                val (a, off) = NavEngine.projectAlong(poly, cum, m.location, g * scale - DRAWN_WINDOW_M, g * scale + DRAWN_WINDOW_M)
+            if (RouteProjection.pointAt(guide, guideCum, g).distanceTo(m.location) > MATCH_M) continue
+            val at = if (guide === poly) g else {
+                // Nearest the scaled point: the drawn line puts both passes of a road driven twice on
+                // its center, and the other pass can lie inside the window.
+                val (a, off) = NavEngine.projectAlong(poly, cum, m.location, g * scale - DRAWN_WINDOW_M, g * scale + DRAWN_WINDOW_M, anchorM = g * scale)
                 if (off > MATCH_M) continue
                 a
             }

@@ -60,15 +60,37 @@ object CardSteps {
          *  from the track, not from the rider, so none shows. */
         data class ToTrack(override val meters: Double) : Lead
 
+        /** The next stop, named [label], [meters] to it, while the next step waits for it
+         *  ([NavState.stopFirstM], NavEngine's stop first). A card shows the stop with the arrival
+         *  glyph, and the waiting step as its "then", [thenM] past the stop. */
+        data class Stop(override val meters: Double, val label: String, val thenM: Double) : Lead
+
         /** The next step, [meters] to it. */
         data class Step(override val meters: Double) : Lead
     }
 
     /** What the phone's turn card leads with for [nav], which the drive's other surfaces (the
-     *  notification and its status chip, the picture-in-picture card, the car's card) follow: off
-     *  the route the old route's next turn is the one just missed, so they say why instead; away
-     *  from a GPX track, the way to it. */
-    fun lead(nav: NavState): Lead = offLine(nav)?.let { Lead.Off(it, nav.backToRoute) }
+     *  notification and its status chip, the picture-in-picture card, the car's card and the card
+     *  on the phone while the car shows the drive) follow: off the route the old route's next turn
+     *  is the one just missed, so they say why instead; away from a GPX track, the way to it; while
+     *  the next step waits for the stop before it, the stop. [stopLabel] is that stop's name, the
+     *  drive's next stop (`NavSession.State.nextStop`); with none, or a blank one, the card leads
+     *  with the step. */
+    fun lead(nav: NavState, stopLabel: String?): Lead = offLine(nav)?.let { Lead.Off(it, nav.backToRoute) }
         ?: nav.toTrackM.takeIf { it >= 0.0 }?.let { Lead.ToTrack(it) }
+        ?: stopLabel?.takeIf { nav.stopFirstM >= 0.0 && it.isNotBlank() }?.let {
+            Lead.Stop(nav.stopFirstM, it, (nav.distanceToNextManeuver - nav.stopFirstM).coerceAtLeast(0.0))
+        }
         ?: Lead.Step(nav.distanceToNextManeuver)
+
+    /** The step a card shows as its "then" under [lead], by index in [ms], and the meters from what
+     *  the card leads with to it: behind a stop the step that waits for it ([stepIndex]),
+     *  [Lead.Stop.thenM] past the stop; else the step after it ([next]), [gapM] past it. Null off
+     *  the route, away from a GPX track, or with no such step. Whether it shows is the card's
+     *  distance rule ([TurnCard.carThenShown], [TurnCard.thenShown]). */
+    fun then(lead: Lead, ms: List<Maneuver>, stepIndex: Int): Pair<Int, Double>? = when (lead) {
+        is Lead.Stop -> stepIndex.takeIf { it in ms.indices }?.let { it to lead.thenM }
+        is Lead.Step -> next(ms, stepIndex).takeIf { it in ms.indices }?.let { it to gapM(ms, stepIndex) }
+        is Lead.Off, is Lead.ToTrack -> null
+    }
 }

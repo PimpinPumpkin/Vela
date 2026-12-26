@@ -9,7 +9,10 @@ the UA claims), from chromiumdash.
 
 Exit 1 when the claimed major is behind a stable major that has been out for GRACE_DAYS (Chrome rolls
 out in stages, so a brand-new major is still a minority for its first week), or ahead of stable (a
-version that does not exist yet). Exit 0 otherwise. Prints a markdown summary either way.
+version that does not exist yet), or when the Cronet build the app ships (gradle.properties
+`vela.cronetVersion`) is more than CRONET_LAG majors behind the claimed major: the handshake is
+Cronet's, so a stale pin sends an older Chrome's handshake under the claimed user agent. Exit 0
+otherwise. Prints a markdown summary either way.
 """
 import json
 import re
@@ -19,6 +22,11 @@ import urllib.request
 from pathlib import Path
 
 GRACE_DAYS = 7
+# How many majors the Cronet pin may trail the claimed one. The claim moves by a calibration push the
+# week a major ships. The pin follows Chrome for Android stable on canary a week late (cronet-build.yml
+# commits it there after a 7-day soak) and reaches main with the next canary push to main. A pin ahead
+# of the claim passes: Android stable can move before the claim does.
+CRONET_LAG = 1
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -36,12 +44,12 @@ def sec_ch_ua(major):
     return ", ".join(f'"{n}";v="{v}"' for n, v in out)
 
 
-def claimed():
-    cal = json.loads((ROOT / "calibration.json").read_text())
+def claimed(root=ROOT):
+    cal = json.loads((root / "calibration.json").read_text())
     ua = cal.get("userAgent")
     src = "calibration.json userAgent"
     if not ua:
-        kt = (ROOT / "core/src/main/java/app/vela/core/VelaConfig.kt").read_text()
+        kt = (root / "core/src/main/java/app/vela/core/VelaConfig.kt").read_text()
         m = re.search(r'const val USER_AGENT\s*=\s*((?:\s*"[^"]*"\s*\+?)+)', kt)
         ua = "".join(re.findall(r'"([^"]*)"', m.group(1))) if m else ""
         src = "VelaConfig.USER_AGENT (calibration.json sets none)"
@@ -49,6 +57,15 @@ def claimed():
     if not m:
         sys.exit(f"could not read a Chrome version from {src}: {ua!r}")
     return int(m.group(1)), src
+
+
+def cronet_pin(root=ROOT):
+    """The Cronet version gradle.properties pins, e.g. "159.0.8154.58", and its major."""
+    props = (root / "gradle.properties").read_text()
+    m = re.search(r"^vela\.cronetVersion=((\d+)\.[\d.]+)\s*$", props, re.M)
+    if not m:
+        sys.exit("could not read vela.cronetVersion from gradle.properties")
+    return m.group(1), int(m.group(2))
 
 
 def stable():
@@ -82,10 +99,20 @@ def main():
         # Builds from before 2026-09-23 send the pushed hint as-is; newer ones derive it.
         print(f"**calibration.json secChUa is not what Chrome {have} sends.** Use: `{sec_ch_ua(have)}`\n")
         rc = 1
+    pin, pin_major = cronet_pin()
+    if pin_major < have - CRONET_LAG:
+        # Each Google request carries the claimed user agent over Cronet's handshake.
+        print(f"**Cronet {pin} (gradle.properties `vela.cronetVersion`) is {have - pin_major} majors behind the "
+              f"claimed Chrome {have}.** cronet-build.yml moves canary's pin to each Android stable build "
+              f"after a 7-day soak: if canary has a newer pin, push canary to main; if not, read that "
+              f"workflow's last run (a failed check or release build commits nothing).\n")
+        rc = 1
     age = (time.time() - since) / 86400
     day = time.strftime("%Y-%m-%d", time.gmtime(since))
     print("## Chrome version Vela claims\n")
     print(f"- Vela claims Chrome **{have}** ({src})")
+    print(f"- The app ships Cronet **{pin}** (gradle.properties; at most {CRONET_LAG} major behind the claim, "
+          f"any amount ahead)")
     print(f"- Chrome stable for Windows is **{latest}**, first stable build {day} ({age:.0f} days ago)\n")
     if have > latest:
         print(f"**Ahead of stable**: Chrome {have} does not exist yet. Lower `userAgent` and `secChUa` to {latest}.")

@@ -202,6 +202,14 @@ class PickedRouteTest {
         assertTrue(r.made, r.made.endsWith("picked"))
     }
 
+    @Test fun `a kept answer is found by its alternate's line, not by holding that line`() {
+        val copy = ArrayList(googleOther)
+        assertEquals(lineKey(googleOther), lineKey(copy))
+        val moved = googleOther.toMutableList().also { it[1] = LatLng(it[1].lat + 1e-6, it[1].lng) }
+        assertTrue(lineKey(googleOther) != lineKey(moved))
+        assertTrue(lineKey(googleOther) != lineKey(googleOther.reversed()))
+    }
+
     @Test fun `a picked route whose answer is gone asks the open router again`() {
         val source = source()
         val other = Route(googleOther, emptyList(), 7200.0, 560.0, 590.0, provisional = true, source = RouteSource.GOOGLE_PROVISIONAL)

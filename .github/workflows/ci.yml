@@ -1,15 +1,16 @@
 name: CI
 
-# Three channels (2026-08-07). Pushes to main and canary BUILD + TEST only (the APK
-# rides as a workflow artifact) - a push no longer mints a release, so a burst of
-# pushes can never spam the release page again. The NIGHTLY prerelease is cut once
-# a day by the cron below (skipped when main has not moved since the last nightly),
-# or on demand via workflow_dispatch when a fix genuinely cannot wait for the cron.
-# The weekly promote-stable workflow still flips the newest nightly to stable.
-# canary is the working branch: batches assemble there and merge to main when ready.
+# Three channels. Pushes to main and canary BUILD + TEST (the APK rides as a workflow artifact)
+# and mint no release here. A push to canary updates the one `canary` release in the canary
+# repository in place. The NIGHTLY is cut once a day by the cron below (skipped when main has not
+# moved since the last nightly), or on demand via workflow_dispatch when a fix cannot wait, and is
+# published to the nightly repository. The weekly promote-stable workflow publishes the newest
+# nightly here as the stable, so followers of this repository see one release a week
+# (scripts/app-release.sh, SPEC 15). canary is the working branch: batches assemble there and
+# merge to main when ready.
 on:
   schedule:
-    # Daily nightly cut, 10:30 UTC. Publishes only if main moved since the last v0.* tag.
+    # Daily nightly cut, 10:30 UTC. Publishes only if main moved since the last nightly.
     - cron: '30 10 * * *'
   workflow_dispatch:
     inputs:
@@ -46,8 +47,11 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
       - 'site/**'
 
-# `contents: write` is needed to publish releases. The publish step is gated to
-# push-to-main, so PRs (and fork PRs, whose token is read-only) never touch them.
+# `contents: write` is needed for the rolling canary release that stays here until the move is
+# done (CANARY_IN_MAIN). The nightly and canary repositories are written with the secret
+# RELEASE_REPOS_TOKEN, which the workflow token cannot stand in for. The publish steps are gated
+# to the schedule, a dispatch on main and a push to canary, so PRs (and fork PRs, whose token is
+# read-only and which get no secrets) never touch them.
 # `id-token` and `attestations` sign the APKs' build provenance (the attest step).
 permissions:
   contents: write
@@ -219,142 +223,198 @@ jobs:
         with:
           subject-path: app/build/outputs/apk/release/*.apk
 
-      - name: Publish canary build (rolling release)
-        # The canary CHANNEL: every push to the canary branch replaces the single APK on the
-        # fixed-tag `canary` release. Not a v0.* tag on purpose - the nightly/stable queries,
-        # the prune and the F-Droid build all bound to v0.* and never see it, and the in-app
-        # updater reads the versionCode line out of the release notes instead of the tag.
+      - name: Stage the canary build
+        # The canary CHANNEL: every push to the canary branch puts its APKs on the one fixed-tag
+        # `canary` release in the canary repository (and, until the move is done, on the one here).
+        # The in-app updater reads the versionCode line out of the release notes instead of the tag.
         if: github.event_name == 'push' && github.ref == 'refs/heads/canary'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           VER="${{ steps.ver.outputs.name }}"
           CODE="${{ steps.ver.outputs.code }}"
-          mapfile -t APKS < <(bash scripts/stage-apks.sh vela-maps-canary vela-maps-canary.apk)
+          bash scripts/stage-apks.sh vela-maps-canary vela-maps-canary.apk > "$RUNNER_TEMP/canary-apks.txt"
           # The newest change a USER can see (docs-only and comment-only commits are skipped,
           # scripts/changelog.sh), falling back to the plain subject when nothing qualifies.
           SUBJ="$(bash scripts/changelog.sh --latest HEAD)"
           [ -z "$SUBJ" ] && SUBJ="$(git log -1 --no-merges --pretty=%s)"
           # The in-app What's new dialog shows this body verbatim, so the first line is a label,
-          # not a warning paragraph (user 2026-09-15).
-          NOTES="$(printf 'Canary branch.\n\nversionName: %s\nversionCode: %s\n\nLatest change: %s\n' "$VER" "$CODE" "$SUBJ")"
-          # RECREATED on every push, not edited (2026-09-22): GitHub lists releases by creation
-          # date, so an edited-in-place release created in August sat fifteen rows down, under
-          # every nightly and every data release, and "where is canary 1753" was the question.
-          # Deleting and recreating moves it to the top, names it after the build, and moves the
-          # tag to the pushed commit; the download URL (releases/download/canary/...) and the
-          # updater's releases/tags/canary lookup are unchanged, with a few seconds of 404
-          # during the swap that the updater reads as "nothing newer".
-          # Retried as a pair (scripts/gh-retry.sh): a create refused by the API limit after the
-          # delete had gone through left users with no canary release until the next push.
+          # not a warning paragraph (user 2026-09-15). The canary repository's copy also ends with
+          # the `commit:` line (scripts/app-release.sh); this one does not, since builds older than
+          # that line would show it.
+          printf 'Canary branch.\n\nversionName: %s\nversionCode: %s\n\nLatest change: %s\n' "$VER" "$CODE" "$SUBJ" > "$RUNNER_TEMP/canary-notes.md"
+
+      - name: Publish canary build (rolling release here, until the move is done)
+        # Builds from before the canary repository read this release. Each update here moves them
+        # to a build that reads the canary repository. Set the repository variable CANARY_IN_MAIN
+        # to false once the first stable that knows the release repositories is out (SPEC 15,
+        # Moving the channels out); the last release stays here for good, never deleted.
+        # Not a v0.* tag on purpose: the nightly and stable queries and the F-Droid build all
+        # bound to v0.* and never see it.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/canary' && vars.CANARY_IN_MAIN != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${{ steps.ver.outputs.name }}"
+          mapfile -t APKS < "$RUNNER_TEMP/canary-apks.txt"
+          NOTES="$(cat "$RUNNER_TEMP/canary-notes.md")"
+          # UPDATED IN PLACE, never recreated (discussion #1136). Every newly published release is
+          # an item in the GitHub home feed of everyone who stars or follows the repository;
+          # moving a tag and editing a release are not. GitHub lists releases by the date of the
+          # tag's commit, newest first, and by tag name within one UTC day, not by when a release
+          # was made. Moving the tag to the pushed commit keeps canary at the top, under only that
+          # day's nightly. (Edited with its tag left on its first commit, as before 2026-09-22, it
+          # sank under every release on a newer commit.)
+          # The order keeps a phone from reading new version lines over the old APK: the tag
+          # first, then the files (each `--clobber` file is gone for the seconds its replacement
+          # uploads), then one edit for the title, the notes and `target_commitish`, the commit
+          # the updater's canaryPick compares with the nightly. published_at stays the first
+          # publish date, so the release page shows that date; the title names the build.
           # A build that a newer push has overtaken leaves the release to that newer build.
           # Published late it would put an older APK on the channel, and when the newer push
-          # changed a workflow file GitHub refuses this run's tag: every retry answered HTTP 403
-          # for half an hour and the run ended red, ten times in ten days.
+          # changed a workflow file GitHub refuses this run's tag with HTTP 403 on every retry.
           overtaken() {
             local tip
             tip="$(git ls-remote origin refs/heads/canary 2>/dev/null | cut -f1)"
             [ -n "$tip" ] && [ "$tip" != "$GITHUB_SHA" ]
           }
           source scripts/gh-retry.sh
+          # Delete and create: one new item in every follower's feed. Used when there is no
+          # canary release, and with a warning when the in-place path is refused. Retried as a
+          # pair: a create refused by the API limit after the delete left no canary release.
+          recreate_canary() {
+            gh release delete canary --yes --cleanup-tag 2>/dev/null || true
+            gh release create canary --prerelease --target "$GITHUB_SHA" --title "Vela $VER" --notes "$NOTES" "${APKS[@]}"
+          }
+          # gh_retry runs this inside a condition, where `set -e` does not apply: every step
+          # returns on failure, and gh_retry runs the whole sequence again (each step repeats safely).
           publish_canary() {
+            local view err id target name f keep
+            local -a old
             if overtaken; then
               echo "canary has moved past ${GITHUB_SHA:0:9}: the newer build publishes."
               return 0
             fi
-            gh release delete canary --yes --cleanup-tag 2>/dev/null || true
-            gh release create canary --prerelease --target "$GITHUB_SHA" --title "Vela $VER" --notes "$NOTES" "${APKS[@]}"
+            # Line 1 the release id, line 2 whether it is a draft (what GitHub makes of a release
+            # whose tag was deleted), then the file names.
+            if ! view="$(gh release view canary --json databaseId,isDraft,assets \
+                --jq '.databaseId, .isDraft, .assets[].name' 2>"$RUNNER_TEMP/canary-view.err")"; then
+              if grep -q "release not found" "$RUNNER_TEMP/canary-view.err"; then
+                recreate_canary; return
+              fi
+              cat "$RUNNER_TEMP/canary-view.err" >&2; return 1
+            fi
+            id="$(printf '%s\n' "$view" | sed -n 1p)"
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "unreadable canary release: $view" >&2; return 1; }
+            if [ "$(printf '%s\n' "$view" | sed -n 2p)" != "false" ]; then
+              recreate_canary; return
+            fi
+            mapfile -t old < <(printf '%s\n' "$view" | sed 1,2d)
+            if ! err="$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/canary" -f sha="$GITHUB_SHA" -F force=true 2>&1 >/dev/null)"; then
+              case "$err" in
+                *"rate limit"*) echo "$err" >&2; return 1 ;;
+              esac
+              echo "::warning::The canary tag could not be moved to ${GITHUB_SHA:0:9} ($err). The release is made again, which shows in followers' feeds."
+              recreate_canary; return
+            fi
+            gh release upload canary "${APKS[@]}" --clobber || return 1
+            # A file this build does not make (ABI_SPLITS switched) would offer an older APK.
+            for name in "${old[@]}"; do
+              keep=0
+              for f in "${APKS[@]}"; do [ "$name" = "$f" ] && keep=1; done
+              [ "$keep" = 1 ] || gh release delete-asset canary "$name" --yes || return 1
+            done
+            target="$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -f name="Vela $VER" -f body="$NOTES" \
+              -f target_commitish="$GITHUB_SHA" -F prerelease=true --jq .target_commitish)" || return 1
+            if [ "$target" != "$GITHUB_SHA" ]; then
+              echo "::warning::The canary release kept target_commitish ${target:0:9}, which the updater compares with the nightly. The release is made again."
+              recreate_canary; return
+            fi
           }
           gh_retry publish_canary
 
-      - name: Publish nightly (prerelease)
-        # The nightly channel: ONE prerelease per day from the cron (or an on-demand
-        # dispatch for an urgent fix), never per push. Obtainium users who want nightlies
-        # turn on "include prereleases"; everyone else keeps tracking the latest stable
-        # release, which the weekly promote-stable workflow produces by flipping the
-        # newest nightly to a full release (same APK, no rebuild; nothing checks its health).
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: Publish canary build (canary repository)
+        # The one `canary` release in the canary repository, updated in place
+        # (scripts/app-release.sh canary). Its notes end with the commit this build came from, which
+        # the updater's canaryPick compares with the nightly's. A build that a newer push has
+        # overtaken leaves the release to that newer build.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/canary'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_REPOS_TOKEN: ${{ secrets.RELEASE_REPOS_TOKEN }}
         run: |
+          if [ -z "$RELEASE_REPOS_TOKEN" ]; then
+            echo "::error::The secret RELEASE_REPOS_TOKEN is not set. The canary build is published to the canary repository with it."
+            exit 1
+          fi
+          tip="$(git ls-remote origin refs/heads/canary 2>/dev/null | cut -f1)"
+          if [ -n "$tip" ] && [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "canary has moved past ${GITHUB_SHA:0:9}: the newer build publishes."
+            exit 0
+          fi
+          mapfile -t APKS < "$RUNNER_TEMP/canary-apks.txt"
+          bash scripts/app-release.sh canary "${{ steps.ver.outputs.name }}" "$GITHUB_SHA" "$RUNNER_TEMP/canary-notes.md" "${APKS[@]}"
+
+      - name: Publish nightly (nightly repository)
+        # The nightly channel: ONE release per day from the cron (or an on-demand dispatch for an
+        # urgent fix), never per push, published to the nightly repository and kept there for good
+        # (scripts/app-release.sh nightly). There it is a full release marked Latest, so the
+        # updater and Obtainium read it without a prerelease switch. Nothing is made here: the
+        # weekly promote-stable workflow publishes the newest nightly here as the stable (same APK,
+        # no rebuild; nothing checks its health). Every newly published release here is an item in
+        # the feed of everyone who follows this repository (discussion #1136).
+        # Only from main: a dispatch run from canary or a pull request branch must never cut a nightly.
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_REPOS_TOKEN: ${{ secrets.RELEASE_REPOS_TOKEN }}
+          FORCE: ${{ github.event.inputs.force || 'false' }}
+        run: |
+          if [ -z "$RELEASE_REPOS_TOKEN" ]; then
+            echo "::error::The secret RELEASE_REPOS_TOKEN is not set. Nightlies are published to the nightly repository with it."
+            exit 1
+          fi
+          # The newest nightly and the commit here it was built from: the tags in the nightly
+          # repository point at its own commit, so the commit is the `commit:` line of the notes.
+          # Before the first nightly there, the newest app tag here.
+          LINE="$(bash scripts/app-release.sh last-nightly)"
+          LAST="$(printf '%s\n' "$LINE" | cut -f1)"
+          LAST_SHA="$(printf '%s\n' "$LINE" | cut -s -f2)"
+          if [ -z "$LAST" ]; then
+            LAST="$(git tag -l 'v0.[0-9]*' --sort=-v:refname | head -n1)"
+            if [ -n "$LAST" ]; then LAST_SHA="$(git rev-parse "${LAST}^{commit}")"; fi
+          fi
+          # A commit this clone does not have (rewritten history) counts as no previous nightly.
+          if [ -n "$LAST_SHA" ] && ! git cat-file -e "${LAST_SHA}^{commit}" 2>/dev/null; then
+            echo "::warning::$LAST was built from ${LAST_SHA:0:9}, which main does not have. The notes list the last 20 changes."
+            LAST_SHA=""
+          fi
           # Nothing new since the last nightly -> no release (the cron fires daily
           # regardless; force=true on a manual dispatch overrides for a same-code recut).
-          LAST="$(git tag -l 'v0.[0-9]*' --sort=-v:refname | head -n1)"
-          if [ -n "$LAST" ] && \
-             [ "$(git rev-parse "${LAST}^{commit}")" = "$(git rev-parse HEAD)" ] && \
-             [ "${{ github.event.inputs.force || 'false' }}" != "true" ]; then
+          if [ -n "$LAST_SHA" ] && [ "$LAST_SHA" = "$GITHUB_SHA" ] && [ "$FORCE" != "true" ]; then
             echo "main has not moved since $LAST - no nightly today."
             exit 0
           fi
           # The cron skips a main that moved only in docs, the website or repo metadata (the
           # weekly reach snapshot cut identical nightlies). A dispatch always cuts.
-          if [ -n "$LAST" ] && [ "${{ github.event_name }}" = "schedule" ] && \
-             ! bash scripts/app-changed.sh "$LAST" HEAD; then
+          if [ -n "$LAST_SHA" ] && [ "${{ github.event_name }}" = "schedule" ] && \
+             ! bash scripts/app-changed.sh "$LAST_SHA" HEAD; then
             echo "only docs or the website changed since $LAST - no nightly today."
             exit 0
           fi
           VER="0.5.${{ github.run_number }}"
           mapfile -t APKS < <(bash scripts/stage-apks.sh vela-maps "vela-maps-v${VER}.apk")
-          # Build the changelog from the commit subjects since the previous release. Our commit
+          # Build the changelog from the commit subjects since the previous nightly. Our commit
           # subjects are written as plain-language changelog lines, so this reads as real release
           # notes (what Obtainium shows people), not a raw hash dump.
-          PREV="$LAST"
-          if [ -n "$PREV" ]; then
-            LOG="$(bash scripts/changelog.sh "${PREV}..HEAD")"
-            COMPARE="**Full changelog:** https://github.com/${{ github.repository }}/compare/${PREV}...v${VER}"
+          if [ -n "$LAST_SHA" ]; then
+            LOG="$(bash scripts/changelog.sh "${LAST_SHA}..HEAD")"
+            COMPARE="**Full changelog:** https://github.com/${{ github.repository }}/compare/${LAST_SHA:0:12}...${GITHUB_SHA:0:12}"
           else
             LOG="$(bash scripts/changelog.sh -n 20 HEAD)"
             COMPARE=""
           fi
           [ -z "$LOG" ] && LOG="- Maintenance and internal changes"
-          # The title and the first line say NIGHTLY: the release page listed nightlies and
-          # stables with the same "Vela 0.5.N" title and only the prerelease badge apart, and the
-          # in-app What's new dialog shows the body verbatim, so people could not tell which
-          # channel they were reading (user 2026-09-21). promote-stable.yml retitles and rewrites.
-          NOTES="$(printf 'Nightly build.\n\nWhat'\''s changed in %s\n\n%s\n\n%s\n' "$VER" "$LOG" "$COMPARE")"
-          source scripts/gh-retry.sh
-          publish_nightly() {
-            # A try refused half way (release made, an upload refused) is cleared before the next.
-            gh release delete "v${VER}" --yes --cleanup-tag 2>/dev/null || true
-            gh release create "v${VER}" \
-              --title "Vela $VER nightly" \
-              --target "$GITHUB_SHA" \
-              --prerelease \
-              --notes "$NOTES" \
-              "${APKS[@]}"
-          }
-          gh_retry publish_nightly
-
-      - name: Prune old nightlies (stables are kept for good)
-        # STABLES ARE NEVER DELETED. They are the changelog, they are what somebody bisecting a
-        # regression needs to install, and their download counters are the only measure of reach
-        # this project has - a deleted release takes its counter with it. One a week at about a
-        # hundred megabytes is nothing beside the data catalogs this repo already hosts.
-        #
-        # Nightlies keep a rolling thirty, which is a month of bisect range and a month for the
-        # weekly reach snapshot (docs/stats) to record one before it goes.
-        #
-        # The FULL list of app releases, newest first (scripts/app-releases.sh): an earlier version
-        # used `gh release list --limit 200` and never saw past the newest 200, so hundreds of
-        # early nightlies sat untouched forever.
-        # The tag filter is LOAD BEARING: the infrastructure releases (tts-runtime, poi-packs,
-        # basemap-tiles, obf-regions, places-overlays, road-features, flock-cameras, asr-models)
-        # are prereleases too and host live download assets - only v0.* tags are app releases;
-        # never widen this filter.
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # A listing that fails prunes nothing: the nightly above is already out, and a red
-          # run here would stop a release that is waiting on this one.
-          if ! GH_RETRY_TRIES=3 bash scripts/app-releases.sh > /tmp/app-releases.txt; then
-            echo "::warning::Could not list the releases; nothing pruned this run."
-            exit 0
-          fi
-          awk -F'\t' '$2 == "true" { print $1 }' /tmp/app-releases.txt | tail -n +31 > /tmp/doomed.txt
-          echo "keeping every stable; pruning $(wc -l < /tmp/doomed.txt) old nightlies"
-          while read -r tag; do
-            [ -n "$tag" ] || continue
-            echo "pruning $tag"
-            gh release delete "$tag" --yes --cleanup-tag || true
-          done < /tmp/doomed.txt
+          # The title and the first line say NIGHTLY: the in-app What's new dialog shows the body
+          # verbatim, and its reader has to be able to tell the channel (user 2026-09-21).
+          # promote-stable.yml writes the stable's own title and notes.
+          printf 'Nightly build.\n\nWhat'\''s changed in %s\n\n%s\n\n%s\n' "$VER" "$LOG" "$COMPARE" > "$RUNNER_TEMP/nightly-notes.md"
+          bash scripts/app-release.sh nightly "$VER" "$GITHUB_SHA" "$RUNNER_TEMP/nightly-notes.md" "${APKS[@]}"

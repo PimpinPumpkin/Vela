@@ -86,6 +86,9 @@ class NavigationService : Service() {
      *  `startForeground`, which Android punishes by ending the app. */
     private var lastStartId = 0
 
+    /** The notification's text in the app language: a service's own context is in the phone's. */
+    override fun getResources(): android.content.res.Resources = app.vela.ui.AppLocale.appResources ?: super.getResources()
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -226,16 +229,26 @@ class NavigationService : Service() {
         }
 
     /** The car card: a car screen is up and no drive runs. Quiet and on its own channel, so it can
-     *  be hidden in Android's settings without hiding the drive. Tapping it opens Vela. */
+     *  be hidden in Android's settings without hiding the drive. Tapping it opens Vela. With
+     *  location allowed only while in use, it asks for all the time ([app.vela.ui.CarAllTime]). */
     private fun carNotification(): Notification {
         ensureChannel()
+        val ask = app.vela.car.CarLocationAccess.wantsAllTheTime(this)
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this, 0, Intent(this, MainActivity::class.java).apply { if (ask) action = app.vela.ui.CarAllTime.ACTION },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CAR_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_car_drive)
             .setContentTitle(getString(R.string.navservice_car_title))
+            .apply {
+                if (ask) {
+                    val text = getString(R.string.navservice_car_all_time)
+                    setContentText(text)
+                    setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    addAction(0, getString(R.string.navservice_car_all_time_action), open)
+                }
+            }
             .setColor(accent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -260,8 +273,10 @@ class NavigationService : Service() {
     }
 
     /** The notification's title ([NavNotifText.title]). */
-    private fun notifTitle(s: NavSession.State): String =
-        NavNotifText.title(s, { id, args -> getString(id, *args) }, ::formatDistance)
+    private fun notifTitle(s: NavSession.State): String {
+        val latin = app.vela.ui.nav.DriveNames.dict(voice.roadNameLatin, s.route)
+        return NavNotifText.title(s, { id, args -> getString(id, *args) }, ::formatDistance) { app.vela.ui.nav.DriveNames.text(it, latin) }
+    }
 
     /** Off when the user turned the turn channel off: the drive's card would vanish while on it. */
     private fun turnChannelOn(): Boolean =

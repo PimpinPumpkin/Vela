@@ -40,6 +40,8 @@ object PmtilesReader {
         val tileCompression: Int,
         val minZoom: Int,
         val maxZoom: Int,
+        /** The archive's bounds as south, west, north, east (header bytes 102 to 117). */
+        val bounds: DoubleArray? = null,
     )
 
     fun header(file: File): Header? = runCatching {
@@ -64,6 +66,11 @@ object PmtilesReader {
             tileCompression = head[98].toInt() and 0xFF,
             minZoom = head[100].toInt() and 0xFF,
             maxZoom = head[101].toInt() and 0xFF,
+            bounds = run {
+                val b = java.nio.ByteBuffer.wrap(head, 102, 16).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                val w = b.int / 1e7; val s = b.int / 1e7; val e = b.int / 1e7; val n = b.int / 1e7
+                if (s < n && w < e) doubleArrayOf(s, w, n, e) else null
+            },
         )
     }
 

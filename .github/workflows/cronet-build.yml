@@ -7,8 +7,10 @@ name: Cronet runtime
 # compiled. scripts/build-cronet-aar.sh does the packing, the same script CI falls back to when the
 # release does not have the pinned version yet.
 #
-# Weekly it publishes the current Android stable, so the AAR is waiting when the claimed Chrome
-# major moves; switching the app to it is a one-line bump of `vela.cronetVersion`.
+# Daily it publishes the newest Android stable build, and the `bump` job moves canary's pin to the
+# newest build on the release that has been Android stable for SOAK_DAYS (SPEC 15, Other
+# workflows). It never touches main. A dispatch with a version publishes that version and leaves the
+# pin alone.
 
 on:
   workflow_dispatch:
@@ -18,10 +20,16 @@ on:
         required: false
         default: ''
   schedule:
-    - cron: '20 6 * * 1'
+    # Daily, so a build is pinned the day its soak ends rather than up to a week later.
+    - cron: '20 6 * * *'
 
 permissions:
   contents: write
+
+env:
+  # The soak: days a build must have been Chrome for Android stable before canary pins it. A new
+  # major is never pinned the week it ships, and an errant build has that long to be replaced.
+  SOAK_DAYS: 7
 
 concurrency:
   group: cronet-runtime
@@ -31,18 +39,31 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      auto: ${{ steps.v.outputs.auto }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Pick the version
         id: v
+        env:
+          WANT: ${{ github.event.inputs.version }}
         run: |
-          v='${{ github.event.inputs.version }}'
+          v="$WANT"
+          # The pin follows Android stable only: a version typed into a dispatch is published, never pinned.
+          auto=0
           if [ -z "$v" ]; then
-            v=$(curl -fsS 'https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Android&num=1' \
-              | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["version"])')
+            # Several milestones share the stable channel (a patch to the last major can come after
+            # the new one), so the newest is the highest version, not the first row.
+            v=$(curl -fsS 'https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Android&num=10' \
+              | python3 -c 'import json,sys; print(max((r["version"] for r in json.load(sys.stdin)), key=lambda v: [int(x) for x in v.split(".")]))')
+            auto=1
           fi
+          case "$v" in *[!0-9.]*|"") echo "::error::Not a Chrome version: $v"; exit 1 ;; esac
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "auto=$auto" >> "$GITHUB_OUTPUT"
           echo "Cronet $v (pinned in gradle.properties: $(sed -n 's/^vela.cronetVersion=//p' gradle.properties))" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Already published?
@@ -56,11 +77,13 @@ jobs:
           fi
 
       - name: Pack
+        id: pack
         if: steps.have.outputs.yes != '1'
         run: |
           bash scripts/build-cronet-aar.sh "${{ steps.v.outputs.version }}" out
           test "$(stat -c%s out/cronet-${{ steps.v.outputs.version }}.aar)" -gt 10000000
           sha256sum out/*.aar | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$(sha256sum "out/cronet-${{ steps.v.outputs.version }}.aar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Publish
         if: steps.have.outputs.yes != '1'
@@ -72,4 +95,179 @@ jobs:
               --notes "Chromium's own prebuilt Cronet, one AAR per Chrome for Android version, fetched by CI at build time. Infrastructure file hosting: do not delete."
           fi
           gh release upload cronet-runtime "out/cronet-${{ steps.v.outputs.version }}.aar"
-          echo "Published. To ship it, set \`vela.cronetVersion=${{ steps.v.outputs.version }}\` in gradle.properties." >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.v.outputs.auto }}" = 1 ]; then
+            echo "Published. The bump job pins it on canary once it has been Android stable for $SOAK_DAYS days." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Published. A version typed into a dispatch is not pinned: to ship it, set \`vela.cronetVersion=${{ steps.v.outputs.version }}\` in gradle.properties." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  bump:
+    # Moves canary's pin to the newest build on the release that has been Chrome for Android stable
+    # for SOAK_DAYS, when that is newer than the pin: after the asset's SHA-256 and its four ABIs check
+    # out and a release build of canary (R8 included) passes with it. It never moves the pin back and
+    # never commits to main. A failed check or build ends the run red and commits nothing; the next
+    # run tries again. The commit is pushed only from main (the schedule, or a dispatch there); from
+    # another branch every check runs and the summary says what would have been committed. A push
+    # with the job's own token starts no workflow, so canary's CI build and canary release take the
+    # new pin with the next push there, as with baseline-profile.yml's commit. It runs when the
+    # publish job failed after picking, since a soaked build does not need today's.
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.outputs.auto == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # This run's own scripts at the root, the canary it may commit to under canary/.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/canary
+          path: canary
+
+      - name: Pick the newest soaked build
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsS 'https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Android&num=60' > "$RUNNER_TEMP/stable.json"
+          source scripts/gh-retry.sh
+          GH_RETRY_TRIES=4 gh_retry gh release view cronet-runtime --json assets > "$RUNNER_TEMP/assets.json"
+          got="$(python3 scripts/cronet-bump.py pick --assets "$RUNNER_TEMP/assets.json" \
+            --stable "$RUNNER_TEMP/stable.json" --soak-days "$SOAK_DAYS" 2> "$RUNNER_TEMP/pick.txt")" \
+            || { cat "$RUNNER_TEMP/pick.txt"; exit 1; }
+          { echo "Soak: $SOAK_DAYS days as Chrome for Android stable."; echo; cat "$RUNNER_TEMP/pick.txt"; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -z "$got" ]; then
+            echo "No build on the release has soaked yet: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          read -r v since <<<"$got"
+          pin=$(sed -n 's/^vela.cronetVersion=//p' canary/gradle.properties)
+          subject="$(python3 scripts/cronet-bump.py bump "$v" --root canary)"
+          if [ -z "$subject" ]; then
+            echo "canary pins Cronet $pin, and $v is not newer: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Cronet $v is newer than canary's pin $pin." | tee -a "$GITHUB_STEP_SUMMARY"
+          digest="$(jq -r --arg n "cronet-$v.aar" '.assets[] | select(.name == $n) | .digest // empty' "$RUNNER_TEMP/assets.json")"
+          {
+            echo "go=1"
+            echo "version=$v"
+            echo "since=$since"
+            echo "subject=$subject"
+            echo "digest=$digest"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check the published AAR
+        id: aar
+        if: steps.pick.outputs.go == '1'
+        env:
+          V: ${{ steps.pick.outputs.version }}
+          DIGEST: ${{ steps.pick.outputs.digest }}
+          PUBLISHED: ${{ needs.publish.outputs.version }}
+          PACKED: ${{ needs.publish.outputs.sha256 }}
+        run: |
+          set -o pipefail
+          f="canary/app/libs/cronet-$V.aar"
+          mkdir -p canary/app/libs
+          # The file CI will fetch for this pin, checked against GitHub's digest of the asset and, when
+          # this run packed it, against the packed file.
+          curl -fsSL --retry 3 -o "$f" "https://github.com/${{ github.repository }}/releases/download/cronet-runtime/cronet-$V.aar"
+          packed=""
+          if [ "$V" = "$PUBLISHED" ]; then packed="$PACKED"; fi
+          { echo; echo "Checked cronet-$V.aar:"; } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/cronet-bump.py check-aar "$f" "$V" --sha256 "$DIGEST" --sha256 "$packed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$(sha256sum "$f" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the other build inputs
+        # The same files ci.yml fetches: :core compiles against the obf jars, :app packs sherpa-onnx.
+        if: steps.pick.outputs.go == '1'
+        working-directory: canary
+        run: |
+          mkdir -p core/libs app/libs
+          for f in osmand-java.jar osmand-shared-jvm.jar gnu-trove-osmand.jar kxml2-vela.jar; do
+            curl -fSL -o "core/libs/$f" \
+              "https://github.com/${{ github.repository }}/releases/download/obf-runtime/$f" \
+            || curl -fSL -o "core/libs/$f" \
+              "https://github.com/PimpinPumpkin/Vela/releases/download/obf-runtime/$f"
+          done
+          test "$(stat -c%s core/libs/osmand-java.jar)" -gt 10000000
+          curl -fSL -o app/libs/sherpa-onnx-1.13.3.aar \
+            "https://github.com/${{ github.repository }}/releases/download/tts-runtime/sherpa-onnx-1.13.3.aar" \
+          || curl -fSL -o app/libs/sherpa-onnx-1.13.3.aar \
+            "https://github.com/PimpinPumpkin/Vela/releases/download/tts-runtime/sherpa-onnx-1.13.3.aar"
+          test "$(stat -c%s app/libs/sherpa-onnx-1.13.3.aar)" -gt 50000000
+
+      - name: Set up JDK 17
+        if: steps.pick.outputs.go == '1'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        if: steps.pick.outputs.go == '1'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      - name: Set up Gradle
+        if: steps.pick.outputs.go == '1'
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+      - name: Build the release APK with it
+        # ci.yml's release build without the signing key: R8 is where a new Cronet breaks.
+        id: build
+        if: steps.pick.outputs.go == '1'
+        working-directory: canary
+        run: >
+          ./gradlew :app:assembleRelease --no-daemon
+          ${{ vars.ABI_SPLITS == 'true' && '-PabiSplits' || '' }}
+
+      - name: Say what R8 wanted
+        if: failure() && steps.build.outcome == 'failure'
+        working-directory: canary
+        env:
+          V: ${{ steps.pick.outputs.version }}
+        run: |
+          f=app/build/outputs/mapping/release/missing_rules.txt
+          echo "::error::The release build failed with Cronet $V, so the pin stays. A platform class newer than compileSdk takes a -dontwarn in scripts/build-cronet-aar.sh and app/proguard-rules.pro (SPEC 3.6, Transport)."
+          if [ -s "$f" ]; then
+            { echo; echo "R8's missing_rules.txt:"; echo; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit the pin to canary
+        if: steps.pick.outputs.go == '1' && github.ref == 'refs/heads/main'
+        working-directory: canary
+        env:
+          V: ${{ steps.pick.outputs.version }}
+          SINCE: ${{ steps.pick.outputs.since }}
+          SHA: ${{ steps.aar.outputs.sha256 }}
+        run: |
+          built="$(git rev-parse --short=9 HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            # canary can move while the job runs: fetch it again and redo the one-line change on top.
+            git fetch --depth=20 origin +refs/heads/canary:refs/remotes/origin/canary
+            git checkout -f -B cronet-to-canary refs/remotes/origin/canary
+            old=$(sed -n 's/^vela.cronetVersion=//p' gradle.properties)
+            subject="$(python3 "$GITHUB_WORKSPACE/scripts/cronet-bump.py" bump "$V" --root .)"
+            if [ -z "$subject" ]; then echo "canary already pins Cronet $V or newer."; exit 0; fi
+            git add gradle.properties
+            git commit -q -m "$subject" \
+              -m "vela.cronetVersion moves from $old to $V. To go back, set vela.cronetVersion=$old." \
+              -m "$V has been Chrome for Android stable since $SINCE, at least $SOAK_DAYS days (SOAK_DAYS in cronet-build.yml). Its cronet-runtime file checked out (SHA-256 $SHA, four ABIs), and a release build of canary at $built passed R8 with it."
+            if git push origin HEAD:refs/heads/canary; then
+              echo "Committed to canary: $subject" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::warning::Could not push the Cronet pin to canary; the next run tries again."
+
+      - name: Say what main would commit
+        if: steps.pick.outputs.go == '1' && github.ref != 'refs/heads/main'
+        env:
+          SUBJECT: ${{ steps.pick.outputs.subject }}
+        run: |
+          echo "Run from $GITHUB_REF, so nothing was pushed. From main this run commits to canary: $SUBJECT" >> "$GITHUB_STEP_SUMMARY"

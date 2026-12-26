@@ -1,9 +1,9 @@
 package app.vela.core.config
 
 /**
- * Every address the app has of its own project: the repository, its API, the download
- * releases, the raw files on main, the website, the GitHub Pages address that serves the map
- * fonts, the donate page. Compiled defaults live here and
+ * Every address the app has of its own project: the repository, its API and the APIs of the
+ * nightly and canary repositories, the download releases, the raw files on main, the website,
+ * the GitHub Pages address that serves the map fonts, the donate page. Compiled defaults live here and
  * nowhere else; a signed `calibration.json` can replace any of them through its `links` object,
  * so a renamed account, a moved repository or a new site reaches installed apps without a
  * release. A build can point a data file at a local server (`-PobfManifestUrl=` and the like),
@@ -21,6 +21,8 @@ package app.vela.core.config
 object VelaLinks {
     const val REPO = "repo"
     const val API = "api"
+    const val API_NIGHTLY = "apiNightly"
+    const val API_CANARY = "apiCanary"
     const val RELEASES = "releases"
     const val RAW = "raw"
     const val SITE = "site"
@@ -28,6 +30,7 @@ object VelaLinks {
     const val DONATE = "donate"
     const val PRIVACY = "privacy"
     const val ANDROID_AUTO_GUIDE = "androidAutoGuide"
+    const val KEEP_UPDATING_GUIDE = "keepUpdatingGuide"
     const val CALIBRATION = "calibration"
     const val CALIBRATION_MIRROR = "calibrationMirror"
     const val OBF_MANIFEST = "obfManifest"
@@ -42,6 +45,7 @@ object VelaLinks {
     const val FLOCK_MANIFEST = "flockManifest"
     const val TOLLS_MANIFEST = "tollsManifest"
     const val ROAD_FEATURES_MANIFEST = "roadFeaturesManifest"
+    const val OSM_STATIONS_MANIFEST = "osmStationsManifest"
     const val MAP_FONTS = "mapFonts"
     const val MAP_FONTS_PACK = "mapFontsPack"
     const val ASR_MODELS = "asrModels"
@@ -51,6 +55,10 @@ object VelaLinks {
     private val DEFAULTS: Map<String, String> = mapOf(
         REPO to "https://github.com/PimpinPumpkin/Vela",
         API to "https://api.github.com/repos/PimpinPumpkin/Vela",
+        // The repositories the nightlies and the canary build are published to, so that followers
+        // of the main one see only the weekly stable. Pushing `api` does not move them.
+        API_NIGHTLY to "https://api.github.com/repos/PimpinPumpkin/vela-nightly",
+        API_CANARY to "https://api.github.com/repos/PimpinPumpkin/vela-canary",
         RELEASES to "https://github.com/PimpinPumpkin/Vela/releases/download",
         RAW to "https://raw.githubusercontent.com/PimpinPumpkin/Vela/main",
         SITE to "https://velamaps.org",
@@ -66,6 +74,8 @@ object VelaLinks {
         PRIVACY to (REPO to "/blob/main/PRIVACY.md"),
         // docs/ANDROID-AUTO.md on the docs site, opened from Settings > Android Auto.
         ANDROID_AUTO_GUIDE to (PAGES to "/docs/android-auto/"),
+        // docs/keep-updating.md, opened from the "Keep Vela updating" notice and Settings > About.
+        KEEP_UPDATING_GUIDE to (PAGES to "/docs/keep-updating/"),
         CALIBRATION to (RAW to "/calibration.json"),
         // The same file and signature on the website, off GitHub, for when GitHub does not answer.
         CALIBRATION_MIRROR to (SITE to "/calibration.json"),
@@ -81,6 +91,7 @@ object VelaLinks {
         FLOCK_MANIFEST to (RELEASES to "/flock-cameras/flock-manifest.json"),
         TOLLS_MANIFEST to (RELEASES to "/tolls/tolls-manifest.json"),
         ROAD_FEATURES_MANIFEST to (RELEASES to "/road-features/road-features-manifest.json"),
+        OSM_STATIONS_MANIFEST to (RELEASES to "/osm-stations/osm-stations-manifest.json"),
         MAP_FONTS to (PAGES to "/fonts"),
         MAP_FONTS_PACK to (RELEASES to "/map-fonts/map-fonts.zip"),
         ASR_MODELS to (RELEASES to "/asr-models"),
@@ -111,12 +122,16 @@ object VelaLinks {
         DERIVED[key]?.let { (base, path) -> default(base) + path } ?: DEFAULTS[key] ?: throw IllegalArgumentException("no link named $key")
 
     /** A bundle may set only https links, only names this build knows, and only printable ASCII:
-     *  the repository link goes into a User-Agent header, which OkHttp rejects otherwise. */
+     *  the repository link goes into a User-Agent header, which OkHttp rejects otherwise. A build
+     *  rejects the whole bundle over a name it does not know, so a key added here is pushed only
+     *  once no build without it is in use (SPEC 11.4). */
     fun acceptable(links: Map<String, String>): Boolean =
         links.all { (k, v) -> k in keys && v.startsWith("https://") && v.all { it.code in 0x21..0x7E } }
 
     fun repo(): String = get(REPO)
     fun api(path: String): String = get(API) + path
+    fun apiNightly(path: String): String = get(API_NIGHTLY) + path
+    fun apiCanary(path: String): String = get(API_CANARY) + path
     fun release(tag: String, file: String): String = "${get(RELEASES)}/$tag/$file"
     fun raw(path: String): String = get(RAW) + path
     fun site(): String = get(SITE)
@@ -124,6 +139,7 @@ object VelaLinks {
     fun donate(): String = get(DONATE)
     fun privacy(): String = get(PRIVACY)
     fun androidAutoGuide(): String = get(ANDROID_AUTO_GUIDE)
+    fun keepUpdatingGuide(): String = get(KEEP_UPDATING_GUIDE)
     fun calibration(): String = get(CALIBRATION)
     fun calibrationSig(): String = calibration() + ".sig"
     fun calibrationMirror(): String = get(CALIBRATION_MIRROR)
@@ -139,6 +155,7 @@ object VelaLinks {
     fun flockManifest(): String = get(FLOCK_MANIFEST)
     fun tollsManifest(): String = get(TOLLS_MANIFEST)
     fun roadFeaturesManifest(): String = get(ROAD_FEATURES_MANIFEST)
+    fun osmStationsManifest(): String = get(OSM_STATIONS_MANIFEST)
     fun mapFonts(): String = get(MAP_FONTS)
     fun mapFontsPack(): String = get(MAP_FONTS_PACK)
     fun asrModels(): String = get(ASR_MODELS)

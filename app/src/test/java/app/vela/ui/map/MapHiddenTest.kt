@@ -16,17 +16,18 @@ class MapHiddenTest {
     }
 
     @Test
-    fun aHiddenMapIsCappedHardestEvenOnAHotDrive() {
-        assertEquals(HeatCap.HIDDEN_MAX_FPS, HeatCap.fps(hidden = true, drive = true, hot = true))
-        assertEquals(HeatCap.HIDDEN_MAX_FPS, HeatCap.fps(hidden = true, drive = false, hot = false))
-        assertEquals(1, HeatCap.HIDDEN_MAX_FPS)
+    fun onlyAHotDriveTakesTheHeatCap() {
+        assertEquals(HeatCap.HOT_NAV_MAX_FPS, HeatCap.fps(drive = true, hot = true))
+        assertEquals(HeatCap.UNCAPPED, HeatCap.fps(drive = false, hot = true))
+        assertEquals(HeatCap.UNCAPPED, HeatCap.fps(drive = true, hot = false))
+        assertEquals(HeatCap.UNCAPPED, HeatCap.fps(drive = false, hot = false))
     }
 
     @Test
-    fun onlyAHotDriveTakesTheHeatCap() {
-        assertEquals(HeatCap.HOT_NAV_MAX_FPS, HeatCap.fps(hidden = false, drive = true, hot = true))
-        assertEquals(HeatCap.UNCAPPED, HeatCap.fps(hidden = false, drive = false, hot = true))
-        assertEquals(HeatCap.UNCAPPED, HeatCap.fps(hidden = false, drive = true, hot = false))
-        assertEquals(HeatCap.UNCAPPED, HeatCap.fps(hidden = false, drive = false, hot = false))
+    fun aMoveUnderAHiddenMapDoesNotHoldTheFollowAtTheFrameRate() {
+        assertTrue(MapHidden.keepsFrameRate(moved = true, hidden = false))
+        assertFalse(MapHidden.keepsFrameRate(moved = true, hidden = true))
+        assertFalse(MapHidden.keepsFrameRate(moved = false, hidden = false))
+        assertFalse(MapHidden.keepsFrameRate(moved = false, hidden = true))
     }
 }

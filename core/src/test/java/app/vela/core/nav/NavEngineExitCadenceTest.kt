@@ -33,6 +33,7 @@ class NavEngineExitCadenceTest {
     }
 
     private val exitWords = "Take exit 4 toward Covell Blvd"
+    private val exitSaid = "take exit 4 toward Covell Blvd"
 
     /** On-ramp at 0, the merge onto I 80 East at [mergeAt], exit 4 at [exitAt], the end 1 km on. */
     private fun freeway(mergeAt: Double, exitAt: Double): Route {
@@ -76,9 +77,9 @@ class NavEngineExitCadenceTest {
         val exit = exitLines(said)
         assertEquals("$said", 3, exit.size)
         val (early, far, near) = exit
-        assertEquals("In 2 miles, $exitWords", early.second)
+        assertEquals("In 2 miles, $exitSaid", early.second)
         assertTrue("two-mile line ${early.first.toInt()} m out", early.first in 3170.0..3200.0)
-        assertEquals("In half a mile, $exitWords", far.second)
+        assertEquals("In half a mile, $exitSaid", far.second)
         assertTrue("half-mile line ${far.first.toInt()} m out", far.first in 820.0..850.0)
         assertEquals("Take exit 4", near.second)
         assertTrue("near line ${near.first.toInt()} m out", near.first in 270.0..300.0)
@@ -94,7 +95,7 @@ class NavEngineExitCadenceTest {
         val exitAt = 9800.0
         val (said, _) = drive(freeway(300.0, exitAt), exitAt) { m -> if (m < 300.0) 20.0 else 34.0 }
         val exit = exitLines(said)
-        assertEquals("$said", listOf("In 2 miles, $exitWords", "In half a mile, $exitWords", "Take exit 4"), exit.map { it.second })
+        assertEquals("$said", listOf("In 2 miles, $exitSaid", "In half a mile, $exitSaid", "Take exit 4"), exit.map { it.second })
         assertTrue("$said", exit[1].first in 816.0..850.0)
     }
 
@@ -104,7 +105,7 @@ class NavEngineExitCadenceTest {
         val exitAt = 2800.0
         val (said, _) = drive(freeway(300.0, exitAt), exitAt) { m -> if (m < 300.0) 20.0 else 30.0 }
         val exit = exitLines(said)
-        assertEquals("$said", listOf("In half a mile, $exitWords", "Take exit 4"), exit.map { it.second })
+        assertEquals("$said", listOf("In half a mile, $exitSaid", "Take exit 4"), exit.map { it.second })
         assertTrue("$said", exit[0].first in 820.0..850.0)
     }
 
@@ -122,7 +123,7 @@ class NavEngineExitCadenceTest {
         val (said, _) = drive(freeway(300.0, exitAt), exitAt) { m -> if (m < 300.0) 20.0 else 30.0 }
         val exit = exitLines(said)
         assertTrue("$said", said.none { it.second.startsWith("In 2 miles") })
-        assertEquals("$said", listOf("In half a mile, $exitWords", "Take exit 4"), exit.map { it.second })
+        assertEquals("$said", listOf("In half a mile, $exitSaid", "Take exit 4"), exit.map { it.second })
         assertTrue("$said", exit[0].first <= 850.0)
     }
 
@@ -140,7 +141,7 @@ class NavEngineExitCadenceTest {
         val exitAt = 9800.0
         val (said, _) = drive(freeway(300.0, exitAt), exitAt, speed = slowdown(exitAt))
         val exit = exitLines(said)
-        assertEquals("$said", listOf("In 2 miles, $exitWords", "In half a mile, $exitWords", "Take exit 4"), exit.map { it.second })
+        assertEquals("$said", listOf("In 2 miles, $exitSaid", "In half a mile, $exitSaid", "Take exit 4"), exit.map { it.second })
         // The held band (1050 m at 30 m/s) is capped at half a mile, not pulled in by the crawl.
         assertTrue("half-mile line ${exit[1].first.toInt()} m out", exit[1].first in 800.0..850.0)
         assertTrue("$said", exit[2].first <= 160.0)
@@ -157,15 +158,15 @@ class NavEngineExitCadenceTest {
         val exitAt = 9800.0
         TuneOverride.reader = { key -> if (key == "exitEarly") 0.0 else null }
         val (noEarly, _) = drive(freeway(300.0, exitAt), exitAt) { m -> if (m < 300.0) 20.0 else 30.0 }
-        assertEquals("$noEarly", listOf("In half a mile, $exitWords", "Take exit 4"), exitLines(noEarly).map { it.second })
+        assertEquals("$noEarly", listOf("In half a mile, $exitSaid", "Take exit 4"), exitLines(noEarly).map { it.second })
         TuneOverride.reader = { key -> if (key == "exitFarM") 0.0 else null }
         val (noCap, _) = drive(freeway(300.0, exitAt), exitAt) { m -> if (m < 300.0) 20.0 else 30.0 }
         // The speed's band again: 35 s at 30 m/s.
-        assertEquals("$noCap", listOf("In 2 miles, $exitWords", "In three quarters of a mile, $exitWords", "Take exit 4"), exitLines(noCap).map { it.second })
+        assertEquals("$noCap", listOf("In 2 miles, $exitSaid", "In three quarters of a mile, $exitSaid", "Take exit 4"), exitLines(noCap).map { it.second })
         TuneOverride.reader = { key -> mapOf("exitEarlyM" to 2400.0, "exitFarM" to 1000.0)[key] }
         val (moved, _) = drive(freeway(300.0, exitAt), exitAt) { m -> if (m < 300.0) 20.0 else 30.0 }
         val lines = exitLines(moved)
-        assertEquals("$moved", "In 1.5 miles, $exitWords", lines[0].second)
+        assertEquals("$moved", "In 1.5 miles, $exitSaid", lines[0].second)
         assertTrue("$moved", lines[0].first in 2370.0..2400.0)
         assertTrue("$moved", lines[1].first in 970.0..1000.0)
     }
@@ -217,7 +218,7 @@ class NavEngineExitCadenceTest {
         val (said, _) = drive(r, exitAt) { m -> if (m < 300.0) 15.0 else 30.0 }
         assertTrue("$said", said.none { it.second.startsWith("In 2 miles") })
         val ramp = said.filter { "ramp on the right" in it.second }
-        assertEquals("$said", "In half a mile, Take the ramp on the right toward I 80 East", ramp.first().second)
+        assertEquals("$said", "In half a mile, take the ramp on the right toward I 80 East", ramp.first().second)
     }
 
     @Test fun `a route swapped in after the two-mile line does not say it again`() {
@@ -231,7 +232,7 @@ class NavEngineExitCadenceTest {
         val carried = NavEngine.carrySaid(route, st, again, pt(car), NavState())
         assertEquals(1, carried.earlySaidStep)
         val (after, _) = drive(again, exitAt, from = car, start = carried, until = exitAt + 500.0) { 30.0 }
-        assertEquals("$after", listOf("In half a mile, $exitWords", "Take exit 4"), exitLines(after).map { it.second })
+        assertEquals("$after", listOf("In half a mile, $exitSaid", "Take exit 4"), exitLines(after).map { it.second })
     }
 
     @Test fun `a route swapped in before the two-mile point keeps the line to come`() {
@@ -245,7 +246,7 @@ class NavEngineExitCadenceTest {
         val carried = NavEngine.carrySaid(route, st, again, pt(car), NavState())
         assertEquals(1, carried.earlyKeptStep)
         val (after, _) = drive(again, exitAt, from = car, start = carried, until = exitAt + 500.0) { 30.0 }
-        assertEquals("$after", listOf("In 2 miles, $exitWords", "In half a mile, $exitWords", "Take exit 4"), exitLines(after).map { it.second })
+        assertEquals("$after", listOf("In 2 miles, $exitSaid", "In half a mile, $exitSaid", "Take exit 4"), exitLines(after).map { it.second })
         // Without the carry the short route says no two-mile line.
         val (fresh, _) = drive(again, exitAt, from = car, until = exitAt + 500.0) { 30.0 }
         assertTrue("$fresh", fresh.none { it.second.startsWith("In 2 miles") })
@@ -280,11 +281,11 @@ class NavEngineExitCadenceTest {
         val exitAt = 9800.0
         val route = freeway(300.0, exitAt)
         val ahead = NavEngine.upcomingPrompts(route, 2, emptySet(), 30.0, imperial = true, toTurnM = 5000.0, cornerQuiet = true)
-        assertTrue("$ahead", "In 2 miles, $exitWords" in ahead)
-        assertTrue("$ahead", "In half a mile, $exitWords" in ahead)
+        assertTrue("$ahead", "In 2 miles, $exitSaid" in ahead)
+        assertTrue("$ahead", "In half a mile, $exitSaid" in ahead)
         val said = NavEngine.upcomingPrompts(route, 2, emptySet(), 30.0, imperial = true, toTurnM = 2000.0, cornerQuiet = true, earlySaidStep = 2)
         assertTrue("$said", said.none { it.startsWith("In 2 miles") })
-        assertTrue("$said", "In half a mile, $exitWords" in said)
+        assertTrue("$said", "In half a mile, $exitSaid" in said)
     }
 
     @Test fun `metric says the kilometers`() {
@@ -300,7 +301,7 @@ class NavEngineExitCadenceTest {
             ev.filterIsInstance<NavEvent.Speak>().forEach { said += it.text }
             m += v
         }
-        assertTrue("$said", "In 3 kilometers, $exitWords" in said)
-        assertTrue("$said", "In 850 meters, $exitWords" in said)
+        assertTrue("$said", "In 3 kilometers, $exitSaid" in said)
+        assertTrue("$said", "In 850 meters, $exitSaid" in said)
     }
 }

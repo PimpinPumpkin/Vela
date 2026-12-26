@@ -29,8 +29,8 @@ class MainActivity : ComponentActivity() {
     /** Apply the in-app language override to this Activity's resources (no-op when following the
      *  system locale) so `stringResource` resolves in the chosen language. */
     override fun attachBaseContext(newBase: Context) {
-        // Adaptive small-screen density first (a no-op on normal screens), then the language override.
-        super.attachBaseContext(AppLocale.wrap(app.vela.ui.AdaptiveDensity.wrap(newBase)))
+        // Adaptive small-screen density (none on normal screens) and the language, as one override.
+        super.attachBaseContext(AppLocale.wrap(newBase, app.vela.ui.AdaptiveDensity.override(newBase)))
     }
 
     /** The LIVE configuration, kept for the Compose tree. The manifest declares `configChanges`
@@ -292,6 +292,8 @@ class MainActivity : ComponentActivity() {
         // A GPX file opened or shared with Vela: ride its track (TrackRide).
         gpxUri(intent)?.let { vm.openGpxFile(it); return }
         when (intent?.action) {
+            // The car notification's ask for location all the time.
+            app.vela.ui.CarAllTime.ACTION -> app.vela.ui.CarAllTime.asked.value = true
             // A trip pinned to the home screen from the route picker (issue #675).
             app.vela.ui.TripShortcut.ACTION -> app.vela.ui.TripShortcut.read(intent)?.let { (points, mode) -> vm.openTripShortcut(points, mode) }
             Intent.ACTION_VIEW -> {

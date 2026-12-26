@@ -35,7 +35,17 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
         // The shared client (Google hosts go over Cronet and are counted), with Chrome's image
         // headers put on Google image requests first; Coil's own client said "okhttp/4.12.0".
-        .okHttpClient { http.newBuilder().apply { interceptors().add(0, app.vela.core.net.GoogleTransport.imageHeaders) }.build() }
+        // A photo is a download, not an API call: under the shared client's 12 s deadline a sheet's
+        // photos loading together on a slow link all failed at once. Cronet waits as long as this.
+        .okHttpClient {
+            http.newBuilder()
+                .callTimeout(IMAGE_CALL_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+                .apply { interceptors().add(0, app.vela.core.net.GoogleTransport.imageHeaders) }
+                .build()
+        }
+        // A picture on disk is served as it is: Google's photo URLs name one fixed image, and with
+        // HTTP freshness rules every reopen and repeated tile went back to Google.
+        .respectCacheHeaders(false)
         .memoryCache {
             coil.memory.MemoryCache.Builder(this)
                 .maxSizeBytes(if (app.vela.ui.MemoryPressure.lowRam) 16 * 1024 * 1024 else 48 * 1024 * 1024)
@@ -63,8 +73,12 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocale.wrap(app.vela.ui.AdaptiveDensity.wrap(base)))
+        super.attachBaseContext(AppLocale.attachApp(base))
     }
+
+    /** In the app language as it is now, not as it was at launch: a language change replaces
+     *  [AppLocale.appResources] (SPEC 9.4). */
+    override fun getResources(): android.content.res.Resources = AppLocale.appResources ?: super.getResources()
 
     override fun onCreate() {
         // Before super.onCreate injects anything: a dial read while the graph is built (the
@@ -98,6 +112,17 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.web.GoogleStanding.init(this)
         app.vela.web.GoogleTelemetry.init(this)
         app.vela.diag.GoogleUsageStore.init(this) // Settings > Privacy > Requests to Google
+        // adb-only: `setprop debug.vela.tune.googleReqLog 1` logs every counted Google request
+        // (`VelaGoogleReq kind | host/path`) so a place open can be broken down request by request.
+        // Never the query: it holds what was typed and the place's name.
+        if (app.vela.ui.AppTune.localOn("googleReqLog")) app.vela.core.net.GoogleUsage.trace = { kind, url ->
+            android.util.Log.i("VelaGoogleReq", "$kind | ${app.vela.core.net.GoogleUsage.bare(url).take(200)}")
+        }
+        // adb-only: `setprop debug.vela.tune.imageCacheClear 1` empties Coil's disk cache at launch,
+        // so a before/after request count opens the same places cold.
+        if (app.vela.ui.AppTune.localOn("imageCacheClear")) {
+            Thread { runCatching { coil.Coil.imageLoader(this).diskCache?.clear() } }.start()
+        }
         // adb-only: `setprop debug.vela.tune.feedDump 1` saves raw review-feed replies to
         // Android/data/app.vela/files/feeddump/ (ReviewFeedDebug). Never on otherwise.
         if (app.vela.ui.AppTune.localOn("feedDump")) {
@@ -183,6 +208,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
             app.vela.core.data.RoutingPrefs.avoidHighways = p.getBoolean("avoid_highways", false)
             app.vela.core.data.RoutingPrefs.avoidFerries = p.getBoolean("avoid_ferries", false)
         }
+        app.vela.ui.nav.DriveRemember.init(this) // the drive options' "Remember for next time", off by default (issue #1121)
         app.vela.ui.FlockRouteAlert.init(this) // load the persisted "warn about cameras on route" toggle
         app.vela.ui.FlockDetour.init(this) // side-street detours around cameras (issue #600), nested under it
         app.vela.ui.FlockNavAlert.init(this) // plate-camera card + spoken alert while navigating, off by default
@@ -212,6 +238,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.MapColors.init(this)
         app.vela.ui.MapButtonShape.init(this) // round or square map buttons (issue #797)
         app.vela.ui.TurnArrows.init(this) // arrows on the route at the turns ahead (issue #804)
+        app.vela.ui.RouteBarPref.init(this) // road-ahead bar on/off, phone and car each
+        app.vela.ui.TurnInstructionText.init(this)
         app.vela.ui.CarSpeed.init(this) // the car's speed badge, off by default
         app.vela.ui.CarLanes.init(this) // lane guidance on the car's turn card, on by default (issue #866)
         app.vela.ui.LiveReviews.init(this)
@@ -231,6 +259,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.GoogleFree.init(this) // "Use Vela without Google": mirrors into the :core NoGoogle flag
         app.vela.ui.Buildings3d.init(this)
         app.vela.ui.RouteTrail.init(this)
+        app.vela.ui.RouteLineWidth.init(this) // route line thickness, Normal by default (issue #1125)
         app.vela.ui.TurnDeclutterPref.init(this)
         app.vela.ui.CategoryChipsPref.init(this)
         app.vela.ui.QuickChipsPref.init(this) // which quick-category chips show, and their order (issue #779)
@@ -254,6 +283,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.offline.OfflineMaps.init(this)
         // Mirrors into the :core flag NavEngine reads (issue #596).
         app.vela.ui.SpokenRoadNames.init(this)
+        app.vela.ui.VoiceOverBluetooth.init(this) // mirrors into BluetoothVoice (issue #1220)
         app.vela.ui.RoadNumbers.init(this) // numbered roads go by their number (issue #836), off by default
         app.vela.ui.SpokenDetail.init(this)
         app.vela.ui.RoutePicker.init(this)
@@ -269,5 +299,10 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // Persist any fatal crash (stack trace + breadcrumbs) so it survives the
         // restart and can be exported from Settings → Diagnostics next launch.
         CrashCatcher.install(this) { diag.snapshot() }
+    }
+
+    private companion object {
+        /** The image loader's deadline for one image (SPEC 3.6). */
+        const val IMAGE_CALL_TIMEOUT_S = 45L
     }
 }

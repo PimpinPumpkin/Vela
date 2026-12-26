@@ -84,7 +84,7 @@ class NavContinueSilenceTest {
         val (_, turnEvents) = NavEngine.update(route, state, LatLng(37.0070, -122.0000))
         assertTrue(
             "the following turn still speaks",
-            turnEvents.filterIsInstance<NavEvent.Speak>().any { it.text.contains("Turn right onto Pine St") },
+            turnEvents.filterIsInstance<NavEvent.Speak>().any { it.text.contains("Turn right onto Pine St", ignoreCase = true) },
         )
     }
 
@@ -98,7 +98,7 @@ class NavContinueSilenceTest {
         assertTrue("a laned continue speaks", spoken.isNotEmpty())
         assertTrue(
             "lanes preface the instruction",
-            spoken.any { it.text.contains("Use the left lane to continue onto Oak Ave") },
+            spoken.any { it.text.contains("Use the left lane to continue onto Oak Ave", ignoreCase = true) },
         )
     }
 

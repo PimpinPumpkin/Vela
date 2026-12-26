@@ -7,6 +7,7 @@ import androidx.car.app.model.Template
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import app.vela.car.CarMapRenderer
+import app.vela.car.appString
 
 /**
  * A moment without a map, so the host builds a new map surface: the old one can stay connected
@@ -39,7 +40,7 @@ class MapReloadCarScreen(carContext: CarContext, private val renderer: CarMapRen
 
     override fun onGetTemplate(): Template =
         ListTemplate.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_map_reloading))
+            .setTitle(carContext.appString(app.vela.R.string.car_map_reloading))
             .setLoading(true)
             .build()
 

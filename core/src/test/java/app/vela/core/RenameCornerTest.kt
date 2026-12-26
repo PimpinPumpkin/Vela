@@ -49,6 +49,56 @@ class RenameCornerTest {
         assertEquals(800.0, ms.sumOf { it.distanceMeters }, 0.01)
     }
 
+    /** A rename step whose node has the ways in (north) and out (east), and [others] besides, which
+     *  the car may enter unless [oneWayIn]. */
+    private fun renameAt(p: LatLng, others: List<Int>, oneWayIn: Boolean = false): String {
+        val bearings = listOf(0, 90) + others
+        val entry = listOf(false, true) + others.map { !oneWayIn }
+        return """{"maneuver":{"type":"new name","modifier":"slight left","location":[${p.lng},${p.lat}]},"name":"2nd Street","distance":400.0,"duration":40.0,""" +
+            """"intersections":[{"bearings":$bearings,"entry":$entry,"in":0,"out":1}]}"""
+    }
+
+    @Test fun `a rename where the road only bends is not a turn, however far it bends`() {
+        val poly = corner(90.0)
+        val ms = parse(poly, listOf(
+            step("depart", null, poly.first(), 400.0, "L Street"),
+            renameAt(poly[40], emptyList()),
+            step("arrive", null, poly.last(), 0.0, "2nd Street"),
+        ), 800.0)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.ARRIVE), ms.map { it.type })
+        assertEquals("2nd Street", ms[0].renames.single().road)
+    }
+
+    @Test fun `a rename at a corner another road meets is a turn`() {
+        val poly = corner(90.0)
+        // L Street goes on south past the corner.
+        val ms = parse(poly, listOf(
+            step("depart", null, poly.first(), 400.0, "L Street"),
+            renameAt(poly[40], listOf(180)),
+            step("arrive", null, poly.last(), 0.0, "2nd Street"),
+        ), 800.0)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), ms.map { it.type })
+        // A one-way street running toward the corner is a street there too.
+        val oneWay = parse(poly, listOf(
+            step("depart", null, poly.first(), 400.0, "L Street"),
+            renameAt(poly[40], listOf(180), oneWayIn = true),
+            step("arrive", null, poly.last(), 0.0, "2nd Street"),
+        ), 800.0)
+        assertEquals(ManeuverType.TURN_LEFT, oneWay[1].type)
+        // With the dial off, a bend-only rename is a turn again.
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "renameCurveOnly") 0.0 else null }
+        try {
+            val off = parse(poly, listOf(
+                step("depart", null, poly.first(), 400.0, "L Street"),
+                renameAt(poly[40], emptyList()),
+                step("arrive", null, poly.last(), 0.0, "2nd Street"),
+            ), 800.0)
+            assertEquals(ManeuverType.TURN_LEFT, off[1].type)
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
     @Test fun `a rename where the road runs on straight stays a silent rename`() {
         val poly = corner(5.0)
         val ms = parse(poly, listOf(

@@ -2,6 +2,7 @@ package app.vela.offline
 
 import android.content.Context
 import app.vela.core.model.LatLng
+import app.vela.core.model.distanceTo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -58,6 +59,41 @@ class MaxspeedOverlayStore @Inject constructor(
 
     /** The streamed `pmtiles://https://…` source URIs for the overlays covering [center] (smallest region
      *  first, so a state overlay wins over a whole-country one). Empty when no overlay covers the point. */
-    suspend fun sourcesFor(center: LatLng, manifestUrl: String): List<String> =
-        manifest(manifestUrl).filter { it.covers(center) }.sortedBy { it.area() }.map { "pmtiles://${it.url}" }
+    suspend fun sourcesFor(center: LatLng, manifestUrl: String): List<String> {
+        // The outlines are a 350 KB asset, and the phone asks from the main thread.
+        if (!RegionPolys.loaded) withContext(Dispatchers.IO) { RegionPolys.ensureLoaded(context) }
+        return manifest(manifestUrl).filter { it.covers(center) }.sortedBy { it.area() }.map { "pmtiles://${it.url}" }
+    }
+
+    internal data class ResolvedLimit(
+        val kmh: Double?,
+        val hitLoc: LatLng?,
+    )
+
+    internal companion object {
+        /** Resolve the effective limit and retention anchor against [latestHere], rejecting delayed
+         *  samples already past [forgetM] and expiring previous hits beyond [forgetM]. */
+        fun resolveLimitSample(
+            sampledKmh: Double?,
+            sampledAt: LatLng?,
+            latestHere: LatLng?,
+            prevKmh: Double?,
+            prevHitAt: LatLng?,
+            keepForGapAllowed: Boolean,
+            forgetM: Double,
+        ): ResolvedLimit {
+            val anchor = sampledAt ?: latestHere
+            if (sampledKmh != null) {
+                if (anchor != null && latestHere != null && anchor.distanceTo(latestHere) > forgetM) {
+                    val keepPrev = keepForGapAllowed && prevKmh != null && prevHitAt != null &&
+                        prevHitAt.distanceTo(latestHere) <= forgetM
+                    return if (keepPrev) ResolvedLimit(prevKmh, prevHitAt) else ResolvedLimit(null, null)
+                }
+                return ResolvedLimit(sampledKmh, anchor ?: prevHitAt)
+            }
+            val keepPrev = keepForGapAllowed && prevKmh != null && prevHitAt != null &&
+                latestHere != null && prevHitAt.distanceTo(latestHere) <= forgetM
+            return if (keepPrev) ResolvedLimit(prevKmh, prevHitAt) else ResolvedLimit(null, null)
+        }
+    }
 }

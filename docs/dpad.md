@@ -56,6 +56,7 @@ All in `app/src/main/java/app/vela/ui/DpadFocus.kt`.
 | `DpadRingBox(shape)` | Rings a Material button or chip at its visible height. `dpadHighlight` on the control itself rings its padded 48 dp box |
 | `VelaSwitch` | A `Switch` whose ring hugs the track |
 | `Modifier.dpadFieldEscape()` | Up and down leave a text field for the control above or below |
+| `Modifier.dpadReadable(shape)` | Makes a line of text a focus stop with a ring in key-driven input, so Down reads a list one line at a time and the scroll follows. Plain text under touch |
 | `Modifier.dpadSwallowHorizontal()`, `Modifier.dpadContainVertical()` | Consume a left or right press that no child handled, and stop up and down from leaving a scroll container |
 | `Modifier.dpadRowSibling(requesters, index)` | Left and right across a row of siblings by `requestFocus` |
 | `rememberDpadFocusKeeper()`, `Modifier.dpadFocusKept`, `DpadFocusHandoff` | Keep focus on a row whose control replaces itself (Download, then progress, then Delete) |
@@ -175,10 +176,10 @@ stop. SPEC 10.4 covers the hub, the routes and the search.
 
 ### Small screens
 
-`AdaptiveDensity.wrap` runs first in both `attachBaseContext` calls (`MainActivity`, `VelaApp`).
-On a screen narrower than `MIN_WIDTH_DP` (360 dp) it lowers the density until the screen reports
+`AdaptiveDensity.override` runs in both `attachBaseContext` calls (`MainActivity`, `VelaApp`).
+On a display narrower than `MIN_WIDTH_DP` (360 dp) it lowers the density until the screen reports
 360 dp of width, so standard Material layouts fit a 240 px keypad phone. At 360 dp and above it
-returns the context untouched.
+changes nothing. SPEC 10.3 has the rule for picture-in-picture and split screen.
 
 ## Traps
 
@@ -278,11 +279,11 @@ adb:
 | Search overlay | The armed field. Down reaches the rows | Back |
 | Results sheet | The search bar keeps focus. Down reaches the filter chips and rows | Back clears the search |
 | Place sheet | The drag handle | Back |
-| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`) | Back |
+| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`), and so is each stop of an open stop list and each line of an open walk (`dpadReadable`) | Back |
 | Choose on map | The map target, engaged | OK confirms, Back cancels |
 | The ruler (`MeasureBar`) | The map target, engaged: OK adds a point. Back disengages, and the arrows reach Undo and Done | Done, or Back once disengaged (it takes a point off, then leaves) |
 | Drawing (`DrawBar`) | No focus is placed: it lands on the search bar. OK on the map target engages it and then adds a point; Back disengages, and the arrows reach the bar | Back once disengaged (it takes a point off, then leaves) |
-| Step list | The first step, or the current step during a drive | Back |
+| Step list | The first step, or the current step during a drive. During a drive Up reaches the Drive options row above it, and OK opens or closes it; open, each avoid chip, Remember for next time, each map tile, each volume tier and Settings are stops | Back |
 | Transit route detail (`RouteDetailSheet`) | The back arrow | Back |
 | Navigation | The map stays primary. The banner, bar handle and buttons are focus stops | Back asks to end the drive |
 | The phone's card while a car screen is up (`CarPhoneCard`) | Show map here | During a drive Back asks to end it, as in Navigation. With no drive Back goes to the system, as on the bare map |

@@ -57,6 +57,14 @@ data class Calibration(
     // The review feed (`qv9Egd`) batchexecute URL. `_reqid` is replaced per call and `hl` localized,
     // as for [photosEndpoint].
     val reviewFeedEndpoint: String = DEFAULT_REVIEW_FEED_ENDPOINT,
+    // Google Search's 20-per-page place reviews GET ({HL}, {REQPLD}) and its `reqpld` JSON body
+    // template ({FID}, {TOKEN}). Tried before [reviewFeedEndpoint] (dial `searchReviews`, default 1)
+    // because Maps serves signed-out sessions its limited view while Search pages 20 at a time.
+    val searchReviewsUrl: String = DEFAULT_SEARCH_REVIEWS_URL,
+    val searchReviewsPayload: String = DEFAULT_SEARCH_REVIEWS_PAYLOAD,
+    // Google Search's result page for one place ({QUERY}, {HL}, {GL}), read by the hidden
+    // popular-times fetcher when Maps leaves the histogram out (dial `searchPopularTimes`, default 1).
+    val searchPopularTimesUrl: String = DEFAULT_SEARCH_POPULAR_TIMES_URL,
     // Raster tiles MapLibre fills itself ({z} {x} {y}): the live traffic overlay (phone and car
     // map) and the satellite close-ups past Esri's last level.
     val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
@@ -118,6 +126,9 @@ data class Calibration(
     // call site, so an old bundle can never break a new app (and vice versa). SPEC 11.5 lists
     // every dial; `TuningDialsTest` keeps that table and the code in step.
     val tuning: Map<String, Double> = emptyMap(),
+    /** Dials for canary builds only ([TuneOverride.canaryBuild]), read ahead of [tuning] there and
+     *  never elsewhere, so a pushed value reaches canary builds alone. */
+    val tuningCanary: Map<String, Double> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly
     // the kind of thing that should be a config edit, not an app release (the transit gate had no
@@ -209,10 +220,12 @@ data class Calibration(
     /** Full Chrome build for the client hints; see VelaConfig.CHROME_FULL_VERSION. */
     val chromeFullVersion: String = app.vela.core.VelaConfig.CHROME_FULL_VERSION,
 ) {
-    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then the
-     *  bundle's value, then [def]. A value that is not a finite number is skipped. */
+    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then in a
+     *  canary build the bundle's [tuningCanary], then the bundle's [tuning], then [def]. A value
+     *  that is not a finite number is skipped. */
     fun tune(key: String, def: Double): Double =
         TuneOverride.reader?.invoke(key)?.takeIf { it.isFinite() }
+            ?: (if (TuneOverride.canaryBuild) tuningCanary[key]?.takeIf { it.isFinite() } else null)
             ?: tuning[key]?.takeIf { it.isFinite() }
             ?: def
 
@@ -221,9 +234,9 @@ data class Calibration(
     val requestUrls: List<String>
         get() = listOf(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
-            reviewFeedEndpoint, streetViewSearchUrl, streetViewPanoUrl, streetViewTileUrl, streetViewThumbUrl,
-            trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl, cidPageUrl, homeWarmUrl, photoWarmUrl,
-            myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
+            reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
+            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
+            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
         )
 
     // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
@@ -247,6 +260,14 @@ data class Calibration(
     fun myMapsKml(mid: String): String = myMapsKmlUrl.replace("{MID}", mid)
 
     fun myMapsViewer(mid: String): String = myMapsViewerUrl.replace("{MID}", mid)
+
+    /** [hl] and [reqpld] already URL-encoded. */
+    fun searchReviews(hl: String, reqpld: String): String =
+        searchReviewsUrl.replace("{HL}", hl).replace("{REQPLD}", reqpld)
+
+    /** [query] and [hl] already URL-encoded; [gl] a two-letter lower-case region code. */
+    fun searchPopularTimes(query: String, hl: String, gl: String): String =
+        searchPopularTimesUrl.replace("{HL}", hl).replace("{GL}", gl).replace("{QUERY}", query)
 
     companion object {
         // libritts_r speaker 14 — picked by ear as the clearest default (2026-07-02).
@@ -279,6 +300,12 @@ data class Calibration(
                 "&w=408&h=240&yaw={YAW}&pitch=0&thumbfov=100"
         const val DEFAULT_REVIEW_FEED_ENDPOINT =
             "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us&_reqid=1&rt=c"
+        const val DEFAULT_SEARCH_REVIEWS_URL =
+            "https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetLocalBoqProxy?msc=gwsrpc&hl={HL}&reqpld={REQPLD}"
+        const val DEFAULT_SEARCH_REVIEWS_PAYLOAD =
+            "[null,[null,null,null,null,null,null,null,null,null,[null,1,null,null,null,null,null,null,null,null,null," +
+                "[\"{FID}\"],null,null,null,null,[1,1,null,[[3],[4],[5],[6],[7]]],null,null,{TOKEN},null,null,null,0]]]"
+        const val DEFAULT_SEARCH_POPULAR_TIMES_URL = "https://www.google.com/search?q={QUERY}&hl={HL}&gl={GL}"
         // The web map's own `/maps/vt` traffic tile, trimmed: no map version epoch, so it does not
         // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile.
         const val DEFAULT_TRAFFIC_TILES =
@@ -297,6 +324,9 @@ data class Calibration(
          *  keeps the compiled value (`CalibrationStore.parseBundle`). */
         val TEMPLATE_PLACEHOLDERS: Map<String, List<String>> = mapOf(
             "revealPb" to listOf("{SPAN}", "{VLNG}", "{VLAT}", "{LNG}", "{LAT}"),
+            "searchReviewsUrl" to listOf("{HL}", "{REQPLD}"),
+            "searchReviewsPayload" to listOf("{FID}", "{TOKEN}"),
+            "searchPopularTimesUrl" to listOf("{QUERY}", "{HL}", "{GL}"),
             "streetViewPanoUrl" to listOf("{PANOID}"),
             "streetViewTileUrl" to listOf("{PANOID}", "{X}", "{Y}", "{ZOOM}"),
             "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
@@ -348,10 +378,14 @@ data class Calibration(
             "spans" to listOf(3, 5, 0),
             // The summary's notes ("This route has tolls."), each with its icon (DirectionsParser.tolls).
             "advisories" to listOf(9),
+            // A leg's end block (its address first) and, inside it, the code of the destination's
+            // side: 1 left, 2 right (DirectionsParser.legSides).
+            "legEnd" to listOf(4),
+            "legEndSide" to listOf(3, 0, 15),
         )
 
         const val DEFAULT_SUGGEST_ENDPOINT = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us"
-        const val DEFAULT_SUGGEST_PB = "!2i5!4m12!1m3!1d{SPAN}!2d{LNG}!3d{LAT}!2m3!1f0!2f0!3f0!3m2!1i{W}!2i{H}!4f13.1" +
+        const val DEFAULT_SUGGEST_PB = "!2i{CURSOR}!4m12!1m3!1d{SPAN}!2d{LNG}!3d{LAT}!2m3!1f0!2f0!3f0!3m2!1i{W}!2i{H}!4f13.1" +
             "!7i20!10b1!12m6!1m2!18b1!30b1!2m2!1i203!2i100!19m4!1m3!1i1!2i1!3i1!20m1!1e1"
         /** Suggest response anchors (see SuggestParser's header). "lat2"/"lng2" are the fallback
          *  position inside the place node when the row has no top-level one. */
@@ -410,6 +444,8 @@ data class Calibration(
             "category" to listOf(1, 13, 0),
             "rating" to listOf(1, 4, 7),
             "reviewCount" to listOf(1, 4, 8),
+            // The review counts by stars, 1-star first: [n1, n2, n3, n4, n5].
+            "ratingHistogram" to listOf(1, 175, 3),
             "priceText" to listOf(1, 4, 2),
             // Gas stations: the live fuel price string ("$5.34/Regular") — pinned from a live
             // "gas stations" capture 2026-07-10 ([88] also carries the station type marker +
@@ -421,6 +457,8 @@ data class Calibration(
             // label ("Diesel fuel"), which fuelPrice's digit gate keeps out.
             "placeType" to listOf(1, 88, 1),
             "countryCode" to listOf(1, 88, 2, 1),
+            // The place's country as two letters ("US"); absent on a business that hides its address.
+            "region" to listOf(1, 243),
             "website" to listOf(1, 7, 0),
             // Action link (Google's "Book online" / "Reserve a table" / "Order online"
             // button): the primary action node at [1][75][0][0][5] — label [0], URL [1][2][0].
@@ -541,4 +579,8 @@ data class Calibration(
  */
 object TuneOverride {
     @Volatile var reader: ((String) -> Double?)? = null
+
+    /** This build is a canary (its version name ends in `-canary`), set by `:app` at start:
+     *  [Calibration.tuningCanary] applies. */
+    @Volatile var canaryBuild = false
 }

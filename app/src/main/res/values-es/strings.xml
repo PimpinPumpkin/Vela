@@ -55,7 +55,7 @@
     <string name="settings_live_traffic">Capa de tráfico en directo</string>
     <string name="settings_live_traffic_hint">Sombrea las calles según el tráfico al explorar. La navegación ya colorea tu ruta según el tráfico.</string>
     <string name="settings_transit_layer">Resaltar líneas de transporte</string>
-    <string name="settings_transit_layer_hint">Dibuja las líneas de tren y metro en el mapa.</string>
+    <string name="settings_transit_layer_hint">Dibuja las líneas de tren y metro en el mapa, cada una con su propio color cuando los datos abiertos de transporte lo indican.</string>
     <string name="settings_bike_share_layer">Estaciones de bici pública</string>
     <string name="settings_bike_share_layer_hint">Muestra las estaciones de bici pública con sus bicis libres a partir del zoom de calle, con datos del servicio abierto Transitous. Toca una para ver sus anclajes libres. Las cifras se actualizan cada minuto mientras Vela está abierta.</string>
     <string name="settings_read_all_reviews">Botón «Leer todas las reseñas»</string>
@@ -140,7 +140,7 @@
     <string name="settings_voice_lib_empty_hint">★ marca las voces recomendadas. Todas funcionan sin conexión en tu teléfono.</string>
     <string name="settings_voice_lib_installed_hint">Instalado: %1$d MB · %2$d voz/voces.</string>
     <!-- format -->
-    <string name="settings_voice_lib_lang_hint">El idioma de tu app es %1$s: descarga una voz en %2$s más abajo para que las indicaciones habladas coincidan (una voz en inglés pronunciaría mal los nombres de calles en %3$s).</string>
+    <string name="settings_voice_lib_lang_hint">Las indicaciones están en %1$s. Descarga una voz en %2$s más abajo para que las indicaciones habladas coincidan (una voz en inglés pronunciaría mal los nombres de calles en %3$s).</string>
     <string name="settings_voice_search">Buscar voces</string>
     <string name="settings_voice_show_more">Mostrar %1$d más</string>
     <string name="settings_voice_show_less">Mostrar menos</string>
@@ -388,7 +388,7 @@
     <string name="mapvm_no_voice_engine">No hay ninguna voz instalada para las indicaciones por voz</string>
     <string name="mapscreen_get_voice">Añadir una voz</string>
     <string name="settings_spoken_directions">Indicaciones por voz</string>
-    <string name="mapvm_voice_lang_missing">Las indicaciones por voz necesitan una voz en %1$s, añádela en Ajustes → Voz</string>
+    <string name="mapvm_voice_lang_missing">Las indicaciones por voz necesitan una voz en %1$s. Consíguela en Ajustes → Voz</string>
     <string name="mapvm_no_track_to_replay">Ese trayecto no tiene rastro para reproducir</string>
     <string name="mapvm_replaying">Reproduciendo %1$s…</string>
     <string name="mapvm_export_saved_subject">Lugares guardados de Vela (%1$d)</string>
@@ -489,7 +489,7 @@
     <string name="car_mute">Silenciar</string>
     <string name="car_unmute">Activar sonido</string>
     <string name="car_faster_route">Más rápido −%1$d min</string>
-    <string name="car_no_route">No hay ruta disponible: comprueba tu ubicación</string>
+    <string name="car_no_route">No hay ruta disponible. Comprueba tu ubicación.</string>
     <string name="map_parking_saved">Aparcamiento guardado</string>
     <string name="map_parking_no_fix">Esperando la ubicación</string>
     <string name="map_parking_cleared">Aparcamiento borrado</string>
@@ -526,7 +526,7 @@
     <string name="map_list_saved">“%1$s” guardada en tus listas</string>
     <string name="settings_update_nightly">Incluir versiones nightly</string>
     <string name="settings_update_nightly_hint">Actualiza a la última versión nightly (preliminar) en lugar de solo versiones estables. Las nightly son más recientes pero menos probadas.</string>
-    <string name="settings_lists_export_hint">Haz una copia de tus listas en un archivo o restáuralas en otro dispositivo.</string>
+    <string name="settings_lists_export_hint">Haz una copia de tus listas en un archivo o restáuralas en otro dispositivo. Importar también acepta una lista de la carpeta Saved de Google Takeout (un CSV por lista); cada lugar se busca, así que necesita conexión.</string>
     <string name="settings_lists_imported">%1$d lista(s) importada(s)</string>
     <string name="settings_places_imported">%1$d lugar(es) importado(s)</string>
     <!-- format -->
@@ -590,7 +590,7 @@
     <string name="settings_map_colors">Colores del mapa</string>
     <string name="settings_map_colors_modern">Moderno</string>
     <string name="settings_map_colors_classic">Clásico</string>
-    <string name="settings_map_colors_hint">Moderno sigue la paleta actual de Google Maps. Clásico es el aspecto anterior de Vela: carreteras blancas, autopistas amarillas, verdes intensos.</string>
+    <string name="settings_map_colors_hint">Moderno sigue la paleta actual de la app de Google. Clásico es el aspecto anterior de Vela: carreteras blancas, autopistas amarillas, verdes intensos. Contraste es un mapa nocturno con calles cálidas sobre fondo pizarra, para mirarlo de un vistazo en un soporte; de día se dibuja como Moderno.</string>
     <string name="map_parking_find">Encontrar mi coche</string>
     <string name="map_parking_move_here">Mover aparcamiento aquí</string>
     <string name="map_parking_earlier">Sitios anteriores</string>
@@ -618,7 +618,7 @@
     <string name="settings_hub_map_sub">Tráfico, transporte, capas, edificios 3D</string>
     <string name="settings_hub_navigation_sub">Guía, cámaras, comprobaciones en directo</string>
     <string name="settings_hub_voice_sub">Indicaciones habladas y voces</string>
-    <string name="settings_hub_search_sub">Búsqueda por voz y modelos de voz</string>
+    <string name="settings_hub_search_sub">Búsqueda por voz, modelos de voz y botones de búsqueda rápida</string>
     <string name="settings_hub_offline_sub">Mapas sin conexión, rutas, lugares</string>
     <string name="settings_hub_saved_sub">Tus listas, exportar, historial de aparcamiento</string>
     <string name="settings_hub_privacy_sub">Qué recibe Google, borrar historial</string>
@@ -627,8 +627,8 @@
     <string name="settings_theme_amoled">Negro AMOLED</string>
     <string name="place_review_more">Más</string>
     <string name="place_review_less">Menos</string>
-    <string name="settings_traffic_lights">Indicaciones con semáforos</string>
-    <string name="settings_traffic_lights_hint">Referencias habladas: pasa el semaforo y gira. Solo ingles, desactivado por defecto.</string>
+    <string name="settings_traffic_lights">Semáforos y señales de stop en las indicaciones</string>
+    <string name="settings_traffic_lights_hint">Nombra el semáforo o la señal de stop en un giro: «en el semáforo, gira a la derecha», «en el stop, gira a la izquierda». No en todos los idiomas.</string>
     <string name="map_asr_downloading">Descargando el micro Vela Voice · %1$d %%</string>
     <string name="map_asr_installing">Instalando el micro Vela Voice…</string>
     <string name="map_asr_waiting">Micro Vela Voice · esperando la voz Vela</string>
@@ -714,7 +714,7 @@
     <string name="suggestion_contact_badge">Contacto</string>
     <string name="settings_speed_cams">Radares</string>
     <string name="settings_speed_cam_warn">Avisarme en voz alta</string>
-    <string name="settings_speed_cam_warn_hint">Dice «Radar más adelante» al acercarte a uno mientras navegas, con unos doce segundos de antelación. Sigue tu ajuste de indicaciones habladas. Avisar de radares al conducir está restringido en algunos países, así que está desactivado salvo que lo actives.</string>
+    <string name="settings_speed_cam_warn_hint">Dice «Radar más adelante» y muestra una tarjeta al acercarte a uno mientras navegas, con unos doce segundos de antelación. Sigue tu ajuste de indicaciones habladas. Avisar de radares al conducir está restringido en algunos países, así que está desactivado salvo que lo actives.</string>
     <string name="nav_speed_camera_ahead">Radar más adelante</string>
     <string name="settings_speed_cams_hint">Muestra los radares fijos mapeados en OpenStreetMap. Solo instalaciones fijas; la cobertura depende del mapa y es mayor en Europa. Desactivado por defecto.</string>
     <string name="settings_building_overlay">Rellenar los edificios que faltan</string>
@@ -722,7 +722,7 @@
     <string name="settings_building_debug">Depuración de la capa de edificios</string>
     <string name="settings_building_debug_hint">Muestra una pequeña insignia en el mapa con el estado del relleno de edificios (desactivado / ninguno aquí / oculto / dibujando). Es una ayuda para pruebas; desactívalo para el uso normal.</string>
     <string name="settings_nav_trace">Rastro de fluidez de la navegación</string>
-    <string name="settings_nav_trace_hint">Graba cómo se mueve la cámara del mapa mientras navegas, para poder diagnosticar un mapa con tirones o que parece flotar. No contiene datos de ubicación, solo rumbos, velocidades y tiempos, así que puedes adjuntarlo sin problema a un informe de error.</string>
+    <string name="settings_nav_trace_hint">Graba cómo se mueve la cámara del mapa mientras navegas, para poder diagnosticar un mapa con tirones o que parece flotar. No contiene datos de ubicación, y los trayectos que selecciones y compartas abajo la incluyen.</string>
     <string name="settings_nav_trace_export">Compartir el rastro de navegación</string>
     <string name="settings_nav_trace_empty">Aún no hay ningún rastro grabado. Navega a algún sitio primero.</string>
     <string name="settings_voice_vela_name">Voz de Vela (%1$s)</string>
@@ -789,7 +789,7 @@
     <string name="settings_clear_history_confirm_body">Se eliminarán las búsquedas recientes, los lugares recientes, el historial de aparcamiento y todos los trayectos grabados. Esto no se puede deshacer. Los lugares guardados y las listas no se ven afectados.</string>
     <string name="settings_clear_history_done">Historial borrado</string>
     <string name="settings_trip_share_title">Compartir este trayecto</string>
-    <string name="settings_trip_share_explain">Un trayecto grabado empieza y termina donde tú. Al recortarlo se eliminan todos los puntos cercanos al inicio, al final, al destino y a tu Casa y tu Trabajo, y se conserva la parte central con toda su precisión.</string>
+    <string name="settings_trip_share_explain">Al recortar se eliminan todos los puntos cercanos al inicio, al final, al destino y a tu Casa y tu Trabajo, y se conserva la parte central con toda su precisión. Con 0 m se comparte el recorrido completo.</string>
     <string name="settings_trip_share_radius">Distancia de recorte</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <string name="settings_trip_share_summary">Elimina %1$d de los puntos grabados y conserva %2$d. Son %3$d m recortados del inicio y %4$d m del final.</string>
@@ -834,7 +834,7 @@
     <string name="whatsnew_got_it">Entendido</string>
     <string name="whatsnew_full_notes">Notas completas</string>
     <string name="settings_whatsnew">Novedades de esta versión</string>
-    <string name="settings_whatsnew_hint">Las notas de la versión que tienes instalada. También se muestran una vez después de cada actualización.</string>
+    <string name="settings_whatsnew_hint">Las notas de la versión que tienes instalada.</string>
     <string name="mapvm_export_trips_subject">Trayectos de Vela: %1$d recorridos (%2$d puntos)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Trayecto de Vela: %1$d puntos, extremos recortados</string>
     <string name="mapvm_area_uses_pack">Los lugares y las direcciones de esta zona vienen con la descarga de %1$s</string>
@@ -868,7 +868,7 @@
     <string name="settings_voice_volume_normal">Normal</string>
     <string name="settings_voice_volume_louder">Más alto</string>
     <string name="settings_voice_volume_loudest">Máximo</string>
-    <string name="settings_voice_volume_hint">Con qué volumen suenan las indicaciones habladas por encima de tu música. Los niveles más altos se aplican a la voz de Vela; las voces del sistema solo se pueden bajar.</string>
+    <string name="settings_voice_volume_hint">Con qué volumen suenan las indicaciones habladas por encima de tu música, con la voz de Vela o una voz de tu teléfono.</string>
     <string name="settings_asr_engines_title">Motor de reconocimiento en el dispositivo</string>
     <string name="voice_capture_examples_title">Cosas que puedes decir</string>
     <string name="voice_capture_example_home">«Llévame a casa» o «llévame al trabajo»</string>
@@ -884,7 +884,7 @@
     <string name="voice_cmd_eta">Hora de llegada, al conducir</string>
     <string name="voice_cmd_hint">Funcionan dichos o escritos en la barra de búsqueda, en el idioma de la app o en inglés. Todo lo demás es una búsqueda normal.</string>
     <string name="settings_map_data">Datos del mapa</string>
-    <string name="settings_map_data_hint">El mapa, sus calles, etiquetas y números de casa son datos de OpenStreetMap, disponibles bajo la Open Database License y servidos como mosaicos vectoriales por OpenFreeMap. Los negocios que aparecen en el mapa en las regiones cubiertas son datos de lugares de la Overture Maps Foundation (procedentes de Meta y Microsoft), disponibles bajo la Community Data License Agreement, Permissive 2.0. Los detalles de los lugares, las reseñas, las rutas y el tráfico vienen de Google. Las imágenes de satélite son de Esri y Google.</string>
+    <string name="settings_map_data_hint">El mapa, sus calles, etiquetas y números de casa son datos de OpenStreetMap, disponibles bajo la Open Database License y servidos como mosaicos vectoriales por OpenFreeMap. Los negocios que aparecen en el mapa en las regiones cubiertas son datos de lugares de la Overture Maps Foundation (procedentes de Meta y Microsoft), disponibles bajo la Community Data License Agreement, Permissive 2.0. Los detalles de los lugares, las reseñas, las rutas y el tráfico vienen de Google. Las imágenes de satélite son de Esri y Google. Cómo pronuncia la voz unos 3500 nombres de lugares viene de la Wikipedia en inglés y sus colaboradores, bajo CC BY-SA 4.0.</string>
     <string name="settings_map_data_button">Derechos de autor de OpenStreetMap</string>
     <string name="settings_map_data_overture_button">Licencia de Overture Maps</string>
     <string name="settings_theme_auto">Día y noche</string>
@@ -965,7 +965,7 @@
     <string name="nav_stop_offer_remove">Quitar parada</string>
     <string name="settings_google_session">Sesión de Google</string>
     <string name="settings_block_google_telemetry">Bloquear la telemetría de las páginas de Google</string>
-    <string name="settings_block_google_telemetry_hint">Las páginas de Google informan sobre sí mismas: pings de registro y llamadas en segundo plano de la barra de la cuenta. Nada de lo que muestra Vela las necesita. Se envían por defecto porque un navegador que nunca las manda se parece menos a una persona para Google, y eso influye en si tu sesión recibe la vista limitada. Actívalo para responderlas en el propio teléfono.</string>
+    <string name="settings_block_google_telemetry_hint">Vela nunca deja que las páginas de Google envíen sus pings de registro ni sus peticiones de anuncios. Actívalo para responder también en el teléfono a las llamadas en segundo plano de la barra de la cuenta.</string>
     <string name="settings_google_session_limited">Ahora mismo Google le da a este teléfono una vista limitada: menos fotos por página, sin horas populares en algunos lugares, y «Más reseñas» no carga nada. Suele pasarse sola al cabo de un rato. Una sesión nueva también empieza limitada, así que iniciar una rara vez ayuda.</string>
     <string name="place_limited_view">Ahora mismo Google muestra una vista limitada, así que aquí pueden faltar las horas populares y más reseñas.</string>
     <string name="settings_google_session_hint">Google reconoce este teléfono por una cookie, así que lo que Vela consulta mientras dura puede vincularse, sin nombre ni cuenta. Iniciar una nueva lo limita. Una sesión nueva recibe de Google una vista reducida durante un tiempo (menos reseñas, sin horas populares en algunos lugares).</string>
@@ -976,11 +976,11 @@
     <string name="settings_google_session_now">Iniciar una sesión nueva ahora</string>
     <string name="settings_google_session_done">Nueva sesión de Google iniciada</string>
     <string name="settings_google_free">Usar Vela sin Google</string>
-    <string name="settings_google_free_hint">No se envía nada a Google. La búsqueda usa OpenStreetMap y tus regiones descargadas, los lugares del mapa vienen de los datos propios de Vela y las rutas vienen del servicio de rutas abierto, sin tráfico en directo. Pierdes las reseñas, las fotos, los horarios, las horas de llegada en directo, Street View, las indicaciones en transporte público y los primeros planos por satélite; las regiones descargadas siguen funcionando por completo sin conexión.</string>
+    <string name="settings_google_free_hint">No se envía nada a Google. La búsqueda usa OpenStreetMap y tus regiones descargadas, los lugares del mapa vienen de los datos propios de Vela y las rutas vienen del servicio de rutas abierto, sin tráfico en directo. Pierdes las reseñas, las fotos, los horarios de Google, las horas de llegada en directo, Street View y los primeros planos por satélite. Las indicaciones en transporte público vienen del planificador abierto. Las regiones descargadas siguen funcionando por completo sin conexión.</string>
     <string name="settings_diag_redact_trips_hint">Oculta búsquedas, destinos, enlaces y nombres de lugares en la exportación de diagnóstico y redondea sus coordenadas a unos 10 km. Los tiempos, recuentos y errores se mantienen. Los trayectos compartidos empiezan con la distancia de recorte más grande.</string>
     <string name="settings_trip_more">Más opciones del trayecto</string>
     <string name="settings_trip_batch_title">Compartir los trayectos seleccionados</string>
-    <string name="settings_trip_batch_explain">Los trayectos se envían juntos en un solo archivo zip. Cada uno se recorta con la misma distancia: se eliminan todos los puntos cercanos a su inicio, su final, su destino y tu Casa y tu Trabajo, y la parte central se conserva con toda su precisión.</string>
+    <string name="settings_trip_batch_explain">Los trayectos se envían juntos en un solo archivo zip, cada uno recortado de la misma forma: se eliminan todos los puntos cercanos a su inicio, su final, su destino y tu Casa y tu Trabajo. Con 0 m se comparten enteros.</string>
     <string name="settings_trip_batch_summary">Trayectos en el zip: %1$d de %2$d. Puntos eliminados: %3$d. Puntos conservados: %4$d.</string>
     <string name="settings_trip_batch_left_out">Excluidos por ser más cortos que la distancia de recorte: %1$d. Con una distancia menor podrían incluirse.</string>
     <string name="settings_trip_batch_none">Todos los trayectos seleccionados son más cortos que la distancia de recorte, así que no queda nada que compartir. Prueba con una distancia menor.</string>
@@ -1148,7 +1148,7 @@
         <item quantity="other">%1$d fragmentos tienen una versión más reciente</item>
     </plurals>
     <string name="settings_confirm_end_nav">Preguntar antes de finalizar la navegación</string>
-    <string name="settings_confirm_end_nav_hint">La X roja y Atrás preguntan primero durante un trayecto, para que un toque accidental no lo termine</string>
+    <string name="settings_confirm_end_nav_hint">Atrás siempre pregunta primero durante un trayecto. Con esto activado, la X roja también pregunta</string>
     <string name="nav_end_confirm_title">¿Finalizar la navegación?</string>
     <string name="nav_end_confirm_body">Se borrarán la ruta y sus paradas.</string>
     <string name="nav_end_confirm_end">Finalizar</string>
@@ -1254,8 +1254,8 @@
     <string name="exp_chooser_share_text">Cómo llegar a %1$s: %2$s, %3$s</string>
     <string name="settings_flock_route_alert">Evitar cámaras de vigilancia</string>
     <string name="settings_flock_detour">Probar calles laterales para rodear cámaras</string>
-    <string name="settings_flock_detour_hint">Cuando la mejor ruta sigue pasando por cámaras, prueba un punto justo al lado de la calle en cada cámara y calcula la ruta a través de él, como harías tú con una pulsación larga en el mapa. Una ruta que pasa por menos cámaras con el mismo pequeño desvío sube al principio de la lista. Supone unas cuantas peticiones de ruta más por trayecto. Desactivado por defecto.</string>
-    <string name="settings_flock_route_alert_hint">Cuenta las cámaras lectoras de matrículas (Flock) de cada ruta (una cámara que apunta en perpendicular a la calle no cuenta, porque lee el tráfico que cruza) y elige automáticamente una con menos cámaras cuando solo tarda un poco más. Nunca te desvía mucho, así que donde las cámaras son inevitables solo muestra los recuentos y te deja elegir. Mantén pulsado el mapa para hacer pasar la ruta por un punto tú mismo. Desactivado por defecto.</string>
+    <string name="settings_flock_detour_hint">Busca también una forma de esquivar cada cámara por una calle cercana. Un desvío que pasa por menos cámaras, con el mismo tiempo extra, va primero, o segundo detrás de una ruta guardada. Supone unas cuantas peticiones de ruta más por trayecto. Desactivado por defecto.</string>
+    <string name="settings_flock_route_alert_hint">Muestra cuántas cámaras lectoras de matrículas pasa cada ruta y pone primero la que menos tiene si no añade más de 10 minutos (menos en trayectos cortos). Una ruta que guardaste sigue primero. Desactivado por defecto.</string>
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Pasa por %1$d cámara menos que la ruta más rápida</item>
         <item quantity="many">Pasa por %1$d cámaras menos que la ruta más rápida</item>
@@ -1310,7 +1310,7 @@
     <string name="settings_pip_turn_card_hint">Durante la navegación en imagen en imagen, muestra el próximo giro en una tarjeta en la parte superior y el tiempo restante en la inferior. Desactivado: una sola barra en la parte inferior con la calle, la distancia hasta el giro y la hora de llegada, como el minimapa de Google.</string>
     <string name="cat_menu">Categorías</string>
     <string name="settings_category_chips">Accesos directos a categorías</string>
-    <string name="settings_category_chips_hint">Los accesos directos Restaurantes, Café, Gasolina… bajo la barra de búsqueda. Con un solo botón se pliegan en un menú.</string>
+    <string name="settings_category_chips_hint">Los accesos directos Restaurantes, Café, Gasolina… bajo la barra de búsqueda. Con un solo botón se pliegan en un menú. Cuáles se muestran, y en qué orden, se elige en Búsqueda.</string>
     <string name="settings_category_chips_row">Fila</string>
     <string name="settings_category_chips_button">Un botón</string>
     <string name="settings_category_chips_hidden">Ocultos</string>
@@ -1321,7 +1321,7 @@
     <string name="settings_map_names_local_english">Local e inglés</string>
     <string name="settings_map_names_hint">Los nombres romanizados se generan a máquina donde OpenStreetMap no tiene nombre en inglés, y se leen mal en hebreo y en otros alfabetos. El idioma de la app y la voz no cambian.</string>
     <string name="settings_project">Proyecto</string>
-    <string name="settings_project_hint">El código fuente, los informes de errores y las discusiones están en GitHub.</string>
+    <string name="settings_project_hint">La web tiene la presentación y la página de prensa. El código fuente, los informes de errores y las discusiones están en GitHub.</string>
     <string name="settings_project_github_button">Vela en GitHub</string>
     <string name="mapvm_rechecking_connection">Comprobando la conexión…</string>
     <string name="mapvm_back_online">Conexión recuperada</string>
@@ -1755,4 +1755,24 @@
     <string name="bulk_moved">%1$d movidos a %2$s</string>
     <string name="settings_theme_amoled_for_dark">Negro AMOLED en modo oscuro</string>
     <string name="settings_theme_amoled_for_dark_hint">Cuando la app o el mapa se oscurecen solos, con el sistema, al atardecer o en un trayecto nocturno, pasan a negro puro en lugar de gris oscuro.</string>
+    <string name="settings_trip_share_whole">No se recorta nada, así que el archivo muestra exactamente dónde empieza y termina cada trayecto.</string>
+    <plurals name="countdown_action">
+        <!-- format -->
+        <item quantity="one">%1$s, automáticamente en %2$d segundo</item>
+        <item quantity="many">%1$s, automáticamente en %2$d segundos</item>
+        <item quantity="other">%1$s, automáticamente en %2$d segundos</item>
+    </plurals>
+    <string name="mapvm_google_refused">Google no está respondiendo a las búsquedas ahora mismo. Vuelve a intentarlo en un minuto.</string>
+    <string name="mapvm_google_refused_open">Google no está respondiendo a las búsquedas ahora mismo. Estos resultados vienen de datos abiertos del mapa.</string>
+    <string name="mapvm_google_refused_none">Google no está respondiendo a las búsquedas ahora mismo, y los datos abiertos del mapa no tienen nada para «%1$s».</string>
+    <string name="car_save_parking">Guardar aparcamiento</string>
+    <string name="car_parking_saved">Aparcamiento guardado</string>
+    <string name="car_open_data">Resultados de datos abiertos del mapa</string>
+    <string name="car_search_down">La búsqueda no funciona ahora mismo</string>
+    <string name="car_phone_group">En el teléfono</string>
+    <string name="car_phone_map_setting">Mostrar también el mapa en el teléfono</string>
+    <string name="car_phone_map_setting_hint">Desactivado, el teléfono muestra el siguiente giro en lugar de su mapa mientras haya una pantalla de coche conectada, y el mapa del coche va más fluido.</string>
+    <string name="car_phone_title">Vela está en la pantalla de tu coche</string>
+    <string name="car_phone_show_map">Mostrar el mapa aquí</string>
+    <string name="settings_faster_offer_smaller">Ofrecer igualmente ahorros menores</string>
 </resources>

@@ -9,8 +9,9 @@ import app.vela.core.util.RoadNameShort
 
 /**
  * The road the car map's pill names during a drive: the phone pill's rule (the road you are on,
- * following its silent renames, else on an unnamed ramp the road it leads onto), shortened as the
- * car's turn card is. Null when there is nothing to name.
+ * following its silent renames, else on an unnamed ramp the road it leads onto), as the app's
+ * language reads it ([app.vela.ui.nav.DriveNames]), shortened as the car's turn card is. Null when there is nothing
+ * to name.
  */
 internal class CarRoadName(val text: String, private val fromRef: Boolean) {
     fun fit(nameRoom: Float, refRoom: Float, measure: (String) -> Float, cutName: () -> String): String? {
@@ -30,12 +31,13 @@ internal class CarRoadName(val text: String, private val fromRef: Boolean) {
     companion object {
         private val FAMILY_GAP = Regex("""\b([A-Z]{1,2})[ -]+(?=\d)""")
 
-        fun of(s: NavSession.State): String? = forPill(s)?.text
+        /** [shown] gives a name as the app's language reads it ([app.vela.ui.nav.DriveNames.text]). */
+        fun of(s: NavSession.State, shown: (String) -> String = { it }): String? = forPill(s, shown)?.text
 
-        fun forPill(s: NavSession.State): CarRoadName? {
+        fun forPill(s: NavSession.State, shown: (String) -> String = { it }): CarRoadName? {
             val mans = s.route?.maneuvers ?: return null
             return roadLabelAt(mans, s.nav.stepIndex, s.nav.distanceToNextManeuver, orNext = true) { label, fromRef ->
-                CarRoadName(RoadNameShort.shorten(label), fromRef)
+                CarRoadName(RoadNameShort.shorten(shown(label)), fromRef)
             }?.takeIf { it.text.isNotBlank() }
         }
     }

@@ -163,4 +163,40 @@ class SpokenScriptTest {
         // A Japanese voice reads its own kanji and kana.
         assertEquals(false, SpokenScript.waitsForLatin("明治通りを北へ進みます", "ja", emptyMap()))
     }
+
+    @Test fun `a step's words and names swap together for a reader who cannot read them`() {
+        val road = "طريق الملك فهد الفرعي"
+        val dict = mapOf(road to "King Fahd Branch Rd", "طريق العروبة" to "Al Urubah Rd")
+        val m = app.vela.core.model.Maneuver(
+            app.vela.core.model.ManeuverType.TURN_RIGHT, "Turn right onto $road", app.vela.core.model.LatLng(24.7126, 46.6730), 500.0, 50.0,
+            road = road, instructionNoRoad = "Turn right",
+            renames = listOf(app.vela.core.model.RoadRename(300.0, "طريق العروبة", null), app.vela.core.model.RoadRename(400.0, null, "40")),
+        )
+        val shown = SpokenScript.forDisplay(m, "en", dict)
+        assertEquals("Turn right onto King Fahd Branch Rd", shown.instruction)
+        assertEquals("King Fahd Branch Rd", shown.road)
+        assertEquals("Turn right", shown.instructionNoRoad)
+        assertEquals(listOf("Al Urubah Rd", null), shown.renames.map { it.road })
+        assertEquals(m.renames[1], shown.renames[1])
+        // An Arabic reader, an empty dictionary and a step with nothing to swap: the step itself.
+        org.junit.Assert.assertSame(m, SpokenScript.forDisplay(m, "ar", dict))
+        org.junit.Assert.assertSame(m, SpokenScript.forDisplay(m, "en", emptyMap()))
+        val plain = m.copy(instruction = "Turn right onto Elm St", road = "Elm St", renames = emptyList())
+        org.junit.Assert.assertSame(plain, SpokenScript.forDisplay(plain, "en", dict))
+    }
+
+    @Test fun `the route's names go over the map's in one map per pair, or the map's itself`() {
+        val merge = SpokenScript.Merged()
+        val phone = mapOf("طريق الملك فهد الفرعي" to "Tariq al Malik Fahd al Fari", "طريق العروبة" to "Al Urubah Road")
+        val route = mapOf("طريق الملك فهد الفرعي" to "King Fahd Branch Rd")
+        val both = merge.of(phone, route)
+        assertEquals("King Fahd Branch Rd", both["طريق الملك فهد الفرعي"])
+        assertEquals("Al Urubah Road", both["طريق العروبة"])
+        org.junit.Assert.assertSame(both, merge.of(phone, route))
+        // The phone's map already has the route's names (it merges them itself): that map, not a copy.
+        val covered = phone + route
+        org.junit.Assert.assertSame(covered, merge.of(covered, route))
+        org.junit.Assert.assertSame(phone, merge.of(phone, emptyMap()))
+        org.junit.Assert.assertSame(route, merge.of(emptyMap(), route))
+    }
 }

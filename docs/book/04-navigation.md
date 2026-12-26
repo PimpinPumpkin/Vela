@@ -15,7 +15,8 @@ with the whole trip on a line below. Around them:
 - On Android 16, the drive as a live update: a chip in the status bar and a route bar on the lock
   screen.
 
-How these are drawn is [chapter 11](11-drive-chrome.md).
+How these are drawn is [chapter 11](11-drive-chrome.md), and so is the camera that follows the arrow
+and zooms out ahead of a turn ([chapter 11, The camera](11-drive-chrome.md#the-camera)).
 
 ## Where the data comes from
 
@@ -29,6 +30,9 @@ How these are drawn is [chapter 11](11-drive-chrome.md).
   renderer share one request. Network fixes never reach guidance. During a drive they may move
   the dot only after GPS has been silent for 12 s (`NETWORK_FIX_QUIET_MS`). A GPS fix with a
   reported accuracy worse than 50 m moves the dot and is not fed to the loop.
+- The phone map asks for fixes only while it is on screen, a drive or transit guidance is
+  running, or a location test is recording. Off screen with none of those, it lets the GPS go
+  and asks again when it comes back.
 - The map screen's view model feeds the fixes. The car screen's session feeds them only while
   the phone's feed has given the engine no fix for 2.5 s (`GuidanceFix.PHONE_FRESH_MS`), as on
   an Automotive head unit. Both go through the same position filter (`GuidanceFix`), and a fix
@@ -83,10 +87,16 @@ length, so a fix at the start that drifts onto the road the trip comes back on d
 the drive as it sets off. The depart step's own mark is measured from the start for the same
 reason.
 
+The time left is the route's own. Each step carries the time the router gave it: the steps still
+ahead count whole, the one being driven counts the share of it left, and the sum is scaled by the
+route's traffic ratio and by the correction the traffic rechecks keep (below). Remaining distance
+over the route's average speed is used only when the steps carry under 70% of the route's time,
+because after a fast freeway that average reads a slow downtown end as a few minutes.
+
 ### What the voice says, and when
 
 ```
-far prompt   = max(400 m, speed x 35 s)
+far prompt   = max(400 m, speed x 35 s)    // each band rounded to 50 m, town near to 10 m
 exit far     = at most 850 m              // a ramp on a drive: "In half a mile"
 two-mile     = 3200 m                     // a ramp 4.8 km past the step that joined the freeway, at 50 mph or more
 near prompt  = max(150 m, speed x 10 s)
@@ -100,7 +110,7 @@ A turn, exit or fork on a drive gets two lines, as Google's does: a far prompt w
 and a near one without it ("At the light, turn left onto 5th Street"; "Take exit 10"), with the
 400 m and 150 m floors, and nothing at the corner or the gore, where the driver is turning. A
 left or right has its near prompt 9 s out with a 60 m floor: it is the last line before the
-corner, and with the 150 m floor it came 12 s ahead at 28 mph. At 23 m/s an exit is "In 800
+corner, and the 150 m floor would put it 12 s ahead at 28 mph. At 23 m/s an exit is "In 800
 meters, take exit 10 toward El Camino Avenue" and "Take exit 10" 250 m out, as Google says them.
 A distance said 10 s out is out of date before the line ends. The near prompt names a turn close
 after it ("Turn left onto 5th Street, then take the ramp on the right"): up to 350 m past an exit
@@ -111,11 +121,13 @@ for both, it keeps the distance unless it already says "At the light" or "At the
 car slowing for the light hears it there; one rolling through the second turn gets the buzz and
 no words. Recorded on two Davis drives, Google said its near line 93 to 160 m out and nothing
 after it.
+
 On a drive an exit's far prompt does not shrink while the car slows: an exit, ramp, fork or keep
 keeps the largest far band the car had within 2 km of it since it passed the step before, up to
 1250 m, so braking for traffic in the last kilometer does not pull the first line in to the 400 m
 floor. A town turn's far prompt follows the car's speed, and a car that has crawled the whole
 way keeps the band of its crawl.
+
 A freeway exit is said as Google says it. Its first prompt comes no farther out than 850 m, held
 or not, so it says "In half a mile" where the speed's band would say "three quarters of a mile"
 from 65 mph. When the exit is 4.8 km or more past the step before it, and that step joined the
@@ -131,10 +143,12 @@ stop sign 5 miles back, and neither does Vela: the route has no road class, and 
 a turn is not taken for a freeway. Forks and keeps get neither rule. Each rule has a dial that turns it off or moves it
 ([SPEC 11.5](../../SPEC.md#115-tuning-dials): `exitEarly`, `exitEarlyM`, `exitEarlyStretchM`,
 `exitEarlyMps`, `exitFarM`).
+
 On a numbered highway with nothing to do for a while the voice says so, as Google's does:
 "Continue on I 80 East for 9 miles" where the on-ramp merges, and once just past a fork, keep or
 ramp onto a highway, when the next step is at least 1.2 km off. In town it says nothing of the
 kind.
+
 Walking and cycling keep the short line at the turn, where corners come close together. Off a
 drive, any maneuver at 80 km/h (50 mph) or more, and an exit, fork, keep, U-turn or the
 turn onto an on-ramp at 55 km/h (34 mph) or more, gets one prompt about 15 s out and the
@@ -162,6 +176,12 @@ than 5 m ahead at a crawl. Waiting at a stop line before a turn, the card still 
 turn. A line at the turn, where the step has one (walking, cycling, a U-turn), still comes 25 m
 out at a crawl.
 
+A walk is planned from where the phone was before Start, often a corner or two from where the
+walker stands by then: its first fix passes the corners already behind without a word
+([chapter 5](05-routing.md#walking)).
+
+### Lanes, signs and forks
+
 - The first prompt for a step leads with lane guidance when the step has lanes. A left turn
   across a divided road takes its lanes from the far carriageway, where the router marks which
   lanes turn; at the near one it counts every lane. A junction just past the turn, on the road
@@ -172,7 +192,12 @@ out at a crawl.
   does; two lanes, a middle lane and exits still do. Neither does a fork that more than half the
   lanes take. Nor, on a drive, does any line said while another ramp leaves the freeway to the
   same side before the step: there the right lane leads to that ramp. The line past it says the
-  lanes. The card still shows them.
+  lanes. The card still shows them. The ramps come from the open router's junctions. The
+  community router sends no road classes, so whether a junction is on a freeway is read from the
+  road pieces Valhalla gives for its line, the same ones that check its street names: a piece in
+  the motorway class, which also takes the links between two motorways. A road leaving a town
+  street at a slant is on a street's piece and does not hold the lanes back. With no pieces in
+  time the route has no ramps, and the lanes are said at once ([SPEC 4.6](../../SPEC.md#46-the-navigation-loop)).
 - An exit followed less than 500 m on by a fork on its ramp to the same side names only the
   lanes that lead to the fork's lanes. With the right two lanes leaving for the exit and the
   ramp's right lane the fork's, it says "Use the right lane to take exit 10", and the card and
@@ -203,23 +228,6 @@ out at a crawl.
   North, I 5 South: Redding, Los Angeles". A merge that names the direction without a sign of its
   own leaves that direction's route and no towns ("Take exit 4A toward I 5 South"), since the
   sign's towns could be either direction's. The exit's number and words stay.
-- A merge is said once, on its near prompt or as the "then" of the step before it, and only
-  buzzes where it joins. The destination gets one near prompt, and so does each stop
-  (see Stops below).
-- The destination is said with its side, "Your destination is on the right", from the router or,
-  when the router gives none, from where the destination's pin sits against the end of the line.
-  Its approach prompt says the same side ("Your destination will be on the right"). A pin on the
-  line itself, such as a point dropped on the road, gives no side, so the house its address
-  lookup matched is read instead, as Google reads an address's own house. With neither, the
-  approach says "You will arrive at your destination" and the arrival is "You have arrived". On
-  a drive a destination within 150 m of the last turn is said on that turn's near line instead:
-  "Turn right onto Kadema Drive. Then your destination will be on the left."
-- A trip that ends up a driveway (its last turn onto a way with no name or number, at most 150 m
-  from the end) says no side when the side would be against the turn: read from the driveway's
-  end it places the house against the driveway, while the driver hears it on the street as the
-  side of the street. "Turn left. Then you will arrive at your destination." A side that agrees
-  with the turn is kept, and so is one in a parking lot, where the place can stand across the
-  last aisle.
 - A fork on an exit ramp is its own step, said like any fork. One close to the exit rides on the
   exit's line: "Take the exit toward ..., then keep left". One 500 m to 2 km on that only follows
   the exit's own sign (the exit toward "I 5 South: Stockton, Pocket Rd", the fork toward "I 5
@@ -230,6 +238,13 @@ out at a crawl.
   the ramp's end is folded into the step before it. So is the end of a ramp the open router calls
   a slight turn onto the freeway the exit's sign named (`joinReclass`): it is a merge, not "Turn
   slight left".
+- An exit with no number and no sign says "Take the ramp toward" the road it leads to, taken from
+  the fork or merge after it, instead of a bare "Take the exit".
+
+### Turns, roundabouts and steps close together
+
+- A merge is said once, on its near prompt or as the "then" of the step before it, and only
+  buzzes where it joins.
 - A continue or a straight-on is silent unless its lanes show a real fork. It does not hold back
   the step after it: a turn 250 m past a street's change of name still gets its far line at its
   own distance, an exit keeps its two-mile line, and "Continue on" is still said past a fork.
@@ -238,7 +253,12 @@ out at a crawl.
   when it carries what follows the roundabout, such as the next roundabout. A roundabout just
   after a town turn is that turn's "then" and has its own approach line after the corner, and
   nothing at its entry. Its own exit step right after the entry says nothing and is never the
-  "then" of a chained line.
+  "then" of a chained line. On a drive a roundabout or U-turn close after the step before it,
+  whose far prompt would come less than 12 s before its near one, says only the near one: both
+  carry the distance, and "In 800 feet, at the roundabout, take the 1st exit" followed 9 s later
+  by "In 500 feet, at the roundabout, take the 1st exit" said nothing new. The seconds are counted
+  at town speed at least, so a car pulling away from the corner before it is judged as it will be
+  going (dial `farNearGapS`).
 - Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say
   the same words; it still buzzes.
@@ -247,6 +267,73 @@ out at a crawl.
   right onto" the street, said where the lane leaves the road. A connector that leaves the road
   straight and curves into the street is one turn said where the street begins: Russell
   Boulevard into B Street in Davis is one "Turn right onto B Street", as Google says it.
+
+Two turns within 130 m of each other are said on one line: "Turn right onto Elm Street, then turn
+left onto Oak Avenue", when the first is announced and again at the first turn (on a drive, on its
+near line instead). A walk, like a GPX ride, joins them within 60 m and has the ride's approach
+lines, from 150 m and 50 m out (switch `walkShortBands`), so a turn minutes on foot past the next
+one is never its "then", as it would be with a car's 400 m. Walking or cycling, the second turn is
+then said only at the turn itself; on a drive, which says nothing at a town corner, its own near
+line comes once the first corner is behind. Said apart, its approach line would land on top of the
+first turn's line. When the joined line at the first turn would not end before the second turn's
+own line, the first turn drops its street, then the second does ("Turn right, then turn left").
+Dutch, Swedish and Japanese do not have the joining line yet and say the two apart, and a
+destination just after the last turn keeps its own line. On a drive in English the second turn is
+Google's own short sentence after the first, with no street: "Turn right onto Elm Street. Then at
+the next light, you'll turn left." Its street comes on its own near line.
+
+A next step up to 500 m on whose first prompt would come as soon as the turn is made joins the
+line at the turn only: "Take the ramp, then keep left". Said apart, the two would come a second
+apart. Its later prompt is still said when it comes well after. A step with lanes says them in
+the "then" ("then use the left lane to keep left"), and a merge said this way is not said again.
+A roundabout keeps its own lines.
+
+Wording rules that live in the routers and are heard here:
+
+- A corner where the road keeps its name is "Turn left to stay on Covell Boulevard", as Google
+  says it. "Bear left onto" the street being driven would sound like a new road. A slight bend
+  keeps its words.
+- The on-phone router sometimes labels a road's own bend as a turn. A turn it flags
+  `skipToSpeak`, or a left or right that measures under `STRAIGHT_TURN_DEG = 20`, becomes a
+  silent continue (`ObfRouteEngine.spokenType`). Roundabouts keep their type.
+- A turn is "sharp" from 135 degrees (`RouteGeometry.SHARP_TURN_DEG`), whichever router made it.
+  OSRM and OsmAnd say sharp from 120, where Google says "Turn right": on 75 fixture trips Google
+  said a plain turn at all 7 corners OSRM called sharp (`RouteGeometry.sharpMod`,
+  `ObfRouteEngine.spokenType`).
+- A roundabout is worded from its measured turn (`RouteGeometry.roundaboutMod`). OSRM's own
+  modifier called a 140 degree left "straight". "Straight" is used only within
+  `RB_STRAIGHT_DEG = 30`, and with no measured geometry it is dropped, leaving "take the 2nd
+  exit".
+
+### The destination
+
+- The destination gets one line at the near distance, as each stop does (see Stops below), and one
+  on arriving. Both say its side, "Your destination will be on the right", then "Your destination
+  is on the right". On a route from Google's answer the side is Google's, and where Google gives
+  none, none is said. On other routes the side comes from the router or, when the router gives
+  none, from where the destination's pin sits against the end of the line. A pin on the line itself, such as a point
+  dropped on the road, gives no side, so the house its address lookup matched is read instead, as
+  Google reads an address's own house. With neither, the approach says "You will arrive at your
+  destination" and the arrival is "You have arrived". On a drive a destination within 150 m of the
+  last turn is said on that turn's near line instead: "Turn right onto Kadema Drive. Then your
+  destination will be on the left."
+- A destination that lies ahead past the end of the line, within 35 degrees of straight on (a store
+  whose door is across its parking lot), has no side: the approach says "You will arrive at your
+  destination" and the arrival "You have arrived". Straight on is the way the line runs over its
+  last 8 m, so a pin beside the end of a short lane into a lot is still on its side; when those 8 m
+  turn a corner, the rule stays out of it. A place beside the end of the line, such as a shop
+  beside the last aisle of a lot, keeps its side. A side the router read on its own line goes only
+  within 20 degrees, so a house a little past the end of a street stays on its side (dials
+  `arriveAheadDeg`, `arriveAheadRouterDeg`).
+- A trip that ends up a driveway (its last turn onto a way with no name or number, at most 150 m
+  from the end) says no side when the side would be against the turn: read from the driveway's
+  end it places the house against the driveway, while the driver hears it on the street as the
+  side of the street. "Turn left. Then you will arrive at your destination." A side that agrees
+  with the turn is kept, and so is one in a parking lot, where the place can stand across the
+  last aisle.
+
+### How a drive opens
+
 - The first instruction is spoken once by the drive's opener, in English as Google says it:
   "Head northeast on Covell Boulevard". The engine skips it. A departure that names no road
   (a walk setting off on a sidewalk, a parking lot) says its compass direction, "Head west", on
@@ -262,68 +349,8 @@ out at a crawl.
 - A start with nothing else to say (a rolling start whose departure names no road, or an English
   start with the first turn near) says the first turn on its first fix with its distance ("In
   half a mile, merge onto I 80 East"), unless that turn's own first line is due within 8 s.
-- Off route, the voice says only "Rerouting". Prompts computed against a route you are not on
-  name streets that are not there.
 
-"Say street names" (Settings > Voice, on by default) decides whether the voice names the road.
-Off, it says "Turn left" where it would say "Turn left onto Maple Street". Nothing on screen
-changes. The nameless form comes from the same per-language template with the road left out, so
-the word order stays right. Google's short steps have no template, so the voice keeps their full
-text.
-
-The directions name an Interstate or a named freeway by its number, as Google's do ("Merge onto
-I 80"), and a US or state route through a town by its street name
-([chapter 11](11-drive-chrome.md#the-buttons-and-the-road-name), dial `stepsByNumber`).
-In English, route numbers are said the way drivers and Google say them, letters included:
-"Continue on I two eighty South", "Keep left to stay on US one oh one North", "Merge onto I five
-oh five North", and "CA 113" as "State Route one thirteen". A round hundred is "five hundred".
-An Interstate is the letter I every time, "toward I 80" included, stressed: the text the voice
-gets says "eye", because a lone "I" is read as the unstressed pronoun (dial `interstateEye`).
-"Take the 72 exit toward I 80" is one phrase, with no pause before "toward": after a pause the
-voice drops the first sound of "toward" and runs the I into it. Exit numbers of three or four
-digits are said in pairs too: "take the one eighty six exit", "exit five nineteen B". Distances
-and house numbers stay plain numbers. The banner, the road pill and the car screen keep the
-written "I 280" ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
-
-Abroad, English reads a route number the way it is signed. One letter, a space and a number, as
-the map writes much of Europe's ("E 4", "A 100"), is said as the letter and the number, never
-"East 4" or "a hundred". A Canadian province's route is a highway ("Highway four oh one"), and
-only an American state's code is a state route. India's "NH 48" still is one: Vela does not
-know which country a route is in.
-Road words are spelled out ("N Main St" is "North Main Street"), but a lettered street keeps its
-letter ("E Street", "N Street Northwest"), as do "U.S." and a transit line ("Take N"). "St" and
-"Dr" at the start of a name are "Saint" and "Doctor": "Saint Johns Road", "Doctor Martin Luther
-King Junior Boulevard".
-
-Prompts duck other audio (`VoiceGuide`). Focus is held for `FOCUS_HOLD_MS = 1500` after a line
-so music does not come back up between two prompts, and a phone call that takes focus silences
-guidance. Vela's own voice synthesizes the next lines ahead of time (`NavEngine.upcomingPrompts`).
-
-"Guidance volume" (Settings > Voice) has Softer, Normal, Louder and Loudest. Vela's own voice
-is leveled to a standard loudness and scaled from there, in its own audio. A voice from the
-phone's engine can only be turned down through the engine, so Louder and Loudest play its lines
-on an audio session of Vela's with a loudness enhancer on it, raised by the same factor as
-Vela's voice: +4.1 dB and +6.8 dB, and no further ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
-
-Two turns within 130 m of each other are said on one line: "Turn right onto Elm Street, then
-turn left onto Oak Avenue", when the first is announced and again at the first turn (on a drive,
-on its near line instead). A walk, like a GPX ride, joins them within 60 m and has the ride's
-approach lines, from 150 m and 50 m out: with a car's 400 m and its early "then", a turn four
-minutes on foot past the next one was said as its "then" (switch `walkShortBands`). Walking or cycling, the second turn is then said only at the turn
-itself; on a drive, which says nothing at a town corner, its own near line comes once the first
-corner is behind. Said apart, its approach line would land on top of the first turn's line.
-When the joined line at the first turn would not end before the second turn's own line, the
-first turn drops its street, then the second does ("Turn right, then turn left"). Dutch,
-Swedish and Japanese do not have the joining line yet and say the two apart, and a destination
-just after the last turn keeps its own line. On a drive in English the second turn
-is Google's own short sentence after the first, with no street: "Turn right onto Elm Street.
-Then at the next light, you'll turn left." Its street comes on its own near line.
-
-A next step up to 500 m on whose first prompt would come as soon as the turn is made joins the
-line at the turn only: "Take the ramp, then keep left". Said apart, the two would come a second
-apart. Its later prompt is still said when it comes well after. A step with lanes says them in
-the "then" ("then use the left lane to keep left"), and a merge said this way is not said again.
-A roundabout keeps its own lines.
+### Lights and stop signs
 
 "Lights and stop signs in directions" (Settings > Navigation, on by default) names the light
 or stop sign at a turn, as Google does (a walk says none, switch
@@ -344,32 +371,133 @@ a traffic re-check copied the route, or while a reroute is out that then keeps t
 lights still go onto the route being driven. A route that comes back along a road it went out on
 finds each turn's lights on its own pass. The stop sign counts only when it holds the car, by the
 same rule the map uses to draw it on the route
-([chapter 11](11-drive-chrome.md#whose-stop-sign-it-is)). A signal that guards a railway
+([chapter 11](11-drive-chrome.md#whose-stop-sign-it-is)). A sign whose road is unknown sits on the
+junction's own node or stands at an all-way stop, so it counts up to 5 m past the route's corner,
+as the map draws it: Google's line can turn a couple of meters off the node. A signal that guards a railway
 crossing on the way, within 25 m of the tracks, is no junction's light and is not counted, so a
 crossing just before the turn's own light does not make it "Go past this light, then at the next
 one". A turn into a parking lot, and the turns between its aisles, name no stop sign: the signs
 there hold the lot's own traffic. The rules and numbers are in
 [SPEC 4.6](../../SPEC.md#46-the-navigation-loop), Guidance.
 
-An exit with no number and no sign says "Take the ramp toward" the road it leads to, taken from
-the fork or merge after it, instead of a bare "Take the exit".
+### Words and numbers
 
-Wording rules that live in the routers and are heard here:
+"Say street names" (Settings > Voice, on by default) decides whether the voice names the road.
+Off, it says "Turn left" where it would say "Turn left onto Maple Street". Nothing on screen
+changes. The nameless form comes from the same per-language template with the road left out, so
+the word order stays right. Google's short steps have no template, so the voice keeps their full
+text.
 
-- A corner where the road keeps its name is "Turn left to stay on Covell Boulevard", as Google
-  says it. "Bear left onto" the street being driven would sound like a new road. A slight bend
-  keeps its words.
-- The on-phone router sometimes labels a road's own bend as a turn. A turn it flags
-  `skipToSpeak`, or a left or right that measures under `STRAIGHT_TURN_DEG = 20`, becomes a
-  silent continue (`ObfRouteEngine.spokenType`). Roundabouts keep their type.
-- A turn is "sharp" from 135 degrees (`RouteGeometry.SHARP_TURN_DEG`), whichever router made it.
-  OSRM and OsmAnd say sharp from 120, where Google says "Turn right": on 75 fixture trips Google
-  said a plain turn at all 7 corners OSRM called sharp (`RouteGeometry.sharpMod`,
-  `ObfRouteEngine.spokenType`).
-- A roundabout is worded from its measured turn (`RouteGeometry.roundaboutMod`). OSRM's own
-  modifier called a 140 degree left "straight". "Straight" is used only within
-  `RB_STRAIGHT_DEG = 30`, and with no measured geometry it is dropped, leaving "take the 2nd
-  exit".
+In English a line with a distance is one sentence: "In 500 feet, turn right onto Elm Street", "In
+500 feet, at the roundabout, take the 2nd exit". Only the words a line opens with ("Turn", "Take",
+"At", "Your" and the like) lose their capital, so a stop's name or a route number at the start
+keeps it: "In 500 feet, Davis Food Co-op will be on your right" (dial `lowerAfterDistance`).
+
+English puts a comma before a sign's "toward", and Vela's own voice starts a new phrase there. A
+phrase that opens with "toward" can lose its first sound and be heard as "Ford". The dial
+`towardJoin` (on) keeps the comma inside one phrase: on the seven fixture lines with "toward",
+eight renders each, "toward" was misheard in 5 of 56 renders that way and in 34 of 56 as a phrase
+of its own ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
+The directions name an Interstate or a named freeway by its number, as Google's do ("Merge onto I
+80"), and a US or state route through a town by its street name ([chapter
+11](11-drive-chrome.md#the-buttons-and-the-road-name), dial `stepsByNumber`). In English, route
+numbers are said the way drivers and Google say them, letters included: "Continue on I two eighty
+South", "Keep left to stay on US one oh one North", "Merge onto I five oh five North", and "CA 113"
+as "State Route one thirteen". A round hundred is "five hundred". An Interstate is the letter I
+every time, "toward I 80" included, stressed: the text the voice gets says "eye", because a lone
+"I" is read as the unstressed pronoun (dial `interstateEye`). Before an Interstate "toward" gets no
+comma, so "Take the 72 exit toward I 80" is one phrase and the I cannot run into a clipped
+"toward". Exit numbers of three or four digits are said in pairs too: "take the one eighty six
+exit", "exit five nineteen B". Distances and house numbers stay plain numbers. The banner, the road
+pill and the car screen keep the written "I 280" ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
+Abroad, English reads a route number the way it is signed. One letter, a space and a number, as
+the map writes much of Europe's ("E 4", "A 100"), is said as the letter and the number, never
+"East 4" or "a hundred". A Canadian province's route is a highway ("Highway four oh one"), and
+only an American state's code is a state route. India's "NH 48" still is one: Vela does not
+know which country a route is in.
+Road words are spelled out ("N Main St" is "North Main Street"), but a lettered street keeps its
+letter ("E Street", "N Street Northwest"), as do "U.S." and a transit line ("Take N"). "St" and
+"Dr" at the start of a name are "Saint" and "Doctor": "Saint Johns Road", "Doctor Martin Luther
+King Junior Boulevard".
+
+A distance is said the way people say it. Under 100 feet it is rounded to 10 feet and under 800
+feet to 50; meters are rounded to 10 up to 950 m, then kilometers go by tenths. From 800 feet
+English rounds to the hundred, "1,000 feet" at most, up to about 1,150 feet, then says "a quarter
+mile", "half a mile" and "three quarters of a mile", then miles by tenths. On the Davis and
+Sacramento fixtures Google said "800 feet" about 280 m out, "1,000 feet" 330 to 410 m out and "a
+quarter mile" from 480 m.
+
+On a phone set to the United Kingdom, English says yards where it would say feet, and "a quarter
+of a mile". A numbered exit is said as its junction, "At junction 9, take the exit", where an
+American phone hears "Take exit 9". The turn card and the car screen show yards too, and the
+written step keeps "Take exit 9" (switch `ukEnglish`).
+
+A road named in a script the voice cannot read is said by the name Google's directions give it at
+the same step, or by its English or Latin name from the map, where OpenStreetMap has one, and
+otherwise transliterated into Latin letters a whole word at a time
+([chapter 5](05-routing.md#street-names-in-another-script)). Chinese characters are never
+transliterated, since the rule would read them as Mandarin: a Chinese or Japanese voice reads them
+as written, and any other voice takes the English name where there is one. The banner, the step
+list, the mini window, the lock screen glance, the notification and the car's card take the same
+name too, and keep the local script where there is none; a reader of that script keeps it
+everywhere. When the first road is in such a script, the drive's opener waits up to 2.5 s for the
+map's names to load ([SPEC 9.2](../../SPEC.md#92-foreign-scripts)).
+
+### From the line to the speaker
+
+Guidance plays as navigation audio, Vela's own voice and the phone's speech engine alike, so a car
+or a projection app ducks the music under it instead of mixing it in. Prompts duck other audio
+(`VoiceGuide`). Focus is held for `FOCUS_HOLD_MS = 1500` after a line so music does not come back
+up between two prompts, and a phone call that takes focus silences guidance. Every line starts
+with a short silence, 300 ms, or 700 ms when the audio goes to a Bluetooth output: an output
+waking from standby, a car's head unit above all, drops the first syllables otherwise.
+
+"Play voice over Bluetooth" (Settings > Voice) is on by default. Off, while a car or headset is
+connected over Bluetooth, every line and chime is pointed at the phone's own output: wired
+headphones when they are plugged in, else the speaker (`BluetoothVoice`). It is for a car that
+plays the phone's audio only on its Bluetooth source, where directions go unheard while the radio
+plays. A call is left alone, and so is a drive on Vela's car screen, whose voice goes to the car.
+The phone's speech engine plays its own audio, which Vela cannot point anywhere, so with the
+switch off each of its lines is rendered to a file first and played by Vela, as for a car app
+([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
+Vela's own voice renders ahead of time. It prepares the lines `NavEngine.upcomingPrompts` predicts
+for the turn in hand and the one after it, and the destination's lines when they are next, in the
+words the engine will use: both wordings when the fix could land on either side of a spoken
+distance, and both forms of a "then" that depends on the speed at the corner. The opener and the
+first two turns' lines are prepared while the route preview is up. Every phrase it renders is kept,
+so a line renders only the phrases it has not said before, and "Rerouting" and the distance clauses
+up to a mile, or the first kilometers, stay ready for the whole drive. A line that must be spoken
+now drops the prepares queued behind it and waits at most for the phrase being rendered. On Davis
+fixture mock drives on a Pixel 4a with a high-quality voice, every line at a turn started within
+5 ms of being asked and "Rerouting" within 10 ms.
+
+A voice speaks one language. When the selected voice's language is not the directions', Vela
+loads an installed Vela voice of that language, else the phone's speech engine for it. With
+neither the drive is silent, and a card offers that language's voice to download.
+
+"Guidance volume" (Settings > Voice) has Softer, Normal, Louder and Loudest. Vela's own voice
+is leveled to a standard loudness and scaled from there, in its own audio. A voice from the
+phone's engine can only be turned down through the engine, so Louder and Loudest play its lines
+on an audio session of Vela's with a loudness enhancer on it, raised by the same factor as
+Vela's voice: +4.1 dB and +6.8 dB, and no further ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
+The voice has three settings: on, alerts only, and off. The speaker button during a drive opens
+the three with the current one filled, and Settings > Voice > Spoken directions holds the same
+choice. In "Alerts only" the speeding, speed limit drop, speed camera, plate camera and bridge
+alerts play two short notes instead of speaking, and nothing else is said: the sound a driver
+who turned the turns off still wants.
+Off is silent throughout. The car's speaker button steps through the same three, and the car's
+settings switch is on or off and leaves "Alerts only"; the phone's setting follows whatever the
+car chose. Every line and chime passes one mute check in `VoiceGuide`. The first line after a
+quiet spell waits 350 ms for the music to duck, and a line asked meanwhile waits behind it, so
+"You've reached <stop>" still comes before the turn line asked on the same fix. Muting cuts the
+line being spoken and drops the ones queued, including the lines still waiting for the duck.
+A replay that jumps ahead runs there with the voice off, then takes the mode the speaker button
+shows. A car host that speaks the turns with its own voice is not covered by any of this
+([chapter 10](10-android-auto.md#the-voice)).
 
 ### Off route
 
@@ -451,6 +579,15 @@ Each fix changes a hit count:
   Past the corner the fix projects onto the corner, where the road behind runs the car's way, so
   the heading rule above cannot see it; this rule reroutes about two fixes after the corner. A
   turn taken late from a stop has already swung more than 12 degrees and does not count.
+- A route can drive a road twice, out and back after a U-turn ahead. A car that turns round early
+  and drives the way of the pass back is on that pass, not driving against the pass out: on a
+  drive at 5 m/s or more, a pass of the line that runs against the car's course counts 20 m
+  farther off than it is, and a jump ahead to the pass back is taken on its second fix in a row,
+  so one course reading turned round skips nothing (dials `againstPassM`, `againstPassFixes`). A
+  road the route drives only once has no other pass, so turning round on it still counts. The
+  steps the jump goes past are turns the car did not make, the turn at the mouth of a loop it cut
+  short among them: they are skipped with no line and no buzz, as after a GPS gap, and the voice
+  goes on with the turn ahead (dial `againstPassSkip`).
 - Off the route, until a new route lands, the map draws the car where it is, the way it does with
   no route, and the camera keeps its angle. When a route is back the arrow takes it from the fix
   already in hand, so the
@@ -458,7 +595,11 @@ Each fix changes a hit count:
   points, and the arrow from the car's course, rather than jumping back to where they pointed
   before the reroute.
 - Stationary: the count holds, unless the fix is past the far distance. A red light cannot cause
-  a reroute. Creeping out of a parking lot still can.
+  a reroute. Creeping out of a parking lot still can, unless the drive started there (see
+  Rerouting below).
+
+Off route, the voice says only "Rerouting". Prompts computed against a route you are not on
+name streets that are not there.
 
 ### Rerouting
 
@@ -478,6 +619,53 @@ car moved off or from an old fix, plans again from where the car is before sayin
 is no chime and no "Rerouting": the drive opens with the new route's first instruction, the way
 Google's Start does. A pause or a stops edit drops that replan, and the stops edit plans again
 itself, so the drive is never left silent.
+
+A drive started in a parking lot or up a driveway, more than 20 m from the route's line, is on
+its way to the route, not off it (`StartJoin`). Until the car is on the line moving its way,
+nothing counts as off route: no "Rerouting" while it winds through the aisles, which go every way
+at once, or while it waits at the exit to turn out. The usual rules come back once it is on the
+line, on the street at 5 m/s or more for two fixes whichever way it points (the wrong way along
+the route's own street is a wrong way, not a lot), or once it has clearly gone another way: 90
+seconds without reaching it, 300 m farther from where the route starts than where it started, or
+40 m farther from the line than it had come at 8 m/s (18 mph) or more, or 90 m farther at any
+speed. A car started on the street itself, or already rolling at road speed, is on its route
+from the first fix, so one pointing the wrong way is rerouted as before; a first fix too wide to
+place (over 20 m) decides nothing, so a car at the curb is not taken for one in a lot, and only
+the first five fixes are taken as where the car started. A car driving the other way along a
+road beside the route's street, inside the off-route corridor (never wider than 40 m here, so a
+poor fix does not reach a lot's frontage aisle) at 5 m/s or more, is on a wrong way after two
+fixes; a lot's exit lane meets the street square on and does not count. Each number is
+a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps`,
+`startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`, `startJoinFirstFixes`,
+`startJoinWrongFixes`, `startJoinWrongDeg`).
+
+A re-check that lands while the car is still on its way out, 40 m or more from where it started,
+brings a route from where the car really is. If it is back on the same roads within 500 m it takes
+the place of the first one without a word (`startRecheck`), so a car that leaves by another exit
+gets that exit's turn instead of the one it did not take.
+
+A route planned with no GPS, from a network fix wider than 100 m or a gray dot, starts where that
+fix put the car, and in a parking garage that can be a street away (`PoorStart`). Such a drive
+says nothing, not even its opener, until a fix of 25 m or better places the car; the card shows
+the route meanwhile, and no line is counted as said. If that fix is within 40 m of the route's
+line, plus its own accuracy, the route opens as any start does. If it is farther, the drive plans
+again from that fix at once, quietly, as a start far from the route does, without waiting for the
+car to reach the line or for the off-route rules, and the new route opens. A failed replan is
+asked again at the next good fix, three times at most, and then the old route speaks; with no good
+fix in 30 fixes the route speaks anyway, so a GPS that stays wide never leaves the drive silent. A
+route planned from a good fix, a car in a parking lot beside its street included, starts as
+described above. On a Davis fixture, a route planned from a 1,400 m fix with the car 140 m south
+of it planned again on the first 5 m fix and said nothing of the first route. Each number is a
+dial (`poorStart`, `poorStartAccM`, `poorStartGoodM`, `poorStartOffM`, `poorStartAsks`,
+`poorStartWaitFixes`).
+
+Until the car has been on its route, a reroute in the first 100 fixes or so is a quiet replan, as
+for a start far from the route: no chime, no "Rerouting" and no buzz. The new route opens the way
+a rolling start does: "Continue on" the road, or the next turn with its distance, never the
+drive's opener again. A car already rolling when Start was pressed, on a road away from a route
+planned a moment before, gets its new route without being told it is rerouting. A start gets one
+such replan, with no fresh grace: a car still off the route it gave hears "Rerouting" next. Once
+it has been on the route, leaving it says "Rerouting" (dial `startQuiet`).
 
 Going off route asks for a reroute. `NavSession.rerouteGate` decides whether it starts:
 
@@ -523,6 +711,17 @@ more for the way back onto the route it left (`RouteRejoin`), when no stops are 
 least 3 s of the deadline remain: to the old route's first step 3 km past where the car left it,
 followed by the old route's steps from there, so Google's roads, names, lanes and exits stay.
 The way back is kept only when it is no more than 15% plus 800 m longer than the plain reroute.
+
+A bridge is built and switched off (dial `bridgeReroute`). With it on, a reroute from a car under
+8 m/s first asks the open router alone, with no Google request (`RouteBridge`). When that route
+runs back onto the route the car left within 300 m of travel, going its way and not behind where
+the car left it, the drive takes the open route only to that point and the old route from there,
+with Google's steps, names, lanes and traffic. The old step the join falls in is cut at the join:
+the open router's turn onto the old road takes the rest of it. A route that turns the car round
+(judged by the way the car's own track runs when it is too slow for a heading), joins later, skips
+a stop, or comes out more than 5% plus 300 m longer than the open router's own gets the full
+reroute instead. On the recorded drives, 9 of 28 slow reroutes bridge, and on 8 of those Google's
+full reroute took the same roads (SPEC 4.6, Rerouting).
 
 A route adopted with no traffic, with short steps, or with turns that went out without their
 street names is degraded. The recheck below replaces it once the sources recover.
@@ -592,14 +791,18 @@ still re-checks, and how far ahead the colors hold are remote dials with clamps
 (`RecheckDials`, [SPEC 4.6](../../SPEC.md#46-the-navigation-loop)), so they can change without a
 release.
 
-While driving, the session asks for the route again from where you are. It skips the recheck
-while off route and while an offer is on screen. A drive on a degraded route, most often one
-planned on the phone's own router because the network dropped as it started, asks again on the
-first fix after the network comes back (`onNetworkBack`), instead of up to 20 s later. Coming
-back means going from no usable network to a validated one (`ValidatedEdge`): the system's
-signal and bandwidth updates on a network that never left do not count. A drive
-that starts on a degraded route asks on its first fix, since the network is usually back by
-Start. A walk or a ride is never degraded for want of traffic, since it never has any. What happens next depends on the candidate:
+While driving, the session asks for the route again from where you are. It skips the recheck while
+off route and while an offer is on screen. It asks only from a fix that is the phone's own
+position, rated 30 m or better, never from a point the tunnel estimate below made up, and it drops
+an answer whose first kilometer does not pass within 50 m of where the car last was: an answer
+asked from an estimate carried down a road the car did not take would start behind the car. A drive
+on a degraded route, most often one planned on the phone's own router because the network dropped
+as it started, asks again on the first fix after the network comes back (`onNetworkBack`), instead
+of up to 20 s later. Coming back means going from no usable network to a validated one
+(`ValidatedEdge`): the system's signal and bandwidth updates on a network that never left do not
+count. A drive that starts on a degraded route asks on its first fix, since the network is usually
+back by Start. A walk or a ride is never degraded for want of traffic, since it never has any. What
+happens next depends on the candidate:
 
 - Same course, with live traffic: its arrival time corrects yours. The session keeps a
   multiplier on the remaining time (`etaScale`, clamped 0.5 to 2.5, reset on every route swap).
@@ -633,6 +836,10 @@ Start. A walk or a ride is never degraded for want of traffic, since it never ha
   degraded route is asked for again about every 20 seconds, six times, then on the normal
   interval. A route whose names missed the planning deadline gets them from the first answer that
   has them, and a reroute's stretches built without lane detail get it back.
+- Same course, and the candidate only has better street names or lanes: it also has to be on the
+  same roads all the way to the end. If Google's lead route goes another way into the destination,
+  Google's route on your roads from the same reply is named and used instead, or the route stays as
+  it is.
 - Same course, and you are on a route that is not Google's line (the open router's own, the
   other open service's, one snapped through points of Google's line, or the phone's own): the
   first recheck that brings Google's line without turning you round or looping takes it. With no
@@ -652,9 +859,15 @@ Start. A walk or a ride is never degraded for want of traffic, since it never ha
   a heading, so from a corner its route can begin on the cross street the other way; it is asked
   again 6 s later, up to four times.
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
-  steps, passes every remaining stop, takes between 40% and 90% of the time left (your road's
-  time from Google's alternate, when there is one), and does not start against you or behind
-  you. Accepted, such a route would have you off it at once. A candidate without traffic never
+  steps, passes every remaining stop, saves at least 10% of the time left or 5 minutes,
+  whichever is less, without claiming to save more than 60%, and does not start against you or behind
+  you. The saving is Google's time for the road you are on less its time for the new one, both
+  from the same reply (`drivenRoad`). When the reply has no route on your road, only the stretches
+  the two do not share count (`apart`): your own time left can be minutes old, and in a crawl it
+  made the same road look slower than it was. Accepted, such a route would have you off it at once. Its turn off your road must also be
+  at least 12 seconds ahead at your speed, or 150 m, when the answer lands, and an offer goes once
+  that turn is 4 seconds away: taken past it, you were off the new route at once and heard
+  "Rerouting" right after the line that announced it. A candidate without traffic never
   counts, because free-flow time always looks faster. The voice, the card and the car's button
   say the saving in the same whole minutes. A dismissed candidate comes back only when it beats
   the dismissed saving by another minute.
@@ -711,6 +924,12 @@ alone, no card counts down: an offer nobody answers is dropped as a dismissal af
 (`FASTER_OFFER_TTL_S`, dial `fasterOfferTtlS`), so rechecks go on and a stale offer is never
 taken when the screen comes back.
 
+A recorded trip says how each offer ended: taken or dismissed by a tap on the phone, by the
+countdown, by a tap on the car screen, or dropped unanswered. Each note carries the saving, how
+long the offer was up, where the car was along the route and how far ahead the turn off it was,
+and both routes' distance and time left, and a taken route's own block follows the one it
+replaced, so the two can be compared ([SPEC 4.10](../../SPEC.md)).
+
 Taking it says "Taking the faster route." and the new route's first step, unless that step is
 the departure: the car is already on the road, so the line for the road ahead comes next instead
 (`fasterRouteLine`), and never "Start your route".
@@ -731,9 +950,11 @@ NAV_STARVED_MS  = 10_000   // no guidance-quality fix for this long: show the ch
 ```
 
 It feeds one synthetic fix a second along the route through the normal loop, so the banner, the
-voice and the arrow keep working. It stops 15 m short of the next turn (`DR_TURN_HOLD_M`) and
-waits there for a fix, so it never takes a turn the driver may not. The first real fix takes
-over. A recorded trip keeps the synthetic fixes among the engine's inputs and leaves them out of
+voice and the arrow keep working. It stops short of the next turn and waits there for a fix, so
+it never takes a turn the driver may not: 15 m (`DR_TURN_HOLD_M`) beyond the distance at which
+the engine takes a point as at the turn (`NavEngine.atTurnM`, the speed times 2.5 s, 25 to 90 m).
+Held any closer, the engine said the turn and moved to the next step for a car it could not see.
+The first real fix takes over. A recorded trip keeps the synthetic fixes among the engine's inputs and leaves them out of
 the GPS trace.
 
 ### Pause
@@ -819,7 +1040,9 @@ reached Davis Food Co-op", then "In 300 meters, make a U-turn". The turn card sh
 with the distance to it and the step after it as its "Then". This is Google's order; without
 it a U-turn just past a stop is said before the stop and again after it. A step closer than that
 to the stop keeps its own lines, so driving through a stop does not leave its turn unsaid until
-the corner. Android Auto and the notification still show the step. The `stopFirst` dial turns
+the corner. Android Auto's card, the notification ("In 150 m · Davis Food Co-op" with the flag)
+and the mini map show the stop too, from the same rule as the phone's card (`CardSteps.lead`), so
+no screen in the car shows the U-turn while another shows the stop. The `stopFirst` dial turns
 this off.
 
 A stop's mark is where the drive counts it reached. On a trip with stops built on Google's line
@@ -827,6 +1050,21 @@ the mark is the end of the stop's leg, where Google's route arrives; on another 
 Google's leg lengths, the point nearest the stop's pin near the end of its leg (`stopMarksByLeg`).
 The point of the whole line nearest the pin could be the far side of a divided road after the
 route had already turned round, or a street round the next corner.
+
+The turns are counted the same way. On a trip with stops built on Google's line, each leg's turns
+are placed on that leg's stretch of the line, in order (`NavEngine.placeSteps`). A trip out to a
+stop and back the same way passes each junction twice, once in each lane, and a turn placed on
+the whole line took whichever pass lay nearer its point. When that was the way back, the way out
+had no turn to make: the card showed the stop from the start, as the rule above has it for a step
+past the stop, and at the junction on the way back the voice said the way out's turn. The
+`stepsByLeg` dial turns this off. A route of one leg (out to a U-turn and back, or the open
+router's route through stops) has no legs to cut it by. There, and inside each leg, a turn is
+looked for near where the step lengths put it: the turn before's place plus the meters the route
+gives between them. A pass farther from that point has to be nearer the turn's point by 2 cm a
+meter to win. On a 300 m out and back the other pass is 600 m from where the lengths put the turn,
+which costs it 12 m, and two passes of one road are a lane or two apart. The `stepsByLength` dial
+turns this off
+([SPEC 4.6, Progress and off route](../../SPEC.md#progress-and-off-route)).
 
 While a stop is ahead, the bottom bar's time, distance and arrival clock are for that stop, with
 "To <stop>" under them and the whole trip under that ("Trip 1 hr 5 min · 3:40 PM"). The step
@@ -838,8 +1076,12 @@ time past the stop's mark (`NavSession.nextStop`, `NavEngine.secondsBeyond`), so
 add up. Google answers a trip through stops with a time per leg and the route keeps them
 (`Route.legTimes`), so a stop starts on its own leg's figure, traffic where it sits, and counts
 down to zero at the stop with the trip's own reckoning; a route without them is worked out over
-the maneuvers' own legs and traffic ratio the way the trip's is. Past the last stop, or when the
-next stop has no mark on the route, the bar shows the whole trip again.
+the maneuvers' own legs and traffic ratio the way the trip's is. A stop too far from the road for
+a mark (below), such as one in the middle of a mall or a park, is measured to the end of its leg,
+where the router's line arrives at it, or on a route without legs to the point of the line nearest
+its pin when that is within 250 m (`NavEngine.stopFigureMarks`, dial `stopBarUnmarked`). Only the
+bar's figures use that point; the stop is still reached as below. Past the last stop, or for a
+stop that cannot be placed either way, the bar shows the whole trip again.
 
 - A stop added during the drive goes last among the stops still ahead. The stops editor, which
   is open during a drive, drags it into place. Stops are added on the phone; the car screen has
@@ -885,7 +1127,8 @@ and the silent ones still ahead are put back in route order on Done.
 **Closing soon.** When a drive starts (`NavController.maybeWarnClosingSoon`), a place that
 closes less than an hour after you arrive, or before you arrive, gets one warning: "<place>
 closes at 9:00 PM and you arrive around 8:40 PM". It is shown for 15 seconds, spoken, and sent
-to the car screen.
+to the car screen. In English the voice says a time on the hour as "nine PM", and on the 24-hour
+clock as "twenty one hundred", with 00:00 as "midnight".
 
 - Stops are checked in order, then the destination. Only the first problem is warned about.
 - The closing time is read from the place's own status text. A place with none is never warned
@@ -917,6 +1160,16 @@ The drive arrives when any of these holds:
   GPS speed: a queue crawling near the destination moves at walking pace, and only feet make a
   step's rhythm. This is what ends a drive parked at the back of a big lot, since the car
   disconnecting does not end a drive.
+
+The two straight-line tests wait while you are still on the line and it turns before its end
+(`NavEngine.straightLineArrives`): the line left must be at most 5 m longer than the straight
+line to the end (`ARRIVE_DETOUR_M`), unless you are within 25 m of the end in a straight line
+(`ARRIVE_NEAR_M`) or 20 m or more off the line (`ARRIVE_OFF_LINE_M`). Google's line to a place
+ends at its entrance point, often inside its lot after the turn off the street and a turn between
+the aisles, and 40 m from that end in a straight line can be the lot's entrance or the street
+before the turn into it. On the Davis Food Co-op fixture line, with no step for the turn between
+the aisles, the drive arrives in the lot 29 m before the end; without the rule (dial
+`arriveOnLine` at 0) it arrives on G Street, 45 m before the end.
 
 The voice says which side the destination is on when the route knows it, else "You have
 arrived". Within `DEST_ZONE_M = 150` of the destination nothing reroutes, so parking short of
@@ -1001,20 +1254,11 @@ the badge. Three rules keep the warning from inventing drops (`core/nav/LimitDro
 A drop is measured from the highest limit in the 500 m before it, so a limit that steps from 100
 to 70 to 50 over a few hundred meters is one drop of 50.
 
-The voice has three settings: on, alerts only, and off. The speaker button during a drive opens
-the three with the current one filled, and Settings > Voice > Spoken directions holds the same
-choice. In "Alerts only" the speeding, speed limit drop, speed camera, plate camera and bridge
-alerts play two short notes instead of speaking, and nothing else is said: the sound a driver
-who turned the turns off still wants.
-Off is silent throughout. The car's speaker button steps through the same three, and the car's
-settings switch is on or off and leaves "Alerts only"; the phone's setting follows whatever the
-car chose. Every line and chime passes one mute check in `VoiceGuide`. The first line after a
-quiet spell waits 350 ms for the music to duck, and a line asked meanwhile waits behind it, so
-"You've reached <stop>" still comes before the turn line asked on the same fix. Muting cuts the
-line being spoken and drops the ones queued, including the lines still waiting for the duck.
-A replay that jumps ahead runs there with the voice off, then takes the mode the speaker button
-shows. A car host that speaks the turns with its own voice is not covered by any of this
-([chapter 10](10-android-auto.md#the-voice)).
+"Show upcoming speed limit changes" (under Settings > Navigation > "Show speed and speed limit",
+off by default) reuses the same route limits (`LimitDrops.nextChange`) to show the next limit
+change (up or down) and its distance beside the speed-limit sign within a configurable look-ahead
+distance (100 m to 1 km, default 300 m) on the phone and car screen.
+[SPEC section 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts) holds the constants and rules.
 
 ### Bridge openings
 
@@ -1039,17 +1283,18 @@ it under the arrow (the default), above the bottom bar, inside the bar, or nowhe
 arrow it follows the arrow and is clamped to stay on screen. Above the bar it stays centered
 and has room for a long name. Inside the bar it takes no map space.
 
-The notification shows the current maneuver's glyph, the distance to it, the time and distance
-left and the arrival time, with Pause and End. Off the route it says "Rerouting", or "No signal"
-and where the route is, with no turn and no distance, so the banner a spoken "Rerouting" drops
-down never shows the turn just missed. It is the drive's only notification: with a car screen up,
-the quiet "Connected to your car" card turns into it for the drive and back after
-([chapter 10](10-android-auto.md#location-with-the-phone-locked), `NavServiceMode`). When the
-voice says a turn while the app is in the background, that same notification drops down as a
-banner, with no sound of its own. On Android 16 the notification asks to be promoted
-to a live update: a status-bar chip with the distance to the next turn, and on the lock screen a
-bar scaled to the route, with the arrow where the car is, traffic colored like the route line
-and a point for each stop ahead.
+The notification shows the current maneuver's glyph, the distance to it, the time and distance left
+and the arrival time, with Pause and End. Off the route it says "Rerouting", or "No signal" and
+where the route is, with no turn and no distance, so the banner a spoken "Rerouting" drops down
+never shows the turn just missed. It is the drive's only notification: with a car screen up, the
+quiet "Connected to your car" card turns into it for the drive and back after ([chapter
+10](10-android-auto.md#location-with-the-phone-locked), `NavServiceMode`). When the voice says a
+turn while the app is in the background, that same notification drops down as a banner, with no
+sound of its own. Its words, like the spoken alerts and the status lines, are in the language
+picked in Settings, from the moment it is picked, with the drive left running. On Android 16 the
+notification asks to be promoted to a live update: a status-bar chip with the distance to the next
+turn, and on the lock screen a bar scaled to the route, with the arrow where the car is, traffic
+colored like the route line and a point for each stop ahead.
 
 - The app must hold `POST_PROMOTED_NOTIFICATIONS`, or the chip never appears.
 - The channel has default importance with no sound and no vibration. At low importance the
@@ -1097,13 +1342,14 @@ routers' answers, and the engine's inputs inside the trimmed ends
 
 A trip also keeps what the driver saw. Each step carries its lanes, the traffic lights and stop
 signs before it and the arrival's side, and lights marked after the route landed are written as
-updates to their steps. Each turn card, on the phone and on the car, is a line when what it
-shows changes: the distance as a band, the words, the badges, which lanes are drawn and which
-lit, the "Then" row, and whether it was a step swiped ahead. Notes say when the screen went off
-or on, when Settings, the turn glance screen or picture in picture covered the map, and when a
-car screen came or went. The drive replay on a computer (`DriveReplayTest`) builds the cards
-today's code would show on the drive's own inputs and lists every one that differs from what the
-drive showed, so a card that changes is seen before it ships. The voice's light and lane lines
+updates to their steps. Each turn card, on the phone and on the car, is a line when what it shows
+changes: the distance as a band, the words, the badges, which lanes are drawn and which lit, the
+"Then" row, and whether it was a step swiped ahead. Each line the voice said is there, and with the
+voice muted or on alerts only, each line it would have said, marked muted. Notes say when the
+screen went off or on, when Settings, the turn glance screen or picture in picture covered the map,
+and when a car screen came or went. The drive replay on a computer (`DriveReplayTest`) builds the
+cards today's code would show on the drive's own inputs and lists every one that differs from what
+the drive showed, so a card that changes is seen before it ships. The voice's light and lane lines
 come back from the recorded marks too.
 
 On a phone, a mock drive of a recorded trip (`scripts/mockdrive/MockDrive.java`) sends the

@@ -1,0 +1,86 @@
+package app.vela.core.data.google
+
+import app.vela.core.config.Calibration
+import app.vela.core.model.LatLng
+import app.vela.core.model.Place
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SuggestNearFirstTest {
+    private val davis = LatLng(38.5449, -121.7405)
+    private val sacramento = LatLng(38.5816, -121.4944)
+    private val sf = LatLng(37.7749, -122.4194)
+    private val dc = LatLng(38.9072, -77.0369)
+    private val radius = SuggestNearFirst.radiusM(20_000.0, Calibration.DEFAULT)
+
+    private fun p(id: String, name: String, at: LatLng, address: String? = null) = Place(id = id, name = name, location = at, address = address)
+
+    private fun order(query: String, rows: List<Place>, at: LatLng = davis) =
+        SuggestNearFirst.order(query, rows, at, radius, Calibration.DEFAULT).map { it.id }
+
+    @Test fun `a chain's branch near the view leads the ones Google filled from far away`() {
+        // "olive garden" over Davis, which has none: three rows from around the requesting address,
+        // then Sacramento's (2026-12-11).
+        val rows = listOf(
+            p("far1", "Olive Garden Italian Restaurant", dc),
+            p("far2", "Olive Garden Italian Restaurant", dc),
+            p("far3", "Olive Garden Italian Restaurant", dc),
+            p("sac", "Olive Garden Italian Restaurant", sacramento, "Challenge Way, Sacramento, CA"),
+        )
+        assertEquals(listOf("sac", "far1", "far2", "far3"), order("olive garden", rows))
+    }
+
+    @Test fun `Google's order stays within the near and the far, and other names keep their slots`() {
+        val rows = listOf(
+            p("far1", "Starbucks", dc),
+            p("other", "Starry Night Cafe", dc),
+            p("near1", "Starbucks Coffee Company", davis),
+            p("far2", "Starbucks", dc),
+            p("near2", "Starbucks", sacramento),
+        )
+        assertEquals(listOf("near1", "other", "near2", "far1", "far2"), order("starbucks", rows))
+    }
+
+    @Test fun `a far place typed by name stays ahead of a nearer one that shares a word`() {
+        val rows = listOf(p("city", "San Francisco", sf, "CA, USA"), p("bakery", "San Francisco Bakery", davis, "G St, Davis, CA"))
+        assertEquals(listOf("city", "bakery"), order("san francisco", rows))
+        // Two listings of the far name do not pull in a street or a square named for it.
+        val plaza = listOf(p("far1", "Starbucks", dc), p("far2", "Starbucks", dc), p("plaza", "Starbucks Plaza", davis))
+        assertEquals(listOf("far1", "far2", "plaza"), order("starbucks", plaza))
+    }
+
+    @Test fun `a place the query names keeps Google's order`() {
+        // Typed from San Francisco: the Davis rows are the ones asked for.
+        val rows = listOf(
+            p("davis1", "Starbucks", davis, "Research Blvd, Davis, CA"),
+            p("davis2", "Starbucks", davis, "Mace Blvd, Davis, CA"),
+            p("sf", "Starbucks", sf, "Bay St, San Francisco, CA"),
+        )
+        assertEquals(listOf("davis1", "davis2", "sf"), order("starbucks davis", rows, at = sf))
+        assertEquals(listOf("davis1", "davis2", "sf"), order("starbucks near davis", rows, at = sf))
+        // The same rows for the chain alone: the San Francisco branch leads.
+        assertEquals(listOf("sf", "davis1", "davis2"), order("starbucks", rows, at = sf))
+    }
+
+    @Test fun `nothing moves when every row is near or every row is far`() {
+        val far = listOf(p("a", "Olive Garden", dc), p("b", "Olive Garden", dc))
+        assertEquals(listOf("a", "b"), order("olive garden", far))
+        val near = listOf(p("a", "Olive Garden", sacramento), p("b", "Olive Garden", davis))
+        assertEquals(listOf("a", "b"), order("olive garden", near))
+    }
+
+    @Test fun `near is the radius dial, or the window when it is taller`() {
+        assertEquals(80_000.0, SuggestNearFirst.radiusM(20_000.0, Calibration.DEFAULT), 0.0)
+        assertEquals(300_000.0, SuggestNearFirst.radiusM(300_000.0, Calibration.DEFAULT), 0.0)
+        val c = Calibration.DEFAULT.copy(tuning = mapOf("suggestNearKm" to 5.0, "suggestNearSpans" to 9.0))
+        assertEquals(10_000.0, SuggestNearFirst.radiusM(1_000.0, c), 0.0)
+        assertEquals(500_000.0, SuggestNearFirst.radiusM(100_000.0, c), 0.0)
+    }
+
+    @Test fun `the switch`() {
+        assertTrue(SuggestNearFirst.on(Calibration.DEFAULT))
+        assertFalse(SuggestNearFirst.on(Calibration.DEFAULT.copy(tuning = mapOf("suggestNearFirst" to 0.0))))
+    }
+}

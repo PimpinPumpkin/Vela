@@ -59,6 +59,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.vela.R
 
+/** The bar's height. The layers button and the compass hang under it when the chips are gone
+ *  (`TopButtons`). */
+internal val SEARCH_BAR_HEIGHT = 52.dp
+
 @Composable
 fun SearchBar(
     query: String,
@@ -130,7 +134,7 @@ fun SearchBar(
         border = if (dark) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(SEARCH_BAR_HEIGHT).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A back arrow while the full-screen search page is open, else the
@@ -273,7 +277,8 @@ fun SearchBar(
                 }
             }
             // Quiet offline indicator: a grayed globe-with-a-slash + "Offline", shown when there's no
-            // connection (replaces the old banner). Hidden while typing so it doesn't crowd the clear "X".
+            // connection (replaces the old banner). Hidden while typing so it doesn't crowd the clear "X";
+            // with text left in the bar, MapScreen's OfflineQueryChip stands in under the chips.
             if (offline && query.isEmpty() && onBack == null) {
                 val recheckLabel = stringResource(R.string.search_offline_recheck)
                 Row(
@@ -323,22 +328,23 @@ fun SearchBar(
                     )
                 }
             }
+            // The spinner sits beside the gear, never in its place: a search that cannot finish
+            // (no connection, a blocked host) left no way into Settings (issue #1153).
             if (searching) {
-                // padding BEFORE size: sizing the indicator itself to 22dp keeps it a true circle.
-                // The old `.size(22.dp).padding(end=10.dp)` squeezed the arc into a 12x22 box, so it
-                // drew as an ellipse and looked like it was spinning off-axis (user report).
-                CircularProgressIndicator(Modifier.padding(end = 10.dp).size(22.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(onClick = onOpenSettings) {
-                    // Explicit soft ink: this row is not a Surface, so an untinted Icon fell
-                    // back to LocalContentColor's BLACK and the gear read darker than the mic
-                    // beside it (user 2026-07-11). Glyphs wear onSurfaceVariant, text keeps ink.
-                    Icon(
-                        SymOutlined.Settings,
-                        contentDescription = stringResource(R.string.search_settings_cd),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // padding BEFORE size: sizing the indicator itself keeps it a true circle. The old
+                // `.size(22.dp).padding(end=10.dp)` squeezed the arc into a 12x22 box, so it drew
+                // as an ellipse and looked like it was spinning off-axis (user report).
+                CircularProgressIndicator(Modifier.padding(horizontal = 6.dp).size(20.dp), strokeWidth = 2.dp)
+            }
+            IconButton(onClick = onOpenSettings) {
+                // Explicit soft ink: this row is not a Surface, so an untinted Icon fell
+                // back to LocalContentColor's BLACK and the gear read darker than the mic
+                // beside it (user 2026-07-11). Glyphs wear onSurfaceVariant, text keeps ink.
+                Icon(
+                    SymOutlined.Settings,
+                    contentDescription = stringResource(R.string.search_settings_cd),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

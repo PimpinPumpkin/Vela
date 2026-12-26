@@ -170,6 +170,7 @@ fun ManeuverBanner(
     // OpenStreetMap bans this turn and the way round was too long to take instead (TurnBans):
     // a warning line under the instruction.
     mayBeBanned: Boolean = false,
+    showInstructionText: Boolean = true,
     onPreviewNext: () -> Unit = {},
     onPreviewPrev: () -> Unit = {},
     onExitPreview: () -> Unit = {},
@@ -383,7 +384,7 @@ fun ManeuverBanner(
                         if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else maneuverIcon(type),
                         // In the glance layout the arrow stands for the verb the card no longer
                         // writes, so a screen reader hears the whole instruction from it.
-                        contentDescription = if (glance) full else null,
+                        contentDescription = if (glance || !showInstructionText) full else null,
                         modifier = Modifier.size(
                             when {
                                 compact -> 36.dp
@@ -425,7 +426,7 @@ fun ManeuverBanner(
                         }
                     }
                     // The sign's streets ride beside the exit tab, as Google writes "519B J St".
-                    val signRoads = parts?.signRoads.orEmpty()
+                    val signRoads = if (showInstructionText) parts?.signRoads.orEmpty() else ""
                     if (signs.isNotEmpty() || signRoads.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -452,7 +453,7 @@ fun ManeuverBanner(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (parts != null) Column(Modifier.clearAndSetSemantics { }) {
+                    if (parts != null && showInstructionText) Column(Modifier.clearAndSetSemantics { }) {
                         if (isRoundabout(type) && parts.lead.isNotEmpty()) Text(
                             parts.lead,
                             style = MaterialTheme.typography.bodyLarge,
@@ -488,7 +489,7 @@ fun ManeuverBanner(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                    } else if (!rerouting) {
+                    } else if (!rerouting && showInstructionText) {
                         Text(
                             headline,
                             style = MaterialTheme.typography.titleMedium,
@@ -508,7 +509,7 @@ fun ManeuverBanner(
                     // The arrive step names WHERE you're arriving (Google-style): the business or
                     // label, and its address when that adds anything. Skip a line that would just
                     // repeat the instruction text.
-                    if (type == ManeuverType.ARRIVE) {
+                    if (showInstructionText && type == ManeuverType.ARRIVE) {
                         val name = destName?.trim().orEmpty()
                         val addr = destAddress?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) }
                         if (name.isNotEmpty() && !text.contains(name, ignoreCase = true)) {
@@ -564,14 +565,16 @@ fun ManeuverBanner(
                     Spacer(Modifier.width(8.dp))
                     Icon(
                         if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else maneuverIcon(nextType),
-                        contentDescription = null,
+                        contentDescription = if (showInstructionText) null else nextText,
                         modifier = Modifier.size(24.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    // Vela says what the next step is; Google's tab shows the arrow alone. The short
-                    // form ("Exit 72B toward CA 113 N"), in two lines so a long street name wraps
-                    // instead of running off the tab (issue #799).
-                    Text(app.vela.core.nav.TurnCard.thenRow(nextText), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (showInstructionText) {
+                        Spacer(Modifier.width(8.dp))
+                        // Vela says what the next step is; Google's tab shows the arrow alone. The short
+                        // form ("Exit 72B toward CA 113 N"), in two lines so a long street name wraps
+                        // instead of running off the tab (issue #799).
+                        Text(app.vela.core.nav.TurnCard.thenRow(nextText), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

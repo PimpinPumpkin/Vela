@@ -1,5 +1,6 @@
 package app.vela.core.nav
 
+import app.vela.core.config.TuneOverride
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
@@ -121,6 +122,101 @@ class TurnArrowGeometryTest {
         assertTrue(arrow.points.all { RouteProjection.alongMeters(drawn, dc, it, 2.2) != null })
         assertTrue(RouteProjection.alongMeters(drawn, dc, arrow.points.first(), 0.5) != null)
         assertTrue(RouteProjection.alongMeters(drawn, dc, arrow.points.last(), 0.5) != null)
+    }
+
+    /**
+     * Out to a stop and back: north 300 m to a junction, right for [stopM] to the stop, and back the
+     * same way, left at the junction and south to the start. Each leg's steps are its own, as a trip
+     * cut at its stops has them (`StopLegs`). With [lane] 0 the way back runs the same points as the
+     * way out. With a lane each way runs on its side of the road, as Google's line does, and the
+     * steps sit on the road's middle, as the open router's do: the left turn back cuts nearer the
+     * junction's middle than the right turn out, so the right turn's point is nearer the way back.
+     */
+    private fun outAndBack(stopM: Double, lane: Double = 0.0): Route {
+        val kx = 111_320.0 * Math.cos(Math.toRadians(a.lat))
+        fun p(n: Double, e: Double) = LatLng(a.lat + (n - 300.0) / 111_320.0, a.lng + e / kx)
+        val c = p(300.0, 0.0)
+        val out = listOf(p(0.0, lane), p(300.0 - lane, lane), p(300.0 - lane, stopM), p(300.0, stopM))
+        val back = listOf(p(300.0, stopM), p(300.0 + lane, stopM), p(300.0 + lane, -lane), p(0.0, -lane))
+        val all = out + back.drop(1)
+        val line = all.filterIndexed { i, q -> i == 0 || q != all[i - 1] }
+        // Each leg as long as its own stretch of the line, as a trip cut at its stops has it.
+        val outM = RouteProjection.cumulative(out).last()
+        val backM = RouteProjection.cumulative(back).last()
+        return Route(
+            polyline = line,
+            legs = listOf(
+                RouteLeg(outM, 60.0, null, listOf(m(ManeuverType.DEPART, line.first()), m(ManeuverType.TURN_RIGHT, c))),
+                RouteLeg(backM, 60.0, null, listOf(m(ManeuverType.TURN_LEFT, c), m(ManeuverType.ARRIVE, line.last()))),
+            ),
+            distanceMeters = outM + backM, durationSeconds = 120.0, durationInTrafficSeconds = null,
+        )
+    }
+
+    /** Each turn of a road driven twice sits on its own pass: the way back's turn on the way back,
+     *  pointing the way back, and never on top of the way out's. */
+    @Test fun anOutAndBackPutsEachTurnOnItsOwnPass() {
+        val r = outAndBack(300.0)
+        val arrows = TurnArrowGeometry.arrows(r, 0)
+        assertEquals(2, arrows.size)
+        assertEquals(300.0 - TurnArrowGeometry.BEFORE_M, arrows[0].fromM, 2.0)
+        assertEquals(900.0 - TurnArrowGeometry.BEFORE_M, arrows[1].fromM, 2.0)
+        assertEquals("the way out turns east", 90.0, arrows[0].endBearingDeg, 3.0)
+        assertEquals("the way back turns south", 180.0, arrows[1].endBearingDeg, 3.0)
+        // From the way back's step on, its arrow alone, still on its own pass.
+        val back = TurnArrowGeometry.arrows(r, 2).single()
+        assertEquals(900.0 - TurnArrowGeometry.BEFORE_M, back.fromM, 2.0)
+    }
+
+    /** One lane each way and the steps on the road's middle: the right turn out stays on the way out. */
+    @Test fun aTurnNearerTheWayBackStaysOnItsLeg() {
+        val r = outAndBack(300.0, lane = 3.0)
+        val arrows = TurnArrowGeometry.arrows(r, 0)
+        assertEquals(2, arrows.size)
+        val stop = r.legs[0].distanceMeters
+        assertTrue("the way out's arrow on the way out, at ${arrows[0].fromM}", arrows[0].toM < stop)
+        assertEquals(90.0, arrows[0].endBearingDeg, 3.0)
+        assertTrue("the way back's arrow on the way back, at ${arrows[1].fromM}", arrows[1].fromM > stop)
+        assertEquals(180.0, arrows[1].endBearingDeg, 3.0)
+    }
+
+    /** On the drawn line, with the stop just round the corner, the way back's turn is still placed on
+     *  its own pass, though the way out's lies inside the window it is looked for in. */
+    @Test fun anOutAndBackOnTheDrawnLineKeepsItsPass() {
+        val r = outAndBack(50.0)
+        val drawn = r.polyline.map { it.destinationPoint(2.0, 315.0) }
+        val arrows = TurnArrowGeometry.arrows(r, 0, drawn)
+        assertEquals(2, arrows.size)
+        assertEquals(300.0 - TurnArrowGeometry.BEFORE_M, arrows[0].fromM, 2.0)
+        assertEquals(400.0 - TurnArrowGeometry.BEFORE_M, arrows[1].fromM, 2.0)
+        assertEquals(180.0, arrows[1].endBearingDeg, 3.0)
+    }
+
+    /** During a drive with stops the arrows stop at the next stop's mark: the way back's turns wait
+     *  until the stop is reached. */
+    @Test fun aLegEndsAtTheNextStop() {
+        val r = outAndBack(300.0)
+        val toStop = TurnArrowGeometry.arrows(r, 0, untilM = r.legs[0].distanceMeters)
+        assertEquals(1, toStop.size)
+        assertEquals(90.0, toStop[0].endBearingDeg, 3.0)
+        // Past the stop, the next leg's.
+        assertEquals(2, TurnArrowGeometry.arrows(r, 0, untilM = Double.POSITIVE_INFINITY).size)
+        assertEquals(1, TurnArrowGeometry.arrows(r, 2, untilM = Double.POSITIVE_INFINITY).size)
+    }
+
+    /** The arrows sit where the drive engine counts the turns: with its `stepsByLeg` and
+     *  `stepsByLength` dials off, the turn out that is nearer the way back is placed there, by the
+     *  engine and the arrows alike. */
+    @Test fun theArrowsFollowTheEnginesPlacement() {
+        try {
+            TuneOverride.reader = { key -> if (key == "stepsByLeg" || key == "stepsByLength") 0.0 else null }
+            val r = outAndBack(300.0, lane = 3.0)
+            val stop = r.legs[0].distanceMeters
+            val arrows = TurnArrowGeometry.arrows(r, 0)
+            assertTrue("no arrow on the way out: ${arrows.map { it.fromM }}", arrows.isNotEmpty() && arrows.none { it.toM < stop })
+        } finally {
+            TuneOverride.reader = null
+        }
     }
 
     /** On a curve the shaft stays on the line: no segment's middle is more than 2 m off it. */

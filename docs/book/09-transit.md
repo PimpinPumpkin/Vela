@@ -13,7 +13,7 @@ struck through. Tap a stop there to open its board.
 Directions in transit mode list trips with their times, lines and walks. A trip's card shows
 its first four lines and a count of the rest. Chips set the time
 (Leave now, Depart at, Arrive by, Last available), the vehicles to prefer, and fewer transfers
-or less walking. A picked time is kept while the sheet is swiped down and back, until its time
+or less walking. When no trip is found the list says so, and nothing else covers the map. A picked time is kept while the sheet is swiped down and back, until its time
 has passed or another destination is chosen. Expanding a trip draws it on the map, and it stays
 expanded while the sheet is swiped down and back. Starting it opens a pane that guides you
 leg by leg, speaks each one and moves on when you reach a leg's end; the last card's button
@@ -23,14 +23,16 @@ reads Done and closes the pane.
 board you opened before still shows it, marked with when it was last seen.
 
 With "Bike share" on in Layers, each docked bike-share station shows from street zoom as a teal
-badge with its free bikes beside it, gray when it has none. Tap one for its free docks and how
-old the counts are. They refresh every minute while Vela is on screen.
+badge with its free bikes beside it, gray when it has none and gray with no count when it is not
+renting. Tap one for its free docks and how old the counts are, or "No rentals now", "No returns
+now" or "Out of service". They refresh every minute while Vela is on screen. The stations stay on
+during a bike, walk or transit preview and leave the map for a drive and its preview.
 
 With the "Bike share" chip on in the Bike tab, a trip that leaves now also gets bike-share
 trips: a docked bike taken from one station and returned to another, alone or before or after a
 ride. Up to two show above the bike routes, each with the system's pill (teal when the system has
-no color of its own) and the free bikes at the station where the bike is taken. Tap one to draw it
-on the map, and Start guides it leg by leg.
+no color of its own, with "E-bike" beside it for an electric bike) and the free bikes at the
+station where the bike is taken. Tap one to draw it on the map, and Start guides it leg by leg.
 
 ## Where the data comes from
 
@@ -41,14 +43,16 @@ on the map, and Start guides it leg by leg.
 | Stop list of a run | Transitous | a matching ride from transit directions |
 | Transit directions | Google's directions page | the Transitous planner |
 | Path of a ride on the map | the Transitous planner | a road route through the stops (bus), straight lines (rail) |
+| Path of a walk on the map | the open router's foot route | a straight line |
 | Colored rail lines | Transitous | the basemap's plain rail highlight |
 | Bike-share stations | Transitous, from the operators' GBFS feeds | none |
 | Bike-share trips | the Transitous planner, on the same feeds | none |
 
 Transitous (`api.transitous.org`) is a community-run service with no key or account. It serves
 the GTFS and GTFS-Realtime feeds that agencies publish, through the MOTIS engine. Every call
-carries Vela's own user agent (`VelaConfig.VELA_UA`), never a browser's, and the app language,
-so stop names come back in that language where a feed has them. The remote settings hold its
+carries Vela's own user agent (`VelaConfig.VELA_UA`), never a browser's. The calls that return
+names (boards, stops, runs, the planner, stations) also carry the app language, so stop names
+come back in that language where a feed has them. The remote settings hold its
 address, a switch that stops every request to it (each fallback below then takes over), and the
 fetch limits named in [SPEC section 8](../../SPEC.md#8-transit).
 
@@ -102,6 +106,13 @@ direction, sorted by next departure.
 - Green is the feed's own realtime flag, so a tracked vehicle that is on time is green too.
 - Two departures on one row at the same time are one vehicle. A stop can arrive through two
   agencies' feeds or a merged curb pair, and the trip ids differ between the copies.
+- A station icon that holds several feeds' stops gets a train once from each feed that carries
+  it, often under two line names ("S9 (Os 9129)" and "S9" at Prague's main station, "EC 203" and
+  "IC 203 Danubius" at Vienna's). Two calls from different feeds in the same scheduled minute are
+  one run when their line names match and their destinations share a word, or when they carry one
+  train number, and the board lists the run once. The copy with a live time stays
+  ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)). The `departureTwins` dial at 0
+  lists each feed's copy again.
 - The route's pill takes the feed's color and text color. Some feeds have none: the UK feed has
   no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors
   from a table keyed by agency name and line name (`LineColors`), which the remote settings can
@@ -163,7 +174,8 @@ says, with no list of brands. Spots are packed close: more than half of each fre
 operator's spots in ten city centers had another within 80 m, against at most 40% of any station
 system's stations. And some operators' feeds say outright that a bike may be left anywhere, which
 is looked up once per operator. A "station" with more bikes than any station holds is a whole
-service area. The layer is off by default because it is a request of its own, once a minute while
+service area. An operator that gets past both rules can be dropped by name from the remote
+settings (`bikeShareSkip`). The layer is off by default because it is a request of its own, once a minute while
 it is on.
 
 The same stations are often on the map already, without counts: OpenStreetMap maps many of
@@ -172,15 +184,21 @@ them as bike rental points, the places bake takes the named ones, and Google lis
 
 The fetch follows the stops' rules: from zoom 15, the view padded by half on each side, again only
 when the view leaves that box. On top of that the box around the view is asked again every 60 s
-while the app is on screen, and not at all during a drive, with "Use less data" or offline. A
-request that is out is left to land, and only then is a view it no longer covers asked for:
-while the map follows a moving fix the view comes once a second, sooner than a busy city answers,
-and a request canceled for each new view never landed. In central Lyon
+while the app is on screen, and not at all during a drive, on a constrained link (satellite, or a
+network that says it is bandwidth-limited) or offline. A request that is out is left to land,
+and only then is a view it no longer covers asked for: while the map follows a moving fix the
+view comes once a second, sooner than a busy city answers, and a request canceled for each new
+view never landed. One out longer than 15 s is given up for the next view, since a socket read
+that never returns outlives a cancel. A reply draws at most 500 stations, nearest the center of
+the box. In central Lyon
 one answer at zoom 15 on a phone is 13.7 KB, with 58 bike stations among 218 rental stations.
 The box asks for the station systems' stations only, named by a small lookup of the systems in
 the area kept for ten minutes: central Paris is 176 stations in 9.2 KB that way, against 4,251 in
 241 KB with every operator's. A system not seen before has its stations asked for once, which
 is how the rules above learn whether it is one.
+
+A merged station shows the name most of its station stops carry, the shortest on a tie, and a
+name a feed writes in capitals shows in title case.
 
 Free docks need care. A feed with several bike models can give one free-dock count and have it
 repeated under each model, so the station's count is the largest of them, not their sum. Where a
@@ -309,8 +327,65 @@ together. Transitous's stop list returned no such stop in the London and Vienna 
 ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
 
 The merged board asks for every id, at most eight, and the headsigns put the two directions on
-separate rows. Names that differ ("NB Station", "SB Station") never merge. Direction is never
-guessed from geometry, because the feed has no bearings.
+separate rows. The same-name link needs equal keys, so "NB Station" and "SB Station" stay two
+icons unless one of the station links above joins them. Direction is never guessed from
+geometry, because the feed has no bearings.
+
+### Stations from OSM
+
+The merging above works from what the feeds say, and feeds disagree: each names a station its
+own way, places it a little differently and numbers it in its own scheme. Name and distance rules
+leave some stations split (MARC at the District of Columbia's Union Station, New Jersey Transit
+at Philadelphia's 30th Street), and one feed's stop named "St Pancras", which nests in both
+names, folds St Pancras into the Underground's King's Cross St Pancras. OpenStreetMap has one
+object per station, and those rarely change, so behind the `osmStations` dial (off by default)
+the map groups stops by them.
+
+The road features bake turns each catalog region's extract, which it downloads anyway, into a
+small station table as well: every railway, metro, light rail and tram station with its names in
+every language OSM has, the codes feeds put in their stop ids (UIC numbers, German and Austrian
+DHIDs, British NaPTAN codes, Amtrak's and WMATA's station codes), and an outline made of the
+station and the platforms of its stop area. Greater London's is 37 KB for 670 stations, and a
+region whose table fails still gets its road features. A region's offline download brings its
+table and removing the region removes it. Elsewhere the phone downloads the table of the region
+it is looking at, the first time the stop icons need it.
+
+Each station stop then looks for its OSM station: first by a code it shares, then by an outline
+that holds it and a name that fits, then by name alone within 250 m, then by the outline or the
+nearest station of its kind. Codes settle London, whose stops carry NaPTAN codes (84 percent of
+its station stops joined by one), and the District of Columbia's Metro, whose platform ids carry WMATA's station
+codes, as does a third of New York's, where OSM's `railway:ref` holds the MTA's stop ids.
+Elsewhere most stops join by an outline that holds them and a name that fits: 93 percent in
+München, 90 percent in Prague.
+Bus stops never join a station, and tram or cable car stops named for a street corner join only
+a stop OSM names the same way, so the cable car turntable at Powell Street keeps its own icon.
+A tram stop named for the station it stands at keeps its own icon as well: Berlin's at
+Alexanderplatz, Prague's at Muzeum and Florenc. OSM's tram stop never joins the station, and no
+name, code or distance the feeds give a tram stop puts it in the station's icon. Only trams a
+feed lists under the station's own parent stay in it (Berlin Hauptbahnhof's), because that
+parent's board carries them.
+
+Stations whose names say they are one place are one icon: "Liverpool Street", "Liverpool
+Street" (the Elizabeth line's) and "London Liverpool Street"; München's U-Bahn "Hauptbahnhof"
+and "München Hauptbahnhof". The test is that one name's words end the other's, which a city's
+name before a station's passes and "London Waterloo East" or "Stratford International" do not.
+Two subway stations under one name join only when they touch, because New York gives stations
+of different lines one name (Canal Street of the 1 and of the A, C and E). A feed's own parent
+stations still join what OSM maps apart, so Times Sq-42 St stays one icon.
+Only a station and its stop areas group stops. OSM's stop area groups, which tie several stations
+together, are not used: in London they join stations that keep names of their own (Bank and
+Monument; King's Cross, St Pancras and the Underground's King's Cross St Pancras). The icon
+carries OSM's name and stands at OSM's station. A stop no station takes, or any stop where
+no table has been downloaded, is merged by the rules above, and those rules can never put two
+OSM stations in one icon.
+
+Over the boxes the merging checks use, the tables for nine regions joined München Hbf, Prague's
+main station, 30th Street and the District of Columbia's Union Station, kept New York's World
+Trade Center as two, gave 12 tram stops named for their station icons of their own, and changed
+little else
+([SPEC 8, Stations from OSM](../../SPEC.md#stations-from-osm) has the list). What OSM gets wrong
+goes in a small override file the bake reads (`tools/osm-stations-overrides.tsv`), after fixing
+the map itself where that is possible.
 
 ### The stop list of a run
 
@@ -326,12 +401,14 @@ the timeline shows the one lap whose pass is nearest in time to the tapped depar
 
 Google's boards carry no run ids. For those, and when the trip request fails, Vela geocodes the
 headsign near the stop, asks for transit directions there, and takes the ride on the tapped line
-that boards nearest. The label must equal the line's name or its first token, so "1" does not
-match "10". This list has no earlier stops and no canceled flags.
+that boards nearest (`BoardRide.pick`). The label must equal the line's name or its first token,
+so "1" does not match "10". With no ride on that line, or no label on the board, there is no list:
+another line's stops under the tapped line's name would be wrong. This list has no earlier stops
+and no canceled flags.
 
 The list is a page that fills the screen. The map's own buttons and the Street View preview are
-drawn under it, and a map link opened while it is up closes it. While it covers the map, the map
-under it draws one frame a second and nothing else; it comes back as the page slides away
+drawn under it, and a map link opened while it is up closes it. While it covers the map, nothing
+is written to the map under it; it comes back as the page slides away
 ([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)).
 
 ### Transit directions
@@ -345,7 +422,9 @@ something are listed first and Google's walk last; with none, Google's walk stan
 Google serves transit itineraries only to a real browser engine. A plain HTTP request in transit
 mode gets a driving route back, measured from OkHttp and curl. `WebDirectionsFetcher` loads the
 desktop directions page logged out and reads the payload from the page's embedded state, taking
-the longest candidate because a short stub sits beside it.
+the longest candidate because a short stub sits beside it. The payload is read up to 6,000,000
+characters, since a long intercity trip in Japanese passes 1.5 MB. A payload cut there does not
+parse, and the planner's trips show instead.
 
 ```
 https://www.google.com/maps/dir/<origin>/<destination>/data=!4m2!4m1!3e3?hl=<language>&gl=us
@@ -364,8 +443,12 @@ The address is the calibration field `transitPageUrl`.
 
 `TransitParser` reads the payload:
 
-- Times are formatted from each tuple's epoch and zone. The clock text beside them changes with
-  the page language.
+- A time is a tuple of the epoch, the zone's name, the clock text and Google's UTC offset. It is
+  shown at that offset, and at the zone's rules only when the tuple has none: a phone without
+  time zone updates keeps a zone's old rules, so in a region that changed its daylight time every
+  time read an hour off. The clock text changes with the page language and is only the fallback.
+- A trip on a line that runs at a headway shows "Every 10 min" on its card, read from the trip's
+  own field and shown for 1 minute to 3 hours. A Google fallback board shows the same on its rows.
 - A line is its text pill, or the file name of an operator's icon when there is no pill
   (`us-ny-mta/2.png` is the 2). An operator's path has a slash. A bare file name such as
   `bus2.png` is the vehicle icon.
@@ -385,6 +468,9 @@ A walk leg's steps come from the walk router when the leg is opened.
 The planner's trips take the same form. They lack a fare, service alerts and walk distances. The
 vehicle chips become its `transitModes`, and `TransitOrder.byPreference` sorts its answers
 because it has no route preference.
+
+With a D-pad, an open trip card's Start button and each of its steps take focus in turn, and an
+open stop list or walk is read one line at a time, scrolling along.
 
 ### Bike-share trips
 
@@ -415,7 +501,7 @@ parameter.
    box per group of stations, for those systems only. The plan names its stations without an id,
    so each is found by name, or by position within 30 m. A trip shows the free bikes at its
    pickup, and its bike leg the free docks at its return where the feed gives them: amber at two
-   or fewer, red at none. "Use less data" skips this step.
+   or fewer, red at none. A constrained link skips this step.
 
 The planner itself takes a bike only from a station with one, and returns it only where a dock
 is free, when the feed says so. Most feeds on the public instance give no dock counts, and there
@@ -427,6 +513,8 @@ any station that takes returns will do.
 Expanding a trip draws its rides in the agency's color (blue when there is none), its stops as
 ringed white dots and its walks as dotted gray links, under the map labels. A bike-share ride
 draws along its own path, teal when its system gives no color, with dots at its two stations.
+The camera frames the expanded trip's legs, or with none expanded every trip's points. In
+landscape the frame sits beside the side panel, not under it.
 
 The planner's trips carry their own paths. Google's have stops and no track, so a ride first
 draws as straight lines through its stops. `MapViewModel.shapeTransitLegs` then looks up each
@@ -434,11 +522,19 @@ ride's path, for at most 5 rides (`TRANSIT_SHAPE_MAX_LEGS`), never offline or on
 link:
 
 1. `Transitous.legShape` asks the planner for a trip between the two stops and takes the path of
-   a ride whose ends are within 300 m of them (`LEG_SHAPE_STOP_M`).
-2. A bus with no path gets the road route through its stops (`busRoadPath`), refused when it is
-   more than 1.8 times the stops' straight-line chain plus 300 m, which is what a stop placed across a barrier
-   produces.
+   a ride whose ends are within 300 m of them (`LEG_SHAPE_STOP_M`). A path that is only the stops
+   again adds nothing and is skipped, and so is one more than 4 times the straight line plus
+   500 m, which is some other way round.
+2. A bus with no path gets the road route through its stops (`busRoadPath`), at most 20 of them
+   spread evenly with both ends kept, refused when it is more than 1.8 times the stops'
+   straight-line chain plus 300 m, which is what a stop placed across a barrier produces.
 3. Rail with no published path keeps its straight lines.
+
+Walks are looked up first, before the rides: at most 4 (`TRANSIT_WALK_SHAPE_MAX_LEGS`) of 40 m or
+more, each the open router's foot route between the walk's two ends. The router starts on the
+nearest path, so the drawn line runs from the leg's own end (the trip's start, or the stop) to the
+router's line and back out at the other end. A walk the router has no route for keeps its straight
+line.
 
 `TransitShapes` holds the paths by step object, because swapping in a copied itinerary would
 collapse its row.
@@ -450,15 +546,22 @@ two-color highlight. Above it, `Transitous.linesInBox` supplies track in each li
 trains from zoom 8, subway, tram and light rail from 10.5, with the lines' short names from 13.
 Lines that share track draw side by side. The plain highlight for a kind hides while colored
 lines of that kind are in view. Two switches pick trains, or subway and tram. The lines are
-hidden while a driving, walking or cycling route is on screen. The request grid, and which
-stretches of a reply are drawn, are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
+hidden while a driving, walking or cycling route is on screen.
+
+The service sends a piece of line for each pair of stops on each run pattern, and some patterns'
+pieces run on to the end of the line and jump back in a straight line. The phone keeps one piece
+per line and stop pair, cuts a piece far longer than the way between its stops down to the track
+between them (a metro piece with no such track is drawn straight from stop to stop, a train's is
+left out), and drops the points where a piece doubles back on itself. Each rule has a dial that
+turns it off. The request grid, the rules' thresholds, and which stretches of a reply are drawn
+are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
 
 The colored lines of every map cell you have looked at are kept on the phone
 (`TransitLineCache`). A view seen before draws from there before any request goes out, which
 is also what shows with no connection or on a constrained link. A kept cell is fetched again
-once it is a week old. The first look at a new area still waits for the service: over upper
-Manhattan on a Pixel 4a, 6.5 s for four cells, against 41 ms for six cells read back after a
-restart in airplane mode.
+once it is a week old, or once those rules' dials have changed. The first look at a new area
+still waits for the service: over upper Manhattan on a Pixel 4a, 6.5 s for four cells, against
+41 ms for six cells read back after a restart in airplane mode.
 
 ### Guidance
 
@@ -510,8 +613,11 @@ again on the way. Its notification names the same two stations, with no "next st
 - Google's boards do not refresh, count down from the timetable time, and are always fetched in
   English because the parser finds departures by their 12-hour clock text.
 - Rail with no published path draws straight between stops.
-- The stop list built from directions fails when the headsign does not geocode or Google
-  proposes no trip on the tapped line. The sheet then says "Route details unavailable".
+- The stop list built from directions fails when the headsign does not geocode, the board line
+  has no label, or Google proposes no ride on the tapped line. The sheet then says "Route details
+  unavailable".
+- Transitous's Korean feed gives Seoul's bus stops the mode TRAM, so they draw and group as tram
+  stops. That is for the feed to fix.
 - The transit time on the mode chip, fetched in the background from another mode, ignores
   preferred vehicles and the route preference.
 - Guidance does not re-plan after a missed connection.

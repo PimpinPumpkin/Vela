@@ -48,6 +48,14 @@ object Onboarding {
      *  `CarPromptCheck` through [armCarPrompt]. */
     val carPrompt = mutableStateOf<app.vela.car.CarState?>(null)
 
+    /** The "Keep Vela updating" notice or the "The update didn't install" message, while it is up
+     *  (SPEC 15, Keep Vela updating). Armed by `KeepUpdatingCheck`. */
+    val keepUpdatingPrompt = mutableStateOf<app.vela.update.KeepUpdating.Prompt?>(null)
+
+    /** One of [keepUpdatingPrompt]'s prompts armed this launch. The routing offer waits for another
+     *  launch. */
+    @Volatile var keepUpdatingArmed = false
+
     /** The Android Auto card was answered on this install. */
     @Volatile var carPromptDone = false
         private set

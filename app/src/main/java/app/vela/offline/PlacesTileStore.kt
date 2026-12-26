@@ -66,7 +66,7 @@ class BasemapTileStore @Inject constructor(
         // With [keepMounted] the archive in use is kept as long as its roads still reach the
         // center, the ring around it or any corner of the viewport; only a view entirely outside
         // its data lets go of it.
-        if (keepMounted && mounted != null && mounted.name != "$WORLD_ID.pmtiles" && mounted.exists()) {
+        if (keepMounted && mounted != null && idOf(mounted) != WORLD_ID && mounted.exists()) {
             val (mx, my) = PmtilesReader.tileOf(c.lat, c.lng, COVERAGE_PROBE_Z)
             if (viewTouches(mounted, mx, my, view)) {
                 // Unless the center is in another downloaded region's roads and in none of this
@@ -105,6 +105,10 @@ class BasemapTileStore @Inject constructor(
                 if (viewTouches(f, tx, ty, view)) return f
                 if (unreadable == null && coverage(f, tx, ty) == null) unreadable = f
             }
+            // A region on screen that none of those points reach (it fills the top of the screen
+            // while the center is past its edge, or sits whole inside a wide view), found by the
+            // tile in the middle of the part of its box on screen (#902).
+            onScreen(points, index, except = null).firstOrNull()?.let { return it }
             return unreadable ?: worldArchive()
         }
         val covering = installed().entries
@@ -149,6 +153,42 @@ class BasemapTileStore @Inject constructor(
         // the world archive down while there is a connection, so this only ever draws when there
         // is nothing else at all.
         return if (unreadable) covering.first().value else worldArchive()
+    }
+
+    /**
+     * The other installed regions on screen beside [mounted], smallest box first, at most
+     * [MAX_JOINED] - 1 (#902): see [onScreen].
+     */
+    fun othersInView(mounted: File, center: LatLng?, view: List<LatLng>): List<File> {
+        val c = center ?: return emptyList()
+        return onScreen(listOf(c) + view, readIndexPublic(), except = mounted).take(MAX_JOINED - 1)
+    }
+
+    /** Installed regions, not the world file nor [except], whose box meets the box of [points]
+     *  (the center first, then the viewport corners) and whose roads reach the center tile, the
+     *  ring around it, a corner, or the tile in the middle of the part of the region's box on
+     *  screen; smallest box first. */
+    private fun onScreen(points: List<LatLng>, index: Map<String, DoubleArray>, except: File?): List<File> {
+        if (points.isEmpty()) return emptyList()
+        val c = points[0]
+        val view = points.drop(1)
+        val s = points.minOf { it.lat }; val n = points.maxOf { it.lat }
+        val w = points.minOf { it.lng }; val e = points.maxOf { it.lng }
+        val (tx, ty) = PmtilesReader.tileOf(c.lat, c.lng, COVERAGE_PROBE_Z)
+        return installed().entries
+            .filter { (id, f) -> id != WORLD_ID && f != except && f.exists() }
+            .mapNotNull { (id, f) -> index[id]?.let { b -> f to b } }
+            .filter { (_, b) -> b[0] <= n && b[2] >= s && b[1] <= e && b[3] >= w }
+            .sortedBy { (_, b) -> (b[2] - b[0]) * (b[3] - b[1]) }
+            .filter { (f, b) ->
+                if (viewTouches(f, tx, ty, view)) return@filter true
+                // The middle of the part of its box on screen: inside a small region shown whole,
+                // and on the visible side of a big one only partly in view.
+                val mid = LatLng((maxOf(b[0], s) + minOf(b[2], n)) / 2, (maxOf(b[1], w) + minOf(b[3], e)) / 2)
+                val (bx, by) = PmtilesReader.tileOf(mid.lat, mid.lng, COVERAGE_PROBE_Z)
+                coverage(f, bx, by) == true
+            }
+            .map { it.first }
     }
 
     /** The whole planet at low zoom (`WORLD_ID`), the floor under everything else: coastlines,
@@ -232,6 +272,8 @@ class BasemapTileStore @Inject constructor(
          *  fine enough to tell a neighboring state's archive from the right one, coarse enough
          *  that a lake or a stretch of farmland inside the right region still has a tile. */
         const val COVERAGE_PROBE_Z = 12
+        /** Regions drawn together offline when several are on screen (#902). */
+        const val MAX_JOINED = 3
 
         /** The id of the global low-zoom archive, kept out of the per-region candidate list. */
         const val WORLD_ID = "world"
@@ -274,15 +316,38 @@ abstract class PmtilesRegionStore(
     @Volatile private var cachedAtMs = 0L
     @Volatile private var lastMissMs = 0L
 
-    private fun fileFor(id: String) = File(root, "$id.pmtiles")
+    /** The installed file of [id], or where a first copy goes. */
+    private fun fileFor(id: String) = installed()[id] ?: File(root, "$id.pmtiles")
+
+    /**
+     * Where a new copy of [id] goes: `<id>.pmtiles` when none is installed, else the next
+     * `<id>@<n>.pmtiles`. MapLibre keeps an archive's header and directories in memory by its path
+     * for the life of the process, so a new file at the old path was read at the old offsets and
+     * every tile it had not drawn yet failed until the app restarted. Under a new name the map
+     * mounts it as a new source.
+     */
+    private fun nextFileFor(id: String): File {
+        val current = installed()[id] ?: return File(root, "$id.pmtiles")
+        return File(root, "$id@${generationOf(current) + 1}.pmtiles")
+    }
+
+    /** Every copy of [id] but [keep] removed: the copies an update replaced. */
+    private fun dropOtherCopies(id: String, keep: File) {
+        root.listFiles { f -> f.extension == "pmtiles" && idOf(f) == id && f.name != keep.name }.orEmpty().forEach { it.delete() }
+    }
 
     /** Installed archives: id -> file. Anything in the folder counts, indexed or not (a dropped-in
-     *  test archive still renders); the index only adds the bbox. */
+     *  test archive still renders); the index only adds the bbox. Of two copies of one id (an update
+     *  cut off before it removed the old one) the newer counts. */
     fun installed(): Map<String, File> =
-        root.listFiles { f -> f.extension == "pmtiles" }.orEmpty().associateBy { it.nameWithoutExtension }
+        root.listFiles { f -> f.extension == "pmtiles" }.orEmpty()
+            .groupBy { idOf(it) }
+            .mapValues { (_, copies) -> copies.maxBy { generationOf(it) } }
 
     fun installedIds(): Set<String> = installed().keys
 
+    /** The manifest, or an empty list when it cannot be read. For the map's own lookups, which
+     *  run on camera idle: a download asks [manifestOrNull], which can tell the two apart. */
     suspend fun manifest(manifestUrl: String): List<Region> {
         // The memo EXPIRES. A bake publishes a new revision while the app is running, and a process
         // that lives for days would otherwise never see it: no Update offered, no delta taken.
@@ -290,29 +355,43 @@ abstract class PmtilesRegionStore(
         // A missing or unreachable manifest is remembered for a while: this runs on every camera
         // idle, and without the memo each pan retried the fetch.
         if (SystemClock.elapsedRealtime() - lastMissMs < MISS_MEMO_MS) return emptyList()
-        val fetched = withContext(Dispatchers.IO) {
-            runCatching {
-                val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                    .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
-                val arr = JSONObject(json).getJSONArray("regions")
-                (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    val b = o.getJSONArray("bbox") // [S, W, N, E]
-                    val d = o.optJSONObject("delta")
-                    Region(
-                        o.getString("id"), o.optString("name", o.getString("id")), o.getString("url"), o.optDouble("sizeMb", 0.0),
-                        b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3), o.optInt("rev"),
-                        d?.let { Delta(it.optInt("fromRev"), it.getString("url"), it.optDouble("sizeMb", 0.0)) },
-                    )
-                }
-            }.getOrDefault(emptyList())
-        }
-        if (fetched.isNotEmpty()) {
-            cached = fetched
-            cachedAtMs = SystemClock.elapsedRealtime()
-        } else lastMissMs = SystemClock.elapsedRealtime()
+        val fetched = fetchManifest(manifestUrl, http).orEmpty()
+        if (fetched.isNotEmpty()) remember(fetched) else lastMissMs = SystemClock.elapsedRealtime()
         return fetched
     }
+
+    /**
+     * The manifest for a download: the memo while it is fresh, else fetched now, and null when it
+     * cannot be read. A recent miss does not count here, and the read gets [MANIFEST_TIMEOUT_S]
+     * and a second try. An empty list from [manifest] can also mean unreachable, which a region
+     * download must not take for nothing published: it would call the region ready with no map.
+     */
+    suspend fun manifestOrNull(manifestUrl: String): List<Region>? {
+        cached?.let { if (SystemClock.elapsedRealtime() - cachedAtMs < MANIFEST_TTL_MS) return it }
+        val fetched = fetchManifest(manifestUrl, manifestHttp)
+            ?: run { kotlinx.coroutines.delay(MANIFEST_RETRY_MS); fetchManifest(manifestUrl, manifestHttp) }
+        if (!fetched.isNullOrEmpty()) remember(fetched)
+        return fetched
+    }
+
+    private fun remember(regions: List<Region>) {
+        cached = regions
+        cachedAtMs = SystemClock.elapsedRealtime()
+        lastMissMs = 0L
+    }
+
+    private suspend fun fetchManifest(url: String, client: OkHttpClient): List<Region>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val json = client.newCall(Request.Builder().url(url).build()).execute()
+                .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
+            parseManifest(json)
+        }.getOrNull()
+    }
+
+    // The manifests are a few hundred KB: past the shared client's 12 s on a slow link.
+    private val manifestHttp: OkHttpClient = http.newBuilder()
+        .callTimeout(MANIFEST_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
 
     /** The ONE source URI for [center]: the smallest installed archive covering it, else the smallest
      *  manifest region covering it. One, not every match: regions nest (a city test box inside its
@@ -373,9 +452,9 @@ abstract class PmtilesRegionStore(
      *  leaves the region as it was (the Update button used to delete first, 2026-09-22). */
     suspend fun download(region: Region, replace: Boolean = false, active: () -> Boolean = { true }, onProgress: (Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
         downloadMutex.withLock {
-            if (!replace && fileFor(region.id).exists()) { onProgress(100); return@withLock true }
+            if (!replace && installed()[region.id] != null) { onProgress(100); return@withLock true }
             root.mkdirs()
-            val file = fileFor(region.id)
+            val file = nextFileFor(region.id)
             val tmp = File(root, "${region.id}.pmtiles.tmp")
             runCatching {
                 downloadHttp.newCall(Request.Builder().url(region.url).build()).execute().use { resp ->
@@ -399,6 +478,7 @@ abstract class PmtilesRegionStore(
                 }
                 check(tmp.length() > 127 && tmp.inputStream().use { s -> ByteArray(7).let { s.read(it); String(it) } } == "PMTiles") { "not a PMTiles archive" }
                 check(tmp.renameTo(file)) { "rename failed" }
+                dropOtherCopies(region.id, file)
                 synchronized(indexLock) {
                     writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e)))
                     writeRev(region.id, region.rev)
@@ -406,7 +486,11 @@ abstract class PmtilesRegionStore(
                 }
                 onProgress(100)
                 true
-            }.getOrElse { tmp.delete(); false }
+            }.getOrElse { e ->
+                android.util.Log.w("VelaRegion", "${region.id}: $folder download failed (${e.javaClass.simpleName})")
+                tmp.delete()
+                false
+            }
         }
     }
 
@@ -478,10 +562,15 @@ abstract class PmtilesRegionStore(
                         // local: every live tile is already here, so it costs a pass over the file
                         // and nothing on the network, and the result is the layout the bake
                         // publishes. A refusal is fine - the archive is correct either way.
+                        // The patched file keeps its name: the map goes on reading the old
+                        // directory it holds in memory, whose tiles are all still in the file, until
+                        // the app restarts. A compaction is a new file and takes a new name.
                         if (carried > file.length() / DEAD_LIMIT_DIVISOR || compactAlways()) {
-                            when (val c = PmtilesCompact.compact(file)) {
+                            val into = nextFileFor(region.id)
+                            when (val c = PmtilesCompact.compact(file, into)) {
                                 is PmtilesCompact.Outcome.Done -> {
                                     carried = 0
+                                    dropOtherCopies(region.id, into)
                                     log("${region.id}: compacted ${c.beforeBytes / 1024} KB to ${c.afterBytes / 1024} KB")
                                 }
                                 is PmtilesCompact.Outcome.Refused ->
@@ -513,9 +602,9 @@ abstract class PmtilesRegionStore(
             runCatching {
                 root.mkdirs()
                 check(tmp.length() > 127 && tmp.inputStream().use { s -> ByteArray(7).let { s.read(it); String(it) } } == "PMTiles") { "not a PMTiles archive" }
-                val file = fileFor(id)
-                file.delete()
+                val file = nextFileFor(id)
                 if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                dropOtherCopies(id, file)
                 synchronized(indexLock) {
                     writeIndex(readIndex() + (id to box))
                     writeRev(id, rev)
@@ -527,7 +616,7 @@ abstract class PmtilesRegionStore(
     }
 
     fun delete(id: String) {
-        fileFor(id).delete()
+        root.listFiles { f -> f.extension == "pmtiles" && idOf(f) == id }.orEmpty().forEach { it.delete() }
         synchronized(indexLock) { writeIndex(readIndex() - id); writeRev(id, 0); writeDead(id, 0) }
     }
 
@@ -537,6 +626,18 @@ abstract class PmtilesRegionStore(
 
     /** The manifest rev the installed archive came from (0 for archives older than revs). */
     fun installedRev(id: String): Int = synchronized(indexLock) { readRevs().optInt(id, 0) }
+
+    /** The newest manifest rev among the installed archives that belong to routing region
+     *  [region]: the one with its id and every one whose box center it covers, the rule its Update
+     *  refreshes by. [skip] leaves out grid cells' slices, which have their own row; the world
+     *  basemap never counts. 0 when none is installed. */
+    fun newestRevFor(region: RoutingRegion, skip: Set<String> = emptySet()): Int {
+        val index = readIndex()
+        return installedIds()
+            .filter { id -> id !in skip && id != BasemapTileStore.WORLD_ID }
+            .filter { id -> id == region.id || index[id]?.let { b -> region.covers((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) } == true }
+            .maxOfOrNull { installedRev(it) } ?: 0
+    }
 
     /** Installed archives whose manifest rev is newer than the installed one. */
     fun updatable(manifest: List<Region>): List<Region> {
@@ -593,13 +694,37 @@ abstract class PmtilesRegionStore(
         app.vela.core.util.AtomicFiles.writeText(indexFile, arr.toString())
     }
 
-    private companion object {
+    companion object {
+        /** The region id of an archive file: `<id>.pmtiles` or a later copy, `<id>@<n>.pmtiles`. */
+        fun idOf(f: File): String = f.nameWithoutExtension.substringBefore('@')
+
+        /** Which copy of its id [f] is: 0 for `<id>.pmtiles`, n for `<id>@<n>.pmtiles`. */
+        internal fun generationOf(f: File): Long = f.nameWithoutExtension.substringAfter('@', "0").toLongOrNull() ?: 0L
+
+        /** A `{regions:[...]}` manifest's rows. Throws on anything that is not one. */
+        internal fun parseManifest(json: String): List<Region> {
+            val arr = JSONObject(json).getJSONArray("regions")
+            return (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val b = o.getJSONArray("bbox") // [S, W, N, E]
+                val d = o.optJSONObject("delta")
+                Region(
+                    o.getString("id"), o.optString("name", o.getString("id")), o.getString("url"), o.optDouble("sizeMb", 0.0),
+                    b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3), o.optInt("rev"),
+                    d?.let { Delta(it.optInt("fromRev"), it.getString("url"), it.optDouble("sizeMb", 0.0)) },
+                )
+            }
+        }
+
         /** Installed archives mounted at once by [sourcesFor]: each is three layers, and a
          *  state-wide view over small cells would otherwise mount dozens. */
-        const val MAX_MOUNTED = 8
-        const val MISS_MEMO_MS = 10 * 60 * 1000L
+        private const val MAX_MOUNTED = 8
+        private const val MISS_MEMO_MS = 10 * 60 * 1000L
+        /** A download's manifest read, per try, and the pause before the second try. */
+        private const val MANIFEST_TIMEOUT_S = 30L
+        private const val MANIFEST_RETRY_MS = 2_000L
         /** Dead space a patched archive may carry before it is rewritten without it. */
-        const val DEAD_LIMIT_DIVISOR = 5
+        private const val DEAD_LIMIT_DIVISOR = 5
 
         /** `adb shell setprop debug.vela.compact true` rewrites after EVERY patch, so the rewrite
          *  can be watched on a device without waiting for a tenth update. The same escape hatch as
@@ -611,6 +736,6 @@ abstract class PmtilesRegionStore(
         }.getOrDefault("") == "true"
         /** How long a fetched catalog is reused. Bakes are daily at most, so an hour is plenty and
          *  still cheap: this runs on camera idle, not per frame. */
-        const val MANIFEST_TTL_MS = 60 * 60 * 1000L
+        private const val MANIFEST_TTL_MS = 60 * 60 * 1000L
     }
 }

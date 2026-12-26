@@ -11,6 +11,9 @@ says so.
 
 ### December 2026
 
+- A Takeout list import runs under the download service's foreground notice and stops on a
+  Cancel in Saved places settings, keeping what it found (SPEC 5.7). A 2,000-row list is
+  about a quarter hour, which the process could not be sure to survive before.
 - The car map after a switch from night to day kept the night's labels, white on a dark halo,
   until the style loaded again: the night palettes color every label and the day palette leaves
   Liberty's own. The renderer now puts the style's own paint back before each palette
@@ -564,6 +567,13 @@ Once listed as dead and since fixed. Do not trust older notes that say otherwise
 - Street View. It works when Vela draws the tiles (below).
 
 ### Routing and navigation
+
+- Saying Google's last turn between a parking lot's aisles. Google's directions for a business
+  end with that turn as a step (the Davis Food Co-op from downtown Davis, December 2026: a bare
+  left 26 m before the end), and putting it into Vela's steps was built. Google Maps itself, on
+  a mock drive along that same line, said "Then you'll turn right into the parking lot", "Turn
+  right into the parking lot" and "Davis Food Co-op is on the right", and nothing for the aisle
+  turn. Vela already leaves it unsaid, as Google does.
 
 - Always snapping a route through sampled points of Google's line. With dense OSRM vias, a
   via that lands on a turn is swallowed and about 1 named turn in 10 is lost. A sampled

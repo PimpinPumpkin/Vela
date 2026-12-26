@@ -1,0 +1,93 @@
+# Guidance lines for the pronunciation check (tools/pronunciation/listen_check.py), written the way
+# the turn list shows them. SpokenLinesTest turns each into the fragments the voice is given
+# (EnNavStrings.expandForSpeech, SpeechText.speechFragments). Streets are from the fixture areas
+# only: Davis and Sacramento CA, San Francisco, Wilmington DE, the District of Columbia. Exit
+# numbers are made up.
+#
+# Davis
+Turn left onto W Covell Blvd
+In 500 feet, turn right onto Russell Blvd
+Turn right onto Pole Line Rd
+Keep left to stay on Mace Blvd
+Take exit 72B toward Richards Blvd
+Turn left onto Anderson Rd
+Turn right onto Arboretum Dr
+At the roundabout, take the 2nd exit onto Hutchison Dr
+Turn left onto F St
+Turn right onto 5th St
+Merge onto I-80 E toward Sacramento
+Take the ramp on the right toward CA-113 N
+# Sacramento
+Turn left onto J St
+Turn right onto Capitol Mall
+Keep right to stay on US-50 E
+Take exit 6A for 65th St
+Turn right onto Market Street
+Turn left onto Freeport Blvd
+Turn right onto Howe Ave
+Turn left onto Watt Ave
+Continue onto Garden Hwy
+Turn left onto Northgate Blvd
+Turn right onto Fruitridge Rd
+Turn left onto Del Paso Blvd
+Take the ramp onto CA-99 S
+Turn right onto Marconi Ave
+Turn left onto Florin Rd
+Turn right onto El Camino Ave
+# San Francisco
+Turn left onto Van Ness Ave
+Turn right onto Geary Blvd
+Turn left onto Divisadero St
+Continue onto Lombard St
+Turn right onto The Embarcadero
+Turn left onto Octavia Blvd
+Turn right onto Valencia St
+Turn left onto Gough St
+Turn right onto Guerrero St
+Turn left onto Cesar Chavez St
+Turn right onto Junipero Serra Blvd
+Turn left onto Masonic Ave
+Turn right onto Duboce Ave
+Turn left onto Stanyan St
+Turn right onto Noriega St
+Turn left onto Taraval St
+Turn right onto Sansome St
+Merge onto US-101 N
+Take the ramp on the left toward I-280 S
+# Wilmington DE
+Turn left onto Delaware Ave
+Turn right onto Kirkwood Hwy
+Turn left onto Lovering Ave
+Turn right onto Shipley Rd
+Turn left onto Foulk Rd
+Turn right onto Naamans Rd
+Turn left onto Governor Printz Blvd
+Merge onto I-95 N
+Take exit 7B toward DE-52
+Keep right to stay on I-495 S
+# District of Columbia
+Turn left onto Constitution Ave NW
+Turn right onto Independence Ave SW
+Turn left onto K St NW
+Turn right onto 16th St NW
+Turn left onto Benning Rd NE
+Turn right onto Nannie Helen Burroughs Ave NE
+Turn left onto Martin Luther King Jr Ave SE
+Continue onto Rock Creek Pkwy
+Turn right onto MacArthur Blvd NW
+Turn left onto Foxhall Rd NW
+Turn right onto Reservoir Rd NW
+Merge onto I-695 toward I-295 S
+Take exit 1C toward 11th St
+# Numbers, times, lanes
+In a quarter mile, turn right
+In 1.5 miles, take exit 23B
+In 2 miles, keep left at the fork
+Use the right 2 lanes to take exit 405A
+Continue for 12 miles
+In 800 feet, turn left onto 128th St
+You will arrive at about 5:49 PM
+The store closes at 6:00 PM
+At the next light, turn left
+Make a U-turn
+Your destination is on the right

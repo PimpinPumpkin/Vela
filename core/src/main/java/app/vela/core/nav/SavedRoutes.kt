@@ -1,6 +1,7 @@
 package app.vela.core.nav
 
 import app.vela.core.model.LatLng
+import app.vela.core.model.Place
 import app.vela.core.model.SavedRoute
 import app.vela.core.model.TravelMode
 import kotlin.math.cos
@@ -33,6 +34,12 @@ object SavedRoutes {
     const val MAX_STOPS = 10
     private const val STEP_M = 25.0
     private const val END_SKIP_M = 150.0
+
+    /** Where a saved route opens from: the place it was planned from, at the start of its line, or
+     *  null for one planned from the phone's position (no start name), which starts from wherever
+     *  the phone is now. */
+    fun startOf(r: SavedRoute): Place? =
+        r.originLabel.trim().takeIf { it.isNotEmpty() }?.let { Place(id = "saved-route:${r.id}:start", name = it, location = r.origin) }
 
     /** A run is started from the list, never offered as an alternate: that would add its stops to
      *  a plain trip. */

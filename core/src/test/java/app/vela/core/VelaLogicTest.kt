@@ -160,7 +160,7 @@ class NavEngineTest {
             state = n
             ev.filterIsInstance<NavEvent.Speak>().forEach { speaks += it.text }
         }
-        val merges = speaks.filter { it.contains("Merge onto") }
+        val merges = speaks.filter { it.contains("Merge onto", ignoreCase = true) }
         assertTrue("merge should be announced, got: $speaks", merges.isNotEmpty())
         assertTrue("merge spoken at most twice (near + turn-now), got: $merges", merges.size <= 2)
     }
@@ -197,7 +197,7 @@ class NavEngineTest {
             state = n
             ev.filterIsInstance<NavEvent.Speak>().forEach { speaks += it.text }
         }
-        val ramps = speaks.filter { it.contains("Take the ramp") }
+        val ramps = speaks.filter { it.contains("Take the ramp", ignoreCase = true) }
         assertTrue("expected multiple ramp prompts, got: $speaks", ramps.size >= 2)
         assertTrue("the FIRST prompt carries the sign destination: ${ramps.first()}", ramps.first().contains("toward CA-99 North"))
         ramps.drop(1).dropLast(1).forEach {

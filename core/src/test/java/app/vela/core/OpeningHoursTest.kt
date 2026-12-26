@@ -76,4 +76,19 @@ class OpeningHoursTest {
         assertNull(OpeningHours.statusAt(listOf("Monday: whenever we feel like it"), mon(12)))
         assertNull(OpeningHours.statusAt(emptyList(), mon(12)))
     }
+
+    @Test fun minutesUntilTheNextOpening() {
+        assertEquals(0, OpeningHours.minutesUntilOpen(lateStore, mon(23)))
+        assertEquals(0, OpeningHours.minutesUntilOpen(lateStore, mon(0, 30))) // yesterday's interval
+        assertEquals(15, OpeningHours.minutesUntilOpen(lateStore, mon(5, 45)))
+        // Google's own spacing: a narrow no-break space before AM and PM.
+        val split = listOf("Monday: 11\u202FAM–2\u202FPM, 5–9\u202FPM", "Tuesday: Closed", "Wednesday: 7\u202FAM–3\u202FPM")
+        assertEquals(20, OpeningHours.minutesUntilOpen(split, mon(16, 40))) // the evening shift
+        assertEquals(0, OpeningHours.minutesUntilOpen(split, mon(17, 0)))
+        // After Monday's close: Tuesday is closed, so Wednesday at 7 AM.
+        assertEquals(3 * 60 + 24 * 60 + 7 * 60, OpeningHours.minutesUntilOpen(split, mon(21, 0)))
+        assertNull(OpeningHours.minutesUntilOpen(listOf("Monday: Closed"), mon(12)))
+        assertNull(OpeningHours.minutesUntilOpen(listOf("lundi: 07:00–19:00"), mon(6)))
+        assertNull(OpeningHours.minutesUntilOpen(emptyList(), mon(6)))
+    }
 }

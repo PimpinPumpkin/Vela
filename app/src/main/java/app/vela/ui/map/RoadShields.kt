@@ -53,19 +53,46 @@ internal object RoadShields {
         ["gb-trunk", "gb-primary", "ie-national", "e-road", "ca-transcanada"], "green",
         ["match", ["get", "class"], ["motorway"], "blue", "road"]]"""
 
-    fun install(style: Style, d: Float, basemapSource: String?) {
+    /** The shield images at density [d], by name; the car map adds the same at its own scale. */
+    fun images(d: Float): Map<String, Bitmap> {
+        val out = LinkedHashMap<String, Bitmap>()
         for ((n, w) in WIDTHS) {
-            style.addImage("vela-shield-us-interstate_$n", shield(w, d, fill = 0xFF1F5AA8.toInt(), band = 0xFFC62828.toInt(), edge = 0xFFFFFFFF.toInt()))
-            style.addImage("vela-shield-us-highway_$n", shield(w, d, fill = 0xFFFFFFFF.toInt(), band = null, edge = 0xFF3C4043.toInt()))
+            out["vela-shield-us-interstate_$n"] = shield(w, d, fill = 0xFF1F5AA8.toInt(), band = 0xFFC62828.toInt(), edge = 0xFFFFFFFF.toInt())
+            out["vela-shield-us-highway_$n"] = shield(w, d, fill = 0xFFFFFFFF.toInt(), band = null, edge = 0xFF3C4043.toInt())
             val badge = pill(w, d, H - 3f, fill = 0xFFFFFFFF.toInt(), edge = 0xFF3C4043.toInt())
-            style.addImage("vela-shield-us-state_$n", badge)
-            style.addImage("vela-shield-road_$n", badge)
-            style.addImage("vela-shield-blue_$n", pill(w, d, H - 3f, fill = 0xFF1F5AA8.toInt(), edge = 0xFFFFFFFF.toInt()))
-            style.addImage("vela-shield-green_$n", pill(w, d, H - 3f, fill = 0xFF1E7B45.toInt(), edge = 0xFFFFFFFF.toInt()))
+            out["vela-shield-us-state_$n"] = badge
+            out["vela-shield-road_$n"] = badge
+            out["vela-shield-blue_$n"] = pill(w, d, H - 3f, fill = 0xFF1F5AA8.toInt(), edge = 0xFFFFFFFF.toInt())
+            out["vela-shield-green_$n"] = pill(w, d, H - 3f, fill = 0xFF1E7B45.toInt(), edge = 0xFFFFFFFF.toInt())
         }
         for ((n, w) in EXIT_WIDTHS) {
-            style.addImage("vela-exit_$n", pill(w, d, 16f, fill = 0xFF1E7B45.toInt(), edge = 0xFFFFFFFF.toInt()))
+            out["vela-exit_$n"] = pill(w, d, 16f, fill = 0xFF1E7B45.toInt(), edge = 0xFFFFFFFF.toInt())
         }
+        return out
+    }
+
+    /** A route shield's image name ([images]) for the drive's own shields (`RouteShields`). */
+    fun routeIcon(type: app.vela.core.nav.ShieldType, text: String): String {
+        val kind = when (type) {
+            app.vela.core.nav.ShieldType.INTERSTATE -> "us-interstate"
+            app.vela.core.nav.ShieldType.US_ROUTE -> "us-highway"
+            app.vela.core.nav.ShieldType.STATE -> "us-state"
+            app.vela.core.nav.ShieldType.GENERIC -> "road"
+        }
+        return "vela-shield-${kind}_${text.length.coerceIn(1, 6)}"
+    }
+
+    /** The shield's text is white, on the Interstate's blue, and sits under its red band. */
+    fun lightText(type: app.vela.core.nav.ShieldType): Boolean = type == app.vela.core.nav.ShieldType.INTERSTATE
+
+    /** The shield's number size, dp. */
+    const val TEXT_DP = 11f
+
+    /** The Interstate number's drop under its band, in ems. */
+    const val INTERSTATE_TEXT_DROP = 0.22f
+
+    fun install(style: Style, d: Float, basemapSource: String?) {
+        for ((name, bmp) in images(d)) style.addImage(name, bmp)
         val common = arrayOf(
             PropertyFactory.iconSize(1f),
             PropertyFactory.textSize(11f),

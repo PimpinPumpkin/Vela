@@ -154,6 +154,8 @@ data class MapUiState(
     val speedLimitKmh: Double? = null, // posted limit of the current road (OSM maxspeed via the obf engine),
                                        // km/h; null = unknown/untagged/no offline graph → badge hidden.
                                        // Converted to the display unit at the badge.
+    val upcomingSpeedLimitKmh: Double? = null, // next posted limit change ahead on the active route (km/h)
+    val upcomingSpeedLimitDistM: Double? = null, // distance ahead to that change (meters)
     val navStarved: Boolean = false, // navigating but guidance hasn't received a usable (GPS, ≤50 m
                                      // accuracy) fix in a while — drives the "Searching for GPS" chip
                                      // when coarse fixes keep the ordinary stale timer from firing
@@ -448,6 +450,12 @@ data class MapUiState(
     // Installed region data with a newer bake published: region id -> which pieces ("routing",
     // "places", "map"). The place pack's own rev check stays as it was (poiPackRegions).
     val regionUpdates: Map<String, List<String>> = emptyMap(),
+    // A Takeout list import in flight: rows done and rows in all, for its row in Saved places
+    // settings with the Cancel. Null when none runs.
+    val takeoutProgress: Pair<Int, Int>? = null,
+    // MB the row's Update downloads for those pieces: a patch's size where one fits the installed
+    // revision, else the whole file. The place pack is added by regionUpdateMb.
+    val regionUpdateMb: Map<String, Double> = emptyMap(),
     val regionQueueLeft: Int = 0,
     val regionQueueTotal: Int = 0,
     val areaDownloadPct: Int? = null,                  // non-null while a map-area tile download runs
@@ -494,6 +502,15 @@ data class MapUiState(
  * [NavSession] (driven by the foreground service so it survives backgrounding);
  * this VM just starts/stops it and mirrors its state for the UI.
  */
+/** The star on the open place: saved under its id, or under the map label's id it had when the
+ *  star went on before the tap resolved ([MapUiState.sheetAlias]). The sheet takes Google's id
+ *  when the tap resolves, and a check by its id alone un-filled the star. */
+internal fun MapUiState.savedForSheet(): SavedPlace? {
+    val id = selected?.id ?: return null
+    val alias = sheetAlias?.takeIf { it.first == id }?.second
+    return saved.firstOrNull { it.id == id } ?: alias?.let { a -> saved.firstOrNull { it.id == a } }
+}
+
 @HiltViewModel
 class MapViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -542,9 +559,35 @@ class MapViewModel @Inject constructor(
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
+    private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Each installed region's "updated" date (yyyymmdd, [app.vela.offline.RegionBakeDate]): the
+     *  newest bake among its routing file, place pack, places and basemap archives. Read from disk
+     *  off the main thread by refreshRegionDates, never in a composable. Kept outside [MapUiState],
+     *  whose constructor is near the JVM's parameter limit. */
+    val regionDates: StateFlow<Map<String, Int>> = _regionDates.asStateFlow()
+
     private var destination: LatLng? = null
+    /** How good the fix the last directions started from was, in meters, for the drive's start
+     *  ([app.vela.core.nav.PoorStart]): infinite for a gray dot, null for a chosen start or a
+     *  simulated position. Set by [route]. */
+    @Volatile private var routeOriginAccM: Double? = null
+
+    /** The last real fix's own accuracy, in meters, before the position filter: the dot's
+     *  filtered accuracy is capped at 200 m and narrows as the same coarse network fix repeats,
+     *  so a start with only network fixes (a parking garage) read as a good fix. Null for a fix
+     *  with none. */
+    @Volatile private var lastFixRawAccM: Double? = null
+
+    /** How good the fix a route from the live location starts from is: the worse of the dot's
+     *  filtered accuracy and the last fix's own ([lastFixRawAccM]). */
+    private fun originFixAccuracyM(s: MapUiState): Double? =
+        listOfNotNull(s.myAccuracyM?.toDouble(), lastFixRawAccM).maxOrNull()
     private var mapCenter: LatLng? = null
     private var locationJob: Job? = null
+    /** The phone feed was stopped (or not started) because nothing reads it: no map on screen, no
+     *  drive, no transit guidance, no location test. Restarted when one of them comes back. */
+    private var liveFixesParked = false
 
     /** The dot's FreeFused while no drive is on: GPS, Wi-Fi and cell fixes and the steps between
      *  them ([app.vela.core.location.DotFix]). Main thread only: the location collector and the
@@ -557,6 +600,7 @@ class MapViewModel @Inject constructor(
                                                        // the snap is only re-run after moving ~a road-segment
     @Volatile private var lastLimitHitLoc: LatLng? = null // last fix that RESOLVED a limit — drives the
                                                           // "forget a stale limit after driving far off it" clear
+    @Volatile private var lastOverlayLimitHitLoc: LatLng? = null
     private var limitJob: Job? = null // single-flight the off-thread maxspeed snap
     private val noticePrefs = appContext.getSharedPreferences("vela_notices", Context.MODE_PRIVATE)
     // Notices shown by the adb `notice` command (DevCommands), to see one before it is pushed. Never
@@ -574,6 +618,8 @@ class MapViewModel @Inject constructor(
         override var destination: LatLng?
             get() = this@MapViewModel.destination
             set(v) { this@MapViewModel.destination = v }
+        override val routeOriginAccuracyM: Double? get() = this@MapViewModel.routeOriginAccM
+        override fun liveOriginAccuracyM(s: MapUiState): Double? = this@MapViewModel.originFixAccuracyM(s)
         override var controlsBox: DoubleArray?
             get() = this@MapViewModel.controlsBox
             set(v) { this@MapViewModel.controlsBox = v }
@@ -607,6 +653,8 @@ class MapViewModel @Inject constructor(
             this@MapViewModel.sanePosition(here, prev, lastSpeed, dt, outlierStreak)
         override fun gateMeasuredSpeed(raw: Float, dt: Double): Float? = this@MapViewModel.gateMeasuredSpeed(raw, dt)
         override fun onNavRoadLatin(map: Map<String, String>) = this@MapViewModel.onNavRoadLatin(map)
+        override fun onRouteRoadLatin(map: Map<String, String>) = this@MapViewModel.onRouteRoadLatin(map)
+        override fun clearRouteLatin() = this@MapViewModel.clearRouteLatin()
         override suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? = this@MapViewModel.roadLimitLookup(near)
     }
     private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
@@ -631,7 +679,20 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** The Latin names the routes shown and driven brought (`Route.roadNamesLatin`: an obf route's
+     *  `name:en`, Google's names for streets the map has in another script). They win over the
+     *  tiles' aliases in [MapUiState.roadNameLatin], and go at the drive's end. Above init: its
+     *  collector below adds to it. */
+    private var routeLatin: Map<String, String> = emptyMap()
+
     init {
+        // The route on screen brings its Latin names, in the preview as on the drive, so the step
+        // list, the card and the prepared opener show and say them from the start.
+        viewModelScope.launch {
+            _state.map { it.activeRoute?.roadNamesLatin.orEmpty() }
+                .distinctUntilChanged { a, b -> a === b }
+                .collect { onRouteRoadLatin(it) }
+        }
         // The drive's opening line is synthesized while its route preview is up (settled for
         // 1.5 s), so Start plays it instead of synthesizing during the fly-in: two voice threads
         // on the 4a's fast cores held the map to 5-7 fps in seconds 3-4 of every drive start.
@@ -712,13 +773,13 @@ class MapViewModel @Inject constructor(
                     app.vela.diag.TripNote.add(
                         "build: Vela ${app.vela.BuildConfig.VERSION_NAME} (${app.vela.BuildConfig.VERSION_CODE}), Android ${android.os.Build.VERSION.RELEASE}, " +
                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, voice ${_state.value.selectedEngine?.packageName ?: "system"}, " +
-                            "places ${app.vela.ui.MapPoiPrefs.placesSource.value}, icon ${app.vela.ui.PuckStyle.key()}",
+                            "places ${app.vela.ui.MapPoiPrefs.effectiveSource}, icon ${app.vela.ui.PuckStyle.key()}",
                     )
                     app.vela.diag.TripNote.add("settings: " + app.vela.diag.SettingsDump.line(appContext))
                     app.vela.diag.TripNote.add(
                         app.vela.core.replay.TripLog.routingNote(
                             app.vela.ui.Units.imperial.value, app.vela.core.data.RoutingPrefs.avoidTollsNow,
-                            app.vela.core.data.RoutingPrefs.avoidHighways, app.vela.core.data.RoutingPrefs.avoidFerries,
+                            app.vela.core.data.RoutingPrefs.avoidHighwaysNow, app.vela.core.data.RoutingPrefs.avoidFerriesNow,
                             app.vela.core.data.RoutingPrefs.googleTraffic, navSession.liveRechecks, _state.value.travelMode.name,
                         ),
                     )
@@ -780,6 +841,23 @@ class MapViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { app.vela.ui.AppVisibility.foreground.collect { app.vela.diag.TripNote.add(if (it) "app: on screen" else "app: off screen") } }
+        // The phone feed runs only while something reads it (SPEC 4.6, Fixes). Left running
+        // off screen it kept a 1 s GPS request registered for as long as the activity lived.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                app.vela.ui.AppVisibility.foreground,
+                navSession.state.map { it.navigating }.distinctUntilChanged(),
+                _state.map { it.transitNav != null || it.locationTestOn }.distinctUntilChanged(),
+            ) { fg, driving, other -> fg || driving || other }.distinctUntilChanged().collect { wanted ->
+                if (!wanted && locationJob != null) {
+                    locationJob?.cancel(); locationJob = null
+                    liveFixesParked = true
+                } else if (wanted && liveFixesParked) {
+                    liveFixesParked = false
+                    startLocation(resume = true)
+                }
+            }
+        }
         // The screen going off and on, and what covers the map (Settings, the turn wake's glance
         // screen, picture in picture): what the driver could see, for the recorded drive.
         viewModelScope.launch { app.vela.ui.AppVisibility.screenOn.drop(1).collect { app.vela.diag.TripNote.add(if (it) "screen: on" else "screen: off") } }
@@ -794,8 +872,10 @@ class MapViewModel @Inject constructor(
         startAutoParking()
         // "Place icons" picked in the Layers menu applies at once, not at the next pan: the
         // other place switches reach onPoiPrefsChanged from the screen, this one had no caller.
+        // "Use Vela without Google" changes what the map draws from too (MapPoiPrefs.effectiveSource).
         viewModelScope.launch {
-            androidx.compose.runtime.snapshotFlow { app.vela.ui.MapPoiPrefs.placesSource.value }.drop(1).collect { onPoiPrefsChanged() }
+            androidx.compose.runtime.snapshotFlow { app.vela.ui.MapPoiPrefs.placesSource.value to app.vela.ui.GoogleFree.on.value }
+                .drop(1).collect { onPoiPrefsChanged() }
         }
         viewModelScope.launch {
             _state.map { it.navStarved }.distinctUntilChanged().collect { app.vela.diag.TripNote.add(if (it) "gps: no usable fix" else "gps: fixes back") }
@@ -823,12 +903,13 @@ class MapViewModel @Inject constructor(
         }
         // Region bias for the scrape (gl=): the cell network's country is the honest "where is
         // the phone" signal (roaming-aware, no GPS wait, no permission), falling back to the
-        // locale's region. Refreshed each launch. Fixes the US-shaped results a non-US user got
-        // regardless of language (the gl half of issue #71); a US phone is byte-identical.
+        // device locale's region. Refreshed each launch. Fixes the US-shaped results a non-US user got
+        // regardless of language (the gl half of issue #71); a US phone is byte-identical. The device
+        // locale is Resources.getSystem()'s: Locale.getDefault() is the in-app language by now.
         (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.glRegion = runCatching {
             val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
             tm?.networkCountryIso?.takeIf { it.isNotBlank() } ?: tm?.simCountryIso?.takeIf { it.isNotBlank() }
-        }.getOrNull() ?: java.util.Locale.getDefault().country.takeIf { it.isNotBlank() }
+        }.getOrNull() ?: android.content.res.Resources.getSystem().configuration.locales.get(0)?.country?.takeIf { it.isNotBlank() }
         // A point's address (SPEC 3.1, Reverse geocoding): earlier answers in the cache folder, the
         // downloaded address packs before Nominatim, and no service asked while offline.
         (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.let { ds ->
@@ -1041,13 +1122,20 @@ class MapViewModel @Inject constructor(
         return LatLng(prev.lat + (here.lat - prev.lat) * k, prev.lng + (here.lng - prev.lng) * k)
     }
 
-    fun startLocation() {
+    /** Something reads the phone feed: the map on screen, a drive (one started on the car counts),
+     *  transit guidance, or a location test. */
+    private fun liveFixesWanted(): Boolean = app.vela.ui.AppVisibility.foreground.value ||
+        navSession.state.value.navigating || _state.value.transitNav != null || _state.value.locationTestOn
+
+    fun startLocation(resume: Boolean = false) {
         if (locationJob != null) return
         // Don't resurrect the live GPS collector mid-replay: replayTrip cancels+nulls locationJob so the
         // trace owns the puck, but a permission callback / MapScreen effect can re-call startLocation while
         // replaying — and a real fix would then overwrite myLocation+center, snapping the puck back to the
         // user's actual position. Replay's own `finally` calls startLocation() again once replaying=false.
         if (_state.value.replaying) return
+        // Nothing reads the feed: start it when something does (the observer in init).
+        if (!liveFixesWanted()) { liveFixesParked = true; return }
         // Simulated location (Settings → demo): pin the puck to the chosen point and DON'T collect real
         // GPS, so nothing leaks the real position. stopSimulateLocation() restarts the collector.
         app.vela.ui.SimLocation.point.value?.let { sim ->
@@ -1060,7 +1148,8 @@ class MapViewModel @Inject constructor(
         // Permission granted during the session (the locate button's ask, "Only this time"): that
         // was a request to see where the phone is, so the first fix takes the camera whatever the
         // start view.
-        if (!startHadPermission && _state.value.startHold) startAwaitsFix = true
+        // A restart on coming back is not that request: the camera stays where the user left it.
+        if (!resume && !startHadPermission && _state.value.startHold) startAwaitsFix = true
         locationJob = viewModelScope.launch {
             launch {
                 delay(8_000)
@@ -1317,6 +1406,7 @@ class MapViewModel @Inject constructor(
                     _state.value.let { s -> !s.navigating && s.selected == null && !s.directionsOpen && s.results.isEmpty() }
                 startAwaitsFix = false
                 FixAge.set(here, loc.elapsedRealtimeNanos)
+                lastFixRawAccM = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null
                 _state.update {
                     it.copy(
                         myLocation = here, myBearing = bearing, mySpeed = speed,
@@ -2169,6 +2259,8 @@ class MapViewModel @Inject constructor(
 
     /** Record an opened place so the search page can offer one-tap return to it. */
     private fun rememberRecentPlace(sp: SavedPlace) {
+        // A business that hides its address would come back from the recents at Google's stand-in point.
+        if (app.vela.core.search.UnlocatedPlaces.has(sp.featureId)) return
         recentPlaceStore.add(sp)
         _state.update { it.copy(recentPlaces = recentPlaceStore.recent()) }
     }
@@ -2308,15 +2400,22 @@ class MapViewModel @Inject constructor(
 
     fun toggleSave() {
         val p = _state.value.selected ?: return
+        // The star already on the open place, under the label's id when the tap resolved after it
+        // was put on (sheetAlias): a second tap takes that one off instead of adding another.
+        val held = _state.value.savedForSheet()
         // A pin or an address is kept as a label on its point; reopening it never looks up a listing.
         // A map label starred before its listing loaded gets the same mark, and is told apart by
         // its id (SavedPlace.awaitsListing): that one is looked up when it is next opened online.
-        savedStore.toggle(SavedPlace.of(p).copy(bare = !p.isListing()))
+        savedStore.toggle(held ?: SavedPlace.of(p).copy(bare = !p.isListing()))
         _state.update { it.copy(saved = savedStore.saved()) }
     }
 
     fun selectSaved(sp: SavedPlace) {
         if (consumeAssign(sp)) return
+        // Starred from a suggestion or a list row before its details loaded: kept as a point, but
+        // it carries its Google id, so it opens as that listing (selectPlace looks it up by the
+        // id), and the mark comes off when its details land.
+        if (sp.listingAwaitingDetails) { selectPlace(sp.toPlace()); return }
         // A contact's address from history opens as it was saved: the person's name and the address.
         // So does a saved pin or address (discussion #681): searching "505 2nd Street" on its own
         // point found a business in the same building and opened that under the saved row.
@@ -2519,7 +2618,7 @@ class MapViewModel @Inject constructor(
         val query = q.trim()
         if (query.length < 4 || app.vela.core.data.OfflineAddressStore.looksLikeAddress(query)) return emptyList()
         // The whole catalog: a chip switched off the rows is still a category when typed.
-        if (app.vela.ui.QuickCategories.catalog().any { it.query.equals(query, ignoreCase = true) }) return emptyList()
+        if (app.vela.ui.QuickCategories.isChipQuery(query)) return emptyList()
         // The Open now default's wording is only ever a kind of place's (#1027).
         if (_state.value.openNowAuto?.let { openNowAsked(it) == query } == true) return emptyList()
         fun named(p: Place) = app.vela.core.util.PlaceNames.match(p.name, query).let {
@@ -2555,9 +2654,41 @@ class MapViewModel @Inject constructor(
         // area" makes a new search, so a moved view is taken through that.
         val near = moreSearch?.takeIf { it.first.startsWith(base) || it.first == openNowAsked(base) }?.second?.let { plausibleBias(it) }
             ?: plausibleBias(mapCenter) ?: plausibleBias(s.myLocation)
+        // On by hand marks the list as the setting does: "Search this area" keeps Open now, and
+        // the chip is still on when the list comes back after a place is opened.
+        if (on && s.openNowAuto != base) _state.update { it.copy(openNowAuto = base) }
+        // "Include places opening soon" (#1027): the chip filters the plain answer the list holds,
+        // and Google's open now answer joins it only when too few of its places pass, once per
+        // search. Its places follow the list, which keeps its order: this list can be a name's.
+        if (app.vela.ui.OpenNowDefault.soonMinutes() > 0 && openNowBase == null) {
+            val plain = moreSearch?.takeIf { it.first == base }
+            if (on && plain != null && isOnline() && soonAsked != (base to near) && openSoonFew(s.results)) {
+                val view = narrowedTo
+                searchJob?.cancel()
+                searchJob = viewModelScope.launch {
+                    val have = _state.value.results
+                    _state.update { it.copy(searching = true) }
+                    val joined = openSoonJoin(base, near, plain.third, have, spread = app.vela.core.search.SearchKind.isKindQuery(base)) { extra ->
+                        app.vela.core.search.OpenSoon.join(have, extra, view, rank = false)
+                    }
+                    // A list that changed meanwhile ("More results") is left as it is, and the memo
+                    // goes with the dropped merge so a later toggle can top that list up.
+                    var dropped = false
+                    _state.update {
+                        dropped = it.results !== have
+                        it.copy(searching = false, results = if (!dropped) shownFromYou(it, joined.places) else it.results)
+                    }
+                    if (dropped) soonAsked = null
+                }
+            }
+            return
+        }
         if (on) {
-            runSearch(base + " " + appContext.getString(R.string.search_open_now_phrase), near, remember = false)
+            // Set first: the search reads it to know it asks the open now words.
             openNowBase = base
+            // The words after what is wanted, as the setting asks them, so "pizza near sacramento"
+            // still looks the town up alone.
+            runSearch(openNowAsked(base), near, remember = false)
         } else if (openNowBase != null) {
             openNowBase = null
             runSearch(base, near, remember = false)
@@ -2578,8 +2709,114 @@ class MapViewModel @Inject constructor(
      * whose top hit opens directions.
      */
     private fun startsOpenNow(q: String): Boolean =
-        app.vela.ui.OpenNowDefault.on.value && !googleOff() && !app.vela.core.data.google.SearchRefusal.held() && isOnline() && !_state.value.navigating &&
-            !openDirectionsOnResult && app.vela.core.search.SearchKind.isKindQuery(q)
+        app.vela.ui.OpenNowDefault.on.value && asksOpenNow() && app.vela.core.search.SearchKind.isKindQuery(q)
+
+    /** Whether a search can ask Google's open now answer: online, Google on and not refusing, no
+     *  drive, and not a "Navigate to" whose top hit opens directions. */
+    private fun asksOpenNow(): Boolean =
+        !googleOff() && !app.vela.core.data.google.SearchRefusal.held() && isOnline() && !_state.value.navigating && !openDirectionsOnResult
+
+    /** Whether fewer of [places] than `openSoonFew` pass the Open now filter with "Include places
+     *  opening soon" on (`OpenSoon.keeps`). */
+    private fun openSoonFew(places: List<Place>): Boolean {
+        val now = java.time.LocalDateTime.now()
+        val w = app.vela.ui.OpenNowDefault.soonMinutes()
+        return places.count { app.vela.core.search.OpenSoon.keeps(it, now, w) } < app.vela.ui.OpenNowDefault.fewBelow()
+    }
+
+    /** [places] for the Open now filter with "Include places opening soon" on, and how many pass. */
+    private class SoonJoin(val places: List<Place>, val kept: Int)
+
+    /**
+     * "Include places opening soon" (#1027) over [listed], what the list shows for Google's plain
+     * answer to [base]: the chip filters it, counting a place that opens within the window. When
+     * fewer than `openSoonFew` of its places pass (late at night most are closed), Google's open
+     * now answer (the words the chip asks without the setting) is asked once for this search and
+     * point ([soonAsked]) and [merge] joins it (`OpenSoon.join`). A failed or refused second
+     * search leaves [listed] as it was.
+     */
+    private suspend fun openSoonJoin(base: String, near: LatLng?, spanM: Double?, listed: List<Place>, spread: Boolean, merge: (List<Place>) -> List<Place>): SoonJoin {
+        val now = java.time.LocalDateTime.now()
+        val w = app.vela.ui.OpenNowDefault.soonMinutes()
+        fun kept(list: List<Place>) = list.count { app.vela.core.search.OpenSoon.keeps(it, now, w) }
+        val have = kept(listed)
+        if (have >= app.vela.ui.OpenNowDefault.fewBelow() || soonAsked == (base to near)) return SoonJoin(listed, have)
+        val extra = try {
+            dataSource.search(openNowAsked(base), near, spanM, rankFrom = rankBias(near)).places
+                .also { soonAsked = base to near }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        var merged = if (extra.isEmpty()) listed else merge(extra)
+        // Still short: the open now words around the view too, for a kind of place ([spreadOpenNow]).
+        if (spread && soonAsked == (base to near) && openSpreadWanted(merged)) {
+            val around = spreadOpenNow(openNowAsked(base), near, viewport, spanM)
+            if (around.isNotEmpty()) merged = merge(extra + around)
+        }
+        val joined = kept(merged)
+        // Counts only: how many of the plain answer passed, and what the open now answer added.
+        android.util.Log.i("VelaSearch", "open soon: $have of ${listed.size} pass, open now added ${merged.size - listed.size}, $joined pass")
+        return SoonJoin(merged, joined)
+    }
+    /** The search and point whose open now answer a list already joined ([openSoonJoin]); a new
+     *  answer published clears it. */
+    private var soonAsked: Pair<String, LatLng?>? = null
+
+    /** Whether fewer of [places] than `openSpreadFew` pass the Open now filter (with "Include places
+     *  opening soon", its window counts), so Google's open now answer is asked around the view. */
+    private fun openSpreadWanted(places: List<Place>): Boolean {
+        val now = java.time.LocalDateTime.now()
+        val w = app.vela.ui.OpenNowDefault.soonMinutes()
+        val few = app.vela.ui.AppTune.value("openSpreadFew", 10.0).toInt().coerceIn(1, 60)
+        return places.count { app.vela.core.search.OpenSoon.keeps(it, now, w) } < few
+    }
+
+    /**
+     * The open now [words] asked again around [near] (`OpenNowSpread`): one page at each of up to
+     * `openSpreadCells` spots on a grid of `openSpreadCellKm` cells inside [view], three at a
+     * time, ranked from where the search ranks. Google's open now answer is the open places among
+     * its best 60 or so for the window, and those sit near the window's middle, so late at night
+     * open places a few kilometers out were never in it. A spot that fails or is refused adds
+     * nothing. The grid covers [view] and the window [spanM] tall the search was asked over
+     * (`OpenNowSpread.area`). Empty when there is no other spot inside, or the dial is 0.
+     */
+    private suspend fun spreadOpenNow(words: String, near: LatLng?, view: DoubleArray?, spanM: Double?): List<Place> {
+        val at = near ?: return emptyList()
+        val max = app.vela.ui.AppTune.value("openSpreadCells", 8.0).toInt().coerceIn(0, 12)
+        val cellM = app.vela.ui.AppTune.value("openSpreadCellKm", 10.0).coerceIn(2.0, 50.0) * 1000
+        val area = app.vela.core.search.OpenNowSpread.area(view, at, spanM)
+        val cells = app.vela.core.search.OpenNowSpread.cells(area, at, cellM, max)
+        if (cells.isEmpty()) {
+            // Sizes only.
+            android.util.Log.i("VelaSearch", "open now spread: no spot (view ${view != null}, window ${spanM?.div(1000)?.toInt()} km, area ${area?.let { (it[2] - it[0]) * 111 }?.toInt()} km tall)")
+            return emptyList()
+        }
+        val rank = rankBias(at)
+        val gate = kotlinx.coroutines.sync.Semaphore(3)
+        val got = kotlinx.coroutines.coroutineScope {
+            cells.map { c ->
+                async {
+                    gate.withPermit {
+                        try {
+                            dataSource.searchMore(words, c.center, c.spanM, rank, fromPage = 0, pages = 1)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        val places = app.vela.core.data.CategoryFilter.applyIfEnabled(got.flatten().distinctBy { it.featureId ?: it.id })
+        // Counts only.
+        android.util.Log.i("VelaSearch", "open now spread: ${cells.size} spots of ${(cells.first().spanM / 1000).toInt()} km, ${got.count { it.isNotEmpty() }} answered, ${places.size} places")
+        return places
+    }
+    /** The view the list a search published was narrowed to ("Search this area"), else null. */
+    private var narrowedTo: DoubleArray? = null
 
     fun searchThisArea() {
         val here = plausibleBias(mapCenter)
@@ -2595,8 +2832,8 @@ class MapViewModel @Inject constructor(
         if (here != null) _state.update { it.copy(center = target, centerZoom = zoom) }
         // A list a pan minimized stays down until this search answers (#891): opened at once,
         // with the old results still in it, the map framed the old area first and then the new.
-        // A list the Open now default made keeps Open now in the new area (#1027).
-        runSearch(_state.value.query.trim(), here, expand = false, kindOpenNow = _state.value.openNowAuto != null)
+        // A list with Open now on, by the default or by hand, keeps it in the new area (#1027).
+        runSearch(_state.value.query.trim(), here, expand = false, keepOpenNow = _state.value.openNowAuto != null)
         val job = searchJob
         viewModelScope.launch {
             job?.join()
@@ -2727,6 +2964,9 @@ class MapViewModel @Inject constructor(
     private var offlineLatchJob: Job? = null
 
     private var lastValidated: Boolean? = null
+    /** The default network allowed whole region files at the last callback: Wi-Fi taking over
+     *  from mobile data changes this without the network ever losing its validation. */
+    private var lastWholeOk: Boolean? = null
     /** The default network the system last handed the callback. getActiveNetwork() answers null
      *  while the app's network access is BLOCKED (backgrounding, doze, app standby) even though the
      *  phone is online, which latched "offline" and stuck there (user 2026-10-03). */
@@ -2754,6 +2994,15 @@ class MapViewModel @Inject constructor(
                 lastValidated = validated
                 refreshBasemapArchive()
                 if (validated) viewModelScope.launch { delay(AUTO_PATCH_NET_DELAY_MS); maybeAutoPatch("network") }
+            }
+            // Wi-Fi joining while mobile data stays up: a file left waiting goes now.
+            val wholeOk = app.vela.ui.RegionUpdates.allowedNow(appContext).whole
+            if (wholeOk != lastWholeOk) {
+                val was = lastWholeOk
+                lastWholeOk = wholeOk
+                if (wholeOk && was == false && validated && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)) {
+                    viewModelScope.launch { delay(AUTO_PATCH_NET_DELAY_MS); maybeAutoPatch("wifi") }
+                }
             }
             if (!off) {
                 // Online applies IMMEDIATELY (and cancels a pending offline latch).
@@ -2850,7 +3099,7 @@ class MapViewModel @Inject constructor(
         }
         runCatching {
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) { lastDefaultNetwork = network; note("available", runCatching { cm.getNetworkCapabilities(network) }.getOrNull()); refresh() }
+                override fun onAvailable(network: android.net.Network) { lastDefaultNetwork = network; app.vela.core.net.NetHealth.networkChanged(); note("available", runCatching { cm.getNetworkCapabilities(network) }.getOrNull()); refresh() }
                 override fun onLost(network: android.net.Network) {
                     if (lastDefaultNetwork == network) lastDefaultNetwork = null
                     note("lost", null)
@@ -2890,7 +3139,7 @@ class MapViewModel @Inject constructor(
         val here = s.myLocation
         val routing = here != null && limitsOnPhone(here)
         return "data: routing " + (if (routing) "on phone" else "online only") +
-            ", map " + (if (s.basemapArchive != null) "on phone" else "streamed") +
+            ", map " + (if (app.vela.offline.BasemapPick.mounts(s.basemapArchive)) "on phone" else if (s.basemapArchive != null) "map cache" else "streamed") +
             ", places " + split(s.placesOverlays) +
             ", buildings " + split(s.buildingOverlays) +
             ", addresses " + split(s.addressOverlays) +
@@ -2966,9 +3215,17 @@ class MapViewModel @Inject constructor(
     // A tap's photos and reviews are single RPCs now; the pages load only when actually needed.)
 
     /** [kindOpenNow]: a search of the user's own, which the "Open now on by default" setting may
-     *  start with Open now on ([startsOpenNow]). Links, shares and other callers pass false. */
-    private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true, kindOpenNow: Boolean = false) {
+     *  start with Open now on ([startsOpenNow]). Links, shares and other callers pass false.
+     *  [keepOpenNow]: the list had Open now on ("Search this area"), so the search keeps it,
+     *  whatever the words and the setting. */
+    private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true, kindOpenNow: Boolean = false, keepOpenNow: Boolean = false) {
         if (q.isEmpty()) return
+        // The open now words of a search for a kind of place ([openNowBase] is what was typed),
+        // whose answer is spread over the view when it is short ([spreadOpenNow]). The words
+        // decide: with "open now" added, Google's answer can read as a name's list.
+        val openKind = !remember && openNowBase.let { it != null && it != q && app.vela.core.search.SearchKind.isKindQuery(it) }
+        // The window the user's own search was asked over: the camera framed its results since.
+        val searchedOver = if (openKind) openNowBase?.let { b -> moreSearch?.takeIf { it.first == b || it.first == openNowAsked(b) }?.third } else null
         // A search of any shape ends the typing. The autocomplete still out is dropped before the
         // coordinate and link branches, or it lands after them and fills the suggestions of a
         // query already answered.
@@ -3003,15 +3260,22 @@ class MapViewModel @Inject constructor(
             offlineLatchJob?.cancel()
             _state.update { if (it.offline) it.copy(offline = false) else it }
         }
+        // The Open now default's search with "Include places opening soon" on (#1027): Google's
+        // plain answer, which the chip filters ([openSoonJoin]). The mark stays on while it is
+        // asked, so the chip and the pins hold, and goes when nothing at all passes.
+        var soonFor: String? = null
         if (remember) {
             openNowBase = null // a search of the user's own: the chip's reworded one is over
             recentStore.add(q)
             // Settings > Search "Open now on by default" (#1027): a kind of place is asked the way
             // the Open now chip asks it, and the list opens with the chip on. The box and the
             // recents keep the user's words.
-            val openNow = kindOpenNow && !MapLinkParser.isShareLink(q) && startsOpenNow(q)
+            val openNow = !MapLinkParser.isShareLink(q) && (if (keepOpenNow) asksOpenNow() else kindOpenNow && startsOpenNow(q))
+            val soon = openNow && app.vela.ui.OpenNowDefault.soonMinutes() > 0
             _state.update { it.copy(recents = recentStore.recent(), openNowAuto = if (openNow) q else null) }
-            if (openNow) {
+            if (soon) {
+                soonFor = q
+            } else if (openNow) {
                 openNowBase = q
                 runSearch(openNowAsked(q), near, remember = false, expand = expand)
                 return
@@ -3106,6 +3370,7 @@ class MapViewModel @Inject constructor(
             // the "search does nothing offline" report) and search the on-device OSM index straight away.
             // Empty index = no area downloaded yet, so point the user at the download (issue #3).
             if (!isOnline()) {
+                if (soonFor != null) _state.update { it.copy(openNowAuto = null) } // offline: no chip by default (SPEC 5.6)
                 val (offline, haveArea) = withContext(Dispatchers.IO) {
                     val rawPois = runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near)) }.getOrDefault(emptyList())
                     // A pack POI usually carries no address of its own (OSM tags few), so the rows
@@ -3123,13 +3388,14 @@ class MapViewModel @Inject constructor(
                     // If it looks like a street address, geocode it too and lead with the address matches,
                     // and with the BUSINESSES standing at that address ahead of the bare house point:
                     // a typed address is usually a way of naming the shop on it.
-                    val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(q))
-                        runCatching { addressStore.geocode(q, near) }.getOrDefault(emptyList()) else emptyList()
+                    val addrs = runCatching { addressStore.lookup(q, near) }.getOrDefault(emptyList())
+                    // A name and a number that is also a house here goes after a place of that name.
+                    val leads = app.vela.core.data.OfflineAddressStore.leads(q, pois)
                     val atAddr = addrs.take(3).flatMap { a ->
                         runCatching { offlinePoiStore.near(a.location, OFFLINE_AT_ADDR_M) }.getOrDefault(emptyList())
                             .map { p -> if (p.address.isNullOrBlank()) p.copy(address = a.address ?: a.name) else p }
                     }
-                    val merged = (if (addrs.isNotEmpty()) atAddr + addrs + pois else pois + addrs).distinctBy { it.id }
+                    val merged = (if (leads) atAddr + addrs + pois else pois + addrs + atAddr).distinctBy { it.id }
                     // Counts only, never the query: which source answered an offline search.
                     android.util.Log.i("VelaOffline", "search: ${pois.size} places, ${addrs.size} addresses, ${atAddr.size} at the address")
                     val have = merged.isNotEmpty() ||
@@ -3168,15 +3434,22 @@ class MapViewModel @Inject constructor(
                 // card says why. The Open now wording means nothing to it: it gets the plain words.
                 var refused = false
                 val google = if (app.vela.ui.GoogleFree.on.value) null else try {
-                    dataSource.search(q, near, spanM, rankFrom = rankBias(near))
+                    unlessLinkDown { dataSource.search(q, near, spanM, rankFrom = rankBias(near)) }
                 } catch (e: app.vela.core.data.google.GoogleRefusedException) {
                     refused = true
                     null
                 }
                 val plain = if (refused) openNowBase?.takeIf { it != q } else null
-                if (plain != null) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
+                if (plain != null || (refused && soonFor != null)) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
                 if (refused) android.util.Log.i("VelaSearch", "google refused: the open search answers")
-                val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress, bounded = refused) { landmarkTop = it }
+                val asked = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress) { landmarkTop = it }
+                // Google's open now answer reaches a few kilometers from the window's middle. When
+                // too few of its places pass the filter, the same words are asked around the view.
+                val res = if (openKind && google != null && openSpreadWanted(asked.places)) {
+                    val around = spreadOpenNow(q, near, vp, maxOf(spanM ?: 0.0, searchedOver ?: 0.0))
+                    if (around.isEmpty()) asked
+                    else asked.copy(places = app.vela.core.search.OpenSoon.join(asked.places, around, view = null, rank = true), nameOrder = false, focus = null, focusedSingle = false)
+                } else asked
                 // A typed house address whose results carry no such house number: the search
                 // endpoint ranks by prominence over the window and answered "459 Ralston" typed
                 // from another state with businesses named Ralston. Google's autocomplete
@@ -3197,7 +3470,7 @@ class MapViewModel @Inject constructor(
                 // the view is more than RANK_NEAR_M from you and nothing in it carries the typed
                 // name, ask once around YOU; a close name match there replaces the far results.
                 // Category words never trigger it ("coffee" over Tokyo means Tokyo's coffee).
-                val homeHits = if (refused) emptyList() else homeNameHits(q, near, res.places)
+                val homeHits = if (refused || soonFor != null) emptyList() else homeNameHits(q, near, res.places)
                 if (homeHits.isNotEmpty()) {
                     android.util.Log.i("VelaSearch", "far view: ${homeHits.size} name match(es) near you replace ${res.places.size} far result(s)")
                     _state.update {
@@ -3213,7 +3486,12 @@ class MapViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                if (res.places.isNotEmpty() || geocoded.isNotEmpty()) {
+                // A business that hides its address (Place.locationHidden) is listed last for its
+                // phone, site and reviews, with no pin; never while picking a stop, an end or Home.
+                val unlocatedShown = _state.value.let { st ->
+                    if (st.pickingOrigin || st.pickingDest || st.pickingStop || st.assigningShortcut != null || st.navigating) emptyList() else res.unlocated
+                }
+                if (res.places.isNotEmpty() || geocoded.isNotEmpty() || unlocatedShown.isNotEmpty()) {
                     // ADDRESS queries: the on-device geocoder's exact house-number hits lead even
                     // when Google returned results (user 2026-07-15) - Google's keyless ranking
                     // for a local house number is weak, and a wrong-but-nonempty result set used
@@ -3255,6 +3533,18 @@ class MapViewModel @Inject constructor(
                     val shownPlaces = app.vela.core.search.AreaNarrow.inView(res.places, viewBox)
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
                     if (viewBox != null) android.util.Log.i("VelaSearch", "this area: ${shownPlaces.size} of ${res.places.size} result(s) are in the view")
+                    val google = addressFirst(geocoded, shownPlaces, near, ::carries)
+                    val listed = localAddrs + google + shownExtra + (if (viewBox == null) unlocatedShown else emptyList())
+                    // "Include places opening soon": Google's open now answer joins when too few pass,
+                    // inside the view this search was narrowed to, ranked as this answer was.
+                    soonAsked = null
+                    narrowedTo = viewBox
+                    val soon = if (soonFor != null && !refused) openSoonJoin(q, near, spanM, listed, spread = app.vela.core.search.SearchKind.isKindQuery(q)) { extra ->
+                        localAddrs + app.vela.core.search.OpenSoon.join(google, extra, viewBox, rank = !res.nameOrder, after = shownExtra)
+                    } else null
+                    if (soon != null && soon.kept == 0) {
+                        android.widget.Toast.makeText(appContext, R.string.search_open_now_none, android.widget.Toast.LENGTH_LONG).show()
+                    }
                     _state.update {
                         // Keep the directions DESTINATION (held in `selected`) while picking an origin/stop —
                         // else typing the origin query wiped the "To" and the panel showed an empty
@@ -3264,9 +3554,12 @@ class MapViewModel @Inject constructor(
                         // `offline` latched until relaunch; seen on-device 2026-07-09).
                         it.copy(
                             // Rows that ARE the typed address come nearest-first, ahead of everything else.
-                            results = shownFromYou(it, localAddrs + addressFirst(geocoded, shownPlaces, near, ::carries) + shownExtra), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false,
+                            results = shownFromYou(it, soon?.places ?: listed), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false,
+                            // The chip opens on unless nothing at all is open or opening soon.
+                            // The mark was set as the search started; a chip turned off meanwhile stays off.
+                            openNowAuto = if (soon == null) it.openNowAuto else it.openNowAuto.takeIf { soon.kept > 0 },
                             // Three full pages back = the window holds more; offer the next three.
-                            resultsMoreQuery = if (!refused && (res.places.size >= 40 || res.focus != null)) q else null, resultsLoadingMore = false,
+                            resultsMoreQuery = if (!refused && (asked.places.size >= 40 || res.focus != null)) q else null, resultsLoadingMore = false,
                             resultsBranches = res.focus != null, resultsBranchesLoaded = false,
                         )
                     }
@@ -3278,7 +3571,10 @@ class MapViewModel @Inject constructor(
                         (localAddrs + addressFirst(geocoded, res.places, near, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
                     } else landmarkTop?.let { top ->
                         val s = _state.value
-                        if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top)
+                        // A city, a state or a country is framed whole, as Google flies to it (OpenFarName.frame).
+                        val cfg = appContext.resources.configuration
+                        val frame = app.vela.core.search.OpenFarName.let { f -> f.frame(top, f.on(), cfg.screenWidthDp.toDouble(), cfg.screenHeightDp.toDouble()) }
+                        if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top, frame = frame)
                     }
                 } else {
                     // The Open now default found nothing open (#1027): the plain search instead, with
@@ -3291,6 +3587,8 @@ class MapViewModel @Inject constructor(
                         runSearch(auto, near, remember = false, expand = expand)
                         return@launch
                     }
+                    // Nothing to filter: the chip the opening-soon search kept on goes.
+                    if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
                     openDirectionsOnResult = false
                     linkMode = null
                     // Online SUCCEEDED but found nothing. Don't leave a blank screen (the "POI list just
@@ -3311,8 +3609,11 @@ class MapViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer search — don't run the fallback/error update on a dead job
             } catch (e: CalibrationNeededException) {
-                _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_needs_recalibration, e.message), searching = false) }
+                if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
+                _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_needs_recalibration, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
             } catch (e: Exception) {
+                // The opening-soon search failed: what follows is not its answer, so its chip goes.
+                if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
                 // Network/Google failure → fall back to the offline OSM index (POIs + address geocode, same
                 // as the straight-offline branch so an address still resolves when the scrape times out).
                 val offline = offlineSearch(q, near)
@@ -3325,9 +3626,9 @@ class MapViewModel @Inject constructor(
                         runCatching { offlinePoiStore.count() > 0 || addressStore.count() > 0 || addressStore.streetCount() > 0 }.getOrDefault(false)
                     }
                     val msg = if (haveArea) appContext.getString(R.string.mapvm_offline_no_match, q) else appContext.getString(R.string.mapvm_offline_no_data)
-                    _state.update { it.copy(status = msg, searching = false) }
+                    _state.update { it.copy(status = msg, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
                 } else {
-                    _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_failed_reason, e.message), searching = false) }
+                    _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, searching = false) }
                 }
             }
         }
@@ -3348,72 +3649,130 @@ class MapViewModel @Inject constructor(
     private val archiveHttp by lazy { http.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build() }
 
     /** The open search ([MapDataSource.searchOpen], Photon) beside Vela's own places data: a search
-     *  with Google off, and one Google refuses (SPEC 5.6), which waits for Photon only as long as
-     *  `openSearchWaitMs` allows ([bounded]). [onLandmark] gets a top hit named exactly as typed
-     *  over a wide view, which opens on its own. */
-    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, bounded: Boolean = false, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult {
+     *  with Google off, and one Google refuses (SPEC 5.6). Photon is waited for only as long as
+     *  `openSearchWaitMs` allows (`OpenSearchWait`). [onLandmark] gets a top hit named exactly as
+     *  typed over a wide view, or a far city named as typed close in (`OpenFarName`), which opens
+     *  on its own. */
+    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult = kotlinx.coroutines.coroutineScope {
         // Without Google the online answer is Photon (OSM names and addresses, no
         // categories), so the downloaded places the map draws (Overture, AllThePlaces,
-        // OSM) and the place packs are searched too and lead: "Restaurants" with Google
+        // OSM) and the place packs are searched too: "Restaurants" with Google
         // off used to return whatever Photon matched by name (issue #626).
         // A CATEGORY search without Google is answered by Vela's data alone when it has
         // anything; Photon is asked only for names and addresses, or when Vela has nothing.
         // Without Google, over a wide view, a top hit NAMED exactly what was typed opens on
         // its own, as Google's does ("eiffel tower" from the whole world goes to Paris,
         // issue #652) instead of framing pins on three continents.
-        val t0 = System.currentTimeMillis()
+        val category = app.vela.core.data.OfflineRank.isCategoryQuery(q)
+        // A NAME asks Photon at once, beside Vela's own data (dial `openNameLead`, issue #1151):
+        // one after the other, the two took seconds each, and Vela's partial matches near the
+        // view ("Air Berlin Technik" for "Berlin") answered alone and hid the city.
+        val nameLeads = app.vela.ui.AppTune.on("openNameLead", true)
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        var openMs = -1L
+        val early = if (nameLeads && !category) async {
+            app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)).also { openMs = android.os.SystemClock.elapsedRealtime() - t0 }
+        } else null
         val local = googleFreeLocal(q, near, viewSpanM)
-        val localMs = System.currentTimeMillis() - t0
-        // A NAME that Vela's own data finds near the view is answered from it alone
-        // (issue #647): the open geocoder is two requests to a public server, took
-        // most of ten seconds, and its hits for the same name in other towns made
-        // the map fly out from the one on screen. It is still asked when nothing
-        // near matches, and for addresses, which it knows better.
-        // "Near" is capped at a city (issue #652): from a whole-world view every hit was
-        // "inside the view", so any business named for the Eiffel Tower answered alone
-        // and the open geocoder, which knows the real one, was never asked.
+        val localMs = android.os.SystemClock.elapsedRealtime() - t0
+        // With `openNameLead` off, a NAME that Vela's own data finds near the view is answered
+        // from it alone (issue #647). "Near" is capped at a city (issue #652): from a whole-world
+        // view every hit was "inside the view", so any business named for the Eiffel Tower
+        // answered alone and the open geocoder, which knows the real one, was never asked.
         val nearM = maxOf(viewSpanM ?: 0.0, GOOGLE_FREE_NEAR_M).coerceAtMost(GOOGLE_FREE_NEAR_CAP_M)
         val wideView = (viewSpanM ?: 0.0) > GOOGLE_FREE_WIDE_M
         val localNear = if (near == null) 0 else local.count { it.location.distanceTo(near) <= nearM }
-        val category = app.vela.core.data.OfflineRank.isCategoryQuery(q)
-        val alone = local.isNotEmpty() && (category || (!isAddress && localNear > 0))
-        android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${if (alone) "not asked" else "asked"}")
-        if (alone) return app.vela.core.model.SearchResult(q, local)
-        val asked = if (bounded) app.vela.core.model.SearchResult(q, app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)))
-        else dataSource.searchOpen(q, near, rankFrom = rankBias(near))
-        return asked.let { r ->
-            // A kind of place keeps to the area searched, the open search's hits too.
-            val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
-            val open = (if (category) app.vela.core.data.OfflineRank.within(r.places, near, areaM) else r.places).filterNot { p ->
-                local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 }
-            }
+        val alone = local.isNotEmpty() && (category || (early == null && !isAddress && localNear > 0))
+        if (alone) {
+            android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder not asked")
+            return@coroutineScope app.vela.core.model.SearchResult(q, local)
+        }
+        val asked = early?.await() ?: app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)).also { openMs = android.os.SystemClock.elapsedRealtime() - t0 - localMs }
+        android.util.Log.i(
+            "VelaSearch",
+            "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${asked.size} hit(s) in $openMs ms " +
+                "(${if (early != null) "beside" else "after"} own data); answered in ${android.os.SystemClock.elapsedRealtime() - t0} ms",
+        )
+        // A kind of place keeps to the area searched, the open search's hits too.
+        val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
+        val inArea = if (category) app.vela.core.data.OfflineRank.within(asked, near, areaM) else asked
+        if (wideView && !category) {
             // Zoomed out, the geocoder's ranking (fame, importance) leads: a landmark is
-            // what a name typed over a continent means. Close in, Vela's own places lead.
-            // Over a wide view Vela's own hits are matches near the PHONE, not the place
-            // meant; only those carrying every typed word stay, five at most.
+            // what a name typed over a continent means. Over a wide view Vela's own hits are
+            // matches near the PHONE, not the place meant; only those carrying every typed word
+            // stay, five at most.
+            val open = inArea.filterNot { p -> local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 } }
             val words = q.lowercase().split(Regex("\\W+")).filter { it.length > 1 }
             val localWide = local.filter { l -> words.all { w -> l.name.lowercase().contains(w) } }.take(5)
             fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-            if (wideView && !category) open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
-            r.copy(places = if (wideView && !category) open + localWide else local + open)
+            open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
+            return@coroutineScope app.vela.core.model.SearchResult(q, open + localWide)
         }
+        // Close in: Photon's first hit and its hits named as typed, then Vela's own places, then
+        // Photon's other hits (OpenSearchMerge). A kind of place keeps Vela's own places first.
+        val merged = app.vela.core.search.OpenSearchMerge.close(q, inArea, local, nameLeads && !category)
+        // A city named as typed, far from the view, opens on its own as over a wide view
+        // (OpenFarName, dial `openFarNameAlone`, issue #1151): listed, the camera framed the rows
+        // near the view. The lead row is that hit, or Vela's own copy of it.
+        val far = if (category) null else app.vela.core.search.OpenFarName.let { f ->
+            f.alone(q, inArea, local, near, viewSpanM, f.on(), f.minKm())
+        }
+        if (far != null) {
+            android.util.Log.i("VelaSearch", "without google: the open geocoder's first hit is a far place named as typed; it opens on its own")
+            onLandmark(if (nameLeads) merged.first().let { if (it.osmKind == null) it.copy(osmKind = far.osmKind) else it } else far)
+        }
+        app.vela.core.model.SearchResult(q, merged)
     }
 
     /** Search without Google: Vela's own places (downloaded, or streamed where nothing is) and the
      *  place packs, ranked together, within the area searched: `OfflineRank.CATEGORY_MAX_M` (100 km)
-     *  of the search point, or half the view when that is wider, a name as a kind of place. */
+     *  of the search point, or half the view when that is wider, a name as a kind of place. The
+     *  archive and the packs are read side by side. */
     private suspend fun googleFreeLocal(q: String, near: LatLng?, viewSpanM: Double? = null): List<Place> = withContext(Dispatchers.IO) {
         val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
-        app.vela.core.data.OfflineRank.within(
-            runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near, stream = true)) }.getOrDefault(emptyList()), near, areaM,
-        )
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        var archiveMs = 0L
+        val archive = async { runCatching { archivePlaces(q, near, stream = true) }.getOrDefault(emptyList()).also { archiveMs = android.os.SystemClock.elapsedRealtime() - t0 } }
+        val packs = runCatching { offlinePoiStore.search(q, near) }.getOrDefault(emptyList())
+        val packMs = android.os.SystemClock.elapsedRealtime() - t0
+        val streamed = archive.await()
+        android.util.Log.i("VelaSearch", "own data: packs ${packs.size} in $packMs ms, places archive ${streamed.size} in $archiveMs ms")
+        // Ranked together as the pack search ranks its extra rows, the archive's first.
+        app.vela.core.data.OfflineRank.within(app.vela.core.data.OfflineRank.rank(q, near, streamed + packs, OWN_SEARCH_LIMIT), near, areaM)
+    }
+
+    /** [ask], or a timeout once Vela's own requests have been failing with nothing answering
+     *  ([app.vela.core.net.NetHealth.linkDown]) for `deadLinkSearchMs` (2.5 s) of the wait: the
+     *  search's failure path then answers from the downloaded places, as with no connection,
+     *  instead of waiting out the call timeout behind a firewall that drops packets. The link is
+     *  checked through the wait, so a search started before the first failure (right after
+     *  launch) still leaves early. Only with a region downloaded: with nothing on the phone a
+     *  slow link is waited out as before. [ask] runs on its own scope so the wait can leave a
+     *  blocking request behind, and is canceled with the search. */
+    private suspend fun <T> unlessLinkDown(ask: suspend () -> T): T {
+        val waitMs = app.vela.ui.AppTune.value("deadLinkSearchMs", DEAD_LINK_SEARCH_MS.toDouble()).toLong()
+        val s = _state.value
+        if (waitMs <= 0 || (s.poiPackInstalledIds.isEmpty() && s.routingInstalledIds.isEmpty())) return ask()
+        val wait = waitMs.coerceIn(1_000L, 12_000L)
+        val asked = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { ask() }
+        try {
+            var downMs = 0L
+            while (true) {
+                kotlinx.coroutines.withTimeoutOrNull(LINK_POLL_MS) { asked.await() }?.let { return it }
+                downMs = if (app.vela.core.net.NetHealth.linkDown()) downMs + LINK_POLL_MS else 0L
+                if (downMs >= wait) throw java.net.SocketTimeoutException("no answer while requests are failing")
+            }
+        } finally {
+            if (!asked.isCompleted) asked.cancel()
+        }
     }
 
     private suspend fun offlineSearch(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {
         val pois = runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near)) }.getOrDefault(emptyList())
-        val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(q))
-            runCatching { addressStore.geocode(q, near) }.getOrDefault(emptyList()) else emptyList()
-        (if (addrs.isNotEmpty()) addrs + pois else pois + addrs).distinctBy { it.id }
+        val addrs = runCatching { addressStore.lookup(q, near) }.getOrDefault(emptyList())
+        val leads = app.vela.core.data.OfflineAddressStore.leads(q, pois)
+        // A loose match from another downloaded region far away is left out (OfflineFar).
+        app.vela.core.search.OfflineFar.keep(q, (if (leads) addrs + pois else pois + addrs).distinctBy { it.id }, near, app.vela.core.search.OfflineFar.maxKm())
     }
 
     /** "Search along route": search [query] in windows along the route ([searchAlongWindows]),
@@ -3468,13 +3827,13 @@ class MapViewModel @Inject constructor(
                         results = shown,
                         selected = null,
                         searching = false,
-                        status = if (along.isEmpty()) appContext.getString(R.string.mapvm_none_found_along_route, query) else null,
+                        status = if (along.isEmpty()) appContext.getString(R.string.mapvm_none_found_along_route, query) else null, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null,
                     )
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded — don't run the error update on a dead job
             } catch (e: Exception) {
-                _state.update { it.copy(searching = false, status = appContext.getString(R.string.mapvm_search_failed)) }
+                _state.update { it.copy(searching = false, status = appContext.getString(R.string.mapvm_search_failed), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
             }
         }
     }
@@ -3582,7 +3941,7 @@ class MapViewModel @Inject constructor(
                 _state.update { it.copy(query = q, center = near ?: it.center, centerZoom = link.zoom) }
                 runSearch(q, near ?: _state.value.myLocation ?: _state.value.center)
                 val key = app.vela.core.data.TakeoutCsv.featureKey(link.featureId)
-                if (key != null) pickLinkHit(q, key) else if (near != null) anchorLinkSearch(q, near)
+                if (key != null) pickLinkHit(q, key) else if (near != null) anchorLinkSearch(q, near, link.pinned)
             }
             near != null -> {
                 onMapLongPress(near)
@@ -3637,17 +3996,27 @@ class MapViewModel @Inject constructor(
      * messengers send). The name is searched near the point; when nothing found is anywhere
      * near it, the point itself opens under the link's name. The sender gave a position, and a
      * namesake across the world is not what it meant. A category ("restaurants" near a point)
-     * finds places close by and is left alone.
+     * finds places close by and is left alone. A [pinned] link (`q=lat,lng(Label)`) named the
+     * point itself: it opens there even when places of that name are nearby.
      */
-    private fun anchorLinkSearch(label: String, at: LatLng) {
+    private fun anchorLinkSearch(label: String, at: LatLng, pinned: Boolean = false) {
         val job = searchJob ?: return
         viewModelScope.launch {
             job.join()
             val s = _state.value
-            if (s.query != label || s.navigating || s.directionsOpen || s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
+            if (s.query != label || s.navigating || s.directionsOpen) return@launch
+            // The place itself: a hit of exactly the link's name at its point (a shared place, whose
+            // point is the place's own) opens over the list of the name's other branches.
+            val named = s.results.filter { app.vela.core.util.PlaceNames.same(it.name, label) && it.location.distanceTo(at) <= LINK_NAMED_HIT_M }
+                .minByOrNull { it.location.distanceTo(at) }
+            if (named != null) {
+                if (s.selected?.id != named.id) selectPlace(named)
+                return@launch
+            }
+            if (!pinned && s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
             // The search may have opened its far top hit already: only that, or nothing, is replaced.
-            if (s.selected != null && s.results.none { it.id == s.selected.id }) return@launch
-            android.util.Log.i("VelaLink", "named point: ${s.results.size} result(s), none near the link's point; showing the point")
+            if (!pinned && s.selected != null && s.results.none { it.id == s.selected.id }) return@launch
+            android.util.Log.i("VelaLink", "named point${if (pinned) " (pinned)" else ""}: ${s.results.size} result(s), no place of that name at it; showing the point")
             _state.update { it.copy(results = emptyList(), status = null, resultsMoreQuery = null, query = "") }
             selectContactPlace(Place(id = "pin:${at.lat},${at.lng}", name = label, location = at))
         }
@@ -3687,9 +4056,10 @@ class MapViewModel @Inject constructor(
             val pt = LatLng(la, ln)
             _state.update { it.copy(center = pt, centerZoom = link.zoom) }
             viewModelScope.launch {
-                // Only a directions link pairs a name with that place's own coordinate. A place
-                // or geo: link's point can be the sharer's map center or a "near here" hint.
-                val place = (if (link.directions) linkPin(link) else null)
+                // Only a directions link or a pinned one (a name given with its own point) pairs a
+                // name with that place's own coordinate. Another place or geo: link's point can be
+                // the sharer's map center or a "near here" hint.
+                val place = (if (link.directions || link.pinned) linkPin(link) else null)
                     ?: runCatching { dataSource.reverseGeocode(pt) }.getOrNull()?.copy(location = pt)
                     ?: Place(id = "pin:$la,$ln", name = appContext.getString(R.string.mapvm_dropped_pin), location = pt)
                 selectPlace(place)
@@ -3876,12 +4246,19 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** Open [p]. [lookup] false opens it as it is, asking nothing about it (Home and Work). */
-    fun selectPlace(p: Place, lookup: Boolean = true) {
+    /** Open [p]. [lookup] false opens it as it is, asking nothing about it (Home and Work). [frame]
+     *  aims the camera there in place of [p]'s point and `Place.areaZoom` (an area a search opens
+     *  on its own, `OpenFarName.frame`). */
+    fun selectPlace(p: Place, lookup: Boolean = true, frame: app.vela.core.search.OpenFarName.Frame? = null) {
         // A custom map's planned route, picked from the list: its line's own sheet.
         if (p.id.startsWith(ROUTE_ROW_ID)) {
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
             return
+        }
+        // A business that hides its address has no point to go to: never a stop, an end or Home.
+        if (app.vela.core.search.UnlocatedPlaces.has(p)) {
+            val st = _state.value
+            if (st.navigating || st.alongRouteDest != null || st.pickingStop || st.pickingDest || st.pickingOrigin || st.assigningShortcut != null) return
         }
         // A saved place's own pin on the map is only its id, name and point. It opens the way the
         // saved list opens it, which finds its listing: it opened as a name and an address, with
@@ -3928,8 +4305,9 @@ class MapViewModel @Inject constructor(
                 // The sheet's distance is from the user while the fix is live (ShownDistance): a map
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
-                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = p.location, centerZoom = p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
-                placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
+                // A business that hides its address leaves the map where it is: its point is a stand-in.
+                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                placesHere = placesAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
                 // (the along-route / pick-origin / pick-stop flows early-return above).
@@ -4303,15 +4681,16 @@ class MapViewModel @Inject constructor(
     }
 
     /** The pre-GTFS fallback for the stop timeline: geocode the line's headsign near the stop and
-     *  reuse a transit itinerary's matching ride leg. Used for Google-fallback boards (their
-     *  departures carry no tripId) and when the trip fetch fails. Null when nothing usable. */
+     *  reuse a transit itinerary's ride leg of the same line (`BoardRide`). Used for Google-fallback
+     *  boards (their departures carry no tripId) and when the trip fetch fails. Null when no leg is
+     *  the tapped line: no stop list beats another line's. */
     private suspend fun itineraryStep(line: app.vela.core.model.StopDepartureLine, origin: LatLng): TransitStep? {
         val dest = line.headsign?.takeIf { it.isNotBlank() } ?: return null
         // Aim at the route's destination (geocode the headsign near the stop), then ride transit there.
         // A bare headsign is often ambiguous ("Richmond" is a city district AND a far-off city), so
         // prefer a candidate that is itself a transit place (station/airport/terminal) and, among
         // those, the one nearest the tapped stop - a sanity filter that rejects a same-named place
-        // across the country. (The RIDE-LEG match below is what actually pins the tapped line.)
+        // across the country. (The ride-leg match below is what pins the tapped line.)
         val cands = runCatching { dataSource.search(dest, origin).places }.getOrDefault(emptyList())
         val transitish = cands.filter { it.category?.let { c ->
             listOf("station", "transit", "stop", "airport", "terminal", "bart", "metro", "rail")
@@ -4321,25 +4700,9 @@ class MapViewModel @Inject constructor(
             ?: cands.minByOrNull { it.location.distanceTo(origin) })?.location ?: return null
         val trips = transitTrips(origin, destLoc)
         val rides = trips.flatMap { it.steps }.filter { it.line != null && it.intermediateStops.isNotEmpty() }
-        // Pick the leg the user actually tapped. Rank by the tapped LINE first (a short board label
-        // like "N" matches a longer itinerary name "N-Judah"), then by how close its board stop is to
-        // the tapped stop - so a same-line leg heading the OTHER way (boarding far off) loses to the
-        // one boarding here. Falls back to whatever leg boards at this stop, then the first ride.
-        val boardDist = { s: TransitStep -> s.boardStop?.location?.distanceTo(origin) ?: Double.MAX_VALUE }
-        val step = rides.filter { lineLabelMatches(line.label, it.line?.name) }.minByOrNull { boardDist(it) }
-            ?: rides.filter { boardDist(it) <= 500.0 }.minByOrNull { boardDist(it) }
-            ?: rides.firstOrNull()
-        android.util.Log.d("VelaRouteDetail", "'$dest' rides=${rides.size} -> ${step?.line?.name} (${step?.intermediateStops?.size} stops)")
+        val step = app.vela.core.data.transit.BoardRide.pick(line.label, origin, rides)
+        android.util.Log.d("VelaRouteDetail", "rides=${rides.size} matched=${step != null} (${step?.intermediateStops?.size} stops)")
         return step
-    }
-
-    /** Does a departure-board line label (a short route code, "N" / "42") match an itinerary line name
-     *  (which may be longer, "N-Judah")? Exact, or the label is the FIRST token of the name, so a "1"
-     *  label doesn't spuriously match a "10" line. */
-    private fun lineLabelMatches(label: String?, name: String?): Boolean {
-        if (label.isNullOrBlank() || name.isNullOrBlank()) return false
-        if (name.equals(label, ignoreCase = true)) return true
-        return name.trim().split(Regex("[\\s\\-/]")).firstOrNull()?.equals(label, ignoreCase = true) == true
     }
 
     fun closeRouteDetail() {
@@ -4651,26 +5014,29 @@ class MapViewModel @Inject constructor(
                 "address".takeIf { p.address.isNullOrBlank() }, "hours".takeIf { p.hours.size < 2 },
             )
             suspend fun focusedSearch() = runCatching { dataSource.placeDetails(p) }.getOrNull()
-            // A reply can carry the count and still lack popular times the place has (seen on the 4a),
-            // so retry whenever popular times are missing; after the retry a reply with a count is
-            // taken as "this place has none".
+            // A reply can carry the count and still lack popular times the place has (seen on the 4a).
+            // With `searchPopularTimes` off that retries whenever popular times are missing; on, the
+            // Search page fills them in, so only a stripped reply (no count) is retried.
             fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null)
             val fidKey = p.featureId
             val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, PlaceCacheDials.detailsMs()) }
             // Each reply is shown as it lands; only popular times wait on the retries.
             var focused = if (cachedDetails == null && tuneOn("nativeDetails")) focusedSearch()?.also { mergeDetails(p, it) } else null
-            if (placeTries() >= 2 && cachedDetails == null && tuneOn("nativeDetails") && focused?.popularTimes == null) {
+            // Popular times come from the Search page below, so a reply with its count and no week is
+            // final for the retries: they exist for a stripped reply, and each is a request plus a wait.
+            fun retryFor(f: app.vela.core.model.PlaceDetails?) = f?.popularTimes == null && (!searchWeekOn() || !complete(f))
+            if (placeTries() >= 2 && cachedDetails == null && tuneOn("nativeDetails") && retryFor(focused)) {
                 delay(placeRetryWait(1))
                 if (_state.value.selected?.id != p.id) return@launch
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
             }
-            if (placeTries() >= 3 && cachedDetails == null && tuneOn("nativeDetails") && focused?.popularTimes == null) { // third and last
+            if (placeTries() >= 3 && cachedDetails == null && tuneOn("nativeDetails") && retryFor(focused)) { // third and last
                 delay(placeRetryWait(2))
                 if (_state.value.selected?.id != p.id) return@launch
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
             }
             val native = focused?.takeIf { complete(it) }
-            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}")
+            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}${(cachedDetails ?: focused)?.atThisPlace?.size?.takeIf { it > 0 }?.let { "; $it at this place" } ?: ""}")
             // The details PAGE is a hidden WebView: its boot alone held the main thread 757 ms on a
             // 4a right after Start (a drive started from the sheet, Perfetto 2026-09-28). Not while
             // navigating; the sheet is behind the drive by then. Not with the route chooser up
@@ -4678,11 +5044,25 @@ class MapViewModel @Inject constructor(
             // goes on working for some 20 s after its answer (two bursts of two to three cores'
             // worth on a 4a, which landed in the first seconds of a drive started promptly).
             val pageWanted = _state.value.let { !it.navigating && !it.directionsOpen }
-            val d = cachedDetails ?: (native ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
-                ?.also { if (fidKey != null) placeCachePut(detailsCache, fidKey, it) }
+            // Maps' limited view leaves popular times out of a complete reply too: the Search page
+            // fills in the week (WebPopularTimesFetcher, `searchPopularTimes`).
+            val shownWeek = cachedDetails?.popularTimes ?: native?.popularTimes ?: p.popularTimes
+            val weekMissing = cachedDetails == null && native != null && shownWeek == null
+            val searchWeek = weekMissing && searchWeekOn()
+            val searchTimes = if (searchWeek && pageWanted) {
+                runCatching { webPopularTimes.fetch(p, popularOnly = true) }.getOrNull()?.popularTimes
+            } else null
+            // Details still waiting on a week from the Search page (skipped during a drive or with the
+            // route chooser up, failed, or none) are not kept: the next open asks the page again, and
+            // the page's own cache holds a real "none" (PopularTimesCache).
+            val keep = !(searchWeek && searchTimes == null)
+            val d = cachedDetails
+                ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = it) } ?: n }
+                    ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
+                    ?.also { if (fidKey != null && keep) placeCachePut(detailsCache, fidKey, it) }
             if (d != null) mergeDetails(p, d)
             // Only an answer counts: a fetch that failed or was skipped says nothing about charts.
-            if (d != null && p.isListing()) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
+            if (d != null && p.isListing() && !(searchWeek && !pageWanted)) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
             _state.update { st -> if (st.selected?.id != p.id) st else st.copy(loadingDetails = false) }
             thumbPano(p)
         }
@@ -4722,6 +5102,7 @@ class MapViewModel @Inject constructor(
                     // Backfill only what the summary left blank; take the fuller hours list.
                     rating = sel.rating ?: d.rating,
                     reviewCount = sel.reviewCount ?: d.reviewCount,
+                    ratingHistogram = sel.ratingHistogram ?: d.ratingHistogram,
                     hours = if (d.hours.size > sel.hours.size) d.hours else sel.hours,
                     // Google's address wins when it has a house number and the one showing has
                     // not: the on-device fill (backfillOfflineAddress) can land first with the
@@ -4745,6 +5126,9 @@ class MapViewModel @Inject constructor(
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
                 ),
+                // An address's own reply lists the businesses at it ("At this place"), ahead of
+                // the search rows already shown there.
+                placesHere = if (d.atThisPlace.isNotEmpty() && !sel.isListing()) app.vela.core.search.AddressBusinesses.merge(d.atThisPlace, st.placesHere) else st.placesHere,
             )
         }
         // A star put on this very sheet (same id, same name) before its details loaded was kept
@@ -4752,8 +5136,35 @@ class MapViewModel @Inject constructor(
         // Only a sheet with a feature id: a saved point reopened is a stub without one, and must
         // stay a point whatever lands on it.
         val open = _state.value.selected ?: return
-        if (open.id != p.id || open.featureId.isNullOrBlank() || !open.isListing() || _state.value.saved.none { it.isStarOf(open) }) return
-        if (savedStore.setBare(open.id, false)) _state.update { it.copy(saved = savedStore.saved()) }
+        if (open.id != p.id) return
+        if (!open.featureId.isNullOrBlank() && open.isListing() && _state.value.saved.any { it.isStarOf(open) }) {
+            if (savedStore.setBare(open.id, false)) _state.update { it.copy(saved = savedStore.saved()) }
+        }
+        // A sparse autocomplete suggestion or map label lacked listing fields at tap time. Once
+        // details fill those fields, arm the ReviewsOnTap prompt, or ask the feed now when the
+        // Reviews tab is already on screen, instead of falling through to the hidden page.
+        if (reviewsPendingFor?.let { it.id == open.id || it.featureId == open.featureId } == true &&
+            (app.vela.ui.ReviewsOnTap.on.value || reviewsTabOpen) &&
+            ReviewLoadPolicy.tryFeedFirst(
+                fullSetting = app.vela.ui.FullPlaceLoad.on.value,
+                nativeReviewFeed = reviewFeedOn(),
+                feedAttempted = lightReviews != LightReviews.NONE,
+                feedEligible = open.reviewFeedEligible(),
+            )
+        ) {
+            if (app.vela.ui.ReviewsOnTap.on.value) {
+                _state.update { st ->
+                    if (st.selected?.id == open.id && st.reviews.isEmpty() && !st.reviewsLoading) {
+                        st.copy(reviewsAwaitingTapFor = open.id)
+                    } else st
+                }
+            } else {
+                _state.update { st ->
+                    if (st.selected?.id == open.id && st.reviews.isEmpty()) st.copy(reviewsLoading = true) else st
+                }
+                fetchReviewsLight(open)
+            }
+        }
     }
 
     /** Pull the full photo gallery by scraping the place's own Google Maps page
@@ -5018,11 +5429,23 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             val page = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl(), token) }.getOrNull()
             android.util.Log.i("VelaPlaceLoad", "reviews: next page ${page?.reviews?.size ?: -1}")
+            // The feed has no next page to give (a limited view): the page is the only way to more.
+            // Search pages to the end, so its empty page is the end of the list.
+            val sel = _state.value.selected
+            // An answer with no reviews, not a failed request (that one keeps the token for a retry).
+            if (page != null && page.reviews.isEmpty() && sel?.featureId == fid &&
+                !app.vela.core.data.google.parse.SearchReviewParser.isSearchToken(token) &&
+                ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.MORE, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = fid in scrapedReviewsFor, reviewCount = sel.reviewCount)
+            ) {
+                _state.update { it.copy(reviewsMoreLoading = false, reviewsNextToken = null) }
+                fetchReviews(sel, force = true)
+                return@launch
+            }
             _state.update {
                 if (it.selected?.featureId != fid) it.copy(reviewsMoreLoading = false)
                 else it.copy(
                     reviews = (it.reviews + page?.reviews.orEmpty()).distinctBy { r -> r.author to r.text },
-                    reviewsNextToken = page?.nextToken,
+                    reviewsNextToken = if (page == null) it.reviewsNextToken else page.nextToken,
                     reviewsMoreLoading = false,
                 )
             }
@@ -5032,30 +5455,122 @@ class MapViewModel @Inject constructor(
     /** Pull full reviews for a place by its Google feature id (best-effort,
      *  applied only if it's still the selected place when they arrive). */
     private var reviewsJob: Job? = null
+    /** The place whose page scrape is running now, until it has answered. */
+    private var reviewsScrapeFid: String? = null
+    /** Cancel the running review load. A scrape cut off before it answered did not read its place, so
+     *  that place may be scraped again (the once-per-process mark is for a place the page has read). */
+    private fun cancelReviewsJob() {
+        reviewsJob?.cancel()
+        reviewsScrapeFid?.let { scrapedReviewsFor.remove(it) }
+        reviewsScrapeFid = null
+    }
 
     /**
-     * The reviews for [p], loaded only once the Reviews tab is on screen (2026-09-25). The inline
-     * reviews come from a hidden Google page, and the Google request counter measured that page at
-     * about 137 requests per place tap, around 90% of Vela's Google traffic, while most taps never
-     * scroll down to the reviews. So a tap arms it ([reviewsPendingFor], shown as loading) and
-     * [ensureReviews], called when the tab's area comes into view, starts it. Settings >
-     * Performance "Load all photos and reviews" ([app.vela.ui.FullPlaceLoad]) keeps the old eager load.
+     * The reviews for [p], loaded only once the Reviews tab is on screen (2026-09-25): most taps
+     * never scroll down to them. A tap arms [reviewsPendingFor] (shown as loading) and
+     * [ensureReviews], called when the tab's area comes into view, starts it: the one-request review
+     * feed ([fetchReviewsLight]) when [reviewFeedOn], else the hidden Google page (~137 Google
+     * requests), which also runs when the feed comes back empty or limited ([ReviewLoadPolicy]).
+     * Settings > Performance "Load all photos and reviews" ([app.vela.ui.FullPlaceLoad]) keeps the
+     * eager hidden-page load.
      */
     private fun requestReviews(p: Place) {
         val onTap = app.vela.ui.ReviewsOnTap.on.value
-        if (app.vela.ui.FullPlaceLoad.on.value && !onTap) { reviewsPendingFor = null; fetchReviews(p); return }
+        beginPlaceLoadTally(p)
+        lightReviews = LightReviews.NONE
+        lightLimited = false
+        reviewsTabOpen = false
+        if (ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.TAP, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = false) && !onTap) {
+            placeLoadFull = true
+            reviewsPendingFor = null; fetchReviews(p); return
+        }
         if (!app.vela.ui.ShowReviews.on.value || googleOff()) return
-        reviewsJob?.cancel()
+        cancelReviewsJob()
         reviewsPendingFor = p
-        val google = !p.featureId.isNullOrBlank()
+        // Only a place the feed and the page both read: an address or a bare stop would spin forever.
+        val google = !p.featureId.isNullOrBlank() && p.isListing() && !(p.rating == null && p.category?.let { isTransitCategory(it) } == true)
         // Loading, not empty: the tab must never flash "no reviews" before it has asked.
         _state.update { it.copy(reviews = emptyList(), reviewsLoading = google && !onTap, reviewsAwaitingTapFor = p.id.takeIf { google && onTap }, reviewsFound = 0, reviewsLimited = false, reviewsNextToken = null, reviewsMoreLoading = false) }
     }
 
+    /** The one-request review feed is on: Google Search's pages (`searchReviews`) or Maps' `qv9Egd`
+     *  feed (`nativeReviewFeed`). Both default 0; the Reviews tab then runs the hidden page. */
+    private fun reviewFeedOn(): Boolean = tuneOn("searchReviews", default = false) || tuneOn("nativeReviewFeed", default = false)
+
+    /** Popular times from Google Search's result page when Maps leaves them out (`searchPopularTimes`, default 0). */
+    private fun searchWeekOn(): Boolean = tuneOn("searchPopularTimes", default = false)
+
+    /** What the one-request feed did for the open place. */
+    private enum class LightReviews { NONE, PENDING, OK, EMPTY }
+    private var lightReviews = LightReviews.NONE
+    /** The feed's list was a limited view (end flag, fewer reviews than the place has): opening the
+     *  Reviews tab runs the full page once ([ReviewLoadPolicy]). */
+    private var lightLimited = false
+    /** The Reviews tab has come into view for the open place. */
+    private var reviewsTabOpen = false
+    /** Feature ids whose reviews the hidden page already scraped in this process. */
+    private val scrapedReviewsFor = mutableSetOf<String>()
+    /** What the hidden page scraped, per feature id, for [PlaceCacheDials.reviewsMs]: a reopened
+     *  place shows it instead of scraping again. */
+    private val scrapeCache = lru<List<Review>>()
+
+    // One log line per tap: how many Google requests the load made, and which kind it was.
+    private var placeLoadBase = 0
+    private var placeLoadKinds: Map<String, Int> = emptyMap()
+    private var placeLoadId: String? = null
+    @Volatile private var placeLoadFull = false
+    private var placeLoadJob: Job? = null
+
+    private fun googleRequestsToday(): Int =
+        app.vela.core.net.GoogleUsage.snapshot()[app.vela.core.net.GoogleUsage.today()]?.values?.sum() ?: 0
+
+    private fun googleKindsToday(): Map<String, Int> =
+        app.vela.core.net.GoogleUsage.snapshot()[app.vela.core.net.GoogleUsage.today()].orEmpty()
+
+    /** Arm the tap's request tally; [logPlaceLoadTally] reads it once the loads have settled. */
+    private fun beginPlaceLoadTally(p: Place) {
+        placeLoadBase = googleRequestsToday()
+        placeLoadKinds = googleKindsToday()
+        placeLoadId = p.id
+        placeLoadFull = false
+        placeLoadJob?.cancel()
+        placeLoadJob = viewModelScope.launch {
+            delay(PLACE_LOAD_TALLY_MS)
+            logPlaceLoadTally(p.id)
+        }
+    }
+
+    /** `VelaPlaceLoad google requests: N (light|full)`: everything sent to Google since the tap
+     *  (the app's own count, so a map settle in the same seconds is inside it). */
+    private fun logPlaceLoadTally(placeId: String) {
+        if (placeLoadId != placeId) return
+        // The total stays first (tools read it); the kinds after it say where the requests went.
+        android.util.Log.i("VelaPlaceLoad", "google requests: ${googleRequestsToday() - placeLoadBase} (${if (placeLoadFull) "full" else "light"})" +
+            PlaceLoadTally.kindsSuffix(placeLoadKinds, googleKindsToday()))
+    }
+
+    private fun Place.reviewFeedEligible(): Boolean =
+        app.vela.ui.ShowReviews.on.value && !googleOff() && !featureId.isNullOrBlank() && isListing() &&
+            !(rating == null && category?.let { isTransitCategory(it) } == true)
+
     /** "Show reviews" tapped ([app.vela.ui.ReviewsOnTap]). */
     fun loadReviewsNow() {
         _state.update { it.copy(reviewsAwaitingTapFor = null, reviewsLoading = true) }
-        startPendingReviews()
+        reviewsTabOpen = true
+        val p = _state.value.selected?.takeIf { sel ->
+            reviewsPendingFor?.let { it.id == sel.id || it.featureId == sel.featureId } == true
+        } ?: reviewsPendingFor
+        if (p != null && ReviewLoadPolicy.tryFeedFirst(
+                fullSetting = app.vela.ui.FullPlaceLoad.on.value,
+                nativeReviewFeed = reviewFeedOn(),
+                feedAttempted = lightReviews != LightReviews.NONE,
+                feedEligible = p.reviewFeedEligible(),
+            )
+        ) {
+            fetchReviewsLight(p)
+        } else {
+            startPendingReviews()
+        }
     }
 
     /** The Reviews tab is on screen: start the reviews armed by [requestReviews] for the place still
@@ -5065,15 +5580,103 @@ class MapViewModel @Inject constructor(
         // the page's WebView boot and script were on the drive's first seconds (Perfetto 2026-09-28).
         if (_state.value.navigating) return
         if (app.vela.ui.ReviewsOnTap.on.value) return
+        reviewsTabOpen = true
         startPendingReviews()
     }
 
     private fun startPendingReviews() {
         val p = reviewsPendingFor ?: return
+        // The tap's one-request feed is still out: the tab waits for it and the feed's own
+        // finish calls back here if it came up empty or limited.
+        if (lightReviews == LightReviews.PENDING) return
+        // The feed can answer after a drive began: the page waits (still armed) for the tab to open again.
+        if (_state.value.navigating) return
         val sel = _state.value.selected
+        if (sel == null || (sel.id != p.id && sel.featureId != p.featureId)) { reviewsPendingFor = null; return }
+        if (ReviewLoadPolicy.tryFeedFirst(
+                fullSetting = app.vela.ui.FullPlaceLoad.on.value,
+                nativeReviewFeed = reviewFeedOn(),
+                feedAttempted = lightReviews != LightReviews.NONE,
+                feedEligible = sel.reviewFeedEligible(),
+            )
+        ) {
+            _state.update { st ->
+                if (st.selected?.id == sel.id && st.reviews.isEmpty()) st.copy(reviewsLoading = true) else st
+            }
+            fetchReviewsLight(sel)
+            return
+        }
+        val kept = sel.featureId?.let { placeCacheGet(scrapeCache, it, PlaceCacheDials.reviewsMs()) }
+        // The feed was refused or held a moment ago: the page would be refused too, and would add to
+        // the count that caused it. The tab stays armed and tries again once the hold is over.
+        if (kept == null && reviewFeedOn() && app.vela.core.data.google.SearchRefusal.held()) {
+            _state.update { if (it.selected?.featureId == sel.featureId && it.reviewsLoading) it.copy(reviewsLoading = false) else it }
+            return
+        }
+        val scrape = ReviewLoadPolicy.scrape(
+            ReviewLoadPolicy.Trigger.TAB, app.vela.ui.FullPlaceLoad.on.value,
+            lightGave = lightReviews == LightReviews.OK, alreadyScraped = kept != null,
+            lightLimited = lightLimited, reviewCount = sel.reviewCount,
+        )
         reviewsPendingFor = null
-        if (sel == null || (sel.id != p.id && sel.featureId != p.featureId)) return
-        fetchReviews(sel)
+        if (scrape) fetchReviews(sel)
+        // No scrape (the page already read this place, or it has 0 reviews): show what the page
+        // found, and the tab must not keep spinning on whatever the empty feed left.
+        else _state.update {
+            if (it.selected?.featureId != sel.featureId) it
+            else if (kept != null && kept.size > it.reviews.size) it.copy(reviews = kept, reviewsLoading = false, reviewsLimited = false, reviewsNextToken = null)
+            else if (it.reviewsLoading) it.copy(reviewsLoading = false) else it
+        }
+    }
+
+    /**
+     * The Reviews tab's first page as ONE feed request (a second after an empty first answer, which
+     * is what a fresh Google session gives). The hidden page that costs about 137 requests is not
+     * started here: it runs when the feed comes back empty or limited, or when "More reviews" gets
+     * an empty page from Maps' feed ([ReviewLoadPolicy]). With [reviewFeedOn] false the tab scrapes
+     * the page on arrival.
+     */
+    private fun fetchReviewsLight(p: Place) {
+        if (!reviewFeedOn()) return
+        // Same gates as the page: no section, no feed.
+        if (!app.vela.ui.ShowReviews.on.value || googleOff()) return
+        if (p.rating == null && p.category?.let { isTransitCategory(it) } == true) return
+        if (!p.isListing()) return
+        val fid = p.featureId?.takeIf { it.isNotBlank() } ?: return
+        lightReviews = LightReviews.PENDING
+        reviewsJob = viewModelScope.launch {
+            val hl = app.vela.web.WebReviewsFetcher.reviewsHl()
+            val cached = placeCacheGet(feedCache, fid, PlaceCacheDials.reviewsMs())
+            // A canceled job must stop here, not read as "no feed" and write state over the new load.
+            suspend fun feedOrNull() = try { dataSource.reviewFeed(fid, hl) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { null }
+            var feed = cached ?: feedOrNull()
+            if (placeTries() >= 2 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
+                delay(placeRetryWait(1))
+                if (_state.value.selected?.featureId != fid) return@launch
+                feed = feedOrNull()
+            }
+            coroutineContext.ensureActive()
+            if (_state.value.selected?.featureId != fid) return@launch
+            // Limited view = the feed ends after a short list for a place that has more. The count
+            // is read now: a tapped label's place gets its review count from the details that
+            // arrive while the feed loads.
+            val expected = _state.value.selected?.reviewCount ?: p.reviewCount ?: 0
+            val limited = feed != null && ReviewLoadPolicy.feedLimited(feed.end, feed.reviews.size, expected, FIRST_REVIEWS)
+            android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}")
+            if (feed != null && feed.reviews.isNotEmpty()) {
+                if (cached == null) placeCachePut(feedCache, fid, feed)
+                lightReviews = LightReviews.OK
+                lightLimited = limited
+                // A limited list stays armed: the Reviews tab, once opened, runs the full page.
+                if (!limited) reviewsPendingFor = null
+                _state.update { it.copy(reviews = feed.reviews, reviewsLoading = false, reviewsFound = 0, reviewsLimited = limited, reviewsNextToken = feed.nextToken) }
+                if (limited && reviewsTabOpen) startPendingReviews()
+            } else {
+                lightReviews = LightReviews.EMPTY
+                // The tab is already on screen: it needs reviews now, so the page runs.
+                if (reviewsTabOpen) startPendingReviews()
+            }
+        }
     }
 
     private var reviewsPendingFor: Place? = null
@@ -5093,8 +5696,9 @@ class MapViewModel @Inject constructor(
         // 40 s Taco Bell grind would otherwise make the NEXT place's reviews queue behind it
         // (~90 s worst case to first review). Canceling frees the mutex immediately, and this
         // fetch's page navigation kills the old page's scraper script.
-        reviewsJob?.cancel()
-        // The INLINE reviews are now the native scraped list (smooth, no nested WebView) — always
+        cancelReviewsJob()
+        if (lightReviews == LightReviews.PENDING) lightReviews = LightReviews.NONE // the page replaces the feed
+        // The INLINE reviews are now the native scraped list (smooth, no nested WebView) - always
         // run the scrape. The live Google panel is a separate FULL-SCREEN "read all" view that
         // loads its own reviews on demand, so it no longer suppresses this. ([force] is now moot
         // but kept for the retry path's call sites.)
@@ -5103,21 +5707,30 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(reviews = emptyList(), reviewsLoading = false, reviewsFound = 0) }
             return
         }
+        // Reviews already on screen (the feed's first page) stay until the page has at least as many,
+        // and then so do the feed's next-page token and limited flag.
+        val feedToken = _state.value.reviewsNextToken.takeIf { _state.value.selected?.featureId == fid }
+        val feedLimitedFlag = _state.value.reviewsLimited && _state.value.selected?.featureId == fid
         _state.update { it.copy(reviewsLoading = true, reviewsFound = 0, reviewsLimited = false, reviewsNextToken = null, reviewsMoreLoading = false) }
-        // Live progress off the scrape (arrives on a WebView thread — StateFlow.update is
+        scrapedReviewsFor.add(fid)
+        reviewsScrapeFid = fid
+        placeLoadFull = true
+        val scrapeBase = googleRequestsToday()
+        // Live progress off the scrape (arrives on a WebView thread; StateFlow.update is
         // thread-safe). Feature-id-gated so a slow scrape can't tick a different place's counter.
         val onProgress: (Int) -> Unit = { n ->
             _state.update { if (it.selected?.featureId == fid) it.copy(reviewsFound = n) else it }
         }
         // Stream the accumulated reviews into the list AS THEY'RE SCRAPED, under the progress bar
-        // — 30 s of bar-only was a dead wait. Also gated on reviewsLoading inside the atomic
+        // (30 s of bar-only was a dead wait). Also gated on reviewsLoading inside the atomic
         // update: the final result clears that flag in the same copy, so a straggler partial
         // racing past the finish line can't overwrite the complete list with a prefix.
         var streamed: List<Review> = emptyList()
         val onPartial: (List<Review>) -> Unit = { list ->
             streamed = list
             _state.update {
-                if (it.selected?.featureId == fid && it.reviewsLoading) it.copy(reviews = list) else it
+                // Never a shorter list than the one already shown (the feed's first page).
+                if (it.selected?.featureId == fid && it.reviewsLoading && list.size >= it.reviews.size) it.copy(reviews = list) else it
             }
         }
         reviewsJob = viewModelScope.launch {
@@ -5128,7 +5741,7 @@ class MapViewModel @Inject constructor(
             // that genuinely has no reviews (count 0/unknown) stops after the first try, so we
             // never hammer the endpoint for places with nothing to fetch.
             val expected = p.reviewCount ?: 0
-            // A Kotlin-side timeout returns EMPTY even after partials streamed — keep the streamed
+            // A Kotlin-side timeout returns EMPTY even after partials streamed: keep the streamed
             // set rather than wiping the list the user is already reading (empty < partial < full).
             fun settle(r: List<Review>) = if (r.isEmpty()) streamed else r
             // Retry when the attempt produced nothing OR only a suspicious sliver of a place that
@@ -5141,49 +5754,15 @@ class MapViewModel @Inject constructor(
             // another feed request, and the All reviews page has the rest.
             val fullLoad = app.vela.ui.FullPlaceLoad.on.value || force
             val reviewCap = if (fullLoad) 50 else FIRST_REVIEWS
-            // FIRST PAGE = ONE REQUEST (2026-09-23): the feed RPC the place page's Reviews tab makes
-            // answers a plain request with Calibration.rpcContext. The hidden page scrape (a whole
-            // Google web app plus a feed request per scroll) is the fallback, and the full load.
-            // OFF by default (2026-09-23, measured on a healthy Pixel 9): Google serves NEW anonymous
-            // sessions its limited view. The feed now rides the WebView's aged session (aged = true)
-            // and still answered 0 reviews there on 2026-09-24, while the page scrape (capped at 10)
-            // on that same session gets the full list. `nativeReviewFeed` 1 turns this path on once
-            // a capture shows the feed answering in full.
-            if (!fullLoad && tuneOn("nativeReviewFeed", default = false)) {
-                val cached = placeCacheGet(feedCache, fid, PlaceCacheDials.reviewsMs())
-                var feed = cached ?: runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                // Same fresh-session retry as the photos. Unless the count is KNOWN to be 0: a stripped
-                // search reply (the same fresh-session window) has no count at all.
-                if (placeTries() >= 2 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
-                    delay(placeRetryWait(1))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    feed = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                }
-                if (placeTries() >= 3 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) { // a third try, later, before the page scrape
-                    delay(placeRetryWait(2))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    feed = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                }
-                // Limited view = the feed ends after a short list for a place that has more.
-                val limited = feed != null && feed.end && feed.reviews.isNotEmpty() && feed.reviews.size < minOf(FIRST_REVIEWS, expected)
-                android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}${if (feed?.reviews.isNullOrEmpty()) ", scraping the page" else ""}")
-                if (feed != null && feed.reviews.isNotEmpty()) {
-                    if (cached == null) placeCachePut(feedCache, fid, feed)
-                    if (_state.value.selected?.featureId == fid) {
-                        _state.update { it.copy(reviews = feed.reviews, reviewsLoading = false, reviewsFound = 0, reviewsLimited = limited, reviewsNextToken = feed.nextToken) }
-                    }
-                    return@launch
-                }
-            }
             val onHist: (List<Int>) -> Unit = { counts ->
                 _state.update { st -> val sel = st.selected; if (sel?.featureId == fid && sel.ratingHistogram == null) st.copy(selected = sel.copy(ratingHistogram = counts)) else st }
             }
             var revs = settle(runCatching { webReviews.fetch(fid, onProgress, onPartial, reviewCap, onHistogram = onHist) }.getOrDefault(emptyList()))
-            coroutineContext.ensureActive() // superseded by a newer fetch — don't touch state below
+            coroutineContext.ensureActive() // superseded by a newer fetch; don't touch state below
             var attempt = 1
             // A fresh fetch clears the flake within a few seconds (confirmed: a manual tap-to-
             // retry succeeds), so auto-retry across a ~3 s window before falling back to the
-            // manual retry — most flakes self-heal without the user touching anything.
+            // manual retry: most flakes self-heal without the user touching anything.
             while (tooFew(revs) && expected > 0 && attempt <= 2) {
                 delay(app.vela.core.util.Jitter.around(500L * attempt)) // the WebView fetch is thorough (internal polling); one retry covers a page-load miss
                 if (_state.value.selected?.featureId != fid) return@launch // user moved on
@@ -5194,13 +5773,20 @@ class MapViewModel @Inject constructor(
                 coroutineContext.ensureActive()
                 attempt++
             }
+            android.util.Log.i("VelaPlaceLoad", "google requests: ${googleRequestsToday() - scrapeBase} (full, reviews page)")
+            if (reviewsScrapeFid == fid) reviewsScrapeFid = null // answered: the place counts as scraped
+            if (revs.isNotEmpty()) placeCachePut(scrapeCache, fid, revs)
             if (_state.value.selected?.featureId == fid) {
-                _state.update { it.copy(reviews = revs, reviewsLoading = false, reviewsFound = 0) }
+                // A page that found fewer than the feed's first page keeps what is on screen.
+                _state.update {
+                    if (revs.size >= it.reviews.size) it.copy(reviews = revs, reviewsLoading = false, reviewsFound = 0)
+                    else it.copy(reviewsNextToken = feedToken, reviewsLimited = feedLimitedFlag, reviewsLoading = false, reviewsFound = 0)
+                }
             }
         }
     }
 
-    /** User tapped "retry" on the reviews tab after a transient empty fetch — re-run it for
+    /** User tapped "retry" on the reviews tab after a transient empty fetch: re-run it for
      *  the open place. (The reviews RPC flakes intermittently; the auto-retry covers a quick
      *  blip, this covers one that's stuck for longer than the place sheet's first try.) */
     fun retryReviews() {
@@ -5209,7 +5795,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearSelection() {
-        reviewsJob?.cancel() // free the scrape WebView/mutex — nothing is reading its result now
+        cancelReviewsJob() // free the scrape WebView/mutex; nothing is reading its result now
         routeJob?.cancel() // a directions fetch in flight must not resurrect routes after we clear them
         cancelRouteAlternatives()
         // Remember what the user just had open: the close-triggered ambient repaint re-cuts the
@@ -5222,7 +5808,7 @@ class MapViewModel @Inject constructor(
         _state.value.selected?.let {
             if (it.permanentlyClosed) {
                 markClosedInAmbient(it)
-            } else {
+            } else if (!app.vela.core.search.UnlocatedPlaces.has(it)) {
                 recentlyViewed = it
                 recentlyViewedAtMs = android.os.SystemClock.elapsedRealtime()
             }
@@ -5993,6 +6579,12 @@ class MapViewModel @Inject constructor(
             .takeIf { it.isNotBlank() }
     }
 
+    /** The listings under [place] on its sheet, from [rows]: for a house address the businesses
+     *  at it ("At this place", `AddressBusinesses.inResults`), else [othersAt]. */
+    private fun placesAt(place: Place, rows: List<Place>): List<Place> =
+        (if (app.vela.core.search.AddressBusinesses.on()) app.vela.core.search.AddressBusinesses.inResults(place, rows) else null)
+            ?: othersAt(place, rows)
+
     /** Other Google listings genuinely AT [place]'s address — same street line (the
      *  common case), or, when an address is missing, the same building footprint
      *  (tight radius). Pure proximity was too loose: a shop across the street is well
@@ -6196,12 +6788,17 @@ class MapViewModel @Inject constructor(
         if (!picking) routeToSelected()
     }
 
-    fun routeToSelected() {
+    fun routeToSelected() = routeToSelectedFrom(null)
+
+    /** Directions to the selected place from [from], null for your location. */
+    private fun routeToSelectedFrom(from: Place?) {
         // A fresh trip is no longer the saved route it may have been opened from (openSavedRoute
         // sets the id again after calling this).
         _state.update { it.copy(routeTrafficRequested = false, openSavedRouteId = null) }
         syncRouteTraffic()
         val sel = _state.value.selected ?: return
+        // A business that hides its address: Google's point for it is a stand-in.
+        if (app.vela.core.search.UnlocatedPlaces.has(sel)) return
         // A custom map's planned route: Directions opens the trip through its stops.
         if (sel.id.startsWith("shape:")) openedShape?.takeIf { it.stops.size >= 2 }?.let { openShapeTrip(it); return }
         // The chooser opens seconds before Start: load the neural voice now (it no longer loads at
@@ -6209,7 +6806,7 @@ class MapViewModel @Inject constructor(
         voice.neural?.warmUp()
         // Start each directions session clean — don't inherit a custom origin, stops, or
         // pick-mode left over from a previous place's directions.
-        _state.update { it.copy(directionsOpen = true, directionsReversed = false, directionsOrigin = null, pickingOrigin = false, pickingDest = false, directionsWaypoints = emptyList(), pickingStop = false) }
+        _state.update { it.copy(directionsOpen = true, directionsReversed = false, directionsOrigin = from, pickingOrigin = false, pickingDest = false, directionsWaypoints = emptyList(), pickingStop = false) }
         // Walking back to the car is the parking spot's whole point — default to WALK there.
         // Otherwise every session opens on the STICKY last-used mode (user 2026-07-11).
         val (avTolls, avHighways, avFerries) = stickyAvoid()
@@ -6552,6 +7149,7 @@ class MapViewModel @Inject constructor(
             app.vela.core.data.PlaceCache.clear(placeCacheDir())
             app.vela.core.data.StreetViewCache.clear(svCacheDir())
             clearPinAddresses()
+            runCatching { webPopularTimes.clearCache() }
         }
     }
 
@@ -6684,14 +7282,19 @@ class MapViewModel @Inject constructor(
         if (_state.value.openListId == listId) openList(listId)
     }
 
-    /** Opens a list as search results (its places), the list name in the search bar. */
+    /** Opens a list as search results (its places), the list name in the search bar. Opened
+     *  while picking a stop or a trip end, the list offers its places only (a saved route is no
+     *  stop) and the trip being planned stays selected, so a tap on a row adds it (issue #1186). */
     fun openList(listId: String) {
         val list = _state.value.lists.firstOrNull { it.id == listId } ?: return
-        val places = listRows(list)
+        val picking = _state.value.let { it.pickingStop || it.pickingDest || it.pickingOrigin }
+        val places = if (picking) {
+            list.places.filter { it.layer == null || it.layer !in list.hiddenLayers }.map { it.toPlace() }
+        } else listRows(list)
         _state.update {
             it.copy(
                 results = places, query = list.name, openListId = listId,
-                selected = null, resultsCollapsed = false, searching = false, status = null,
+                selected = if (picking) it.selected else null, resultsCollapsed = false, searching = false, status = null,
             )
         }
     }
@@ -6834,6 +7437,13 @@ class MapViewModel @Inject constructor(
         role == MapPick.ORIGIN -> MapPick.DEST
         role == MapPick.DEST -> MapPick.ORIGIN
         else -> role
+    }
+
+    /** A tap on a saved place's or a list's pin: the place opens, or while "Choose on map" is up it
+     *  is the end being set, with its own name and address (a plain selection closed the trip). */
+    fun onSavedPin(p: Place) {
+        val pick = _state.value.pickOnMap
+        if (pick != null) applyMapPick(pick, p) else selectPlace(p)
     }
 
     /** Set the end the crosshair was showing, [shown], to [place]. */
@@ -7256,6 +7866,77 @@ class MapViewModel @Inject constructor(
         route(_state.value.travelMode)
     }
 
+    init {
+        app.vela.ui.nav.DriveActions.setAvoid = ::setDriveAvoid
+        app.vela.ui.nav.DriveActions.rememberNow = ::rememberDriveOptions
+        app.vela.ui.nav.DriveActions.satelliteToggled = ::onSatelliteToggled
+        app.vela.ui.nav.DriveActions.setVolume = { setVoiceVolume(it, interrupt = false) }
+        // The step list's Drive options start each drive closed.
+        viewModelScope.launch {
+            _state.map { it.navigating }.distinctUntilChanged().collect { app.vela.ui.nav.DriveOptionsOpen.expanded.value = false }
+        }
+    }
+
+    /** The step list's Drive options changed an avoid chip mid-drive (issue #1121). With [remember]
+     *  it is saved as the route picker's chip saves it; without, it holds for this drive only
+     *  (`RoutingPrefs` trip fields, cleared when the drive ends). Then one replan from here. */
+    fun setDriveAvoid(kind: app.vela.ui.nav.DriveAvoid, on: Boolean, remember: Boolean) {
+        val p = app.vela.core.data.RoutingPrefs
+        if (remember) saveAvoid(kind, on) else when (kind) {
+            app.vela.ui.nav.DriveAvoid.TOLLS -> p.tripTolls = on
+            app.vela.ui.nav.DriveAvoid.HIGHWAYS -> p.tripHighways = on
+            app.vela.ui.nav.DriveAvoid.FERRIES -> p.tripFerries = on
+            app.vela.ui.nav.DriveAvoid.CAMERAS -> p.tripCameras = on
+        }
+        if (!_state.value.navigating) return
+        val loc = _state.value.myLocation ?: return
+        val cameras = p.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value
+        val rank = if (cameras && _state.value.travelMode == TravelMode.DRIVE) app.vela.ui.nav.DriveCameraRank::rank else null
+        navSession.replanForOptions(loc, "drive options: ${kind.name.lowercase()} ${if (on) "on" else "off"}${if (remember) ", saved" else ""}", rank, keepVias = cameras)
+    }
+
+    /** "Remember for next time" turned on mid-drive: the drive's avoid choices become the saved
+     *  ones. The route already avoids them, so nothing is asked again. */
+    fun rememberDriveOptions() {
+        val p = app.vela.core.data.RoutingPrefs
+        val now = listOf(
+            app.vela.ui.nav.DriveAvoid.TOLLS to p.avoidTollsNow,
+            app.vela.ui.nav.DriveAvoid.HIGHWAYS to p.avoidHighwaysNow,
+            app.vela.ui.nav.DriveAvoid.FERRIES to p.avoidFerriesNow,
+            app.vela.ui.nav.DriveAvoid.CAMERAS to (p.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value),
+        )
+        now.forEach { (kind, on) -> saveAvoid(kind, on) }
+    }
+
+    /** Saves one avoid as the route picker's chips do and ends this drive's own choice for it. */
+    private fun saveAvoid(kind: app.vela.ui.nav.DriveAvoid, on: Boolean) {
+        val p = app.vela.core.data.RoutingPrefs
+        val prefs = appContext.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
+        when (kind) {
+            app.vela.ui.nav.DriveAvoid.TOLLS -> {
+                prefs.edit().putBoolean("avoid_tolls", on).apply()
+                _state.update { it.copy(avoidTolls = on, avoidTollsTrip = false) }
+                p.tripAvoidTolls = false
+                p.tripTolls = null
+            }
+            app.vela.ui.nav.DriveAvoid.HIGHWAYS -> {
+                prefs.edit().putBoolean("avoid_highways", on).apply()
+                _state.update { it.copy(avoidHighways = on) }
+                p.tripHighways = null
+            }
+            app.vela.ui.nav.DriveAvoid.FERRIES -> {
+                prefs.edit().putBoolean("avoid_ferries", on).apply()
+                _state.update { it.copy(avoidFerries = on) }
+                p.tripFerries = null
+            }
+            app.vela.ui.nav.DriveAvoid.CAMERAS -> {
+                app.vela.ui.FlockRouteAlert.set(appContext, on)
+                p.tripCameras = null
+            }
+        }
+        syncRoutingAvoid()
+    }
+
     /** The persisted avoid toggles (sticky like the travel mode - the habit is the setting):
      *  tolls, highways, ferries. */
     private fun stickyAvoid(): Triple<Boolean, Boolean, Boolean> = runCatching {
@@ -7296,6 +7977,14 @@ class MapViewModel @Inject constructor(
         val origin = (if (s.directionsReversed) place else fromPoint) ?: return
         val dest = (if (s.directionsReversed) fromPoint else place) ?: return
         destination = dest
+        // A route from the live location keeps how good that fix was: a drive started on a route
+        // planned from a poor fix waits for a good one before it speaks (PoorStart).
+        routeOriginAccM = when {
+            s.directionsReversed || s.directionsOrigin != null -> null
+            app.vela.ui.SimLocation.point.value != null -> null
+            s.myLocationStale -> Double.POSITIVE_INFINITY
+            else -> originFixAccuracyM(s)
+        }
         // A Google place is asked for as the place, so the route ends at its entrance point
         // (DestinationPlaces); reroutes and rechecks to the same point ask the same way.
         (if (s.directionsReversed) s.directionsOrigin else s.selected)?.let { p ->
@@ -7370,9 +8059,9 @@ class MapViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer route()/cleared — don't touch state on a dead job
             } catch (e: CalibrationNeededException) {
-                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message)) }
+                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
             } catch (e: Exception) {
-                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_routing_failed_reason, e.message)) }
+                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_routing_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
             }
         }
     }
@@ -7582,20 +8271,22 @@ class MapViewModel @Inject constructor(
         return (if (s.directionsReversed) s.selected?.name else s.directionsOrigin?.name).orEmpty()
     }
 
-    /** Open a saved route in the chooser: a RUN loads its stops in order, from where you are; a
-     *  shape asks for its destination, where it is then offered beside the router's routes. Its
-     *  own travel mode, without touching the sticky one. */
+    /** Open a saved route in the chooser, from the place it was planned from, or from where you
+     *  are when it was planned from your location (`SavedRoutes.startOf`): a RUN loads its stops
+     *  in order; a shape asks for its trip, where it is then offered beside the router's routes.
+     *  Its own travel mode, without touching the sticky one. */
     fun openSavedRoute(r: app.vela.core.model.SavedRoute) {
         val dest = Place(id = "saved-route:${r.id}", name = r.destLabel.ifBlank { r.name }, location = r.dest)
+        val start = app.vela.core.nav.SavedRoutes.startOf(r)
         linkMode = runCatching { TravelMode.valueOf(r.mode) }.getOrNull()
         cameraRoutePlan.clearAsk()
         selectPlace(dest)
-        routeToSelected()
+        routeToSelectedFrom(start)
         if (r.isRun) {
             val stops = r.stops.take(app.vela.core.nav.SavedRoutes.MAX_STOPS).mapIndexed { i, st ->
                 Place(id = "saved-route:${r.id}:$i", name = st.name, location = st.location)
             }
-            applyTrip(listOf(app.vela.ui.place.TripPoint(null)) + stops.map { app.vela.ui.place.TripPoint(it) } + app.vela.ui.place.TripPoint(dest))
+            applyTrip(listOf(app.vela.ui.place.TripPoint(start)) + stops.map { app.vela.ui.place.TripPoint(it) } + app.vela.ui.place.TripPoint(dest))
         }
         _state.update { it.copy(openSavedRouteId = r.id) }
     }
@@ -7610,6 +8301,9 @@ class MapViewModel @Inject constructor(
         if (route.polyline.size < 2) return
         val updated = old.copy(
             mode = s.travelMode.name,
+            // The start goes with its line: a start changed in the chooser (or set back to your
+            // location) is the one the route opens from next time.
+            originLabel = savedRouteOriginLabel(),
             originLat = route.polyline.first().lat, originLng = route.polyline.first().lng,
             destLat = route.polyline.last().lat, destLng = route.polyline.last().lng,
             destLabel = (if (s.directionsReversed) s.directionsOrigin?.name else s.selected?.name) ?: old.destLabel,
@@ -7884,21 +8578,44 @@ class MapViewModel @Inject constructor(
 
     private var transitShapeJob: Job? = null
 
-    /** Look up the real path of each ride in the previewed trip (issue #677): one request per
-     *  ride to the open transit planner, one after another, at most [TRANSIT_SHAPE_MAX_LEGS].
+    /** Look up the real path of each leg in the previewed trip: a walk's from the open router's
+     *  foot routes (issue #1200), at most [TRANSIT_WALK_SHAPE_MAX_LEGS], then each ride's from the
+     *  open transit planner (issue #677), one request per ride, at most [TRANSIT_SHAPE_MAX_LEGS].
      *  The trip is already drawn with straight lines; each path replaces its line as it lands.
-     *  Skipped on a constrained link and offline; a ride with no path found keeps its lines. */
+     *  Skipped on a constrained link and offline; a leg with no path found keeps its line. */
     private fun shapeTransitLegs(itin: TransitItinerary) {
         transitShapeJob?.cancel()
         if (offlineNow() || _state.value.lowData) return
+        val walks = itin.steps.filter {
+            val a = it.walkFrom; val b = it.walkTo
+            it.mode == app.vela.core.model.TransitMode.WALK && a != null && b != null &&
+                a.distanceTo(b) >= TRANSIT_WALK_SHAPE_MIN_M && app.vela.ui.map.TransitShapes.of(it) == null
+        }.take(TRANSIT_WALK_SHAPE_MAX_LEGS)
         // A bike-share leg comes with its own path, and the planner has no "ride" of it to look up.
         val rides = itin.steps.filter {
             it.mode != app.vela.core.model.TransitMode.WALK && it.mode != app.vela.core.model.TransitMode.BIKE_SHARE &&
                 app.vela.ui.map.TransitShapes.of(it) == null
         }
             .take(TRANSIT_SHAPE_MAX_LEGS)
-        if (rides.isEmpty()) return
+        if (walks.isEmpty() && rides.isEmpty()) return
         transitShapeJob = viewModelScope.launch {
+            var walked = 0
+            for (s in walks) {
+                val a = s.walkFrom ?: continue
+                val b = s.walkTo ?: continue
+                val path = withContext(Dispatchers.IO) {
+                    runCatching {
+                        app.vela.core.data.RouteGeometry.route(http, a, b, TravelMode.WALK, tries = 1, callTimeoutMs = 8_000L)
+                            .firstOrNull()?.polyline?.takeIf { it.size >= 2 }
+                    }.getOrNull()
+                } ?: continue
+                // The router starts and ends on the nearest path: the line still reaches the leg's
+                // own ends, the trip's start or the stop.
+                app.vela.ui.map.TransitShapes.put(s, listOf(a) + path + listOf(b))
+                walked++
+            }
+            if (walks.isNotEmpty()) android.util.Log.i("VelaTransit", "walk paths: $walked of ${walks.size}")
+            if (rides.isEmpty()) return@launch
             var found = 0
             for (s in rides) {
                 val a = s.boardStop?.location ?: continue
@@ -7963,11 +8680,9 @@ class MapViewModel @Inject constructor(
             val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref)
             _state.update {
                 if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
-                else it.copy(
-                    transit = trips,
-                    transitLoading = false,
-                    status = if (trips.isEmpty()) appContext.getString(R.string.mapvm_no_transit_routes) else null,
-                )
+                // No trips is said in the sheet's transit list. No banner: it stayed over the search
+                // and the map after the sheet closed (issue #1132).
+                else it.copy(transit = trips, transitLoading = false)
             }
             if (etaKey != null) {
                 trips.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }
@@ -8070,6 +8785,10 @@ class MapViewModel @Inject constructor(
 
     private val TRANSIT_ROAD_MAX_STOPS = 20
     private val TRANSIT_SHAPE_MAX_LEGS = 5
+    private val TRANSIT_WALK_SHAPE_MAX_LEGS = 4
+    /** A walk shorter than this (a stop across the street, a transfer on one platform) keeps its
+     *  straight line. */
+    private val TRANSIT_WALK_SHAPE_MIN_M = 40.0
     private val TRANSIT_ARM_M = 90.0 // must have been at least this far from the leg end to arm
 
     /** Begin guiding through [itin] leg by leg. Speaks the first instruction; GPS auto-advances. */
@@ -8251,20 +8970,35 @@ class MapViewModel @Inject constructor(
         limitJob?.cancel()
         lastLimitLoc = null
         lastLimitHitLoc = null
+        lastOverlayLimitHitLoc = null
     }
 
     /** VelaMapView reports romanized road names (local -> basemap Latin) as nav tiles load (issue
      *  #184). Merge them into state (banner/steps consult it) and hand the full map to VoiceGuide so
-     *  guidance SAYS "Rehov Herzl" instead of the ICU skeleton. Only grows during a drive;
-     *  reset on nav end. */
+     *  guidance SAYS "Rehov Herzl" instead of the ICU skeleton. A route's own name for a road
+     *  ([routeLatin]) stays over the tiles'. Only grows during a drive; reset on nav end. */
     fun onNavRoadLatin(map: Map<String, String>) {
         if (map.isEmpty()) return
-        val merged = if (_state.value.roadNameLatin.isEmpty()) map
-        else _state.value.roadNameLatin + map
+        val merged = if (_state.value.roadNameLatin.isEmpty() && routeLatin.isEmpty()) map
+        else _state.value.roadNameLatin + map + routeLatin
         if (merged.size == _state.value.roadNameLatin.size) return
         voice.roadNameLatin = merged
         _state.update { it.copy(roadNameLatin = merged) }
     }
+
+    /** A route shown or driven brings its own Latin names (`Route.roadNamesLatin`): merged over the
+     *  tiles' (Google's "King Fahd Branch Rd" over a machine romanization of the Arabic). */
+    fun onRouteRoadLatin(map: Map<String, String>) {
+        if (map.isEmpty() || map.all { (k, v) -> routeLatin[k] == v }) return
+        routeLatin = routeLatin + map
+        val merged = _state.value.roadNameLatin + routeLatin
+        if (merged == _state.value.roadNameLatin) return
+        voice.roadNameLatin = merged
+        _state.update { it.copy(roadNameLatin = merged) }
+    }
+
+    /** The drive is over: the next one starts with no route names ([routeLatin]). */
+    fun clearRouteLatin() { routeLatin = emptyMap() }
 
     /** Mute / unmute spoken guidance (the in-nav speaker button). Persisted. */
     /** Hold the drive where it is, or let it go again (the nav Pause button). The route, the
@@ -8340,9 +9074,24 @@ class MapViewModel @Inject constructor(
     private fun scheduleAutoRegionPatches() {
         viewModelScope.launch {
             delay(AUTO_PATCH_DELAY_MS)
+            // The wall clock, checked every minute: a delay counts uptime, which stops while the
+            // device sleeps, and a head unit sleeps whenever the car is off, so a 3 h delay could
+            // take days of driving.
+            var last = 0L
             while (true) {
-                maybeAutoPatch("timer")
-                delay(AUTO_PATCH_POLL_MS)
+                val now = System.currentTimeMillis()
+                if (now - last >= AUTO_PATCH_POLL_MS || now < last) {
+                    last = now
+                    maybeAutoPatch("timer")
+                }
+                delay(60_000L)
+            }
+        }
+        // No pass runs during a drive, and a head unit is on mostly during drives: each drive's end
+        // is a chance. The daily gate still holds.
+        viewModelScope.launch {
+            _state.map { it.navigating }.distinctUntilChanged().drop(1).collectLatest { nav ->
+                if (!nav) { delay(AUTO_PATCH_DRIVE_END_DELAY_MS); maybeAutoPatch("drive end") }
             }
         }
     }
@@ -8366,19 +9115,25 @@ class MapViewModel @Inject constructor(
         val download: suspend () -> Boolean,
     )
 
+    /** A change to Update downloaded regions may open networks the pass skipped: try one now. */
+    fun regionUpdateSettingChanged() {
+        viewModelScope.launch { delay(AUTO_PATCH_SETTING_DELAY_MS); maybeAutoPatch("setting") }
+    }
+
     /** One automatic pass: at start, every [AUTO_PATCH_POLL_MS] while the process lives (a head
      *  unit never restarts the app), and when a validated network appears. The daily gate is
      *  stamped only after the manifests were actually read, so a pass on a dead link retries. A
-     *  pass that left a whole file for Wi-Fi lets the next pass on an unmetered network through. */
+     *  pass that left a whole file waiting lets the next pass on a network that allows it through. */
     private fun maybeAutoPatch(reason: String) {
         if (autoPatchJob?.isActive == true) return
         autoPatchJob = viewModelScope.launch {
             val updates = app.vela.ui.RegionUpdates
             val auto = app.vela.ui.AutoUpdate
-            if (!updates.allowedNow(appContext) || !isValidated() || _state.value.navigating || regionWorkBusy()) return@launch
-            val unmetered = updates.unmeteredNow(appContext)
+            val net = updates.allowedNow(appContext)
+            if (!net.pass || !isValidated() || _state.value.navigating || regionWorkBusy()) return@launch
+            val wholeOk = net.whole
             val now = System.currentTimeMillis()
-            val owed = unmetered && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)
+            val owed = wholeOk && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)
             if (now - settingsPrefs.getLong(KEY_AUTO_PATCH_AT, 0L) < AUTO_PATCH_EVERY_MS && !owed) return@launch
             val note: (String) -> Unit = { line ->
                 updates.lastResult.value = line
@@ -8387,18 +9142,22 @@ class MapViewModel @Inject constructor(
             }
             val links = app.vela.core.config.VelaLinks
             // The step for a file no patch fits: WHOLE, WAIT_FOR_WIFI or HELD.
-            fun whole(key: String, have: Int, rev: Int) = auto.step(have, rev, null, unmetered, updates.tries(appContext, key), now)
-            fun patchFits(have: Int, rev: Int, from: Int?) = auto.step(have, rev, from, unmetered) == app.vela.ui.AutoUpdate.Step.PATCH
+            fun whole(key: String, have: Int, rev: Int) = auto.step(have, rev, null, wholeOk, updates.tries(appContext, key), now)
+            fun patchFits(have: Int, rev: Int, from: Int?) = auto.step(have, rev, from, wholeOk) == app.vela.ui.AutoUpdate.Step.PATCH
             var read = false
+            // A manifest that could not be read leaves the daily gate open, so the next pass checks it.
+            var missed = false
             // The routing catalog also names the region a pack updates through. Its disk copy answers
             // with no signal, so it does not count as a manifest read.
             val catalog = runCatching { regionCatalog.manifest(links.obfManifest()) }.getOrDefault(emptyList())
             if (catalog.isNotEmpty() && _state.value.routingRegions.isEmpty()) _state.update { it.copy(routingRegions = catalog) }
             val items = withContext(Dispatchers.IO) {
                 val out = ArrayList<AutoItem>()
+                val archiveRows = HashMap<Int, List<app.vela.offline.PmtilesRegionStore.Region>>()
                 for ((store, url, fileStep) in listOf(Triple(placesStore, links.placesManifest(), 1), Triple(basemapStore, links.basemapManifest(), 2))) {
-                    val rows = runCatching { store.manifest(url) }.getOrDefault(emptyList())
+                    val rows = runCatching { store.manifestOrNull(url) }.getOrNull() ?: emptyList<app.vela.offline.PmtilesRegionStore.Region>().also { missed = true }
                     if (rows.isNotEmpty()) read = true
+                    archiveRows[fileStep] = rows
                     for (r in store.updatable(rows)) {
                         val key = (if (fileStep == 1) "places:" else "map:") + r.id
                         val have = store.installedRev(r.id)
@@ -8417,7 +9176,7 @@ class MapViewModel @Inject constructor(
                         )
                     }
                 }
-                val packRows = runCatching { poiPackStore.manifest(links.poiPackManifest()) }.getOrDefault(emptyList())
+                val packRows = runCatching { poiPackStore.manifestOrNull(links.poiPackManifest()) }.getOrNull() ?: emptyList<app.vela.offline.RoutingRegion>().also { missed = true }
                 if (packRows.isNotEmpty()) read = true
                 val packIds = poiPackStore.installedIds()
                 val obfIds = obfStore.installedIds()
@@ -8438,10 +9197,10 @@ class MapViewModel @Inject constructor(
                         download = { downloadPoiPack(region, update = true, tryDelta = false) },
                     )
                 }
-                // A routing file with no recorded rev predates revs; its row offers no Update either.
+                // A routing file with no recorded rev was installed before revs existed: older than any bake.
                 for (r in catalog) {
                     val have = obfStore.installedRev(r.id)
-                    if (r.id !in obfIds || have <= 0 || r.rev <= have) continue
+                    if (r.id !in obfIds || r.rev <= have) continue
                     val key = "routing:${r.id}"
                     out += AutoItem(
                         key, r.rev, (if (r.installedMb > 0) r.installedMb else r.sizeMb).toDouble(),
@@ -8450,6 +9209,40 @@ class MapViewModel @Inject constructor(
                         download = { try { replaceRoutingFile(r) } finally { _state.update { it.copy(regionDownloadName = null) } } },
                     )
                 }
+                // An archive a region should have and lacks (a download cut short, or one made before
+                // that kind of file existed) is an update on the region's row, so the pass fetches it
+                // too, whole, under the same rule as any whole file.
+                val queued = out.mapTo(HashSet()) { it.key }
+                for (r in catalog) {
+                    if (r.id !in obfIds) continue
+                    for ((store, fileStep) in listOf(placesStore to 1, basemapStore to 2)) {
+                        if (fileStep == 1 && !app.vela.ui.MapPoiPrefs.placesWithDownloads.value) continue
+                        val have = store.installedIds()
+                        for (p in archivesFor(r, archiveRows[fileStep].orEmpty())) {
+                            val key = (if (fileStep == 1) "places:" else "map:") + p.id
+                            if (p.id in have || !queued.add(key)) continue
+                            out += AutoItem(
+                                key, p.rev, p.sizeMb,
+                                patch = null,
+                                whole = whole(key, 0, p.rev),
+                                download = {
+                                    _state.update { it.copy(regionUpdatingId = r.id, regionDownloadName = r.name, regionFileStep = fileStep, regionFilePct = 0, updateStage = 0) }
+                                    try {
+                                        val ok = store.download(p, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(regionFilePct = pct) } }
+                                        if (ok && fileStep == 2) {
+                                            app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
+                                            ensureWorldBasemap()
+                                        }
+                                        note("${p.id}: missing archive ${if (ok) "fetched" else "FAILED"}")
+                                        ok
+                                    } finally {
+                                        _state.update { it.copy(regionUpdatingId = null, regionDownloadName = null, regionFileStep = null, updateStage = 0) }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
                 out
             }
             // Grid cells with a newer bake come whole again (a cell is a few MB), under the same setting.
@@ -8457,7 +9250,8 @@ class MapViewModel @Inject constructor(
             if (!read) { note("manifests unreachable, will retry"); return@launch }
             val waiting = items.count { it.patch == null && it.whole == app.vela.ui.AutoUpdate.Step.WAIT_FOR_WIFI }
             var owedNow = waiting > 0
-            settingsPrefs.edit().putLong(KEY_AUTO_PATCH_AT, now).putBoolean(KEY_AUTO_WHOLE_OWED, owedNow).apply()
+            if (missed) note("a manifest was unreachable, will check again")
+            settingsPrefs.edit().apply { if (!missed) putLong(KEY_AUTO_PATCH_AT, now) }.putBoolean(KEY_AUTO_WHOLE_OWED, owedNow).apply()
             if (waiting > 0) note("$waiting file(s) with no patch wait for Wi-Fi")
             items.filter { it.patch == null && it.whole == app.vela.ui.AutoUpdate.Step.HELD }
                 .forEach { note("${it.key}: whole download failed lately, tried again later") }
@@ -8481,7 +9275,7 @@ class MapViewModel @Inject constructor(
                             app.vela.ui.AutoUpdate.Step.WAIT_FOR_WIFI -> owedNow = true
                             app.vela.ui.AutoUpdate.Step.WHOLE -> {
                                 // The phone may have left Wi-Fi while the patches ran.
-                                if (!updates.unmeteredNow(appContext)) { owedNow = true; continue }
+                                if (!updates.allowedNow(appContext).whole) { owedNow = true; continue }
                                 val free = app.vela.offline.StorageLocation.root(appContext).usableSpace
                                 if (!auto.hasRoom(free, item.needMb)) {
                                     note("${item.key}: not enough free space for ${"%.0f".format(item.needMb)} MB")
@@ -8513,8 +9307,8 @@ class MapViewModel @Inject constructor(
     fun refreshRouteBar() =
         _state.update {
             it.copy(
-                routeBarEnabled = settingsPrefs.getBoolean("route_bar", false),
-                routeBarHideEmpty = settingsPrefs.getBoolean("route_bar_hide_empty", false),
+                routeBarEnabled = app.vela.ui.RouteBarPref.on.value,
+                routeBarHideEmpty = app.vela.ui.RouteBarPref.hideEmpty.value,
             )
         }
 
@@ -8742,9 +9536,14 @@ class MapViewModel @Inject constructor(
         return display?.substringBeforeLast('.')?.trim()?.takeIf { it.isNotBlank() } ?: appContext.getString(R.string.settings_takeout_list_default)
     }
 
-    /** The Takeout import in flight. It runs in [viewModelScope], so leaving Settings does not lose it. */
+    /** The Takeout import in flight. It runs in the download scope under the download service, so
+     *  leaving Settings, or the app, does not lose it. */
     private var takeoutImport: kotlinx.coroutines.Deferred<app.vela.core.data.ImportResult.ListAdded>? = null
     private val takeoutLock = Any()
+    private val takeoutCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Stops the Takeout import after the row in hand; what it found so far is kept. */
+    fun cancelTakeoutImport() = takeoutCancel.set(true)
 
     /**
      * One of Google Takeout's per-list CSVs (issue #761) as a list named [name]. A row with a pin
@@ -8754,9 +9553,11 @@ class MapViewModel @Inject constructor(
      * refreshed the way a shared list's save is (`importTarget`), so importing the same file
      * again replaces its places and keeps its name, icon and color.
      *
-     * The lookups take minutes on a long list, so they run in [viewModelScope], one import at a
-     * time: a caller that leaves the screen neither loses nor cancels them, and the outcome goes to
-     * the status card as well as to the caller. Listing rows are looked up [TakeoutDials.gapMs]
+     * The lookups take minutes on a long list (a quarter hour for 2,000 rows), so they run one
+     * import at a time in the download scope under the download service's foreground notice: a
+     * caller that leaves the screen, or the app, neither loses nor stops them, and the outcome goes
+     * to the status card as well as to the caller. Saved places settings shows the progress with
+     * a Cancel ([cancelTakeoutImport]), which stops after the row in hand and keeps what was found. Listing rows are looked up [TakeoutDials.gapMs]
      * apart (default [TAKEOUT_LOOKUP_GAP_MS]), so a long list does not read as a bot; a pin row
      * waits for nothing.
      */
@@ -8766,7 +9567,17 @@ class MapViewModel @Inject constructor(
         if (rows.isEmpty()) return app.vela.core.data.ImportResult.ListAdded(name, 0, 0, 0)
         val job = synchronized(takeoutLock) {
             takeoutImport?.takeIf { it.isActive }?.let { return app.vela.core.data.ImportResult.Busy }
-            viewModelScope.async(Dispatchers.IO) { importTakeoutRows(rows, name) }.also { takeoutImport = it }
+            takeoutCancel.set(false)
+            val label = appContext.getString(R.string.settings_takeout_notice, name)
+            app.vela.download.DownloadWork.scope.async(Dispatchers.IO) {
+                app.vela.download.DownloadService.begin(appContext, label)
+                try {
+                    importTakeoutRows(rows, name)
+                } finally {
+                    _state.update { it.copy(takeoutProgress = null) }
+                    app.vela.download.DownloadService.end(appContext, label)
+                }
+            }.also { takeoutImport = it }
         }
         return job.await()
     }
@@ -8793,7 +9604,10 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(lists = lists) }
         }
         var nextSave = TAKEOUT_SAVE_EVERY
-        rows.forEachIndexed { i, row ->
+        var stopped = false
+        for ((i, row) in rows.withIndex()) {
+            if (takeoutCancel.get()) { stopped = true; break }
+            _state.update { it.copy(takeoutProgress = i to rows.size) }
             if (i % 5 == 0) withContext(Dispatchers.Main) { flashStatus(appContext.getString(R.string.settings_takeout_progress, i + 1, rows.size), 60_000L) }
             val link = app.vela.core.data.TakeoutCsv.readLink(row.url)
             val title = row.title.ifBlank { link?.name ?: "" }
@@ -8833,8 +9647,9 @@ class MapViewModel @Inject constructor(
                 nextSave = lookups + TAKEOUT_SAVE_EVERY
             }
         }
-        if (places.isNotEmpty()) save(places)
-        val result = app.vela.core.data.ImportResult.ListAdded(name, places.size, missed, needGoogle)
+        // Stopped part way, the places it did not reach are kept from the list as it was.
+        if (places.isNotEmpty()) save(if (stopped) app.vela.core.data.TakeoutCsv.partial(places, previous) else places)
+        val result = app.vela.core.data.ImportResult.ListAdded(name, places.size, missed, needGoogle, stopped)
         withContext(Dispatchers.Main) { flashStatus(takeoutOutcome(result), 6_000L) }
         return result
     }
@@ -8842,6 +9657,7 @@ class MapViewModel @Inject constructor(
     /** What a finished Takeout import says, on the status card and in the toast. */
     fun takeoutOutcome(r: app.vela.core.data.ImportResult.ListAdded): String {
         val res = appContext.resources
+        if (r.stopped) return res.getQuantityString(R.plurals.settings_takeout_stopped, r.added, r.added, r.name)
         if (r.added == 0 && r.missed == 0 && r.needGoogle > 0) {
             return res.getQuantityString(R.plurals.settings_takeout_need_google_none, r.needGoogle, r.needGoogle, r.name)
         }
@@ -9057,8 +9873,9 @@ class MapViewModel @Inject constructor(
     fun setRouteBarHideEmpty(on: Boolean) = nav.setRouteBarHideEmpty(on)
     fun resumeNav() = nav.resumeNav()
     fun dismissResume() = nav.dismissResume()
-    fun acceptFasterRoute() = nav.acceptFasterRoute()
-    fun dismissFasterRoute() = nav.dismissFasterRoute()
+    /** [byTimer]: the card's countdown answered, not a tap (the trip file says which). */
+    fun acceptFasterRoute(byTimer: Boolean = false) = nav.acceptFasterRoute(byTimer)
+    fun dismissFasterRoute(byTimer: Boolean = false) = nav.dismissFasterRoute(byTimer)
 
     fun setStyle(style: MapStyle) =
         _state.update { it.copy(styleUri = style.uri, styleName = style.label) }
@@ -9127,12 +9944,13 @@ class MapViewModel @Inject constructor(
     /** Adjust the spoken-directions speed by [delta] (clamped 0.5–2.0×), persist, apply, and preview. */
     /** Guidance volume tier (issue #245): persisted multiplier the neural voice applies to its
      *  own PCM (boost possible) and the system TTS takes capped at 1.0 (Android can only
-     *  attenuate). Auditions the nav sample so the change is heard immediately. */
-    fun setVoiceVolume(v: Float) {
+     *  attenuate). Auditions the nav sample so the change is heard immediately. The drive's
+     *  options pass [interrupt] false, so the sample waits behind a direction being spoken. */
+    fun setVoiceVolume(v: Float, interrupt: Boolean = true) {
         val vol = v.coerceIn(0.2f, 3.0f)
         settingsPrefs.edit().putFloat("voice_volume", vol).apply()
         voice.setVolume(vol)
-        voice.speak(appContext.getString(R.string.mapvm_voice_sample), interrupt = true)
+        voice.speak(appContext.getString(R.string.mapvm_voice_sample), interrupt = interrupt)
     }
 
     fun setVoiceSpeed(delta: Float) {
@@ -9577,6 +10395,8 @@ class MapViewModel @Inject constructor(
     }
 
     private var ambientJob: Job? = null
+    /** Holds the fan-out while nothing of the map can be seen (MapHidden, SPEC 5.4). */
+    private val ambientHold = AmbientHold()
     private var lastAmbientCenter: LatLng? = null
     private var lastAmbientSpan = 9000.0 // span of the last completed ambient fetch (m)
     private var lastAmbientZoom = 0.0
@@ -9709,10 +10529,35 @@ class MapViewModel @Inject constructor(
             for (n in neighbors) {
                 delay(app.vela.core.util.Jitter.around(700)) // spread the extra load; a real pan cancels via ambientJob's own churn
                 val cur = _state.value
-                if (cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null) return@launch
+                if (cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null || ambientHeld()) return@launch
                 if (cachedAmbientNear(n) != null) continue
                 val res = runCatching { dataSource.nearbyPlaces(n, span) }.getOrNull() ?: continue
                 if (res.isNotEmpty()) cacheAmbient(n, span, res)
+            }
+        }
+    }
+
+    /** Nothing of the map can be seen and the hold is on ([AmbientHold]): no ambient paint lands.
+     *  Reads snapshot state, from any thread. */
+    private fun ambientHeld(): Boolean = MapHidden.now && AmbientDials.holdHidden()
+
+    // A page over the whole map (MapHidden): the fan-out under way and the neighbor warm-up stop,
+    // and when the map shows again the view is asked for once more through the usual gates.
+    // Dispatched, not immediate, so it never runs before the properties below exist.
+    init {
+        viewModelScope.launch(Dispatchers.Main) {
+            androidx.compose.runtime.snapshotFlow { MapHidden.now }.collect { hidden ->
+                if (hidden) {
+                    val running = ambientJob?.isActive == true
+                    if (ambientHold.hidden(running)) {
+                        ambientJob?.cancel()
+                        prefetchJob?.cancel()
+                        if (running) android.util.Log.d("VelaAmbient", "map hidden: fan-out stopped until the map shows")
+                    }
+                } else if (ambientHold.shown()) {
+                    android.util.Log.d("VelaAmbient", "map shown: asking for the view again")
+                    refreshAmbientForCurrentView()
+                }
             }
         }
     }
@@ -9727,12 +10572,21 @@ class MapViewModel @Inject constructor(
      * OR zoom change.
      */
     private fun maybeLoadAmbientPois(center: LatLng, zoom: Double, viewRadiusMeters: Double = 0.0, settled: Boolean = false) {
+        // Nothing of the map can be seen (the search page, Settings): no fan-out starts and nothing
+        // paints under the page. The view is asked for once the map shows (AmbientHold).
+        val owedBefore = ambientHold.owed
+        if (!ambientHold.mayRun(MapHidden.now)) {
+            ambientJob?.cancel()
+            prefetchJob?.cancel()
+            if (!owedBefore) android.util.Log.d("VelaAmbient", "map hidden: fan-out held until the map shows")
+            return
+        }
         val s = _state.value
         // "Both" places setting with the open layer covering the view: Google is a top-up, not the
         // paint, so nothing (not even the cache) goes on the map until the view has properly
         // settled. One fetch at the end of a pan across town instead of one per flick, and by
         // then the open tiles are loaded, which the map needs to drop the overlap.
-        if (!settled && app.vela.ui.MapPoiPrefs.openPlaces && s.placesOverlays.isNotEmpty() && app.vela.ui.MapPoiPrefs.showPois.value) {
+        if (!settled && app.vela.ui.MapPoiPrefs.openPlaces && s.placesOverlays.isNotEmpty() && app.vela.ui.MapPoiPrefs.showPois.value && !app.vela.ui.GoogleFree.on.value) {
             ambientJob?.cancel()
             ambientJob = viewModelScope.launch {
                 delay(AmbientDials.bothSettleMs())
@@ -9746,7 +10600,11 @@ class MapViewModel @Inject constructor(
         // fan-out at all, the map draws the baked tiles, Google is asked only when a place is tapped.
         // In the "both" setting the layer still draws the map, and the fan-out below runs once the
         // view has properly settled to fill in what the open data lacks (the map drops the overlap).
-        if (!app.vela.ui.MapPoiPrefs.showPois.value || (app.vela.ui.MapPoiPrefs.openPlacesOnly && s.placesOverlays.isNotEmpty())) {
+        // Without Google no Google dot draws, not even from the cache: Vela's data where an archive
+        // covers the view, the basemap's own icons elsewhere (issue #1108).
+        if (!app.vela.ui.MapPoiPrefs.showPois.value || app.vela.ui.GoogleFree.on.value ||
+            (app.vela.ui.MapPoiPrefs.openPlacesOnly && s.placesOverlays.isNotEmpty())
+        ) {
             ambientJob?.cancel()
             lastAmbientCenter = null
             app.vela.ui.map.AmbientStability.reset()
@@ -9837,7 +10695,7 @@ class MapViewModel @Inject constructor(
                 val cur = _state.value
                 return !(
                     cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null ||
-                        cur.streetView != null || cur.streetViewLoading
+                        cur.streetView != null || cur.streetViewLoading || ambientHeld()
                     )
             }
             // A canceled fetch's SLOW straggler must not paint: the fan-out children have no
@@ -9861,6 +10719,13 @@ class MapViewModel @Inject constructor(
                     }
                 }
             }.getOrNull()
+            // Landed as a page hid the map, before the hold stopped it: nothing paints, and the view
+            // is asked for again when the map shows, from the cache when this answer is kept.
+            if (live() && ambientHeld()) {
+                if (!res.isNullOrEmpty()) cacheAmbient(center, span, res)
+                ambientHold.mayRun(hidden = true)
+                return@launch
+            }
             // STALE-IF-ERROR: a thrown fetch is null, but OFFLINE usually is not - each fan-out
             // term swallows its network error into an empty list, so no-network comes back as an
             // EMPTY SUCCESS. Both mean the same thing here: Google did not answer. Treat them
@@ -9979,10 +10844,12 @@ class MapViewModel @Inject constructor(
         OfflineStorage(
             // MapLibre keeps saved areas AND the browsing cache in one database (.mapbox);
             // the downloaded building/address overlays are map data too, and so are the label
-            // glyph pack the offline basemap needs (~200 MB) and the baked road features.
+            // glyph pack the offline basemap needs (~200 MB), the baked road features and the
+            // station tables.
             mapsMb = mbOf(java.io.File(files, ".mapbox")) + mbOf(java.io.File(files, "mbgl-offline.db")) +
                 mbOf(java.io.File(data, "overlays")) + mbOf(java.io.File(data, "basemap")) +
-                mbOf(java.io.File(data, "glyphs")) + mbOf(java.io.File(files, "roadfeatures")),
+                mbOf(java.io.File(data, "glyphs")) + mbOf(java.io.File(files, "roadfeatures")) +
+                mbOf(java.io.File(data, "stations")),
             routingMb = mbOf(java.io.File(data, "obf")),
             // The packs AND the places archives a region download pulls: both are the place data
             // behind the map's businesses, and leaving the archives out of the only storage screen
@@ -9994,8 +10861,8 @@ class MapViewModel @Inject constructor(
 
     /** Everything downloaded for offline use, gone (issue #601): every saved area, every region's
      *  routing, place pack, places and basemap archives, the building and address overlays (which
-     *  ride along with an area save and had NO delete path of their own), the road features, any
-     *  legacy graph tree, the basemap's label glyph pack, and the browsing cache; then MapLibre's database is PACKED so the file
+     *  ride along with an area save and had NO delete path of their own), the road features and
+     *  station tables, any legacy graph tree, the basemap's label glyph pack, and the browsing cache; then MapLibre's database is PACKED so the file
      *  actually shrinks. Files a per-region delete could not reach (an archive whose id left the
      *  catalog when a country was re-split) go too: after the stores have deleted what they know,
      *  every remaining file under their folders is swept, keeping only the index files. Voices and
@@ -10089,7 +10956,7 @@ class MapViewModel @Inject constructor(
                 runCatching { overlayStore.installedIds().forEach { overlayStore.delete(it) } }
                 val keep = setOf("index.json", "revs.json", "dead.json")
                 runCatching { cellStore.clearIndex() }
-                for (folder in listOf("obf", "poipacks", "places", "basemap", "overlays", "roadfeatures", "graphs", "cells", "fuelgb")) {
+                for (folder in listOf("obf", "poipacks", "places", "basemap", "overlays", "roadfeatures", "graphs", "cells", "fuelgb", "stations")) {
                     val base = if (folder in app.vela.offline.StorageLocation.FOLDERS) app.vela.offline.StorageLocation.root(appContext) else appContext.filesDir
                     java.io.File(base, folder).listFiles()?.forEach { f ->
                         if (f.name !in keep) runCatching { if (f.isDirectory) f.deleteRecursively() else f.delete() }
@@ -10099,6 +10966,7 @@ class MapViewModel @Inject constructor(
                 // back with the next basemap download (and heals itself if one is ever installed
                 // without it).
                 runCatching { app.vela.offline.GlyphPackStore.delete(appContext) }
+                runCatching { app.vela.data.OsmStationFiles.forgetAll() }
             }
             (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown()
             kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
@@ -10123,7 +10991,10 @@ class MapViewModel @Inject constructor(
      *  clearAmbientCache only drops the cache the map filled while browsing. Packs the database
      *  after, so the cleared bytes leave the file (issue #601). The kept pin addresses go too. */
     suspend fun clearMapCache(flash: Boolean = true): Unit = kotlinx.coroutines.withContext(Dispatchers.Main) {
-        kotlinx.coroutines.withContext(Dispatchers.IO) { clearPinAddresses() }
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            clearPinAddresses()
+            runCatching { webPopularTimes.clearCache() }
+        }
         kotlinx.coroutines.suspendCancellableCoroutine { cont ->
             runCatching {
                 org.maplibre.android.offline.OfflineManager.getInstance(appContext).clearAmbientCache(
@@ -10434,16 +11305,18 @@ class MapViewModel @Inject constructor(
     }
 
     /** What a region download adds on top of the routing file and place pack: the places archive
-     *  (when that setting is on) and the offline map, in MB, per routing region id. The Offline
-     *  page and the routing offer add it to their size, which used to show routing and search only
+     *  (when that setting is on), the offline map and the station table, in MB, per routing region
+     *  id. The Offline page and the routing offer add it to their size, which used to show routing and search only
      *  (a Northern California download read 126 MB and installed about 800). */
     private suspend fun regionExtrasMb(routing: List<app.vela.offline.RoutingRegion>): Map<String, Int> {
+        // Read past a recent miss, or the sizes leave out the map and places.
         val places = if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value) {
-            runCatching { placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()) }.getOrDefault(emptyList())
+            runCatching { placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()) }.getOrNull().orEmpty()
         } else emptyList()
-        val maps = runCatching { basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrDefault(emptyList())
+        val maps = runCatching { basemapStore.manifestOrNull(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrNull().orEmpty()
+        val stationsKb = runCatching { app.vela.data.OsmStationFiles.sizesKb(appContext) }.getOrDefault(emptyMap())
         return routing.associate { r ->
-            r.id to ((archivesFor(r, places) + archivesFor(r, maps)).sumOf { it.sizeMb }).toInt()
+            r.id to ((archivesFor(r, places) + archivesFor(r, maps)).sumOf { it.sizeMb } + (stationsKb[r.id] ?: 0) / 1024.0).toInt()
         }
     }
 
@@ -10550,6 +11423,13 @@ class MapViewModel @Inject constructor(
     }
 
     private var basemapArchiveJob: Job? = null
+    /** The region picked first while several are joined (#902): kept as the mounted one. */
+    @Volatile private var joinedFirst: java.io.File? = null
+
+    override fun onCleared() {
+        app.vela.offline.EngineOnline.hold("phone", false)
+        super.onCleared()
+    }
     private var lastBasemapSwapMs = 0L
     private var glyphRefreshTried = false // one stale-glyph-pack refresh attempt per run
 
@@ -10559,7 +11439,9 @@ class MapViewModel @Inject constructor(
         app.vela.offline.LocalBasemapTiles.refresh(
             basemapStore.installed(), app.vela.offline.BasemapTileStore.WORLD_ID, app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM,
         )
-        val mountedNow = _state.value.basemapArchive?.removePrefix("pmtiles://file://")?.let { java.io.File(it) }
+        val mountedNow = if (app.vela.offline.BasemapPick.joinedParts(_state.value.basemapArchive) != null) joinedFirst
+            else _state.value.basemapArchive?.takeIf { app.vela.offline.BasemapPick.mounts(it) }
+                ?.removePrefix("pmtiles://file://")?.let { java.io.File(it) }
         val corners = viewport?.let { v -> listOf(LatLng(v[0], v[1]), LatLng(v[0], v[3]), LatLng(v[2], v[1]), LatLng(v[2], v[3])) }.orEmpty()
         // Offline the archive in use is kept while any of the view is still inside it: there is
         // nothing to stream in its place (issue #552, fourth round). "Offline" here also means a
@@ -10584,9 +11466,44 @@ class MapViewModel @Inject constructor(
         // On a drive, the map saved along the route (OfflineMaps.saveRouteStrip) has the streets a
         // shallow archive lacks, so offline the streamed map stays while the view is on it.
         val onStrip = _state.value.navigating && center != null && app.vela.offline.OfflineMaps.stripCovers(center)
-        val usable = file?.takeUnless { shallow && (!cantStream || onStrip) }
-        if (shallow) android.util.Log.i("VelaBasemap", "installed basemap is shallow (max zoom < ${app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM}); using it only offline")
-        val uri = usable?.let { "pmtiles://file://${it.absolutePath}" }
+        // Away from every downloaded region the pick is the world file, which has no roads. Past
+        // its depth the streamed map stays instead, so MapLibre's tile cache draws the streets seen
+        // online. That style keeps the streamed source and needs the fonts and sprite on disk and
+        // the look's streamed style on disk: the bundled Liberty pins an older tile snapshot than
+        // the one the cache holds (SPEC 7.2, Basemap, offline).
+        val world = file != null && app.vela.offline.PmtilesRegionStore.idOf(file) == app.vela.offline.BasemapTileStore.WORLD_ID
+        val zoom = viewport?.getOrNull(4) ?: _state.value.startZoom ?: app.vela.ui.StartView.HOME_ZOOM
+        val cachedOn = app.vela.ui.AppTune.on("offlineCachedStreets", true)
+        val worldBelow = app.vela.ui.AppTune.value("offlineCachedStreetsZoom", OFFLINE_WORLD_BELOW_ZOOM).coerceIn(0.0, 22.0)
+        val filesReady = app.vela.offline.GlyphPackStore.installed(appContext) &&
+            MapFonts.effective(app.vela.ui.MapLook.style.value.uri).startsWith("file://")
+        val use = app.vela.offline.BasemapPick.use(
+            cantStream = cantStream,
+            file = when { file == null -> app.vela.offline.BasemapPick.FileKind.NONE; world -> app.vela.offline.BasemapPick.FileKind.WORLD; else -> app.vela.offline.BasemapPick.FileKind.REGION },
+            shallow = shallow, onStrip = onStrip, zoom = zoom,
+            cachedOn = cachedOn, worldBelowZoom = worldBelow, filesReady = filesReady,
+        )
+        if (shallow && !world) android.util.Log.i("VelaBasemap", "installed basemap is shallow (max zoom < ${app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM}); using it only offline")
+        // Another downloaded region on screen beside the one picked (#902): the map draws from all
+        // of them through the file-tile hook, which joins the tiles across the border, instead of
+        // leaving the neighbor blank.
+        val others = if (use == app.vela.offline.BasemapPick.Use.MOUNT && file != null && !world && !shallow &&
+            app.vela.ui.AppTune.on("offlineJoinRegions", true)
+        ) runCatching { basemapStore.othersInView(file, center, corners) }.getOrDefault(emptyList()) else emptyList()
+        val uri = when (use) {
+            app.vela.offline.BasemapPick.Use.MOUNT -> file?.let { f ->
+                if (others.isEmpty()) "pmtiles://file://${f.absolutePath}"
+                else {
+                    val id = app.vela.offline.PmtilesRegionStore.idOf(f)
+                    val depth = (listOf(f) + others).mapNotNull { basemapStore.maxZoomOf(it) }.minOrNull()
+                        ?: app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM
+                    app.vela.offline.BasemapPick.joined(app.vela.offline.LocalBasemapTiles.fileTiles(id), depth)
+                }
+            }
+            app.vela.offline.BasemapPick.Use.CACHED -> app.vela.offline.BasemapPick.CACHED
+            app.vela.offline.BasemapPick.Use.STREAM -> null
+        }
+        joinedFirst = if (others.isNotEmpty()) file else null
         if (uri != _state.value.basemapArchive) {
             // Swapping the source re-points every basemap layer, which re-tiles and re-lays out the
             // whole map: a visible freeze. At the edge of a downloaded region the honest answer
@@ -10598,11 +11515,20 @@ class MapViewModel @Inject constructor(
             if (since < BASEMAP_SWAP_COOLDOWN_MS) kotlinx.coroutines.delay(BASEMAP_SWAP_COOLDOWN_MS - since)
             lastBasemapSwapMs = android.os.SystemClock.elapsedRealtime()
             val fonts = app.vela.offline.GlyphPackStore.installed(appContext)
-            val why = "offline basemap for the view: ${uri?.substringAfterLast('/') ?: "none"} " +
-                "(offline=${_state.value.offline} validated=$validated shallow=$shallow glyphs=$fonts)"
+            val shown = when {
+                use == app.vela.offline.BasemapPick.Use.CACHED -> "streamed, from the map cache"
+                others.isNotEmpty() -> "${others.size + 1} downloaded regions joined"
+                else -> uri?.substringAfterLast('/') ?: "none"
+            }
+            val why = "offline basemap for the view: $shown " +
+                "(offline=${_state.value.offline} validated=$validated shallow=$shallow glyphs=$fonts " +
+                "cachedStreets=$cachedOn filesReady=$filesReady zoom=${kotlin.math.round(zoom * 10) / 10} worldBelow=$worldBelow)"
             android.util.Log.i("VelaBasemap", why)
             diag.record("basemap", why) // so a Diagnostics export says why a map went gray
             _state.update { it.copy(basemapArchive = uri) }
+            // The joined source's tiles are HTTP requests a hook answers, which MapLibre holds while
+            // it thinks there is no network.
+            app.vela.offline.EngineOnline.hold("phone", app.vela.offline.BasemapPick.joinedParts(uri) != null)
             // An archive without the glyph pack (an interrupted first download) heals itself the
             // next time there is a connection: labels need the pack, and without it the tiles
             // with labels never complete offline.
@@ -10683,6 +11609,13 @@ class MapViewModel @Inject constructor(
     }
 
     private fun refreshMaxspeedOverlay(center: LatLng? = mapCenter ?: _state.value.myLocation) {
+        if (_state.value.replaying && !_state.value.demoDriving) {
+            if (_state.value.maxspeedOverlays.isNotEmpty() || _state.value.speedLimitOverlayKmh != null) {
+                lastOverlayLimitHitLoc = null
+                _state.update { it.copy(maxspeedOverlays = emptyList(), speedLimitOverlayKmh = null) }
+            }
+            return
+        }
         val c = center ?: return
         viewModelScope.launch {
             // A downloaded region answers the limit from the phone (the badge reads it first), so
@@ -10691,17 +11624,50 @@ class MapViewModel @Inject constructor(
             // the map was being dragged (Pixel 9 log, 2026-10-05).
             val onDevice = limitsOnPhone(c)
             val uris = if (onDevice) emptyList() else runCatching { maxspeedStore.sourcesFor(c, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
-            if (uris != _state.value.maxspeedOverlays) _state.update { it.copy(maxspeedOverlays = uris) }
+            if (_state.value.replaying && !_state.value.demoDriving) return@launch
+            if (uris != _state.value.maxspeedOverlays || (uris.isEmpty() && _state.value.speedLimitOverlayKmh != null)) {
+                if (uris.isEmpty()) lastOverlayLimitHitLoc = null
+                _state.update {
+                    if (it.replaying && !it.demoDriving) return@update it
+                    it.copy(
+                        maxspeedOverlays = uris,
+                        speedLimitOverlayKmh = if (uris.isEmpty()) null else it.speedLimitOverlayKmh,
+                    )
+                }
+            }
         }
     }
 
-    /** The map reports the posted limit (km/h, or null) it read from the streaming overlay layer under the
-     *  puck. Only the online source; the offline graph fills [speedLimitKmh] directly. */
-    fun onOverlayRoadLimit(kmh: Double?) {
-        if (kmh != _state.value.speedLimitOverlayKmh) {
-            android.util.Log.i("VelaSpeedB", "overlay maxspeed=$kmh km/h (offline=${_state.value.speedLimitKmh})")
-            _state.update { it.copy(speedLimitOverlayKmh = kmh) }
+    /** The map reports the posted limit (km/h, or null) it read from the streaming overlay layer at
+     *  [sampledAt]. Only the online source; the offline graph fills [speedLimitKmh] directly. */
+    fun onOverlayRoadLimit(kmh: Double?, sampledAt: LatLng? = null) {
+        val before = _state.value
+        if (before.replaying && !before.demoDriving) return
+        val here = before.myLocation
+        val resolved = if (before.maxspeedOverlays.isEmpty()) {
+            app.vela.offline.MaxspeedOverlayStore.ResolvedLimit(null, null)
+        } else {
+            val keepAllowed = before.navigating || app.vela.ui.DrivingMode.on.value || (before.mySpeed ?: 0f) >= 1.5f
+            app.vela.offline.MaxspeedOverlayStore.resolveLimitSample(
+                sampledKmh = kmh,
+                sampledAt = sampledAt,
+                latestHere = here,
+                prevKmh = before.speedLimitOverlayKmh,
+                prevHitAt = lastOverlayLimitHitLoc,
+                keepForGapAllowed = keepAllowed,
+                forgetM = app.vela.data.RoadLimit.STREAMED_FORGET_M,
+            )
         }
+        lastOverlayLimitHitLoc = resolved.hitLoc
+        val effectiveKmh = resolved.kmh
+        if (effectiveKmh != before.speedLimitOverlayKmh) {
+            android.util.Log.i("VelaSpeedB", "overlay maxspeed=$effectiveKmh km/h (offline=${before.speedLimitKmh})")
+            _state.update { it.copy(speedLimitOverlayKmh = effectiveKmh) }
+        }
+    }
+
+    fun refreshUpcomingSpeedLimit() {
+        nav.refreshRouteLimits()
     }
 
     @Volatile
@@ -11297,7 +12263,7 @@ class MapViewModel @Inject constructor(
     // per service zoom and kept (LRU); a view shows the union of its cells, so a zoom-out fetches
     // only the cells it adds. Every fetched cell is also kept on the phone (TransitLineCache): a
     // cell seen before is drawn from there before any request, and is fetched again only once it
-    // is a week old.
+    // is a week old or was parsed under other piece rules.
     private val transitLineCells = object : LinkedHashMap<String, app.vela.core.data.transit.TransitLineCache.Cell>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, app.vela.core.data.transit.TransitLineCache.Cell>?) = size > TRANSIT_LINE_CELLS_KEPT
     }
@@ -11333,9 +12299,13 @@ class MapViewModel @Inject constructor(
             delay(500)
             fun cellKey(c: Pair<Int, Int>) = "$apiZoom:${c.first}:${c.second}"
             fun publish() {
-                // A line crossing a cell edge comes back from both cells, whole: drop the copies.
+                // One piece per line and stop pair across the cells: a cell can hold only a pair's
+                // broken piece while the next holds a good one (SPEC 8, Lines on the map). Then a
+                // line crossing a cell edge comes back from both cells, whole: drop the copies.
+                val all = cells.flatMap { transitLineCells[cellKey(it)]?.lines.orEmpty() }
+                val picked = if (app.vela.core.data.OpenServiceDials.transitLinePieces()) app.vela.core.data.transit.Transitous.pickPieces(all) else all
                 val seen = HashSet<String>()
-                val lines = cells.flatMap { transitLineCells[cellKey(it)]?.lines.orEmpty() }.filter { l ->
+                val lines = picked.filter { l ->
                     seen.add("${l.points.first()}|${l.points.last()}|${l.points.size}|${l.colors}")
                 }
                 _state.update { it.copy(transitLines = lines) }
@@ -11421,6 +12391,9 @@ class MapViewModel @Inject constructor(
                 withContext(Dispatchers.IO) { runCatching { transitStopCache.lookup(s0, w0, n0, e0) }.getOrNull() } ?: return@send false
             }
             transitStopsBox = doubleArrayOf(s0, w0, n0, e0)
+            // The station table for the view's region, when dial osmStations is on (SPEC 8,
+            // Stations from OSM); without one the feed rules group alone.
+            withContext(Dispatchers.IO) { runCatching { app.vela.data.OsmStationFiles.ensure(appContext, (south + north) / 2, (west + east) / 2) } }
             // One icon per stop or station, by the one grouping rule every board path also uses
             // (Transitous.stopIcons): bays onto their parent, a directional pair onto its midpoint,
             // one station's several feeds onto one badge. The icon carries every mode of its
@@ -11636,7 +12609,7 @@ class MapViewModel @Inject constructor(
         if (prefs.getBoolean(ROUTING_OFFER_DONE, false)) { routingOfferChecked = true; return }
         val ob = app.vela.ui.Onboarding
         if (!ob.welcomeDone.value || ob.showLocationPrompt.value || ob.showNotifPrompt.value || ob.showVoicePrompt.value || ob.showDonatePrompt.value) return
-        if (ob.carPromptArmed) return // the Android Auto card had this launch
+        if (ob.carPromptArmed || ob.keepUpdatingArmed) return // another one-time prompt had this launch
         val s = _state.value
         if (s.navigating || s.directionsOpen || s.selected != null || s.results.isNotEmpty() || s.offline) return
         if (s.routingDownloadingId != null) return
@@ -11654,7 +12627,7 @@ class MapViewModel @Inject constructor(
                 _state.update { it.copy(poiPackRegions = packs) }
             }
             val extras = regionExtrasMb(listOf(region))
-            if (ob.carPromptArmed) { routingOfferChecked = false; return@launch } // armed while this was out
+            if (ob.carPromptArmed || ob.keepUpdatingArmed) { routingOfferChecked = false; return@launch } // armed while this was out
             ob.promptThisLaunch = true
             _state.update { it.copy(regionExtrasMb = it.regionExtrasMb + extras, routingOffer = region) }
         }
@@ -11684,12 +12657,15 @@ class MapViewModel @Inject constructor(
             // revisions to offer "Update places" on stale regions.
             refreshRegionUpdates()
             val packs = poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest())
+            withContext(Dispatchers.IO) { runCatching { poiPackStore.backfillDates(packs) } }
             _state.update {
                 it.copy(
                     poiPackRegions = packs,
                     poiPackInstalledRevs = poiPackStore.installedIds().associateWith { id -> poiPackStore.installedRev(id) },
                 )
             }
+            // Again now that the pack catalog names a split region's shared pack.
+            refreshRegionDates()
         }
     }
 
@@ -11719,12 +12695,15 @@ class MapViewModel @Inject constructor(
                 val placesOk = !app.vela.ui.MapPoiPrefs.placesWithDownloads.value ||
                     (!regionCancel.get() && fetchRegionArchives(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1).also { if (it) refreshPlacesOverlays() })
                 val mapOk = !regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2)
+                // The region's station table (SPEC 8, Stations from OSM), a few KB, comes along
+                // whatever dial osmStations says. It does not decide "ready".
+                if (!regionCancel.get()) runCatching { app.vela.data.OsmStationFiles.download(appContext, region.id) }
                 android.util.Log.i("VelaRegion", "${region.id}: pack=$packOk places=$placesOk map=$mapOk canceled=${regionCancel.get()}")
                 // The whole region now holds everything its grid cells did (SPEC 7.6.5): drop them,
                 // or offline search answers from both packs and lists every place twice.
                 // Only once the region's own files are really on the phone: both steps above also
-                // answer "complete" when nothing is published for the region, when its pack is a
-                // big shared one that does not ride along, and when a manifest could not be read.
+                // answer "complete" when nothing is published for the region and when its pack is a
+                // big shared one that does not ride along.
                 if (packOk && placesOk && cellStore.installed().any { it.regionId == region.id } && regionPlacesInstalled(region)) {
                     kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { cellStore.deleteRegion(region.id) } }
                     _state.update { it.copy(cellsInstalled = cellStore.installed()) }
@@ -11779,7 +12758,13 @@ class MapViewModel @Inject constructor(
     ): Boolean {
         // The region's own pack, or its parent's for a split country or state (RegionPacks). A big
         // shared parent does not ride along with a region download; "Get places" asks for it.
-        val pack = app.vela.offline.RegionPacks.packFor(region, poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()), poiPackStore.installedIds())
+        // A catalog that could not be read is a failure, never "no pack published here".
+        val packs = poiPackStore.manifestOrNull(app.vela.core.config.VelaLinks.poiPackManifest()) ?: run {
+            android.util.Log.w("VelaRegion", "${region.id}: pack manifest unreadable")
+            if (!chained) _state.update { it.copy(regionDownloadName = null) }
+            return false
+        }
+        val pack = app.vela.offline.RegionPacks.packFor(region, packs, poiPackStore.installedIds())
         val installed = pack != null && pack.id in poiPackStore.installedIds()
         if (pack == null || (installed && !update) || (chained && !app.vela.offline.RegionPacks.autoWith(region, pack))) {
             if (!chained) _state.update { it.copy(regionDownloadName = null) }
@@ -11808,6 +12793,7 @@ class MapViewModel @Inject constructor(
                 poiPackInstalledRevs = poiPackStore.installedIds().associateWith { id -> poiPackStore.installedRev(id) },
             )
         }
+        if (ok) refreshRegionDates()
         // In a region download the one "ready" line comes at the very end (downloadRoutingGraph).
         if (ok && !chained) showStatus(appContext.getString(R.string.mapvm_poipack_ready, region.name))
         return ok
@@ -11833,7 +12819,13 @@ class MapViewModel @Inject constructor(
         manifestUrl: String,
         step: Int,
     ): Boolean {
-        val picks = archivesFor(region, runCatching { store.manifest(manifestUrl) }.getOrDefault(emptyList()))
+        // A manifest that could not be read is a failed step: taken as "nothing published", it
+        // announced the region ready with no map and no places.
+        val all = store.manifestOrNull(manifestUrl) ?: run {
+            android.util.Log.w("VelaRegion", "${region.id}: ${if (step == 1) "places" else "map"} manifest unreadable")
+            return false
+        }
+        val picks = archivesFor(region, all)
         var ok = true
         for (p in picks) {
             if (regionCancel.get()) return false
@@ -11853,28 +12845,41 @@ class MapViewModel @Inject constructor(
      *  (rev on the catalog row), the places archives and the basemap archives whose box centers sit
      *  inside the region. Runs with the catalog refresh (Offline maps open) and after an update. */
     private suspend fun refreshRegionUpdates() {
+        // The rows' dates first: they read only the disk, and every update ends here.
+        refreshRegionDates()
         val regions = _state.value.routingRegions
-        val placesAll = runCatching { placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()) }.getOrDefault(emptyList())
-        val mapsAll = runCatching { basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrDefault(emptyList())
+        // Read past a recent miss: the "partly downloaded" line sends people to this row's Update.
+        val placesAll = runCatching { placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()) }.getOrNull().orEmpty()
+        val mapsAll = runCatching { basemapStore.manifestOrNull(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrNull().orEmpty()
         val places = placesStore.updatable(placesAll)
         val maps = basemapStore.updatable(mapsAll)
         val out = HashMap<String, MutableList<String>>()
+        val mb = HashMap<String, Double>()
+        // What a newer archive costs: its patch when the patch starts from the installed rev.
+        fun cost(store: app.vela.offline.PmtilesRegionStore, a: app.vela.offline.PmtilesRegionStore.Region) =
+            a.delta?.takeIf { it.fromRev == store.installedRev(a.id) && it.sizeMb > 0 }?.sizeMb ?: a.sizeMb
         for (r in regions) {
             if (r.id !in _state.value.routingInstalledIds) continue
             val kinds = ArrayList<String>()
-            if (r.rev > obfStore.installedRev(r.id) && obfStore.installedRev(r.id) > 0) kinds += "routing"
+            var size = 0.0
+            // No recorded rev: installed before revs existed, older than any bake.
+            if (r.rev > obfStore.installedRev(r.id)) { kinds += "routing"; size += r.sizeMb }
             fun inside(s: Double, w: Double, n: Double, e: Double) = r.covers((s + n) / 2, (w + e) / 2)
             // A piece that never arrived counts as an update too (2026-09-23): a region download cut
             // short before its map (Wi-Fi off, the app killed) left a gray map with no way to fetch it.
-            val placesMissing = app.vela.ui.MapPoiPrefs.placesWithDownloads.value &&
-                archivesFor(r, placesAll).any { it.id !in placesStore.installedIds() }
-            val mapMissing = archivesFor(r, mapsAll).any { it.id !in basemapStore.installedIds() }
-            if (placesMissing || places.any { inside(it.s, it.w, it.n, it.e) }) kinds += "places"
-            if (mapMissing || maps.any { inside(it.s, it.w, it.n, it.e) }) kinds += "map"
-            if (kinds.isNotEmpty()) out[r.id] = kinds
+            val placesLacking = if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value)
+                archivesFor(r, placesAll).filter { it.id !in placesStore.installedIds() } else emptyList()
+            val mapLacking = archivesFor(r, mapsAll).filter { it.id !in basemapStore.installedIds() }
+            val placesNewer = places.filter { inside(it.s, it.w, it.n, it.e) }
+            val mapNewer = maps.filter { inside(it.s, it.w, it.n, it.e) }
+            if (placesLacking.isNotEmpty() || placesNewer.isNotEmpty()) kinds += "places"
+            if (mapLacking.isNotEmpty() || mapNewer.isNotEmpty()) kinds += "map"
+            size += placesLacking.sumOf { it.sizeMb } + mapLacking.sumOf { it.sizeMb } +
+                placesNewer.sumOf { cost(placesStore, it) } + mapNewer.sumOf { cost(basemapStore, it) }
+            if (kinds.isNotEmpty()) { out[r.id] = kinds; mb[r.id] = size }
         }
         val cellUpdates = runCatching { newerCells() }.getOrDefault(emptyMap())
-        _state.update { it.copy(regionUpdates = out, cellUpdates = cellUpdates) }
+        _state.update { it.copy(regionUpdates = out, regionUpdateMb = mb, cellUpdates = cellUpdates) }
     }
 
     /** Installed grid cells whose manifest rev is newer than the installed one, by region
@@ -11957,6 +12962,19 @@ class MapViewModel @Inject constructor(
                 packFor(r)?.let { p -> p.id in s.poiPackInstalledIds && p.rev > (s.poiPackInstalledRevs[p.id] ?: 0) } == true)
         }
 
+    /** MB [region]'s Update downloads: [MapUiState.regionUpdateMb] plus the place pack when its rev
+     *  is newer, as its delta when the delta starts from the installed rev, else whole. A patch that
+     *  does not apply falls back to the whole file, so this is what the update costs when it fits. */
+    fun regionUpdateMb(region: app.vela.offline.RoutingRegion, s: MapUiState = _state.value): Double {
+        var mb = s.regionUpdateMb[region.id] ?: 0.0
+        val p = packFor(region)
+        if (p != null && p.id in s.poiPackInstalledIds) {
+            val have = s.poiPackInstalledRevs[p.id] ?: 0
+            if (p.rev > have) mb += if (p.deltaUrl != null && p.deltaFromRev == have && p.deltaSizeMb > 0) p.deltaSizeMb.toDouble() else p.sizeMb.toDouble()
+        }
+        return mb
+    }
+
     @Volatile private var updatingAll = false
 
     /** The rows' Update for every region that has one, in turn under one download card (issue
@@ -12012,6 +13030,8 @@ class MapViewModel @Inject constructor(
                 }
                 refreshBasemapArchive()
             }
+            // The station table when it is missing or rebaked. It is no reason to offer an update.
+            if (!regionCancel.get()) runCatching { app.vela.data.OsmStationFiles.download(appContext, region.id) }
             if ("routing" in kinds && !regionCancel.get()) replaceRoutingFile(region)
           } finally {
             // In an Update all the next region's id follows at once; the run's own end clears it.
@@ -12030,11 +13050,22 @@ class MapViewModel @Inject constructor(
         return ok
     }
 
-    /** The newest bake installed for [region], its routing file's or its place pack's, as the
-     *  catalog's revision (a yyyymmdd date), 0 when nothing is installed (issue #801). */
-    fun regionInstalledRev(region: app.vela.offline.RoutingRegion): Int {
-        val pack = packFor(region)?.let { p -> _state.value.poiPackInstalledRevs[p.id] ?: 0 } ?: 0
-        return maxOf(obfStore.installedRev(region.id), pack)
+    /** Read every installed region's date again ([regionDates]): after anything that installs or
+     *  updates a part. */
+    private suspend fun refreshRegionDates() {
+        val s = _state.value
+        val dates = withContext(Dispatchers.IO) {
+            runCatching {
+                val obfIds = obfStore.installedIds()
+                val cells = cellStore.installed().mapTo(HashSet()) { it.id }
+                val packIds = poiPackStore.installedIds()
+                s.routingRegions.filter { it.id in obfIds }.associate { r ->
+                    val packId = packFor(r)?.id ?: r.id.takeIf { it in packIds }
+                    r.id to app.vela.offline.RegionBakeDate.of(r, obfStore, poiPackStore, packId, listOf(placesStore, basemapStore), cells)
+                }
+            }.getOrNull()
+        } ?: return
+        _regionDates.value = dates
     }
 
     /** [region]'s place pack from the cached catalog: its own, or its parent's (RegionPacks). */
@@ -12074,6 +13105,7 @@ class MapViewModel @Inject constructor(
         }
         if (!stillUsed) poiPackStore.delete(packId)
         runCatching { cellStore.deleteRegion(id) } // and any grid cells of it (their places slices sit inside its box anyway)
+        runCatching { app.vela.data.OsmStationFiles.delete(appContext, id) } // and its station table
         // The open places archives that came with this region go too: any whose bbox center sits
         // inside the region's box, plus a same-id archive.
         runCatching {
@@ -12244,6 +13276,8 @@ class MapViewModel @Inject constructor(
         /** What a place tap loads before "More photos" / All reviews (2026-09-23, FullPlaceLoad off). */
         const val FIRST_PHOTOS = 6
         const val FIRST_REVIEWS = 10
+        /** How long after a place tap [logPlaceLoadTally] reads the Google request delta. */
+        private const val PLACE_LOAD_TALLY_MS = 12_000L
         /** Per-place cache ages, the defaults of [PlaceCacheDials]. */
         const val PHOTOS_CACHE_MS = 6 * 3_600_000L
         const val REVIEWS_CACHE_MS = 6 * 3_600_000L
@@ -12259,16 +13293,20 @@ class MapViewModel @Inject constructor(
         /** The least window a typed street address is searched over, and how near a result has to
          *  be to count as "the address around here": about a metro area. */
         private const val ADDRESS_SEARCH_SPAN_M = 40_000.0
-        /** Without Google, a name Vela's own data finds within this of the view's center (or inside the view) is answered without the open geocoder. */
+        /** Without Google and with `openNameLead` off, a name Vela's own data finds within this of the view's center (or inside the view) is answered without the open geocoder. */
         const val GOOGLE_FREE_NEAR_M = 3_000.0
         /** The most "near" can mean, however wide the view (issue #652). */
         const val GOOGLE_FREE_NEAR_CAP_M = 25_000.0
         /** A view wider than this is a search for a place's fame, not its distance. */
         const val GOOGLE_FREE_WIDE_M = 50_000.0
+        /** Vela's own places a search without Google keeps: `OfflinePoiStore.search`'s own limit. */
+        private const val OWN_SEARCH_LIMIT = 30
         /** A directions link's start this close to the fix is "from here" (Telegram sends the fix). */
         private const val LINK_ORIGIN_HERE_M = 150.0
         /** A link's named point: a search hit farther than this from the point is not it. */
         private const val LINK_ANCHOR_MAX_M = 50_000.0
+        /** A hit of exactly a link's name this close to its point is the place it names. */
+        private const val LINK_NAMED_HIT_M = 100.0
         /** The most points dragged onto a link's route that are kept. */
         private const val LINK_VIAS_MAX = 12
         /** How long one place of a link's trip may take to look up before it counts as not found. */
@@ -12286,6 +13324,10 @@ class MapViewModel @Inject constructor(
          *  layer and re-lays out the map, so at a downloaded region's edge this is what keeps a pan
          *  along the border from stuttering on every camera idle (issue #552). */
         const val BASEMAP_SWAP_COOLDOWN_MS = 2_000L
+        /** Offline away from every downloaded region, the camera zoom under which the world file
+         *  still mounts (dial `offlineCachedStreetsZoom`). Under 8 MapLibre draws the file's own z7
+         *  tiles, its deepest; a street-zoom session leaves few tiles that far out in the cache. */
+        const val OFFLINE_WORLD_BELOW_ZOOM = 8.0
         const val SAT_DEEP_PROBE_ZOOM = 15.0 // probe deep-imagery availability once this close (a cover from 15.6 where Esri ends at 17, issue #1018)
         // One glyph per intersection: per-approach OSM nodes within this radius merge before draw.
         // 30 m was the spoken pass-the-light radius and it is too tight for a real four-way, where
@@ -12311,9 +13353,13 @@ class MapViewModel @Inject constructor(
         const val AUTO_PATCH_EVERY_MS = 20 * 60 * 60 * 1000L
         const val AUTO_PATCH_POLL_MS = 3 * 60 * 60 * 1000L
         const val AUTO_PATCH_NET_DELAY_MS = 15_000L
+        /** After a drive ends, before the pass it allows. */
+        const val AUTO_PATCH_DRIVE_END_DELAY_MS = 30_000L
         const val KEY_AUTO_PATCH_AT = "region_autopatch_at"
         /** Set when a pass left a whole file for Wi-Fi: the next pass on Wi-Fi skips the 20 h gate. */
         const val KEY_AUTO_WHOLE_OWED = "region_autowhole_owed"
+        /** From a change to Update downloaded regions to the pass it starts. */
+        const val AUTO_PATCH_SETTING_DELAY_MS = 3_000L
         const val TRANSIT_LINES_MIN_ZOOM = 8.0   // colored rail lines: trains from here
         const val TRANSIT_LINES_METRO_ZOOM = 10.5 // and subway, tram and light rail from here
         /** Transit line grid cells, degrees: ~5 km at subway level, ~50 km for rail only. */
@@ -12347,9 +13393,19 @@ class MapViewModel @Inject constructor(
         const val DR_MIN_SPEED = 1.5      // stop synthesizing below this (and never start from a standstill)
         const val DR_MAX_M = 3_000.0      // hard cap on blind travel - longer than any common tunnel, short enough to bound a wrong guess
         const val DR_TURN_HOLD_M = 15.0   // blind travel holds this short of the next turn: it never takes a turn the driver may not (issue #745)
+
+        /** Meters along the route where blind travel at [speedMps] stops: [DR_TURN_HOLD_M] short of
+         *  the next turn, and with [scaled] also short of the distance at which the engine takes a
+         *  point as at the turn (`NavEngine.atTurnM`), where it says the turn and moves the step. */
+        fun drCapM(traveledM: Double, toTurnM: Double, speedMps: Double, scaled: Boolean): Double =
+            traveledM + toTurnM - DR_TURN_HOLD_M - (if (scaled) app.vela.core.nav.NavEngine.atTurnM(speedMps) else 0.0)
         const val SPEED_LIMIT_FORGET_M = 300.0 // drive this far past the last KNOWN limit with only
                                                // untagged snaps → clear the badge (don't show a stale limit)
         const val NAV_STOP_MATCH_M = 60.0   // a tapped place this close to a stop IS that stop (issue #604)
+        /** A search's wait for Google while Vela's requests are failing (`unlessLinkDown`). */
+        const val DEAD_LINK_SEARCH_MS = 2_500L
+        /** How often that wait looks at the link. */
+        const val LINK_POLL_MS = 250L
         const val OFFLINE_ADDR_FILL = 20      // offline search rows whose blank address is filled from the index
         const val OFFLINE_AT_ADDR_M = 40.0    // a POI this close to a typed address is "at" it
         const val RESUME_MAX_AGE_MS = 60 * 60 * 1000L // a persisted nav older than this = that drive is long

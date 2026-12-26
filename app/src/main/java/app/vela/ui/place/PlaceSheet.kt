@@ -171,6 +171,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadHighlight
 import app.vela.ui.dpadLongClick
+import app.vela.ui.dpadReadable
 import androidx.compose.ui.composed
 import androidx.compose.foundation.combinedClickable
 import app.vela.ui.dpadFieldEscape
@@ -781,15 +782,17 @@ fun PlaceSheet(
                 // (The All/Menu category chips that used to sit here are gone — the Menu TAB is
                 // the menu surface now, and the other categories read as noise; user 2026-07-10.)
                 val shown = remember(place.photoUrls) { place.photoUrls.indices.toList() }
+                // Each tile asks for a photo its own size, not the gallery's 1024 px: ten of those at
+                // once on a slow link all ran out of time together and the strip stayed gray.
+                val stripPx = photoWidthPx(152.dp)
                 LazyRow(
                     Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(shown, key = { it }) { i ->
-                        AsyncImage(
-                            model = place.photoUrls[i],
+                        PlacePhoto(
+                            url = place.photoUrls[i].atWidth(stripPx),
                             contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(width = 152.dp, height = 110.dp)
                                 .clip(RoundedCornerShape(12.dp))
@@ -1087,13 +1090,17 @@ fun PlaceSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
+                // A business that hides its address has no point to go to, and on Google's own page
+                // no Directions, Start or pin (`UnlocatedPlaces`). Saving it would star Google's
+                // stand-in point, so Save goes too.
+                val located = !app.vela.core.search.UnlocatedPlaces.has(place)
+                if (located) ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
                 // START, right beside Directions (issue #272). Directions opens the picker, whose
                 // own Start sits BELOW the route list - with three routes on a large-font screen
                 // that is off the bottom of the sheet, so the common case (just take me there)
                 // needed a scroll. Not offered for the parked car, where you are already at the
                 // start of the walk and "Directions" is the useful verb.
-                if (onStartNavigation != null && !isParking) {
+                if (located && onStartNavigation != null && !isParking) {
                     ActionPill(Sym.Navigation, stringResource(R.string.place_start), onClick = onStartNavigation)
                 }
                 if (isParking) {
@@ -1116,26 +1123,24 @@ fun PlaceSheet(
                 // quick save, the lists, the note, the icon, the name, Home and Work; a drawn shape
                 // adds edit and delete. Filled for a place in any list too. D-pad-first via
                 // VelaMenu (docs/dpad.md).
-                if (!isWazeAlert) {
-                    Box {
-                        ActionPill(
-                            if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            stringResource(if (marked) R.string.place_saved else R.string.place_save),
-                        ) { saveMenu = true }
-                        VelaMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
-                            // A drawn or imported line/area: it can be deleted from its list here.
-                            if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_edit)) { saveMenu = false; app.vela.ui.ShapeActions.edit?.invoke() }
-                            if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_delete)) { saveMenu = false; app.vela.ui.ShapeActions.delete?.invoke() }
-                            item(stringResource(if (isSaved) R.string.place_saved else R.string.place_save)) { saveMenu = false; onToggleSave() }
-                            if (!isParking) {
-                                item(stringResource(R.string.place_save_to_list)) { saveMenu = false; showListChooser = true }
-                                if (inAnyList) item(stringResource(R.string.place_edit_note)) { saveMenu = false; showNoteEditor = true }
-                                if (inAnyList || isSaved) item(stringResource(R.string.place_choose_icon)) { saveMenu = false; onChooseIcon() }
-                                if (isSaved || inAnyList) item(stringResource(R.string.mapscreen_menu_rename)) { saveMenu = false; showSavedRename = true }
-                            }
-                            item(stringResource(R.string.place_set_as_home)) { saveMenu = false; onSetShortcut(ShortcutKind.HOME) }
-                            item(stringResource(R.string.place_set_as_work)) { saveMenu = false; onSetShortcut(ShortcutKind.WORK) }
+                if (!isWazeAlert && located) Box {
+                    ActionPill(
+                        if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        stringResource(if (marked) R.string.place_saved else R.string.place_save),
+                    ) { saveMenu = true }
+                    VelaMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
+                        // A drawn or imported line/area: it can be deleted from its list here.
+                        if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_edit)) { saveMenu = false; app.vela.ui.ShapeActions.edit?.invoke() }
+                        if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_delete)) { saveMenu = false; app.vela.ui.ShapeActions.delete?.invoke() }
+                        item(stringResource(if (isSaved) R.string.place_saved else R.string.place_save)) { saveMenu = false; onToggleSave() }
+                        if (!isParking) {
+                            item(stringResource(R.string.place_save_to_list)) { saveMenu = false; showListChooser = true }
+                            if (inAnyList) item(stringResource(R.string.place_edit_note)) { saveMenu = false; showNoteEditor = true }
+                            if (inAnyList || isSaved) item(stringResource(R.string.place_choose_icon)) { saveMenu = false; onChooseIcon() }
+                            if (isSaved || inAnyList) item(stringResource(R.string.mapscreen_menu_rename)) { saveMenu = false; showSavedRename = true }
                         }
+                        item(stringResource(R.string.place_set_as_home)) { saveMenu = false; onSetShortcut(ShortcutKind.HOME) }
+                        item(stringResource(R.string.place_set_as_work)) { saveMenu = false; onSetShortcut(ShortcutKind.WORK) }
                     }
                 }
                 SharePill(place)
@@ -1178,10 +1183,12 @@ fun PlaceSheet(
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
-            // this location". Tap to open one.
+            // this location". On an address or a point they are the businesses at it,
+            // under Google's "At this place" (AddressBusinesses). Tap to open one.
             if (placesHere.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.place_also_at_location), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
+                val hereTitle = if (!place.isListing() && app.vela.core.search.AddressBusinesses.on()) R.string.place_at_this_place else R.string.place_also_at_location
+                Text(stringResource(hereTitle), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
                 placesHere.forEach { other ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpenPlace(other) }.padding(vertical = 10.dp),
@@ -2780,7 +2787,8 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
                             else -> if (list.isEmpty()) {
                                 Text(stringResource(R.string.place_walk), style = MaterialTheme.typography.labelSmall, color = dim)
                             } else list.forEach { instr ->
-                                Text("•  $instr", style = MaterialTheme.typography.labelSmall, color = dim)
+                                // Each line is a D-pad stop, so the keys read the walk line by line.
+                                Text("•  $instr", style = MaterialTheme.typography.labelSmall, color = dim, modifier = Modifier.fillMaxWidth().dpadReadable())
                             }
                         }
                     }
@@ -2824,8 +2832,10 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
                     )
                 }
                 if (stopsOpen) {
+                    // Each stop is a D-pad stop of its own: with only the expanders focusable, Down
+                    // jumped from one to the next and scrolled past the stops (issue #1024).
                     Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        s.intermediateStops.forEach { StopLine(it, ink, dim, emphasize = false) }
+                        s.intermediateStops.forEach { StopLine(it, ink, dim, emphasize = false, modifier = Modifier.fillMaxWidth().dpadReadable()) }
                     }
                 }
             } else if (s.mode == TransitMode.BIKE_SHARE) {
@@ -2842,8 +2852,8 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
 /** One stop in the transit drill-down: its call time, name, and (for board/alight) the agency
  *  stop code + any real-time delay. Emphasized for board/alight, lighter for the intermediate list. */
 @Composable
-private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: Boolean, delay: String? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: Boolean, delay: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         stop.timeText?.let {
             Text(
                 it,
@@ -3093,7 +3103,7 @@ fun RouteDetailSheet(
                 }
                 step?.line?.let { LinePill(it) }
                 Text(
-                    title ?: step?.headsign ?: step?.line?.name.orEmpty(),
+                    routeDetailHeader(title, step?.headsign, step?.line?.name),
                     style = MaterialTheme.typography.titleMedium,
                     color = ink,
                     maxLines = 2,
@@ -3494,6 +3504,16 @@ private fun BikeShareTripSummary(t: TransitItinerary, dim: Color) {
     }
 }
 
+/** The stop list's title beside the line pill: the board's "line · headsign" without the line
+ *  name the pill already shows, else the run's headsign, else the line name. */
+internal fun routeDetailHeader(title: String?, headsign: String?, pillName: String?): String {
+    val t = title ?: headsign ?: pillName.orEmpty()
+    if (pillName.isNullOrBlank()) return t
+    val rest = t.removePrefix("$pillName · ")
+    if (rest != t) return rest
+    return if (t == pillName && !headsign.isNullOrBlank()) headsign else t
+}
+
 /** A color-filled line badge (e.g. a blue "Amtrak Thruway"), mirroring Google's
  *  transit pills; falls back to the theme primary when no color is supplied, and a bike-share
  *  system to the bike-share teal. A color that would melt into the sheet (a white line on the
@@ -3890,11 +3910,11 @@ private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (I
                             .dpadHighlight(RoundedCornerShape(12.dp))
                             .clickable { onOpen(i) },
                     ) {
-                        AsyncImage(
-                            model = place.photoUrls.getOrNull(i),
+                        PlacePhoto(
+                            url = place.photoUrls.getOrNull(i),
                             contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
+                            deferOffScreen = true,
                         )
                         place.photoDates.getOrNull(i)?.let { date ->
                             Text(
@@ -4579,7 +4599,7 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (review.authorPhoto != null) {
-                AsyncImage(
+                OnScreenAsyncImage(
                     model = review.authorPhoto,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -4652,7 +4672,7 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 review.photos.forEachIndexed { i, url ->
-                    AsyncImage(
+                    OnScreenAsyncImage(
                         model = url,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
@@ -4784,15 +4804,17 @@ private fun SharePill(place: Place) {
 
     Box {
         ActionPill(Sym.Share, stringResource(R.string.place_share)) { open = true }
+        // A business that hides its address has no point to send: only its name and Google link.
+        val located = !app.vela.core.search.UnlocatedPlaces.has(place)
         VelaMenu(expanded = open, onDismissRequest = { open = false }) {
             item(stringResource(R.string.place_open_web)) { openWeb() }
-            item(stringResource(R.string.place_open_other_app)) { openInOtherApp() }
+            if (located) item(stringResource(R.string.place_open_other_app)) { openInOtherApp() }
             item(stringResource(R.string.place_copy_name)) { copyName() }
             item(stringResource(R.string.place_copy_link)) { copyLink() }
             // A geo: URI opens in ANY maps app (incl. Vela) — no google.com, the
             // degoogled-friendly way to send a pin.
-            item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\ngeo:$lat,$lng?q=$lat,$lng(${Uri.encode(place.name)})") }
-            item(stringResource(R.string.place_share_coordinates)) { share("$lat, $lng") }
+            if (located) item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\n${app.vela.core.data.MapLinkParser.geoShareLink(lat, lng, place.name)}") }
+            if (located) item(stringResource(R.string.place_share_coordinates)) { share("$lat, $lng") }
             shareAddressText(place)?.let { text ->
                 item(stringResource(R.string.place_share_address)) { share(text) }
             }
@@ -5298,11 +5320,11 @@ private fun PhotosTab(
                             Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(8.dp))
                                 .background(dim.copy(alpha = 0.2f)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpen(i) },
                         ) {
-                            AsyncImage(
-                                model = place.photoUrls.getOrNull(i)?.atWidth(360),
+                            PlacePhoto(
+                                url = place.photoUrls.getOrNull(i)?.atWidth(360),
                                 contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
+                                deferOffScreen = true,
                             )
                         }
                     }
@@ -5380,7 +5402,7 @@ private fun UpdatesSection(
             }
             if (u.imageUrl != null && app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value) {
                 Spacer(Modifier.width(12.dp))
-                AsyncImage(
+                OnScreenAsyncImage(
                     model = u.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(dim.copy(alpha = 0.2f)),
                 )

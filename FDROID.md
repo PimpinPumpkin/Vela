@@ -38,7 +38,11 @@ If your client wants the address and fingerprint separately, use:
   unstable/beta updates for Vela in your client (in the official F-Droid client
   that's Settings -> Expert -> Unstable updates; Droid-ify and Neo Store have a
   per-app release-channel toggle). Or track nightlies straight from GitHub with
-  Obtainium's "include prereleases".
+  Obtainium: add `https://github.com/PimpinPumpkin/vela-nightly`, where every
+  nightly is published, with default settings.
+
+Stables are published in `PimpinPumpkin/Vela` and nightlies in
+`PimpinPumpkin/vela-nightly`; the repo serves both.
 
 The repo index is rebuilt automatically after every successful CI run and
 weekly stable promotion (`.github/workflows/fdroid-repo.yml`) and hosted on

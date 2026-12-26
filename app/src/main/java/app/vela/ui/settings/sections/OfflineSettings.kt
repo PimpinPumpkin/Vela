@@ -107,7 +107,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         )
         GroupDivider()
         // What a rebaked region does on its own (RegionUpdates): on an automatic setting a published
-        // patch applies once a day, and a file with no patch downloads whole on Wi-Fi only.
+        // patch applies once a day, and a file with no patch downloads whole, on the setting's networks.
         Text(
             stringResource(R.string.settings_region_updates),
             style = MaterialTheme.typography.titleMedium,
@@ -121,7 +121,16 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             SelectableRow(
                 label = stringResource(label),
                 selected = app.vela.ui.RegionUpdates.mode.value == m,
-                onClick = { app.vela.ui.RegionUpdates.set(context, m) },
+                onClick = { app.vela.ui.RegionUpdates.set(context, m); vm.regionUpdateSettingChanged() },
+            )
+        }
+        // A phone's hotspot reads as metered, so "On Wi-Fi" never ran on one without this.
+        if (app.vela.ui.RegionUpdates.mode.value == app.vela.ui.RegionUpdates.Mode.WIFI) {
+            ToggleRow(
+                label = stringResource(R.string.settings_region_updates_metered_wifi),
+                checked = app.vela.ui.RegionUpdates.meteredWifi.value,
+                onCheckedChange = { app.vela.ui.RegionUpdates.setMeteredWifi(context, it); vm.regionUpdateSettingChanged() },
+                hint = stringResource(R.string.settings_region_updates_metered_wifi_hint),
             )
         }
         // Every region with an update in one go, the rows' Update in turn (issue #801).
@@ -131,7 +140,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                 onClick = { vm.updateAllRegions() },
                 enabled = state.routingDownloadingId == null && state.poiPackDownloadingId == null && state.regionUpdatingId == null,
                 modifier = Modifier.padding(start = 20.dp, top = 8.dp).dpadHighlight(androidx.compose.foundation.shape.CircleShape),
-            ) { Text(stringResource(R.string.settings_update_all_regions, pending.size)) }
+            ) { Text(stringResource(R.string.settings_update_all_regions, pending.size) + fmtUpdateMb(pending.sumOf { vm.regionUpdateMb(it, state) }).let { if (it.isEmpty()) "" else " · $it" }) }
         }
         app.vela.ui.RegionUpdates.lastResult.value?.let { Hint(it) }
         }
@@ -594,6 +603,7 @@ private fun RegionRow(
         pack.rev > (state.poiPackInstalledRevs[pack.id] ?: 0)) ||
         state.regionUpdates.containsKey(region.id)
     val here = region.id == primaryId
+    val regionDates by vm.regionDates.collectAsStateWithLifecycle()
     Row(
         Modifier.fillMaxWidth().padding(start = if (indent) 40.dp else if (subtitleSuffix != null) 0.dp else 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -607,9 +617,10 @@ private fun RegionRow(
                     (packDownloading || updating) && state.updateStage == 2 -> stringResource(R.string.settings_routing_full, if (packDownloading) state.poiPackDownloadPct else state.regionFilePct)
                     packDownloading -> stringResource(R.string.settings_routing_places_downloading, state.poiPackDownloadPct)
                     updating -> stringResource(R.string.settings_routing_updating, state.regionFilePct)
-                    updateAvailable -> stringResource(R.string.settings_routing_update_available) + updatedOn(vm.regionInstalledRev(region))
-                    installed && packInstalled -> stringResource(R.string.settings_routing_installed_places) + updatedOn(vm.regionInstalledRev(region))
-                    installed -> stringResource(R.string.settings_routing_installed) + updatedOn(vm.regionInstalledRev(region))
+                    updateAvailable -> stringResource(R.string.settings_routing_update_available) +
+                        updateSize(vm.regionUpdateMb(region, state)) + updatedOn(regionDates[region.id] ?: 0)
+                    installed && packInstalled -> stringResource(R.string.settings_routing_installed_places) + updatedOn(regionDates[region.id] ?: 0)
+                    installed -> stringResource(R.string.settings_routing_installed) + updatedOn(regionDates[region.id] ?: 0)
                     here -> stringResource(R.string.settings_routing_size_installed_here, fmtMb(regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)))
                     else -> stringResource(R.string.settings_routing_size_installed, fmtMb(regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)))
                 },
@@ -771,8 +782,18 @@ private fun CacheRow(
 internal fun fmtMb(mb: Int): String =
     if (mb >= 1024) String.format(java.util.Locale.getDefault(), "%.1f GB", mb / 1024f) else "$mb MB"
 
-/** " · updated Sep 30, 2026" from a catalog revision of the form yyyymmdd (issue #801), or nothing
- *  for a revision that is not a date. */
+/** "4 MB", what an Update downloads, so a patch reads as small next to the region's own size;
+ *  empty when the size is unknown. */
+internal fun fmtUpdateMb(mb: Double): String = when {
+    mb <= 0.0 -> ""
+    mb < 1.0 -> String.format(java.util.Locale.getDefault(), "%.1f MB", maxOf(mb, 0.1))
+    else -> fmtMb(kotlin.math.ceil(mb).toInt())
+}
+
+private fun updateSize(mb: Double): String = fmtUpdateMb(mb).let { if (it.isEmpty()) "" else " ($it)" }
+
+/** " · updated Sep 30, 2026" from a region's newest bake date, yyyymmdd
+ *  ([app.vela.offline.RegionBakeDate]), or nothing for a value that is not a date. */
 @Composable
 private fun updatedOn(rev: Int): String {
     if (rev < 20000101 || rev > 29991231) return ""

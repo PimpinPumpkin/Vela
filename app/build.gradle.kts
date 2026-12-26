@@ -207,6 +207,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // IMapVoice, the car app's interface for taking Vela's voice (car/CarVoiceHandoff).
+        aidl = true
     }
     packaging {
         resources {
@@ -313,7 +315,7 @@ dependencies {
 // On-demand harnesses need their -D properties in the test JVM; Gradle does not forward them
 // (the same trap core/build.gradle.kts documents for velaTrip).
 tasks.withType<Test>().configureEach {
-    listOf("velaPmtiles", "velaLat", "velaLng", "velaArchive", "velaArchiveUrl", "velaPatch", "velaFingerprint", "velaDuck", "velaLayerDump").forEach { k ->
+    listOf("velaPmtiles", "velaLat", "velaLng", "velaArchive", "velaArchiveUrl", "velaPatch", "velaFingerprint", "velaDuck", "velaLayerDump", "velaBasemaps").forEach { k ->
         System.getProperty(k)?.let { systemProperty(k, it) }
     }
 }

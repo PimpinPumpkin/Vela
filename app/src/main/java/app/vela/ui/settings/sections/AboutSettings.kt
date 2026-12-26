@@ -40,6 +40,7 @@ import app.vela.ui.settings.SelectableRow
 import app.vela.ui.settings.SettingsGroup
 import app.vela.ui.settings.SettingsScaffold
 import app.vela.ui.settings.ToggleRow
+import app.vela.ui.settings.settingsAnchor
 import app.vela.ui.dpadHighlight
 import app.vela.ui.dpadRowSibling
 
@@ -292,9 +293,82 @@ Onboarding.openDonate(context)
         }
         updateStatus?.let { Hint(it) }
         Spacer(Modifier.height(10.dp))
+        GroupDivider()
+        KeepUpdatingRow()
         }
         // Breathing room under the last control so the button doesn't sit right on the
         // gesture bar at the end of the scroll.
         Spacer(Modifier.height(56.dp))
     }
+}
+
+/**
+ * "Keep Vela updating" (SPEC 15, Keep Vela updating): the row opens the guide, and the button opens
+ * Developer options, where Android keeps the switch that lets apps from unregistered developers
+ * install and update. No intent opens that switch. While Developer options is off the button opens
+ * the device info page instead and says to tap Build number. Shown on every phone; on one that
+ * will not check ([app.vela.update.KeepUpdating.neverChecks]) it is grayed, says there is nothing
+ * to do, and has no button.
+ */
+@Composable
+private fun KeepUpdatingRow() {
+    val context = LocalContext.current
+    val label = stringResource(R.string.keep_updating_title)
+    val buildNumber = stringResource(R.string.settings_keep_updating_build_number)
+    // Package manager calls, so off the main thread. Null until read: the row shows its title only.
+    // The adb dial keepUpdatingShow shows it as on a phone that checks.
+    val checks by androidx.compose.runtime.produceState<Boolean?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.vela.update.KeepUpdating.forced() != 0 || !app.vela.update.KeepUpdating.readNeverChecks(context)
+        }
+    }
+    if (checks == false) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .settingsAnchor(label)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+        Hint(stringResource(R.string.settings_keep_updating_not_needed))
+        Spacer(Modifier.height(10.dp))
+        return
+    }
+    var devOn by remember { mutableStateOf(app.vela.update.KeepUpdating.developerOptionsOn(context)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) devOn = app.vela.update.KeepUpdating.developerOptionsOn(context)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    Text(
+        label,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsAnchor(label)
+            .dpadHighlight()
+            .clickable { app.vela.update.KeepUpdating.openGuide(context) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+    if (checks == null) return
+    Hint(stringResource(R.string.settings_keep_updating_hint))
+    if (!devOn) Hint(buildNumber)
+    Spacer(Modifier.height(4.dp))
+    DpadRingBox(androidx.compose.material3.ButtonDefaults.filledTonalShape, Modifier.padding(horizontal = 16.dp)) {
+        FilledTonalButton(
+            onClick = {
+                if (!app.vela.update.KeepUpdating.openDeveloperOptions(context)) {
+                    android.widget.Toast.makeText(context, buildNumber, android.widget.Toast.LENGTH_LONG).show()
+                }
+            },
+        ) {
+            Text(stringResource(if (devOn) R.string.settings_keep_updating_dev_options else R.string.settings_keep_updating_dev_off))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
 }

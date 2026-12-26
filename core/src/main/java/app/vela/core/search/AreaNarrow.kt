@@ -12,14 +12,17 @@ object AreaNarrow {
     const val PAD = 0.10
 
     /** [box] is south, west, north, east. */
-    fun inView(places: List<Place>, box: DoubleArray?): List<Place> {
-        if (box == null || box.size < 4) return places
+    fun inView(places: List<Place>, box: DoubleArray?): List<Place> =
+        (inside(places, box) ?: return places).ifEmpty { places }
+
+    /** The [places] inside [box] with the margin, none when none are; null when [box] is no box. */
+    fun inside(places: List<Place>, box: DoubleArray?): List<Place>? {
+        if (box == null || box.size < 4) return null
         val dLat = (box[2] - box[0]) * PAD
         val dLng = (box[3] - box[1]) * PAD
-        if (dLat <= 0.0 || dLng <= 0.0) return places
-        val inside = places.filter {
+        if (dLat <= 0.0 || dLng <= 0.0) return null
+        return places.filter {
             it.location.lat in (box[0] - dLat)..(box[2] + dLat) && it.location.lng in (box[1] - dLng)..(box[3] + dLng)
         }
-        return inside.ifEmpty { places }
     }
 }

@@ -10,6 +10,7 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.model.Toggle
 import app.vela.core.data.RoutingPrefs
+import app.vela.car.appString
 
 /**
  * The settings a driver reaches for in the car: spoken directions, lane guidance, the route
@@ -61,7 +62,7 @@ class CarSettingsScreen(carContext: CarContext, private val deps: CarDeps) : Scr
             )
 
         return ListTemplate.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_settings))
+            .setTitle(carContext.appString(app.vela.R.string.car_settings))
             .setHeaderAction(Action.BACK)
             .setSingleList(list.build())
             .build()
@@ -69,7 +70,7 @@ class CarSettingsScreen(carContext: CarContext, private val deps: CarDeps) : Scr
 
     private fun toggleRow(title: Int, checked: Boolean, onChange: (Boolean) -> Unit): Row =
         Row.Builder()
-            .setTitle(carContext.getString(title))
+            .setTitle(carContext.appString(title))
             .setToggle(Toggle.Builder { on -> onChange(on); invalidate() }.setChecked(checked).build())
             .build()
 }

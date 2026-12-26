@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,28 +49,34 @@ internal fun <T> SheetTransition(
     val scope = rememberCoroutineScope()
     val latestBack by rememberUpdatedState(onBack)
     val latestKey by rememberUpdatedState(key)
+    // The animation is keyed by the content key alone; each key's last snapshot and gesture are
+    // held here (HeldSnapshots says why).
+    val held = remember { HeldSnapshots<Any?, SheetFrame<T>>() }
+    held.put(key, SheetFrame(targetState, gesture))
     AnimatedContent(
-        targetState = SheetFrame(targetState, gesture),
-        contentKey = { contentKey(it.content) },
+        targetState = key,
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter,
         transitionSpec = {
-            val from = initialState
-            val to = this.targetState
-            val animate = enabled && animateChange(from.content, to.content)
-            val enter = if (animate && animateContent(to.content)) {
+            val from = held[initialState]
+            val to = held[this.targetState]
+            val animate = enabled && from != null && to != null && animateChange(from.content, to.content)
+            val enter = if (animate && to?.let { animateContent(it.content) } == true) {
                 slideInVertically(tween(250)) { it }
             } else EnterTransition.None
-            val exit = if (animate && !from.gesture.committed && animateContent(from.content)) {
+            val exit = if (animate && from?.let { !it.gesture.committed && animateContent(it.content) } == true) {
                 slideOutVertically(tween(200)) { it }
             } else ExitTransition.None
             (enter togetherWith exit).using(sizeTransform = null)
         },
         label = "sheet",
-    ) { frame ->
+    ) { shownKey ->
+        // The current key draws this composition's state; one on its way out, its last snapshot.
+        val frame = if (shownKey == key) SheetFrame(targetState, gesture) else held[shownKey] ?: SheetFrame(targetState, gesture)
+        DisposableEffect(shownKey) { onDispose { held.left(shownKey, latestKey) } }
         val snapshot = frame.content
         val snapshotGesture = frame.gesture
-        val current = contentKey(snapshot) == key && !snapshotGesture.committed
+        val current = shownKey == key && !snapshotGesture.committed
         // A closing sheet is only a visual preview; it must not accept a second close or tap.
         val interaction = if (current) Modifier else Modifier
             .clearAndSetSemantics { }
@@ -116,4 +123,4 @@ private class SheetBackProgress {
     var resetJob: Job? = null
 }
 
-private data class SheetFrame<T>(val content: T, val gesture: SheetBackProgress)
+private class SheetFrame<T>(val content: T, val gesture: SheetBackProgress)

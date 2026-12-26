@@ -49,7 +49,7 @@ class DevCommandsTest {
             assertEquals("help: list the commands\nsay <text>: speak it\nstate: one line\nboom: throws", h)
         }
         val real = DevCommands.help(DevCommands.COMMANDS)
-        for (name in listOf("say", "state", "route", "start", "end", "notice", "sim")) {
+        for (name in listOf("say", "state", "route", "start", "end", "notice", "sim", "trip")) {
             assertTrue("help lists $name", real.lines().any { it.startsWith("$name ") || it.startsWith("$name:") })
         }
     }
