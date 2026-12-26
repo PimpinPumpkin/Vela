@@ -302,6 +302,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
         val out = ArrayList<Region>()
         val lines = text.lines
         val box = lines.map { MenuBox.of(it.quad, pix.w, pix.h) }
+        val cents = PhotoMenuText.writesCents(lines.map { it.original })
         fun upright(i: Int) = box[i].h > 1.5f * box[i].w && abs(box[i].turn) < 45f && lines[i].original.length > 1
         fun piece(i: Int, a: Float, b: Float) = if (upright(i)) box[i].partDown(a, b) else box[i].part(a, b)
         class Draft(var segs: List<Seg>, var text: String)
@@ -311,7 +312,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
             val whole = ids.map { lines[it].translated }.filter { it.isNotBlank() }.joinToString(" ")
             if (PhotoMenuText.letters(whole) == 0) {
                 for (i in ids) {
-                    val o = lines[i].original; val price = if (upright(i)) null else PhotoMenuText.prices(o).lastOrNull()
+                    val o = lines[i].original; val price = if (upright(i)) null else PhotoMenuText.prices(o, cents).lastOrNull()
                     val unit = price?.let { PhotoMenuText.unitHead(o.substring(it.last + 1)) }
                     if (price == null) loose += box[i]
                     if (price == null || unit == null) { kept += box[i]; continue }
@@ -336,7 +337,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
             for (i in ids) {
                 val o = lines[i].original
                 var pos = 0
-                for (p in PhotoMenuText.prices(o) + listOf(o.length until o.length)) {
+                for (p in PhotoMenuText.prices(o, cents) + listOf(o.length until o.length)) {
                     if (pos < p.first && PhotoMenuText.letters(o.substring(pos, p.first)) > 0) segs += Seg(i, pos, p.first, false)
                     if (p.last >= p.first) { segs += Seg(i, p.first, p.last + 1, true); amounts += PhotoMenuText.amount(o.substring(p.first, p.last + 1)) }
                     pos = p.last + 1

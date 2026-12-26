@@ -55,31 +55,39 @@ internal object PhotoMenuList {
 
     fun rows(text: PhotoText, entries: List<PhotoMenuEntry>, w: Int, h: Int, piece: (FloatArray) -> MenuCut? = { null }): List<MenuRow> {
         val rows = entries.filter { !it.per }.mapTo(ArrayList()) { Draft(it.text, it.original, it.box, it.h, it.upright, if (it.unread) piece(it.box) else null, it.lines.ifEmpty { listOf(level(it.box)) }) }
-        val printed = ArrayList<Pair<MenuBox, MenuPrice>>(); val pairs = ArrayList<Pair<FloatArray, String>>()
-        val slopes = MenuSlopes(text.lines.map { MenuBox.of(it.quad, w, h) })
+        val printed = ArrayList<Printed>(); val dots = ArrayList<MenuBox>(); val pairs = ArrayList<Pair<FloatArray, String>>()
+        val reads = text.lines.map { MenuBox.of(it.quad, w, h) to it.original }
+        val slopes = MenuSlopes(reads.map { it.first })
+        val cents = PhotoMenuText.writesCents(text.lines.map { it.original })
         text.lines.forEachIndexed { i, line ->
             val box = MenuBox.of(line.quad, w, h); val b = box.bounds(); val o = line.original
-            val found = PhotoMenuText.prices(o)
+            val found = PhotoMenuText.prices(o, cents)
+            if (found.isEmpty() && o.isNotBlank() && o.all { it in ".\u2026\u00B7_- " }) dots += box
             // A unit no region holds (its line has no translation of its own) is read from the print.
             for (p in found) {
                 val (from, to) = app.vela.core.phototext.PhotoCents.span(line, p.first, p.last + 1)
                 val spot = box.part(from, to); val at = spot.bounds()
-                val per = entries.firstOrNull { it.per && abs(mid(it.box) - mid(at)) < 0.6f * it.h && it.box[0] > at[0] && it.box[0] - at[2] < it.h }?.let { " " + PhotoMenuText.perWords(it.text, it.original) }.orEmpty()
+                val per = entries.firstOrNull { e -> e.per && abs(mid(e.box) - mid(at)) < 0.6f * e.h && e.box[0] > at[0] && e.box[0] - at[2] < e.h && (e.lines.isEmpty() || e.lines.any { slopes.covers(box, it) }) }?.let { " " + PhotoMenuText.perWords(it.text, it.original) }.orEmpty()
                 val figure = o.substring(p.first, p.last + 1)
                 val cut = if (line.unsure) piece(floatArrayOf(at[0] - 0.9f * box.h, at[1] - 0.1f * box.h, at[2] + (if (per.isEmpty()) 0.6f else 0.12f) * box.h, at[3] + 0.1f * box.h)) // wide enough for a figure the reader left out
                      else null
-                printed += spot to if (line.unsure) MenuPrice(per.trim(), cut) else MenuPrice(figure + per)
+                printed += Printed(spot, if (line.unsure) MenuPrice(per.trim(), cut) else MenuPrice(figure + per), box.takeIf { PhotoMenuText.letters(o.substring(0, p.first)) > 1 })
             }
             // Text that stayed as printed: English, names, and lines no translation came for. A foreign line beside its own English only lends its letters.
             val rest = PhotoMenuText.tidy(found.asReversed().fold(o) { s, p -> s.removeRange(p.first, p.last + 1) })
             // By a text's own printed lines: the upright bounds of a tilted line reach over the line below it.
             if (PhotoMenuText.letters(rest) < 2 || entries.any { e -> if (e.lines.isEmpty()) inside(b, e.box) else e.lines.any { slopes.covers(it, box) } }) return@forEachIndexed
             if (line.paragraph < 0 && line.translated.isBlank() && rest.any { it.isLetter() && it.code >= 0x370 } && text.targetLanguage.startsWith("en")) pairs += b to rest
-            else rows += Draft(rest, "", b, if (b[3] - b[1] > 1.5f * (b[2] - b[0])) b[2] - b[0] else b[3] - b[1], false, lines = listOf(box))
+            else {
+                // A price the reader ran into the front of the next column's name is no part of that name's line.
+                val lead = found.lastOrNull { PhotoMenuText.letters(o.substring(0, it.first)) < 2 }
+                val name = if (lead == null) box else box.part(app.vela.core.phototext.PhotoCents.span(line, lead.first, lead.last + 1).second, 1f)
+                rows += Draft(rest, "", b, if (b[3] - b[1] > 1.5f * (b[2] - b[0])) b[2] - b[0] else b[3] - b[1], false, lines = listOf(name))
+            }
         }
         for ((b, foreign) in pairs) rows.filter { it.original.isEmpty() && abs(mid(it.box) - mid(b)) < 2.2f * max(it.h, b[3] - b[1]) && it.h < 1.8f * (b[3] - b[1]) && b[3] - b[1] < 1.8f * it.h && over(it.box, b) }.minByOrNull { abs(mid(it.box) - mid(b)) }?.original = foreign
         if (rows.isEmpty()) return emptyList()
-        pair(rows, printed, slopes)
+        pair(rows, printed, dots, reads, slopes)
         val letters = text.lines.sumOf { l -> l.original.count { it.isLetter() } }
         val leftward = text.lines.sumOf { l -> l.original.count { it.code in 0x590..0x8FF } } * 2 > letters
         val upright = rows.count { it.upright } * 10 > rows.size * 6
@@ -95,63 +103,76 @@ internal object PhotoMenuList {
         }
     }
 
+    /** A printed price where it stands; [own] is the reader's line it shares with words before it. */
+    private class Printed(val at: MenuBox, val price: MenuPrice, val own: MenuBox?)
+
     /** A price seen from one printed line of a row: [off] under (or over) that line's middle, [gap] from the line's end to the price. */
-    private class Seen(val row: Int, val line: Int, val off: Float, val gap: Float, val width: Float, val h: Float)
+    private class Seen(val name: Int, val off: Float, val gap: Float, val width: Float, val h: Float)
 
     /**
-     * Gives each price to the text on its own visual line: measured along that line's slope, so a tilted page pairs like a flat one. A line
-     * takes one price, or several that stand side by side (columns). A price no line can claim stands in a row of its own.
+     * Gives each price to its name. A price in the same printed line as words is theirs; a column of prices is paired with the column of
+     * names beside it ([PhotoMenuColumns]); a price by itself goes to the text level with it, or to the one name it stands under. A price
+     * no name can claim for sure stands in a row of its own.
      */
-    private fun pair(rows: MutableList<Draft>, printed: List<Pair<MenuBox, MenuPrice>>, slopes: MenuSlopes) {
-        /** The lines level with price [p], on its left ([left]) or right; another text standing between hides the one behind it. */
-        fun seen(p: MenuBox, left: Boolean, lines: (Draft) -> List<MenuBox> = { it.lines }): List<Seen> {
-            val all = rows.flatMapIndexed { i, r ->
-                if (r.upright) emptyList() else lines(r).mapIndexedNotNull { k, n ->
-                    val (along, off) = slopes.from(n, p)
-                    val tall = min(n.h, p.h)
-                    if (abs(off) > 0.6f * tall || (if (left) along <= 0f else along >= 0f)) null else Seen(i, k, off, abs(along) - (n.w + p.w) / 2f, n.w, tall)
-                }
+    private fun pair(rows: MutableList<Draft>, printed: List<Printed>, dots: List<MenuBox>, reads: List<Pair<MenuBox, String>>, slopes: MenuSlopes) {
+        val names = rows.flatMapIndexed { i, r ->
+            if (r.upright) emptyList() else r.lines.map { n ->
+                val read = reads.firstOrNull { slopes.covers(it.first, n) }
+                MenuName(i, n, read?.first ?: n, read?.second?.trimEnd()?.let { it.endsWith(':') || it.endsWith('\uFF1A') } == true)
             }
-            return all.filter { s -> all.none { o -> o.row != s.row && o.gap + o.width <= s.gap + 0.5f * o.h } }
+        }
+        /** The lines level with price [p], on its left ([left]) or right; another text standing between hides the one behind it. */
+        fun seen(p: MenuBox, left: Boolean): List<Seen> {
+            val all = names.mapIndexedNotNull { k, m ->
+                val n = m.box
+                val (along, off) = slopes.from(n, p)
+                val tall = min(n.h, p.h)
+                if (abs(off) > 0.6f * tall || (if (left) along <= 0f else along >= 0f)) null else Seen(k, off, abs(along) - (n.w + p.w) / 2f, n.w, tall)
+            }
+            return all.filter { s -> all.none { o -> names[o.name].row != names[s.name].row && o.gap + o.width <= s.gap + 0.5f * o.h } }
         }
         // A price belongs to the name on its left, unless this photo writes its prices first.
-        val first = printed.count { (p, _) -> val l = seen(p, true).minOfOrNull { it.gap }; val r = seen(p, false).minOfOrNull { it.gap }; r != null && (l == null || r < l) } * 10 > printed.size * 6
-        val taken = HashMap<Pair<Int, Int>, MutableList<Pair<Int, Seen>>>()
-        val owner = arrayOfNulls<Seen>(printed.size)
-        fun claim(options: List<Pair<Int, Seen>>) {
-            for ((i, s) in options.sortedWith(compareBy({ abs(it.second.off) / it.second.h }, { it.second.gap }))) {
-                if (owner[i] != null) continue
-                val there = taken.getOrPut(s.row to s.line) { ArrayList() }
-                // A second price only as a column beside the first: level with it, close to it, not over it.
-                val column = there.all { (_, o) -> abs(o.off - s.off) < 0.4f * s.h } &&
-                    there.any { (j, _) -> abs(printed[j].first.cx - printed[i].first.cx) - (printed[j].first.w + printed[i].first.w) / 2f in 0f..6f * s.h }
-                if (there.isEmpty() || column) { there += i to s; owner[i] = s }
-            }
+        val first = printed.count { val l = seen(it.at, true).minOfOrNull { s -> s.gap }; val r = seen(it.at, false).minOfOrNull { s -> s.gap }; r != null && (l == null || r < l) } * 10 > printed.size * 6
+        val owner = IntArray(printed.size) { -1 } // the line of [names] each price belongs to
+        for ((i, p) in printed.withIndex()) if (p.own != null && !first) {
+            owner[i] = names.indices.filter { val (along, off) = slopes.from(names[it].box, p.at); along > 0f && abs(off) < 0.6f * p.at.h && slopes.covers(p.own, names[it].box) }
+                .minByOrNull { slopes.from(names[it].box, p.at).first } ?: -1
         }
-        fun free(i: Int) = owner[i] == null
-        claim(printed.indices.flatMap { i -> seen(printed[i].first, !first).map { i to it } })
-        // One price for a name printed on two lines stands between them.
-        val priced = owner.mapNotNullTo(HashSet()) { it?.row }
-        fun between(r: Draft) = r.lines.zipWithNext { a, b -> MenuBox((a.cx + b.cx) / 2f, (a.cy + b.cy) / 2f, max(a.w, b.w), min(a.h, b.h), a.turn) }
-        claim(printed.indices.filter(::free).flatMap { i -> seen(printed[i].first, !first) { r -> between(r) }.filter { it.row !in priced }.map { i to Seen(it.row, -1 - it.line, it.off, it.gap, it.width, it.h) } })
-        val bounds = printed.map { it.first.bounds() }
-        val given = HashSet<Int>()
-        owner.forEach { s -> if (s != null) given += s.row }
+        fun turned(b: MenuBox) = if (first) MenuBox(-b.cx, b.cy, b.w, b.h, -b.turn) else b
+        val loose = printed.indices.filter { owner[it] < 0 }
+        val taken = owner.toHashSet()
+        val columns = PhotoMenuColumns.match(
+            names.mapIndexed { k, n -> MenuName(n.row, turned(n.box), turned(n.print), n.head || k in taken) },
+            loose.map { turned(printed[it].at) }, dots.map(::turned), if (first) MenuSlopes(reads.map { turned(it.first) }) else slopes,
+        )
+        loose.forEachIndexed { k, i -> owner[i] = columns[k] }
+        // A price in no column, or under its name: level with a text, or alone under one name.
+        val bounds = printed.map { it.at.bounds() }
+        val single = PhotoMenuColumns.columns(loose.map { turned(printed[it].at) }).filter { it.size == 1 }.map { loose[it[0]] }
+        val alone = loose.filterIndexed { k, i -> columns[k] == PhotoMenuColumns.UNDER || (columns[k] < 0 && i in single) }
+        for (i in loose) if (owner[i] < 0) owner[i] = -1
+        val given = owner.filter { it >= 0 }.mapTo(HashSet()) { names[it].row }
+        for ((i, s) in alone.flatMap { i -> seen(printed[i].at, !first).map { i to it } }.sortedBy { abs(it.second.off) / it.second.h }) {
+            if (owner[i] >= 0 || names[s.name].head) continue
+            // A second price on a line only as a column beside the first.
+            val there = printed.indices.filter { owner[it] == s.name }
+            if (there.isEmpty() || there.any { abs(printed[it].at.cx - printed[i].at.cx) - (printed[it].at.w + printed[i].at.w) / 2f in 0f..6f * s.h }) { owner[i] = s.name; given += names[s.name].row }
+        }
         val above = arrayOfNulls<Int>(printed.size)
-        for (i in printed.indices) {
-            if (!free(i)) continue
-            val p = bounds[i]; val tall = printed[i].first.h
-            // A price alone under its name (none other in a column with it) goes to the unpriced text above it.
-            val alone = printed.indices.none { j -> j != i && over(bounds[j], p) && abs(mid(bounds[j]) - mid(p)) < 2.5f * tall }
-            val up = if (!alone) null else rows.indices.filter { k -> val r = rows[k]; k !in given && r.box[3] <= p[1] + 0.5f * r.h && p[1] - r.box[3] < 4 * r.h && over(r.box, p) }.maxByOrNull { rows[it].box[3] }
-            val near = up ?: seen(printed[i].first, first).filter { it.row !in given && it.gap < 2f * it.h }.minByOrNull { abs(it.off) }?.row
-            if (near != null) { above[i] = near; given += near }
+        for (i in alone) {
+            if (owner[i] >= 0) continue
+            val p = bounds[i]
+            val up = rows.indices.filter { k -> val r = rows[k]; k !in given && r.box[3] <= p[1] + 0.5f * r.h && p[1] - r.box[3] < 4 * r.h && over(r.box, p) }.maxByOrNull { rows[it].box[3] }
+                ?: continue
+            // With a second line of text right over that one it is not clear whose price this is: a producer under a wine's name.
+            val r = rows[up]
+            if (rows.indices.none { k -> k != up && over(rows[k].box, r.box) && rows[k].box[1] < r.box[1] && r.box[1] - rows[k].box[3] < 0.8f * r.h }) { above[i] = up; given += up }
         }
-        for (i in printed.indices.sortedWith(compareBy({ owner[it]?.line?.let { l -> if (l < 0) -1 - l else l } ?: 0 }, { printed[it].first.cx }))) {
-            val k = owner[i]?.row ?: above[i]
-            if (k != null) { rows[k].prices += printed[i].second; rows[k].whole = join(rows[k].whole, bounds[i]) }
+        for (i in printed.indices.sortedWith(compareBy({ owner[it].let { k -> if (k < 0) 0f else names[k].box.cy } }, { printed[it].at.cx }))) {
+            val k = if (owner[i] >= 0) names[owner[i]].row else above[i]
+            if (k != null) { rows[k].prices += printed[i].price; rows[k].whole = join(rows[k].whole, bounds[i]) }
         }
-        for (i in printed.indices) if (owner[i] == null && above[i] == null) rows += Draft("", "", bounds[i], printed[i].first.h, false).also { it.prices += printed[i].second }
+        for (i in printed.indices) if (owner[i] < 0 && above[i] == null) rows += Draft("", "", bounds[i], printed[i].at.h, false).also { it.prices += printed[i].price }
     }
 
     private fun level(b: FloatArray) = MenuBox((b[0] + b[2]) / 2f, (b[1] + b[3]) / 2f, b[2] - b[0], b[3] - b[1], 0f)
