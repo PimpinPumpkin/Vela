@@ -436,7 +436,9 @@ Shape rules:
 - `similar` and `alsoSearched` exist only on a focused reply (empty `[64]`).
 - A list reply carries no popular times. The details request (3.7) returns them.
   `PopularTimesParser` takes rating, count, hours, address and the other backfill fields only
-  from the entry whose feature id matches, and `mergeDetails` fills blank fields only.
+  from the entry whose feature id matches, and `mergeDetails` fills blank fields only. A place with
+  no feature id (a car park from the map's data, a dropped pin) takes no blurb and no popular times:
+  its reply answers a search for a name, which can find another business of that name.
 - The status text is `statusRich`, else `status118`, else `openStatus`, and the hours come from
   the same block. `[203]` is the main entity's schedule and `[118]` a department's. Mixing them
   reports a department's closing time against the store's hours.

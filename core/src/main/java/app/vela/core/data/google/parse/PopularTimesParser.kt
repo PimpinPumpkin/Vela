@@ -43,9 +43,13 @@ object PopularTimesParser {
         // blank (no wrong data); the id-agnostic rich fields still come from `place` as before.
         val matched = if (featureId != null) places.firstOrNull { it.featureId == featureId } else null
 
+        // The blurbs and the busy hours do not say whose they are, so only a place asked for by its Google id takes them.
+        // Without one the reply answers a search for a name, and a car park's name found a bar.
+        val own = place?.takeIf { !featureId.isNullOrBlank() }
+
         // Popular times fallback: read [84] straight off the focused node [0][1][0][14]
         // even if SearchParser snapped elsewhere (e.g. an "at this place" list).
-        val popularTimes = place?.popularTimes ?: run {
+        val popularTimes = if (featureId.isNullOrBlank()) null else own?.popularTimes ?: run {
             val node = root.at(0, 1, 0, 14) ?: return@run null
             runCatching {
                 SearchParser.parsePopularTimes(JsonArray(listOf(JsonNull, node)), paths)
@@ -54,8 +58,8 @@ object PopularTimesParser {
 
         val details = PlaceDetails(
             popularTimes = popularTimes,
-            editorialSummary = place?.editorialSummary,
-            ownerDescription = place?.ownerDescription,
+            editorialSummary = own?.editorialSummary,
+            ownerDescription = own?.ownerDescription,
             // Backfill the fields a summary node drops (review count, full hours, address, …) —
             // the focused result is a FULL place node, so SearchParser already read them.
             // Sourced from the feature-id-matched result only (see `matched` above).
