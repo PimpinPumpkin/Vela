@@ -90,6 +90,9 @@ abstract class HiddenWebView(
     /** A page finished loading for the request [requestId]: evaluate the extractor for it. */
     protected abstract fun onPageFinished(view: WebView, url: String?, requestId: String)
 
+    /** The document for [requestId] has begun: a page read before its end is looked at from here. */
+    protected open fun onPageStarted(view: WebView, requestId: String) {}
+
     /** One fetch: serialized, the view kept awake for its duration, asleep and on the reap timer after. */
     protected suspend fun <T> session(block: suspend () -> T): T = mutex.withLock {
         cancelReap()
@@ -174,6 +177,9 @@ abstract class HiddenWebView(
                 val scheme = u.scheme
                 if (scheme != "https" && scheme != "http") return true
                 return !allowNavigation(u)
+            }
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (view != null && url != "about:blank") this@HiddenWebView.onPageStarted(view, currentId)
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 // Bake THIS page's request id in, so a late poller can only complete its own request.
