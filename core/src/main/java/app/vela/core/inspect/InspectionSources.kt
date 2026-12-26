@@ -161,7 +161,7 @@ class ChicagoSource(private val fetcher: SafetyFetcher) : FoodInspectionSource {
 
     /** Every license the city has issued to this business at this spot: a restaurant that renewed under a new license number has old rows (2014) under the old one and the newest under the new. */
     internal fun licenses(p: Premises, all: List<Premises>): List<String> =
-        all.filter { c -> c.key == p.key || (InspectionMatcher.sameBusiness(p.name, c.name) && (InspectionMatcher.sameAddress(p.address, c.address) || near(p, c))) }
+        all.filter { c -> c.key == p.key || (InspectionMatcher.sameBusiness(p.name, c.name) && !InspectionMatcher.isTenantOf(p.name, c.name) && (InspectionMatcher.sameAddress(p.address, c.address) || near(p, c))) }
             .map { it.key.filter(Char::isDigit) }.filter { it.isNotEmpty() }.distinct().take(6)
 
     private fun near(a: Premises, b: Premises) = !a.lat.isNaN() && !b.lat.isNaN() && LatLng(a.lat, a.lng).distanceTo(LatLng(b.lat, b.lng)) <= 40.0
@@ -173,7 +173,9 @@ class ChicagoSource(private val fetcher: SafetyFetcher) : FoodInspectionSource {
 
     internal fun premises(root: JsonElement) = records(root).flatMap { o ->
         val lic = o.str("license_") ?: return@flatMap emptyList()
-        listOfNotNull(o.str("dba_name"), o.str("aka_name")).distinct().map { Premises(it, o.str("address"), o.num("latitude"), o.num("longitude"), lic) }
+        val names = listOfNotNull(o.str("dba_name"), o.str("aka_name")).distinct()
+        // the second name of "AFC SUSHI @ JEWEL OSCO #1296" is "JEWEL OSCO": a license whose one name is the tenant is the tenant's under the other one too
+        names.filterNot { n -> names.any { InspectionMatcher.isTenantOf(it, n) } }.map { Premises(it, o.str("address"), o.num("latitude"), o.num("longitude"), lic) }
     }
 
     internal fun history(root: JsonElement): InspectionRecord? {

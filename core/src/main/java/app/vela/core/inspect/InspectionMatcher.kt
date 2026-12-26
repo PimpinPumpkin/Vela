@@ -233,9 +233,10 @@ object InspectionMatcher {
      * Whether two names are one business. The words of the shorter name must all be in the longer ("Dishoom" in "Dishoom Covent Garden",
      * with a one-letter slip allowed in long words), and a shorter name of one word needs a distinctive word; otherwise the names must
      * be near-identical (Dice 0.7). Two names that share only a place suffix ("Brother Marcus Covent Garden", "Dishoom Covent Garden")
-     * are different businesses however close they stand.
+     * are different businesses however close they stand. [a] is the place asked for, [b] the listed name: a tenant of [a] is another business.
      */
     fun sameBusiness(a: String, b: String): Boolean {
+        if (isTenantOf(b, a)) return false
         val (x, y) = pair(a, b)
         if (x.isEmpty() || y.isEmpty()) return false
         if (x.joinToString("") == y.joinToString("")) return true // "PizzaExpress" and "Pizza Express"
@@ -284,20 +285,20 @@ object InspectionMatcher {
         return if (kept.isEmpty() || kept.size == all.size) name else kept.joinToString(" ")
     }
 
-    private val AT_HOST = Regex("""\s+(?:at\s+|@\s*)""", RegexOption.IGNORE_CASE)
+    private val AT_HOST = Regex("""\s*\(\s*(?:at|in|inside)\s+|\s+(?:at|in|inside)\s+|\s*@\s*""", RegexOption.IGNORE_CASE)
 
     /** Words before "at" that name no business of their own: "Coffee at Breads Bakery" is Breads Bakery, "Eat at Joe's" is Joe's. */
     private val PLAIN_LEAD = GENERIC + setOf("eat", "eats", "dine", "dining", "breakfast", "brunch", "lunch", "dinner", "drinks", "beer", "wine", "lobby", "rooftop", "terrace", "patio", "cafeteria", "canteen", "snack", "snacks", "concession", "main")
 
-    /** The words of a host's name without its branch number ("Jewel Osco #3224"). */
-    private fun hostWords(s: String): List<String> = nameTokens(s).let { all -> all.filter { t -> t.none { it.isDigit() } }.ifEmpty { all } }
-
-    /** [name] is "X at Y" or "X @ Y", X has a word of its own and [host] is that Y: the tenant's record is not its host's. */
-    internal fun isTenantOf(name: String, host: String): Boolean {
-        val parts = name.split(AT_HOST, 2)
-        if (parts.size < 2 || rawTokens(parts[0]).all { it in PLAIN_LEAD }) return false
-        val at = hostWords(parts[1])
-        return at.isNotEmpty() && at == hostWords(host)
+    /**
+     * [listed] is "X at Y", "X @ Y", "X@Y" or "X (inside Y)", X has a word of its own and the business [asked] for has none of X's: the record is the tenant's, not that of [asked], however
+     * the host is written there ("AFC SUSHI@JEWEL-OSCO #3376" is no record of "Jewel-Osco" nor of "Jewel Food Store").
+     */
+    internal fun isTenantOf(listed: String, asked: String): Boolean {
+        val lead = listed.split(AT_HOST, 2).takeIf { it.size == 2 }?.get(0) ?: return false
+        if (rawTokens(lead).all { it in PLAIN_LEAD }) return false
+        val (x, y) = pair(lead, asked)
+        return x.none { t -> t !in PLAIN_LEAD && y.any { sameWord(t, it) } } && x.joinToString("") !in y.joinToString("")
     }
 
     /**
@@ -307,10 +308,30 @@ object InspectionMatcher {
     fun match(name: String, address: String?, at: LatLng, candidates: List<Premises>): Premises? {
         val own = candidates.filterNot { isTenantOf(it.name, name) }
         val first = own.filterNot { isTenantOf(name, it.name) }
-        return (best(name, address, at, first) ?: if (first.size < own.size) best(name, address, at, own) else null).also {
+        return (best(name, address, at, first) ?: (if (first.size < own.size) best(name, address, at, own) else null) ?: hostBesideItsTenant(name, address, candidates, first)).also {
             lastCandidates = candidates.size
             trace?.invoke(name, address, at, candidates, it)
         }
+    }
+
+    /** What a list writes after the name of a store: "JEWEL FOOD STORE". A cuisine is not among them: "Jewel Thai Kitchen" is another business. */
+    private val SHOP_WORDS = setOf("food", "foods", "store", "stores", "shop", "supermarket", "supermarkets", "grocery", "groceries")
+
+    /**
+     * The host's own record under a plainer name. "AFC SUSHI@JEWEL-OSCO #3368" says that a Jewel-Osco stands at this street address, so "JEWEL FOOD STORE #3368" there is it: its
+     * words without the plain ones and the number begin like the name asked for and are all in it. Only with such a tenant on the list, and only when one name is left.
+     */
+    private fun hostBesideItsTenant(name: String, address: String?, candidates: List<Premises>, others: List<Premises>): Premises? {
+        fun core(s: String) = pair(s, s).first.filter { t -> t !in SHOP_WORDS && t.none { it.isDigit() } }
+        val mine = core(name)
+        val lead = mine.firstOrNull()?.takeIf { it.length >= 4 } ?: return null
+        if (candidates.none { c -> isTenantOf(c.name, name) && sameAddress(address, c.address) && core(c.name.split(AT_HOST, 2)[1]).containsAll(mine) }) return null
+        val left = others.filter { c ->
+            sameAddress(address, c.address) && core(c.name).let { it.firstOrNull() == lead && mine.containsAll(it) } && pair(c.name, c.name).first.none { it in LODGING && it !in mine }
+        }
+        val found = left.firstOrNull()?.takeIf { left.distinctBy { core(it.name) }.size == 1 } ?: return null
+        lastMatch = Match(found.name, nameSimilarity(name, found.name), found.address, "host")
+        return found
     }
 
     private fun best(name: String, address: String?, at: LatLng, candidates: List<Premises>): Premises? {
