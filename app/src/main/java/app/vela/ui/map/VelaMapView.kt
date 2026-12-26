@@ -5234,6 +5234,7 @@ fun VelaMapView(
                     idleWork[0]?.invoke()
                 }
                 map.addOnCameraIdleListener { onCameraRest() }
+                MapCores.attach(mv, map) // while the map moves, its drawing thread gets the fast cores
                 dpadHolder.value?.onMoveEnd = { onCameraRest() }
                 idleWork[0] = {
                     idleWorkAt[0] = android.os.SystemClock.elapsedRealtime()
