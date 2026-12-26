@@ -37,8 +37,10 @@ rhino = "1.7.15.1"
 # 1.8.0-beta01 or later: earlier versions, 1.7.0 included, leak a virtual display for every car
 # session (SPEC 10.6, CarSessionDisplayTest).
 carApp = "1.8.0-rc01"
+playServicesLocation = "21.4.0"
 
 [libraries]
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "carApp" }
 androidx-car-app-projected = { group = "androidx.car.app", name = "app-projected", version.ref = "carApp" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

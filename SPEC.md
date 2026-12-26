@@ -7906,6 +7906,56 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.12 Timeline on the phone
+
+- "Timeline" (Settings > Privacy, `Timeline`, key `timeline_on`, off until the user turns it on) saves where the phone
+  goes, in one CSV file a day in `files/timeline` (`TimelineStore`: time, position, accuracy, and a mark on the points that
+  prove a stay). Nothing is sent anywhere: `scripts/check-timeline-offline.sh` fails when `core/timeline` imports a network
+  layer. The files are not in the device backup (`backup_rules.xml` is an include list). "Delete the whole timeline"
+  removes every day.
+- `TimelineService` is a foreground service with a quiet notification whose Stop turns the timeline off. It asks for
+  location only while the phone moves (`RecorderPolicy`): every 10 s in a vehicle or on a bike, 20 s on foot, batched to
+  one wake a minute, and a fix worse than 100 m is not kept. 90 seconds still, or 3 minutes with no movement in the fixes,
+  makes a stay: one marked point, and no location until the phone moves. The end of the stay is a second marked point,
+  with a pair at each midnight between. Still for five minutes with no fix from any source, it stops asking too, writes
+  nothing and waits for the next move.
+- With Google Play services (`TimelineMotion`, library `play-services-location`) the activity transitions say when the
+  phone moves and stops, the fused provider gives the fixes, and a 150 m geofence around the stay is the backstop. The
+  service stops at a stay and the events start it again. `TimelineBootReceiver` arms them again after a restart or an
+  update, and opening Vela does so once a day. `TimelineMotionReceiver` takes the events.
+- Without them (`AospBackend`) the phone's stationary and significant-motion sensors do the same for the GPS recorder, and
+  the service stays up, idle, at a stay. A phone without the motion sensor asks the network and passive feeds every 5
+  minutes there.
+- `TimelineSegmenter` turns a day's points into visits (within 100 m for 5 minutes or more) and moves between them, each
+  with its distance and a guessed mode. `TimelineGpx` writes a day as GPX.
+- The setting asks for one thing at a time: precise location, activity recognition (with Play services), "Allow all the
+  time" (so an event or a restart of the phone can start the recorder with Vela closed), and the battery exemption. Under
+  it a line says when the events were last armed, when it last recorded and when it last found the phone still, from
+  `TimelineHealth`, a log without coordinates.
+- The page (`ui/timeline/TimelinePage`, "Open your timeline" in the setting, route `settings/timeline`) has five tabs. Day
+  shows the map of a day with its visits and moves in a list, the stay in progress among them; Trips the stretches of
+  days away from home; Insights a month's distance and time for each way of moving with the months before it, and the
+  time by kind of place; Places and Cities every visited place, by kind and by town.
+- `TimelineDb` (`timeline.db`) keeps each day's visits and moves with the user's own changes beside what was found, so a
+  new sync never undoes one. A visit is named by `TimelineMatch` from places already on the phone: saved places and lists,
+  then places opened lately, then the downloaded places within 80 m. Nothing is looked up online; an unnamed visit has a
+  button that opens its spot on the map as a long press does.
+- A visit can be renamed, matched to another place, moved in time or removed, and a move's mode corrected. A day, a range of
+  days or everything can be deleted, and "Auto-delete" drops days older than 3, 18 or 36 months, at most once a day
+  (`TimelineAutoDelete`). Deleting removes the recorded points too.
+- "Your visits and history" is the last row of a place's Overview (`YourVisitsRow`, `YourVisitsPage`), not on a dropped
+  pin or the parked car. Its page shows the place on a map, whether the timeline is on (a tap opens its setting), the
+  visits and the history of that place, all from the phone.
+  - A visit is the place's when it was matched to one of its ids, else when the stay's center is within 60 m
+    (`PlaceVisits.NEAR_M`), newest first, deleted ones left out. A tap moves the map to it.
+  - The history is the searches whose text is the place's name, and what was done with it: opened, directions, called,
+    shared, saved. `PlaceActivityStore` (`vela_place_activity`) keeps 300 of those, one entry for the same place and
+    kind within 30 minutes. An entry is the place's by id, or by the same name within 60 m. The page shows 40.
+  - "Delete" removes that place's history and those searches; its visits stay in the timeline. "Clear history" empties
+    the store. It is in no backup and in no diagnostics export.
+- A day exports as GPX or GeoJSON. `TimelineBackup` writes the whole timeline to a file the user picks, locked with a
+  passphrase if one is given (AES-256-GCM), and restores it, keeping days that are already there.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

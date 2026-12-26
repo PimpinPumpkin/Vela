@@ -1686,7 +1686,6 @@ These need a Google login or a Vela server, and the project's promise is that ne
 
 - Contributing reviews, photos or map edits to Google. Needs a Google account.
 - Live location sharing and shared ETAs. Needs a rendezvous server.
-- Location history or a timeline. An anti-goal.
 - Live "busier than usual" popular times. Google strips the live histogram from every
   anonymous request. The typical-week bars are all that is available.
 - A shared log linking Google listings to open place ids (declined 2026-09-18). It saves one
