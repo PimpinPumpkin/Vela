@@ -7,8 +7,13 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
+  and campuses have their own tint, and railways have cross ties. In a drive the ground is plainer and
+  the roads stand out more, by day and by night.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
+- "Street paint" (on by default) draws crosswalks, lane lines, center lines, medians and turn arrows on
+  the streets up close and along a drive, from OpenStreetMap, in each country's own way.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
   Google, or Both. Without Google it draws Vela data and keeps the pick for when Google is back.
 - Vela data shows a business listed at several points once, and leaves out a business that only

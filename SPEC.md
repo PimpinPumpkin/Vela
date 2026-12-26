@@ -7976,7 +7976,7 @@ replaced. It is one minified line: edit it with a script that re-dumps with
 ### 6.2 Palettes
 
 `applyMapTheme(style, dark, amoled)` runs one palette function, then the passes every palette
-shares (`widenStreets`, the road edges, label colors, the hide list, borders).
+shares (`widenStreets`, `MapGround`, label colors, the hide list, borders).
 
 | Map state | Function |
 | --- | --- |
@@ -8040,30 +8040,30 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 
 | Element | Modern light | Modern dark | AMOLED | Classic light | Classic dark | Contrast dark |
 | --- | --- | --- | --- | --- | --- | --- |
-| Land (`background`) | `#f8f7f7` | `#162640` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
-| Water (`water`, `waterway_river`) | `#90daee` | `#000d2a` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
-| Park (`park`) | `#d3f8e1` | `#0d3847` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
-| Grass (`landcover_grass`) | `#d3f8e1` | `#0d3847` at 0.9 | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
-| Wood (`landcover_wood`) | `#d3f8e1` | `#0d3847` at 0.95 | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
-| Wetland (`vela-wetland`) | `#d3f8e1` | `#0d3847` at 0.9 | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
-| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#0d4956` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
-| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#2a3546` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
-| Commercial and retail (`vela-commercial`) | `#fdf9ef` | `#1c2638` | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
-| Campuses (`landuse_school`) | `#f0eded` | other landuse | other landuse | land | other landuse | other landuse |
-| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#2a3546` at 0.5 | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
-| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#1c3b69` | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
-| Building outline | `#d6d9e6` | `#2e3d6d` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
-| Overlay footprints (`vela-ovl-*`), fill / outline | `#e2e3e9` / `#c4c9d1` | `#1c3b69` / `#2e3d6d` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
-| Minor, secondary, tertiary and link roads | `#aab9c9` | `#3d5a77` | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
-| Trunk and primary | `#aab9c9` | `#476789` | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
-| Motorway and its links | `#8aa4c0` | `#476789` | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
-| Service and track | `#9bacbc` | `#2a4056` | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
-| Casings | land, then road edges | land, then road edges | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
+| Land (`background`) | `#f8f7f7` | `#1c2a40` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
+| Water (`water`, `waterway_river`) | `#90daee` | `#00102e` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
+| Park (`park`) | `#c3f1d5` | `#144a57` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
+| Grass (`landcover_grass`) | `#c3f1d5`, open country `#d3f8e1` | `#144a57`, open country by zoom | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
+| Wood (`landcover_wood`) | `#d3f8e1` | `#133949` | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
+| Wetland (`vela-wetland`) | `#d3f8e1` | `#133949` | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
+| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#155361` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
+| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#1f2e47` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
+| Commercial and retail (`vela-commercial`) | `#f8f0de` to z16, then land | `#23314f` to z16, then land | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
+| Campuses (`landuse_school`) | `#f0eded` | `#21344d` | other landuse | land | other landuse | other landuse |
+| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#21344d`, housing land, sand `#2f364a`, cemeteries `#155361` | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
+| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#213d69`, from `#202c4c` at z16 | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
+| Building outline | `#d6d9e6` | `#1d273a` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
+| Overlay footprints (`vela-ovl-*`), fill / outline | as `building` | as `building` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
+| Minor, secondary, tertiary and link roads | by zoom, below | by zoom, below | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
+| Trunk and primary | by zoom, below | by zoom, below | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
+| Motorway and its links | by zoom, below | by zoom, below | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
+| Service and track | by zoom, below | by zoom, below | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
+| Casings | edges, below | edges, below | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
 | Trails (`vela-trails`) | `#7fcdb0` | `#167055` | `#1A3A28` | `#7fcdb0` | `#167055` | `#4a9a70` |
 | Bike paths (`vela-bikeroutes`) | `#007b8b` | `#1f8f9c` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
 | Airport area (`aeroway_fill`) | Liberty's | `#1c2638` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
 | Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2a4056` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
-| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
+| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1c2a40` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
 | Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
 - A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
@@ -8084,15 +8084,50 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
   `#B4B8BC` by day and `#6F7887` at night. County and city limits are not drawn. Never put the
   boundary layer ids back in the hide list.
 
-**Road edges** (`applyRoadEdges`, Modern light and dark only). Google's navigation map draws them.
-By day each casing is a darker shade of its own fill, at night every casing is near-black. This
-also splits the two halves of a divided road.
+**Modern by zoom** (`MapGround`, after the palette function; also Contrast by day). A color is a
+ramp over MapLibre zooms, linear between two stops. A wide view keeps streets close to the land and
+main roads clear of it; the closer the map, the more every street stands out.
 
-| Casings | Fill | Day | Night |
-| --- | --- | --- | --- |
-| Minor, secondary, tertiary, trunk, primary, link | `#aab9c9` | `#94a1af` | `#07090e` |
-| Motorway and its links | `#8aa4c0` | `#5e75a0` | `#07090e` |
-| Service and track | `#9bacbc` | `#8593a2` | `#07090e` |
+| Roads | Light | Dark |
+| --- | --- | --- |
+| Motorways | z8 `#96a7c8`, z10 `#abbcd6`, z12 `#9bb0cb`, z14 `#8ba5c1` | z4 `#46566f`, z7 `#6383a4`, z10 `#47688a` |
+| Trunk roads and numbered highways (`RoadKind.highway`) | as motorways to z15.75, then as streets | z7 `#4c6681`, z10 `#47688a` |
+| Other primary roads | z8 `#96a7c8`, z12 `#d8e0e7`, then as streets | z7 `#4c6681`, z10 `#3e5a77` |
+| Secondary and tertiary | z10 `#a9b8c7`, z12 `#d3dbe3`, z13 `#d8e0e7`, then as streets | z10 `#2d3b4e`, z12 `#2a3c4f`, z13 `#3e5a77`; numbered ones `#3e5a77` |
+| Streets | z12 `#e1e6ea`, z14 `#d8e0e7`, z16 `#cbd9e6`, z17 `#bbc9d8`, z18 `#aab9c9` | z12 `#202d43`, z13 `#313f50`, z14 `#3e5a77` |
+| Service roads | z13 `#e6eaee`, z15 `#cfd9e3`, z16 `#dbe0e8`; alleys and plain back lanes as streets from z16 | z13 `#2d3c51`, z14 `#3a5470`, z15 `#3e5a77` |
+
+- Edges (casings) are a hairline in the browse map: `#bdc8cf` (highways `#5b7da5`) by day, `#06080c`
+  (`#131b27`) by night. Motorways have one from z8 to z12, numbered and secondary roads from about
+  z12, streets from z13.5, service roads none. Before that a casing is clear. Dial `roadEdge` 0
+  draws casings in the land color.
+- Rails: `#e3e4e6` by day, a blue-gray (`#394a67` to `#3a4766`) by night, 1 to 1.75 dp, with cross ties
+  from z14. A tunnel more than one level down draws none.
+- Tunnel roads: `#dce0e7` with a `#768ab3` edge by day, `#435a70` with `#223142` by night. No
+  palette named them before, so they were cream and white on the dark map.
+- Ground Vela adds (`MapGround.addLayers`): `vela-farmland` (fields, `#d3f8e1`; by night `#1c4854` at
+  z7 to `#133949` at z10), `vela-farmland-gap` (a band round each field that closes the unmapped
+  ground between two, to z14), `vela-town` (land color over that band) and `vela-campus`
+  (`#f0eded`, `#21344d`). Heritage districts, which the tiles file under `park`, are not green.
+- Far out by night (`vela-far-ground`, under z9) the style's Natural Earth picture is laid thinly over a
+  blue base, darkened and turned, so forests are teal and deserts purple-gray. As the style has it,
+  it was a light gray relief over navy land. Classic, Contrast and AMOLED nights draw none.
+
+**In a drive** (`DriveColors`, `DriveGroundEffect`, keyed on `driveLive && navDriveMode`; not on Classic,
+AMOLED or Contrast by night) the ground has one tint and the roads stand farther from it:
+
+| Element | Day | Night |
+| --- | --- | --- |
+| Land, shops, schools, plazas | `#f6f6f2` | `#1f3c5a` from z16.5, `#19324c` to z15 |
+| Woods and parks / grass and fields | `#c6f0c2` / `#d3f3d0` | `#005e72` (far parks `#005266`) / `#004d66` |
+| Water | `#a6dff6` | `#002258`, far `#001a3c` |
+| Motorways | `#7d8ba8` | `#688ac8`, far `#7797c4` |
+| Other roads / service roads | `#abb5c5` / `#9bacbc` | `#657aac`, far `#566b8a` / `#4f6390` |
+| Edges: motorways / others / service roads | `#54638b` / `#969fb0` / `#8593a2` | `#324462` from z16; far `#131b27` / `#06080c` / the far land |
+| Buildings, outline | `#f0eceb`, `#dad7d4` | `#2f4c72`, `#40567b` |
+
+The change is a repaint of the loaded style, no reload. Walks and rides keep the browse colors, and
+so does the car map.
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).
@@ -8144,7 +8179,8 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   water names under the roads, and the one-way arrows among them (Liberty's under its bridges,
   Bright's above its boundaries, Black's amid its road lines). The route line goes there, above
   every road, bridge and building. The place dots and the drawings go under the route's lowest
-  layer, and the transit lines and painted roads above the top road or bridge layer.
+  layer, and the transit lines above the top road or bridge layer, and the street paint above the roads and
+  under the bridges, a bridge's own above those.
 - The imagery and the traffic raster go above the top road, bridge or building layer, whichever
   the look draws last: Liberty draws its buildings above its roads, the other looks under them.
   Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are
@@ -8221,6 +8257,9 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 | `vela-plaza` | `transportation` polygons | any |
 | `vela-pitch` | `landuse`, class pitch, playground, track or stadium | 13 |
 | `vela-commercial` | `landuse`, class commercial or retail | 12 |
+| `vela-farmland` | `landcover`, class farmland | 7 |
+| `vela-campus` | `landuse`, class university or college | 7 |
+| `vela-farmland-gap`, `vela-town` | a band round the farmland; the built-up `landuse` classes | 8 to 14 |
 | `vela-trails` | `transportation` lines, class path, subclass path or bridleway | 14 |
 | `vela-bikeroutes` | `transportation` lines, class path, subclass cycleway | 14 |
 
@@ -8377,20 +8416,69 @@ take effect past z18.
   Repeated runs of one build on that phone vary by 5 to 7 fps of median, so a smaller gap is
   noise.
 
-#### Painted roads (developer test, not shipped)
+#### Street paint
 
-`core/data/PaintedRoads`, `ui/map/PaintedRoadsLayer`, dial `debug.vela.tune.paintedRoads` (1 =
-the California bake, 2 = built on the phone). Road markings from OpenStreetMap tags, drawn at
-real scale from z16.5 above the roads and below the route line: medians, road surface (3.3 m a
-lane; bike lanes 1.2 m, set 0.9 m outside), center and lane lines, crosswalks, stop lines
-(`STOP_BACK_M` 8.5 m back at a junction) and one turn arrow per lane (`ARROW_BACK_M` 18 m
-before the junction, `ARROW_M` 8, set by eye). Lines stop `JUNCTION_TRIM_M` (8 m) short of
-intersections. The crosswalk dash is 0.4 of its width, since at 0.22 MapLibre's dash texture
-draws nothing, and arrows are bitmaps, since as SDF icons the strokes thinned to nothing.
+`core/data/PaintedRoads`, `ui/map/PaintedRoadsLayer`, `ui/map/StreetPaintEffect`; Settings > Map > Street
+paint (`ui/StreetPaint`, pref `street_paint`), on by default. Crosswalks, lane lines, center lines, a
+freeway's edge lines, turn arrows and medians, made on the phone from OpenStreetMap's tags and drawn at
+real scale. Crosswalks show from z15.9, the rest of the browse map's paint from z16.5, a drive's from
+z14.2. The sizes and which road has which line were measured on the street paint Google Maps draws.
 
-The dial is polled from an effect that restarts at every style load, for every user. Mode 2
-fetches through one HTTP client per process (`paintedRoadsHttp`), built on the first fetch: a
-client built in that effect would set up TLS on the main thread at each style load.
+- **The generator** (`PaintedRoads.build`). A mapped crossing (`footway=crossing` ways, marked
+  crossing nodes where no such way passes) becomes one straight walk: square to its road, cut to the
+  road's drawn edges, one walk per carriageway of a divided road, two that touch pulled apart. Bars are
+  `ZEBRA_BAR_M` 0.86 m wide every `ZEBRA_STEP_M` 1.50 m, `bandDepth` 3.6 to 5.2 m deep. A crossing
+  tagged unmarked has none. Lane and center lines stop before a crosswalk, else 8 to 22 m short of an
+  intersection by the width of the road that crosses.
+  intersection by the width of the road that crosses. A line left under 5 m is not drawn, arrows stand
+  behind a second crosswalk where one lies at their place, and a median strip lies half way between the
+  two curbs, as wide as the gap at its narrowest, never over a road or a lane in between.
+- **Which road has which line** (`PaintedRoadRules`, `PaintConvention`). Lane lines need a lane count or
+  turn lanes in the tags. A center line is yellow in the Americas and white elsewhere, and outside the US
+  and Canada a street under secondary class has one only when it is tagged. Plazas, pavers, covered and
+  unpaved roads have no paint. The browse map draws left and right arrows only. A one-way freeway has
+  edge lines 0.84 m inside the deck, the one at the median cream in the US, Canada and the UK.
+- **The map's own road widths.** `PaintedRoads.basemapWidth40M` is the table of `RoadWidths` above
+  (`StreetPaintTest` holds them together). A crosswalk runs from edge to edge of the drawn road, a
+  median fills the gap the two drawn halves leave, and a road gets a surface of its own only where its
+  lanes need more room than the map gives it. That surface has the street color of the map in use: the
+  Modern ramp in the Vela look, one flat color on AMOLED and Classic and on the looks Vela does not paint,
+  whose small streets give it (Black stays dark gray).
+- **The data** (`PaintSquares`, `PaintSquareStore`, `PaintSupply`). Streets, crossings, signals, stop
+  signs and curb points are read from Overpass by fixed squares (web map zoom 16, about 480 m) and kept
+  gzipped, one file each (3 to 9 KB in a city), in `no_backup/street-paint`. A square is used unasked
+  for 30 days; an older one is shown while a new one is read and stays when that fails. Over 80 MB the
+  least recently used go, those of an area saved with "Download an area" last (250 km2 of it at most).
+  One request brings all missing squares of the view, those ahead of a pan (up to 1.5 views) and along
+  the route (4 km); no square is in two requests; nothing is read ahead under Low data.
+- **The servers** (`OverpassEndpoints.first`). `overpassMirrors`, `overpassOff` and the cooldown hold as
+  for every Overpass request. The next mirror is asked at once when one fails, and as well when none has
+  begun to answer for 3 s; `Retry-After` is kept; the last mirror that answered is remembered across a
+  start. After a failure the next try waits 1.5, 4, 10, then 20 s and asks for half as much. An answer
+  with a `remark` of an error is a failure; one without a single street counts only when a second
+  mirror says the same.
+- **When it is drawn** (`StreetPaintFeed`). The browse map's paint is one box of 7 by 3 squares (3.3 by
+  1.4 km at 38 degrees), long the way the map goes; only squares the phone holds are drawn in it, and only
+  the 3 by 3 around the view are asked for. A place with no paint gets a box of 3 by 3 at once. The box
+  gives way when its edge comes nearer than 100 m plus the way made in 0.35 s, else only when the map has
+  been still for 300 ms, so a finger going back and forth changes nothing. The next box is made, with
+  the squares held, when the edge is 1.5 s away (at most 900 m) and lies ahead, at background priority
+  unless it is needed within a second: the screen stands in its rear part. With the edge near and nothing
+  ready the box is at most 5 squares long. A start makes the small box of the last place first. Crossings
+  are read against the roads near them (`RoadIndex`, cells of 0.001 degree), so a long box costs little
+  more than its squares. New squares of the same box go up when the camera is under 120 dp/s, after 0.8 s at the
+  latest (`MapPace`), and the lines and the crosswalks on different frames. The features are made off the
+  main thread and the last three sets are kept (`PaintedRoadsLayer.prepare`). The paint that stood last is
+  made again while the map opens. After a start, a new style or a jump (`StreetVeil`) the browse map's paint is
+  laid out at opacity 0.001 and shows, in one step, once the basemap has a street at 70 percent of up to eight
+  streets of the paint on the screen, asked on the map's own frames (at most every 30 ms) and every 0.1 s for
+  5 s, then every 0.8 s, or once every frame has been fully drawn for 60 ms. A move by hand never hides it. While a drive's route is looked at the first square of the drive is
+  made; on the way the next is made while the road 700 m ahead is still in the last (`DrivePaint`).
+- **On the map.** Ground paint lies above the roads and under the bridges, the paint of a bridge
+  (OpenStreetMap's `layer` 1 and up) above them, its crosswalks too, all of it under the route line and every label. In a
+  drive it is brighter, and the lanes are fitted to the width the drive's road has.
+- `debug.vela.tune.paintedRoads` 1 draws the California bake instead, 2 the paint of the phone in a
+  drive too, 0 nothing; `debug.vela.paintUrl` reads a saved Overpass reply. logcat `VelaPaint`.
 
 Bake: `scripts/bake-painted-roads.sh <pbf> <name> --upload` (osmium, `PaintedRoadsBakeTest` with
 `-DvelaPaintIn/-DvelaPaintOut`, tippecanoe z15 layer `paint`) onto the `painted-roads` release.
@@ -13013,7 +13101,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
 | `overpassOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Overpass request; every caller gets null, as when every mirror failed |
-| `paintedRoads` | 0 | 1 or 2, else off | adb-only | `VelaMapView.kt` | the painted-roads test layers: 1 the baked file, 2 built on the phone |
+| `paintedRoads` | unset | 0, 1 or 2 | adb-only | `StreetPaintEffect.kt` | the street paint's source instead of its setting: 0 none, 1 the baked file, 2 made on the phone |
 | `parkBtMovingSec` | 5 (`ParkWatch.MOVING_FRESH_S`) | 1 to 120 | remote+adb | `AutoParking.kt` | a moving fix of Vela's this fresh when the car's Bluetooth drops is a glitch mid-drive and saves nothing; an older one leaves it to a new fix |
 | `parkBtTest` | 0 | switch | adb-only | `CarBluetoothReceiver.kt` | lets a test broadcast run the parking save path |
 | `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |
