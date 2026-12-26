@@ -27,8 +27,8 @@ internal object GoogleWays {
     private var came: Set<String> = emptySet()
 
     private const val PFX = "vela-gway-"
-    private const val TIE = PFX + "tie"
-    private const val NAME = PFX + "name"
+    private const val TIE = "vela-gway-tie"
+    private const val NAME = "vela-gway-name"
     private const val BASE_NAME = "waterway_line_label"
     private val STRIPED = listOf(GAreaJson.RAIL_JP, GAreaJson.RAIL_FAST)
     private val LINES = listOf(GAreaJson.RAIL, GAreaJson.RAIL_THIN, GAreaJson.RAIL_JP, GAreaJson.RAIL_FAST, GAreaJson.FERRY, GAreaJson.TRAIL, GAreaJson.PATH, GAreaJson.WALK, GAreaJson.WALK_CLOSE)

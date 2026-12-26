@@ -109,7 +109,7 @@ object MapLayerOrder {
         // footprints (vela-ovl-<i>) go directly under `building`.
         Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 58),
         // The areas of Google's tiles, over the basemap's own ground and under its tunnels, on the Vela look only.
-        Group("Google's ground", 12, prefixes = listOf("vela-garea-")),
+        Group("Google's ground", 12, prefixes = listOf("vela-garea-", "vela-gway-")),
         // Above the land and water, under the roads. Its anchor is the first `road` layer, which
         // comes after the tunnels (and on some looks the airport and building fills).
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),
