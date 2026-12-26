@@ -707,7 +707,8 @@ class GoogleMapsDataSource @Inject constructor(
      *  2. Google, with the request its own dropped-pin card makes ([googleReverse]), unless Google
      *     or "Look up dropped pins on Google" is off;
      *  3. the downloaded address packs ([addressPacks]); a house-number answer ends the search;
-     *  4. OpenStreetMap's Nominatim ([nominatimReverse]).
+     *  4. OpenStreetMap's Nominatim ([nominatimReverse]);
+     *  5. ArcGIS (`SearchSources`, SPEC 5.17), when nothing above names anything. Never kept.
      * Offline ([online] false) only the cache and the packs are asked. A pack answer that names
      * only the street is used when Nominatim is not asked or has nothing. A pack's number
      * estimated between two houses stands unless Nominatim names a house within
@@ -740,8 +741,9 @@ class GoogleMapsDataSource @Inject constructor(
         }
         hit?.let {
             diag.record("reverse", if (it.estimate) "the address packs' estimate, not kept" else "the address packs' street, not kept")
-            packPin(location, it)
+            return@io packPin(location, it)
         }
+        if (online) app.vela.core.source.SearchSources.spareReverse?.invoke(location)?.also { diag.record("reverse", "answered by ArcGIS, not kept") } else null
     }
 
     /** Nominatim's answer: the [pin], and [house] when it named a house number, matched at [at]. */

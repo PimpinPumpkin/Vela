@@ -7631,6 +7631,21 @@ the shared 12 s timeout cuts it off.
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
+- "Parking nearby" lists the public garages and lots around a point (`ParkingNearbyHost`, drawn by
+  `MapFloaters`). The parking button's menu has it, for the middle of the map; with no spot saved a
+  long press opens that menu, which then has Save parking spot, Parking history and Parking nearby.
+  A car park's own page (`ParkingNearby.isParking`, by its category) has a row that opens the list
+  around it. A row says the kind, the spaces, paid or free where the map knows, the distance, and
+  the walk in minutes (the straight line times 1.25 at 80 m a minute). A tap opens the car park as
+  a place. Nothing is asked before the list is open. `NearbyParking` (`:core`) asks Overpass once
+  for `amenity=parking` within 550 m and keeps the answer per 55 m grid cell while the app runs; a
+  failed request says so and is asked again on the next opening.
+  - Left out: closed to the public (`access` private, customers, permit and the like, or a name
+    that says so), park and ride, along a street, and surface lots with neither a name nor a fee.
+  - The list is empty unless a garage, a paid lot or two lots with a name stand within 450 m: one
+    free lot with a name is a shop's.
+  - Nearest first, with a head start for a name (90 m), a building (65 m) and 80 or more spaces
+    (50 m). At most 8 rows, each car park once.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix
@@ -7905,6 +7920,154 @@ prices under the Open Government Licence v3.0.
 - A place is filled once. A newer file reaches the next search or tap.
 
 ---
+
+### 5.14 Live numbers from open feeds
+
+Waits at theme parks, free parking spaces and fuel prices in Portugal, from feeds that are published
+for others to use (`core/feed`). A feed joins `Feed` only when its terms allow this and its robots file
+does not forbid the address asked.
+
+| `Feed` | What | Asked when | It learns | Kept | On condition of |
+| --- | --- | --- | --- | --- | --- |
+| `THEME_PARKS` | ride waits, `api.themeparks.wiki/v1` | a theme park is opened | which park | 5 min; the park list a week, a park's position 4 weeks | the credit "Powered by ThemeParks.wiki"; not passed on as data |
+| `QUEUE_TIMES` | ride waits, `queue-times.com` | a theme park is opened | which park | 5 min; the park list a week | the credit "Powered by Queue-Times.com" with its link |
+| `MOBIDATA_BW` | free spaces in Germany, `api.mobidata-bw.de/park-api` | "Parking nearby" is opened | the point to three decimals, about 100 m | 5 min | Datenlizenz Deutschland, attribution 2.0 |
+| `HONG_KONG` | free spaces and hourly price, `api.data.gov.hk` | the same, in Hong Kong | nothing about the point | 5 min; the list of car parks 30 days | credit to the department and DATA.GOV.HK |
+| `SINGAPORE` | free spaces, `data.gov.sg`, `api.data.gov.sg` | the same, in Singapore | nothing about the point | 5 min; the list 30 days | Singapore Open Data Licence 1.0, a notice with its link |
+| `DGEG` | fuel prices, `precoscombustiveis.dgeg.gov.pt` | a gas station in Portugal without a price is among the results or open | nothing about the point | one list for the country, 24 h | the source and the time of the last report are shown, the numbers unchanged |
+
+- `OpenFeeds` asks with the app's own name (`VELA_UA`), one caller per address at a time, 20 s and 6 MB
+  at most, never with "Use less data". A server that answers 401, 403, 429 or 503 is left alone for 30
+  minutes. An old reply is never shown as new. Settings > Places > "Live numbers" has a switch for each
+  feed (`FeedSwitches`, `feed_<name>`, on), and each has a dial (11.5).
+- **Ride waits** (`RideWaits`, `RideWaitsCard` on the place sheet). The park is the one whose telling
+  words are the place's name's and that lies within 2 km. Open rides with a posted wait; one both feeds
+  post counts once, and not at all when they are more than 15 minutes apart. At least 3 rides, measured
+  within 30 minutes. The card has the average, the five longest, all on a tap, the time and the credits.
+- **Free spaces** (`ParkingSpaces`) are put on the lots of the "Parking nearby" list: the lot within
+  40 m, or of the same name within 150 m. A counted car park the map does not have is added after them.
+  A count is at most 30 minutes old. A price is shown only when one holds at all times. The rows wait
+  2.5 s at most for the counts, so that none grows under a finger; the distance stands first in a row.
+- **Portugal** (`FuelPt`, `PtFuelPrices`): the nearest station within 75 m, as in 5.8, with its price for
+  gasolina 95 and gasóleo. `Place.fuelSource` puts "DGEG" and the exact time beside them. Reports older
+  than 21 days are not shown. The car screen does not have them.
+- `OpenFeedsTest`, on recorded replies.
+
+### 5.15 Other sites for what a place page lacks
+
+When Google has had its turn and the open place still lacks a rating, hours, photos or a phone
+number, other sites are asked for it (`core/source`, `OtherSites`). When its reviews are on the
+screen, theirs are added below, each site under its name.
+
+| Site (`PlaceReader`) | Asked for | Has | Request |
+| --- | --- | --- | --- |
+| Wanderlog | any place, when Google gave no review count; not with "Use Vela without Google" | Google's own rating, hours, phone, photos and eight newest reviews | `wanderlog.com/api/placesAPI`, by Google's place id (worked out from the feature id) or by name |
+| Yandex Maps | any place | rating, reviews, photos, hours, phone | the JSON in `yandex.com/maps` search and place pages |
+| Tripadvisor | a place with a Tripadvisor link | rating, count, the openings of the newest reviews | the box it makes for other websites (`WidgetEmbed-...`) |
+| KAYAK | hotels | rating, reviews, photos, phone (not its price, which is for no night and no room it names) | its hotel search and page, schema.org and the page's JSON |
+| Trip.com | sights | rating, reviews, photos, phone | three JSON posts |
+| Komoot | peaks, lakes, trails and the like | tips and photos | `api.komoot.de` |
+| Fresha | a salon with a Fresha link | rating, reviews, hours, phone | the salon's page, schema.org |
+| Naver Map, KakaoMap | places in South Korea | rating, reviews, photos, hours, phone | their search and place replies |
+
+- **Only the same place counts** (`SourceMatch`). Google's id settles it both ways where a site has it;
+  else the name and the spot within 75 m, or the name and the street or phone. A sight, a mall or a hotel
+  may be 250 m apart. The place's own kind and town may stand in one name only ("India Gate Indian
+  Restaurant - Istanbul"). Any doubt is no match.
+- **At most two sites** for the details (three when the hours are missing, 5.17) and two for the reviews, in the order of `order.<need>`, each at
+  most three requests of 4 s. Never for a pin, an address, a street, a stop or a closed place,
+  in a drive, or with "Use less data". Settings > Places > "Other sites" has a switch for each (`source_<site>`, on).
+- **A refusal is never read or gone around.** A sign-in, a human check, a 403 or a 429 is no data. The site
+  is then left alone for an hour, the next time a day (`SourceHealth`, kept across restarts). Three
+  failures in a row pause it for ten minutes first, then an hour, then a day. No keys, no accounts, no cookies.
+- **Nothing passes for Google's.** The answers live beside the place, not in it (`OtherSiteInfo`), so no
+  cache or saved place holds them, and a value of Google's that comes later wins. A line under the rating
+  names the site for each field. Two readings of one number that disagree are no number.
+- **Nothing jumps.** The rating's line and the photo strip keep their room from the first frame while a
+  site that can fill them is being asked (`PlaceSources.likely`), eight seconds at most, and nothing is
+  added while the page is scrolled.
+- The log has a line per question, tag `VelaSource`: the site, the kind of place, what came, the time and
+  the requests, and who was left out and why. Never a name, an address or a position.
+- Answers are kept six days in the app's files (`place_sources`, 400 at most) and are deleted with the
+  history. The addresses, field paths and markers are data (`SourceDefaults`), and the signed
+  calibration's `sources` can replace them one by one or switch a site off (`"off": "1"`), but cannot send
+  a reader to another host.
+- `PlaceSourcesTest`: recorded replies of all nine, then cut, renamed, refused and offline ones.
+
+### 5.16 More live numbers from other sites
+
+What 5.14 does with open feeds, for more places, on the readers and the rules of 5.15 (`LiveSources`,
+rules in `LiveDefaults`). No key, no account, no cookie; a refusal is no data and pauses the site.
+
+| Site (`source_<key>`) | What | Where it is asked | It learns |
+| --- | --- | --- | --- |
+| Affluences (`affluences`) | how full a library, museum or pool is, or the wait at its door | western Europe, not the British Isles | the place to three decimals |
+| Crunch Fitness (`crunch`) | people in the club and its room | the Americas | which club |
+| McFIT, John Reed, Heimat (`magicline`), FitX (`fitx`) | how full the gym is | Europe | which gym |
+| Yandex Maps (the switch of 5.15) | the usual busy hours of a week | Turkey, Russia to Central Asia, the Caucasus, Belarus, Serbia, the Emirates; elsewhere malls | the place's name and position |
+| Osservaprezzi (`fuelit`), prix-carburants.gouv.fr (`fuelfr`), goriva.si (`fuelsi`), PetrolSpy (`petrolspy`) | fuel prices | Italy, France, Slovenia, Australia and New Zealand | the station's area, two decimals |
+| E-Control (`fuelat`) | fuel prices, the ten nearest stations | Austria | the station, four decimals |
+| mzoe-gor.hr (`fuelhr`), Bencina en Línea (`fuelcl`), OK (`fueldk`), FuelWatch (`fuelwa`), CNE (`fuelmx`) | fuel prices, one list for all | Croatia, Chile, Denmark (OK stations), Western Australia, Mexico | nothing about the place |
+| ParkWhiz (`parkwhiz`), SpotHero (`spothero`) | what a stay of two hours costs, booked there | the US and Canada | the point to three decimals and the hours |
+| Paris (`parkparis`) | the price of an hour | Paris | the area, two decimals |
+| Ghent, Basel, Bologna, Nantes, Strasbourg (`parkgent`, `parkbasel`, `parkbologna`, `parknantes`, `parkstrasbourg`) | free spaces | those cities | nothing about the point |
+
+- **How full** (`crowd`, `CrowdCard`): the club or library must match as in 5.15, a chain's club also by
+  street, phone or spot. The number and the site's own word for it ("moderate") must agree. Counted within
+  30 minutes, else nothing; asked again every five minutes while the page is open and on the screen.
+- **Busy hours** (`week`) only when Google gave none. Seven days of 24 shares; a week that is busy while the
+  place is closed is dropped.
+- **Fuel** (`pumps`, `pumpAt`, `SiteFuelPrices`): stations within 5 km of the first one without a price,
+  matched by name or brand and street or spot; several that fit equally well are no match. A price must be
+  possible in its currency, not older than the site's limit (10 to 35 days), and within a quarter of the
+  middle one around it. The sheet shows the first grade and diesel, the site, and the time where the list
+  has one (Austria, Croatia, Slovenia, Western Australia and Mexico have none). The car screen does not
+  have them.
+- **Parking** (`parking`) joins the "Parking nearby" list as in 5.14: at most 800 m away, a count at most 30
+  minutes old. A car park two sites have is shown once, at the lower price.
+- Replies are kept five minutes to a day (lists of clubs and stations up to 30 days) and deleted with the
+  history. `LiveSourcesTest`: recorded replies of all of them, then cut, renamed, refused and offline ones.
+
+### 5.17 A second geocoder, and opening hours from directories
+
+On the readers and rules of 5.15: a switch each under Settings > Places > "Other sites", four seconds a
+request unless a site's rules say otherwise, a pause after a refusal, nothing with "Use less data".
+
+**ArcGIS** (`SearchSources`, `geocode.arcgis.com`) stands beside Photon when Google is off, refuses or finds
+nothing. Its documents ask for a token; it answers without one today, and if that ends it pauses itself.
+
+- Typing: 120 ms after the list is shown, one request for names and one for the position of the first three.
+  Their rows go below what is there, never twice, and no shown row moves. A position that comes back for
+  another name is dropped.
+- A sent search asks it beside Photon (`OpenSearchWait.backup`), below Photon's rows, and waits for it only
+  when Photon has nothing. Every typed word must be in the answer. A kind of place ("coffee") is not asked.
+- A dropped pin nobody could name gets its street address, never a shop's name or a district. This answer
+  is not kept. The other answers are not kept either, but a place you open goes into your history.
+- It learns the text and the middle of the map to two decimals, about a kilometer; for a pin, the pin.
+
+**Opening hours**, when Google has none, in this order:
+
+1. Vela's own places archive (AllThePlaces and OpenStreetMap, baked weekly), the nine map tiles around the
+   place (`OtherSites.ownHours`). No other site is asked.
+2. The sites of 5.15 that have hours.
+3. The directory of the country (`HoursDirectory`), so a card without hours may ask three sites, not two:
+
+| Directory (`source_<key>`) | Where | Found by | Requests | Shops found in a sample |
+| --- | --- | --- | --- | --- |
+| local.ch (`localch`) | Switzerland | the shop's phone number | 2 | 6 of 16 with hours the shop gave; hours the site guessed are left out |
+| Gelbe Seiten (`gelbeseiten`) | Germany | name and postal code | 2 | 6 of 23 |
+| YellowPages.ca (`yellowpages`) | Canada | name and town | 2 | 5 of 11 in one city, 3 of 16 in two others found at all |
+| Openingstijden.nl (`openingstijden`) | Netherlands | name, town and street | 1 | 5 of 16; the hours are this week's, holidays included |
+
+A page states its week twice, for machines and in the table people read; both must agree. A day of 0:00 to
+23:59 beside other hours is how a directory says "by appointment": that week counts as not known.
+
+**A closed shop** (`closedBy`, switches `source_registerus` and `source_registerca`): the license registers of San Francisco and
+Vancouver, one request, kept a week. When no source has hours or a status for the place and every license
+of that name at that spot has ended, the status line says "May have closed" and names the register. One
+license still running, a new owner's for example, and nothing is said.
+
+`HoursAndSearchTest`, on recorded replies, then cut, renamed and refused ones.
 
 ## 6. Map rendering
 
@@ -12912,7 +13075,13 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `fasterTurnOffDropS` | 4 (`FASTER_TURN_OFF_DROP_S`) | 0 to 30 | remote+adb | `NavSession.kt` | an offer up is withdrawn once its turn off this road is this many seconds ahead at the car's speed (at least 40 m) |
 | `fasterTurnOffLeadS` | 12 (`FASTER_TURN_OFF_LEAD_S`) | 0 to 60 | remote+adb | `NavSession.kt` | a faster route is offered only when its turn off this road is at least this many seconds ahead at the car's speed, or `fasterTurnOffMinM` |
 | `fasterTurnOffMinM` | 150 (`FASTER_TURN_OFF_MIN_M`) | 0 to 2000 | remote+adb | `NavSession.kt` | the least meters ahead that turn must be when offered |
+| `feedDgeg` | 1 | switch | remote+adb | `OpenFeeds.kt` | fuel prices in Portugal (5.14); 0 asks nothing |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
+| `feedHongKong` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Hong Kong (5.14); 0 asks nothing |
+| `feedMobidataBw` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Germany (5.14); 0 asks nothing |
+| `feedQueueTimes` | 1 | switch | remote+adb | `OpenFeeds.kt` | ride waits from Queue-Times (5.14); 0 asks nothing |
+| `feedSingapore` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Singapore (5.14); 0 asks nothing |
+| `feedThemeParks` | 1 | switch | remote+adb | `OpenFeeds.kt` | ride waits from ThemeParks.wiki (5.14); 0 asks nothing |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |

@@ -1,0 +1,50 @@
+#reader	find	page	name	lat	lng	category	address	phone	featureId	rating	best	count	monday	phoneDigits	reviews	firstDate	photos	more	links
+wanderlog		wanderlog_uk.json	Bupa Dental Care Leeds	53.7927678	-1.5410789	Dentist	The Bridge, Waterloo St, Leeds LS10 1AP, United Kingdom		0x48795c187d3b8e5d:0xb8e7c5d2803823f2	4.9	5.0	541	Monday: 8 AM–5:30 PM	441133816800	3	2026-11-16	3
+wanderlog	wanderlog_find_uk.json	wanderlog_uk.json	Bupa Dental Care Leeds	53.7927678	-1.5410789	Dentist	The Bridge, Waterloo St, Leeds LS10 1AP, United Kingdom			4.9	5.0	541	Monday: 8 AM–5:30 PM	441133816800	3	2026-11-16	3
+wanderlog		wanderlog_ke.json	Java House - Orbit Place	-1.2696423	36.8092196	Restaurant	Westlands Rd, Nairobi, Kenya		0x182f10be18e42781:0xc07cbbd953cbdbff	4.3	5.0	2203	Monday: 6:30 AM–10 PM	254715532071	3	2026-06-02	3
+wanderlog		wanderlog_pl.json	Cukiernia Michałek	50.0634023	19.931404	Pastry shop	Krupnicza 6, 31-123 Kraków, Poland		0x47165b0952a61415:0xb4b475db1a0d519b	4.7	5.0	591	Monday: Closed	48124224705	3	2026-05-14	3
+wanderlog		wanderlog_jp.json	La Madrague	35.0123053	135.7556248	Cafe	706-5 Kamimatsuyacho, Nakagyo Ward, Kyoto, 604-0035, Japan		0x60010880de662a6f:0x4e7260570654b99b	4.2	5.0	1019		81757440067	3	2025-12-18	3
+wanderlog		wanderlog_br.json	Padaria Bella Paulista	-23.5561273	-46.6601218	Bakery	Rua Haddock Lobo, 354 - Cerqueira César, São Paulo - SP, 01414-000, Brazil		0x94ce5832b9e29f3d:0xd82fca9808fe2dc4	4.5	5.0	57731	Monday: Open 24 hours	551132143347	3	2026-10-14	3
+wanderlog		wanderlog_ichiran.json	ICHIRAN Shibuya	35.6611185	139.701013	Ramen restaurant	岩本ビル B1F, 1 Chome-22-7 Jinnan, Shibuya, Tokyo 150-0041, Japan		0x60188ca8749c6b39:0xf2802bee15a9a6e	4.4	5.0	5367	Monday: Open 24 hours	815018082546	3	2026-11-20	3
+yandex	yandex_us.html	yandex_us_reviews.html	Katz's Delicatessen	40.7222727	-73.9873739	Deli	205 E Houston St, New York, NY 10002	+1 212-254-2246		4.6	5.0	7	Monday: 8 AM–11 PM	12122542246	3	2025-10-10	3
+yandex	yandex_fr.html	yandex_fr_reviews.html	Café de Flore	48.8541312	2.3326081	Cafe	172 Bd Saint-Germain, 75006 Paris, France			4.7	5.0	63	Monday: 7:30 AM–2 AM	33145485526	3	2025-05-30	4
+yandex	yandex_tr.html	yandex_tr_reviews.html	Hagia Sophia Grand Mosque	41.0086	28.9802	Mosque	Sultan Ahmet, 34122 Fatih/İstanbul, Türkiye			5	5.0	8278			3	2026-03-10	4
+yandex	yandex_ae.html	yandex_ae_reviews.html	Dubai Mall	25.1972295	55.279747	Shopping mall	Burj Khalifa - Downtown Dubai - Dubai, United Arab Emirates	+971 800 382246255		5	5.0	36273	Monday: 10 AM–11 PM	971800382246255	3	2026-04-26	3
+yandex	yandex_jp.html		ICHIRAN Shibuya	35.6611185	139.701013	Ramen restaurant	1 Chome-22-7 Jinnan, Shibuya, Tokyo 150-0041, Japan	+81 50-1808-2546					Monday: Open 24 hours	815018082546	0		0
+yandex	yandex_uk.html		Kwik Fit - Leeds - Kirkstall Road	53.8017	-1.5707	Tire shop	Kirkstall Rd, Leeds, United Kingdom						Monday: 8:30 AM–6 PM	441132420059	0		0
+kayak	kayak_find_de.json	kayak_de.html	Hotel Adlon Kempinski	52.5162669	13.3801573	Hotel	Unter den Linden 77, 10117 Berlin, Germany			9.1	10.0	5921		493022610	3	Oct 2024	3
+kayak	kayak_find_ae.json	kayak_ae.html	Jumeirah Burj Al Arab Dubai	25.1412	55.1852	5-star hotel	Umm Suqeim 3 - Dubai, United Arab Emirates			9.0	10.0	1891		97143017777	0		3
+kayak	kayak_find_in.json	kayak_in.html	The Taj Mahal Palace, Mumbai	18.9216631	72.8332028	5-star hotel	Apollo Bandar, Colaba, Mumbai, Maharashtra 400001, India			9.2	10.0	2893		912266653366	1	Oct 2022	3
+kayak	kayak_find_uk.json	kayak_uk.html	Premier Inn Leeds City Centre - Leeds Arena	53.8042	-1.5437	Hotel	Hepworth Point, Clay Pit Ln, Leeds LS2 8BQ, United Kingdom							448715279356	0		3
+kayak	kayak_find_tr.json	kayak_tr.html	ibis Styles Istanbul Merter	41.008724	28.885492	Otel	Merter, İstanbul, Türkiye			9.0	10.0	2305		902124490600	0		3
+kayak	kayak_find_jp.json	kayak_jp.html	Park Hyatt Tokyo	35.68559	139.69061	ホテル	3-7-1-2 Nishishinjuku, Shinjuku City, Tokyo 163-1055, Japan			9.4	10.0	466		81353221234	1	Nov 2018	3
+kayak	kayak_find_fr.json	kayak_fr.html	Generator Paris	48.8782	2.3699	Hostel	9-11 Pl. du Colonel Fabien, 75010 Paris, France			7.4	10.0	14125			1	Dec 2017	0
+tripadvisor		tripadvisor_ae.js	Dubai Mall	10	10	Shopping mall				4.5	5.0	32054			4		0	tripadvisor_ae_reviews.js	https://example.com/|http://www.tripadvisor.com/Attraction_Review-g295424-d1210327-Reviews-The_Dubai_Mall-Dubai_Emirate_of_Dubai.html
+tripadvisor		tripadvisor_gb.js	British Museum	10	10	Museum				4.6	5.0	75310			4		0	tripadvisor_gb_reviews.js	https://example.com/|http://www.tripadvisor.com/Attraction_Review-g186338-d187555-Reviews-The_British_Museum-London_England.html
+tripadvisor		tripadvisor_fr.js	Hôtel Bel Ami	10	10	Hotel				4.6	5.0	2387			4		0	tripadvisor_fr_reviews.js	https://example.com/|http://www.tripadvisor.com/Hotel_Review-g187147-d233593-Reviews-Hotel_Bel_Ami-Paris_Ile_de_France.html
+tripadvisor		tripadvisor_de.js	Brandenburg Gate	10	10	Historical landmark				4.5	5.0	46862			4		0	tripadvisor_de_reviews.js	https://example.com/|http://www.tripadvisor.com/Attraction_Review-g187323-d190518-Reviews-Brandenburg_Gate-Berlin.html
+tripadvisor		tripadvisor_mx.js	Pujol	10	10	Restaurant				4.2	5.0	2720			4		0	tripadvisor_mx_reviews.js	https://example.com/|http://www.tripadvisor.com/Restaurant_Review-g150800-d800423-Reviews-Pujol-Mexico_City_Central_Mexico_and_Gulf_Coast.html
+tripadvisor		tripadvisor_tr.js	Hagia Sophia Grand Mosque	10	10	Mosque				4.6	5.0	46196			4		0	tripadvisor_tr_reviews.js	https://example.com/|http://www.tripadvisor.com/Attraction_Review-g293974-d294497-Reviews-Hagia_Sophia_Grand_Mosque-Istanbul.html
+fresha		fresha_ae.html	Boho Salon - Dubai	25.0673846	55.2348119	Hair salon	Q Gardens Boutique Residences			4.9	5.0	3706	Monday: 10 AM–7 PM	97143313568	3	2026-12-18	0		https://www.fresha.com/a/boho-salon-dubai-dubai-q-gardens-boutique-residences-kmlrt3sk
+fresha		fresha_ie.html	Sophie Li Hair Design	53.3795552	-6.1750822	Hair salon	19 Main Street Raheny			5	5.0	7105	Monday: 9:30 AM–6 PM	35318187502	3	2026-12-22	0		https://www.fresha.com/a/sophie-li-hair-design-dublin-19-main-street-raheny-ot9ahdrh
+fresha		fresha_au.html	Tribe Lifestyle - Chatswood	-33.794418	151.1859023	Hair salon	345 Victoria Avenue, Level 2 shop 24			4.9	5.0	1080	Monday: 8:45 AM–5 PM	61294101033	3	2026-12-22	0		https://www.fresha.com/a/tribe-lifestyle-chatswood-chatswood-345-victoria-avenue-gwn8w2ta
+fresha		fresha_de.html	Marc-Antoine Hairstudio Gallery	52.5488613	13.4087885	Hair salon	Kopenhagener Straße 66			5	5.0	245	Monday: 11 AM–8 PM	4917634476374	3	2026-10-28	0		https://www.fresha.com/a/marc-antoine-hairstudio-gallery-berlin-kopenhagener-strasse-66-y2tpnmti
+fresha		fresha_za.html	Citrine Hair Salon by Layla	-34.0142487	18.4642979	Hair salon	2 Crescent Road			5	5.0	1621	Monday: Closed	27647892823	3	2026-12-22	0		https://www.fresha.com/a/citrine-hair-salon-by-layla-cape-town-2-crescent-road-vzlin4cu
+kakao	kakao_find_gyeongbokgung.json	kakao_gyeongbokgung.json	Gyeongbokgung Palace	37.579617	126.977041	Historical landmark	161 Sajik-ro, Jongno District, Seoul, South Korea	+82 2-3700-3900		4.8	5.0	923	Monday: 9 AM–5 PM	0237003900	3	2025-06-09	3	kakao_gyeongbokgung_reviews.json	
+naver	naver_gyeongbokgung.html		Gyeongbokgung Palace	37.579617	126.977041	Historical landmark	161 Sajik-ro, Jongno District, Seoul, South Korea	+82 2-3700-3900		4.7	5.0	12562		0237003900	0		1		
+kakao	kakao_find_tosokchon.json	kakao_tosokchon.json	Tosokchon Samgyetang	37.5777	126.9716	Samgyetang restaurant	5 Jahamun-ro 5-gil, Jongno District, Seoul, South Korea	+82 2-737-7444		3.6	5.0	723	Monday: 10 AM–10 PM	027377444	3	2026-11-17	3	kakao_tosokchon_reviews.json	
+naver	naver_tosokchon.html		Tosokchon Samgyetang	37.5777	126.9716	Samgyetang restaurant	5 Jahamun-ro 5-gil, Jongno District, Seoul, South Korea	+82 2-737-7444		4.3	5.0	9470		027377444	0		1		
+kakao	kakao_find_sungsimdang.json	kakao_sungsimdang.json	성심당 본점	36.3277	127.4272	Bakery	대전광역시 중구 은행동 145-1	+82 42-229-5302		4.6	5.0	2748	Monday: 8 AM–10 PM	0422295302	3	2026-12-20	3	kakao_sungsimdang_reviews.json	
+naver	naver_sungsimdang.html		성심당 본점	36.3277	127.4272	Bakery	대전광역시 중구 은행동 145-1	+82 42-229-5302		4.5	5.0	72590		15888069	0		2		
+kakao	kakao_find_busanpark.json	kakao_busanpark.json	부산시민공원	35.1684	129.0573	Park	부산광역시 부산진구 시민공원로 73	+82 51-850-6000		4.6	5.0	149	Monday: 5 AM–12 AM	0518506000	3	2026-09-05	3	kakao_busanpark_reviews.json	
+naver	naver_busanpark.html		부산시민공원	35.1684	129.0573	Park	부산광역시 부산진구 시민공원로 73	+82 51-850-6000		4.4	5.0	3871		0518506000	0		1		
+kakao	kakao_find_jejumarket.json	kakao_jejumarket.json	제주동문시장	33.5127	126.5283	Market	제주특별자치도 제주시 관덕로14길 20			3.6	5.0	825	Monday: 8 AM–9 PM		3	2026-03-17	3	kakao_jejumarket_reviews.json	
+trip	trip_find_tr.json	trip_tr.json	Hagia Sophia	41.0086	28.9802	Mosque				4.7	5.0	4011		902125221750	3	2026-12-22	3	trip_tr_reviews.json	
+trip	trip_find_pe.json	trip_pe.json	Museo Larco	-12.0725	-77.0709	Museum				4.1	5.0	34		5114611312	3	2026-11-03	2	trip_pe_reviews.json	
+trip	trip_find_gb.json	trip_gb.json	Royal Armouries Museum	53.7918	-1.5322	Museum				4.4	5.0	16		441132201916	0		3	trip_gb_reviews.json	
+trip	trip_find_no.json	trip_no.json	The Vigeland Park	59.927	10.7009	Sculpture museum				4.6	5.0	272		4723493700	3	2026-12-18	3	trip_no_reviews.json	
+komoot	komoot_find_fr.json	komoot_fr.json	Aiguille du Midi	45.8786426	6.8873514	Mountain peak									3	2023-09-12	3	komoot_fr_images.json	
+komoot	komoot_find_gb.json	komoot_gb.json	Tryfan	53.1149311	-3.997578	Mountain peak									3	2023-01-15	3	komoot_gb_images.json	
+komoot	komoot_find_au.json	komoot_au.json	Three Sisters	-33.7353563	150.3149627	Scenic spot									0		3	komoot_au_images.json	
+komoot	komoot_find_de.json	komoot_de.json	Partnach Gorge	47.4646488	11.1221206	Hiking area									3	2026-06-08	3	komoot_de_images.json	
+komoot	komoot_find_za.json	komoot_za.json	Table Mountain	-33.9590635	18.4038716	Mountain peak									3	2018-11-01	3	komoot_za_images.json	
