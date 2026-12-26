@@ -526,6 +526,25 @@ primary, because only it reflects an owner's one-off closure.
 
 ### 3.4 Directions response
 
+A reply of 3,000,000 characters or more (`GoogleResponse.BIG_BODY`), which a drive across a continent
+brings, is read by `PrunedJson`: only the `routes` and `geometries` branches are built, everything
+else is stepped over and reads as null at its own index, and a run of 64 or more integers (the
+coordinates) is one `LongArray`. A test reply of 5.5 million characters holds 4 MB this way and 60 MB as
+a whole tree (`PrunedJsonTest`, on a JVM). Text it does not accept is parsed whole, as every shorter reply is.
+Between ends 500 km or more apart (`FarTrip`) a reply is read this way whatever its length.
+
+The same trip on foot or by bike is a reply of 6 to 8 MB from the open router, most of it the
+bearings of every junction passed. `OsrmReply` reads it straight from the connection: the text is
+never held, each step's own line and a leg's `annotation` are stepped over, and a short value that
+comes again is one object. What is left is what the plain parse gives (`OsrmReplyTest`). A test
+reply of 6.7 million characters holds 41 MB this way and 92 MB as the plain tree, on a JVM.
+
+A fetch that nobody waits for any more, as when the tab is changed, cancels its call
+(`cancellingCalls`): a coroutine that waits in `Call.execute` does not see its own cancellation, so
+each tab tried loaded and read its whole reply beside the next. On a far trip the walk's and the
+ride's tab times are one Google request each of whose reply only the time is read
+(`farModeSeconds`), where each was a whole route, and the road files along it are not loaded.
+
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
 them one at a time.
 

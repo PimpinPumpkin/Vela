@@ -196,10 +196,11 @@ object RouteGeometry {
         callTimeoutMs: Long? = null,
         budget: RouteBudget = RouteBudget.NONE,
         onFailure: ((String) -> Unit)? = null,
+        onCall: ((okhttp3.Call) -> Unit)? = null,
     ): List<Route> =
         routeOsrm(
             http, listOf(origin, dest), mode, alternatives = true, avoidTolls, avoidHighways, avoidFerries, tries, departBearingDeg,
-            callTimeoutMs = callTimeoutMs, budget = budget, onFailure = onFailure,
+            callTimeoutMs = callTimeoutMs, budget = budget, onFailure = onFailure, onCall = onCall,
         )
 
     /** OSRM forced THROUGH [waypoints] (origin, vias…, dest) — used to follow Google's
@@ -328,6 +329,7 @@ object RouteGeometry {
         budget: RouteBudget = RouteBudget.NONE,
         onFailure: ((String) -> Unit)? = null,
         waypointBearings: List<Double?>? = null,
+        onCall: ((okhttp3.Call) -> Unit)? = null,
     ): List<Route> {
         val backend = backend(mode) ?: return emptyList()
         val coords = points.joinToString(";") { "${it.lng},${it.lat}" }
@@ -356,9 +358,11 @@ object RouteGeometry {
             }
             val client = RouteBudget.tryTimeoutMs(callTimeoutMs, left)?.let { RouteBudget.bounded(http, it) } ?: http
             try {
-                client.newCall(req).execute().use { resp ->
+                val call = client.newCall(req)
+                onCall?.invoke(call)
+                call.execute().use { resp ->
                     if (resp.isSuccessful) {
-                        val body = json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
+                        val body = OsrmReply.parse(resp.body?.charStream() ?: java.io.StringReader(""))
                         // A via that OSRM had to snap far from where it was asked for is the
                         // "appendix": the route runs out to a side road and back, and the puck then
                         // drives that spur while the car goes straight (real drive, 2026-09-06). The
@@ -387,6 +391,7 @@ object RouteGeometry {
                     if (!resp.isSuccessful) lastFailure = "HTTP ${resp.code}"
                 }
             } catch (e: Exception) {
+                if (e is java.io.IOException && e.message == "Canceled") return emptyList() // nobody waits for it any more
                 // network blip / timeout — fall through to retry
                 lastFailure = if (e is java.io.InterruptedIOException) "timeout" else e.javaClass.simpleName
             }

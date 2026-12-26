@@ -197,6 +197,10 @@ interface MapDataSource {
     ): Double? = directions(origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries)
         .minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
 
+    /** The time of a walk or a ride across a far trip ([FarTrip]), for its tab: one Google request, of
+     *  whose reply only the time is read. Null when it does not answer. */
+    suspend fun farModeSeconds(origin: LatLng, destination: LatLng, mode: TravelMode): Double? = null
+
     /** Name a PROVISIONAL alternate ([Route.provisional]): the user picked it to drive, or it leads
      *  a drive's own answer, so its line gets real named turn-by-turn, built the way the top route
      *  is. Returns the named route, or the input unchanged if it's already named / can't be named.

@@ -13,6 +13,7 @@ import app.vela.core.data.SuggestResult
 import app.vela.core.data.RerouteFallback
 import app.vela.core.data.RouteBudget
 import app.vela.core.data.RouteEngine
+import app.vela.core.data.FarTrip
 import app.vela.core.data.RouteGeometry
 import app.vela.core.data.RoutingPrefs
 import app.vela.core.data.ValhallaRouter
@@ -1439,16 +1440,16 @@ class GoogleMapsDataSource @Inject constructor(
             // Google's keyless directions endpoint hands back ABBREVIATED steps for longer routes
             // (a 6-mi route came back with 2 of ~10 turns), so Google is only the FALLBACK + the
             // live-traffic source. Fetch both in parallel so the traffic round-trip is free.
-            val openCall = {
+            val openCall = { onCall: (okhttp3.Call) -> Unit ->
                 if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.route(
                     http, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, tries, departBearingDeg,
-                    callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail,
+                    callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail, onCall = onCall,
                 )
             }
             // Outside the scope when phone first can return ahead of it: a scope waits for its
             // children, and as one this blocking call would hold the phone's route for the rest
             // of URGENT_OSRM_TIMEOUT_MS. The scope's end, or its cancellation, cancels it.
-            val openD = if (phoneFirst) abandonableAsync { openCall() } else async { openCall() }
+            val openD = if (phoneFirst) abandonableAsync { openCall {} } else async { app.vela.core.net.cancellingCalls(openCall) }
             // URGENT (a mid-drive reroute): Google runs on an unstructured scope so a dead or slow
             // Google endpoint cannot hold the reroute. A diagnostics export (issue #397, 2026-09-15)
             // showed reroutes taking 18 to 40 s while OSRM had answered in seconds, because the
@@ -2327,7 +2328,9 @@ class GoogleMapsDataSource @Inject constructor(
         onOsrmFail: (String) -> Unit, urgent: Boolean,
     ): List<Route>? = coroutineScope {
         val openD = async {
-            RouteGeometry.route(http, origin, destination, TravelMode.WALK, tries = tries, callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail)
+            app.vela.core.net.cancellingCalls { onCall ->
+                RouteGeometry.route(http, origin, destination, TravelMode.WALK, tries = tries, callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail, onCall = onCall)
+            }
         }
         val googleD = async {
             if (urgent || !app.vela.core.data.RoutingPrefs.googleTraffic) emptyList()
@@ -2674,6 +2677,26 @@ class GoogleMapsDataSource @Inject constructor(
         ).minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
     }
 
+    override suspend fun farModeSeconds(origin: LatLng, destination: LatLng, mode: TravelMode): Double? {
+        if (app.vela.core.data.NoGoogle.enabled || !app.vela.core.data.RoutingPrefs.googleTraffic) return null
+        return io {
+            try {
+                session.ensure()
+                val cal = calibration.current()
+                val pb = DirectionsPb.build(origin, destination, mode, cal.directionsPb)
+                val reply = get("${cal.directionsEndpoint}&pb=${pb.enc()}", refusals = true)
+                currentCoroutineContext().ensureActive()
+                DirectionsParser.parse(GoogleResponse.parse(reply, DirectionsParser.summaryPaths(cal.directionsPaths), pruned = true), cal.directionsPaths)
+                    .firstOrNull()?.let { it.durationInTrafficSeconds ?: it.durationSeconds }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                diag.record("directions", "far trip, time for $mode: ${e.javaClass.simpleName}")
+                null
+            }
+        }
+    }
+
     /** Name a provisional alternate the moment the user picks it to drive, or when it leads a
      *  drive's own answer: built on its own line the way the top route is ([pickedOnLine]), else
      *  its turns named from the map tiles (LineNamer), else the open router snapped through it,
@@ -2834,7 +2857,8 @@ class GoogleMapsDataSource @Inject constructor(
         )
         val url = "${cal.directionsEndpoint}&pb=${pb.enc()}"
         val routes = try {
-            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true, heal = "directions")), cal.directionsPaths)
+            val reply = get(url, refusals = true, heal = "directions")
+            DirectionsParser.parse(GoogleResponse.parse(reply, DirectionsParser.keepPaths(cal.directionsPaths), pruned = FarTrip.far(origin, destination)), cal.directionsPaths)
         } catch (e: CalibrationNeededException) {
             diag.record("drift", "directions parse drift: ${e.message}", url)
             throw e
