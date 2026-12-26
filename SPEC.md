@@ -13277,6 +13277,10 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   hand went stale. The job fetches canary again and retries when canary moved under it. A push
   with the job's own token starts no workflow, so the canary build takes the profile with the
   next push there. From any other branch the artifact is the result.
+- `app/src/main/baseline-prof.txt` adds two rules by hand: everything in `app.vela.ui` and in
+  `app.vela.core.nav`. A generated rule names a function with all its parameters, so a function that
+  gained one since the last run drops out and runs interpreted after each install until the phone
+  compiles the app again. The build expands the wildcards and merges both files.
 - The journey (`BaselineProfileGenerator`) grants the app's permissions, leaves the welcome
   pages on the first pass (each scrolled to its button, since the Google page's Continue is
   below the fold, and Continue tapped again while the page stays up), takes the "no" side of
