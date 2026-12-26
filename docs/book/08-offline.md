@@ -403,6 +403,12 @@ The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a
 lives for days still sees a new revision. The routing catalog is also written to disk on
 every fetch (`RegionCatalog`), so installed regions still list with no signal.
 
+### Closer than zoom 14
+
+The streamed map's tiles stop at zoom 14. From 15 on the phone cuts smaller tiles out of the zoom 14 one, so a close view lays
+out only what is near it. No other address is asked for that, and "Clear map cache" removes the zoom 14 tiles kept for it
+([SPEC 6.1](../../SPEC.md#61-basemap-and-fonts)).
+
 ## Limits
 
 - Transit directions need Google's page or the Transitous planner, so there are none

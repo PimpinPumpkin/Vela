@@ -122,14 +122,29 @@ object LocalBasemapTiles : Interceptor {
         val url = req.url.toString()
         FILE_URL.find(url)?.let { return fileTile(req, it) }
         if (cacheOnly && INDEX_URL.matches(url)) return indexKept(req)
-        val m = TILE_URL.find(url) ?: return chain.proceed(req)
+        BasemapSubTiles.tileJson(chain, req)?.let { return it }
+        // Tiles below zoom 14 are cut here from their z14 parent, which the region files or the network give.
+        val cut = BasemapSubTiles.TILE.find(url)
+        if (cut != null && cut.groupValues[2].toInt() > 14) {
+            val (base, z, x, y) = cut.destructured
+            BasemapSubTiles.answer(chain, req, base, z.toInt(), x.toInt(), y.toInt(), network = !cacheOnly) { pz, px, py ->
+                archives.takeIf { it.isNotEmpty() }?.let { tile(it, pz, px, py) }
+            }?.let { return it }
+        }
+        fun fetched(): Response {
+            val got = chain.proceed(req)
+            if (cut == null) return got
+            val (base, z, x, y) = cut.destructured
+            return BasemapSubTiles.keepParent(base, z.toInt(), x.toInt(), y.toInt(), got)
+        }
+        val m = TILE_URL.find(url) ?: return fetched()
         val list = archives
         if (list.isNotEmpty()) {
             val z = m.groupValues[1].toInt(); val x = m.groupValues[2].toInt(); val y = m.groupValues[3].toInt()
             tile(list, z, x, y)?.let { return ok(req, it) }
         }
         if (cacheOnly) return emptyMiss(req)
-        return chain.proceed(req)
+        return fetched()
     }
 
     /**
