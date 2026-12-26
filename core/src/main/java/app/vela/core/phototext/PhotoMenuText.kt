@@ -55,6 +55,19 @@ object PhotoMenuText {
         return out
     }
 
+    /** Whether a menu writes its prices with cents: then a bare whole number after a name is likely part of the name. */
+    fun writesCents(originals: List<String>): Boolean {
+        val all = originals.flatMap { o -> prices(o).map { plainDigits(o.substring(it.first, it.last + 1)) } }
+        return all.count { CENTS.containsMatchIn(it) } * 2 > all.size
+    }
+
+    /** [prices], less a bare whole number right after a name ("Get 27") on a menu that [writesCents]. */
+    fun prices(original: String, cents: Boolean): List<IntRange> = prices(original).filterNot { r ->
+        val before = original.substring(0, r.first)
+        cents && plainDigits(original.substring(r.first, r.last + 1)).all { it.isDigit() } && before.endsWith(' ') && before.trimEnd().lastOrNull()?.isLetter() == true
+    }
+
+    private val CENTS = Regex("[.,][0-9]{2}(?![0-9])")
     private val EGP_REST = Regex("[\\s.]*(?:\u062C[\\s.]*)+\u0645?[\\s.]*")
     private val RANGE = setOf("-", "\u2013", "~", "\uFF5E", "\u301C")
 

@@ -90,7 +90,7 @@ class PhotoMenuPairTest {
         assertEquals(listOf("4,80", "3,00"), rows["San Pellegrino"])
         for (name in listOf("Mirabelle", "Poire", "Bénédictine", "Cognac Chartier VSOP", "Rhum")) assertEquals(name, listOf("3,90"), rows[name])
         for (head in listOf("EAUX MINERALES", "100cl", "50cl")) assertEquals(head, emptyList<String>(), rows[head].orEmpty())
-        assertEquals(listOf("27"), rows["Get 27"]) // the figure in the drink's name is not the rum's price
-        assertEquals(listOf("3,90"), rows["4cl"]) // the line that drink's price stands on
+        assertEquals(listOf("3,90"), rows["Get 27"]) // the figure is part of the drink's name, the price in the column is its own
+        assertEquals(emptyList<String>(), rows["4cl"].orEmpty())
     }
 }

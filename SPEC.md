@@ -1205,10 +1205,14 @@ the page fills it after load, and a small stub sits beside it.
     16 sp, the printed words under it, the price on the right, or the piece of the photo where a figure or the words
     could not be read for sure. A tap on a row marks its place on the photo, the next tap returns. When a sixth of the
     names find no room, a pill under the top buttons says so; it steps aside while a tapped text's card is open.
-  - A price goes to the text on its own visual line, measured along the slope of the five nearest long lines, and at
-    most 0.6 of a line's height off it. A line takes one price, or several side by side (columns, at most 6 heights
-    apart). A price with no other in a column with it may go to the unpriced text above; one that no text can claim
-    stands in a row of its own.
+  - A price printed in the same line as words is theirs. A column of prices is paired with the names that start in one
+    line down the page left of it, both read top to bottom without crossings (`PhotoMenuColumns`): the pairing whose
+    drop from name to price changes least from row to row wins, so a folded or bent page does not move a price to the
+    next dish. Leader dots up to a price settle it. Several price columns pair with the same names one by one; a line
+    ending in a colon or set in larger type takes none; where another pairing is about as even, the price gets no name.
+  - A price by itself goes to the text level with it, or to the one unpriced text it stands under (not below two lines,
+    a wine and its producer). A price no name can claim stands in a row of its own. A bare whole number after a name on
+    a menu that writes cents ("Get 27") is part of the name.
   - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
     of memory. Log tag `VelaPhotoTranslate`.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
