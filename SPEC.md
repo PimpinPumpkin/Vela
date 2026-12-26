@@ -10043,6 +10043,20 @@ OpenStreetMap's own station objects decide.
 - `OsmStationsTest.replies` groups saved `map/stops` replies both ways for comparison
   (`-DvelaStations`, `-DvelaStopReplies`, `-DvelaStationsOut`).
 
+#### Ferry timetables
+
+- A stop page whose board has a ferry line shows "Save timetable for offline" under it
+  (`FerryTimetableRow` in `ui/map/FerryTimetables.kt`). A tap asks Transitous for the terminal's sailings of
+  the next 3 days (`Transitous.ferryTimetable`): `stoptimes` with `mode=FERRY`, 200 a page, at most 6
+  requests over the terminal's ids. On 2026-12-22 a page of 100 for the San Francisco ferry terminal was
+  10 KB and covered 14 to 23 hours. When a request fails, what came before it is
+  saved unless it ends before the earlier copy does.
+- Scheduled times only, one board, in `files/ferry_timetables.json`, a second `TransitBoardCache` so the
+  boards of stops opened later never push one out. The 24 newest terminals are kept.
+- With no connection the page shows the saved sailings that have not left yet, with the offline board's
+  "Last seen" line; when none is left, the last board seen. Online the live board always shows. The row says
+  until which day the copy reaches, with Update and Remove.
+
 #### Bike-share stations
 
 - `BikeShareLayer` (key `bike_share_layer_on`, off by default) is the "Bike share" switch in

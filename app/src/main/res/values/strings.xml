@@ -1003,6 +1003,12 @@
     <string name="place_transit_scheduled">Scheduled</string>
     <string name="place_transit_cancelled">Canceled</string>
     <string name="place_departures">Departures</string>
+    <string name="ferry_timetable_save">Save timetable for offline</string>
+    <string name="ferry_timetable_update">Update timetable</string>
+    <string name="ferry_timetable_remove">Remove</string>
+    <string name="ferry_timetable_saving">Saving the timetable</string>
+    <string name="ferry_timetable_failed">The timetable could not be saved. Try again.</string>
+    <string name="ferry_timetable_until">Timetable saved until %1$s</string>
     <string name="place_transit_cached">Last seen %1$s. No connection, so times may have changed.</string>
     <string name="place_every">Every %1$s</string> <!-- format -->
     <string name="transit_nav_arrived">You have arrived.</string>

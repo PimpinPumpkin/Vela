@@ -4569,7 +4569,9 @@ class MapViewModel @Inject constructor(
      *  so the routes, headsigns and colors are there and nobody reads an old time as a live one. */
     private fun showCachedBoard(p: Place) {
         viewModelScope.launch {
-            val hit = withContext(Dispatchers.IO) { runCatching { transitBoardCache.get(p.location.lat, p.location.lng) }.getOrNull() }
+            // A saved ferry timetable is fuller than the last board seen, while it still has sailings.
+            val hit = runCatching { ferryTimetables.upcoming(p.location) }.getOrNull()
+                ?: withContext(Dispatchers.IO) { runCatching { transitBoardCache.get(p.location.lat, p.location.lng) }.getOrNull() }
             _state.update { st ->
                 if (st.selected?.id != p.id) st
                 else if (hit == null) st.copy(stopDeparturesLoading = false)
@@ -11683,6 +11685,8 @@ class MapViewModel @Inject constructor(
     private var transitStopsBox: DoubleArray? = null
     private val transitStopsFetch = ViewFetch(viewModelScope)
     private val transitStopCache by lazy { app.vela.data.TransitStopCache(appContext) }
+    /** Ferry timetables saved for offline (SPEC 8, Ferry timetables). */
+    private val ferryTimetables = FerryTimetables(appContext.filesDir, http)
     private val transitBoardCache by lazy { app.vela.data.TransitBoardCache(appContext) }
     private var lastFlockViewport: DoubleArray? = null
     private var flockJob: Job? = null
