@@ -291,7 +291,7 @@ adb:
 | Search along the route (`NavSearchChips`) | The close button | Back |
 | Photo viewer | The viewer | Back |
 | Full-screen reviews | The back arrow, then the page once it loads | Back |
-| Street View | The panorama | Back disengages, then leaves full screen, then closes |
+| Street View | The panorama | Back disengages, then closes the date row, then goes to full screen from the split, then closes |
 | Settings hub | The Back button, or the row of the page just left | Back, to the map |
 | Settings page | The Back button | Back, to the hub |
 | Welcome, then the Google choice page | Get started, then Continue | OK. Back on the choice page returns to Welcome |

@@ -50,6 +50,10 @@ data class StreetViewPano(
     val history: List<StreetViewTime> = emptyList(),
 )
 
+/** Who took a picture, from its copyright line without the sign and year: "© 2026 Google" is "Google". Google when it has none. */
+fun pictureMaker(copyright: String?): String =
+    copyright?.replace(Regex("©\\s*(\\d{4}\\s*)?"), "")?.trim()?.ifEmpty { null } ?: "Google"
+
 /** A neighboring pano you can walk to: its id, position, and the bearing+distance from the
  *  current pano (so the viewer can place a directional arrow and label how far it is). */
 @Serializable

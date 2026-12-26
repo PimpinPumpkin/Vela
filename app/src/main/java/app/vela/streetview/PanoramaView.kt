@@ -109,6 +109,8 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
 
     /** Live camera COMPASS bearing / vertical field-of-view in DEGREES - the arrow overlay reads
      *  these each frame to place the "walk this way" chevrons relative to where you're looking. */
+    /** How far up the view looks and how wide it is, before its first frame. */
+    fun setLook(pitchDeg: Float, fovDeg: Float) = renderer.setLook(pitchDeg, fovDeg)
     fun currentYawDeg(): Float =
         ((Math.toDegrees(renderer.yawRad().toDouble()) + panoHeading + 90.0) % 360.0 + 360.0).toFloat() % 360f
     fun currentFovDeg(): Float = renderer.fovDeg()
@@ -206,6 +208,7 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
         private var aspect = 1f
 
         fun setYaw(r: Float) { yaw = r }
+        fun setLook(pitchDeg: Float, fovDeg: Float) { pitch = Math.toRadians(pitchDeg.toDouble()).toFloat(); fovX = fovDeg.coerceIn(30f, 110f) }
         fun yawRad(): Float = yaw
         fun pitchRad(): Float = pitch
         fun fovDeg(): Float = fovX

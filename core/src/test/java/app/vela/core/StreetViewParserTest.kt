@@ -96,6 +96,13 @@ class StreetViewParserTest {
         ))
     }
 
+    @Test fun theCreditNamesWhoTookThePicture() {
+        assertEquals("Google", app.vela.core.model.pictureMaker("\u00a9 2026 Google"))
+        assertEquals("Microsoft", app.vela.core.model.pictureMaker("\u00a9 Microsoft"))
+        assertEquals("Panoramax, Jane Doe", app.vela.core.model.pictureMaker("Panoramax, Jane Doe"))
+        assertEquals("Google", app.vela.core.model.pictureMaker(null))
+    }
+
     @Test fun streetOfRejectsNonStreets() {
         // Needs a suffix or ordinal - a bare city, neighborhood, or business name is NOT a street,
         // so it can't shadow the real street (which lives in a different field for address results).

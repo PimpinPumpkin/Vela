@@ -12517,13 +12517,27 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   compass direction you were looking, as Google's does. Its heading and texture land on the same
   GL frame (`setPanorama(bitmap, heading, face)`), since aiming first turned the old picture by
   the new pano's heading at every corner. The spinner waits 700 ms on a step.
-- The viewer is a top-aligned pane over the live map (0.55 of the height, or full screen), not a
-  dialog. It reports its pose so the map draws the puck and a view cone. The camera eases to the
+- The viewer opens full screen; the split button gives the lower half back to the live map, which
+  slides in over 125 ms. Not a dialog. The picture shows 75 degrees from top to bottom in both sizes
+  and opens looking 10.4 degrees down. Top left says who took it and when; top right a menu (share,
+  copy link) and close; the split button stands above the sheet. Back closes the dates, then the
+  split, then the viewer.
+- **The sheet** (`StreetViewSheet`) names the spot, shares Google's link to the panorama (another provider's picture: the
+  place's `geo:` link), and says how old the capture is beside "See more dates". Opened from a place, the place's own sheet (name,
+  address, save, Directions, Start, Share, its photo) stays until the first step, and its name stands
+  in the picture over a pin while the spot is within 150 m (`PlaceBubble`). The place comes from the
+  view model (`StreetViewFrom`), not through the map screen.
+- The viewer is a pane at the top of the screen. It reports its pose so the map draws the puck and a view cone. The camera eases to the
   panorama on each hop only, never per yaw frame. A tap on the visible map moves the panorama
   there.
 - A `SurfaceView`'s window hole does not follow a pure-Compose resize, so the full-screen toggle
   recreates the view (`remember(full)` inside `key(view) { AndroidView(...) }`) and re-feeds the
-  texture and the current yaw.
+  texture, the current yaw, pitch and zoom. A new view is black for its first frames, so a still in
+  the shape of the new pane, cut from the panorama in memory (`cutView`), covers it for `NEW_VIEW_MS`.
+- The dates of a spot are a row of cards in the sheet (`StreetViewDates`), newest first, each with its picture in
+  the direction the view had when the row opened. The date on screen is cut from the panorama in memory.
+  The others are `streetViewThumbUrl` by their own panorama id, one request each, when their card comes
+  onto the row. With Load photos off or on tap, or on a constrained network, a card has its date alone.
 - Viewed panoramas are kept in `core/data/StreetViewCache` (`files/svcache`: one metadata JSON
   and one stitched JPEG per pano, `MAX_BYTES` 150 MB, oldest dropped) under the "keep viewed
   places" setting (`OfflinePlaces`). The network is asked first and the saved copy is used only
