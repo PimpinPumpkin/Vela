@@ -1355,6 +1355,7 @@
     <string name="settings_map_data_hint">The map, its streets, labels and house numbers are OpenStreetMap data, available under the Open Database License, served as vector tiles by OpenFreeMap. The businesses on the map in covered regions are places data from the Overture Maps Foundation (sourced from Meta and Microsoft), available under the Community Data License Agreement, Permissive 2.0. Place details, reviews, routing and traffic come from Google. Satellite imagery is from Esri and Google. How the voice says some 3,500 place names comes from English Wikipedia and its contributors, under CC BY-SA 4.0.</string>
     <string name="settings_map_data_button">OpenStreetMap copyright</string>
     <string name="settings_map_data_overture_button">Overture Maps license</string>
+    <string name="settings_map_data_cars">3D cars: the hatchback by oakar258 (sketchfab.com/3d-models/13cc3ffc69964894a2bc94154aed687f) and the sports coupe by David_Holiday (sketchfab.com/3d-models/80626a4a26f94101942b707dc73d42d8), under Creative Commons Attribution 4.0 (CC BY 4.0). Recolored, with the interiors and markings removed.</string>
     <string name="settings_map_data_fuel_gb">UK fuel prices come from the UK government\'s Fuel Finder, republished by matthewgall/fuelfinder-archive on GitHub. Contains public sector information licensed under the Open Government Licence v3.0.</string>
     <string name="settings_map_data_ogl_button">Open Government Licence</string>
     <string name="place_fuel_updated_today">Updated today</string>
@@ -1751,6 +1752,11 @@
     <string name="settings_car_white">White</string>
     <string name="settings_car_green">Green</string>
     <string name="settings_car_yellow">Yellow</string>
+    <string name="settings_puck_shape_hatchback">Hatchback</string>
+    <string name="settings_puck_shape_coupe">Sports coupe</string>
+    <string name="settings_car_pearl">Deep blue pearl</string>
+    <string name="settings_car_bright_pearl">Bright blue pearl</string>
+    <string name="settings_car_gunmetal">Gunmetal</string>
     <string name="settings_puck_shape_ufo">UFO</string>
     <string name="settings_puck_shape_ship">Pirate ship</string>
     <string name="settings_puck_shape_duck">Rubber duck</string>

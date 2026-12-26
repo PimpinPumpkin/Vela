@@ -1168,9 +1168,9 @@ the page fills it after load, and a small stub sits beside it.
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
 
 The navigation icon is the arrow, a top-down car (`drawCarPuck`, color pref `puck_car_color`:
-red, blue, white, green, yellow), a UFO, a pirate ship (`drawUfoPuck`, `drawShipPuck`) or a
-rubber duck. Those are top-down bitmaps for the map symbol, the notification and the car
-screen. In the nav follow overlay the four are 3D (`ui/map/Puck3D.kt`, `PuckModels`), drawn
+red, blue, white, green, yellow), a hatchback or a sports coupe in the same colors
+and three metallic paints, a UFO, a pirate ship (`drawUfoPuck`, `drawShipPuck`) or a rubber duck. Those are top-down bitmaps for the map symbol, the notification and the car
+screen. In the nav follow overlay all but the arrow are 3D (`ui/map/Puck3D.kt`, `PuckModels`), drawn
 orthographic from the heading relative to the camera and the camera's tilt
 (`puckOverlayTilt`), over a ground shadow. The arrow stays flat.
 
@@ -1185,8 +1185,20 @@ orthographic from the heading relative to the camera and the camera's tilt
   new size render inline. Its top-down bitmap is the same render from straight above. Pixel 4a
   demo drive: 0.22% janky frames.
 
-A tap on the arrow while navigating opens the same choice (`ui/map/PuckPicker.kt`): the five
-icons as tiles, drawn as the drive draws them, and the car's colors when the car is picked. A pick
+- The hatchback and the coupe (`ui/map/car`) are detailed models drawn with OpenGL ES 2.0 on their own thread
+  into a transparent `TextureView` that the follow overlay moves like the other icons (`DetailedCarOverlay`).
+  The camera is MapLibre's: 36.87 degree field of view, the eye 1.5 map heights away, the map's tilt. The
+  wheels roll at the drive's speed and steer into the route's bend 4 to 30 m ahead, the body dips and leans up
+  to 2 degrees (`CarDynamics`), the brake lamps light while the car slows by more than 1.3 m/s2 or stands
+  (`BrakeDetector`), and on a dark map the headlights light the road ahead. A car that stands still draws no
+  frames. The files are `assets/car/hatchback.bin` (363 KB) and `coupe.bin` (878 KB); the README beside them
+  names the authors, the license (CC BY 4.0, credited in Settings > About) and the changes, among them the
+  coupe's badges and lettering, which are gone. The map symbol, the notification and the car screen show the simple
+  car, and so does the drive on a phone whose GL refuses the model. Settings and the picker show a still
+  (`CarStill`), drawn without GL.
+
+A tap on the arrow while navigating opens the same choice (`ui/map/PuckPicker.kt`): the seven
+icons as tiles, drawn as the drive draws them, and the colors when one of the cars is picked. A pick
 shows at once. Done keeps it; Cancel, Back or a tap outside puts back the icon the dialog opened
 with. The tap counts within 28 dp of the arrow or half its drawn size, whichever is larger,
 measured to the follow overlay or, off follow, to the symbol at the last applied fix. It is

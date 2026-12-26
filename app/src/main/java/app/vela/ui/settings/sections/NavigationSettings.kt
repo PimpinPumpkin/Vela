@@ -396,7 +396,7 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             // The alternatives preview as the 3D model they drive as; the arrow as it is drawn now.
             val shape = app.vela.ui.PuckStyle.shape.value
             if (shape == app.vela.ui.PuckStyle.SHAPE_ARROW) app.vela.ui.map.navPuckBitmap().asImageBitmap()
-            else app.vela.ui.map.puckPreviewBitmap(shape, app.vela.ui.PuckStyle.carColor.value, 202).asImageBitmap()
+            else app.vela.ui.map.puckPreviewBitmap(context, shape, app.vela.ui.PuckStyle.carColor.value, 202).asImageBitmap()
         }
         androidx.compose.foundation.Image(
             puckPreview, contentDescription = null,
@@ -407,7 +407,7 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                app.vela.ui.map.PuckPicker.CAR_COLORS.forEach { (id, label) ->
+                app.vela.ui.map.PuckPicker.colors(app.vela.ui.PuckStyle.shape.value).forEach { (id, label) ->
                     FilterChip(
                         selected = app.vela.ui.PuckStyle.carColor.value == id,
                         onClick = { app.vela.ui.PuckStyle.setCarColor(context, id) },

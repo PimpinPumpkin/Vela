@@ -4196,6 +4196,15 @@ fun VelaMapView(
                     // rotated by the bearing relative to the camera, squashed by the tilt.
                     val scr = if (hidden) null else cam.projection.toScreenLocation(MLLatLng(pt.lat, pt.lng))
                     if (scr != null) showPuckOverlay(style, scr.x, scr.y, navPuck.displayBearing - camState[2], navTiltEase[0])
+                    if (puckM != null && app.vela.ui.PuckStyle.detailedCar(app.vela.ui.PuckStyle.shape.value) != null) {
+                        // A detailed car's wheels, brake lamps and lean: its speed, and the route's bend from 4 to 30 m ahead (1/m, right positive).
+                        val (a, _) = pointAtMeters(puckLine, puckCum, puckM + 4.0)
+                        val (b, _) = pointAtMeters(puckLine, puckCum, puckM + 14.0)
+                        val (c, _) = pointAtMeters(puckLine, puckCum, puckM + 30.0)
+                        val bend = Math.toRadians(((bearingDeg(b, c) - bearingDeg(a, b) + 540.0) % 360.0) - 180.0) / 13.0
+                        app.vela.ui.map.car.CarDynamics.onSample(navPuck.speed, bend)
+                        app.vela.ui.map.car.CarLightsState.onSpeed(navPuck.speed, android.os.SystemClock.uptimeMillis())
+                    }
                     // Where the arrow sits on screen, for the road label pinned under it (issue
                     // #288). Reported only while FOLLOWING (the camera parks the arrow, so this
                     // fires on the rare real move) and from the same projection the overlay uses,
@@ -6507,7 +6516,14 @@ fun VelaMapView(
     val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key()) {
         PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
-    if (puckOverlayOn.value && puckMesh != null) {
+    val detailedCar = if (puckOverlayOn.value) app.vela.ui.PuckStyle.detailedCar(app.vela.ui.PuckStyle.shape.value) else null
+    if (detailedCar != null && app.vela.ui.map.car.DetailedCarOverlay(
+            detailedCar, app.vela.ui.map.car.CarPaint.of(app.vela.ui.PuckStyle.carColor.value), puckOverlayX, puckOverlayY, puckOverlayRot, puckOverlayTilt,
+            (202 * app.vela.ui.PuckStyle.phoneScale()).toInt(), darkTheme,
+        )
+    ) {
+        // Drawn: the hatchback or the coupe. A phone that cannot falls through to the simple car.
+    } else if (puckOverlayOn.value && puckMesh != null) {
         // The car, UFO, ship and duck are 3D models drawn from the camera's own tilt and the
         // heading each frame (both read in the draw phase, so no recomposition per frame).
         val sizePx = (202 * app.vela.ui.PuckStyle.phoneScale()).toInt()
@@ -12120,7 +12136,7 @@ internal fun navPuckBitmap(
     // user tuned in July stay byte-identical - only the rendered size grows.
     canvas.scale(size / 176f, size / 176f)
     when (shape) {
-        app.vela.ui.PuckStyle.SHAPE_CAR -> { drawCarPuck(canvas, app.vela.ui.PuckStyle.carColor.value); return bmp }
+        app.vela.ui.PuckStyle.SHAPE_CAR, app.vela.ui.PuckStyle.SHAPE_HATCHBACK, app.vela.ui.PuckStyle.SHAPE_COUPE -> { drawCarPuck(canvas, app.vela.ui.PuckStyle.carColor.value); return bmp }
         app.vela.ui.PuckStyle.SHAPE_UFO -> { drawUfoPuck(canvas); return bmp }
         app.vela.ui.PuckStyle.SHAPE_SHIP -> { drawShipPuck(canvas); return bmp }
     }
@@ -12179,6 +12195,9 @@ private fun drawCarPuck(canvas: Canvas, colorName: String) {
             "white" -> "#F4F5F7"
             "green" -> "#1E9E5A"
             "yellow" -> "#F2C230"
+            "pearl" -> "#123A7A"
+            "brightpearl" -> "#1B5299"
+            "gunmetal" -> "#4A525D"
             else -> "#D93025"
         },
     )
