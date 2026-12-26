@@ -7906,6 +7906,26 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.12 Timeline on the phone
+
+- "Timeline" (Settings > Privacy, `Timeline`, key `timeline_on`, off until the user turns it on) saves where the phone
+  goes, in one CSV file a day in `files/timeline` (`TimelineStore`: time, position, accuracy, and a mark on the points that
+  prove a stay). Nothing is sent anywhere: `scripts/check-timeline-offline.sh` fails when `core/timeline` imports a network
+  layer. The files are not in the device backup (`backup_rules.xml` is an include list). "Delete the whole timeline"
+  removes every day.
+- `TimelineService` is a foreground service with a quiet notification whose Stop turns the timeline off. It asks for
+  location only while the phone moves (`RecorderPolicy`): every 10 s in a vehicle or on a bike, 20 s on foot, batched to
+  one wake a minute, and a fix worse than 100 m is not kept. 90 seconds still, by the phone's stationary sensor, or 3
+  minutes with no movement in the fixes, makes a stay: one marked point, and no location until the significant-motion
+  sensor fires. The end of the stay is a second marked point, with a pair at each midnight between. Both sensors are the
+  phone's own. A phone without the motion sensor asks the network and passive feeds every 5 minutes at a stay.
+  Still for five minutes with no fix from any source, it stops asking too, writes nothing and waits for the next move.
+- `TimelineSegmenter` turns a day's points into visits (within 100 m for 5 minutes or more) and moves between them, each
+  with its distance and a guessed mode. `TimelineGpx` writes a day as GPX.
+- The setting asks for one thing at a time: precise location, "Allow all the time" (only to start again after a restart of
+  the phone, `TimelineBootReceiver`), and the battery exemption. Under it a line says when it last recorded and last found
+  the phone still, from `TimelineHealth`, a log without coordinates.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
