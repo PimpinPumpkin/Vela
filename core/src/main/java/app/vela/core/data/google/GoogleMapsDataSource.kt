@@ -862,6 +862,12 @@ class GoogleMapsDataSource @Inject constructor(
         if (app.vela.core.data.NoGoogle.enabled || place.name.isBlank()) return@io null
         session.ensure()
         val cal = calibration.current()
+        // A place off Google's map tiles is asked by its id: one request, always this place (SPEC 6.6). Without an answer the name decides, below.
+        if (place.mapLabel != null) runCatching {
+            val url = "${cal.placeByIdUrl}&pb=${checkNotNull(PlaceById.pb(cal.placeByIdPb, place.featureId.orEmpty(), place.location)).enc()}".localized()
+            PlaceById.asSearchReply(GoogleResponse.parse(get(url, aged = true, kind = "place details")))
+                ?.let { app.vela.core.data.google.parse.PopularTimesParser.parse(it, place.featureId, cal.paths, bare = true) }?.takeIf { it.name != null }
+        }.getOrNull()?.let { return@io it }
         // Same query the WebView details fetch builds (WebPopularTimesFetcher.specificQuery): name +
         // comma-less address, so the reply is the single focused result that carries [84].
         val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()

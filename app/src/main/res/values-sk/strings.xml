@@ -332,7 +332,6 @@
     <string name="settings_places_source_open">Údaje Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Oboje</string>
-    <string name="settings_places_source_open_hint">Ikony pochádzajú z vlastných údajov Vela. Pri posúvaní mapy sa nikdy nekontaktuje Google a funguje to aj offline.</string>
     <string name="settings_places_source_google_hint">Ikony pochádzajú z Googlu. Pri každom posunutí mapy sa Googlu odošle poloha mapy a offline sa nič nezobrazí.</string>
     <string name="settings_places_source_both_hint">Ikony Vela a k tomu všetko, čo má Google navyše, keď prestanete posúvať mapu.</string>
     <string name="settings_places_source_note">Pri vyhľadávaní alebo ťuknutí na miesto sa otváracie hodiny, recenzie a fotky aj tak načítajú z Googlu, nech zvolíte čokoľvek.</string>
@@ -756,7 +755,6 @@
     <string name="welcome_google_intro">Neskôr to môžete zmeniť v Nastaveniach alebo vypnúť len niektoré časti.</string>
     <string name="welcome_google_on_title">Používať Google</string>
     <string name="welcome_google_on_gives">Recenzie, fotky, aktuálna premávka a Street View.</string>
-    <string name="welcome_google_on_sends">Vyhľadávania a trasy idú do Googlu, bez účtu.</string>
     <string name="welcome_google_off_title">Bez Googlu</string>
     <string name="welcome_google_off_gives">Iba otvorené údaje. Bez recenzií, fotiek a aktuálnej premávky.</string>
     <string name="welcome_google_off_sends">Googlu sa neodosiela nič.</string>
@@ -1514,7 +1512,6 @@
     <string name="place_avoid_short_ferries">Trajekty</string>
     <string name="place_avoid_short_cameras">Kamery</string>
     <string name="trip_shortcut_themed">Prispôsobiť tematickým ikonám</string>
-    <string name="settings_places_source_more_body">Údaje o miestach vo Vela pochádzajú z Overture Maps, otvorenej databázy podnikov, ktorú spravujú Meta, Microsoft a ďalší, a z AllThePlaces, ktoré zbiera pobočky reťazcov z ich vlastných vyhľadávačov predajní. OpenStreetMap pritom opravuje, kde sa ktorý obchod skutočne nachádza. Vela tieto tri zdroje spája do mapových dlaždíc a poskytuje ich zo svojho repozitára na GitHube, takže informácie o tom, kam sa pozeráte, sa nedostanú k Mete ani Googlu.\n\nÚdaje sa načítavajú počas prezerania mapy a sťahujú sa spolu s regiónom na offline použitie. Tam, kde Vela pre oblasť zatiaľ nemá údaje, mapa použije Google.\n\nVyhľadávanie, podrobnosti o mieste, otváracie hodiny, recenzie a fotky vždy pochádzajú z Googlu, nech zvolíte čokoľvek.</string>
     <string name="update_car_body">Vela bola nainštalovaná spôsobom, ktorý Android Auto akceptuje. Ak túto aktualizáciu nainštalujete tu, tento spôsob sa nahradí a auto prestane Vela zobrazovať, kým súbor nenainštalujete nástrojom, ktorý ste použili prvýkrát (AAEnabler, King Installer).\n\nAk chcete, aby Vela v aute fungovala aj naďalej, uložte súbor a nainštalujte ho týmto spôsobom.</string>
     <string name="settings_lock_screen_nav">Zobrazovať trasu na uzamknutej obrazovke</string>
     <string name="settings_lock_screen_nav_hint">Po stlačení tlačidla napájania sa zobrazí trasa namiesto uzamknutej obrazovky. Prístup do nastavení stále vyžaduje odomknutie.</string>
