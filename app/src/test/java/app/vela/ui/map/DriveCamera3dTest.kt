@@ -7,6 +7,7 @@ import app.vela.ui.map.DriveCamera3d.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,6 +43,20 @@ class DriveCamera3dTest {
         val base = DriveCamera3d.zoom(28.0, Double.NaN, Kind.NONE)
         assertEquals(base - 1.5, DriveCamera3d.zoom(28.0, 5000.0, Kind.TURN), 1e-9)
         assertEquals(DriveCamera3d.zoom(8.0, Double.NaN, Kind.NONE), DriveCamera3d.zoom(8.0, 5000.0, Kind.TURN), 1e-9)
+    }
+
+    @Test fun `only a fast road pulls the view back below freeway speed`() {
+        fun z(mps: Double, limit: Double?, road: OpenRoad = OpenRoad()) = DriveCamera3d.zoom(mps, 2_000.0, Kind.TURN, road.update(mps, limit))
+        // A town street at 25 mph with 2 km to go: no pull-back, and no further out than the measured town zoom.
+        assertEquals(16.96, z(13.0, 40.0), 1e-9)
+        assertEquals(16.96, z(13.0, null), 1e-9)
+        assertTrue(z(13.0, 100.0) < 16.0)
+        assertTrue(z(23.0, null) < 15.0)
+        val road = OpenRoad()
+        assertTrue(road.update(13.0, 100.0))
+        assertTrue("slowing a little does not end it", road.update(10.0, 100.0))
+        assertFalse(road.update(8.0, 100.0))
+        assertFalse(road.update(11.0, 100.0))
     }
 
     @Test fun `continue and arrive are no turns`() {

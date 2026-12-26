@@ -41,6 +41,9 @@ internal object Drive3dState {
     /** Meters along the drawn route, NaN when the maneuver is not on it. */
     @JvmField @Volatile var atM = Double.NaN
     @JvmField @Volatile var kind = DriveCamera3d.Kind.NONE
+    /** The posted limit of the road under the car (the view model writes it), and whether that road lets the view pull back. */
+    @JvmField @Volatile var limitKmh: Double? = null
+    private val openRoad = OpenRoad()
     /** How much of the 3D camera's aim is in, eased by the ticker, so the view neither jumps in nor out. */
     @JvmField var share = 0.0
 
@@ -62,7 +65,8 @@ internal object Drive3dState {
         lean = leaning.step(dtS, nowMs, speed, atM - progressM, atM, on)
     }
 
-    fun zoom(speed: Double, progressM: Double): Double = DriveCamera3d.laneZoom(DriveCamera3d.zoom(speed, atM - progressM, kind), speed, lanes)
+    fun zoom(speed: Double, progressM: Double): Double =
+        DriveCamera3d.laneZoom(DriveCamera3d.zoom(speed, atM - progressM, kind, openRoad.update(speed, limitKmh)), speed, lanes)
 
     fun tilt(speed: Double, progressM: Double): Double = DriveCamera3d.tilt(DriveCamera3d.nearShare(speed, atM - progressM, kind) * (1 - lanes))
 

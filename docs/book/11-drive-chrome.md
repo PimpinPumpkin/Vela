@@ -601,7 +601,7 @@ do not.
 
 The cube button swaps the drive's map for one with depth: buildings at their full height, roads a little wider than life,
 bridges raised over the road that passes under them. The camera is the bigger change. It comes down and in as a turn nears, so
-the corner fills the screen, starts earlier for a freeway exit, and pulls back when the next mile holds nothing.
+the corner fills the screen, starts earlier for a freeway exit, and on a fast road pulls back when the next mile holds nothing. A long city street keeps the closer view.
 
 Fewer names stand on this map than on the flat one. The street you turn into and the exit you take get a big bubble; the streets you
 only pass get none, because at this angle they stack up over the road ahead.

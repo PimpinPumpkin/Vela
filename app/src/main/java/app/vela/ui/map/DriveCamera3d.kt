@@ -20,10 +20,11 @@ internal object DriveCamera3d {
     /** Town up to 8 m/s, freeway from 20, a blend between. */
     private const val TOWN_MPS = 8.0
     private const val FREEWAY_MPS = 20.0
-    /** With this much road before the next maneuver at 12 m/s or more the view pulls back, all of it at twice that. */
+    /** On an open road ([OpenRoad]) with this much road before the next maneuver the view pulls back, all of it at twice that. */
     private const val OPEN_M = 900.0
-    private const val OPEN_MPS = 12.0
     private const val PULL_BACK = 1.5
+    /** Off an open road the view stands no further out than the flat view at the same speed, up to this zoom. */
+    private const val ZOOM_TOWN = 16.96
     /** The view eases out over this stretch past the maneuver. */
     private const val AFTER_M = 40.0
     /** A freeway exit: closer from 800 m, all the way in from 550 m, eased out over 150 m past it. */
@@ -87,9 +88,13 @@ internal object DriveCamera3d {
 
     fun tilt(nearShare: Double): Double = TILT + (TILT_NEAR - TILT) * nearShare
 
-    /** The zoom at [speed] m/s with a maneuver of [kind] [ahead] meters away (NaN = none known). */
-    fun zoom(speed: Double, ahead: Double, kind: Kind): Double {
-        val base = ZOOM_SLOW - speed.coerceIn(0.0, 30.0) / 30.0 * (ZOOM_SLOW - ZOOM_FAST)
+    /** The flat drive view's zoom at [speed] m/s, before its own framing. */
+    private fun flat(speed: Double) = 18.5 - speed.coerceIn(0.0, 30.0) / 30.0 * (18.5 - 15.8)
+
+    /** The zoom at [speed] m/s with a maneuver of [kind] [ahead] meters away (NaN = none known). [open]: the road allows the pull-back. */
+    fun zoom(speed: Double, ahead: Double, kind: Kind, open: Boolean = speed >= OpenRoad.FREE_MPS): Double {
+        val own = ZOOM_SLOW - speed.coerceIn(0.0, 30.0) / 30.0 * (ZOOM_SLOW - ZOOM_FAST)
+        val base = if (open) own else maxOf(own, minOf(flat(speed), ZOOM_TOWN))
         if (ahead.isNaN()) return base
         val f = freeway(speed)
         val near = when (kind) {
@@ -103,7 +108,7 @@ internal object DriveCamera3d {
             }
         }
         if (near > base) return near
-        return if (ahead >= OPEN_M && speed >= OPEN_MPS) base - PULL_BACK * ((ahead - OPEN_M) / OPEN_M).coerceIn(0.0, 1.0) else base
+        return if (ahead >= OPEN_M && open) base - PULL_BACK * ((ahead - OPEN_M) / OPEN_M).coerceIn(0.0, 1.0) else base
     }
 
     private fun exitShare(ahead: Double): Double = when {
@@ -138,5 +143,24 @@ internal object DriveCamera3d {
     fun ahead(lat: Double, lng: Double, bearingDeg: Double, meters: Double): LatLng {
         val b = Math.toRadians(bearingDeg)
         return LatLng(lat + meters * Math.cos(b) / 111_320.0, lng + meters * Math.sin(b) / (111_320.0 * Math.cos(Math.toRadians(lat)).coerceAtLeast(0.1)))
+    }
+}
+
+/**
+ * Whether the 3D view may pull back for a far turn: that look is a freeway's. On a road with a limit of [FAST_KMH] or more once the
+ * traffic moves, on any other from [FREE_MPS] on. Each has a lower speed at which it ends, so a border is not crossed to and fro.
+ */
+internal class OpenRoad {
+    private var on = false
+
+    fun update(mps: Double, limitKmh: Double?): Boolean {
+        val fast = (limitKmh ?: 0.0) >= FAST_KMH
+        on = mps >= (if (fast) (if (on) 9.0 else 12.0) else if (on) 18.0 else FREE_MPS)
+        return on
+    }
+
+    companion object {
+        const val FAST_KMH = 80.0
+        const val FREE_MPS = 22.0
     }
 }

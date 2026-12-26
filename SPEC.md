@@ -5448,7 +5448,10 @@ the end. In picture-in-picture the usual view draws.
 - **Camera** (`DriveCamera3d`, pure). The tilt is 53.7 degrees, 47.1 right before a turn. The zoom runs from 17.37 at a
   standstill to 15.6 at 30 m/s and moves in before the maneuver in hand: up to 18.72 over the last 220 m in town, 17.6
   over 450 m at freeway speed, and 17.85 from 550 m before a ramp, fork, keep or merge. It eases out over 40 m past it (150 m
-  past an exit). With 900 m or more to the next maneuver at 12 m/s or more it pulls back, by up to 1.5 levels.
+  past an exit). On an open road (`OpenRoad`: a
+  limit of 80 km/h or more from 12 m/s on, ending under 9; any other road from 22 m/s on, ending under 18) with 900 m or more to the
+  next maneuver it pulls back, by up to 1.5 levels. Elsewhere it stands no further out than the flat view at the same speed, up to
+  zoom 16.96.
   "Zoom to the next turn" does not apply; a pinch or a two-finger tilt still wins, and switching the view clears both.
 - The car sits 76 percent down the map (`PAD` 0.527). MapLibre lowers the steepest tilt as the top padding grows (4.7,
   Tilt), so only 0.34 of it is padding and the camera aims ahead of the car for the rest (`leadM`). North-up is flat as
