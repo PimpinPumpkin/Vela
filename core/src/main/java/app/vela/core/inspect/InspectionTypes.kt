@@ -43,8 +43,17 @@ data class InspectionRecord(
 interface FoodInspectionSource {
     val id: String
     fun covers(lat: Double, lng: Double, country: String?): Boolean
-    /** A host that sleeps between visitors and then needs many seconds for its first answer: the source after it is asked beside it and shown until it answers. */
+    /** A host that takes several requests a place or blocks a busy visitor: it is asked last, and a refusal silences it for a day. */
+    val openedOnly: Boolean get() = false
+    /**
+     * A host that sleeps between visitors and then needs many seconds for its first answer: the source after it is asked beside it and shown until it answers. Its [preload] is a few
+     * hundred bytes that wake it, sent again when the map rests there later.
+     */
     val slowStart: Boolean get() = false
+    /** Reads what the source ships inside the app (no request), so that the first lookup does not wait for it. */
+    fun warm() {}
+    /** Downloads a list that comes as one file for its whole area, so that the lookups after it send nothing more. */
+    suspend fun preload() {}
     suspend fun lookup(name: String, address: String?, lat: Double, lng: Double): InspectionRecord?
 }
 

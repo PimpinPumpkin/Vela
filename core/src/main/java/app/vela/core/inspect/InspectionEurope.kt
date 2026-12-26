@@ -139,6 +139,8 @@ internal class LinkopingFoodSource(
         return toRecord(item, hist)
     }
 
+    override suspend fun preload() { list() }
+
     private suspend fun list(): List<Item>? {
         val now = clock()
         cached?.let { (at, rows) -> if (now - at in 0 until TTL_MS) return rows }

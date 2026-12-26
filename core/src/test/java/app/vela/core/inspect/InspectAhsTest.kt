@@ -191,7 +191,9 @@ class InspectAhsTest {
 
     private class Timed(override val id: String, override val slowStart: Boolean, val ms: Long, val answer: () -> InspectionRecord?) : FoodInspectionSource {
         var asked = 0
+        var woken = 0
         override fun covers(lat: Double, lng: Double, country: String?) = true
+        override suspend fun preload() { woken++ }
         override suspend fun lookup(name: String, address: String?, lat: Double, lng: Double): InspectionRecord? { asked++; kotlinx.coroutines.delay(ms); return answer() }
     }
 
@@ -272,6 +274,16 @@ class InspectAhsTest {
         assertEquals("Province", app.lookup("Juniper Wren Cafe", juniper, 53.5, -113.5) { shown.add(it.authority) }!!.authority)
         assertEquals(listOf("City"), shown)
         ahead.join()
+    }
+
+    @Test fun onMeteredDataOnlyTheSleepingHostIsWokenAndNotAtEveryRest() = runBlocking {
+        val slow = Timed("slow", true, 0) { null }
+        val list = Timed("list", false, 0) { null }
+        val app = FoodInspections(listOf(slow, list), InspectionCache(null))
+        repeat(2) { app.preload(53.5, -113.5, metered = true) }
+        assertEquals(1 to 0, slow.woken to list.woken)
+        repeat(2) { app.preload(53.5, -113.5) }
+        assertEquals(1 to 1, slow.woken to list.woken)
     }
 
     @Test fun theProvincePortalAnswersBeforeTheCityAggregatorAndTheAggregatorStaysOnAMiss() = runBlocking {

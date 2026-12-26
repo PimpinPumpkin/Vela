@@ -73,6 +73,8 @@ internal abstract class IslandListSource(
         return toRecord(numbered[p.key.toInt()])
     }
 
+    override suspend fun preload() { list() }
+
     private suspend fun list(): List<IslandRow>? {
         val now = clock()
         cached?.let { (at, rows) -> if (now - at in 0 until TTL_MS) return rows }

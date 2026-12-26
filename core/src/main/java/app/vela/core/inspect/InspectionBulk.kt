@@ -132,6 +132,8 @@ internal class BulkInspectionSource(private val def: BulkDef, private val open: 
         byPostcode.values.flatten().groupBy { InspectionMatcher.addressKey(streetFirst(it.address)) ?: ("" to it.name) }.filterKeys { it.first.isNotEmpty() }
     }
 
+    override fun warm() { byPostcode.size }
+
     override suspend fun lookup(name: String, address: String?, lat: Double, lng: Double): InspectionRecord? {
         val post = address?.let { def.post.findAll(it).lastOrNull()?.value }
         val street = streetFirst(address)

@@ -124,6 +124,8 @@ internal class LoganEatSafeSource(
         return toRecord(pool[p.key.toInt()])
     }
 
+    override suspend fun preload() { list() }
+
     private suspend fun list(): List<Row>? {
         val now = clock()
         cached?.let { (at, rows) -> if (now - at in 0 until TTL_MS) return rows }
@@ -340,6 +342,8 @@ internal abstract class AuConvictionRegisterSource(
         val p = InspectionMatcher.match(name, normAddr, LatLng(lat, lng), cands) ?: return null
         return toRecord(pool[p.key.toInt()])
     }
+
+    override suspend fun preload() { list() }
 
     private suspend fun list(): List<AuConvictionRow>? {
         val now = clock()

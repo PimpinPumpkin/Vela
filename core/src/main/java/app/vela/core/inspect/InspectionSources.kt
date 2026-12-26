@@ -445,13 +445,41 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
             .joinToString("|") { it.trim().lowercase().replace(Regex("\\s+"), " ") }
 
     /** The answer already held (a hit or a miss), without any request; null when it has to be asked. */
-    internal fun known(name: String, address: String?, lat: Double, lng: Double, nativeName: String? = null): InspectionCache.Found? {
+    fun known(name: String, address: String?, lat: Double, lng: Double, nativeName: String? = null): InspectionCache.Found? {
         val covering = covering(address, lat, lng)
         return cache.get(key(name, lat, lng), fingerprint(name, address, nativeName, covering)) ?: cache.near(name.lowercase(), lat, lng)
     }
 
+    /** Parses the bundled lists that cover the point. */
+    fun warm(lat: Double, lng: Double) = sources.filter { it.covers(lat, lng, null) }.forEach { it.warm() }
+
+    private val preloaded = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** The whole-area lists that cover the point, each downloaded once a run and never on [metered] data; a sleeping host is woken on any, again after [WAKE_MS]. */
+    suspend fun preload(lat: Double, lng: Double, metered: Boolean = false) {
+        for (src in sources.filter { it.covers(lat, lng, null) }) {
+            if (metered && !src.slowStart) continue
+            val now = System.currentTimeMillis()
+            val last = preloaded.put(src.id, now)
+            if (last != null && (!src.slowStart || now - last < WAKE_MS)) { preloaded[src.id] = last; continue }
+            try {
+                src.preload()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log(src.id, "preload fail ${e.javaClass.simpleName}", System.currentTimeMillis())
+            }
+        }
+    }
+
+    /** The source asked first at the point (its own host), or null. */
+    fun sourceAt(lat: Double, lng: Double, address: String? = null): String? = covering(address, lat, lng).firstOrNull()?.id
+
     /** With the [address] a place at a state line is covered only by its own state's sources, as in [lookup]. */
     fun covers(lat: Double, lng: Double, address: String? = null): Boolean = AddressRegion.of(address).let { region -> sources.any { AddressRegion.asks(it.id, region) && it.covers(lat, lng, null) } }
+
+    /** A source at the point wants to be asked only for an opened place. */
+    fun openedOnly(lat: Double, lng: Double, address: String? = null): Boolean = covering(address, lat, lng).any { it.openedOnly }
 
     /** One line per source asked: its id, hit, miss or the failure, and the milliseconds. Never a name, an address or a position. */
     private fun log(id: String, what: String, t0: Long, cands: Int = -1) {
@@ -462,6 +490,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
         private const val HEAD_START_MS = 1_000L
         private const val SLOW_MS = 20_000L
         private const val AGAIN_MS = 60_000L
+        private const val WAKE_MS = 15L * 60 * 1000
 
         fun catalog(fetcher: SafetyFetcher, http: InspectionHttp = OkInspectionHttp()): List<FoodInspectionSource> = all(fetcher, http).filter { it.id !in InspectionOff.reasons }
 

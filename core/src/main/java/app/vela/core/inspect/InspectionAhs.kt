@@ -40,6 +40,8 @@ internal class AhsSource(private val http: InspectionHttp, private val clock: ()
     private var session: Session? = null
     private var read: Grid? = null
 
+    override suspend fun preload() { send(session(null), "T5J", 1) }
+
     internal class Facility(val id: String, val name: String, val address: String)
 
     internal class Visit(val id: String, val date: String, val action: String)

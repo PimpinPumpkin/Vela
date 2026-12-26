@@ -72,6 +72,8 @@ import app.vela.core.safety.CityAlertSource
 import app.vela.core.safety.CrimeCategoryFigure
 import app.vela.core.safety.CrimeClassification
 import app.vela.core.safety.CrimeLabel
+import app.vela.core.safety.FileSafetyStore
+import app.vela.core.safety.MemorySafetyStore
 import app.vela.core.safety.OverpassExposure
 import app.vela.core.safety.RecentIncident
 import app.vela.core.safety.SafetyAssessment
@@ -111,6 +113,7 @@ object SafetyNotes {
     val repository: SafetyRepository by lazy {
         SafetyRepository(
             SafetySources.default(fetcher),
+            store = storeFile?.let { FileSafetyStore(it) } ?: MemorySafetyStore(),
             exposure = OverpassExposure(fetcher),
             cityAlert = CityAlertSource(fetcher),
             world = SafetyWorldSource(fetcher),
@@ -120,9 +123,22 @@ object SafetyNotes {
     /** The boundaries the Safety layer draws a US city or county figure over. */
     val usOutlines: app.vela.core.safety.UsOutlineSource by lazy { app.vela.core.safety.UsOutlineSource(fetcher) }
 
+    private var storeFile: java.io.File? = null
+
     fun init(context: Context) {
         on.value = prefs(context).getBoolean(KEY, true)
+        storeFile = java.io.File(context.cacheDir, "safety_answers.json")
+        AskAhead.init(context)
     }
+
+    /** The country the place itself reports (its country code, else its address), which answers before the position does. */
+    fun isoOf(place: Place): String? =
+        place.countryCode?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 } ?: app.vela.core.safety.SafetyPlaceCountry.isoOf(place.address)
+
+    /** An area sheet describes the area as a whole; a park or a neighborhood asks for the city's neighborhood table first. */
+    fun prefersHood(place: Place): Boolean = app.vela.core.safety.SafetyArea.prefersHood(
+        app.vela.core.area.AreaEffectiveKind.of(app.vela.core.area.AreaClassifier.classify(place), false), place.category,
+    )
 
     fun set(context: Context, value: Boolean) {
         on.value = value
@@ -451,9 +467,14 @@ internal fun rememberSafety(loc: LatLng?, @Suppress("UNUSED_PARAMETER") key: Any
     // would show place A's warning on place B. Keyed on the position and the gate only: the answer depends on nothing
     // else, and a name that resolves a moment later must not ask twice.
     val allowed = SafetyNotes.allowed()
-    var a by androidx.compose.runtime.remember(loc?.lat, loc?.lng, allowed, preferHood) { mutableStateOf<SafetyAssessment?>(null) }
+    var a by androidx.compose.runtime.remember(loc?.lat, loc?.lng, allowed, preferHood) {
+        mutableStateOf(if (loc == null || !allowed) null else SafetyNotes.repository.ready(loc, preferHood))
+    }
     androidx.compose.runtime.LaunchedEffect(loc?.lat, loc?.lng, allowed, placeIso, preferHood) {
-        a = if (loc == null || !allowed) null else SafetyNotes.assess(loc, placeIso, preferHood)
+        if (loc == null || !allowed) { a = null; return@LaunchedEffect }
+        // The bundled answer stands in while a finer one is still coming.
+        if (a == null) a = withContext(Dispatchers.IO) { SafetyNotes.repository.ahead(loc, placeIso, preferHood) }
+        a = SafetyNotes.assess(loc, placeIso, preferHood) ?: a
     }
     return a
 }
@@ -552,10 +573,7 @@ private val AREA_WHOLE = setOf(app.vela.core.safety.SafetyArea.Scope.CITY, app.v
 internal fun SafetyPlaceRow(place: Place, dark: Boolean, ink: Color, dim: Color, travelCity: Boolean = false) {
     if (!SafetyNotes.allowed()) return // off, offline or low data: no row and no fetch
     // The country the place itself reports (its country code, else its address) answers before the position does.
-    val placeIso = androidx.compose.runtime.remember(place.countryCode, place.address) {
-        place.countryCode?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 }
-            ?: app.vela.core.safety.SafetyPlaceCountry.isoOf(place.address)
-    }
+    val placeIso = androidx.compose.runtime.remember(place.countryCode, place.address) { SafetyNotes.isoOf(place) }
     // An area sheet describes the area as a whole (city, country); a business, address or neighborhood keeps the tier under its pin.
     val kind = androidx.compose.runtime.remember(place, travelCity) { app.vela.core.area.AreaEffectiveKind.of(app.vela.core.area.AreaClassifier.classify(place), travelCity) }
     val base = rememberSafety(place.location, place.id, placeIso, app.vela.core.safety.SafetyArea.prefersHood(kind, place.category)) ?: return

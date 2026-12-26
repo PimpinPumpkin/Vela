@@ -130,6 +130,19 @@ object FoodInspectionNotes {
     /** One VelaInspect line for a lookup that never ran: the reason only, never a name or a position. */
     fun logSkip(reason: String) { android.util.Log.i("VelaInspect", "skip reason=$reason") }
 
+    /** The answer already on the phone (no request); null when it still has to be asked. */
+    fun known(place: Place): InspectionCache.Found? =
+        repository.known(place.name, place.address, place.location.lat, place.location.lng, place.nativeName)
+
+    fun warm(lat: Double, lng: Double) = repository.warm(lat, lng)
+
+    suspend fun preload(lat: Double, lng: Double, metered: Boolean) = withContext(Dispatchers.IO) { repository.preload(lat, lng, metered) }
+
+    fun sourceAt(place: Place): String? = repository.sourceAt(place.location.lat, place.location.lng, place.address)
+
+    /** The authority there is asked for an opened place only, not ahead for the rows of a list. */
+    fun openedOnly(place: Place): Boolean = repository.openedOnly(place.location.lat, place.location.lng, place.address)
+
     suspend fun lookup(place: Place, early: ((InspectionRecord) -> Unit)? = null): InspectionRecord? {
         skipReason(place)?.let { logSkip(it); return null }
         val at = place.location
@@ -300,7 +313,9 @@ internal fun FoodInspectionRow(place: Place, dark: Boolean, ink: Color, dim: Col
     LaunchedEffect(place.id, skip) { if (skip != null) FoodInspectionNotes.logSkip(skip) }
     if (skip != null) return
     val allowed = FoodInspectionNotes.allowed()
-    var rec by remember(place.id, place.location.lat, place.location.lng, allowed) { mutableStateOf<InspectionRecord?>(null) }
+    var rec by remember(place.id, place.location.lat, place.location.lng, allowed) {
+        mutableStateOf(if (allowed) FoodInspectionNotes.known(place)?.record else null) // what the phone already holds is in the first frame
+    }
     // The address and the own-script name can arrive after the first lookup, and some feeds match on them: a change asks again.
     LaunchedEffect(place.id, place.location.lat, place.location.lng, place.name, place.address, place.nativeName, allowed) {
         rec = FoodInspectionNotes.lookup(place) { rec = it }

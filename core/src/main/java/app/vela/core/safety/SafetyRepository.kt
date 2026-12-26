@@ -105,6 +105,42 @@ class SafetyRepository(
     private val recent = HashMap<String, Pair<Long, List<RecentIncident>>>()
     private val sourceFailures = HashMap<String, Long>()
 
+    /** Answers made this run, by place: what a page draws in its first frame. */
+    private val ready = java.util.concurrent.ConcurrentHashMap<String, SafetyAssessment>()
+    private val warmed = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    private fun readyKey(p: LatLng, preferHood: Boolean) = "%.4f:%.4f:$preferHood".format(java.util.Locale.ROOT, p.lat, p.lng)
+    private fun regionKey(p: LatLng) = "${floor(p.lat * 2)}:${floor(p.lng * 2)}"
+
+    /** The held answer for the place: a map read only, safe on the main thread. */
+    fun ready(p: LatLng, preferHood: Boolean = false): SafetyAssessment? = ready[readyKey(p, preferHood)]
+
+    /** True once [ahead] ran in this half degree cell: its bundled tables are parsed and another [ahead] takes milliseconds. */
+    fun isWarm(p: LatLng): Boolean = warmed.containsKey(regionKey(p))
+
+    /** The answer that needs no request (stored, else the bundled neighborhood, city or country tier), kept for [ready] until [assess] has a finer one. */
+    fun ahead(p: LatLng, placeIso: String? = null, preferHood: Boolean = false): SafetyAssessment? {
+        val a = try {
+            (if (preferHood) classified(p, hoodAssess(p), placeIso) else null)
+                ?: cached(p, placeIso)
+                ?: classified(p, world?.assess(snap(p), clock(), placeIso), placeIso)
+        } catch (e: Exception) {
+            null
+        }
+        if (ready.size > MAX_BOOKKEEPING) ready.clear()
+        if (a != null) ready.putIfAbsent(readyKey(p, preferHood), a)
+        warmed[regionKey(p)] = true
+        return a
+    }
+
+    /** The id of the source a lookup at [p] would have to send a request to; null when it is bundled or already stored. */
+    fun requestSource(p: LatLng, placeIso: String? = null): String? {
+        val c = snap(p)
+        val profile = SafetyProfiles.matching(c, placeIso).firstOrNull { it.sourceId in sources } ?: return null
+        if (sources[profile.sourceId] is AreaTableSource || pointCachedQuiet(profile, c) != null) return null
+        return profile.sourceId
+    }
+
     /**
      * True while [profile]'s source failed a load or its city totals within [SOURCE_WAIT_MS]: every cell of that profile
      * skips it to the next tier. Keyed by profile, so one crimemapping agency that fails never holds back another city.
@@ -229,6 +265,7 @@ class SafetyRepository(
 
     suspend fun assess(p: LatLng, placeIso: String? = null, preferHood: Boolean = false): SafetyAssessment? {
         val a = classified(p, assessRaw(p, placeIso, preferHood), placeIso)
+        if (a != null) ready[readyKey(p, preferHood)] = a
         runCatching { android.util.Log.i("VelaSafety", "assess hood=$preferHood -> ${a?.tier?.name?.lowercase() ?: "none"}") }
         return a
     }

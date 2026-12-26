@@ -80,6 +80,8 @@ internal class HedgerowSource(
         return record(rows.first { it.name + "|" + it.address == p.key })
     }
 
+    override suspend fun preload() { if (!def.search) facilities(null) }
+
     /** The unit's whole facility list, one anonymous POST, kept [TTL_MS]; null when the portal does not answer. */
     private suspend fun facilities(term: String?): List<Facility>? {
         val now = clock()

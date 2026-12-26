@@ -58,6 +58,8 @@ internal class BermudaScoresSource(
         return null
     }
 
+    override suspend fun preload() { list() }
+
     private suspend fun list(): List<BmRow>? {
         val now = clock()
         cached?.let { (at, rows) -> if (now - at in 0 until TTL_MS) return rows }
@@ -203,6 +205,8 @@ internal class PunjabStarSource(
         val p = InspectionMatcher.match(name, address, here, cands) ?: return null
         return toRecord(near[p.key.toInt()])
     }
+
+    override suspend fun preload() { list() }
 
     private suspend fun list(): List<PkPlace>? {
         val now = clock()
