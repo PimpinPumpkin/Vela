@@ -100,6 +100,10 @@ internal object GooglePlaceLayers {
             Expression.FormatOption.formatFontScale(0.9)),
     )
 
+    /** A basemap's text size as another layer can take it: a getter hands an expression over as raw JSON, which the setter refuses. */
+    internal fun takenSize(size: PropertyValue<Float>): PropertyValue<*> =
+        if (size.isExpression) PropertyFactory.textSize(checkNotNull(size.expression)) else size
+
     /** The empty source and its layers, on a style that has none. */
     fun add(style: Style, ambient: String) {
         if (style.getSource(SRC) != null) return
@@ -114,11 +118,7 @@ internal object GooglePlaceLayers {
         )
         // Each wears the type of the basemap's names it stands in for, so nothing changes size where Google's tiles end.
         fun SymbolLayer.like(id: String, vararg also: PropertyValue<*>) = apply {
-            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching {
-                // A getter hands an expression over as raw JSON, which the setter refuses: a size that changes with the zoom is set as an expression.
-                val size = b.textSize
-                setProperties(b.textFont, size.expression?.let { PropertyFactory.textSize(it) } ?: size, b.textLetterSpacing, b.textTransform)
-            } }
+            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching { setProperties(b.textFont, takenSize(b.textSize), b.textLetterSpacing, b.textTransform) } }
             setProperties(*also)
         }
         val big = Expression.lte(Expression.get("rank"), Expression.literal(5))
