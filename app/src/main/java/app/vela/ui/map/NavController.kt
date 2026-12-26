@@ -193,6 +193,9 @@ internal class NavController(
                 // so the later Done → stopNav → finishTrip is a harmless no-op.
                 val justArrived = ns.arrived && !_state.value.arrived
                 val navStarted = ns.navigating && !_state.value.navigating
+                // The 3D drive view lasts for one drive. Armed in Settings, its opening ring plays as the drive starts.
+                if (justArrived || (!ns.navigating && _state.value.navigating)) app.vela.ui.DriveView3d.set(appContext, false)
+                else if (navStarted && app.vela.ui.DriveView3d.on.value) app.vela.ui.DriveView3d.set(appContext, true)
                 // A drive ended outside the phone's End: the notification's End or the car screen's,
                 // which stop the session itself. The phone's own teardown runs at the end of this
                 // pass, as stopNav does, so the trip closes and stops taking fixes, the resume offer
@@ -279,6 +282,10 @@ internal class NavController(
                 // The next maneuver's point for the drive camera's zoom to the next turn (SPEC 4.7,
                 // Framing). Change-gated on the route and the step inside.
                 NavTurnTarget.update(if (ns.navigating) nsRoute else null, ns.nav.stepIndex)
+                // The 3D drive view moves in before that maneuver (SPEC 4.7c).
+                Drive3dState.previous = nsRoute?.maneuvers?.getOrNull(ns.nav.stepIndex - 1)?.location
+                Drive3dState.walking.value = ns.navigating && _state.value.travelMode == TravelMode.WALK
+                Drive3dState.maneuver.value = if (ns.navigating) nsRoute?.maneuvers?.getOrNull(ns.nav.stepIndex) else null
                 // The arrows on the route at the turns ahead (issue #804), same gating, and up to
                 // the next stop.
                 app.vela.ui.TurnArrows.update(if (ns.navigating) nsRoute else null, ns)

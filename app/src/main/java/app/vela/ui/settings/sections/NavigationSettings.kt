@@ -123,6 +123,35 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         )
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_drive_view_3d),
+            checked = app.vela.ui.DriveView3d.on.value,
+            onCheckedChange = { app.vela.ui.DriveView3d.set(context, it) },
+            hint = stringResource(R.string.settings_drive_view_3d_hint),
+        )
+        GroupDivider()
+        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(stringResource(R.string.settings_walker_person), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.settings_walker_person_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                val focus = remember { List(3) { FocusRequester() } }
+                listOf(
+                    app.vela.ui.map.walker.WalkerPref.MALE to R.string.settings_walker_male,
+                    app.vela.ui.map.walker.WalkerPref.FEMALE to R.string.settings_walker_female,
+                    app.vela.ui.map.walker.WalkerPref.OFF to R.string.settings_walker_off,
+                ).forEachIndexed { i, (who, label) ->
+                    FilterChip(
+                        selected = app.vela.ui.map.walker.WalkerPref.mode.value == who,
+                        onClick = { app.vela.ui.map.walker.WalkerPref.set(context, who) },
+                        label = { Text(stringResource(label)) },
+                        shape = CircleShape,
+                        modifier = Modifier.dpadHighlight(CircleShape).dpadRowSibling(focus, i),
+                    )
+                }
+            }
+        }
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_route_bar),
             checked = app.vela.ui.RouteBarPref.on.value,
             onCheckedChange = { vm.setRouteBar(it) },

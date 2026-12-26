@@ -400,6 +400,8 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_toll_option to SettingsSection.NAVIGATION,
     R.string.settings_toll_warning to SettingsSection.NAVIGATION,
     R.string.settings_turn_arrows to SettingsSection.NAVIGATION,
+    R.string.settings_drive_view_3d to SettingsSection.NAVIGATION,
+    R.string.settings_walker_person to SettingsSection.NAVIGATION,
     R.string.settings_turn_instruction_text to SettingsSection.NAVIGATION,
     R.string.settings_route_bar to SettingsSection.NAVIGATION,
     R.string.settings_route_bar_hide_empty to SettingsSection.NAVIGATION,

@@ -210,6 +210,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   every turn.
 - With a large display size or large text the turn card stays within a third of the screen, the
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
+- "3D drive view" (the cube button during a drive) draws full-height buildings and raised overpasses, with a camera that
+  moves in before turns and exits, and larger bubbles for the next street and your exit.
+  On foot, a person walks in it at your speed.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
   and back in as you near it. The map stays heading-up, and a turn off to the side is kept on
   screen. North-up it keeps the turn on screen whichever way it lies, and the arrow slides away

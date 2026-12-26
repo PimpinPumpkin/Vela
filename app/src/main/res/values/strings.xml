@@ -1357,6 +1357,7 @@
     <string name="settings_map_data_overture_button">Overture Maps license</string>
     <string name="settings_map_data_fuel_gb">UK fuel prices come from the UK government\'s Fuel Finder, republished by matthewgall/fuelfinder-archive on GitHub. Contains public sector information licensed under the Open Government Licence v3.0.</string>
     <string name="settings_map_data_ogl_button">Open Government Licence</string>
+    <string name="settings_walker_credit" translatable="false">3D walking person: Male_Adult_01 and Female_Adult_01 with their walk and idle motion, from the Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft, MIT License.</string>
     <string name="place_fuel_updated_today">Updated today</string>
     <string name="place_fuel_updated_yesterday">Updated yesterday</string>
     <plurals name="place_fuel_updated_days">
@@ -1601,6 +1602,16 @@
     <string name="route_no_tolls">No tolls</string>
     <string name="settings_turn_arrows">Turn arrows on the route</string>
     <string name="settings_turn_arrows_hint">Short arrows on the route at the turns ahead while you drive.</string>
+    <string name="settings_drive_view_3d">3D drive view</string>
+    <string name="nav_exit_tag">Exit %1$s</string> <!-- an exit's number, "Exit 14B" -->
+    <string name="settings_drive_view_3d_hint">Full-height buildings, raised overpasses and a camera that moves in before turns and exits. Uses more battery. The cube button on the map switches it during a drive or a walk, and it turns off when the trip ends.</string>
+    <string name="settings_walker_person">3D walking person</string>
+    <string name="settings_walker_person_hint">On foot, the 3D view shows a person who walks at your speed and stands when you stop. Off keeps the arrow.</string>
+    <string name="settings_walker_male">Man</string>
+    <string name="settings_walker_female">Woman</string>
+    <string name="settings_walker_off">Off</string>
+    <string name="nav_view_3d_on">Turn on the 3D view</string>
+    <string name="nav_view_3d_off">Turn off the 3D view</string>
     <string name="settings_turn_instruction_text">Written directions on the turn card</string>
     <string name="settings_turn_instruction_text_hint">Off, the turn card at the top of a drive keeps only its arrow, distance, road signs and lanes; spoken directions are separate and do not change.</string>
     <string name="settings_route_bar">Road ahead bar</string>

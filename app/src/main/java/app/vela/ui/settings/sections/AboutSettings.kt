@@ -106,6 +106,9 @@ Onboarding.openDonate(context)
         SettingsGroup(title = stringResource(R.string.settings_map_data)) {
         androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp)) {
         Hint(stringResource(R.string.settings_map_data_hint))
+        // The walking person of the 3D view (SPEC 4.7c): its license asks for the notice.
+        Spacer(Modifier.height(4.dp))
+        Hint(stringResource(R.string.settings_walker_credit))
         Spacer(Modifier.height(4.dp))
         FilledTonalButton(
             modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape),
