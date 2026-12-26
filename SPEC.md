@@ -1156,6 +1156,8 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > 3D drive view | `DriveView3d.on`, `drive_view_3d`, off | the 3D drive view (4.7c); switches itself off when the drive ends |
+| Navigation > 3D intro animation | `ScanIntroPref.on`, `nav_scan_intro`, on | the scan that opens it (4.7c); Android 9 and later |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
@@ -5521,6 +5523,54 @@ Measured and not worth doing:
   dips at turns unchanged.
 - A slower turn swing (`camTurnTau` 0.8): 35 to 45 fps on the worst dip over three turns, too
   few to call.
+
+### 4.7c The 3D drive view
+
+`DriveView3d` (key `drive_view_3d`, off): the cube button in the drive's column and "3D drive view" in Settings >
+Navigation. It is for a drive (not a walk or a ride) and lasts for one: `NavController` switches it off at the arrival or
+the end. In picture-in-picture the usual view draws.
+
+- **Camera** (`DriveCamera3d`, pure). The tilt is 53.7 degrees, 47.1 right before a turn. The zoom runs from 17.37 at a
+  standstill to 15.6 at 30 m/s and moves in before the maneuver in hand: up to 18.72 over the last 220 m in town, 17.6
+  over 450 m at freeway speed, and 17.85 from 550 m before a ramp, fork, keep or merge. It eases out over 40 m past it (150 m
+  past an exit). With 900 m or more to the next maneuver at 12 m/s or more it pulls back, by up to 1.5 levels.
+  "Zoom to the next turn" does not apply; a pinch or a two-finger tilt still wins, and switching the view clears both.
+- The car sits 76 percent down the map (`PAD` 0.527). MapLibre lowers the steepest tilt as the top padding grows (4.7,
+  Tilt), so only 0.34 of it is padding and the camera aims ahead of the car for the rest (`leadM`). North-up is flat as
+  ever, and an arrow raised by large chrome keeps that place.
+- **Buildings** draw from z15 at full height, whatever "3D buildings" says: solid at night, 55 percent by day, so the
+  streets behind them show. Never over satellite pictures.
+- **Roads** draw 1.4 times their real width (`widenStreets`), up to 3 times the usual limits. On the dark Modern map the
+  ground turns blue and the roads brighter.
+- **Route:** a stripe about as wide at every zoom (11.6 dp, 13.9 up close), cyan at night and indigo by day, with a 2.2
+  dp edge. Traffic keeps its colors; the turn arrows shrink to 0.6.
+- **Overpasses** (`Overpasses3d`): bridges in the basemap's tiles that cross the route at 25 degrees or more within the
+  next 900 m stand 3.2 m up per level. They are looked up again every 150 m, with the camera on the car only. The one the car
+  is under, from 55 m before to 25 m after, turns see-through. A bridge the route runs on, or one beside it, stays flat: the
+  route line lies on the ground.
+- **The car:** the arrow becomes a small white car (`PuckModels.driveCar`), 88 dp; an icon the user picked stays.
+- **Lean** (`DriveLean`, pure): speeding up, the camera trails the car by up to 2 percent of the map's height (at 3 m/s2);
+  braking, it leads it. None under 15 km/h, less over the last 300 m or 20 s before a maneuver.
+- **Street labels** (`DriveLabels3d`): the street the next turn enters and the exit stand in larger bubbles (20 and 19 dp),
+  light cyan with dark text on a dark map and violet with white text on a light one. The street is shortened ("Oak St"), the
+  exit reads "Exit 14B". The other streets' bubbles are left out. The pill with the road being driven is under the car, blue at
+  night and white by day (off and "in the bar" stay). Lights and stop signs are 1.1 times their size; of the fuel stops the
+  best two per block show.
+- **Lane close-up** (`LaneCloseup3d`, `LaneFinder`): where painted roads are drawn (`paintedRoads`, a developer dial so far),
+  before a maneuver whose lane list leaves a choice. From 320 m before it the paint in the loaded tiles is read, up to 5 times
+  while they load. The approach is cut across every 4 m; the lane lines between the two hard edges give the lanes. Where they are
+  as many as the route's for 16 m or more, the lanes to take are filled (#f0fdff, 0.42) for up to 60 m before the crosswalk, the
+  stop line or the end of the paint. Then the camera comes in from 9 s before the maneuver (90 to 240 m): 1.5 levels closer than the
+  open road, 19.8 at most, at the full tilt and facing along the approach until 6 m before it. Other counts fill nothing and
+  leave the camera alone.
+- **Opening** (`ScanIntro`, "3D intro animation", key `nav_scan_intro`, on; Android 9 and later). When the view comes on
+  with the car on screen, 4.5 s: the map dims, a ring runs out from the car to the top of the screen, and the 1,000 nearest
+  buildings on screen rise from their footprints as see-through outlines when it reaches them. Then the map's own buildings
+  fade back in. It is drawn over the map in Compose, on the ground by the map's own camera (`GroundCam`, worked out each frame
+  from where four points of the ground land on the screen), so it holds while the car moves. The buildings are read from what
+  the map has drawn, at 180, 580 and 1,040 ms and once more on the move, 30 to 100 ms each on an Android 9 phone; they wait
+  at opacity 0.004, since at 0 they are not drawn and cannot be read. A tap skips it. Without buildings (satellite) the ring runs alone.
+- `DriveLook3d` reads every value it changes on the style first and puts it back when the view ends.
 
 ### 4.8 Route line rendering
 

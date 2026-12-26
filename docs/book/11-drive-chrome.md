@@ -600,6 +600,24 @@ the car. A tap in the step list also drops the list, so the map shows the step. 
 reroute, a faster route, a stop) ends a preview; the lights and traffic added to the same route
 do not.
 
+### The 3D drive view
+
+The cube button swaps the drive's map for one with depth: buildings at their full height, roads a little wider than life,
+bridges raised over the road that passes under them. The camera is the bigger change. It comes down and in as a turn nears, so
+the corner fills the screen, starts earlier for a freeway exit, and pulls back when the next mile holds nothing.
+
+Fewer names stand on this map than on the flat one. The street you turn into and the exit you take get a big bubble; the streets you
+only pass get none, because at this angle they stack up over the road ahead.
+
+Two details took the most thought. A tilted map with the car low on it runs into MapLibre's limit on the tilt, so the camera
+aims at a point ahead of the car instead of pushing the picture down. And a raised bridge would hide the car as it drives
+under, so that one bridge turns to glass until the car is out. The view ends with the drive: it draws a lot, and the battery
+pays. [SPEC 4.7c](../../SPEC.md#47c-the-3d-drive-view) has the numbers.
+
+It opens with a scan: a ring of light runs out from the car and the buildings rise as outlines where it passes. The
+outlines stand exactly where the map's own buildings come back, so nothing jumps at the end. A tap skips it, and a
+switch in Settings leaves it out.
+
 ### What the map hides
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street

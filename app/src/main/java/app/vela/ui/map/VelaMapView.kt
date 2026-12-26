@@ -86,7 +86,7 @@ private const val ROUTE_LAYER = MapLayerOrder.ROUTE
 // every zoom and read THIN at nav zooms next to Google's fat stripe (user 2026-07-15). Values are
 // Google-eyeballed: browse ~unchanged, street-level noticeably wider. Widened again at street zoom
 // with the roads (2026-10-03): at the old 11-17 px it sat inside a real-width street like a pencil line.
-private fun routeWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f)
+private fun routeWidth(f: Double = routeLineScale()): Expression = if (DriveLook3d.route) DriveLook3d.routeWidth(f, edge = false) else realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f)
 private val ROUTE_BASE_STOPS = floatArrayOf(10f, 7f, 14f, 11.2f, 15f, 11.5f, 16f, 11f, 17.5f, 17f, 18.5f, 20.4f)
 // The stripe in meters from street zoom in (2026-10-03, "the blue line is thinner than the road"):
 // at the old pixel curve it was half a real-width arterial at nav zoom. 8.5 m (10 m until the owner
@@ -757,7 +757,7 @@ private fun applyOpenPlacesHidden(style: Style) {
             Expression.`in`(Expression.get("group"), Expression.literal(NAV_DRIVE_GROUPS)),
             Expression.lte(Expression.coalesce(Expression.get("frank"), Expression.literal(1)), Expression.literal(NAV_DRIVE_BLOCK_TOP)),
         )
-        placesNavFuelOnly -> fuel
+        placesNavFuelOnly -> if (DriveLook3d.route) Expression.all(fuel, Expression.lte(Expression.coalesce(Expression.get("frank"), Expression.literal(1)), Expression.literal(NAV_DRIVE_BLOCK_TOP))) else fuel
         else -> null
     }
     val iconFilter = listOfNotNull(idFilter, modeFilter)
@@ -2254,13 +2254,15 @@ fun VelaMapView(
                 listOf(
                     Feature.fromGeometry(Point.fromLngLat(c.first.lng, c.first.lat)).apply {
                         addStringProperty("name", c.second)
+                        addStringProperty(DriveLabels3d.EXIT, context.getString(app.vela.R.string.nav_exit_tag, c.second))
                     },
                 ),
             ),
         )
     }
+    val drive3d = app.vela.ui.DriveView3d.on.value && navMode && navDriveMode && !app.vela.ui.PipMode.active.value
     // Light or dark matters only to a bubble that shows a light or stop sign (its drawn frame).
-    LaunchedEffect(navTurnCallout, styleRef, navMode, navTurnCallout?.control?.let { darkTheme }) {
+    LaunchedEffect(navTurnCallout, styleRef, navMode, navTurnCallout?.control?.let { darkTheme }, drive3d) {
         val style = styleRef ?: return@LaunchedEffect
         // The source is made with the nav labels, which can land a moment after nav starts.
         var src = style.getSourceAs<GeoJsonSource>(NAV_TURN_SRC)
@@ -2282,7 +2284,8 @@ fun VelaMapView(
             val glyph = (app.vela.ui.AppTune.local("turnCardGlyphDp") ?: TURN_CARD_GLYPH_DP.toDouble()).coerceIn(10.0, TURN_CARD_GLYPH_MAX_DP.toDouble()).toFloat()
             // The whole callout, name included, at the turnCardScale dial (TURN_CARD_SCALE).
             val scale = app.vela.ui.AppTune.value("turnCardScale", TURN_CARD_SCALE.toDouble()).coerceIn(TURN_CARD_SCALE_MIN.toDouble(), TURN_CARD_SCALE_MAX.toDouble()).toFloat()
-            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph, scale)
+            val bmp = if (drive3d) turnCardBitmap(app.vela.core.util.RoadNameShort.shorten(c.label), ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph, scale, DriveLabels3d.fill(darkTheme), DriveLabels3d.ink(darkTheme))
+            else turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph, scale)
             cardW = bmp.width - 2 * TURN_CARD_SHADOW_ROOM_DP * d
             val id = "$NAV_TURN_CARD_IMG-$side"
             style.addImage(id, bmp)
@@ -2295,6 +2298,7 @@ fun VelaMapView(
                 else FeatureCollection.fromFeature(
                     Feature.fromGeometry(Point.fromLngLat(c.at.lng, c.at.lat)).apply {
                         addStringProperty("name", c.label)
+                        addStringProperty(DriveLabels3d.SHORT, app.vela.core.util.RoadNameShort.shorten(c.label))
                         addStringProperty("side", side)
                         card?.let { addStringProperty(NAV_TURN_CARD_PROP, it) }
                     },
@@ -2330,7 +2334,9 @@ fun VelaMapView(
         // turn near the right edge had its street name cut off). One point feature, re-sent
         // only when the side changes.
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
-        val bubbleW = if (cardW > 0f) cardW else run {
+        val bubbleW = if (cardW > 0f) cardW else if (drive3d) {
+            android.graphics.Paint().apply { textSize = DriveLabels3d.TURN_TEXT_DP * d }.measureText(app.vela.core.util.RoadNameShort.shorten(c.label)) + 2 * DriveLabels3d.PAD_X_DP * d
+        } else run {
             val p = android.graphics.Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = NAV_TURN_TEXT_DP * d }
             minOf(p.measureText(c.label), NAV_TURN_MAX_EM * NAV_TURN_TEXT_DP * d) + NAV_TURN_BUBBLE_PAD_DP * d
         }
@@ -2854,7 +2860,13 @@ fun VelaMapView(
             runCatching { turnArrowCut.showPending(style) }
         }
     }
-    RouteLineWidthSync(styleRef)
+    RouteLineWidthSync(styleRef, drive3d)
+    DriveView3dMap(
+        styleRef, { styleRef?.let { basemapSrc(it) } }, drive3d, darkTheme, recolor = applyKeylessTheme && !amoled && !satelliteOn && !app.vela.ui.MapColors.classic() && !app.vela.ui.MapColors.contrast(),
+        routePolyline, progressM = { navPuck.progressM }, following = { navFollowingHolder.value },
+    )
+    // Switched mid-drive, the view takes its own angle and zoom, not the ones set by hand before.
+    LaunchedEffect(drive3d) { navUserTilt[0] = Double.NaN; navUserZoom[0] = Double.NaN }
     LaunchedEffect(shapeDraft, drawDots, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureShapeDraft(style, shapeDraft, drawDots.orEmpty()) }.onFailure { android.util.Log.w("VelaShapes", "draft: ${it.message}") }
@@ -2953,9 +2965,10 @@ fun VelaMapView(
     // tile, which a gate on visibility pays twice per tilt. It is hidden outright only with the
     // setting off and in a drive, where the car-mode strip above re-lays out the basemap in the
     // same frame anyway. A walk or a ride keeps it at opacity 0.
-    val b3dKeep = app.vela.ui.Buildings3d.on.value && !satelliteOn && !driveNavNow
-    val buildings3d = b3dKeep && !driveLive && tilted3d.value
-    LaunchedEffect(buildings3d, b3dKeep, styleRef) {
+    // The 3D drive view (SPEC 4.7c) shows them whatever that setting says, from the first frame.
+    val b3dKeep = !satelliteOn && (drive3d || (app.vela.ui.Buildings3d.on.value && !driveNavNow))
+    val buildings3d = b3dKeep && (drive3d || (!driveLive && tilted3d.value))
+    LaunchedEffect(buildings3d, b3dKeep, styleRef, drive3d, darkTheme) {
         runCatching {
             val style = styleRef ?: return@runCatching
             val l = style.getLayer("building-3d") as? FillExtrusionLayer ?: return@runCatching
@@ -2963,7 +2976,7 @@ fun VelaMapView(
             val inStyle = b3dStyle[0] === style // visible on this style, drawn or at opacity 0
             when {
                 buildings3d -> {
-                    l.setProperties(PropertyFactory.visibility(Property.VISIBLE), PropertyFactory.fillExtrusionOpacity(1f))
+                    l.setProperties(PropertyFactory.visibility(Property.VISIBLE), PropertyFactory.fillExtrusionOpacity(if (drive3d) DriveLook3d.buildingAlpha(darkTheme) else 1f))
                     b3dStyle[0] = style; b3dRaised[0] = true
                 }
                 // Flat again: a paint change, and the next tilt is one too.
@@ -2999,7 +3012,7 @@ fun VelaMapView(
         val st = styleRef ?: return@LaunchedEffect
         runCatching { st.getLayer(AMBIENT_LAYER)?.setProperties(PropertyFactory.textField(ambientLabelField(namesSooner))) }
     }
-    LaunchedEffect(styleRef, poiIconScale, poiLabelScale) {
+    LaunchedEffect(styleRef, poiIconScale, poiLabelScale, drive3d) {
         val st = styleRef ?: return@LaunchedEffect
         val sc = poiIconScale
         val lc = poiLabelScale
@@ -3037,9 +3050,10 @@ fun VelaMapView(
                 PropertyFactory.iconSize(osmStationSize(sc)),
                 PropertyFactory.textSize(11f * lc),
             )
+            val cs = if (drive3d) sc * DriveLook3d.CONTROLS_SCALE else sc
             val controlsScaled = Expression.interpolate(
                 Expression.linear(), Expression.zoom(),
-                Expression.stop(15.5f, 0.98f * sc), Expression.stop(17f, 1.37f * sc), Expression.stop(19f, 1.95f * sc),
+                Expression.stop(15.5f, 0.98f * cs), Expression.stop(17f, 1.37f * cs), Expression.stop(19f, 1.95f * cs),
             )
             st.getLayer(CONTROLS_LAYER)?.setProperties(PropertyFactory.iconSize(controlsScaled))
             st.getLayer(CONTROLS_CLAIM_LAYER)?.setProperties(PropertyFactory.iconSize(controlsScaled))
@@ -4014,14 +4028,19 @@ fun VelaMapView(
                     // the chrome leaves visible. Change-gated inside: a new frame only when the
                     // measured chrome moved a dp or more and held still.
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
-                    val navPad = navPuck.framer.pad
+                    // The 3D drive view (SPEC 4.7c) has its own angle, zoom and place for the car. Where large
+                    // chrome has raised the arrow, that place stands.
+                    val in3d = Drive3dState.drawn && !navNorthUpHolder.value
+                    Drive3dState.step(dtEase.toDouble(), android.os.SystemClock.elapsedRealtime(), navPuck.speed, navPuck.progressM, in3d && navUserZoom[0].isNaN())
+                    val navPad = if (in3d && navPuck.framer.pad == NavFraming.DEFAULT_PAD) DriveCamera3d.PAD else navPuck.framer.pad
                     // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
+                        in3d -> Drive3dState.tilt(navZoomSpeed[0].toDouble(), navPuck.progressM)
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = if (in3d) Drive3dState.zoom(navZoomSpeed[0].toDouble(), navPuck.progressM) + navPuck.framer.zoomOffset else NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
@@ -4040,8 +4059,9 @@ fun VelaMapView(
                     // heading-up and the zoom also fits the turn's distance to the side. North-up
                     // (#1138) the zoom keeps the maneuver inside the flat map around the arrow,
                     // whichever way it lies (NavFraming.northUpZoom), and the bearing stays 0.
+                    // The 3D view has its own way of showing the turn, so neither applies in it.
                     val turnToward = app.vela.ui.ZoomToTurn.turn.value
-                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && navUserZoom[0].isNaN())
+                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && navUserZoom[0].isNaN() && !in3d)
                         navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble(), navNorthUpHolder.value) else Double.NaN
                     val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
                     val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
@@ -4101,14 +4121,14 @@ fun VelaMapView(
                     camState[1] += (pt.lng - camState[1]) * kPos
                     // Back on the car: the cross-street bubbles hidden for the free camera return.
                     if (detachedBubblesHidden.isNotEmpty()) {
-                        runCatching { detachedBubblesHidden.forEach { id -> style.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE)) } }
+                        runCatching { detachedBubblesHidden.forEach { id -> style.getLayer(id)?.setProperties(DriveLabels3d.others(Drive3dState.drawn)) } }
                         detachedBubblesHidden.clear()
                     }
                     // Compass toggle (user 2026-07-15): north-up keeps the follow (position, zoom,
                     // puck-low framing) but eases bearing to 0 and the tilt flat; the puck arrow
                     // then rotates on the north-up map instead of the map rotating under it.
                     val camHead = navPuck.camChord.takeUnless { it.isNaN() } ?: navPuck.displayBearing
-                    val brgTgt = if (navNorthUpHolder.value) 0.0 else (camHead.toDouble() + navYaw + 360.0) % 360.0
+                    val brgTgt = if (navNorthUpHolder.value) 0.0 else Drive3dState.heading((camHead.toDouble() + navYaw + 360.0) % 360.0, navPuck.progressM)
                     val db = ((brgTgt - camState[2] + 540.0) % 360.0) - 180.0 // shortest arc
                     // CAMERA BEARING IS ADAPTIVELY DAMPED (issue #251, the "crinkly roads" residual).
                     // A road digitized from imagery wiggles even where it is physically straight, and
@@ -4155,14 +4175,23 @@ fun VelaMapView(
                     navPadEase[0] += (navPad - navPadEase[0]) * kPos
                     if (kotlin.math.abs(navPad - navPadEase[0]) < 0.002) navPadEase[0] = navPad // terminate exactly
                     navPuck.framer.easeSlide(dtEase.toDouble())
-                    val camNow = doubleArrayOf(camState[0], camState[1], camState[2], camState[3], navTiltEase[0], navPadEase[0], leftInsetHolder.value.toDouble(), navPuck.framer.slideX, navPuck.framer.slideY)
+                    // Part of the 3D view's padding is made by aiming ahead of the car: MapLibre lowers the
+                    // steepest tilt as the padding grows (DriveCamera3d.leadM).
+                    Drive3dState.share += ((if (in3d) 1.0 else 0.0) - Drive3dState.share) * kPos
+                    if (kotlin.math.abs((if (in3d) 1.0 else 0.0) - Drive3dState.share) < 0.002) Drive3dState.share = if (in3d) 1.0 else 0.0
+                    val padNow = navPadEase[0] - (navPadEase[0] - DriveCamera3d.PAD_APPLIED_MAX).coerceAtLeast(0.0) * Drive3dState.share
+                    val mPerPx = NavFraming.metersPerDp(camState[3], camState[0]) / context.resources.displayMetrics.density
+                    // Under power the camera trails the car a little, under braking it leads it (DriveLean).
+                    val leadM = DriveCamera3d.leadM(navPadEase[0], padNow, cam.height.toDouble(), navTiltEase[0], mPerPx) - Drive3dState.lean * cam.height * mPerPx
+                    val aim = if (leadM != 0.0) DriveCamera3d.ahead(camState[0], camState[1], camState[2], leadM) else LatLng(camState[0], camState[1])
+                    val camNow = doubleArrayOf(aim.lat, aim.lng, camState[2], camState[3], navTiltEase[0], navPadEase[0], leftInsetHolder.value.toDouble(), navPuck.framer.slideX, navPuck.framer.slideY)
                     val camTol = doubleArrayOf(1e-7, 1e-7, 0.01, 0.0005, 0.01, 0.0005, 0.5, 0.5, 0.5)
                     val camSettled = camNow.indices.all { k -> kotlin.math.abs(camNow[k] - lastCamWrite[k]).let { d -> !d.isNaN() && d < camTol[k] } }
                     if (camSettled) idleFrames++ else { idleFrames = 0; camNow.copyInto(lastCamWrite) }
                     if (!camSettled && !hidden) cam.moveCamera(
                         CameraUpdateFactory.newCameraPosition(
                             CameraPosition.Builder()
-                                .target(MLLatLng(camState[0], camState[1]))
+                                .target(MLLatLng(aim.lat, aim.lng))
                                 .bearing(camState[2])
                                 .zoom(camState[3])
                                 .tilt(navTiltEase[0])
@@ -4179,8 +4208,8 @@ fun VelaMapView(
                                 // column's seam (review 2026-09-12). The north-up slide moves both
                                 // (NavFramer.padLeft and the rest); with none they are these two and zero.
                                 .padding(
-                                    navPuck.framer.padLeft(leftInsetHolder.value.toDouble()), navPuck.framer.padTop(cam.height * navPadEase[0]),
-                                    navPuck.framer.padRight(leftInsetHolder.value.toDouble()), navPuck.framer.padBottom(cam.height * navPadEase[0]),
+                                    navPuck.framer.padLeft(leftInsetHolder.value.toDouble()), navPuck.framer.padTop(cam.height * padNow),
+                                    navPuck.framer.padRight(leftInsetHolder.value.toDouble()), navPuck.framer.padBottom(cam.height * padNow),
                                 )
                                 .build(),
                         ),
@@ -6043,7 +6072,7 @@ fun VelaMapView(
                 emphasizeShields(context, style)
                 applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
-                ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
+                ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude, drive3d)
                 // The traffic raster is Google's tile server; off entirely without Google, and
                 // not during a drive: the route line carries the traffic, and in the tilted
                 // drive view the raster's tiles load at a different zoom for every distance and
@@ -6064,10 +6093,10 @@ fun VelaMapView(
                 val ensureKey = (if (satelliteOn) 1 else 0) or (if (trafficOn) 2 else 0) or
                     (if (transitOn) 4 else 0) or (if (topographyOn) 8 else 0) or
                     (if (driveLive) 16 else 0) or (if (darkTheme) 32 else 0) or
-                    (if (accentMetro) 64 else 0) or (if (accentTrains) 128 else 0)
+                    (if (accentMetro) 64 else 0) or (if (accentTrains) 128 else 0) or (if (drive3d) 256 else 0)
                 if (ensureKey != lastEnsureKey[0]) {
                     lastEnsureKey[0] = ensureKey
-                    ensureNavRoadLabels(it, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
+                    ensureNavRoadLabels(it, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude, drive3d)
                     ensureSatellite(it, satelliteOn)
                     ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                     ensureTransit(it, transitOn, accentMetro, accentTrains)
@@ -6500,17 +6529,21 @@ fun VelaMapView(
             if (a > 0f) drawRect(androidx.compose.ui.graphics.Color(land), alpha = a)
         },
     )
+    Drive3dRing(drive3d, puckOverlayOn, { puckOverlayX.floatValue }, { puckOverlayY.floatValue }, Modifier.matchParentSize())
+    ScanIntro(Modifier.matchParentSize(), app.vela.ui.DriveView3d.switchedAt.longValue, drive3d, mapRef, styleRef, puckOverlayX, puckOverlayY, darkTheme, puckOverlayOn)
     // A new navigation icon replaces the symbol's image on the loaded style. The picker changes it
     // mid-drive, where a style reload blanked the map and rebuilt every layer.
     val puckImgKey = app.vela.ui.PuckStyle.key()
     LaunchedEffect(puckImgKey) { styleRef?.let { st -> runCatching { st.addImage(NAV_PUCK_IMG, navPuckBitmap()) } } }
-    val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key()) {
-        PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
+    // The arrow is a car in the 3D drive view; an icon the user picked stays.
+    val car3d = drive3d && app.vela.ui.PuckStyle.shape.value == app.vela.ui.PuckStyle.SHAPE_ARROW
+    val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key(), car3d) {
+        if (car3d) PuckModels.driveCar() else PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
     if (puckOverlayOn.value && puckMesh != null) {
         // The car, UFO, ship and duck are 3D models drawn from the camera's own tilt and the
         // heading each frame (both read in the draw phase, so no recomposition per frame).
-        val sizePx = (202 * app.vela.ui.PuckStyle.phoneScale()).toInt()
+        val sizePx = ((if (car3d) DRIVE_CAR_DP * density.density else 202f) * app.vela.ui.PuckStyle.phoneScale()).toInt()
         androidx.compose.foundation.Canvas(
             Modifier
                 .graphicsLayer {
@@ -8393,10 +8426,41 @@ private fun uploadNavLabelFade(style: Style) {
     )
 }
 
-private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, density: Float, exclude: List<String>) {
+/** The turn bubble's own look on [NAV_TURN_LAYER]; the 3D drive view has another ([DriveLabels3d.turn]). */
+private fun navTurnLook(): Array<org.maplibre.android.style.layers.PropertyValue<*>> = arrayOf(
+    PropertyFactory.textField(Expression.get("name")),
+    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+    PropertyFactory.textSize(NAV_TURN_TEXT_DP),
+    PropertyFactory.textColor("#FFFFFF"),
+    // The bubble reaches away from the turn (TurnCallout.side), its tail's tip on the
+    // anchor: 3 dp in from the text's edge, about 0.22 em at this size.
+    PropertyFactory.iconImage(
+        Expression.match(
+            Expression.get("side"), Expression.literal(NAV_TURN_BUBBLE_IMG),
+            Expression.stop(TurnCallout.RIGHT, NAV_TURN_BUBBLE_R_IMG), Expression.stop(TurnCallout.LEFT, NAV_TURN_BUBBLE_L_IMG),
+        ),
+    ),
+    PropertyFactory.textOffset(
+        Expression.match(
+            Expression.get("side"), Expression.literal(arrayOf(0f, -0.9f)),
+            Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-0.22f, -0.9f))),
+            Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(0.22f, -0.9f))),
+        ),
+    ),
+)
+
+private fun navExitLook(): Array<org.maplibre.android.style.layers.PropertyValue<*>> = arrayOf(
+    PropertyFactory.textField(Expression.get("name")),
+    PropertyFactory.textSize(13.5f),
+    PropertyFactory.textColor("#FFFFFF"),
+    PropertyFactory.iconImage(NAV_EXIT_BUBBLE_IMG),
+    PropertyFactory.textOffset(arrayOf(0f, -0.9f)),
+)
+
+private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, density: Float, exclude: List<String>, in3d: Boolean) {
     // Cheap self-gate so callers can invoke per recomposition (audit-3e rule: no per-frame JNI
     // probes) - a change in theme, nav state or the route's own road list re-runs it.
-    val key = listOf(on, dark, exclude, uiWantsLatinLabels())
+    val key = listOf(on, dark, exclude, uiWantsLatinLabels(), in3d)
     if (key == lastNavLabelKey) return
     lastNavLabelKey = key
     // A fresh drive starts at zero: without this the last drive's progress stayed in the filter and
@@ -8454,19 +8518,14 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     if (style.getLayer(NAV_EXIT_LAYER) == null) {
         style.addLayer(
             SymbolLayer(NAV_EXIT_LAYER, NAV_EXIT_SRC).withProperties(
-                PropertyFactory.textField(Expression.get("name")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                PropertyFactory.textSize(13.5f),
-                PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                PropertyFactory.iconImage(NAV_EXIT_BUBBLE_IMG),
                 PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-                PropertyFactory.textOffset(arrayOf(0f, -0.9f)),
                 // Yours is the one callout that never yields: it is the next thing you must do.
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.textAllowOverlap(true),
@@ -8502,35 +8561,16 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     if (style.getLayer(NAV_TURN_LAYER) == null) {
         style.addLayer(
             SymbolLayer(NAV_TURN_LAYER, NAV_TURN_SRC).withProperties(
-                PropertyFactory.textField(Expression.get("name")),
-                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                PropertyFactory.textSize(NAV_TURN_TEXT_DP),
-                PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                // The bubble reaches away from the turn (TurnCallout.side), its tail's tip on the
-                // anchor: 3 dp in from the text's edge, about 0.22 em at this size.
-                PropertyFactory.iconImage(
-                    Expression.match(
-                        Expression.get("side"), Expression.literal(NAV_TURN_BUBBLE_IMG),
-                        Expression.stop(TurnCallout.RIGHT, NAV_TURN_BUBBLE_R_IMG), Expression.stop(TurnCallout.LEFT, NAV_TURN_BUBBLE_L_IMG),
-                    ),
-                ),
                 PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
                 PropertyFactory.textAnchor(
                     Expression.match(
                         Expression.get("side"), Expression.literal(Property.TEXT_ANCHOR_BOTTOM),
                         Expression.stop(TurnCallout.RIGHT, Property.TEXT_ANCHOR_BOTTOM_LEFT), Expression.stop(TurnCallout.LEFT, Property.TEXT_ANCHOR_BOTTOM_RIGHT),
-                    ),
-                ),
-                PropertyFactory.textOffset(
-                    Expression.match(
-                        Expression.get("side"), Expression.literal(arrayOf(0f, -0.9f)),
-                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-0.22f, -0.9f))),
-                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(0.22f, -0.9f))),
                     ),
                 ),
                 PropertyFactory.textMaxWidth(NAV_TURN_MAX_EM),
@@ -8671,10 +8711,13 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     }
     ids.forEach {
         (style.getLayer(it) as? SymbolLayer)?.setProperties(
-            PropertyFactory.visibility(Property.VISIBLE),
+            DriveLabels3d.others(in3d),
             PropertyFactory.textColor(if (dark) "#e8eaed" else "#202124"),
         )
     }
+    if (in3d) DriveLabels3d.images(style, dark, density)
+    style.getLayer(NAV_TURN_LAYER)?.setProperties(*(if (in3d) DriveLabels3d.turn(dark) else navTurnLook()))
+    style.getLayer(NAV_EXIT_LAYER)?.setProperties(*(if (in3d) DriveLabels3d.exit(dark) else navExitLook()))
 }
 
 // Turn arrows on the route (issue #804): a short white arrow with a thin dark edge through each
@@ -8704,12 +8747,12 @@ private const val TURN_ARROW_HEAD_PAD_DP = 1f
 private const val TURN_ARROW_HEAD_TUCK_DP = 1f
 
 private fun turnArrowScaled(f: Double) = FloatArray(ROUTE_BASE_STOPS.size) { i -> if (i % 2 == 1) (ROUTE_BASE_STOPS[i] * f).toFloat() else ROUTE_BASE_STOPS[i] }
-private fun turnArrowCasingWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
-private fun turnArrowBodyWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
+private fun turnArrowCasingWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f * DriveLook3d.arrowScale())
+private fun turnArrowBodyWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f * DriveLook3d.arrowScale())
 /** The head's icon size by zoom: the shaft's dark width over [TURN_ARROW_REF_DP], so the head keeps its proportions. */
 private fun turnArrowHeadSize(f: Double = routeLineScale()): Expression {
     val stops = (28..40).map { it / 2.0 }.map { z ->
-        val c = f * realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
+        val c = f * DriveLook3d.arrowScale() * realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
         Expression.stop(z.toFloat(), (c / TURN_ARROW_REF_DP).toFloat())
     }.toTypedArray()
     return Expression.interpolate(Expression.linear(), Expression.zoom(), *stops)
@@ -8909,10 +8952,13 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
  * VelaMapView carries one call for it.
  */
 @Composable
-private fun RouteLineWidthSync(style: Style?) {
+private fun RouteLineWidthSync(style: Style?, drive3d: Boolean) {
     val f = app.vela.ui.RouteLineWidth.factor()
-    LaunchedEffect(f, style) {
+    LaunchedEffect(f, style, drive3d) {
+        val switched = DriveLook3d.route != drive3d
+        DriveLook3d.route = drive3d // the 3D drive view's own stripe
         val st = style ?: return@LaunchedEffect
+        if (switched) applyOpenPlacesHidden(st) // and its own share of the fuel stops
         runCatching { applyRouteLineWidth(st, f) }.onFailure { android.util.Log.w("VelaMap", "route line width: ${it.message}") }
     }
 }
@@ -9959,9 +10005,11 @@ private fun syncOnewayTwins(style: StyleLayers) {
  * Minor street names place from z13.5 (Liberty's floor is 15): a symbol layer draws nothing below
  * its own minzoom however wide the line is. Paths keep their higher floor. Our zoom number reads
  * about one lower than Google's for the same extent (512 px tiles).
+ *
+ * The 3D drive view draws them [wider] times that, past the usual limits by [capScale].
  */
-private fun widenStreets(style: StyleLayers) {
-    val scale = roadWidthScale()
+internal fun widenStreets(style: StyleLayers, wider: Double = 1.0, capScale: Double = 1.0) {
+    val scale = roadWidthScale() * wider
     val edges = roadEdgesOn() && !app.vela.ui.MapColors.classic()
     val oneway = Expression.neq(Expression.coalesce(Expression.get("oneway"), Expression.literal(0)), Expression.literal(0))
     runCatching {
@@ -9969,8 +10017,8 @@ private fun widenStreets(style: StyleLayers) {
             val twoWayM = RoadWidths.WIDTH_M.getValue(cls) * scale
             val oneWayM = (RoadWidths.ONEWAY_WIDTH_M[cls] ?: RoadWidths.WIDTH_M.getValue(cls)) * scale
             val zs = (10..40).map { it / 2.0 } // z5 .. z20 every half level
-            fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, realM)
-            fun casingAt(z: Double, realM: Double) = RoadWidths.casing(cls, z, realM, edges)
+            fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, realM, capScale)
+            fun casingAt(z: Double, realM: Double) = RoadWidths.casing(cls, z, realM, edges, capScale)
             // A one-way piece of a major class is usually one carriageway of a divided road, which
             // OSM draws as two ways: each at the whole road's width made a blob twice the road with
             // the route along one side of it (2026-10-03).
@@ -11360,7 +11408,7 @@ private fun routeGradient(
     // texel it covers a little every frame, so the edge glides and still looks hard.
     soft: Float = 0f,
 ): Expression {
-    val freeflow = if (!routeHasSpans) routeInt else ROUTE_FREEFLOW
+    val freeflow = if (!routeHasSpans || DriveLook3d.route) routeInt else ROUTE_FREEFLOW
     // Color AT fraction f (half-open: a stop at b colors [b, next)). Driven part is gray
     // STRICTLY BEFORE p (p == 0 preview paints no gray nub), so the cut lands exactly at p.
     fun colorAt(f: Float): Int {
@@ -12693,14 +12741,14 @@ private const val ROUTE_OUTLINE_LIGHT = "#0e326a"
 private const val ROUTE_OUTLINE_DARK = "#061a45"
 /** Each side of the outline, dp. */
 private const val ROUTE_OUTLINE_DP = 1.25
-private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
+private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = if (DriveLook3d.route) DriveLook3d.routeWidth(f, edge = true) else realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
     -2.0 * ROUTE_OUTLINE_DP * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
 }
 /** Transparent before [p] (the driven part), the outline color after it. */
 private fun routeOutlineGradient(p: Float, dark: Boolean, soft: Float = 0f): Expression =
     if (p >= 1f) Expression.step(Expression.lineProgress(), Expression.color(android.graphics.Color.TRANSPARENT),
         Expression.stop(0.9999f, Expression.color(android.graphics.Color.TRANSPARENT)))
-    else routeGradient(p, android.graphics.Color.parseColor(if (dark) ROUTE_OUTLINE_DARK else ROUTE_OUTLINE_LIGHT), emptyList(),
+    else routeGradient(p, android.graphics.Color.parseColor(if (DriveLook3d.route) DriveLook3d.routeEdge(dark) else if (dark) ROUTE_OUTLINE_DARK else ROUTE_OUTLINE_LIGHT), emptyList(),
         android.graphics.Color.TRANSPARENT, soft = soft)
 
 /** Sets [props] on a route piece and keeps its outline in step: visibility and opacity are copied,
