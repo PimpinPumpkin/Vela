@@ -4061,7 +4061,9 @@ private fun MapSurface(
         // Hide the tapped stop's own badge while it is selected - the red selected-place pin
         // drops at the same coordinate and the two bus glyphs stacked read as a glitch
         // (user 2026-07-13). Structural list equality keeps the identity gate quiet.
-        transitStops = state.transitStops.filter { st -> state.selected?.id != "gtfs:${st.stopId}" && app.vela.ui.TransitLayer.showsStop(st.modes) },
+        transitStops = state.transitStops.mapNotNull { st ->
+            if (app.vela.ui.TransitLayer.showsStop(st.modes)) app.vela.core.data.transit.Transitous.without(st, state.selected?.id) else null
+        },
         onTransitStopTap = vm::onTransitStopTap,
         // Off during a drive, and the open station's badge steps aside for its pin like a stop's.
         bikeStations = when {
