@@ -6217,7 +6217,7 @@ bar.
   stop", which drops the next occurrence through `applyStops`. Adding the place again stays
   possible.
 - The offer is drawn on the map as a red "+" teardrop (`PoiIcons.CANDIDATE_PIN`), by the effect
-  that draws numbered stops and the destination flag.
+  that draws lettered stops (the letters of the editor's rows) and the destination flag.
 - The card keeps above the navigation bar's bottom inset (`WindowInsets.navigationBars`, bottom
   side only), so a 3-button navigation bar does not cover it. With the bar on the side the inset
   is 0 and the landscape column's own padding applies.
@@ -7763,7 +7763,10 @@ are not in the saved-places export.
   the destination, each with a drag handle and a remove button. A removed row goes at once and
   the trip is rerouted on Done. A trip keeps two points, so while only the start and the
   destination are left their remove buttons are not shown (`TripRows.canRemove`), and their
-  space stays.
+  space stays. Stops are lettered A, B and so on (`stopLetter`). The trip's time and length stand
+  under the rows until something is changed.
+- A drive's stops editor (`StopsEditorSheet`) draws the same card (`EditorCard`) with the start and
+  the destination fixed.
 - "Back to start" in the trip editor (issue #929) adds a copy of the first row as the
   destination. Like every edit there it applies on Done. It is hidden when the last row is
   already the first and when the old destination would be an eleventh stop, and with key input

@@ -1933,6 +1933,7 @@ fun MapScreen(
                 onAddStop = vm::beginPickStopFromEditor,
                 onDismiss = vm::closeStopsEditor,
                 modifier = Modifier.align(Alignment.BottomCenter),
+                total = state.activeRoute?.let { (it.durationInTrafficSeconds ?: it.durationSeconds) to it.distanceMeters },
             )
 
             // Tapping "Directions" opens a dedicated panel (popup) — mode tabs, the

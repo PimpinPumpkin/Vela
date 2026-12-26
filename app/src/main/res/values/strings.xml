@@ -1029,6 +1029,8 @@
         <item quantity="other">%d stops left</item>
     </plurals>
     <string name="place_last_available">Last available</string>
+    <!-- Under the stops of a planned trip: its time and its length. -->
+    <string name="stops_total_trip">Total trip: %1$s (%2$s)</string>
     <string name="place_transit_prefer">Prefer</string>
     <string name="transit_min_late">%1$d min late</string>
     <string name="transit_min_early">%1$d min early</string>
