@@ -913,6 +913,7 @@ class MapViewModel @Inject constructor(
             if (app.vela.ui.ContactsSearch.enabled.value) app.vela.data.ContactAddresses.ensureLoaded(appContext)
         }
         restoreParkingSpot() // a saved "parked here" pin survives restarts
+        seedDefaultLists()
         _state.update { it.copy(lists = listStore.lists()) } // user place-lists (issue #1)
         refreshBuildingOverlays() // surface any installed open building overlays for the map to render
         observeConnectivity() // drive the subtle offline indicator (globe-slash + "Offline" in the bar)
@@ -6959,6 +6960,22 @@ class MapViewModel @Inject constructor(
         list.places.filter { it.layer == null || it.layer !in list.hiddenLayers }.map { it.toPlace() } +
             routeRows(list.shapes.filter { it.layer == null || it.layer !in list.hiddenLayers })
 
+    /** Favorites, Want to go and Travel plans, made once, ahead of the user's own lists. One that is deleted stays
+     *  deleted. (Raw prefs: settingsPrefs is declared below init.) */
+    private fun seedDefaultLists() {
+        val prefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("default_lists_seeded", false)) return
+        val have = listStore.lists().mapTo(HashSet()) { it.id }
+        // Each goes to the front, so the last one made is the first.
+        val defaults = listOf(
+            app.vela.core.model.PlaceList(app.vela.core.model.PlaceList.TRAVEL_PLANS, appContext.getString(R.string.list_travel_plans), "luggage", 0xFF1A73E8),
+            app.vela.core.model.PlaceList(app.vela.core.model.PlaceList.WANT_TO_GO, appContext.getString(R.string.list_want_to_go), "flag", 0xFF1E8E3E),
+            app.vela.core.model.PlaceList(app.vela.core.model.PlaceList.FAVORITES, appContext.getString(R.string.list_favorites), "favorite", 0xFFD93025),
+        )
+        defaults.filter { it.id !in have }.forEach { listStore.create(it) }
+        prefs.edit().putBoolean("default_lists_seeded", true).apply()
+    }
+
     /** Sets/clears the owner's note on a place across every list, and reflects it on the
      *  open sheet so the change shows immediately. Keyed by feature id AND place id — the
      *  volatile id alone lost notes on re-resolved chain listings (the Safeway bug). */
@@ -7104,7 +7121,7 @@ class MapViewModel @Inject constructor(
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }
-    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
+    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.SavedActions.starredCount = { _state.value.saved.size }; app.vela.ui.SavedActions.setIcon = ::setPlaceIcon; app.vela.ui.SavedActions.quickSave = { p -> _state.value.saved.firstOrNull { it.id == p.id } }; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
         // The camera chip's ask for this trip ends with the directions.
         viewModelScope.launch {
             _state.map { it.directionsOpen }.distinctUntilChanged().collect { open -> if (!open) cameraRoutePlan.clearAsk() }

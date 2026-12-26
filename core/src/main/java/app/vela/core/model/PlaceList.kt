@@ -108,4 +108,12 @@ data class PlaceList(
 ) {
     /** The custom map's layers, in the order they first appear. */
     val layers: List<String> get() = (places.mapNotNull { it.layer } + shapes.mapNotNull { it.layer }).distinct()
+
+    companion object {
+        /** The lists every install starts with. Fixed ids, so the save sheet can put them first. */
+        const val FAVORITES = "vela:favorites"
+        const val WANT_TO_GO = "vela:want_to_go"
+        const val TRAVEL_PLANS = "vela:travel_plans"
+        val DEFAULT_IDS = listOf(FAVORITES, WANT_TO_GO, TRAVEL_PLANS)
+    }
 }

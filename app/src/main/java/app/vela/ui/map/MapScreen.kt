@@ -6396,6 +6396,7 @@ private val LIST_ICONS: List<Pair<String, androidx.compose.ui.graphics.vector.Im
     "star" to Sym.Star,
     "favorite" to Sym.Favorite,
     "flag" to Sym.Flag,
+    "luggage" to Sym.Luggage,
     "place" to Sym.Place,
     "restaurant" to Sym.Restaurant,
     "car" to Sym.DirectionsCar,
@@ -6407,7 +6408,7 @@ private val LIST_COLORS: List<Long> = listOf(
     0xFF1A73E8, 0xFF00897B, 0xFFE8710A, 0xFFD93025, 0xFF9334E6, 0xFF1E8E3E, 0xFFF9AB00, 0xFF5F6368,
 )
 
-private fun listIcon(key: String): androidx.compose.ui.graphics.vector.ImageVector =
+internal fun listIcon(key: String): androidx.compose.ui.graphics.vector.ImageVector =
     LIST_ICONS.firstOrNull { it.first == key }?.second ?: Sym.Bookmark
 
 // A curated emoji palette for list icons (issue #173) — picked from a D-pad-focusable grid, so
