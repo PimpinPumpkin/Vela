@@ -59,6 +59,9 @@ object DriveActions {
     @Volatile var setVolume: ((Float) -> Unit)? = null
     /** Opens Settings > Navigation with the hub one Back away; Back from the hub is the drive. */
     @Volatile var openNavigationSettings: (() -> Unit)? = null
+
+    /** The same page with one row in view and glowing, by its label. */
+    @Volatile var openNavigationRow: ((String) -> Unit)? = null
 }
 
 /** "Remember for next time" under the drive's avoid chips, off by default: off, a chip holds for

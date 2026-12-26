@@ -2674,6 +2674,30 @@ class GoogleMapsDataSource @Inject constructor(
         ).minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
     }
 
+    override suspend fun departureSeconds(origin: LatLng, destination: LatLng, localEpochSec: Long, likeMeters: Double): Double? {
+        if (app.vela.core.data.NoGoogle.enabled || !app.vela.core.data.RoutingPrefs.googleTraffic || app.vela.core.data.LowDataMode.enabled) return null
+        return io {
+            try {
+                session.ensure()
+                val cal = calibration.current()
+                if (cal.tune("departureChart", 1.0) < 0.5) return@io null
+                val pb = DirectionsPb.build(
+                    origin, destination, TravelMode.DRIVE, cal.directionsPb,
+                    place = app.vela.core.data.DestinationPlaces.at(destination), placeGroup = cal.directionsPlaceGroup,
+                )
+                val at = DirectionsPb.withDeparture(pb, localEpochSec) ?: return@io null
+                DirectionsParser.parse(GoogleResponse.parse(get("${cal.directionsEndpoint}&pb=${at.enc()}", refusals = true)), cal.directionsPaths)
+                    .minByOrNull { kotlin.math.abs(it.distanceMeters - likeMeters) }
+                    ?.let { it.durationInTrafficSeconds ?: it.durationSeconds }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                diag.record("directions", "departure time: ${e.javaClass.simpleName}")
+                null
+            }
+        }
+    }
+
     /** Name a provisional alternate the moment the user picks it to drive, or when it leads a
      *  drive's own answer: built on its own line the way the top route is ([pickedOnLine]), else
      *  its turns named from the map tiles (LineNamer), else the open router snapped through it,

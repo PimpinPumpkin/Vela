@@ -1163,6 +1163,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Android Auto > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Android Auto > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
+| Navigation > Engine type | `EngineType.engine`, `engine_type`, Gas | Which route of a drive gets the leaf (4.9a) |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -5942,6 +5943,82 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9a Lights, stop signs, surface and fuel per route
+
+What both route pickers say about each drive beside its time. The rules are `RouteExtras` and
+`RouteFuel` in `:core` (pure); `RouteExtrasShown.load` works them out for each new list of routes
+while directions are open, and keeps the last 24 by the route's line. Drives under 500 km only.
+
+- **Traffic lights and stop signs.** Read from the region's road file, the one a drive uses, through
+  the same tests as the drive's map (`controlsOnRoute`), one per junction (`JUNCTION_CLUSTER_M`,
+  45 m). Where no region file exists Overpass is asked once per route. With "Use less data" it is
+  not, and a file that is not on the phone is still fetched as a drive would. The lights stand as a
+  drawn light and a number beside the time, the stop signs as words in the list of routes. Not
+  known, or none: nothing.
+- **On the map.** The open route's lights draw on its line from z13.8 (`RouteLightsPreviewEffect`,
+  layer `vela-route-lights`) until the map's own controls begin at z19. In a drive the controls
+  layer draws them (4.9).
+- **Surface.** One Valhalla `trace_attributes` request per route up to 120 km
+  (`ValhallaRouter.surfaceEdges`, a point every 20 m), not with "Use less data". "Includes unpaved
+  roads" needs 400 m and 2% of the trip, "Includes roads in poor condition" (OSM smoothness bad or
+  worse) 1 km and 5%, and gives way to the first. The match must cover 80% of the route.
+- **Label.** At most one per route, on alternatives to the fastest: "Shortest" when it beats the next
+  by 100 m and 2%, "Fewer traffic lights" for the one with the fewest when that is at least 30% and
+  two fewer than the fastest route's.
+- **Fuel.** `RouteFuel.pick` marks one route with a leaf: "Uses less fuel", or "Uses about N% less
+  fuel" from 5% on, in steps of 5. It is an estimate made on the phone, never shown in liters:
+  distance at a consumption for the average speed in traffic, plus a cost per light, stop sign and
+  turn. A term that any route lacks is left out for all. Hills are not in it, and the sheet says so.
+  The route must beat the fastest one (or, when it is the fastest, the best of the others) by 3% and
+  take at most 10% longer. With the sheet open the line says what it is worked out from and leads to
+  the setting.
+- **Engine type** (Settings > Navigation, `EngineType`, pref `engine_type`, Gas): Diesel is 85% of
+  every term, Hybrid 70% of the curve and 40% of a stop, Electric its own curve in kWh, and the
+  words say "energy".
+- **In a drive** (`DriveExtras`): the bottom bar shows the lights still ahead beside the distance and
+  arrival, to the next stop when the figures are the stop's, and counts down as each is passed;
+  nothing when none are left, while paused or off the route. The leaf stands beside the time while
+  the drive is still on the route the picker marked. A reroute or a faster route takes it away.
+- Log, tag `VelaRouteExtras`: length, lights, stop signs and note per route, no coordinates.
+  `RouteExtrasTest`, `RouteFuelTest`, `DriveExtrasTest`.
+
+### 4.9b The drive's sheet: another way to go, notices, the destination, time by departure
+
+The Google-style picker (`GoogleStyleDirectionsPanel`) is one list. Folded it holds the summary: the
+time, the reasons for the route (4.9a), how many notices it has, the way to the other routes and
+"Also consider". Pulled up, the notices come first, then the departure time and what to avoid, the
+destination, the drive time by departure, places along the way and the steps.
+
+- **Also consider** (`AlsoConsider`, pure; `AlsoConsiderCard`): at most one other way, public
+  transport or a walk, with its time, its lines and one badge; a tap opens that tab. Not for a trip
+  with stops or in landscape. Public transport only with both ends in the same one of 335 cities
+  (`ALSO_CONSIDER_CITIES`: center and a reach, 15 km unless a longer one is given), when it takes less
+  than 1.5 times the drive and less than the walk; next to a walk of 20 minutes or less only when it
+  also beats the car. Else a walk of 20 minutes or less, anywhere but within 35 km of the 27 places
+  where a measured sheet had such a walk and no card (`ALSO_CONSIDER_NO_WALK`). A bike is never
+  suggested. The badge is "Faster" (no slower than the car), else "Short walk" (10 minutes or less)
+  or "No transfers" (one ride). The times are the mode tabs' own (`ModeTimes`), so it asks nothing.
+  The limits were fitted to 210 observed car trips in 108 places. The city list is the ones seen
+  there and every city over 300,000 people with a GTFS feed of its own (GeoNames cities15000,
+  CC BY 4.0; the Mobility Database's feed list, CC0), without nine where transit was quick enough and
+  not offered: Cairo, Florence, Istanbul, Kyoto, Osaka, Seattle, Singapore, Taipei, Tokyo, and what
+  lies within 35 km of them. One city is one entry to add.
+- **Notices** (`Route.notes`, `RouteNotices`): Google's remarks on the route as it words them, such
+  as a ferry, a border or another time zone, without the toll one, which stands in the summary; and
+  the railroad crossings on the way, from the road file (4.9a).
+- **The destination** (`DestinationCard`): its name and Google's picture of it from the street, the
+  one on its own page, under the same photo settings. A tap opens Street View there. No picture, no
+  card.
+- **Drive time by departure** (`DepartureTimes`, `DepartureChart`): six half hours, the one before
+  now to two hours ahead. The one we are in is the route's own time in traffic; each of the others is
+  one Google request that names the departure (`DirectionsPb.withDeparture`, the wall clock at the
+  start as `!19m2!2e2!3j`), of whose routes the one closest in length counts. A half hour already
+  past is asked for tomorrow. So opening the sheet asks Google five times, once per route in 20
+  minutes. The chart draws only when all have answered. None for a trip with stops or an avoid, one
+  that starts over 100 km from the phone (the hours are the phone's), one of 500 km or more, with
+  "Use less data", without Google, or with live traffic only on a tap. Dial `departureChart`.
+- `AlsoConsiderTest`, `DepartureTimesTest`, `DirectionsPbTest`, `RouteNotesTest`.
 
 ### 4.10 Trips, replay and demo mode
 
@@ -12883,6 +12960,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `degradedTries` | 6 | 0 to 10, 0 turns the fast heal off | remote+adb | `RecheckDials.kt` | fast-heal re-checks per degraded route, then the normal interval |
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
 | `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
+| `departureChart` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | the five Google requests behind the route sheet's drive time by departure (4.9b); 0 asks none and the chart is gone |
 | `departureTwins` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a run two transit feeds list is one row on a station's board (8, Stops and boards); 0 lists each feed's copy |
 | `detailsCacheSec` | 900 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's details (popular times) are reused |
 | `devCommands` | 0 | switch | adb-only | `DevCommands.kt` | lets the adb developer commands answer and act (14.2, Developer commands) |
