@@ -397,6 +397,12 @@ object PaintedRoads {
     private const val BAND_CLEAR_M = 0.5
     /** A crossing node whose band lands within this of a mapped crossing way's band is that crossing. */
     private const val NODE_DUPLICATE_M = 2.5
+    /** What is left of a line between two crosswalks or two corners, shorter than this, is not drawn: one dash says nothing. */
+    private const val SCRAP_M = 5.0
+    private const val ARROW_MOST_BACK_M = 25.0
+    /** Half an arrow and a little air. */
+    private const val ARROW_HALF_M = 3.0
+    private const val SHORTEN_M = 0.1
     private const val MIN_WALK_M = 2.4
     /** The road is drawn as a surface line 0.6 m wider than its modeled width, so a crossing runs to 0.3 m past the modeled edge: edge to edge of what the app draws. */
     private const val DRAWN_EDGE_M = 0.3
@@ -756,7 +762,14 @@ object PaintedRoads {
     }
 
     /** Whether two crosswalk bands (walks [a1]..[a2] and [b1]..[b2], each [ZEBRA_BAND_M] long across) come within [margin] of each other. */
+    /** Whether two walks go the same way: at a corner the crossing of the other street lies as near. */
+    private fun sameWay(a: List<LatLng>, b: List<LatLng>): Boolean {
+        val d = ((a[0].bearingTo(a[1]) - b[0].bearingTo(b[1])) % 180.0 + 180.0) % 180.0
+        return minOf(d, 180.0 - d) < 40.0
+    }
+
     private fun bandsClash(a1: LatLng, a2: LatLng, b1: LatLng, b2: LatLng, margin: Double): Boolean {
+        if (Math.abs(a1.lat - b1.lat) > 0.0018 || Math.abs(a1.lng - b1.lng) > 0.02) return false // over 200 m: no two walks are that long
         val kx = 111_320.0 * Math.cos(Math.toRadians(a1.lat)); val ky = 110_540.0
         // Most pairs of a box are far apart: the test below on their middles, once without making anything.
         if (Math.hypot((a1.lng + a2.lng - b1.lng - b2.lng) / 2 * kx, (a1.lat + a2.lat - b1.lat - b2.lat) / 2 * ky) >
@@ -830,7 +843,7 @@ object PaintedRoads {
                     if (finalLine[0].distanceTo(finalLine[1]) < MIN_WALK_M) continue
                     val deg = subSq.way?.let { subSq.roadDeg } ?: sq.roadDeg
                     val wHere = subSq.way?.let(widthOf) ?: rw
-                    if (m.source == "node" && idx.any { o -> bandsClash(finalLine[0], finalLine[1], marks[o].points[0], marks[o].points[1], NODE_DUPLICATE_M) }) continue
+                    if (m.source == "node" && idx.any { o -> bandsClash(finalLine[0], finalLine[1], marks[o].points[0], marks[o].points[1], NODE_DUPLICATE_M) && sameWay(finalLine, marks[o].points) }) continue
                     if (!placedFirst) {
                         marks[i] = m.copy(points = finalLine, layer = paintLayer((subSq.way ?: sq.way).tags))
                         idx += i; roadW += wHere; degs[i] = deg
@@ -900,7 +913,13 @@ object PaintedRoads {
                 marks[idx[k]] = m.copy(points = listOf(a0.destinationPoint(step, bearing), b0.destinationPoint(step, bearing)))
                 if (!clashes(k)) break
             }
-            if (!clashes(k)) continue
+            if (!clashes(k)) {
+                // Back to where it is just clear: in quarter meters a few centimeters in the input moved a crosswalk by a quarter.
+                val far = step
+                fun slide(by: Double) { marks[idx[k]] = m.copy(points = listOf(a0.destinationPoint(by, bearing), b0.destinationPoint(by, bearing))) }
+                while (step - 0.05 > far - 0.25) { slide(step - 0.05); if (clashes(k)) { slide(step); break }; step -= 0.05 }
+                continue
+            }
             marks[idx[k]] = m
             val lenI = marks[idx[i]].points[0].distanceTo(marks[idx[i]].points[1]); val lenJ = marks[idx[j]].points[0].distanceTo(marks[idx[j]].points[1])
             val si = if (lenI <= lenJ) i else j
@@ -909,9 +928,9 @@ object PaintedRoads {
             var sm = marks[idx[si]]
             while (bandsClash(sm.points[0], sm.points[1], other.points[0], other.points[1], BAND_CLEAR_M)) {
                 val a = sm.points[0]; val b = sm.points[1]
-                if (a.distanceTo(b) - 0.5 < MIN_WALK_M) { removals += idx[si]; break }
-                sm = if (a.distanceTo(oc) < b.distanceTo(oc)) sm.copy(points = listOf(a.destinationPoint(0.5, a.bearingTo(b)), b))
-                     else sm.copy(points = listOf(a, b.destinationPoint(0.5, b.bearingTo(a))))
+                if (a.distanceTo(b) - SHORTEN_M < MIN_WALK_M) { removals += idx[si]; break }
+                sm = if (a.distanceTo(oc) < b.distanceTo(oc)) sm.copy(points = listOf(a.destinationPoint(SHORTEN_M, a.bearingTo(b)), b))
+                     else sm.copy(points = listOf(a, b.destinationPoint(SHORTEN_M, b.bearingTo(a))))
                 marks[idx[si]] = sm
             }
         }
@@ -1207,7 +1226,7 @@ object PaintedRoads {
         }
         if (!mainlineArrows) intersectionFills(out, roads, jn)
         out += crossMarks
-        medians(out, layouts, roads, jn, allBands, !mainlineArrows, mapRoads, pavement)
+        medians(out, layouts, roads, sideRoads, jn, allBands, !mainlineArrows, mapRoads, pavement)
         return out
     }
 
@@ -1224,10 +1243,11 @@ object PaintedRoads {
         val s0 = if (startJ) bandStop(raw, true, bands) ?: trimS else 0.0
         val s1 = if (endJ) bandStop(raw, false, bands) ?: trimE else 0.0
         val piece = trimEnds(raw, s0, s1) ?: return false
-        if (pathLen(piece) < 2.0) return false
+        if (pathLen(piece) < SCRAP_M) return false
         val plan = PaintedRoadRules.plan(road, PaintedRoadRules.Piece(pathLen(raw), startJ, endJ,
             if (startJ) bandStop(raw, true, bands, justBand = true) else null, if (endJ) bandStop(raw, false, bands, justBand = true) else null))
         for (lp in cutAtBands(piece, bands, PaintedRoadRules.STOP_PAST_BAND_M)) {
+            if (pathLen(lp) < SCRAP_M) continue
             for (ln in plan.lines) out += Mark(ln.kind, lp, ln.offsetM, color = ln.color)
         }
         // A2: arrows only where turn:lanes is tagged. Travel with the way ends at the piece's end; a one-way tagged -1 runs against it.
@@ -1235,16 +1255,19 @@ object PaintedRoads {
         val shortInterior = startJ && endJ && pathLen(raw) < 28.0
         val withWay = if (l.reversed) null else l.turnFwd
         val againstWay = if (l.reversed) l.turnFwd else l.turnBwd
-        if (!shortInterior && endJ && withWay != null) ruleArrows(out, piece, road, plan, withWay, forward = true)
-        if (!shortInterior && startJ && againstWay != null) ruleArrows(out, piece, road, plan, againstWay, forward = false)
+        if (!shortInterior && endJ && withWay != null) ruleArrows(out, piece, road, plan, withWay, forward = true, bands)
+        if (!shortInterior && startJ && againstWay != null) ruleArrows(out, piece, road, plan, againstWay, forward = false, bands)
         return plan.lines.isNotEmpty()
     }
 
     /** A1 and the arrow tree: an arrow in the middle of each listed lane that gets one, [PaintedRoadRules.ARROW_BACK_M] before the lines end. */
     private fun ruleArrows(out: MutableList<Mark>, piece: List<LatLng>, road: PaintedRoadRules.Road, plan: PaintedRoadRules.Plan,
-                           turns: List<String>, forward: Boolean) {
+                           turns: List<String>, forward: Boolean, bands: List<Band>) {
         val toward = if (forward) piece else piece.reversed()
-        val (p, backHeading) = along(toward.reversed(), PaintedRoadRules.ARROW_BACK_M) ?: return
+        val back = toward.reversed()
+        // A second crosswalk may lie where the arrows go: they stand behind it.
+        val (p, backHeading) = generateSequence(PaintedRoadRules.ARROW_BACK_M) { it + 2.0 }.takeWhile { it <= ARROW_MOST_BACK_M }.mapNotNull { along(back, it) }
+            .firstOrNull { (q, _) -> bands.none { it.c.distanceTo(q) < it.halfWalk + 4.0 && Math.abs((q.lng - it.c.lng) * 111_320.0 * Math.cos(Math.toRadians(q.lat)) * it.ux + (q.lat - it.c.lat) * 110_540.0 * it.uy) < bandDepth(2 * it.halfWalk) / 2 + ARROW_HALF_M } } ?: return
         val heading = (backHeading + 180.0) % 360.0
         val maxOff = (road.w / 2.0 - 1.35).coerceAtLeast(0.0)
         turns.forEachIndexed { i, v ->
@@ -1457,8 +1480,10 @@ object PaintedRoads {
     /** Medians: a one-way half of a divided road paired with the opposite-direction half of the same
      *  name 8 to 40 m away; the strip between their ACTUAL drawn surfaces is filled. Each pair is drawn once,
      *  stopping well clear of intersections, crosswalks, and any third road/turn-bay passing between them. */
-    private fun medians(out: MutableList<Mark>, layouts: Map<Way, Layout>, roads: List<Way>, jn: Set<Long>, bands: List<Band>, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean) {
-        val halves = roads.filter { w -> layouts[w]?.oneway == true && w.tags["name"] != null }
+    private fun medians(out: MutableList<Mark>, layouts: Map<Way, Layout>, streets: List<Way>, sideRoads: List<Way>, jn: Set<Long>, bands: List<Band>, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean) {
+        // A driveway or an alley between two halves counts too: no strip is laid over it.
+        val roads = streets + sideRoads
+        val halves = streets.filter { w -> layouts[w]?.oneway == true && w.tags["name"] != null }
         if (halves.size < 2) return
         val cell = 0.0006
         val grid = HashMap<Long, MutableList<Int>>()
@@ -1485,7 +1510,7 @@ object PaintedRoads {
             val seenJn = HashSet<Long>()
             for (w in roads) for (p in w.points) { val k = key(p); if (k in jn && seenJn.add(k)) jnPts += p }
         }
-        val surfaceW = DoubleArray(roads.size) { drawnSurfaceWidth(roads[it], layouts.getValue(roads[it]), ruledBrowse, mapRoads, pavement) }
+        val surfaceW = DoubleArray(roads.size) { i -> layouts[roads[i]]?.let { drawnSurfaceWidth(roads[i], it, ruledBrowse, mapRoads, pavement) } ?: SERVICE_M }
         val halfW = DoubleArray(halves.size) { drawnSurfaceWidth(halves[it], layouts.getValue(halves[it]), ruledBrowse, mapRoads, pavement) }
         for ((ai, a) in halves.withIndex()) {
             val la = layouts.getValue(a)
@@ -1494,7 +1519,7 @@ object PaintedRoads {
             if (total < 30) continue
             val run = ArrayList<LatLng>(); var runW = 0.0; var runN = 0
             fun flush() {
-                if (run.size >= 2) out += Mark(Kind.MEDIAN, ArrayList(run), widthM = (runW / runN).coerceIn(1.2, 14.0))
+                if (run.size >= 2) out += Mark(Kind.MEDIAN, ArrayList(run), widthM = runW.coerceIn(1.2, 14.0))
                 run.clear(); runW = 0.0; runN = 0
             }
             var m = 12.0
@@ -1527,7 +1552,8 @@ object PaintedRoads {
                 if (bq != null) {
                     val bWay = halves[bq.third]
                     val gap = bq.second - halfW[ai] / 2.0 - halfW[bq.third] / 2.0
-                    val mid = LatLng((p.lat + bq.first.lat) / 2, (p.lng + bq.first.lng) / 2)
+                    val f = ((halfW[ai] + gap) / 2.0 / bq.second).coerceIn(0.0, 1.0) // half way between the two curbs, not between the middles of a wide and a narrow half
+                    val mid = LatLng(p.lat + (bq.first.lat - p.lat) * f, p.lng + (bq.first.lng - p.lng) * f)
                     val nearJn = jnPts.any { it.distanceTo(mid) < 14.0 }
                     val nearBand = bands.any { it.c.distanceTo(mid) < it.halfWalk + 5.0 }
                     var blockedByOther = false
@@ -1537,7 +1563,7 @@ object PaintedRoads {
                             for (ri in allRoadGrid[(mLat + dy) * 10_000_000L + (mLng + dx)] ?: continue) {
                                 val r = roads[ri]
                                 if (r === a || r === bWay) continue
-                                val clearance = surfaceW[ri] / 2.0 + 1.0
+                                val clearance = surfaceW[ri] / 2.0 + gap / 2.0 // its pavement would lie under the strip
                                 for (j in 0 until r.points.size - 1) {
                                     if (mid.distanceTo(nearestOnSeg(mid, r.points[j], r.points[j + 1])) < clearance) {
                                         blockedByOther = true
@@ -1548,7 +1574,8 @@ object PaintedRoads {
                         }
                     }
                     if (gap >= 1.5 && !nearJn && !nearBand && !blockedByOther) {
-                        run += mid; runW += gap; runN++
+                        if (runN > 0 && abs(gap - runW) > 2.5) flush()
+                        run += mid; runW = if (runN == 0) gap else minOf(runW, gap); runN++ // as wide as the gap at its narrowest
                     } else flush()
                 } else flush()
                 m += 15.0

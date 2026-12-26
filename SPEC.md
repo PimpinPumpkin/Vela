@@ -8315,6 +8315,9 @@ z14.2. The sizes and which road has which line were measured on the street paint
   `ZEBRA_BAR_M` 0.86 m wide every `ZEBRA_STEP_M` 1.50 m, `bandDepth` 3.6 to 5.2 m deep. A crossing
   tagged unmarked has none. Lane and center lines stop before a crosswalk, else 8 to 22 m short of an
   intersection by the width of the road that crosses.
+  intersection by the width of the road that crosses. A line left under 5 m is not drawn, arrows stand
+  behind a second crosswalk where one lies at their place, and a median strip lies half way between the
+  two curbs, as wide as the gap at its narrowest, never over a road or a lane in between.
 - **Which road has which line** (`PaintedRoadRules`, `PaintConvention`). Lane lines need a lane count or
   turn lanes in the tags. A center line is yellow in the Americas and white elsewhere, and outside the US
   and Canada a street under secondary class has one only when it is tagged. Plazas, pavers, covered and
