@@ -45,6 +45,10 @@ interface FoodInspectionSource {
     fun covers(lat: Double, lng: Double, country: String?): Boolean
     /** A host that sleeps between visitors and then needs many seconds for its first answer: the source after it is asked beside it and shown until it answers. */
     val slowStart: Boolean get() = false
+    /** The whole list ships inside the app: its answer takes a few milliseconds and is never kept, so that a newer build's list or matching shows at once. */
+    val inApp: Boolean get() = false
+    /** A list inside the app that names hotels too: it is asked for a hotel as well, which no source on the network is ([FoodInspections.listed]). */
+    val listsHotels: Boolean get() = false
     suspend fun lookup(name: String, address: String?, lat: Double, lng: Double): InspectionRecord?
 }
 

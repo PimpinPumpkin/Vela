@@ -321,6 +321,18 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
         }
     }
 
+    /**
+     * A hotel, resort or guest house: only the lists inside the app that name such houses ([FoodInspectionSource.listsHotels]) are read. No request leaves the phone and nothing is
+     * saved, because the answer is there at once; null for all but the few that are listed.
+     */
+    suspend fun listed(name: String, address: String?, lat: Double, lng: Double, nativeName: String? = null): InspectionRecord? {
+        val lists = covering(address, lat, lng).filter { it.listsHotels }
+        for (n in listOfNotNull(name, nativeName?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) })) {
+            for (src in lists) ask(src, n, address, lat, lng).record?.let { return it }
+        }
+        return null
+    }
+
     private val waiting = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CopyOnWriteArrayList<(InspectionRecord) -> Unit>>()
     private val quick = java.util.concurrent.ConcurrentHashMap<String, InspectionRecord>()
 
@@ -368,7 +380,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
                 failed = failed || a.failed
                 if (a.record != null) {
                     // the stand-in for a source that failed is not kept: the next opening asks that one again
-                    if (a.failed) unanswered[key] = Triple(System.currentTimeMillis(), fp, a.record) else cache.put(key, a.record, fp)
+                    if (a.failed) unanswered[key] = Triple(System.currentTimeMillis(), fp, a.record) else if (!src.inApp) cache.put(key, a.record, fp)
                     return a.record
                 }
             }
@@ -449,7 +461,9 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
     /** The answer already held (a hit or a miss), without any request; null when it has to be asked. */
     internal fun known(name: String, address: String?, lat: Double, lng: Double, nativeName: String? = null): InspectionCache.Found? {
         val covering = covering(address, lat, lng)
-        return cache.get(key(name, lat, lng), fingerprint(name, address, nativeName, covering)) ?: cache.near(name.lowercase(), lat, lng)
+        val held = cache.get(key(name, lat, lng), fingerprint(name, address, nativeName, covering)) ?: cache.near(name.lowercase(), lat, lng)
+        // a record saved by an older build from a list that ships in the app: the list is read again
+        return held?.takeUnless { h -> h.record != null && sources.any { it.inApp && it.id == h.record.sourceId } }
     }
 
     /** With the [address] a place at a state line is covered only by its own state's sources, as in [lookup]. */
@@ -473,6 +487,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
                 UkFsaSource(fetcher), NycSource(fetcher), ChicagoSource(fetcher), TorontoSource(fetcher), SanFranciscoSource(fetcher), AustinSource(fetcher),
             ) +
                 genericInspectionSources(http) + // official feeds read by the generic readers (InspectionAuthorities.kt)
+                listedSources() + indicSources() + // lists that ship in the app (InspectionListed.kt, InspectionIndic.kt)
                 hyg2Sources(http) + // Durham, Grand Erie, Vancouver Coastal, Windsor-Essex, Interior Health and Eastern Ontario (InspectionOntarioBc.kt); the authorities' own portals come before the Pass or Fail aggregator
                 listOf(PassOrFailSource(http), OpenWarningSource(http), OivakarttaSource(http), TaiwanHygieneSource(), TaiwanNationalHygieneSource(), NswPenaltySource(), SfaSafeSource(http), FehdSuspensionSource(http)) +
                 europeInspectionSources(http) + // Stockholm, Linkoping and the bundled enforcement lists (InspectionEurope.kt)

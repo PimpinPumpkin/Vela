@@ -108,7 +108,9 @@ internal class TennesseeSource(
 /** India, FSSAI Hygiene Rating register: a POST form search by eatery name and state; only premises that earned a rating are listed (a certified list). */
 internal class FssaiSource(private val http: InspectionHttp) : FoodInspectionSource {
     override val id = "in-fssai-hygiene"
-    override fun covers(lat: Double, lng: Double, country: String?) = bbox(lat, lng, 6.5, 68.0, 35.7, 97.5)
+    /** The rectangle holds Dhaka, Kathmandu, Colombo and Lahore too: a place inside another country's outline is not asked for here. */
+    override fun covers(lat: Double, lng: Double, country: String?) =
+        bbox(lat, lng, 6.5, 68.0, 35.7, 97.5) && app.vela.core.safety.SafetyCountryOutlines.isoAt(lat, lng).let { it == null || it == "IN" }
 
     override suspend fun lookup(name: String, address: String?, lat: Double, lng: Double): InspectionRecord? {
         val form = http as? InspectionForm ?: return null

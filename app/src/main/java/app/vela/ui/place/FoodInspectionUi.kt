@@ -127,6 +127,14 @@ object FoodInspectionNotes {
         app.vela.core.inspect.InspectionFoodPlace.isFoodPlace(listOf(place.category), place.placeType),
     )
 
+    /** A hotel or guest house that is no food place: only the lists inside the app are read for it, so no source on the network hears of it. */
+    fun lodging(place: Place): Boolean = allowed() && !place.id.startsWith("pin:") && !isFood(place) &&
+        app.vela.core.inspect.InspectionFoodPlace.isLodging(place.category, place.placeType)
+
+    suspend fun listed(place: Place): InspectionRecord? = withContext(Dispatchers.IO) {
+        repository.listed(place.name, place.address, place.location.lat, place.location.lng, place.nativeName)
+    }
+
     /** One VelaInspect line for a lookup that never ran: the reason only, never a name or a position. */
     fun logSkip(reason: String) { android.util.Log.i("VelaInspect", "skip reason=$reason") }
 
@@ -298,6 +306,7 @@ private val INSPECTION_INFO_TEXT: androidx.compose.ui.text.TextStyle
 internal fun FoodInspectionRow(place: Place, dark: Boolean, ink: Color, dim: Color) {
     val skip = FoodInspectionNotes.skipReason(place)
     LaunchedEffect(place.id, skip) { if (skip != null) FoodInspectionNotes.logSkip(skip) }
+    if (skip != null && FoodInspectionNotes.lodging(place)) return ListedHotelRow(place, dark, ink, dim)
     if (skip != null) return
     val allowed = FoodInspectionNotes.allowed()
     var rec by remember(place.id, place.location.lat, place.location.lng, allowed) { mutableStateOf<InspectionRecord?>(null) }
@@ -305,7 +314,19 @@ internal fun FoodInspectionRow(place: Place, dark: Boolean, ink: Color, dim: Col
     LaunchedEffect(place.id, place.location.lat, place.location.lng, place.name, place.address, place.nativeName, allowed) {
         rec = FoodInspectionNotes.lookup(place) { rec = it }
     }
-    val r = rec ?: return
+    FoodInspectionCard(rec ?: return, place, dark, ink, dim)
+}
+
+/** A hotel's row: drawn only when a list inside the app names the hotel. */
+@Composable
+private fun ListedHotelRow(place: Place, dark: Boolean, ink: Color, dim: Color) {
+    var found by remember(place.id) { mutableStateOf<InspectionRecord?>(null) }
+    LaunchedEffect(place.id, place.name, place.address, place.nativeName) { found = FoodInspectionNotes.listed(place) }
+    FoodInspectionCard(found ?: return, place, dark, ink, dim)
+}
+
+@Composable
+private fun FoodInspectionCard(r: InspectionRecord, place: Place, dark: Boolean, ink: Color, dim: Color) {
     val cardShape = RoundedCornerShape(16.dp)
     val fill = inspectionCardFill(dark)
     val sub = FoodInspectionLogic.secondLine(r)
