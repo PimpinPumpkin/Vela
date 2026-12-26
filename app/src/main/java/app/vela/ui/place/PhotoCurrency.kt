@@ -69,39 +69,6 @@ internal object PhotoCurrency {
     }
 }
 
-/**
- * The text the overlay draws: with [textOn] the translation, and on a price line the price swapped into it (or the line's own
- * text with the price swapped when the translation no longer carries the figures); without it only the price lines, each as its own
- * block so the existing fit rules apply to the price alone. Null when there is nothing to draw.
- */
-internal fun composePricedText(text: PhotoText?, textOn: Boolean, patches: Map<Int, PricePatch>?): PhotoText? {
-    if (text == null) return null
-    if (patches == null) return if (textOn) text else null
-    val lines = text.lines.mapIndexed { i, line ->
-        val patch = patches[i]
-        when {
-            patch != null -> {
-                val t = if (textOn && line.translated.isNotBlank()) swapPrices(line.translated, patch) ?: patch.lineText else patch.lineText
-                line.copy(translated = t, paragraph = if (textOn) line.paragraph else -1)
-            }
-            textOn -> line
-            else -> line.copy(translated = "", paragraph = -1)
-        }
-    }
-    return text.copy(lines = lines)
-}
-
-/** [translated] with each original price replaced by its conversion; null when the translation no longer holds one of them. */
-internal fun swapPrices(translated: String, patch: PricePatch): String? {
-    var t = translated
-    for ((orig, rep) in patch.swaps) {
-        val i = t.indexOf(orig)
-        if (i < 0) return null
-        t = t.replaceRange(i, i + orig.length, rep)
-    }
-    return t
-}
-
 /** The Home currency picker's list: the currencies the saved ECB rates carry, by name; the pick itself stays listed even before any rates are saved. */
 internal object PhotoCurrencyList {
     suspend fun codes(context: Context, chosen: String): List<String> {

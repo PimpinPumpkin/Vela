@@ -12,6 +12,7 @@ import app.vela.core.phototext.OfflineOcrMath
 import app.vela.core.phototext.OfflineParagraphs
 import app.vela.core.phototext.OfflinePhotoPolicy
 import app.vela.core.phototext.PhotoBilingual
+import app.vela.core.phototext.PhotoCents
 import app.vela.core.phototext.PhotoNotice
 import app.vela.core.phototext.PhotoNotices
 import app.vela.core.phototext.PhotoText
@@ -51,7 +52,7 @@ internal object OfflinePhotoTranslate {
     val notice = mutableStateOf<PhotoNotice?>(null)
 
     @Synchronized private fun store(context: Context): PhotoTextStore =
-        store ?: PhotoTextStore(java.io.File(context.cacheDir, "photo-translations.json")).also { store = it }
+        store ?: PhotoTextStore(java.io.File(context.cacheDir, "photo-translations-2.json")).also { store = it }
 
     /**
      * Translates the photo at [url] into [target]. [explicitLang] is the source language the user picked, [country] the
@@ -80,7 +81,7 @@ internal object OfflinePhotoTranslate {
                 if (lines.isEmpty()) return@withContext PhotoTranslateResult.NoText
                 if (readOnly) {
                     val read = PhotoText(lines.map { OfflineOcrMath.toPhotoLine(it, "", bmp.width, bmp.height) }, "", target)
-                    val done = withContext(Dispatchers.Default) { withSampledBackgrounds(read, bmp) }
+                    val done = PhotoCents.fix(read, PhotoMenuPaint.pixelsOf(bmp), bmp.width, bmp.height)
                     store(context).put(url, READ_ONLY, "", done)
                     return@withContext PhotoTranslateResult.SameLanguage(done)
                 }
@@ -91,18 +92,18 @@ internal object OfflinePhotoTranslate {
                     notice.value = PhotoNotices.missing(OfflinePhotoAddon.manifest, installed, script, target, hint)
                     return@withContext PhotoTranslateResult.NeedsDownload
                 }
-                val out = PhotoBilingual.apply(
-                    translateLines(context, pack, lines, bmp.width, bmp.height), target, bmp.width.toFloat() / bmp.height.coerceAtLeast(1),
-                )
+                // Small raised cents are read as plain digits: the photo's own pixels give them their point back.
+                val read = PhotoCents.fix(translateLines(context, pack, lines, bmp.width, bmp.height), PhotoMenuPaint.pixelsOf(bmp), bmp.width, bmp.height)
+                val out = PhotoBilingual.apply(read, target, bmp.width.toFloat() / bmp.height.coerceAtLeast(1), split = false)
                 android.util.Log.i(
                     PHOTO_TRANSLATE_TAG,
                     "done ms=${android.os.SystemClock.elapsedRealtime() - t0} read_ms=${tRead - t0} lines=${lines.size} pack=${pack.id} " +
                         "translated=${out.translated} already_there=${out.skippedBilingual}",
                 )
                 val done = when {
-                    out.translated == 0 && out.skippedBilingual > 0 -> withContext(Dispatchers.Default) { withSampledBackgrounds(out.text, bmp) }.asSameLanguage()
+                    out.translated == 0 && out.skippedBilingual > 0 -> out.text.asSameLanguage()
                     out.text.lines.all { it.translated.isBlank() } -> return@withContext PhotoTranslateResult.NoText
-                    else -> withContext(Dispatchers.Default) { withSampledBackgrounds(out.text, bmp) }
+                    else -> out.text
                 }
                 store(context).put(url, target, explicitLang.orEmpty(), done)
                 if (done.isSameLanguageOnly) PhotoTranslateResult.SameLanguage(done) else PhotoTranslateResult.Success(done)
@@ -117,35 +118,6 @@ internal object OfflinePhotoTranslate {
         }
     }
 
-    /** Samples each line's local background from the photo itself. */
-    private fun withSampledBackgrounds(text: PhotoText, bitmap: Bitmap): PhotoText {
-        val w = bitmap.width; val h = bitmap.height
-        if (w <= 0 || h <= 0 || text.lines.isEmpty()) return text
-        val pixels = IntArray(w * h)
-        runCatching { bitmap.getPixels(pixels, 0, w, 0, 0, w, h) }.onFailure { return text }
-        val lines = text.lines.map { line ->
-            // The ring is read around the clamped, rotated box, so a tilted banner samples its own banner.
-            val q = clampQuadToPhoto(line.quad) ?: return@map line.copy(sampledBackgroundArgb = null, sampledGradientEndArgb = null)
-            val b = rotatedBoundsPx(q, w, h)
-            val ring = patchRingPx(q.height * h)
-            // Uniform ring: its median; busy ring: the background cluster inside the box. The ink rides in textColorArgb.
-            val look = decideLineLook(pixels, w, h, b[0], b[1], b[2], b[3], ring, line.textColorArgb)
-            val ink = inkStats(pixels, w, h, b[0], b[1], b[2], b[3])
-            val fill = look.fillArgb?.let { f -> if (look.fillEndArgb == null) refinedFill(pixels, w, h, b[0], b[1], b[2], b[3], ring, f) else f }
-            line.copy(sampledBackgroundArgb = fill, sampledGradientEndArgb = look.fillEndArgb, textColorArgb = solidInk(look, fill, pixels, w, h, b),
-                inkRunPx = ink.strokePx, letterGap = ink.gapRel)
-        }
-        return text.copy(lines = lines)
-    }
-
-    /** The line's own type color (stroke cores), contrast-checked against its fill; the cluster median when no core is found. */
-    private fun solidInk(look: LineLook, fill: Long?, pixels: IntArray, w: Int, h: Int, b: IntArray): Long {
-        if (fill == null) return look.inkArgb
-        val core = solidInkArgb(pixels, w, h, b[0], b[1], b[2], b[3], fill) ?: return look.inkArgb
-        return readableInk(fill, core)
-    }
-
-
     /** Paragraphs are translated whole, then dealt back onto their lines (see [OfflineParagraphs]). */
     private suspend fun translateLines(
         context: Context, pack: app.vela.core.phototext.OfflineAddonPack, lines: List<OfflineLine>, w: Int, h: Int,
@@ -158,12 +130,14 @@ internal object OfflinePhotoTranslate {
             val parts = OfflineParagraphs.splitTranslation(outs.getOrElse(pi) { "" }, p.map { lines[it].text })
             p.forEachIndexed { k, li -> translated[li] = parts.getOrElse(k) { "" } }
         }
-        val photoLines = lines.mapIndexed { i, l -> OfflineOcrMath.toPhotoLine(l, translated[i].orEmpty(), w, h) }
+        val paragraphOf = IntArray(lines.size) { -1 }
+        paras.forEachIndexed { pi, p -> for (li in p) paragraphOf[li] = pi }
+        val photoLines = lines.mapIndexed { i, l -> OfflineOcrMath.toPhotoLine(l, translated[i].orEmpty(), w, h).copy(paragraph = paragraphOf[i]) }
         return PhotoText(photoLines, pack.from, pack.to)
     }
 
     /** The viewer's own cached copy when there is one ; the photo is never uploaded. */
-    private suspend fun loadBitmap(context: Context, url: String): Pair<Bitmap, Boolean>? {
+    suspend fun loadBitmap(context: Context, url: String): Pair<Bitmap, Boolean>? {
         val request = ImageRequest.Builder(context).data(url).allowHardware(false).memoryCachePolicy(CachePolicy.READ_ONLY).build()
         val result = coil.Coil.imageLoader(context).execute(request)
         if (result !is SuccessResult) return null

@@ -91,14 +91,15 @@ object PriceDetector {
 
     /** Full-width digits and separators read as their ASCII forms; one char for one char, so every offset still fits the caller's text. */
     private fun halfWidth(s: String): String =
-        if (s.none { it in '０'..'９' || it == '，' || it == '．' || it == '＄' }) s
+        if (s.none { it.code >= 0x600 && (it.isDigit() || it in "，．＄٫٬") }) s
         else String(CharArray(s.length) { i ->
             when (val c = s[i]) {
                 in '０'..'９' -> '0' + (c - '０')
-                '，' -> ','
-                '．' -> '.'
+                '，', '٬' -> ','
+                '．', '٫' -> '.'
                 '＄' -> '$'
-                else -> c
+                // Arabic, Persian, Hindi, Thai digits too: a figure left in them has no number value and threw.
+                else -> if (c.code >= 0x600 && c.isDigit()) '0' + Character.digit(c, 10) else c
             }
         })
 

@@ -65,7 +65,10 @@ object PhotoBilingual {
     private fun latinWord(s: String) = Regex("\\p{IsLatin}{3,}").containsMatchIn(s)
 
     /** True when the line's own text is in the target language (by its known language, else by script). */
-    fun isTargetLine(line: PhotoLine, target: String): Boolean {
+    fun isTargetLine(whole: PhotoLine, target: String): Boolean {
+        // A web address in a foreign line has more Latin letters than the line has words: it does not count. A bare address needs no translation.
+        val line = if (WEB.containsMatchIn(whole.original)) whole.copy(original = WEB.replace(whole.original, " ")) else whole
+        if (line !== whole && line.original.none { it.isLetter() }) return true
         if (romanizedMix(line)) return false
         val t = langScript(target) ?: Script.LATIN
         val own = scriptOf(line.original)
@@ -87,9 +90,13 @@ object PhotoBilingual {
     }
 
     /** A line that holds both foreign letters and a target-language word (a heading printed in two languages). */
-    private fun selfBilingual(line: PhotoLine, target: String): Boolean {
+    private fun selfBilingual(whole: PhotoLine, target: String): Boolean {
         val t = langScript(target) ?: Script.LATIN
         if (t != Script.LATIN) return false
+        // A web address or a sign's short Latin word ("BBQ") inside a foreign sentence is no translation of the sentence.
+        val line = whole.copy(original = WEB.replace(whole.original, " "))
+        val han = line.original.count { it.code >= 0x2E80 && it.isLetter() }
+        if (line.original.count { it.isLetter() && it.code < 0x250 } < 1.5f * han) return false
         val foreign = line.original.any { it.isLetter() && it.code >= 0x250 && it.code !in 0x1E00..0x1EFF }
         if (!foreign || !latinWord(line.original)) return false
         // A Latin part that only reads the foreign part aloud (pinyin, romaja) is not the target language: the line still needs its translation.
@@ -247,25 +254,46 @@ object PhotoBilingual {
     ) {
     }
 
+    private val WEB = Regex("(?i)\\S*(?:www\\.|https?:|@|\\.(?:com|net|org|ca|jp|kr|cn|tw|hk|fr|de|it|es|info|shop)\\b)\\S*")
+    private val PLAIN = setOf("the", "and", "with", "for", "from", "our", "new", "set", "menu", "special", "restaurant")
+
+    /** The share of words two English texts have in common, five letters deep, plain words aside ("Pearl milk tea" and "Bubble Milk Tea": two of three). */
+    private fun sharedWords(a: String, b: String): Float {
+        fun stems(s: String) = s.lowercase().split(Regex("[^\\p{L}]+")).filter { it.length >= 3 && it !in PLAIN }.map { it.take(5) }.toSet()
+        val x = stems(a); val y = stems(b)
+        return if (x.isEmpty() || y.isEmpty()) 0f else y.count { it in x }.toFloat() / min(x.size, y.size)
+    }
+
     /**
      * Returns [text] with every line that must stay as photographed cleared (blank translation, paragraph -1) and the paragraphs
-     * of the rest split by column. [aspect] is the photo's width over height.
+     * of the rest split by column. [aspect] is the photo's width over height. English beside a line leaves the line alone when it says
+     * the same thing, or when the photo prints most of its lines that way; one English slogan under a headline does not.
      */
-    fun apply(text: PhotoText, target: String, aspect: Float = 1f, trace: ((String) -> Unit)? = null): Outcome {
+    fun apply(text: PhotoText, target: String, aspect: Float = 1f, split: Boolean = true, trace: ((String) -> Unit)? = null): Outcome {
         val lines = text.lines
         val boxes = lines.map { box(it) }
         val isTarget = lines.map { isTargetLine(it, target) }
-        val targetIdx = lines.indices.filter { isTarget[it] && latinOrTargetWord(lines[it], target) }
+        val targetIdx = lines.indices.filter { isTarget[it] && latinOrTargetWord(lines[it], target) && !WEB.containsMatchIn(lines[it].original) }
         val foreignIdx = lines.indices.filter { !isTarget[it] && lines[it].original.any { c -> c.isLetter() } }
         var source = 0; var skipped = 0; var roman = 0; var done = 0; var unread = 0
         val langs = HashSet<String>()
         val cleared = BooleanArray(lines.size)
+        val named = foreignIdx.filter { lines[it].original.count { c -> c.isLetter() } >= 2 }
+        val partner = foreignIdx.associateWith { targetNeighborTest(it, lines, boxes, targetIdx, foreignIdx, aspect, trace) }
+        val pairs = named.count { partner[it] != null }
+        val throughout = pairs >= 3 && pairs * 2 >= named.size
+        fun says(i: Int): Boolean = lines[i].translated.isBlank() || targetIdx.any { t ->
+            // One common word is enough between lines of one size; a small slogan under a big headline must say half of it.
+            val alike = min(boxes[i].h, boxes[t].h) >= 0.6f * max(boxes[i].h, boxes[t].h)
+            val common = if (stacked(boxes[i], boxes[t]) || sameRow(boxes[i], boxes[t])) sharedWords(lines[i].translated, lines[t].original) else 0f
+            common >= 0.5f || (alike && common > 0f)
+        }
         for (i in lines.indices) {
             val ln = lines[i]
             if (isTarget[i]) continue
             if (ln.original.none { it.isLetter() }) continue
             source++
-            val why = if (selfBilingual(ln, target)) "self-bilingual" else targetNeighborTest(i, lines, boxes, targetIdx, foreignIdx, aspect, trace)
+            val why = if (selfBilingual(ln, target)) "self-bilingual" else partner[i]?.takeIf { throughout || says(i) }
             if (why != null) { trace?.invoke("skip[$i] '${ln.original}' lang=${ln.sourceLanguage} tr='${ln.translated}': $why"); cleared[i] = true; skipped++; continue }
             trace?.invoke("keep[$i] '${ln.original}' lang=${ln.sourceLanguage} tr='${ln.translated}'")
             if (ln.sourceLanguage.isNotEmpty()) langs += ln.sourceLanguage.substringBefore('-').lowercase()
@@ -282,7 +310,7 @@ object PhotoBilingual {
             cleared[j] = true; trace?.invoke("clear[$j] '${lines[j].original}': its translation belongs to a skipped paragraph")
         }
         val kept = lines.mapIndexed { i, l -> if (cleared[i]) l.copy(translated = "", paragraph = -1) else l }
-        return Outcome(text.copy(lines = splitParagraphsByColumn(kept)), source, skipped, roman, done, unread, langs.size)
+        return Outcome(text.copy(lines = if (split) splitParagraphsByColumn(kept) else kept), source, skipped, roman, done, unread, langs.size)
     }
 
     /** An amount: one number with at most one short unit or currency word before or after it ("8500 won", "50 yen", "USD 12.5"). */

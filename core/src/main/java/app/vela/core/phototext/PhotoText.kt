@@ -43,6 +43,8 @@ data class PhotoLine(
     val letterGap: Float = 0f,
     /** The language of this line when it is known on its own, else empty. */
     val sourceLanguage: String = "",
+    /** The reading of this line's prices is not to be relied on ([PhotoCents]). */
+    val unsure: Boolean = false,
 )
 
 /** The text of one photo, line by line, with its translation. */

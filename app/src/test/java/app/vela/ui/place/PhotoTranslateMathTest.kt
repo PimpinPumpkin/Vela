@@ -18,21 +18,6 @@ class PhotoTranslateMathTest {
         assertTrue(lineRevealAlpha(0.2f, 0.5f) > lineRevealAlpha(0.8f, 0.5f))
     }
 
-    @Test fun fittedFontFillsHeightAndNeverOverflowsWidth() {
-        // Text 200x20 at 100 px in a 100x10 quad: height wants 50 px, width wants 50 px.
-        assertEquals(50f, fittedFontPx(200f, 20f, 100f, 100f, 10f), 0.001f)
-        // Wide quad, short height: height rules.
-        assertEquals(50f, fittedFontPx(200f, 20f, 100f, 1000f, 10f), 0.001f)
-    }
-
-    @Test fun ellipsizeOnlyAsLastResort() {
-        val measure = { s: String -> s.length * 10f }
-        assertEquals("short", ellipsizeToFit("short", 100f, measure))
-        val cut = ellipsizeToFit("a very long translation", 50f, measure)
-        assertTrue(cut.endsWith("…"))
-        assertTrue(measure(cut) <= 50f)
-    }
-
     @Test fun animationConstantsMatchSpec() {
         assertEquals(450, PhotoTranslateAnim.SWEEP_MS)
         assertEquals(120, PhotoTranslateAnim.LINE_FADE_MS)

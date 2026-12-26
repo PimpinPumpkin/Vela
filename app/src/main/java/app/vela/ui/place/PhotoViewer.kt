@@ -204,6 +204,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
         val liveUrls by androidx.compose.runtime.rememberUpdatedState(urls)
         val zoomed = remember { BooleanArray(1) } // the current page is pinched in
         val zoomReset = remember { mutableIntStateOf(0) }
+        val textTap = remember { PhotoTextTap() } // a tap on a translated text opens its card instead of turning the page
         HorizontalPager(
             state = pager,
             // A tap changes the photo in one frame, no slide, to the next one
@@ -224,7 +225,9 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                         if (!still) { tapJob[0]?.cancel(); break } // a swipe/pinch/long-press owns the gesture
                         if (!ch.pressed) {
                             if (ch.uptimeMillis - down.uptimeMillis < 400) {
-                                if (zoomed[0]) {
+                                if (textTap.handler?.invoke(down.position) == true) {
+                                    // the translated text under the finger took it
+                                } else if (zoomed[0]) {
                                     zoomReset.intValue++
                                 } else {
                                     val back = photoTapGoesBack(down.position.x, size.width.toFloat())
@@ -364,8 +367,8 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                     onSameLanguage = { translate.untranslated(context, page, pager.currentPage, it) },
                     explicitLang = translate.pickedLanguage, country = translate.country,
                     translateIt = translate.on, prices = plan?.patches,
+                    taps = textTap.takeIf { page == pager.currentPage },
                 )
-                if (translate.shown(page) == null) PhotoPriceOverlay(translate.lines(page), plan?.patches, imageSize, { scale }, { offset }, { dismiss.value })
             }
         }
         ViewerChromeLayer(
