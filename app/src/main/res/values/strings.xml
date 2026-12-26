@@ -792,6 +792,11 @@
     <string name="nav_maneuver_continue">Continue</string>
     <string name="nav_gps_lost">Searching for GPS…</string>
     <string name="nav_compound_then">then</string>
+    <!-- %1$s = a distance, "350 ft" -->
+    <string name="nav_walk_on">Walk the last %1$s</string>
+    <!-- %1$s = a time, "5 min" -->
+    <string name="car_walk_included">Includes a %1$s walk to your car</string>
+    <string name="car_walk_from_here">Drive from here</string>
     <string name="nav_turn_may_be_banned">This turn may not be allowed. Check the signs.</string>
     <string name="nav_turn_may_be_banned_short">may not be allowed</string>
     <string name="nav_preview_tap_resume">Preview, tap to resume</string>

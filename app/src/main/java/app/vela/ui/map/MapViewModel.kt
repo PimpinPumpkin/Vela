@@ -1373,6 +1373,11 @@ class MapViewModel @Inject constructor(
                 }
                 lastFixRtNanos = fixRtNanos
                 prevWasGps = isGps
+                // Driving off from the saved parking spot: a drive planned later does not start there (CarWalk).
+                if (isGps) parkingStore.carSpot()?.let { c ->
+                    val guided = _state.value.navigating && _state.value.travelMode == TravelMode.DRIVE
+                    if (app.vela.core.nav.CarWalk.left(LatLng(c.lat, c.lng), here, speed ?: 0f, guided)) parkingStore.markLeft()
+                }
                 // Feed the day/night theme a position (rounded to ~1 km inside the holder). Sunset
                 // varies by hours across a country, so a theme that guesses from the clock alone is
                 // wrong for most of the world most of the year.
@@ -6742,6 +6747,14 @@ class MapViewModel @Inject constructor(
         routeToSelected()
     }
 
+    /** The rest of a drive on foot, from its arrival card: the car could not stand at the door. The next trip keeps the mode picked last. */
+    private fun walkOn() {
+        if (_state.value.selected == null) return
+        nav.stopNav()
+        linkMode = TravelMode.WALK
+        startNavToSelected()
+    }
+
     /** Point the routing flag at this trip's traffic choice ([app.vela.ui.RouteTrafficOnTap]). */
     fun syncRouteTraffic() {
         app.vela.core.data.RoutingPrefs.googleTraffic = !app.vela.ui.RouteTrafficOnTap.on.value || _state.value.routeTrafficRequested
@@ -7102,6 +7115,15 @@ class MapViewModel @Inject constructor(
         app.vela.ui.ParkingActions.saveHere = ::saveParkingSpot
         app.vela.ui.ParkingActions.saveAt = ::saveParkingAt
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
+        app.vela.ui.ParkingActions.walkOn = ::walkOn
+        app.vela.ui.ParkingActions.toTheDoorM = {
+            val s = _state.value
+            s.selected?.location?.let { to -> s.myLocation?.distanceTo(to) }
+        }
+        app.vela.ui.CarWalkTrip.replan = { fromHere ->
+            app.vela.ui.CarWalkTrip.fromHere.value = if (fromHere) destination else null
+            if (_state.value.directionsOpen) route(_state.value.travelMode)
+        }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }
     init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
@@ -7758,7 +7780,7 @@ class MapViewModel @Inject constructor(
             val at = cameraRoutePlan.indexOfRoute(picked, before.routes)
             if (at < 0) return@launch
             val current = before.routes[at]
-            val named = result.copy(savedName = current.savedName, tolls = current.tolls)
+            val named = result.copy(savedName = current.savedName, tolls = current.tolls, walkToCarSeconds = current.walkToCarSeconds)
             val restart = recountCameras?.takeIf { cameraRoutePlan.invalidateForResnap(current, named) }
             val routes = before.routes.toMutableList().apply { this[at] = named }
             _state.update { st ->
@@ -7994,9 +8016,17 @@ class MapViewModel @Inject constructor(
         // Guard: this reply is only applied if directions is still open for the SAME mode (the user hasn't
         // backed out or switched away while it was fetching). Mirrors routeTransit's stale-load guard.
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
+        // The car stands a walk away: the drive is planned from there and the walk is added to its time (CarWalk). Not for a Start that
+        // is to begin at once, in a moving car, from a start chosen by hand, or once you asked for the drive from here.
+        val car = if (mode != TravelMode.DRIVE || plan != null || autoStartOnRoute || s.directionsOrigin != null || s.directionsReversed ||
+            (s.mySpeed ?: 0f) > CAR_WALK_MAX_MPS || app.vela.ui.CarWalkTrip.fromHere.value == dest
+        ) null else parkingStore.carSpot()?.let { LatLng(it.lat, it.lng) }?.takeIf { app.vela.core.nav.CarWalk.applies(origin, it, dest) }
+        val driveFrom = car ?: origin
         routeJob = viewModelScope.launch {
+            val walk = car?.let { async { walkSeconds(origin, it) } }
             try {
-                val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                val routes = if (plan == null) dataSource.directions(driveFrom, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                    .let { found -> walk?.takeIf { found.isNotEmpty() }?.await()?.let { sec -> found.map { it.copy(walkToCarSeconds = sec) } } ?: found }
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
@@ -8015,7 +8045,7 @@ class MapViewModel @Inject constructor(
                 shownDuration(routes)?.let { publishModeEta(etaKey, mode, formatDuration(it)) }
                 prefetchModeEtas(etaKey, origin, dest, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries, s.directionsTimeMode, s.directionsTimeEpochSec, except = mode)
                 val flockEpoch = cameraRoutePlan.epoch
-                if (routes.isNotEmpty()) refreshFlockOnRoute(routes, flockEpoch, origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                if (routes.isNotEmpty()) refreshFlockOnRoute(routes, flockEpoch, driveFrom, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                 // Warm the region's road-features file while the chooser is up: its first parse
                 // (176k features, 1.5 s on a 4a) used to land in the drive's first seconds beside
                 // the tile workers and the voice (Perfetto 2026-09-28).
@@ -8026,9 +8056,9 @@ class MapViewModel @Inject constructor(
                 // wrong turns/ETA that only "corrected" when Start named it. Name it NOW (OSRM snap +
                 // re-applied traffic), exactly as picking an alternate does, so preview == nav.
                 if (routes.firstOrNull()?.provisional == true) selectRoute(0)
-                if (routes.isNotEmpty() && stops.isEmpty() && plan == null) offerSavedRoutes(origin, dest, mode, s.avoidTolls, s.avoidHighways, s.avoidFerries, ::stillWanted)
+                if (routes.isNotEmpty() && stops.isEmpty() && plan == null) offerSavedRoutes(driveFrom, dest, mode, s.avoidTolls, s.avoidHighways, s.avoidFerries, ::stillWanted)
                 if (routes.isNotEmpty() && plan == null && mode == TravelMode.DRIVE && !s.avoidTolls && app.vela.ui.TollOption.on.value) {
-                    offerNoTollRoute(origin, dest, mode, stops, s.avoidHighways, s.avoidFerries, ::stillWanted)
+                    offerNoTollRoute(driveFrom, dest, mode, stops, s.avoidHighways, s.avoidFerries, ::stillWanted)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer route()/cleared — don't touch state on a dead job
@@ -8036,8 +8066,18 @@ class MapViewModel @Inject constructor(
                 if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
             } catch (e: Exception) {
                 if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_routing_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
+            } finally {
+                walk?.cancel() // no drive, no walk to add
             }
         }
+    }
+
+    /** The walk from [from] to the car at [car], s: the foot router's, else the straight line at walking pace. */
+    private suspend fun walkSeconds(from: LatLng, car: LatLng): Double {
+        val routed = try {
+            dataSource.directions(from, car, TravelMode.WALK).firstOrNull()?.durationSeconds
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+        return routed?.takeIf { it > 0 } ?: app.vela.core.nav.CarWalk.seconds(from, car)
     }
 
     /**
@@ -8138,7 +8178,7 @@ class MapViewModel @Inject constructor(
                 if (!stillWanted()) return@launch
                 if (_state.value.routes.firstOrNull()?.polyline !== current.first().polyline) break
                 // A saved route LEADS the list, selected (user 2026-09-30): it is the way you chose.
-                val mine = r.copy(detourPlan = vias, savedName = saved.name)
+                val mine = r.copy(detourPlan = vias, savedName = saved.name, walkToCarSeconds = current.first().walkToCarSeconds)
                 invalidateCameraPlan()
                 _state.update { it.copy(routes = listOf(mine) + it.routes, activeRoute = mine, flockOnRoute = emptyList()) }
                 liftedSaved = true
@@ -8166,7 +8206,7 @@ class MapViewModel @Inject constructor(
         noTollJob?.cancel()
         noTollJob = viewModelScope.launch {
             val avoiding = runCatching { dataSource.directions(origin, dest, mode, stops, true, avoidHighways, avoidFerries) }
-                .getOrDefault(emptyList()).firstOrNull() ?: return@launch
+                .getOrDefault(emptyList()).firstOrNull()?.copy(walkToCarSeconds = _state.value.routes.firstOrNull()?.walkToCarSeconds) ?: return@launch
             ensureActive()
             val latest = _state.value.routes
             if (latest.isEmpty() || !stillWanted()) return@launch
@@ -8683,7 +8723,7 @@ class MapViewModel @Inject constructor(
     private fun transitChipText(t: String): String = t.replace(Regex("(\\d+) hr\\b"), "$1 h")
     /** The picker's shown time for a route set: the fastest route's live ETA, free-flow when no traffic. */
     private fun shownDuration(routes: List<Route>): Double? =
-        routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+        routes.minOfOrNull { it.doorToDoorSeconds }
 
     /** A new trip is being routed: publish whatever the cache already knows for it. */
     private fun beginModeEtas(key: String) {
@@ -8920,6 +8960,15 @@ class MapViewModel @Inject constructor(
         // A GPX track ride (TrackRide) starts on the track as it is: planned from here it would be
         // the same track, so the plan-from-here step is skipped.
         val trackRide = app.vela.core.data.TrackRide.isTrack(s.activeRoute)
+        // The same for a drive planned from the parked car: started before you are there, it is the drive from here.
+        val car = s.activeRoute?.takeIf { it.walkToCarSeconds != null }?.polyline?.firstOrNull()
+        if (!demo && car != null && me != null && me.distanceTo(car) > START_FROM_ME_M) {
+            autoStartOnRoute = true
+            autoStartAsksTolls = false
+            showStatus(appContext.getString(R.string.mapvm_start_from_here))
+            route(_state.value.travelMode)
+            return
+        }
         if (!demo && !trackRide && start != null && me != null && me.distanceTo(start.location) > START_FROM_ME_M) {
             autoStartOnRoute = true
             autoStartAsksTolls = false // the chooser's Start asked already
@@ -12988,6 +13037,8 @@ class MapViewModel @Inject constructor(
         /** Past this from the trip's chosen start, Start re-plans from where you are (issue #463). */
         private const val AUTO_START_TTL_MS = 45_000L
         private const val START_FROM_ME_M = 150.0
+        /** Faster than a run: you sit in the car already. */
+        private const val CAR_WALK_MAX_MPS = 3f
         /** The least window a typed street address is searched over, and how near a result has to
          *  be to count as "the address around here": about a metro area. */
         private const val ADDRESS_SEARCH_SPAN_M = 40_000.0

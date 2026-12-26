@@ -740,6 +740,18 @@ each one (20 to 110% longer on Davis, Sacramento and Dhaka walks).
 A walk or a ride that crosses water on a ferry has a "Take the ferry" step where it boards. The
 open routers include passenger ferries, which run on their own timetable.
 
+### From your parked car
+
+If you saved where you parked and the car is a few streets away, a drive is planned from the car, and
+the time includes the walk to it ([`CarWalk`](../../core/src/main/java/app/vela/core/nav/CarWalk.kt)). The chooser says so under the time ("Includes a
+5 min walk to your car"); tap that line to drive from where you are. It only does this when walking to
+the car and driving is faster than walking straight there, and never while you are moving at car
+speed. Once Vela has seen you drive off from the spot, or on a guided drive, it no longer counts,
+though it stays on the map until you save the next one. If you press Start before you are at the
+car, the drive is planned from where you stand.
+
+When a drive ends a little way from the door, the arrival card offers to guide you the rest on foot.
+
 ### Bikes
 
 With Settings > Navigation > "Bike routes prefer bike lanes and quiet streets" on (the

@@ -395,6 +395,9 @@ data class Route(
      *  `DirectionsParser`). The route's first street takes its Latin name from them
      *  (`GoogleLatinNames`). Empty for every other router. */
     val stepHeads: List<StepHead> = emptyList(),
+    /** Seconds on foot to the parked car this drive starts at ([app.vela.core.nav.CarWalk]). Null for every other route, which starts
+     *  where you are. */
+    val walkToCarSeconds: Double? = null,
     /** The point of every one of Google's steps along [polyline] (read by `DirectionsParser`), for
      *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
      *  other router. */
@@ -420,6 +423,9 @@ data class Route(
      *  (`GoogleKeepFill`). */
     val passLanes: List<PassLanes> = emptyList(),
 ) {
+    /** What the trip takes from where you stand: the walk to the car, when there is one, and the drive, with live traffic when known. */
+    val doorToDoorSeconds: Double get() = (durationInTrafficSeconds ?: durationSeconds) + (walkToCarSeconds ?: 0.0)
+
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 
     /** The congestion stretches the car at [traveledM] along the line has not yet passed, the one
