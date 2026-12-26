@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import app.vela.core.util.rx
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 
@@ -801,7 +802,7 @@ private fun LaneGuide(hint: String, type: ManeuverType, on: Color = MaterialThem
 }
 
 private fun laneArrowCount(hint: String): Int {
-    val n = Regex("\\d+").find(hint)?.value?.toIntOrNull()
+    val n = rx("\\d+").find(hint)?.value?.toIntOrNull()
     return (n ?: if (hint.contains("any", ignoreCase = true)) 2 else 1).coerceIn(1, 3)
 }
 

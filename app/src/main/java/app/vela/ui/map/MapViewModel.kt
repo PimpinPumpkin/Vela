@@ -1,5 +1,6 @@
 package app.vela.ui.map
 
+import app.vela.core.util.rx
 import app.vela.ui.place.isListing
 import app.vela.ui.place.LinkTrip
 import android.content.Context
@@ -3680,9 +3681,9 @@ class MapViewModel @Inject constructor(
             // matches near the PHONE, not the place meant; only those carrying every typed word
             // stay, five at most.
             val open = inArea.filterNot { p -> local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 } }
-            val words = q.lowercase().split(Regex("\\W+")).filter { it.length > 1 }
+            val words = q.lowercase().split(rx("\\W+")).filter { it.length > 1 }
             val localWide = local.filter { l -> words.all { w -> l.name.lowercase().contains(w) } }.take(5)
-            fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            fun norm(s: String) = s.lowercase().replace(rx("[^\\p{L}\\p{N}]+"), " ").trim()
             open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
             return@coroutineScope app.vela.core.model.SearchResult(q, open + localWide)
         }
@@ -3848,7 +3849,7 @@ class MapViewModel @Inject constructor(
      *  link is fished out of the prose first. */
     fun openSharedText(raw: String) {
         if (raw.isNotBlank()) launchLink = true // read once, by openStartView
-        val token = raw.trim().split(Regex("\\s+")).firstOrNull {
+        val token = raw.trim().split(rx("\\s+")).firstOrNull {
             MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true)
         }
         when {
@@ -5323,7 +5324,7 @@ class MapViewModel @Inject constructor(
                     // "N ago" strings pass through. Merged INTO the join map - the final apply
                     // (after the walk) restamps everything with whatever arrived.
                     val mined = pairs.mapNotNull { (u, d) ->
-                        val text = if (Regex("^\\d{4}-\\d{1,2}-\\d{1,2}$").matches(d)) {
+                        val text = if (rx("^\\d{4}-\\d{1,2}-\\d{1,2}$").matches(d)) {
                             runCatching {
                                 val p3 = d.split("-").map { it.toInt() }
                                 java.time.LocalDate.of(p3[0], p3[1], p3[2])
@@ -6550,9 +6551,9 @@ class MapViewModel @Inject constructor(
     private fun streetKey(addr: String?): String? {
         val line = addr?.substringBefore(",")?.lowercase()?.trim()?.takeIf { it.isNotBlank() } ?: return null
         return line
-            .replace(Regex("\\s+(ste|suite|unit|apt|apartment|bldg|building|fl|floor|#).*$"), "")
-            .replace(Regex("[^a-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(rx("\\s+(ste|suite|unit|apt|apartment|bldg|building|fl|floor|#).*$"), "")
+            .replace(rx("[^a-z0-9 ]"), " ")
+            .replace(rx("\\s+"), " ")
             .trim()
             .takeIf { it.isNotBlank() }
     }
@@ -8680,7 +8681,7 @@ class MapViewModel @Inject constructor(
 
     /** Google's transit summary says "21 hr 6 min" where formatDuration says "21 h 6 min"; the chips
      *  sit side by side, so the English form is folded to ours. Other languages pass through. */
-    private fun transitChipText(t: String): String = t.replace(Regex("(\\d+) hr\\b"), "$1 h")
+    private fun transitChipText(t: String): String = t.replace(rx("(\\d+) hr\\b"), "$1 h")
     /** The picker's shown time for a route set: the fastest route's live ETA, free-flow when no traffic. */
     private fun shownDuration(routes: List<Route>): Double? =
         routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
@@ -12924,7 +12925,7 @@ class MapViewModel @Inject constructor(
     }
 
     companion object {
-        private val LEADING_DIGITS = Regex("""^\s*(\d+)""")
+        private val LEADING_DIGITS = rx("""^\s*(\d+)""")
         /** Offline this long during a drive and the arrival time goes white (MapUiState.trafficStale). */
         const val TRAFFIC_STALE_MS = 120_000L
         /** After a lost network, the offline check runs again this much later. */

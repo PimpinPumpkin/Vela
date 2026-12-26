@@ -1,4 +1,5 @@
 package app.vela.core.data
+import app.vela.core.util.rx
 
 /**
  * The words that identify Google's review controls in each language Vela ships (issue #278).
@@ -110,7 +111,7 @@ object ReviewWords {
         // (captured 2026-09-13). The leading-digit rule alone keeps "1,329 reviews" and "4,5
         // Sterne" out, and the page script only tests table rows.
         val m = HISTOGRAM_ROW.find(ariaLabel) ?: return null
-        return m.groupValues[1].toInt() to m.groupValues[2].replace(Regex("\\D"), "").toInt()
+        return m.groupValues[1].toInt() to m.groupValues[2].replace(rx("\\D"), "").toInt()
     }
 
     private val review = Regex(REVIEW_PATTERN, RegexOption.IGNORE_CASE)
