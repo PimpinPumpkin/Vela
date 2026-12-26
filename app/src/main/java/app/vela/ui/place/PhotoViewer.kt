@@ -382,7 +382,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
         ViewerChromeLayer(
             urls, dates, pager.currentPage, onDismiss, translate, { translate.toggle(pager.currentPage, pager.isScrollInProgress) },
             showList = translate.shown(pager.currentPage) != null && !listRows[pager.currentPage].isNullOrEmpty(),
-            onList = { listMark = null; listOn = true }, listHint = listHint[pager.currentPage] == true,
+            onList = { listMark = null; listOn = true }, listHint = listHint[pager.currentPage] == true && !textTap.cardOpen,
         ) { pager.currentPageOffsetFraction }
         if (listOn && translate.on) PhotoMenuListView(listRows[pager.currentPage].orEmpty(), listState, { listOn = false }) { listMark = it; listOn = false }
         BackHandler(enabled = listMark != null) { listMark = null; listOn = true }
@@ -438,7 +438,8 @@ private fun ViewerChromeLayer(
         }
         if (showList && listHint) ViewerCreditPill(
             stringResource(R.string.place_photo_list_hint),
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp, start = 24.dp, end = 72.dp)
+            // Under the top buttons: the bottom edge holds the translation's chips and whatever captions them.
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 60.dp, start = 24.dp, end = 24.dp)
                 .dpadHighlight(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onList),
         )
         OfflineAddonPrompt(onDismiss, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
