@@ -1216,7 +1216,8 @@ fun MapScreen(
                 // straight away unmounted the content mid-drop — the "pops down" report).
                 if (navSearchOpen) { navSearchOpen = false; focusManager.clearFocus() }
                 if (resultsShown) resultsPanTick++
-                if (state.selected != null && !searchOpen) sheetPanTick++
+                // Not while the planner is over it: the kept page comes back as it was left, not minimized.
+                if (state.selected != null && !searchOpen && !(state.directionsOpen && !state.navigating)) sheetPanTick++
                 if (state.directionsOpen && !searchOpen) dirPanTick++
             },
             onOverlayState = { overlayDebugState = it },
@@ -1700,6 +1701,7 @@ fun MapScreen(
             contentKey = { it.overlay },
             animateContent = { it.overlay.slide },
             animateChange = { from, to -> BottomOverlay.animateChange(from.overlay, to.overlay) },
+            kept = keptPlacePage,
             onBack = if (state.areaPicking || state.pickOnMap != null || state.transitNav != null ||
                 searchOpen || app.vela.ui.place.RoutePanelState.minimized.value || (altsOpen && state.directionsOpen && !state.showSteps && !state.editingStops) ||
                 (mapEngaged && bottomFrame.overlay == BottomOverlay.RESULTS && state.resultsCollapsed)) null else when (bottomFrame.overlay) {
@@ -2108,7 +2110,8 @@ fun MapScreen(
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
                     .landscapeColumn(landscapeChrome, sidePanelWidthDp)
                     // Live top edge for the layers button's overlap gate (see placeSheetTopPx).
-                    .then(sheetEdge.report),
+                    // Not from the page kept under the planner: the node leaves, and the edge with it.
+                    .then(if (app.vela.ui.LocalSheetKept.current) Modifier else sheetEdge.report),
             )
 
             // Search results as a BOTTOM sheet, Google-style — same detent family as the place

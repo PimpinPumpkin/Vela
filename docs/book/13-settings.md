@@ -185,6 +185,14 @@ key is held beside it (`HeldSnapshots`) until the sheet has gone. Handed the who
 it kept every state it ever saw, and with them every route that had been dismissed. A canceled
 back swipe returns the sheet and changes nothing.
 
+The place page is the exception: it stays composed under the trip planner for the same place
+(`KeptPage`), unseen and untouchable, so Back only has to place and draw it. It comes back at the
+height, scroll position and tab it was left at, and costs its memory while the planner is up. A
+drive takes it down after 6 s.
+
+In the expanded route chooser the turn list is filled a row a frame after its first screenful, so
+pulling a long route up does not stall on it.
+
 The step list keeps its own animation, shared with the navigation bar. When browsing and
 navigation swap, the top controls fade and slide (`NavigationChromeTransition`). The map and
 the guidance session stay live.

@@ -11547,8 +11547,19 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   (issue #811). Which itineraries are expanded in the directions panel is held in
   `TransitExpanded`, keyed by the itinerary, so an expanded route survives the panel dropping
   to its card (issue #812); a new set of results prunes the keys.
+- The expanded Google-style chooser gives the first 8 step rows with the list and one more each
+  frame after that (`rememberStepRows`). A route swapped in under an open list keeps its rows.
 - Outgoing content ignores pointer input, is hidden from accessibility, and reads
   `LocalSheetActive` as false, which disables its own back handlers.
+- The place page is not taken down under the planner (`KeptPage`, `keptPlacePage`), so Back
+  composes nothing: it returns as it was left (height, scroll, tab). `SheetTransition` draws it
+  outside `AnimatedContent` with the same slides. Once down it is measured and not placed, so it
+  is not drawn, touched, focused or read out; `LocalSheetKept` takes its map cover and sheet edge
+  off, a map drag does not minimize it, and `LocalSheetVisit` gives the D-pad focus back on
+  return. It stays while the directions of the same place are open and goes with another place, a
+  closed trip, a transit stop's board, or 6 s into a drive. Directions from a result's card
+  compose it hidden 1.5 s after the route is there. Cost: the page's composition, layout nodes and
+  pictures stay in memory under the planner.
 - Predictive back translates the current sheet by its measured height times the gesture
   progress. Completion settles to the bottom over 160 ms, runs the close action and skips the
   ordinary exit. Cancellation returns over 180 ms and changes no selection, route or guidance
