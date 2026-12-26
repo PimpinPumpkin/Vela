@@ -342,6 +342,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Trips with departure and arrival times, lines in agency colors, walks, a countdown and live
   delays.
+- The trip that gets you there first is on top; changes and long walks count against a trip.
 - Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
   or less walking.
 - Expand a trip for each leg's stops, times, alerts and fare, drawn on the map along its real track.

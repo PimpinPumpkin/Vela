@@ -8631,7 +8631,10 @@ class MapViewModel @Inject constructor(
         val timeEpochSec = if (timeModeIn == 0 && demo != null) demo else timeEpochSecIn
         val google = if (googleOff()) emptyList() else runCatching { webDirections.transit(origin, dest, timeMode, timeEpochSec, prefer, routePref) }.getOrDefault(emptyList())
         val walkOnly = app.vela.core.data.transit.TransitOrder.walkOnly(google)
-        if (google.isNotEmpty() && !walkOnly) return google
+        // The first row leads the list and gives the tab its time. "Last" keeps the reply's order, and so do the other preferences.
+        fun best(trips: List<app.vela.core.model.TransitItinerary>) = if (routePref != 0 || timeMode == 3) trips else
+            app.vela.core.data.transit.TransitOrder.best(trips, timeEpochSec ?: (System.currentTimeMillis() / 1000L), arriveBy = timeMode == 2)
+        if (google.isNotEmpty() && !walkOnly) return best(google)
         val planned = withContext(Dispatchers.IO) {
             runCatching { app.vela.core.data.transit.Transitous.plan(http, origin, dest, timeMode, timeEpochSec, prefer) }.getOrDefault(emptyList())
         }
@@ -8641,7 +8644,7 @@ class MapViewModel @Inject constructor(
             return out
         }
         // The open planner has no such flag here: order its answers by the same preference.
-        return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
+        return best(app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref))
     }
 
     private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, etaKey: String? = null) {

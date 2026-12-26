@@ -469,6 +469,10 @@ The planner's trips take the same form. They lack a fare, service alerts and wal
 vehicle chips become its `transitModes`, and `TransitOrder.byPreference` sorts its answers
 because it has no route preference.
 
+Under "Best route" both sources' trips are sorted by when they arrive, with 3 minutes added for each
+change and half a minute for each minute on foot (`TransitOrder.best`), since both list trips by
+departure. A trip that has already left goes last, and "Arrive by" puts the latest departure first.
+
 With a D-pad, an open trip card's Start button and each of its steps take focus in turn, and an
 open stop list or walk is read one line at a time, scrolling along.
 

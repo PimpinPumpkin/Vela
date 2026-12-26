@@ -10164,6 +10164,11 @@ OpenStreetMap's own station objects decide.
   codes and realtime-vs-timetable times, headsigns), so the chooser, the map drawing and guidance
   are unchanged. Walk legs carry no distance text; their steps come from the walk router on
   demand. `TransitOrder.byPreference` applies the route preference the planner lacks.
+- With "Best route" picked, the trips of either source are put in order by `TransitOrder.best`:
+  arrival, plus 3 minutes for each change of vehicle, plus half of the minutes on foot. Google's web
+  reply and the planner run by departure. A trip that left more than 90 s ago stands last; with
+  "Arrive by" the latest departure leads; "Last available", the other preferences and a list with a
+  trip that has no times keep the order that came. The first row's time is the Transit tab's.
 - Durations Vela formats itself, the planner's included, use the platform's short units in
   every language but English ("6 h 16 min").
 - In the chooser an expanded row frames its legs; with none expanded the camera frames the
