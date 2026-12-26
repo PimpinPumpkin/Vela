@@ -1752,7 +1752,8 @@ class MapViewModel @Inject constructor(
             }
             // Google refusing search (`SearchRefusal`): the open search answers, as with Google off,
             // for as long as `openSearchWaitMs` allows.
-            suspend fun open() = app.vela.data.OpenSearchWait.places(dataSource, term, near, rankBias(near))
+            var openRows = app.vela.ui.GoogleFree.on.value
+            suspend fun open() = app.vela.data.OpenSearchWait.places(dataSource, term, near, rankBias(near)).also { openRows = true }
             val res = runCatching {
                 if (autoAsked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException) open()
                 else try {
@@ -1774,7 +1775,8 @@ class MapViewModel @Inject constructor(
                 // and bucketing it under every nearby Fresno-named business pushed it off the
                 // list entirely (user report 2026-07-13). Addresses are unaffected: Photon still
                 // leads those, so a famous far "123 Main Street" at #1 sits below the local hits.
-                val ranked = if (near == null) res else res.withIndex().sortedBy { (i, p) ->
+                // The open search's rows go by OpenRank: the opera house before its gift shop.
+                val ranked = if (openRows) app.vela.core.search.OpenRank.order(term, res, near) else if (near == null) res else res.withIndex().sortedBy { (i, p) ->
                     val entity = i == 0 || p.name.equals(term, ignoreCase = true)
                     if (entity || p.location.distanceTo(near) <= SUGGEST_NEAR_M) 0 else 1
                 }.map { it.value }
@@ -3684,7 +3686,7 @@ class MapViewModel @Inject constructor(
             val localWide = local.filter { l -> words.all { w -> l.name.lowercase().contains(w) } }.take(5)
             fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
             open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
-            return@coroutineScope app.vela.core.model.SearchResult(q, open + localWide)
+            return@coroutineScope app.vela.core.model.SearchResult(q, app.vela.core.search.OpenRank.kindsLast(q, open + localWide))
         }
         // Close in: Photon's first hit and its hits named as typed, then Vela's own places, then
         // Photon's other hits (OpenSearchMerge). A kind of place keeps Vela's own places first.
@@ -3699,7 +3701,7 @@ class MapViewModel @Inject constructor(
             android.util.Log.i("VelaSearch", "without google: the open geocoder's first hit is a far place named as typed; it opens on its own")
             onLandmark(if (nameLeads) merged.first().let { if (it.osmKind == null) it.copy(osmKind = far.osmKind) else it } else far)
         }
-        app.vela.core.model.SearchResult(q, merged)
+        app.vela.core.model.SearchResult(q, app.vela.core.search.OpenRank.kindsLast(q, merged))
     }
 
     /** Search without Google: Vela's own places (downloaded, or streamed where nothing is) and the

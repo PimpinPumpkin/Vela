@@ -623,6 +623,10 @@ With Settings > Privacy > "Use Vela without Google" on, the data source never ca
   answered alone because one was near the view, the city was missing. A Photon row that Vela's
   data also has shows as Vela's row, which carries hours and a phone number, in Photon's place.
   The far rows stay in the list and off the map's frame ([SPEC 5.6](../../SPEC.md#without-google)).
+- While you type, Photon's rows are put in order on the phone (`OpenRank`): the place whose name
+  fits the text best and that is the most of a place comes first, so "sydney opera ho" leads with
+  the opera house and not with its gift shop. In both lists a row that has the typed name but is
+  plainly something else goes last: a library inside a hospital is not the hospital.
 - When Photon's first hit is named exactly as typed, is a city, a town, a village, a state, a
   country, an island or another area by its OpenStreetMap tag, and lies farther from the view's
   center than the view is tall or 40 km (`openFarNameKm`), whichever is more, it opens on its own
