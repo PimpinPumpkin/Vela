@@ -8726,6 +8726,17 @@ shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, d
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.
 
+**Streets up close** (`GStreets`, `GoogleStreets`, dial `googleStreets`, on). The tiles of zoom 17 and
+up hold the street as shapes: pavement and sidewalks, one shape a crosswalk bar, lane and center lines,
+arrows, bike, bus and parking lanes, painted islands (most of the paint only in the United States),
+tracks, footpaths, and the arrows of one-way streets, each with its bridge level (field 4; under
+the ground is left out). From map zoom 16 they are drawn over the basemap's roads and Vela's street
+paint, by level, with Google's colors by day and night; the house outlines lie over the streets on the
+ground and under raised ones. At rest, when the close level fills the screen and no tile of it has
+streets as mere lines, the basemap's road layers and Vela's paint and pavement end just past the whole
+zoom in use (`maxzoom`), and come back on the camera step that leaves it. Not in a drive, not on the
+black or the classic palette. No request of its own.
+
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
 It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
@@ -13005,6 +13016,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleReqLog` | 0 | switch | adb-only | `VelaApp.kt` | logs every Google request's kind and host/path under `VelaGoogleReq` (without query parameters); read at launch |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
+| `googleStreets` | 1 | switch | remote+adb | `GoogleStreets.kt` | Google's streets up close out of its tiles (6.5); 0 keeps the basemap's roads and Vela's paint |
 | `googleTileFormat` | 807 (`GTileRequest.BUILT_IN`) | only a higher one counts | remote+adb | `GTileSource.kt` | the format number Google's vector tiles are asked with until the Maps page names a newer one (3.9) |
 | `googleTiles` | 1 | switch | remote+adb | `GTileSource.kt` | asks Google for vector tiles; 0 asks for none, and kept ones go on being drawn (3.9) |
 | `googleTilesPerAsk` | 96 (`GTileRequest.MAX_TILES`) | 1 to 96 | remote+adb | `GTileSource.kt` | tiles in one request at most (3.9) |

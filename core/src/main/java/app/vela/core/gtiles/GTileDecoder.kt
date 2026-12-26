@@ -13,6 +13,7 @@ object GTileDecoder {
     private val EXTENTS = intArrayOf(0, 4096, 1024, 2048, 8192, 16384)
     private const val PLACE_FIELD = 53863091
     private const val PLAIN_FIELD = 30096869
+    private const val MARK_FIELD = 379780825
 
     /** A tile of a reply as it is kept: where it lies, and its unmasked bytes for [decode]. */
     class Part(val key: GTileKey, val payload: ByteArray)
@@ -139,7 +140,7 @@ object GTileDecoder {
         else GTile(key.z, key.x, key.y, extent, areas.map { if (it.full && it.polygons.isEmpty()) whole(it, extent) else it }, lines, names)
     } catch (e: RuntimeException) { null }
 
-    private fun whole(a: GArea, e: Int) = GArea(a.type, a.style, true, listOf(listOf(intArrayOf(0, 0, e, 0, e, e, 0, e))))
+    private fun whole(a: GArea, e: Int) = GArea(a.type, a.style, true, listOf(listOf(intArrayOf(0, 0, e, 0, e, e, 0, e))), a.level)
 
     /** One block of shapes: the type chains it shares ([chains] is their field) and each shape, which names its chain by number in field [ref]. */
     private inline fun block(top: Pb, chains: Int, ref: Int, each: (Pb, IntArray) -> Unit) {
@@ -161,11 +162,12 @@ object GTileDecoder {
     }
 
     private fun area(f: Pb, type: IntArray): GArea? {
-        var style = -1; var full = false
+        var style = -1; var full = false; var level = 0
         val polygons = ArrayList<List<IntArray>>()
         while (f.next()) when {
             f.isInt(8) -> style = f.v.toInt()
             f.isInt(7) -> full = f.v != 0L
+            f.isInt(4) -> level = f.v.toInt()
             f.isMsg(1) -> {
                 // Three groups of points, any of them: rings (with triangles over them, not needed: they cover the same ground), fans and strips.
                 var rings = NONE; var cuts = NONE; var fans = NONE; var fanCuts = NONE; var strips = NONE; var stripCuts = NONE
@@ -179,20 +181,21 @@ object GTileDecoder {
                 for (r in pieces(fans, fanCuts, 3) + pieces(strips, stripCuts, 3).map { outline(it) }) if (ringArea(r) != 0L) polygons.add(listOf(r))
             }
         }
-        return if (polygons.isEmpty() && !full) null else GArea(type, style, full, polygons)
+        return if (polygons.isEmpty() && !full) null else GArea(type, style, full, polygons, level)
     }
 
     private fun line(f: Pb, type: IntArray): GLine? {
-        var style = -1; var points = NONE; var cuts = NONE
-        while (f.next()) when { f.isInt(11) -> style = f.v.toInt(); f.isMsg(1) -> points = f.points(); f.isMsg(2) -> cuts = f.ints() }
+        var style = -1; var points = NONE; var cuts = NONE; var level = 0
+        while (f.next()) when { f.isInt(11) -> style = f.v.toInt(); f.isInt(4) -> level = f.v.toInt(); f.isMsg(1) -> points = f.points(); f.isMsg(2) -> cuts = f.ints() }
         val paths = pieces(points, cuts, 2)
-        return if (paths.isEmpty()) null else GLine(type, style, paths)
+        return if (paths.isEmpty()) null else GLine(type, style, paths, level)
     }
 
     private fun name(f: Pb, type: IntArray): GName? {
         var style = -1; var rank = 0
         var main = emptyList<GText>(); var second = emptyList<GText>()
         var at: IntArray? = null; var path: IntArray? = null; var id: String? = null; var hidden: String? = null; var plain: String? = null
+        var marked = false
         while (f.next()) when {
             f.isInt(11) -> style = f.v.toInt()
             f.isInt(5) -> rank = f.v.toInt()
@@ -201,9 +204,10 @@ object GTileDecoder {
             f.isMsg(3) -> dig(f.sub(), 1, 1)?.let { p -> at = p.points().takeIf { it.size >= 2 }?.copyOf(2) }
             f.isMsg(4) -> dig(f.sub(), 1)?.let { p -> path = p.points().takeIf { it.size >= 4 } }
             f.isMsg(PLAIN_FIELD) -> plain = dig(f.sub(), 1, 2)?.text()
+            f.isMsg(MARK_FIELD) -> marked = true
             f.isMsg(PLACE_FIELD) -> { id = dig(f.sub(), 20, 1, 1)?.text(); hidden = dig(f.sub(), 5)?.text() }
         }
-        return if (at == null && path == null) null else GName(type, style, rank, main, second, at, path, id, hidden, plain)
+        return if (at == null && path == null) null else GName(type, style, rank, main, second, at, path, id, hidden, plain, marked)
     }
 
     private fun texts(m: Pb): List<GText> {

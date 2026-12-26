@@ -108,6 +108,19 @@ class GAreasTest {
         assertFalse(checkNotNull(GAreaJson.pack(town)).solid)
     }
 
+    @Test fun `a close tile's streets come by level, a tunnel not at all, and lines alone keep the map's own`() {
+        val t = TileWriter(17, 21208, 50309, extent = 4096).full(0, 543)
+            .area(0, 3508, 3545, rings = listOf(box(0, 100, 4096, 300)))
+            .area(0, 3508, 3545, rings = listOf(box(0, 900, 4096, 1100)), level = 1)
+            .area(0, 3508, 3545, rings = listOf(box(0, 1900, 4096, 2100)), level = -1)
+            .area(0, 3508, 3580, rings = listOf(box(10, 110, 40, 290)))
+        val p = checkNotNull(GAreaJson.pack(t.tile()))
+        assertTrue(p.kinds.containsAll(listOf("ROAD", "BAR", "v0", "v1")))
+        assertEquals(2, features(p).count { kind(it) == "ROAD" })
+        val lines = TileWriter(17, 21208, 50309, extent = 4096).full(0, 543).line(0, 908, paths = listOf(intArrayOf(0, 0, 4096, 4096)))
+        assertTrue(GStreets.LINED in checkNotNull(GAreaJson.pack(lines.tile())).kinds)
+    }
+
     @Test fun `a house of a Japanese city center stays, a station level goes`() {
         assertEquals(GAreaKind.HOME, GAreaKind.of(intArrayOf(3406, 3407, 3427)))
         assertNull(GAreaKind.of(intArrayOf(3406, 3407, 3429)))

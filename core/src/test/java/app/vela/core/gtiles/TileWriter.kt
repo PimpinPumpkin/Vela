@@ -29,9 +29,9 @@ internal class TileWriter(val z: Int, val x: Int, val y: Int, val extent: Int = 
     private val names = ArrayList<Pair<IntArray, Bytes.() -> Unit>>()
 
     /** An area of rings; [cut]: the point numbers its rings end at. */
-    fun area(vararg type: Int, style: Int = 1, rings: List<IntArray>) = apply {
+    fun area(vararg type: Int, style: Int = 1, rings: List<IntArray>, level: Int = 0) = apply {
         areas += type to {
-            int(8, style)
+            int(8, style); if (level != 0) int(4, level)
             msg(1) { points(1, rings.fold(IntArray(0)) { a, r -> a + r }); packed(4, rings.runningFold(0) { n, r -> n + r.size / 2 }.drop(1).dropLast(1)) }
         }
     }

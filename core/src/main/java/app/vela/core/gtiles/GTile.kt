@@ -13,10 +13,10 @@ data class GTileKey(val z: Int, val x: Int, val y: Int)
  * A filled shape. [type] is Google's chain of type numbers from the general to the exact (`0/581/903` = built-up, business streets), empty when
  * the tile gives none. A polygon is its outer ring first, then its holes; a ring is x, y, x, y ... and not closed. [full]: it fills the whole tile.
  */
-class GArea(val type: IntArray, val style: Int, val full: Boolean, val polygons: List<List<IntArray>>)
+class GArea(val type: IntArray, val style: Int, val full: Boolean, val polygons: List<List<IntArray>>, /** 0 on the ground, above it on a bridge, under it in a tunnel. */ val level: Int = 0)
 
 /** A line shape: a stream, a road, a rail, a border. Each path is x, y, x, y ... */
-class GLine(val type: IntArray, val style: Int, val paths: List<IntArray>)
+class GLine(val type: IntArray, val style: Int, val paths: List<IntArray>, /** As [GArea.level]. */ val level: Int = 0)
 
 /** One piece of a name's text; an empty [text] is an icon, and [style] says which. */
 class GText(val text: String, val style: Int)
@@ -30,6 +30,8 @@ class GText(val text: String, val style: Int)
 class GName(
     val type: IntArray, val style: Int, val rank: Int, val main: List<GText>, val second: List<GText>,
     val at: IntArray?, val path: IntArray?, val placeId: String?, val hidden: String?, val plain: String? = null,
+    /** Carries field 379780825: on the white arrow of a trunk road it means that Google does not draw it. */
+    val marked: Boolean = false,
 ) {
     /** The words, line by line, without the icons. */
     val lines: List<String> get() = (main + second).map { it.text }.filter { it.isNotBlank() }

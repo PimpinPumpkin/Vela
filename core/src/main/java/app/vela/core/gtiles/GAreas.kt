@@ -96,6 +96,7 @@ object GAreaJson {
         for (kind in listOf(GAreaKind.HOME, GAreaKind.SHOP))
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
         for (l in t.lines) if (557 in l.type) w.lines(STREAM, l.paths) else border(l.type)?.let { w.lines(it, l.paths) }
+        GStreets.write(t, w)
         return Pack(w.sb.toString(), w.kinds)
     }
 
@@ -185,10 +186,17 @@ object GAreaJson {
         return out
     }
 
-    private class Out(val t: GTile) {
+    internal class Out(val t: GTile) {
         val sb = StringBuilder(8 * 1024)
         val kinds = HashSet<String>()
         private val n = (1L shl t.z).toDouble()
+        private var more = ""
+
+        /** Further properties of the next features, as their JSON (`"v":0`); empty for none. */
+        fun props(json: String) { more = if (json.isEmpty()) "" else ",$json" }
+
+        /** One point; [x], [y] as in the tile. */
+        fun spot(kind: String, x: Int, y: Int) { open(kind, "Point"); sb.setLength(sb.length - 1); point(x, y); sb.append("}}") }
         /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter. */
         private val decimals = if (t.z <= 17) 6 else 7
         private val scale = if (t.z <= 17) 1_000_000L else 10_000_000L
@@ -196,7 +204,7 @@ object GAreaJson {
         private fun open(kind: String, form: String) {
             if (sb.isNotEmpty()) sb.append(',')
             kinds += kind
-            sb.append("{\"type\":\"Feature\",\"properties\":{\"c\":\"").append(kind).append("\"},\"geometry\":{\"type\":\"").append(form).append("\",\"coordinates\":[")
+            sb.append("{\"type\":\"Feature\",\"properties\":{\"c\":\"").append(kind).append('"').append(more).append("},\"geometry\":{\"type\":\"").append(form).append("\",\"coordinates\":[")
         }
 
         /** One polygon is one feature: MapLibre fills a feature even-odd, so two overlapping polygons in one would cut each other out. */
