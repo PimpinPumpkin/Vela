@@ -2863,6 +2863,21 @@ private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: B
     }
 }
 
+/** With "Transit vehicles" on, the next vehicles of board [d] have a bubble on the map while its page is open. */
+@Composable
+private fun StopCalloutsEffect(d: app.vela.core.model.StopDepartures?) {
+    val res = LocalContext.current.resources
+    val plain = MaterialTheme.colorScheme.primary
+    DisposableEffect(d) {
+        app.vela.ui.StopCallouts.setBoard(d, { m -> if (m == 0) res.getString(R.string.live_vehicle_now) else res.getString(R.string.live_vehicle_min, m) }) { l ->
+            val bg = parseHexColor(l.colorHex) ?: plain
+            val fg = parseHexColor(l.textColorHex) ?: if (bg.luminance() > 0.5f) Color(0xFF202124) else Color.White
+            bg.toArgb() to fg.toArgb()
+        }
+        onDispose { app.vela.ui.StopCallouts.clear() }
+    }
+}
+
 /** A transit stop's live departure board - Google's "See departure board" for the station,
  *  keyless from the place page. Each line/direction shows its next departures with a countdown
  *  on the soonest (green + a Live dot when Google has a real-time fix) and the running frequency. */
@@ -2876,6 +2891,7 @@ private fun StopDepartureBoard(
     onTapRoute: (app.vela.core.model.StopDepartureLine) -> Unit = {},
     cachedAt: Long? = null,
 ) {
+    StopCalloutsEffect(d.takeIf { cachedAt == null })
     if (d == null && !loading) return
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
