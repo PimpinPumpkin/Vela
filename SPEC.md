@@ -13229,6 +13229,17 @@ Regressing one of these blocks a release.
 
 ## 13. Performance model
 
+**The first streets of a start go first.** MapLibre does all work of its store (`mbgl-offline.db`) on one thread, in the order
+asked, and the cores a start keeps busy are the ones the map's tiles wait for.
+
+- `StreetsFirst` opens when the street tiles of the first view are read (`StoreGate.watch`) or at the first map at rest, and after
+  6 s at the latest. Until then these wait: the camera list and toll prices (`VelaApp`), the parsing of a region's road features,
+  and the system's text-to-speech when no other voice is picked (`VoiceGuide` holds any line until it has started).
+- `StoreGate`, the first interceptor of MapLibre's HTTP client, holds every request that the streets do not need (overlays, shaded
+  relief) until the street tiles are read, 3 s after the process start at the latest, and at most 12 at once.
+- `KeptIsGood` answers "304 Not Modified" on the phone to a conditional request for an address that never changes: dated basemap
+  tiles and sprites, a `.pmtiles` with a `rev`, and, in the first 20 s, the letters.
+
 MapLibre's render thread serializes symbol placement, every `setGeoJson` and `setProperties`,
 and drawing. The main thread hosts the camera tickers, all JNI style calls and Compose
 recomposition. Neither can be parallelized, so the rules send each less work.

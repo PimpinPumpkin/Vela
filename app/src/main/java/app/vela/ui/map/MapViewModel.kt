@@ -964,7 +964,17 @@ class MapViewModel @Inject constructor(
         }
         // The saved voice, its synth, init, speed and volume: shared with the car screen, which can
         // start the process without this view model (GuidanceVoiceSetup). Null is the system TTS.
-        val savedEngine = app.vela.voice.GuidanceVoiceSetup.ensure(appContext, voice, piperSynth)
+        // The system's voice keeps a core busy while it starts, so it starts after the map's first streets. A line asked for
+        // sooner is held until then.
+        val savedEngine = if (app.vela.voice.GuidanceVoiceSetup.savedEngine(appContext) == null) {
+            viewModelScope.launch {
+                app.vela.ui.map.StreetsFirst.await()
+                app.vela.voice.GuidanceVoiceSetup.ensure(appContext, voice, piperSynth)
+            }
+            null
+        } else {
+            app.vela.voice.GuidanceVoiceSetup.ensure(appContext, voice, piperSynth)
+        }
         if (savedEngine != null) {
             val label = velaLabel(savedEngine)
                 ?: voice.availableEngines().firstOrNull { it.packageName == savedEngine }?.label ?: savedEngine

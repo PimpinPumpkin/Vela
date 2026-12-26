@@ -1373,6 +1373,7 @@ fun VelaMapView(
         }
         MapView(context, opts).apply {
             onCreate(null)
+            app.vela.offline.StoreGate.watch(this)
             isFocusable = false
             isFocusableInTouchMode = false
             descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -5487,6 +5488,7 @@ fun VelaMapView(
                         prefs.edit().putBoolean("map_init_inflight", false).putInt("map_init_crashes", 0).apply()
                     }
                     ovlRenderSettled[0] = true
+                    StreetsFirst.drawn("first map at rest") // where no tile said so: a downloaded map, no network
                     // Only tiles that landed can change the verdict of a view. The puck alone redraws
                     // a still map every frame, and each redraw ends in this event.
                     if (ovlGate.tilesLanded()) ovlDirty[0] = true
