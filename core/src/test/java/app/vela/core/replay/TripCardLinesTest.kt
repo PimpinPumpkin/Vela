@@ -174,7 +174,13 @@ class TripCardLinesTest {
         assertEquals("Sample Ave", f.words)
         assertEquals(listOf("CA 113 N"), f.signs)
         assertEquals("L|L+s|s|s+sr|s|SL+s", f.lanes)
-        assertEquals("TURN_RIGHT Turn right onto Elm St", f.then)
+        assertEquals("", f.then) // the lanes have the card's foot
+        val noLanes = TurnCard.phoneFace(
+            1, m.type, m.instruction, m.road, m.shieldRef, emptyList(), null, "Turn right onto Elm St", ManeuverType.TURN_RIGHT, 300.0, "I 80",
+            distanceM = 300.0, laneShow = TurnCard.phoneLaneShowM(15.0, null), previewing = false, offRoute = false, noSignal = false,
+            track = false, banned = false, band = TripLog.band(300.0),
+        )
+        assertEquals("TURN_RIGHT Turn right onto Elm St", noLanes.then)
         assertEquals("I 80", f.cur)
         assertEquals(listOf("banned"), f.flags)
         // Far out: no lanes and no "Then"; off the route: "Rerouting" and nothing else.

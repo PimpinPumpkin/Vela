@@ -607,7 +607,7 @@ object DriveReplay {
             next?.instruction?.let { RoadNameShort.inText(it, next.road) }, next?.type,
             shown.distanceMeters + if (skipRb) (mans.getOrNull(idx + 1)?.distanceMeters ?: 0.0) else 0.0,
             mans.getOrNull(live - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - d) },
-            d, TurnCard.laneShowM(speed), previewing = false, offRoute = st.offRoute, noSignal = false, track = false,
+            d, TurnCard.phoneLaneShowM(speed, null), previewing = false, offRoute = st.offRoute, noSignal = false, track = false,
             banned = shown.mayBeBanned, band = TripLog.band(d),
         )
     }

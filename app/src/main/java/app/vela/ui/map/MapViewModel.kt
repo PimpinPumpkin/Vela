@@ -10096,7 +10096,29 @@ class MapViewModel @Inject constructor(
     /** Apply a transcript from the on-device recognizer as the query and run the search. When the
      *  whole transcript, house number aside, sounds like a street near the search center, that
      *  street's own name is searched instead (SPEC 9.3). */
+    /** Words from the voice app the user picked. */
+    fun onHeard(text: String) {
+        if (_state.value.navigating) { voiceInDrive(text); return }
+        fillQuery(text)
+        search()
+    }
+
+    /** Words said during a drive, from the turn card's microphone: a question about the arrival is answered, a place is looked for along
+     *  the route ahead, where picking it adds a stop. Another trip is not planned over the running one. */
+    private fun voiceInDrive(text: String) {
+        val said = text.trim()
+        when (val intent = app.vela.core.search.QueryIntents.parse(said, app.vela.ui.AppLocale.effective().language)) {
+            null -> searchAlongRoute(said)
+            is app.vela.core.search.QueryIntent.Search -> searchAlongRoute(intent.query)
+            is app.vela.core.search.QueryIntent.NavigateTo -> searchAlongRoute(intent.query)
+            is app.vela.core.search.QueryIntent.Eta -> handleQueryIntent(said, null)
+            is app.vela.core.search.QueryIntent.Home, is app.vela.core.search.QueryIntent.Work, is app.vela.core.search.QueryIntent.Route ->
+                showStatus(appContext.getString(R.string.nav_voice_other_trip))
+        }
+    }
+
     fun applyVoiceQuery(text: String) {
+        if (_state.value.navigating) { voiceInDrive(text); return }
         onQueryChange(text)
         voiceRetryJob?.cancel()
         val center = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation)
