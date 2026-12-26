@@ -1212,7 +1212,8 @@ the page fills it after load, and a small stub sits beside it.
     ending in a colon or set in larger type takes none; where another pairing is about as even, the price gets no name.
   - A price by itself goes to the text level with it, or to the one unpriced text it stands under (not below two lines,
     a wine and its producer). A price no name can claim stands in a row of its own. A bare whole number after a name on
-    a menu that writes cents ("Get 27") is part of the name.
+    a menu that writes cents ("Get 27") is part of the name, a bare number of four figures on such a menu is no price,
+    and a phone number written in pairs of figures is none on any menu.
   - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
     of memory. Log tag `VelaPhotoTranslate`.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review

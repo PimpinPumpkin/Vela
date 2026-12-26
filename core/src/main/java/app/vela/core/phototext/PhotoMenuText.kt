@@ -20,7 +20,7 @@ object PhotoMenuText {
         RegexOption.IGNORE_CASE,
     )
     private val PHONE = Regex(
-        "(?i)(?:^|[^\\p{L}])tel(?:[^\\p{L}]|$)|\u260E|\u96FB\u8A71|\u7535\u8BDD|\uC804\uD654|\\+[0-9][0-9 ()-]{6,}|[0-9]{3}[-. ][0-9]{3}[-. ][0-9]{4}|(?<![0-9])[0-9]{2,4}-[0-9]{3,4}-[0-9]{3,4}(?![0-9])|(?<![0-9])[0-9]{3}[-. ][0-9]{4}(?![0-9])",
+        "(?i)(?:^|[^\\p{L}])tel(?:[^\\p{L}]|$)|\u260E|\u96FB\u8A71|\u7535\u8BDD|\uC804\uD654|\\+[0-9][0-9 ()-]{6,}|[0-9]{3}[-. ][0-9]{3}[-. ][0-9]{4}|(?<![0-9])[0-9]{2,4}-[0-9]{3,4}-[0-9]{3,4}(?![0-9])|(?<![0-9])[0-9]{2}([ .])[0-9]{2}\\1[0-9]{2}\\1[0-9]{2}(?![0-9])|(?<![0-9])[0-9]{3}[-. ][0-9]{4}(?![0-9])",
     )
 
     fun letters(s: String): Int = s.count { it.isLetter() }
@@ -61,10 +61,11 @@ object PhotoMenuText {
         return all.count { CENTS.containsMatchIn(it) } * 2 > all.size
     }
 
-    /** [prices], less a bare whole number right after a name ("Get 27") on a menu that [writesCents]. */
+    /** [prices], less a bare whole number right after a name ("Get 27") or of four figures (a register's number) on a menu that [writesCents]. */
     fun prices(original: String, cents: Boolean): List<IntRange> = prices(original).filterNot { r ->
         val before = original.substring(0, r.first)
-        cents && plainDigits(original.substring(r.first, r.last + 1)).all { it.isDigit() } && before.endsWith(' ') && before.trimEnd().lastOrNull()?.isLetter() == true
+        val figure = plainDigits(original.substring(r.first, r.last + 1))
+        cents && figure.all { it.isDigit() } && (figure.length >= 4 || before.endsWith(' ') && before.trimEnd().lastOrNull()?.isLetter() == true)
     }
 
     private val CENTS = Regex("[.,][0-9]{2}(?![0-9])")
