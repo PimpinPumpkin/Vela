@@ -1826,15 +1826,8 @@ fun MapScreen(
                 }
                 app.vela.ui.nav.NavStopOffer(
                     name = cand.name,
-                    meta = listOfNotNull(
-                        cand.category,
-                        ahead?.let { stringResource(R.string.nav_stop_offer_ahead, formatDistance(it)) },
-                        // What the stop costs, once the check lands. Absent means the check is
-                        // still out, or the two figures were too close to claim a detour.
-                        state.navTapDetourMin?.let {
-                            stringResource(R.string.nav_stop_offer_detour, formatDuration(it * 60.0))
-                        },
-                    ).joinToString(" · "),
+                    meta = app.vela.ui.nav.stopOfferLine(state.navTapEtaSec, state.navTapDetourMin, cand.category, ahead),
+                    pricing = state.navTapPricing,
                     onAdd = vm::confirmNavTapStop,
                     onDismiss = vm::dismissNavTapStop,
                     onRemove = if (vm.navTapCandidateIsStop()) vm::removeNavTapStop else null,

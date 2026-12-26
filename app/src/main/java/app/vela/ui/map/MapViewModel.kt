@@ -252,6 +252,10 @@ data class MapUiState(
     // What that stop would cost, in whole minutes, once the check comes back (null while it is in
     // flight, and whenever the two figures are too close or too far apart to mean anything).
     val navTapDetourMin: Int? = null,
+    /** Seconds to the offered place, from the same request as the minutes. Null until it answers. */
+    val navTapEtaSec: Double? = null,
+    /** The price of the offered stop is still being asked. */
+    val navTapPricing: Boolean = false,
     // Bumped by every offer, including a second tap on the same place: the card's countdown keys
     // on it, and an unchanged candidate would otherwise leave the old clock running.
     val navTapOfferTick: Int = 0,
@@ -7511,6 +7515,7 @@ class MapViewModel @Inject constructor(
     fun removeNavTapStop() {
         val c = _state.value.navTapCandidate ?: return
         clearNavTapStop()
+        nav.recenterNav()
         val stops = navStopsForEditor()
         val i = stops.indexOfFirst { it.location.distanceTo(c.location) < NAV_STOP_MATCH_M }
         if (i >= 0) applyStops(stops.filterIndexed { j, _ -> j != i })
@@ -7644,24 +7649,36 @@ class MapViewModel @Inject constructor(
     fun addStopDuringNav(p: Place) = nav.addStopDuringNav(p)
 
     /** Offer the tapped place as a stop and start pricing the detour. The card shows at once;
-     *  the minutes land when the check comes back, so a slow answer never delays the offer. */
+     *  the minutes land when the check comes back, so a slow answer never delays the offer. The
+     *  camera lets the car go and frames the place (Re-center shows). Every answer to the card, and
+     *  no answer, takes it back to the car. */
     private fun offerNavTapStop(p: Place) {
-        _state.update { it.copy(navTapCandidate = p, navTapDetourMin = null, navTapOfferTick = it.navTapOfferTick + 1) }
+        _state.update {
+            it.copy(
+                navTapCandidate = p, navTapDetourMin = null, navTapEtaSec = null, navTapPricing = true,
+                navTapOfferTick = it.navTapOfferTick + 1, navCameraDetached = true,
+            )
+        }
+        StopOfferPreview.line.value = emptyList()
         priceNavTapDetour(p)
     }
 
     /** One route through the candidate, compared with the drive's own live remaining time. The
      *  fetch is bounded and nothing about the drive is touched by it: the session keeps routing on
-     *  what it already has, and a failed or slow check simply leaves the card without a figure. */
+     *  what it already has, and a failed or slow check simply leaves the card without a figure. The
+     *  time to the place and the way there come from this one request too. */
     private fun priceNavTapDetour(p: Place) {
         navTapDetourJob?.cancel()
         val s = _state.value
-        val loc = s.myLocation ?: return
+        val loc = s.myLocation
         // The same fallback the session uses: a trip started from a deep link or a restored drive
         // can be routing without the view model's own destination field set.
-        val dest = destination ?: s.activeRoute?.polyline?.lastOrNull() ?: return
+        val dest = destination ?: s.activeRoute?.polyline?.lastOrNull()
         val baseline = s.nav.remainingDuration
-        if (baseline <= 0.0) return
+        if (loc == null || dest == null || baseline <= 0.0) {
+            _state.update { it.copy(navTapPricing = false) }
+            return
+        }
         navTapDetourJob = viewModelScope.launch {
             // The candidate goes last, where addStopDuringNav puts it: the figure has to price the
             // drive the button would actually build.
@@ -7684,7 +7701,14 @@ class MapViewModel @Inject constructor(
             )
             // A newer tap (or a dismissal) owns the card by now; this answer is stale.
             if (_state.value.navTapCandidate?.id != p.id) return@launch
-            _state.update { it.copy(navTapDetourMin = minutes) }
+            val at = p.location
+            val (etaSec, line) = withContext(Dispatchers.Default) {
+                route?.let { app.vela.core.nav.StopOffer.timeToStopSeconds(it, at) } to
+                    route?.let { app.vela.core.nav.StopOffer.previewLine(it.polyline, at) }.orEmpty()
+            }
+            if (_state.value.navTapCandidate?.id != p.id) return@launch
+            StopOfferPreview.line.value = line
+            _state.update { it.copy(navTapDetourMin = minutes, navTapEtaSec = etaSec, navTapPricing = false) }
         }
     }
 
@@ -7692,17 +7716,21 @@ class MapViewModel @Inject constructor(
     fun confirmNavTapStop() {
         val p = _state.value.navTapCandidate ?: return
         clearNavTapStop()
+        nav.recenterNav()
         addStopDuringNav(p)
     }
 
     fun dismissNavTapStop() {
-        if (_state.value.navTapCandidate != null) clearNavTapStop()
+        if (_state.value.navTapCandidate == null) return
+        clearNavTapStop()
+        nav.recenterNav()
     }
 
     private fun clearNavTapStop() {
         navTapDetourJob?.cancel()
         navTapDetourJob = null
-        _state.update { it.copy(navTapCandidate = null, navTapDetourMin = null) }
+        StopOfferPreview.line.value = emptyList()
+        _state.update { it.copy(navTapCandidate = null, navTapDetourMin = null, navTapEtaSec = null, navTapPricing = false) }
     }
 
     /** Append an intermediate stop and re-route through it. */

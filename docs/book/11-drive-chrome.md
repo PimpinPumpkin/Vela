@@ -770,12 +770,16 @@ drive's place icons from fuel to fuel and food, the best two per block of about 
 A tap only offers the place, as a card above the bar and a red "+" pin on the map. The card keeps
 above a 3-button navigation bar, so its buttons stay in reach.
 
-- The card shows the category, the distance ahead and the time the stop adds: one route through
-  the place, fetched within `NAV_DETOUR_TIMEOUT_MS = 8_000`, against the drive's live remaining
-  time. A difference under 20 seconds or over 3 hours shows no figure.
+- The card shows the time to the place and the time the stop adds: one route through the place,
+  fetched within `NAV_DETOUR_TIMEOUT_MS = 8_000`, against the drive's live remaining time. A
+  difference under 20 seconds or over 3 hours shows no figure. With no answer the card shows the
+  category and the distance ahead.
+- The map moves to the place and the road near it, and draws the way there once it is priced. It
+  goes back to the car when the card goes, whatever the answer was.
 - Only the card's buttons change the drive, so a stray touch at speed reroutes nobody.
 - The card has an X and an Add stop pill under the name. It dismisses itself after 10 seconds, 25
-  on a phone driven by keys, with the clock on the X, and goes when the drive ends.
+  on a phone driven by keys, with the clock on the X, and goes when the drive ends. The clock
+  starts when the price is there and waits while a finger is on the card or the map.
 - Within `NAV_STOP_MATCH_M = 60` m of a stop still ahead, the card also offers "Remove stop".
 
 ### Driving mode

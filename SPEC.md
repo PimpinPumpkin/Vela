@@ -6205,10 +6205,20 @@ bar.
   live remaining time. The candidate goes last in the waypoint list, where `addStopDuringNav`
   puts it. A difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
   figure. The fetch changes nothing in the session.
+- The card's second line is the time to the place and the minutes the stop adds ("6 min · +4 min
+  detour"), or the time alone when there is no figure (`stopOfferLine`). Both come from the one
+  request: `StopOffer.timeToStopSeconds` sums the steps up to the place, scaled by the route's
+  traffic. While it is out a moving bar stands in for the line. With no answer the line has the
+  kind of place and how far ahead it is.
+- The map frames the place with the road within 600 m of it (`StopOffer.frameBox`, 500 ms), with
+  the follow let go, and draws the way there in the alternate routes' colors under the route line,
+  with an "A" at its end (`StopOfferPreview`). Add stop, Remove stop, the X and the countdown's end
+  all take the camera back to the car. In the route overview the camera stays where it is.
 - The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown on its X pill
   (`TimedCloseButton`, 10.2). The X, Remove stop (when the place is already a stop) and Add stop
   sit under the name, the two action pills sharing the rest of the row. Focus anywhere on the card freezes the countdown
-  until focus leaves, as on the faster-route card. The countdown is keyed on `navTapOfferTick`, which every offer
+  until focus leaves, as on the faster-route card, and so does a finger on the card or the map. The
+  countdown waits for the price, so there are ten seconds to read it. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
 - The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
   or the car), and a drive starts with none (`acrossDriveEdge`), so the next drive does not open

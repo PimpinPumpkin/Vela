@@ -1961,10 +1961,13 @@ private const val RESUME_FRESH_FIX_WAIT_MS = 8_000L
  *  priced for: left up at the end, the next drive opened on its card and pin, and Add put it on the
  *  new trip. */
 internal fun MapUiState.acrossDriveEdge(started: Boolean, ended: Boolean): MapUiState = when {
-    started -> copy(navCameraDetached = false, inNavOverview = false, navTapCandidate = null, navTapDetourMin = null)
-    ended -> copy(navTapCandidate = null, navTapDetourMin = null)
+    started -> copy(navCameraDetached = false, inNavOverview = false).withoutStopOffer()
+    ended -> withoutStopOffer()
     else -> this
 }
+
+private fun MapUiState.withoutStopOffer(): MapUiState =
+    copy(navTapCandidate = null, navTapDetourMin = null, navTapEtaSec = null, navTapPricing = false)
 
 /** A drive that has just started came from the car screen, which starts the session itself: no
  *  phone start was pending ([phoneStartPending]) and no simulated drive or replay owns it. */

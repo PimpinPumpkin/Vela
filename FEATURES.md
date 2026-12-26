@@ -328,7 +328,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   time and distance. Parking near the destination and walking off ends the drive as arrived.
 - The turn off the street at the end of a trip reads "Turn left into the parking lot" when the
   map shows it entering the destination's lot.
-- "Tap places while driving (experiment)" offers a tapped place as a stop, with the time it adds.
+- "Tap places while driving (experiment)" offers a tapped place as a stop, with the time
+  to it and the time it adds, and shows the way there on the map.
 - During a drive the only places on the map are gas stations. "Simplify the map in turns" hides more
   while turning.
 - "Lights and stop signs in directions" adds spoken landmarks near a turn: "at the light, turn
