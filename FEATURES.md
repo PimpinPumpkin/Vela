@@ -364,6 +364,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## Cameras and road alerts
 
+- Official weather warnings from 68 weather services: a marker with the name on the map, a card on a route that crosses one, and a
+  notice at the start of the drive. A tap opens the warning's page with the advice and full text. Off by default.
 - "Surveillance cameras" draws mapped license plate readers and which way each faces. On by default.
 - "Avoid surveillance cameras" shows the count of mapped cameras on each route and prefers the
   fewest among routes within the detour limit. A saved route stays first unless the route
