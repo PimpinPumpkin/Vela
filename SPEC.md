@@ -1834,7 +1834,15 @@ from its TileJSON, cached 6 h).
   `durationInTrafficSeconds` is its duration times the factor.
 - Calibration: OSRM's free-flow model has no signal timing and runs under Google's typical on
   arterials. Route, leg and step durations scale by Google's typical, times the ratio of the two
-  distances, over the open router's duration, clamped 0.5 to 3.0.
+  distances, over the open router's duration, clamped 0.5 to 3.0. Distances within 5% of each other count as one road
+  (`TripTime.lengthScale`), so the trip reads Google's minutes to the second.
+- A reply without traffic still gives Google's typical time, not the open router's free flow.
+- When neither the open route nor a via-snap follows Google's course (a moving car whose start Google puts on another road),
+  the open route takes `speedCal`.
+- During a drive a new route that brought no live time goes on at the pace of the one it replaces (`TripTime.onPace`, from
+  300 m and 30 s of the old one left), once the drive has had a live time; the recheck brings live times back.
+- The time left is the trip's time times the part of the steps' own time still ahead, so steps that add up to more or less
+  than the trip do not move the first minute off the one the sheet showed.
 - One calibration is computed per response and applied to every open-router route in it. The
   basis is the open top route when it is on Google's course (`offGoogle`, The via-snap below),
   else a via-snap. The hybrid is never the basis and takes no calibration: its times are Google's.
@@ -2733,7 +2741,7 @@ During a drive:
   the counting of stops keep the null mark. No place is given while the marks are held for a stops
   edit (`marksHeldOn`): the route is still the old one, and its legs end at the old stops. The
   distance is along the line to its mark. The time is the engine's remaining time less
-  `NavEngine.secondsBeyond(route, mark)` (the same per-maneuver pro-rating and traffic ratio as
+  `NavEngine.secondsBeyond(route, mark)` (the same per-maneuver pro-rating and scaling as
   the whole trip, so it reaches zero at the mark), times the leg's own scale, times `etaScale`;
   neither figure can exceed the trip's. The scale (`NavEngine.legScale`) is the leg's own time
   over the pro-rated time of the same leg, when the route carries its legs' times

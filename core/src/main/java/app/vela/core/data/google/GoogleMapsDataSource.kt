@@ -1347,7 +1347,7 @@ class GoogleMapsDataSource @Inject constructor(
                         // single-destination rule: both now cover the same trip through the same stops.
                         val basis = if (!divergentStops) via else snapped
                         val cal = basis?.takeIf { it.durationSeconds > 0 && gStops.durationSeconds > 0 }?.let { b ->
-                            val dScale = if (gStops.distanceMeters > 0) b.distanceMeters / gStops.distanceMeters else 1.0
+                            val dScale = app.vela.core.nav.TripTime.lengthScale(b.distanceMeters, gStops.distanceMeters)
                             ((gStops.durationSeconds * dScale) / b.durationSeconds).coerceIn(0.5, 3.0)
                         }
                         val gEta = gStops.durationInTrafficSeconds ?: gStops.durationSeconds
@@ -1798,9 +1798,12 @@ class GoogleMapsDataSource @Inject constructor(
                 val basis = open.firstOrNull()?.takeIf { !offGoogle(it, g) }
                     ?: trafficRoute?.takeIf { it.source != RouteSource.GOOGLE_HYBRID && !offGoogle(it, g) }
                 basis?.takeIf { it.durationSeconds > 0 }?.let { b ->
-                    val dScale = if (g.distanceMeters > 0) b.distanceMeters / g.distanceMeters else 1.0
+                    val dScale = app.vela.core.nav.TripTime.lengthScale(b.distanceMeters, g.distanceMeters)
                     ((g.durationSeconds * dScale) / b.durationSeconds).coerceIn(0.5, 3.0)
                 }
+                    // Neither follows Google's course (a moving car whose start Google puts on another road): the speeds are
+                    // compared. Without this the reroute read the open router's free flow, 24 min for a trip of 50.
+                    ?: open.firstOrNull()?.let { speedCal(it, g) }
             }
             // With avoid on, the snap is the point (Google's avoiding course is slower than the
             // open router's unrestricted one by construction), so the ETA margin test is skipped.
@@ -2514,8 +2517,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  congestion spans onto the open geometry by fraction. No Google traffic → keep free-flow. */
     private fun applyTraffic(route: Route, g: Route?, freeFlowCal: Double? = null, withSpans: Boolean = true): Route {
         val typical = g?.durationSeconds?.takeIf { it > 0 } ?: return route
-        val inTraffic = g.durationInTrafficSeconds ?: return route
-        val factor = (inTraffic / typical).coerceIn(0.5, 4.0)
+        val inTraffic = g.durationInTrafficSeconds
         val scale = if (g.distanceMeters > 0) route.distanceMeters / g.distanceMeters else 1.0
         // FREE-FLOW CALIBRATION (issue #227): OSRM's speed model has no signal timing, so on
         // signalized arterials its free-flow time can run far below Google's TYPICAL for the very
@@ -2529,7 +2531,7 @@ class GoogleMapsDataSource @Inject constructor(
         // not one route's); with none it keeps the old ratio-only overlay.
         val sameCourse = route.durationSeconds > 0 && route.polyline.size >= 2 &&
             g.polyline.size >= 5 && !offGoogle(route, g)
-        val cal = freeFlowCal ?: if (sameCourse) ((typical * scale) / route.durationSeconds).coerceIn(0.5, 3.0) else 1.0
+        val cal = freeFlowCal ?: if (sameCourse) ((typical * app.vela.core.nav.TripTime.lengthScale(route.distanceMeters, g.distanceMeters)) / route.durationSeconds).coerceIn(0.5, 3.0) else 1.0
         val calibrated = if (cal == 1.0) route else route.copy(
             durationSeconds = route.durationSeconds * cal,
             legs = route.legs.map { leg ->
@@ -2548,7 +2550,12 @@ class GoogleMapsDataSource @Inject constructor(
         // a reader who cannot read it (GoogleLatinNames).
         val headed = app.vela.core.data.naming.GoogleLatinNames.add(app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames), g)
         return headed.copy(
-            durationInTrafficSeconds = calibrated.durationSeconds * factor,
+            // No traffic in the reply: still Google's usual time, not the open router's free flow. Else Google's own figure to the second
+            // where the road is the same, so it reads as the same minute everywhere.
+            durationInTrafficSeconds = if (inTraffic == null) calibrated.durationInTrafficSeconds else {
+                val live = calibrated.durationSeconds * (inTraffic / typical).coerceIn(0.5, 4.0)
+                if (kotlin.math.abs(live - inTraffic) < 1.0) inTraffic else live
+            },
             // Google's per-leg times belong to its course too, stretched like its typical.
             legTimes = if (sameCourse && g.legTimes.isNotEmpty()) g.legTimes.map {
                 it.copy(distanceMeters = it.distanceMeters * scale, typicalSeconds = it.typicalSeconds * scale, trafficSeconds = it.trafficSeconds?.times(scale))
@@ -2646,12 +2653,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  routed through its stops while Google's keyless answer is the direct trip): compare average
      *  SPEEDS instead of times, so the distance difference cancels and what is left is the speed
      *  model's bias for that network. Null when either side lacks a duration or a distance. */
-    private fun speedCal(route: Route, g: Route?): Double? {
-        if (g == null || g.durationSeconds <= 0 || g.distanceMeters <= 0 || route.durationSeconds <= 0 || route.distanceMeters <= 0) return null
-        val gSpeed = g.distanceMeters / g.durationSeconds
-        val rSpeed = route.distanceMeters / route.durationSeconds
-        return (rSpeed / gSpeed).coerceIn(0.5, 3.0)
-    }
+    private fun speedCal(route: Route, g: Route?): Double? = app.vela.core.nav.TripTime.speedCal(route, g)
 
     /** A Drive chip's time from Google's reply alone: the fastest of its routes, as the tab's first
      *  row shows (its routes carry Google's own in-traffic times, and the open router's route on
