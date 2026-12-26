@@ -322,7 +322,6 @@
     <string name="settings_places_source_open">Vela verileri</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">İkisi de</string>
-    <string name="settings_places_source_open_hint">Simgeler Vela\'nın kendi verilerinden gelir. Haritayı kaydırmak Google\'a bağlanmaz ve çevrimdışı da çalışır.</string>
     <string name="settings_places_source_google_hint">Simgeler Google\'dan gelir. Her kaydırma harita konumunuzu Google\'a gönderir; çevrimdışıyken simge çizilmez.</string>
     <string name="settings_places_source_both_hint">Vela simgelerine, kaydırmayı bıraktığınızda Google\'daki ek yerler de katılır.</string>
     <string name="settings_places_source_note">Hangisini seçerseniz seçin, arama yapmak veya bir yere dokunmak saatler, yorumlar ve fotoğraflar için Google\'a başvurur.</string>
@@ -743,7 +742,6 @@
     <string name="welcome_google_intro">Bunu daha sonra Ayarlar\'dan değiştirebilir veya yalnızca bazı kısımlarını kapatabilirsiniz.</string>
     <string name="welcome_google_on_title">Google kullan</string>
     <string name="welcome_google_on_gives">Yorumlar, fotoğraflar, canlı trafik ve Street View.</string>
-    <string name="welcome_google_on_sends">Aramalar ve rotalar, hesap olmadan Google\'a gönderilir.</string>
     <string name="welcome_google_off_title">Google kullanma</string>
     <string name="welcome_google_off_gives">Yalnızca açık veriler. Yorum, fotoğraf veya canlı trafik yok.</string>
     <string name="welcome_google_off_sends">Google\'a hiçbir şey gönderilmez.</string>
