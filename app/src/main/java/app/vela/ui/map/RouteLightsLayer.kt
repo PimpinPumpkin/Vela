@@ -25,7 +25,8 @@ import org.maplibre.geojson.Point
 internal fun RouteLightsPreviewEffect(style: Style?, line: List<LatLng>, driving: Boolean) {
     val shown = RouteExtrasShown.byRoute.value
     LaunchedEffect(style, line, driving, shown) {
-        val st = style ?: return@LaunchedEffect
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val st = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         val along = if (driving || line.size < 2) null else RouteExtrasShown.lightsOf(line)
         if (along == null && st.getSource(SRC) == null) return@LaunchedEffect // nothing to draw or to clear
         val features = withContext(Dispatchers.Default) {
@@ -35,6 +36,7 @@ internal fun RouteLightsPreviewEffect(style: Style?, line: List<LatLng>, driving
                 Feature.fromGeometry(Point.fromLngLat(p.lng, p.lat)).apply { addNumberProperty("along", m) }
             }.orEmpty()
         }
+        if (!st.isFullyLoaded) return@LaunchedEffect
         runCatching {
             if (st.getSource(SRC) == null) {
                 st.addSource(GeoJsonSource(SRC))
