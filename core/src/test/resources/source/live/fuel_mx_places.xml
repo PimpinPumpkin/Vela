@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<places>
+  <place place_id="7741">
+    <name>CONSORCIO GASOLINERO PLUS SA DE CV</name>
+    <cre_id>PL/6746/EXP/ES/2015</cre_id>
+    <location>
+      <x>-99.15949</x>
+      <y>19.43182</y>
+    </location>
+  </place>
+  <place place_id="28378">
+    <name>CR 88 S A P I DE CV</name>
+    <cre_id>PL/24409/EXP/ES/2022</cre_id>
+    <location>
+      <x>-99.15962</x>
+      <y>19.43173</y>
+    </location>
+  </place>
+  <place place_id="11502">
+    <name>NACIONAL DE COMBUSTIBLES Y LUBRICANTES SA DE CV</name>
+    <cre_id>PL/10160/EXP/ES/2015</cre_id>
+    <location>
+      <x>-99.16473</x>
+      <y>19.43035</y>
+    </location>
+  </place>
+  <place place_id="7784">
+    <name>CONSORCIO GASOLINERO PLUS SA DE CV</name>
+    <cre_id>PL/6770/EXP/ES/2015</cre_id>
+    <location>
+      <x>-99.15524</x>
+      <y>19.42839</y>
+    </location>
+  </place>
+  <place place_id="8204">
+    <name>CONSORCIO GASOLINERO PLUS SA DE CV</name>
+    <cre_id>PL/6700/EXP/ES/2015</cre_id>
+    <location>
+      <x>-99.15585</x>
+      <y>19.42406</y>
+    </location>
+  </place>
+  <place place_id="7695">
+    <name>CONSORCIO GASOLINERO PLUS SA DE CV</name>
+    <cre_id>PL/6596/EXP/ES/2015</cre_id>
+    <location>
+      <x>-99.16793</x>
+      <y>19.43853</y>
+    </location>
+  </place>
+</places>
