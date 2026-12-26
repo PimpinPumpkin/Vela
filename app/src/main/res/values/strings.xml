@@ -1717,6 +1717,9 @@
     <string name="place_show_traffic">Show traffic</string>
     <string name="place_tab_overview">Overview</string>
     <string name="place_all_reviews_short">All reviews</string>
+    <string name="place_tab_directory">Directory</string>
+    <string name="place_directory_search">Search for a place here</string>
+    <string name="place_directory_none">No place here matches.</string>
     <string name="place_tab_photos">Photos</string>
     <string name="place_photos_all">All</string>
     <string name="settings_photos_on_tap">Load photos only when I tap</string>

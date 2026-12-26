@@ -417,6 +417,8 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `featuredReview` | `[1][142][1][0][1][0][0]` | |
 | `about` | `[1][100][1]` | title `[s][1]`, items `[s][2][j][1]`. The wheelchair filter reads attribute id `has_wheelchair_accessible_entrance` at `[s][2][j][0]` |
 | `updates` | `[1][122][1]` | business posts: text `[1][0][0][0]`, posted epoch `[2][0]`, link `[4][1]`, link label `[4][2]`, photo `[5][0][0]` |
+| `directoryPlaces` | `[1][204][0]` | the places inside an airport or a mall: feature id `[1][0][0]`, name `[1][1]`, point `[1][3]`, rating and count `[1][4]`, category `[1][5][0][0]`; in the reply for one place only (5.9) |
+| `directoryGroups` | `[1][186][2]` | their groups: label `[0]`, feature ids `[1][i][0]` |
 | `editorialSummary` | `[1][32][1][1]` | |
 | `ownerDescription` | `[1][154][0][0]` | |
 | `statusRich`, `openStatus` | `[1][203][1][4][0]`, `[1][203][1][8][0]` | status text |
@@ -7905,6 +7907,21 @@ prices under the Open Government Licence v3.0.
 - A place is filled once. A newer file reaches the next search or tap.
 
 ---
+
+### 5.9 Directory of an airport or a mall
+
+- The reply for one airport or mall lists the places inside it and Google's groups over them ("Food & Drink",
+  "Airlines"). `DirectoryParser` reads both (`directoryPlaces`, `directoryGroups`, 3.2) into
+  `Place.directory`. On 2026-12-22 Sacramento International Airport had 164 places in 8 groups and Arden Fair
+  161 in 9. A results list does not carry it, so a tap on an airport, a mall, a hospital, a campus or a stadium
+  whose reply had none makes the details lookup for it (`PlaceDirectory.likelyHost`).
+- The page then has a Directory tab beside Reviews (`ui/place/DirectoryTab`): a search field that filters the
+  loaded list on the phone (accents and case folded, name matches first), the groups as chips, and the places as
+  cards: a row of up to three photos, the name, the rating and the kind. The list grows as its end comes on screen,
+  since the sheet's scroll is not lazy. A few places come with a thumbnail; a card that stays on screen for 0.4 s asks for its place's first photo
+  page (`ResultPhotos`, two at a time, the request a tap on it makes, kept in the same cache), and not with photos
+  off, on tap or with "Use less data". A tap opens the place as "People also search for" does. The list is never
+  saved.
 
 ## 6. Map rendering
 

@@ -282,6 +282,7 @@ object SearchParser {
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
             ratingHistogram = histogramOf(field("ratingHistogram")),
+            directory = DirectoryParser.parse(entry, field("featureId").str(), paths),
             priceText = field("priceText").str(),
             // Google's search response carries price as a dollar *range* ("$10–20" at
             // [1][4][2]), not the classic 1–4 level, so derive a comparable 1–4 from the

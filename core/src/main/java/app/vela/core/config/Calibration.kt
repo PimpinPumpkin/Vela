@@ -477,6 +477,9 @@ data class Calibration(
             // The business's posts: [1][122][1], each [1][0][0][0] text, [2][0] posted epoch,
             // [4][1]/[4][2] link and label, [5][0][0] photo (captured 2026-09-27).
             "updates" to listOf(1, 122, 1),
+            // An airport's or a mall's Directory (`DirectoryParser`): the places inside and their groups.
+            "directoryPlaces" to listOf(1, 204, 0),
+            "directoryGroups" to listOf(1, 186, 2),
             // Editorial one-liner ([32][1][1] = the fuller "Classic burger chain
             // serving…"; [32][0][1] is the shorter category subtitle) and the
             // owner-written "From the owner" blurb ([154][0][0]).

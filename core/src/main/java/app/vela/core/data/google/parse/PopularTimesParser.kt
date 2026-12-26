@@ -77,6 +77,7 @@ object PopularTimesParser {
             about = matched?.about.orEmpty(),
             featuredReview = matched?.featuredReview,
             updates = matched?.updates.orEmpty(),
+            directory = matched?.directory,
             svPanoId = matched?.svPanoId,
             svYawDeg = matched?.svYawDeg,
             category = matched?.category,
