@@ -815,13 +815,11 @@
     <string name="settings_places_source_open">Vela 数据</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">两者</string>
-    <string name="settings_places_source_open_hint">图标来自 Vela 自己的数据。平移地图时从不请求 Google，离线也能使用。</string>
     <string name="settings_places_source_google_hint">图标来自 Google。每次平移都会把您的地图位置发送给 Google，离线时不显示任何内容。</string>
     <string name="settings_places_source_both_hint">显示 Vela 的图标，停止平移后再补上 Google 额外提供的地点。</string>
     <string name="settings_places_source_more">了解详情</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_source_more_title">Vela 的地点数据来自哪里</string>
-    <string name="settings_places_source_more_body">Vela 的地点数据来自 Overture Maps，这是一个由 Meta、Microsoft 等共同维护的开放商家数据集。Vela 通过自己的 GitHub 仓库提供该数据，因此您查看了哪里不会被 Meta 或 Google 获知。\n\n数据会随浏览逐步加载，也可随区域一起下载供离线使用。对于 Vela 尚无数据的区域，地图会回退到 Google。\n\n无论选择哪一项，搜索、地点详情、营业时间、评价和照片始终来自 Google。</string>
     <string name="settings_show_civic">公园、学校和公共场所</string>
     <string name="settings_show_civic_hint">非商家类的地点图标。关闭后仅显示商家。</string>
     <string name="settings_show_transit_stops">公交站点</string>
@@ -1423,7 +1421,6 @@
     <string name="welcome_google_intro">稍后可在设置中更改此项，也可以只关闭其中部分功能。</string>
     <string name="welcome_google_on_title">使用 Google</string>
     <string name="welcome_google_on_gives">评论、照片、实时路况和街景。</string>
-    <string name="welcome_google_on_sends">搜索和路线会发送给 Google，无需账户。</string>
     <string name="welcome_google_off_title">不使用 Google</string>
     <string name="welcome_google_off_gives">仅使用开放数据。没有评论、照片或实时路况。</string>
     <string name="welcome_google_off_sends">不会向 Google 发送任何内容。</string>

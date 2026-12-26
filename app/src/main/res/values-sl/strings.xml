@@ -288,7 +288,6 @@
     <string name="settings_places_source_open">Podatki Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Oboje</string>
-    <string name="settings_places_source_open_hint">Ikone prihajajo iz podatkov Vela. Premikanje zemljevida ne pošilja zahtev Googlu, delujejo pa tudi brez povezave.</string>
     <string name="settings_places_source_google_hint">Ikone prihajajo iz Googla. Vsako premikanje zemljevida pošlje lokacijo prikaza Googlu, brez povezave pa ikone niso prikazane.</string>
     <string name="settings_places_source_both_hint">Prikaže ikone Vela in dodatne Googlove ikone, ko nehate premikati zemljevid.</string>
     <string name="settings_places_source_note">Iskanje ali dotik mesta še vedno pošlje zahtevo Googlu za odpiralni čas, ocene in fotografije, ne glede na izbrani vir.</string>
@@ -644,7 +643,6 @@
     <string name="welcome_google_intro">To lahko pozneje spremeniš v nastavitvah ali izklopiš samo posamezne možnosti.</string>
     <string name="welcome_google_on_title">Uporabi Google</string>
     <string name="welcome_google_on_gives">Ocene, fotografije, promet v živo in Street View.</string>
-    <string name="welcome_google_on_sends">Iskanja in poti se pošljejo Googlu brez računa.</string>
     <string name="welcome_google_off_title">Brez Googla</string>
     <string name="welcome_google_off_gives">Samo odprti podatki. Brez ocen, fotografij ali prometa v živo.</string>
     <string name="welcome_google_off_sends">Googlu se ne pošlje nič.</string>
@@ -913,7 +911,6 @@
     <string name="settings_data_privacy_hint">Vela dostopa do Googlovih javnih storitev neposredno iz te naprave, brez vmesnega strežnika, računa ali ključa API. Google vidi vaš naslov IP, iskalni izraz in območje zemljevida, ne pa vaše identitete.</string>
     <string name="settings_house_numbers_hint">Hišne številke prihajajo iz OpenStreetMap, v ZDA pa tudi iz OpenAddresses. Če stavba nima številke v nobenem od teh virov, se ta ne prikaže, čeprav je naslov še vedno mogoče najti z Googlovim iskanjem.</string>
     <string name="settings_places_lookup_hint">Ob dotiku mesta se iz Googla pridobijo odpiralni čas, ocene in fotografije. Vela si zapomni povezavo z mestom, zato je naslednje odpiranje takojšnje. Če je izklopljeno, se prikažejo le Velini podatki: ime, vrsta, naslov, telefon in spletna stran. Podatki o dotiku se ne pošljejo Googlu. Iskanje in navodila za pot še vedno uporabljajo Google.</string>
-    <string name="settings_places_source_more_body">Velini podatki o mestih izvirajo iz Overture Maps, odprte zbirke podjetij, ki jo vzdržujejo Meta, Microsoft in drugi, ter projekta AllThePlaces, ki podatke o poslovalnicah verig zbira iz njihovih lastnih iskalnikov. OpenStreetMap dopolni njihove natančne položaje. Vela vse tri vire združi v ploščice zemljevida in jih ponuja iz lastnega repozitorija GitHub, zato Meta in Google ne prejmeta podatkov o tem, katera območja si ogledujete.\n\nPodatki se sproti nalagajo med ogledovanjem zemljevida, za uporabo brez povezave pa se prenesejo skupaj z regijo. Na območjih, za katera Vela še nima podatkov, zemljevid uporabi Google.\n\nIskanje, podrobnosti mest, odpiralni časi, ocene in fotografije vedno prihajajo iz Googla, ne glede na izbrano možnost.</string>
     <string name="settings_live_rechecks_hint">Med vožnjo Vela vsakih nekaj minut pridobi sveže prometne podatke iz Googla glede na vaš trenutni položaj. Tako lahko ponudi hitrejše poti in sproti posodablja čas prihoda, vendar s tem Googlu sporoča tudi vaš položaj na poti. Če je izklopljeno, se pot še vedno preračuna, ko jo zapustite.</string>
     <string name="nav_bar_stop_cd">%1$s in %2$s do %3$s, prihod ob %4$s. Celotno potovanje: %5$s in %6$s, prihod ob %7$s.</string>
     <string name="nav_stops_whole_trip">Celotno potovanje: %1$s · %2$s · prihod ob %3$s</string>
