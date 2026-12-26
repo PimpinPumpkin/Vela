@@ -305,6 +305,9 @@ data class MapUiState(
     // prefetched in the background by [MapViewModel.prefetchModeEtas]. Missing = not known yet.
     val modeEtas: Map<TravelMode, String> = emptyMap(),
     val transitNav: TransitNavState? = null,
+    /** The destination the guided transit trip was planned to, and that trip: ending the guidance returns to both. */
+    val transitResumePlace: Place? = null,
+    val transitResumeTrip: TransitItinerary? = null,
     // The transit itinerary whose drill-down row is EXPANDED in the chooser — the map draws its
     // legs (issue #233: colored ride lines through the stops, dotted walk links) while it's open.
     val transitPreview: TransitItinerary? = null,
@@ -8631,30 +8634,37 @@ class MapViewModel @Inject constructor(
         val timeEpochSec = if (timeModeIn == 0 && demo != null) demo else timeEpochSecIn
         val google = if (googleOff()) emptyList() else runCatching { webDirections.transit(origin, dest, timeMode, timeEpochSec, prefer, routePref) }.getOrDefault(emptyList())
         val walkOnly = app.vela.core.data.transit.TransitOrder.walkOnly(google)
-        if (google.isNotEmpty() && !walkOnly) return google
+        if (google.isNotEmpty() && !walkOnly) return google.map { app.vela.ui.place.withLiveTimes(it) }
         val planned = withContext(Dispatchers.IO) {
             runCatching { app.vela.core.data.transit.Transitous.plan(http, origin, dest, timeMode, timeEpochSec, prefer) }.getOrDefault(emptyList())
         }
         if (walkOnly) {
             val out = app.vela.core.data.transit.TransitOrder.ridesBeforeWalk(google, planned, routePref)
             android.util.Log.i("VelaTransit", "google walk only: planner rides ${out.size - google.size}")
-            return out
+            return out.map { app.vela.ui.place.withLiveTimes(it) }
         }
         // The open planner has no such flag here: order its answers by the same preference.
-        return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
+        return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref).map { app.vela.ui.place.withLiveTimes(it) }
     }
+
+    private var transitJob: Job? = null
 
     private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, etaKey: String? = null) {
         _state.update { it.copy(routes = emptyList(), activeRoute = null, transit = emptyList(), transitLoading = true, transitPreview = null, status = null) }
         val prefer = _state.value.transitPrefer
         val routePref = _state.value.transitRoutePref
-        viewModelScope.launch {
+        // One search owns the list: an older one (the tab tapped twice, another time) is canceled, or its answer would end
+        // the loading state while the newer one is still out.
+        transitJob?.cancel()
+        transitJob = viewModelScope.launch {
             val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref)
+            ensureActive()
             _state.update {
                 if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
                 // No trips is said in the sheet's transit list. No banner: it stayed over the search
                 // and the map after the sheet closed (issue #1132).
-                else it.copy(transit = trips, transitLoading = false)
+                // The first trip is on the map as soon as the list shows; opening another moves the drawing to that one.
+                else it.copy(transit = trips, transitLoading = false, transitPreview = trips.firstOrNull())
             }
             if (etaKey != null) {
                 trips.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }
@@ -8675,7 +8685,9 @@ class MapViewModel @Inject constructor(
 
     private fun modeEtaKeyOf(origin: LatLng, dest: LatLng, stops: List<LatLng>, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, timeMode: Int, timeEpochSec: Long?): String {
         val pts = (listOf(origin) + stops + dest).joinToString(";") { "%.5f,%.5f".format(java.util.Locale.US, it.lat, it.lng) }
-        return "$pts|$avoidTolls|$avoidHighways|$avoidFerries|$timeMode|$timeEpochSec|${System.currentTimeMillis() / 300_000L}"
+        // The transit chip is the filtered list's time, so the filters are part of the key.
+        val tp = _state.value.let { "${it.transitPrefer.sorted()}|${it.transitRoutePref}" }
+        return "$pts|$avoidTolls|$avoidHighways|$avoidFerries|$timeMode|$timeEpochSec|$tp|${System.currentTimeMillis() / 300_000L}"
     }
 
     /** Google's transit summary says "21 hr 6 min" where formatDuration says "21 h 6 min"; the chips
@@ -8767,8 +8779,9 @@ class MapViewModel @Inject constructor(
     fun startTransitNav(itin: TransitItinerary) {
         if (itin.steps.isEmpty()) return
         transitLegArmed = false
-        _state.update { it.copy(transitNav = TransitNavState(itin, 0), directionsOpen = false, selected = null) }
+        _state.update { it.withTransitStarted(itin) }
         startLocation()
+        publishTransitGo()
         itin.steps.firstOrNull()?.let { voice.speak(transitStepSpoken(it), interrupt = true) }
         // The notification that carries the trip with the phone in a pocket (issue #880).
         transitAlertedLeg = -1
@@ -8782,12 +8795,14 @@ class MapViewModel @Inject constructor(
         transitLegArmed = false // the new leg must re-arm (leave its end zone) before auto-advancing
         if (tn.isLastStep) {
             _state.update { it.copy(transitNav = tn.copy(arrived = true)) }
+            publishTransitGo()
             voice.speak(appContext.getString(R.string.transit_nav_arrived), interrupt = true)
             publishTransitNotice(_state.value.myLocation)
             return
         }
         val ni = tn.stepIndex + 1
         _state.update { it.copy(transitNav = tn.copy(stepIndex = ni)) }
+        publishTransitGo()
         tn.itinerary.steps.getOrNull(ni)?.let { voice.speak(transitStepSpoken(it), interrupt = true) }
         publishTransitNotice(_state.value.myLocation)
     }
@@ -8796,12 +8811,50 @@ class MapViewModel @Inject constructor(
         val tn = _state.value.transitNav ?: return
         transitLegArmed = false
         _state.update { it.copy(transitNav = tn.copy(stepIndex = (tn.stepIndex - 1).coerceAtLeast(0), arrived = false)) }
+        publishTransitGo()
         publishTransitNotice(_state.value.myLocation)
     }
 
     fun endTransitNav() {
-        _state.update { it.copy(transitNav = null) }
+        _state.update { it.withTransitEnded() }
+        publishTransitGo()
         app.vela.service.TransitGuide.end(appContext)
+    }
+
+    fun consumeTransitResume() = _state.update { it.copy(transitResumeTrip = null) }
+
+    private var transitGoJob: Job? = null
+
+    /**
+     * Hands the guided leg to the map ([TransitGoMap], SPEC 8): a ride's track and stops; a walk's own path when the trip
+     * carries one, else the straight leg at once and a fetched walking route when it is not longer than 1.5 times the leg's
+     * stated distance (a longer one is another path, never drawn).
+     */
+    private fun publishTransitGo() {
+        transitGoJob?.cancel()
+        val tn = _state.value.transitNav
+        val step = tn?.step
+        TransitGoMap.stepKey++
+        if (tn == null || tn.arrived || step == null) { TransitGoMap.following = false; TransitGoMap.leg.value = null; return }
+        TransitGoMap.following = step.line == null
+        val own = TransitShapes.of(step)?.takeIf { it.size >= 2 }
+        if (step.line != null) {
+            val stops = listOfNotNull(step.boardStop?.location) + step.intermediateStops.mapNotNull { it.location } + listOfNotNull(step.alightStop?.location)
+            TransitGoMap.leg.value = GoLeg(own ?: stops, ride = true, colorHex = step.line?.colorHex, stops = stops)
+            return
+        }
+        val from = step.walkFrom
+        val to = step.walkTo
+        TransitGoMap.leg.value = GoLeg(own ?: if (from != null && to != null) listOf(from, to) else emptyList())
+        if (from == null || to == null) return
+        val stated = app.vela.ui.place.goStatedMeters(step.distanceText)
+        transitGoJob = viewModelScope.launch {
+            val r = runCatching { dataSource.directions(from, to, TravelMode.WALK).firstOrNull() }.getOrNull()
+            val line = r?.polyline.orEmpty()
+            if (line.size < 2 || !app.vela.ui.place.goRouteAccepted(line.zipWithNext { a, b -> a.distanceTo(b) }.sum(), stated)) return@launch
+            val m = r?.legs?.firstOrNull()?.maneuvers?.drop(1)?.firstOrNull { it.type != app.vela.core.model.ManeuverType.ARRIVE }
+            TransitGoMap.leg.value = GoLeg(own ?: line, turn = m?.location, turnType = m?.type, street = m?.road ?: app.vela.ui.place.goStreetFromInstruction(m?.instruction))
+        }
     }
 
     /** The leg [transitAlertedLeg] said "get off at the next stop" for, -1 for none yet. */

@@ -590,7 +590,7 @@ internal fun routeTimeWord(isFastest: Boolean, etaS: Double, fastestS: Double): 
 internal fun modeTitle(mode: TravelMode): String = stringResource(
     when (mode) {
         TravelMode.DRIVE -> R.string.place_mode_drive
-        TravelMode.TRANSIT -> R.string.place_mode_transit
+        TravelMode.TRANSIT -> transitModeLabelRes()
         TravelMode.WALK -> R.string.place_mode_walk
         TravelMode.BICYCLE -> R.string.place_mode_bike
     },
@@ -644,7 +644,7 @@ internal fun ModeTabs(
     Row(modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp)) {
         listOf(
             Triple(TravelMode.DRIVE, R.string.place_mode_drive, Sym.DirectionsCar),
-            Triple(TravelMode.TRANSIT, R.string.place_mode_transit, Sym.DirectionsBus),
+            Triple(TravelMode.TRANSIT, transitModeLabelRes(), Sym.DirectionsBus),
             Triple(TravelMode.WALK, R.string.place_mode_walk, Sym.DirectionsWalk),
             Triple(TravelMode.BICYCLE, R.string.place_mode_bike, Sym.DirectionsBike),
         ).forEach { (mode, label, icon) ->
@@ -662,7 +662,7 @@ internal fun ModeTabs(
                     Icon(icon, contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        modeEtas[mode] ?: stringResource(label),
+                        modeEtas[mode]?.let(::tabEta) ?: stringResource(label),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                         color = tint,

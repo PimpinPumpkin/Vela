@@ -2187,7 +2187,7 @@ fun MapScreen(
             animateContent = { it != null },
             onBack = if (state.transitNav != null && !state.areaPicking) vm::endTransitNav else null,
         ) { tn ->
-            if (tn != null) app.vela.ui.place.TransitNavSheet(
+            if (tn != null) app.vela.ui.place.TransitGoSheet(
                 nav = tn,
                 onNext = vm::advanceTransitNav,
                 onBack = vm::backTransitNav,
@@ -4124,6 +4124,9 @@ private fun BoxScope.ClassicDirectionsHost(
         onSearchAlongRoute = vm::searchAlongRoute,
         onWalkDirections = vm::walkDirections,
         onStartTransit = vm::startTransitNav,
+        resumeTrip = state.transitResumeTrip,
+        onResumeConsumed = vm::consumeTransitResume,
+        originName = if (state.directionsReversed) state.selected?.name else state.directionsOrigin?.name,
         onTransitPreview = vm::onTransitRowExpanded,
         onTimeSelected = vm::setDirectionsTime,
         transitPrefer = state.transitPrefer,
