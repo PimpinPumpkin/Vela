@@ -269,7 +269,7 @@
     <string name="settings_auto_parking_bt_hint">Asks for Nearby devices, to tell your car from headphones, and for location all the time, so it works with Vela closed.</string>
     <string name="settings_auto_parking_bt_denied">Without Nearby devices, Vela can\'t tell your car\'s Bluetooth from headphones.</string>
     <string name="settings_smooth_zoom">Smooth zoom</string>
-    <string name="settings_smooth_zoom_hint">A pinch zooms at any speed and glides on after a flick. Off: the older gestures.</string>
+    <string name="settings_smooth_zoom_hint">A pinch either zooms or turns the map, and glides on after a flick. Off: the older gestures.</string>
     <string name="settings_two_finger_tilt">Tilt with two fingers</string>
     <string name="settings_two_finger_tilt_hint">Drag two fingers up or down to tilt the map into 3D. Off: a pinch only ever zooms.</string>
     <string name="settings_keep_north_up">Keep north up</string>
@@ -792,6 +792,12 @@
     <string name="nav_maneuver_continue">Continue</string>
     <string name="nav_gps_lost">Searching for GPS…</string>
     <string name="nav_compound_then">then</string>
+    <plurals name="nav_steps_walked">
+        <item quantity="one">%1$s step</item>
+        <item quantity="other">%1$s steps</item>
+    </plurals>
+    <string name="settings_step_count">Count steps on a walk</string>
+    <string name="settings_step_count_hint">Shows the steps since Start beside the arrival time and on the arrival card, from the phone\'s step sensor. The count stays on the phone.</string>
     <string name="nav_turn_may_be_banned">This turn may not be allowed. Check the signs.</string>
     <string name="nav_turn_may_be_banned_short">may not be allowed</string>
     <string name="nav_preview_tap_resume">Preview, tap to resume</string>

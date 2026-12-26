@@ -213,6 +213,11 @@ cell towers by asking a server run by the phone's maker or location service, is 
 until the GPS has a good fix and again when the GPS has had none for 5 seconds (indoors, in a
 tunnel). Vela sends your position to no one for this.
 
+**Steps on a walk (off by default).** With Settings > Navigation > "Count steps on a walk" on, Vela reads
+the phone's step sensor while a walk is guided and shows the count on the screen. Android 10 and
+later ask for the "Physical activity" permission when you switch it on. The count stays in the
+phone's memory until the next walk and is not saved or sent.
+
 **Google's install verifier.** Vela checks whether the phone has Google's developer verifier,
 to decide whether to show the "Keep Vela updating" notice. The answer stays on the phone.
 
