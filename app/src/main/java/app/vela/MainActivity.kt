@@ -88,7 +88,10 @@ class MainActivity : ComponentActivity() {
             ) { driving, on -> driving && on }.distinctUntilChanged().collect { show ->
                 runCatching { app.vela.ui.LockScreenNav.show(this@MainActivity, show) }
                     .onFailure { android.util.Log.w("VelaLock", "show when locked failed", it) }
-                if (!show) app.vela.ui.LockScreenNav.driveStopped()
+                if (!show) {
+                    app.vela.ui.LockScreenNav.endSaving(this@MainActivity)
+                    app.vela.ui.LockScreenNav.driveStopped()
+                }
             }
         }
         // Wake the screen before each turn (Settings > Navigation, on by default): the drive's
@@ -211,7 +214,14 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             val on = intent.action != Intent.ACTION_SCREEN_OFF
             app.vela.ui.AppVisibility.screenOn.value = on
-            if (!on) return
+            if (!on) {
+                val s = vm.state.value
+                app.vela.ui.LockScreenNav.screenOff(
+                    this@MainActivity,
+                    s.navigating && !s.navPaused && s.travelMode == app.vela.core.model.TravelMode.DRIVE,
+                )
+                return
+            }
             val s = vm.state.value
             app.vela.ui.LockScreenNav.userActive(this@MainActivity, s.navigating && !s.navPaused, screenOn = true)
         }

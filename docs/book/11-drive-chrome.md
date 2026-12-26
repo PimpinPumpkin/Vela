@@ -724,6 +724,20 @@ phone's own screen timeout, since an app cannot turn the screen off. A touch, a 
 button brings back the whole drive and its keep-awake. Not on foot, and not while a car screen
 is up.
 
+"Power saving view" (off by default, under the same switch) changes what the power button does
+during a drive. The screen goes dark and lights again at once with a black view: the next turn at
+the top, a line drawing of the route around the car in the middle, heading up, with the side
+roads in dark gray and their names where they meet the route, the traffic lights and stop signs
+ahead, and the time left,
+the distance left and the arrival time at the bottom, as Google Maps does on a Pixel 10. The
+drawing is tilted, seen from behind the car like the drive's own camera (flat when the drive is
+north up), your speed and the speed limit sit at the bottom left when the speed box is on, and the
+drawing glides between GPS fixes at about 30 frames a second while the car moves. The map
+under it draws nothing, the display drops to its lowest refresh rate, and everything moves a few
+pixels each minute so no edge burns in. A second press turns the screen off, and the turn wakes
+above go on. A touch brings back the whole drive. The numbers are in
+[SPEC 10.2](../../SPEC.md#102-chrome).
+
 ### Prompts that close themselves
 
 The faster-route offer, the tap-to-stop offer and the timed heads-up cards (a place closing

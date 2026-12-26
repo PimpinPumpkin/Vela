@@ -1155,6 +1155,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > FreeFused | `FreeFused.on`, `fused_position`, true | guidance steers by `PositionFilter`'s position; off, by the fix as it came, and the dot takes the low-pass while navigating (4.6, Fixes). The `freeFusedOff` dial turns it off for every install |
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
+| Navigation > Power saving view | `LockScreenNav.saver`, `nav_power_saving_view`, false | the power button during a drive shows the power saving view (10.2, Power saving view) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
@@ -5456,7 +5457,8 @@ is not ended by a drive that ends there. So:
 
 #### A hidden map
 
-`MapHidden` is true while nothing of the map can be seen: the glance screen of a turn wake, a
+`MapHidden` is true while nothing of the map can be seen: the glance screen of a turn wake, the
+power saving view, a
 Settings page once it has slid in (no entry of the page host on screen is the map's, so the map
 still moves under a page sliding in or out and behind a back gesture), or an opaque page that
 covers the whole map (`CoversWholeMap`): the search page, search along the route in portrait (in
@@ -10982,6 +10984,49 @@ reuses it.
   signal" and where the route is, with no turn, lanes or "then". A touch, any key
   but volume (`MainActivity.dispatchKeyEvent`) or a power-button wake brings back the whole drive.
   Android 14 logs "Allowing device wake-up without android.permission.TURN_SCREEN_ON" and wakes.
+- Power saving view: with "Power saving view" on (`LockScreenNav.saver`, off by default, shown
+  only under "Show the drive on the lock screen"), a driving route that is not paused and no car
+  session, the screen going off (`ACTION_SCREEN_OFF`, `MainActivity`) lights it again at once
+  (`LockScreenNav.screenOff`): a `SCREEN_BRIGHT_WAKE_LOCK` with `ACQUIRE_CAUSES_WAKEUP` held for
+  `OWN_WAKE_MS` (2 s), with the window's keep-awake flag set so the screen then stays on. The
+  view (`nav/PowerSavingView`, over everything in `VelaRoot`, while `LockScreenNav.saving`) is
+  black: the turn card at the top (the glyph at 56 dp, the distance at 30 sp, the instruction,
+  "then" as on the glance screen, the same off-route cases), a line drawing of the route in the
+  middle, and the time left, the distance left and the arrival time at the bottom. The drawing
+  (`RouteSketch`, `RouteSketchMath`) is heading up and tilted like the drive's camera (`Tilt`):
+  the flat drawing laid on the ground and seen 50 degrees from straight down, from behind the car,
+  the car's arrow at 74% of the height and squashed to 70% as if it lay on the road, the horizon
+  1.35 times the car's height above it and the top edge 900 m ahead, applied to the canvas as one
+  homography. In the tilted view every line is cut off 150 m behind the car each frame
+  (`RouteSketchMath.clipBehind`), well past the bottom edge and short of the eye about 315 m
+  behind, where a point would come out flipped as a stray line. With the drive's north-up setting (`NavNorthUp`) it is flat and north up instead,
+  the arrow turned to the road, the car at 68% and `AHEAD_M` (700 m) to the top edge. It has the car roads of the map tiles within
+  900 m of the car in dark gray (`RoadNameTiles.roadsAlong`, the same z14 tiles the map draws;
+  motorway to tertiary at 5 dp, the rest at 3 dp, parking aisles, driveways and drive-throughs
+  left out), the route from 550 m behind to 1400 m ahead, split at the car each frame (`RouteSketchMath.splitAt`): the driven part in the roads' dark gray at 6 dp, the part ahead in light gray over a darker edge, and an
+  upright traffic light at each light on the route within 1200 m ahead (`Maneuver.lightsBeforeM`
+  and `lightAtTurn`, each maneuver found on the line after the one before), and the names of the
+  side roads (`RoadNameTiles.linesAlong`, `RouteSketchMath.sideLabels`): one 13 sp gray label per
+  name, upright, about 45 m out along the side road from where it meets the route (within 25 m,
+  the road sampled every 20 m), on its side of the route, from 60 m behind the car to the top
+  edge, at most 16, none over another. Stop signs the route stops at (`stopsBeforeM`,
+  `stopAtTurn`) are dark red octagons, found as the lights are. Lights and signs shrink with the
+  distance in the tilted view, to 45% at the least. When the speed box is on (`SpeedDisplay`) and
+  there is a speed, the current speed and the posted limit (as the drive's box: the US rectangle
+  or the red ring by region, the speed red over the limit by 3 mph or 5 km/h) sit at the bottom
+  left, above the time left. A named line on the route for more than 60 m is the
+  route's own road and gets no label, nor do link roads, paths or rail, which are not drawn. This scene is built
+  as paths in meters once every 300 m of progress, off the main thread for the tiles, and each
+  frame only turns and moves it. The heading is taken from 25 m behind the car to 25 m ahead
+  along the route. Between fixes the car glides (`Glide`): on at the speed of the last fixes, with
+  what is left to the predicted point eased out over 0.35 s, never more than 1.5 s past the last
+  fix, a jump over 150 m taken at once. It draws about 30 frames a second while the car moves and
+  none while it stands.
+  Everything moves round a 3 dp square once a minute against burn-in. While it is up the window
+  asks for the display's lowest refresh rate at its current size (Android 11 and up), and the map
+  under it draws nothing (`MapHidden`). The screen going off while it has been up more than 2 s
+  is a second press: the view comes down and the screen stays dark, and turn wakes go on. A
+  touch or any key but volume brings back the whole drive and the display's refresh rate.
 - `MapScreen` takes no new call or parameter. It is at the JVM method-size limit ("Method too
   large" in the debug compile) and at ART's verifier limit, which fails on the phone. New
   floating pieces go in `MapFloaters` (the replay controls, the Street View preview, driving

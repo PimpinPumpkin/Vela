@@ -314,6 +314,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Wake the screen before each turn" (on by default) lights a dark screen as each turn comes near
   during a drive, with the turn in large type on black; a tap or the power button brings back the
   map.
+- "Power saving view" (off by default): the power button during a drive shows the route on black,
+  with the next turn, a tilted line drawing of the road ahead with the side roads, their names, the
+  traffic lights and stop signs, your speed and the limit, and
+  the arrival time, as Google Maps does on
+  a Pixel 10. A second press turns the screen off.
 - A notification, a picture-in-picture mini map and, on Android 16, a live update carry the drive in
   the background. The mini map does not open while a car screen shows Vela, and one already open
   shows the next turn in place of its map.
