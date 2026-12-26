@@ -1029,6 +1029,19 @@
         <item quantity="other">%d stops left</item>
     </plurals>
     <string name="place_last_available">Last available</string>
+    <!-- The dialog behind "Depart at" and "Arrive by": its tabs, short, side by side. -->
+    <string name="time_dialog_leave">Leave</string>
+    <string name="time_dialog_arrive">Arrive</string>
+    <!-- Third tab, public transport only: the last connection of the day. -->
+    <string name="time_dialog_last">Last</string>
+    <string name="time_dialog_today">Today</string>
+    <string name="time_dialog_reset">Reset to current time</string>
+    <string name="time_dialog_set">Set</string>
+    <!-- Read aloud: the wheels and the arrows beside the day. -->
+    <string name="time_dialog_hour">Hour</string>
+    <string name="time_dialog_minute">Minute</string>
+    <string name="time_dialog_prev">Previous day</string>
+    <string name="time_dialog_next">Next day</string>
     <string name="place_transit_prefer">Prefer</string>
     <string name="transit_min_late">%1$d min late</string>
     <string name="transit_min_early">%1$d min early</string>
