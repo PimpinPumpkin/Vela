@@ -542,7 +542,8 @@ The map draws the ground from them ("Detailed map from Google", on by default): 
 airports, parking lots and building outlines, in Vela's own colors, under Vela's own roads. After
 the map comes to rest one request brings the tiles the view lacks and what the next pan needs, 96 at
 most. Every tile covers its own square and nothing else, so where none lies, offline, or after a
-refusal, OpenStreetMap's ground shows as before. SPEC 6.5 has the layers and colors.
+refusal, OpenStreetMap's ground shows as before. The phone makes map tiles of its own out of the
+shapes, so a new answer redraws only what changed. SPEC 6.5 has the layers and colors.
 
 ### The request counter
 

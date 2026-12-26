@@ -33,7 +33,7 @@ internal object GoogleNames {
         for ((cls, like) in LOOKS) {
             val id = id(base, cls)
             if (style.getLayer(id) != null || style.getLayer(like) == null) continue
-            val l = SymbolLayer(id, source)
+            val l = SymbolLayer(id, source).ofMade()
             l.setFilter(Expression.all(Expression.eq(Expression.get("c"), Expression.literal(GStreetNames.KIND)), Expression.eq(Expression.get(GStreetNames.CLASS), Expression.literal(cls))))
             l.minZoom = if (near) CLOSE else FROM
             if (!near) l.maxZoom = CLOSE

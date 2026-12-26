@@ -133,7 +133,7 @@ internal object GoogleStreets {
 
     private fun layer(id: String, p: Part, src: String): Layer {
         val shown = zoomed(FROM_ZOOM, FULL_ZOOM)
-        val l: Layer = if (p.area) FillLayer(id, src) else if (p == Part.WAY) SymbolLayer(id, src) else LineLayer(id, src)
+        val l: Layer = (if (p.area) FillLayer(id, src) else if (p == Part.WAY) SymbolLayer(id, src) else LineLayer(id, src)).ofMade()
         l.minZoom = FROM_ZOOM
         if (l is FillLayer) l.setProperties(PropertyFactory.fillSortKey(Expression.get("o")), PropertyFactory.fillAntialias(false))
         when (p) {

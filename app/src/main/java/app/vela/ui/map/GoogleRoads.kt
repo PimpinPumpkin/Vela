@@ -34,7 +34,7 @@ internal object GoogleRoads {
     fun install(style: Style, src: String, dark: Boolean, amoled: Boolean, drive: Boolean) {
         if (style.getLayer(ANCHOR) == null || !enabled(amoled)) return
         for ((id, under) in listOf(CASE to ANCHOR, FILL to CASE)) if (style.getLayer(id) == null) {
-            val l = LineLayer(id, src)
+            val l = LineLayer(id, src).ofMade()
             l.setFilter(Expression.any(*GRoad.entries.map { Expression.eq(Expression.get("c"), Expression.literal(it.key)) }.toTypedArray()))
             l.minZoom = FROM; l.maxZoom = UNTIL
             l.setProperties(PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineSortKey(each { Expression.literal(it.ordinal) }),

@@ -74,7 +74,7 @@ enum class GStreetKind {
 }
 
 /**
- * A close tile's streets as features of [GAreaJson]: `c` a [GStreetKind] name, `v` its level (0 on the ground, 1 and up on bridges), `o` the order in one level,
+ * A close tile's streets as shapes of [GAreaJson]: `c` a [GStreetKind] name, `v` its level (0 on the ground, 1 and up on bridges), `o` the order in one level,
  * `a` an arrow's direction. SPEC 6.5.
  */
 object GStreets {
@@ -108,13 +108,13 @@ object GStreets {
             if (k == GStreetKind.STATION) {
                 // Seen through, so cut at the border: two tiles' halves must not lie over one another.
                 for (p in a.polygons) p.map { GRoadClip.ring(it, t.extent) }.filter { it.size >= 6 }.let {
-                    if (it.isNotEmpty()) { add(k, STATION_LEVEL); w.props("\"v\":$STATION_LEVEL,\"o\":${if (isHall(a.type)) 1 else 0}"); w.polygon(k.name, it) }
+                    if (it.isNotEmpty()) { add(k, STATION_LEVEL); w.props("v" to STATION_LEVEL, "o" to if (isHall(a.type)) 1 else 0); w.polygon(k.name, it) }
                 }
                 continue
             }
             if (a.level < 0) continue // a tunnel
             val l = a.level.coerceAtMost(TOP_LEVEL)
-            add(k, l); w.props("\"v\":$l,\"o\":${k.ordinal}")
+            add(k, l); w.props("v" to l, "o" to k.ordinal)
             for (p in a.polygons) w.polygon(k.name, p)
         }
         for (a in t.lines) {
@@ -124,17 +124,17 @@ object GStreets {
             val paths = a.paths.flatMap { GRoadClip.clip(it, t.extent) }
             if (paths.isEmpty()) continue
             val l = (if (k == GStreetKind.TRACK) a.level / 10 else a.level).coerceAtMost(TOP_LEVEL)
-            add(k, l); w.props("\"v\":$l,\"o\":${k.ordinal}")
+            add(k, l); w.props("v" to l, "o" to k.ordinal)
             w.lines(k.name, paths)
         }
         for (n in t.names) {
             val k = GStreetKind.ofName(n) ?: continue
             val (x, y, deg) = middle(n.path!!)
             if (x !in 0 until t.extent || y !in 0 until t.extent) continue // the tile it stands in has it
-            add(k, 0); w.props("\"v\":0,\"o\":${k.ordinal},\"a\":$deg")
+            add(k, 0); w.props("v" to 0, "o" to k.ordinal, "a" to deg)
             w.spot(k.name, x, y)
         }
-        w.props("")
+        w.props()
     }
 
     /** The middle of a path, x and y, and its direction there in degrees clockwise from north. */

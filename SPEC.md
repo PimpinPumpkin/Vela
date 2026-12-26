@@ -8850,12 +8850,23 @@ looked at do); any other is thrown away, so a renumbering of the types cannot la
 map. An unknown type is left out. Close in (tile zoom 17 up) a tile that is all town without one
 building brings no square of its own, so the houses the map has there stay seen and the coarse level under it gives the
 ground. From tile zoom 18 a tile that is not all town brings its square without a building too, so a
-meadow does not end at the next tile's border. A level is uploaded when every tile of the view is there. A newer view does not wait more than
+meadow does not end at the next tile's border. A level is drawn when every tile of the view is there. A newer view does not wait more than
 1.5 s for an older one's pass, and the older one then draws nothing. Zoomed out
 past the point where it fills the screen it fades over 0.2 zoom levels, so its border is not seen.
 
-**Layers.** Two GeoJSON sources, `vela-garea-far-src` (tiles to zoom 16, maxzoom 14) and
-`vela-garea-close-src` (17 to 19, with the buildings, maxzoom 16), each with one layer a group, made
+**Made tiles** (`ui/map/MadeTiles`, `core/gtiles/GMapTile`). A level is a source whose map tiles are made on the phone, one as
+the engine asks for it, out of the shapes of Google's tiles (a Mapbox Vector Tile, one layer, the kind as the property `c`, rings
+wound outer against holes, cut 16 dp past the tile's edge). Ground, far roads, streets, water names and street names all go this way:
+a name's words, its size, a street shape's level and order and an arrow's direction are further properties; a point stands in one tile,
+and so does the path a name is written along, uncut, in the tile that holds its middle. The basemap's layers that Google's stand in for
+go only once the made tiles under the screen are laid out. New shapes remake only the tiles they change. As one GeoJSON text the
+same shapes were read and cut anew with every upload and freed on the drawing thread, which stopped drags. The engine's source for
+made tiles is used (`CustomVectorSource`), with every whole zoom having tiles of its own (maxzoom 25), a new source name for every
+style, and a check at rest for tiles the engine has lost (a tile thrown away takes a newer wish for the same place with it), which
+are then asked for again.
+
+**Layers.** Two such sources, `vela-garea-far-src` (from Google's tiles to zoom 16) and
+`vela-garea-close-src` (from 17 to 19, with the buildings; each name gets a number after it, one a style), each with one layer a group, made
 when the group first has data: `base`, `wild`, `town`, `block`, `green`, `field`, `stream`, `wet` and
 the five border groups
 under the first tunnel or road, `house` and `edge` over the tunnels and under the first road

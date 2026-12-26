@@ -1,12 +1,6 @@
 package app.vela.core.gtiles
 
 import app.vela.core.gtiles.TileWriter.Companion.box
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,23 +21,19 @@ class GAreasTest {
         .line(0, 557, paths = listOf(intArrayOf(0, 3000, 4096, 3100)))
         .line(0, 1, paths = listOf(intArrayOf(0, 0, 9, 9)))
 
-    private fun features(p: GAreaJson.Pack) = Json.parseToJsonElement(GAreaJson.collection(listOf(p))).jsonObject.getValue("features").jsonArray.map { it.jsonObject }
-    private fun kind(f: Map<String, kotlinx.serialization.json.JsonElement>) = f.getValue("properties").jsonObject.getValue("c").jsonPrimitive.content
-    private fun shape(f: Map<String, kotlinx.serialization.json.JsonElement>): JsonArray = f.getValue("geometry").jsonObject.getValue("coordinates").jsonArray
+    private fun features(p: GAreaJson.Pack) = p.shapes.list
 
     @Test fun `each known kind is one feature in painting order, the rest is left out`() {
         val p = checkNotNull(GAreaJson.pack(writer.tile()))
-        assertEquals(listOf("BASE", "PARK", "HOME", "SHOP", "EDGE_HOME", "EDGE_SHOP", "STREAM"), features(p).map(::kind))
+        assertEquals(listOf("BASE", "PARK", "HOME", "SHOP", "EDGE_HOME", "EDGE_SHOP", "STREAM"), features(p).map { it.kind })
         assertEquals(setOf("BASE", "PARK", "HOME", "SHOP", "EDGE_HOME", "EDGE_SHOP", "STREAM"), p.kinds)
-        assertEquals("the park keeps its hole", 2, shape(features(p)[1]).size)
+        assertEquals("the park keeps its hole", 2, features(p)[1].parts.size)
     }
 
     @Test fun `the base covers exactly the tile`() {
-        val ring = shape(features(checkNotNull(GAreaJson.pack(writer.tile())))[0]).single().jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.double } }
-        assertEquals(5, ring.size); assertEquals(ring.first(), ring.last())
-        val lng = 21208 / 131072.0 * 360 - 180
-        assertEquals(lng, ring[0][0], 1e-6); assertEquals(lng + 360 / 131072.0, ring[1][0], 2e-6)
-        assertEquals(38.54, ring[0][1], 0.02); assertTrue("north first", ring[0][1] > ring[2][1])
+        val p = checkNotNull(GAreaJson.pack(writer.tile()))
+        assertEquals(listOf(0, 0, 4096, 0, 4096, 4096, 0, 4096), features(p)[0].parts.single().toList())
+        assertEquals(listOf(17, 21208, 50309, 4096), p.shapes.let { listOf(it.z, it.x, it.y, it.extent) })
     }
 
     @Test fun `a house cut by the tile border has no outline there`() {
@@ -63,8 +53,7 @@ class GAreasTest {
         assertEquals("only what lies on the ground", setOf("PARK"), bare.kinds)
         assertTrue(checkNotNull(GAreaJson.pack(writer.tile())).solid)
         assertTrue("a far tile never has any and always covers", checkNotNull(GAreaJson.pack(TileWriter(15, 5302, 12577).full(0, 543).tile())).solid)
-        val none = GAreaJson.collection(listOf(GAreaJson.Pack("", emptySet())))
-        assertEquals(0, Json.parseToJsonElement(none).jsonObject.getValue("features").jsonArray.size)
+        assertEquals("nothing to draw makes no tile", 0, GMapTile.make(17, 21208, 50309, listOf(GShapes(17, 21208, 50309, 4096, emptyList()))).size)
     }
 
     /** A hole that ends at the tile's border leaves the ring running out and back along it: nothing wide, and smoothed it was a line across the meadow. */
@@ -114,7 +103,7 @@ class GAreasTest {
             .name(path = intArrayOf(0, 2000, 4096, 2100), first = listOf("Putah \"Creek\"" to 19550))
         val p = checkNotNull(GAreaJson.pack(t.tile()))
         assertTrue(GAreaJson.RAIL_JP in p.kinds && GAreaJson.WATER_NAME in p.kinds)
-        assertEquals("Putah \"Creek\"", features(p).single { kind(it) == GAreaJson.WATER_NAME }.getValue("properties").jsonObject.getValue("n").jsonPrimitive.content)
+        assertEquals("Putah \"Creek\"", features(p).single { it.kind == GAreaJson.WATER_NAME }.tags.single { it.first == "n" }.second)
         assertEquals(GAreaJson.RAIL, GAreaJson.way(intArrayOf(0, 1024, 1025))); assertNull(GAreaJson.way(intArrayOf(0, 1024, 1025, 1028)))
         assertEquals(GAreaJson.FERRY, GAreaJson.way(intArrayOf(0, 978))); assertEquals(GAreaJson.TRAIL, GAreaJson.way(intArrayOf(0, 957, 961)))
     }
@@ -127,7 +116,7 @@ class GAreasTest {
             .area(0, 3508, 3580, rings = listOf(box(10, 110, 40, 290)))
         val p = checkNotNull(GAreaJson.pack(t.tile()))
         assertTrue(p.kinds.containsAll(listOf("ROAD", "BAR", "v0", "v1")))
-        assertEquals(2, features(p).count { kind(it) == "ROAD" })
+        assertEquals(2, features(p).count { it.kind == "ROAD" })
         val lines = TileWriter(17, 21208, 50309, extent = 4096).full(0, 543).line(0, 908, paths = listOf(intArrayOf(0, 0, 4096, 4096)))
         assertTrue(GStreets.LINED in checkNotNull(GAreaJson.pack(lines.tile())).kinds)
     }

@@ -4562,6 +4562,8 @@ fun VelaMapView(
         }
         if (!mapInitRequested && mapRef == null) {
             mapInitRequested = true
+            // Which of the ground's made tiles are on the map (MadeTiles).
+            mv.addOnTileActionListener { op, x, y, z, _, _, source -> MadeTiles.heard(op, source, z, x, y) }
             mv.getMapAsync { map ->
                 map.uiSettings.isLogoEnabled = false
                 // Hide the bottom-left attribution "ⓘ" — open-tile attribution lives
