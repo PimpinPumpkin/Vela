@@ -125,8 +125,12 @@ class OkHttpPlaceHttp(
     private val maxBytes: Long = 6L * 1024 * 1024,
 ) : PlaceHttp {
     override suspend fun fetch(req: PlaceRequest): String? = suspendCancellableCoroutine { cont ->
-        val b = Request.Builder().url(req.url)
-        req.headers.forEach { (k, v) -> b.header(k, v) }
+        val b = try {
+            Request.Builder().url(req.url).apply { req.headers.forEach { (k, v) -> header(k, v) } }
+        } catch (e: IllegalArgumentException) { // an address or a header OkHttp refuses: no answer, not a crash
+            cont.resume(null)
+            return@suspendCancellableCoroutine
+        }
         req.jsonBody?.let { b.post(it.toRequestBody("application/json".toMediaType())) }
         req.formBody?.let { b.post(it.toRequestBody("application/x-www-form-urlencoded".toMediaType())) }
         val call = client.newCall(b.build())
