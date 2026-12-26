@@ -328,6 +328,12 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                     }
                 }
             }
+            ToggleRow(
+                label = stringResource(R.string.settings_smaller_text),
+                checked = app.vela.ui.theme.SmallerText.on.value,
+                onCheckedChange = { app.vela.ui.theme.SmallerText.set(context, it) },
+                hint = stringResource(R.string.settings_smaller_text_hint),
+            )
         }
 
         Spacer(Modifier.height(8.dp))

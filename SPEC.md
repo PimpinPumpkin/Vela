@@ -10788,6 +10788,8 @@ planned keeps the instructions it was built with.
   a foreign source's spelling (OSM's `neighbourhood` place class, OSM tag values such as
   `fitness_centre`, the MOTIS wire field `cancelled`), marked where they appear.
 
+- Text: the Material type scale 12% larger (`VelaTypography`). "Smaller text" (`SmallerText`,
+  `smaller_text`, off) takes Material's own sizes with no space added between letters.
 - Clock: Settings > Appearance > Clock (`clock_mode`) is the device's 12/24-hour setting, or
   either for Vela alone. `Clock24.on` and `ClockFormat.use24h` carry it, and `ClockFormat.locale`
   the app language, refreshed on every resume. Every time Vela shows follows it, whatever clock

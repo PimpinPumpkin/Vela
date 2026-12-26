@@ -1330,6 +1330,8 @@
     <string name="notif_ask_skip">Skip</string>
     <string name="place_time_past_toast">That time has passed. Set to now.</string>
     <string name="settings_ui_scale">Interface size</string>
+    <string name="settings_smaller_text">Smaller text</string>
+    <string name="settings_smaller_text_hint">Text a tenth smaller and set closer, as in Google Maps. Buttons and sheets keep their size.</string>
     <string name="settings_map_look">Map look</string>
     <string name="settings_map_look_liberty">Vela</string>
     <string name="settings_map_look_bright">Bright</string>
