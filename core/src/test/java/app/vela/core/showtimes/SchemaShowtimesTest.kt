@@ -106,6 +106,11 @@ class SchemaShowtimesTest {
         assertEquals("https://orchard.example/showtimes/",
             TheaterSite.nextPage(SitePage(200, "https://orchard.example/", """<a href="/films/paper-boats">x</a><a href="/showtimes/">y</a>""")))
         assertNull(TheaterSite.nextPage(SitePage(200, "https://orchard.example/", """<a href="https://other.example/showtimes">x</a>""")))
+        // A link to one screening's ticket page names the shop: its whole list is asked, never the purchase page.
+        assertEquals(shop, TheaterSite.nextPage(SitePage(200, "https://orchard.example/",
+            """<a href="https://ticketing.uswest.veezi.com/purchase/7?siteToken=abc">x</a><a href="/coming-soon/">y</a>""")))
+        assertEquals("https://orchard.example/coming-soon/",
+            TheaterSite.nextPage(SitePage(200, "https://orchard.example/", """<a href="/coming-soon/">y</a>""")))
     }
 
     @Test fun `a disallowed page is not asked and a refusing site is left alone for an hour`() {

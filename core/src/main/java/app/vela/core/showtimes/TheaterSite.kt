@@ -68,14 +68,17 @@ class TheaterSite(
 
         /** A page that lists a theater's screenings by its address: never one film's page. */
         private val LISTING = Regex(
-            """(?i)^(show-?times|now-?playing|now-?showing|whats-?on|calendar|schedule|programme?|sessions|kinoprogramm|spielplan|programm|horaires|seances|agenda)(\.(html?|php|aspx))?$""",
+            """(?i)^(show-?times|now-?playing|now-?showing|whats-?on|calendar|schedule|programme?|sessions|coming-soon|kinoprogramm|spielplan|programm|horaires|seances|agenda)(\.(html?|php|aspx))?$""",
         )
 
-        /** The one more page worth asking from [home]: the Veezi shop it links, else its own listing page. */
+        /** The one more page worth asking from [home]: the list of the Veezi shop it links (whole, or one screening's
+         *  ticket page), else its own listing page. */
         internal fun nextPage(home: SitePage): String? {
             val base = home.url.toHttpUrlOrNull() ?: return null
             val links = HREF.findAll(home.body).mapNotNull { base.resolve(it.groupValues[1].replace("&amp;", "&").trim()) }.toList()
-            val shop = links.firstOrNull { VEEZI.matches(it.host) && it.encodedPath.startsWith("/sessions") && it.queryParameter("siteToken") != null }
+            val shop = links.firstOrNull { VEEZI.matches(it.host) && it.queryParameter("siteToken") != null }?.let {
+                it.newBuilder().encodedPath("/sessions/").query(null).addQueryParameter("siteToken", it.queryParameter("siteToken")).build()
+            }
             val listing = links.filter { l -> l.host == base.host && l != base && l.pathSegments.lastOrNull { it.isNotEmpty() }?.let(LISTING::matches) == true }
                 .minByOrNull { it.toString().length }
             return (shop ?: listing)?.toString()
