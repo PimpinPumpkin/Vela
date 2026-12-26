@@ -1,0 +1,587 @@
+{
+ "data": {
+  "locationBySearchTerm": {
+   "stations": {
+    "count": 8,
+    "results": [
+     {
+      "id": "12052",
+      "name": "Shell",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.540835635836,
+      "longitude": -121.73800393939,
+      "brands": [
+       {
+        "name": "Loop"
+       },
+       {
+        "name": "Shell"
+       }
+      ],
+      "address": {
+       "line1": "1010 Olive Dr",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95616-4721",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:23.891Z",
+         "price": 5.39,
+         "formattedPrice": "$5.39"
+        },
+        "cash": {
+         "postedTime": "2026-11-28T06:53:23.897Z",
+         "price": 5.39,
+         "formattedPrice": "$5.39"
+        }
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:23.897Z",
+         "price": 5.59,
+         "formattedPrice": "$5.59"
+        },
+        "cash": {
+         "postedTime": "2026-11-28T06:53:23.913Z",
+         "price": 5.59,
+         "formattedPrice": "$5.59"
+        }
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:23.927Z",
+         "price": 5.79,
+         "formattedPrice": "$5.79"
+        },
+        "cash": {
+         "postedTime": "2026-11-28T06:53:23.927Z",
+         "price": 5.79,
+         "formattedPrice": "$5.79"
+        }
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:23.942Z",
+         "price": 7.29,
+         "formattedPrice": "$7.29"
+        },
+        "cash": {
+         "postedTime": "2026-11-28T06:53:23.958Z",
+         "price": 7.29,
+         "formattedPrice": "$7.29"
+        }
+       }
+      ]
+     },
+     {
+      "id": "20837",
+      "name": "Gas Mart",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.548802426137,
+      "longitude": -121.734146922827,
+      "brands": [],
+      "address": {
+       "line1": "504 L St",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95616-3938",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-27T20:39:55.043Z",
+         "price": 5.59,
+         "formattedPrice": "$5.59"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T20:39:55.027Z",
+         "price": 5.29,
+         "formattedPrice": "$5.29"
+        }
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": "2026-11-27T20:39:55.074Z",
+         "price": 5.79,
+         "formattedPrice": "$5.79"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T20:39:55.058Z",
+         "price": 5.59,
+         "formattedPrice": "$5.59"
+        }
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": "2026-11-27T20:39:55.105Z",
+         "price": 5.99,
+         "formattedPrice": "$5.99"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T20:39:55.090Z",
+         "price": 5.79,
+         "formattedPrice": "$5.79"
+        }
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": "2026-11-26T16:03:52.718Z",
+         "price": 8.19,
+         "formattedPrice": "$8.19"
+        },
+        "cash": {
+         "postedTime": "2026-11-26T16:03:52.672Z",
+         "price": 7.99,
+         "formattedPrice": "$7.99"
+        }
+       }
+      ]
+     },
+     {
+      "id": "40880",
+      "name": "Chevron",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.540166393663,
+      "longitude": -121.731730252504,
+      "brands": [
+       {
+        "name": "Chevron"
+       }
+      ],
+      "address": {
+       "line1": "1601 Research Park Dr",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95616-6131",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-26T17:46:50.023Z",
+         "price": 5.49,
+         "formattedPrice": "$5.49"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": "2026-11-26T17:46:50.039Z",
+         "price": 5.69,
+         "formattedPrice": "$5.69"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": "2026-11-26T17:46:50.054Z",
+         "price": 5.89,
+         "formattedPrice": "$5.89"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": "2026-11-25T17:05:48.279Z",
+         "price": 7.99,
+         "formattedPrice": "$7.99"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "e85",
+        "longName": "E85",
+        "credit": {
+         "postedTime": "2026-11-26T17:46:50.070Z",
+         "price": 3.29,
+         "formattedPrice": "$3.29"
+        },
+        "cash": null
+       }
+      ]
+     },
+     {
+      "id": "19605",
+      "name": "ARCO",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.546576911366,
+      "longitude": -121.759329512715,
+      "brands": [
+       {
+        "name": "ampm"
+       },
+       {
+        "name": "ARCO"
+       }
+      ],
+      "address": {
+       "line1": "705 Russell Blvd",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95616-3425",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-27T17:35:01.743Z",
+         "price": 5.45,
+         "formattedPrice": "$5.45"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       }
+      ]
+     },
+     {
+      "id": "12053",
+      "name": "Shell",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.560532482698,
+      "longitude": -121.757891178131,
+      "brands": [
+       {
+        "name": "Loop"
+       },
+       {
+        "name": "Shell"
+       }
+      ],
+      "address": {
+       "line1": "1944 Anderson Rd",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95616-0920",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:25.879Z",
+         "price": 5.39,
+         "formattedPrice": "$5.39"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:25.895Z",
+         "price": 5.59,
+         "formattedPrice": "$5.59"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": "2026-11-28T06:53:25.910Z",
+         "price": 5.79,
+         "formattedPrice": "$5.79"
+        },
+        "cash": null
+       }
+      ]
+     },
+     {
+      "id": "21404",
+      "name": "Valero",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.560487389585,
+      "longitude": -121.758922487497,
+      "brands": [
+       {
+        "name": "Valero"
+       }
+      ],
+      "address": {
+       "line1": "1935 Anderson Rd",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95616-0919",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": "2026-11-27T02:02:20.058Z",
+         "price": 5.35,
+         "formattedPrice": "$5.35"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T02:02:20.058Z",
+         "price": 5.25,
+         "formattedPrice": "$5.25"
+        }
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": "2026-11-27T02:02:20.073Z",
+         "price": 5.55,
+         "formattedPrice": "$5.55"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T02:02:20.073Z",
+         "price": 5.45,
+         "formattedPrice": "$5.45"
+        }
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": "2026-11-27T02:02:20.089Z",
+         "price": 5.75,
+         "formattedPrice": "$5.75"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T02:02:20.089Z",
+         "price": 5.65,
+         "formattedPrice": "$5.65"
+        }
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": "2026-11-27T02:02:20.122Z",
+         "price": 7.99,
+         "formattedPrice": "$7.99"
+        },
+        "cash": {
+         "postedTime": "2026-11-27T02:02:20.105Z",
+         "price": 7.89,
+         "formattedPrice": "$7.89"
+        }
+       }
+      ]
+     },
+     {
+      "id": "12593",
+      "name": "ARCO",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.550542,
+      "longitude": -121.696681,
+      "brands": [
+       {
+        "name": "ARCO"
+       }
+      ],
+      "address": {
+       "line1": "4480 Chiles Rd",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95618-4340",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": null
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": null
+       }
+      ]
+     },
+     {
+      "id": "21331",
+      "name": "Chevron",
+      "priceUnit": "dollars_per_gallon",
+      "latitude": 38.551035,
+      "longitude": -121.696426,
+      "brands": [
+       {
+        "name": "ExtraMile"
+       },
+       {
+        "name": "Chevron"
+       }
+      ],
+      "address": {
+       "line1": "4475 Chiles Rd",
+       "locality": "Davis",
+       "region": "CA",
+       "postalCode": "95618-4341",
+       "country": "US"
+      },
+      "prices": [
+       {
+        "fuelProduct": "regular_gas",
+        "longName": "Regular",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       },
+       {
+        "fuelProduct": "midgrade_gas",
+        "longName": "Midgrade",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       },
+       {
+        "fuelProduct": "premium_gas",
+        "longName": "Premium",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       },
+       {
+        "fuelProduct": "diesel",
+        "longName": "Diesel",
+        "credit": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        },
+        "cash": {
+         "postedTime": null,
+         "price": 0,
+         "formattedPrice": "- - -"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

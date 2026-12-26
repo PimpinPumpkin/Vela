@@ -175,7 +175,7 @@ object PoiIcons {
     /** "$5.34/Regular" → "$5.34" (the map bubble only has room for the number; the grade shows
      *  on the list row + place sheet). */
     fun fuelShort(fuelPrice: String?): String? =
-        fuelPrice?.substringBefore('/')?.trim()?.ifBlank { null }
+        fuelPrice?.substringBefore('/')?.trim()?.ifBlank { null }?.let { app.vela.core.fuel.FuelCard.amount(it) }
 
     /** Generate + register the bitmap behind [key] (from [resultIconKey]) if this style doesn't
      *  have it yet. Rating bubbles are theme-dependent, so a theme flip (= a style reload) simply

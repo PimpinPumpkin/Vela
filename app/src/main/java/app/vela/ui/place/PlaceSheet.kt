@@ -1226,7 +1226,10 @@ fun PlaceSheet(
             // ("$5.34/Regular" from Google, "172.9p/E10 · 199.9p/B7" in the UK). Below the action
             // pills, so a price that lands after the sheet opened moves nothing above them. A UK
             // price says how old its station's report is (SPEC 5.8); Google's carry no time.
-            place.fuelPrice?.let { fp ->
+            // In North America every grade, Google's and GasBuddy's (FuelPricesCard).
+            val fuelCard = place.fuelPriceAt == null && app.vela.core.fuel.FuelRegion.covers(place.location.lat, place.location.lng) &&
+                GasBuddyFuel.isGasStation(place) && FuelPricesCard(place, ink, dim)
+            if (!fuelCard) place.fuelPrice?.let { fp ->
                 val age = place.fuelPriceAt?.let { at ->
                     val days = app.vela.core.data.FuelGb.daysAgo(at, System.currentTimeMillis() / 1000, java.time.ZoneId.systemDefault())
                     when (days) {

@@ -7906,6 +7906,27 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+#### Fuel prices from GasBuddy
+
+Google gives one grade of a gas station, `[1][88][0]`. In the United States, Canada and Mexico
+(`FuelRegion`, a coarse box that leaves out Central America and the Caribbean) the other grades come from
+GasBuddy (`core/fuel`, `ui/place/GasBuddyFuel`).
+
+- `GasBuddyClient` reads the form token on GasBuddy's page once and posts one GraphQL query for a point
+  (`gasBuddyQuery` in the calibration bundle; the host is compiled in). The reply has about 20 stations with
+  each grade's credit price, else the cash price, and when it was reported. It is kept 15 minutes per square
+  kilometer, in memory. After a 403, 429 or 503 nothing is asked for 5 minutes, doubling up to an hour.
+- Asked when a gas station is opened, and once for a search of which at least half are gas stations when one
+  of them has no price (`GasBuddyFuel.bind`). Not offline, not with "Use less data", and not with Settings >
+  Places > "Fuel prices from GasBuddy" off (`fuel_gasbuddy`, on by default).
+- `FuelStationMatcher` takes a station only with the same name (words like "Gas Station" aside) and the same
+  street address, or at most 80 m apart. Two that fit about equally well are no match.
+- The page shows up to four grades side by side (`FuelPricesCard`): Google's own value for the grade it
+  gives, GasBuddy's for the others, a star on one over a day old, and when the newest was reported. A result
+  and its pin get the Regular price where Google has none.
+- Every dollar price is written the same way on a result, a pin and the page: the dollar sign and two
+  decimals (`FuelCard.amount`). Other currencies stay as written.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

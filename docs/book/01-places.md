@@ -48,7 +48,8 @@ link, is asked for again twice, about 4 and 12 seconds later
 ([SPEC 3.7](../../SPEC.md#37-hidden-webview-scrapes)).
 
 A gas station shows its price on its result bubble, its row and its sheet. In the US the price is
-in Google's search reply. In the UK it is not, and Vela fills it from the government's Fuel
+in Google's search reply, one grade of it; GasBuddy has the other grades in the US, Canada and Mexico
+([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). In the UK it is not, and Vela fills it from the government's Fuel
 Finder file ([chapter 2](02-data-and-rebakes.md#uk-fuel-prices)): the nearest forecourt within
 75 m, or one of the station's own brand a little farther, with "Updated N days ago" after the
 price. A forecourt whose last report is over 21 days old shows none, and nothing shows at all

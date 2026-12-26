@@ -3435,7 +3435,7 @@ private fun ResultPlaceCard(
         }
         // Gas stations: the live price on its own line under the address, bold with a
         // pump glyph in the title ink so it pops out of the row (user 2026-07-10).
-        place.fuelPrice?.let { fp ->
+        place.fuelPrice?.let { app.vela.core.fuel.FuelCard.lead(it) }?.let { fp ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 2.dp),
