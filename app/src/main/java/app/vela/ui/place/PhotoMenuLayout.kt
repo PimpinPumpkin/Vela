@@ -63,14 +63,14 @@ internal class MenuShape(val bounds: FloatArray, private val corners: FloatArray
     }
 }
 
-/** [left] counts the foreign items no text could be drawn for (they stay as photographed). */
-internal class MenuPlan(val w: Int, val h: Int, val items: List<MenuItem>, val kept: List<MenuShape>, val left: List<String>)
+/** [left] counts the foreign items no text could be drawn for (they stay as photographed); [rows] are the list view's. */
+internal class MenuPlan(val w: Int, val h: Int, val items: List<MenuItem>, val kept: List<MenuShape>, val left: List<String>, val rows: List<MenuRow> = emptyList())
 
 /**
  * Where every translated text of a photo goes. It takes the place of its own print: the paper is painted over the print, and the English
  * stands in the printed line's box, at its turn and in its color, running on only over plain free ground beside or below it. A column has
  * one size, at most 1 sp apart; the fullest wording that fits at that size is taken. A price is never wiped, moved or written again. What
- * finds no room at [FLOOR_SP] stays as printed.
+ * finds no room at [FLOOR_SP] stays as printed and is in the list.
  */
 internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Float, private val measure: MenuMeasure) {
     /** One wording with its words measured in the four cuts. */
@@ -195,6 +195,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
             } ?: continue
             kept.remove(scrap); r.scraps += scrap
         }
+        val rows = PhotoMenuList.rows(text, regions.map { PhotoMenuEntry(if (it.per) it.text else PhotoMenuText.nice(it.text), it.original, it.box, it.h, it.per, it.upright) } + doubts, pix.w, pix.h, pix::cut)
         unreadPrices(text, regions, kept, left)
         val prices = kept.filter { it !in loose }
         trim(regions, prices)
@@ -203,7 +204,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
         if (regions.isNotEmpty()) layout(regions)
         val shapes = kept.map { MenuShape.of(it) }
         apart(regions, prices.map { MenuShape.of(it) })
-        return MenuPlan(pix.w, pix.h, paint(regions, kept, left), shapes, left)
+        return MenuPlan(pix.w, pix.h, paint(regions, kept, left), shapes, left, rows)
     }
 
     /** Finds the free ground of [r]: along its lines to the open side of its alignment (both, evenly, about a middle), and up to two free lines below. */
@@ -238,7 +239,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
 
     /**
      * On a menu written in columns every name has a price in it or under it. Where the reader found none, it took the price for signs or saw
-     * nothing, and wiping the name could wipe that price: the column keeps its print.
+     * nothing, and wiping the name could wipe that price: the column keeps its print, and the list has the translation.
      */
     private fun unreadPrices(text: PhotoText, regions: MutableList<Region>, kept: MutableList<MenuBox>, left: MutableList<String>) {
         val prices = kept.filter { it !in loose }
@@ -287,6 +288,9 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
         val y = b.cy + (k % f.split - here / 2f) * high
         return floatArrayOf(x, y, x + w, y + high) to b
     }
+
+    /** Lines read so badly that their translation is nonsense: they stay as printed, and the list shows them as they stand on the photo. */
+    private val doubts = ArrayList<PhotoMenuEntry>()
 
     /** The kept lines that hold no price. */
     private val loose = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<MenuBox, Boolean>())
@@ -409,7 +413,9 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
                 val first = d.segs[0]
                 if (PhotoMenuText.misread(words)) {
                     left += original
+                    val at = d.segs.map { box[it.line].bounds() }
                     for (s in d.segs) kept += box[s.line]
+                    doubts += PhotoMenuEntry("", "", floatArrayOf(at.minOf { it[0] }, at.minOf { it[1] }, at.maxOf { it[2] }, at.maxOf { it[3] }), box[first.line].h, false, false, true)
                     continue
                 }
                 val up = upright(first.line)

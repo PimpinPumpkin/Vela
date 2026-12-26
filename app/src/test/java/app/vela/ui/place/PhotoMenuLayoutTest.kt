@@ -73,6 +73,7 @@ class PhotoMenuLayoutTest {
         for ((k, i) in fits.items.withIndex()) { assertEquals(100f + 24f * k, (i.rect[1] + i.rect[3]) / 2, 14f); assertTrue(i.rect[2] <= 1000f) }
         val long = layout(page(List(60) { "nourishing" }.joinToString(" ")))
         assertEquals(0, long.items.size); assertEquals(1, long.left.size)
+        assertTrue(long.rows.any { it.text.startsWith("nourishing", ignoreCase = true) })
     }
 
     @Test fun aLineRunsOnOnlyOverPlainFreeGround() {
@@ -90,6 +91,16 @@ class PhotoMenuLayoutTest {
         val lines = (0..3).map { up(it, 0.1f + 0.1f * it, "Fish") } + (0..2).map { price(10 + it, 0.1f + 0.1f * it) }
         val p = PhotoMenuLayout(MenuPixels(IntArray(1_000_000) { paper }, 1000, 1000), 2.4f, measure).plan(PhotoText(lines, "zh", "en"))
         assertEquals(3, p.items.count { it.kind == MenuKind.TEXT })
-        assertEquals(1, p.left.size)
+        assertEquals(4, p.rows.count { it.text == "Fish" })
+    }
+
+    @Test fun theListHasEveryWholeNameWithItsOwnPriceColumnByColumn() {
+        val rows = plan(40f).rows
+        assertEquals(names, rows.map { it.text })
+        assertEquals(listOf("\$26.00 per portion") + List(4) { "\$39.95" }, rows.map { it.prices.single().printed })
+        // A headline across the page, then the left column, then the right one.
+        fun box(l: Float, t: Float, r: Float) = floatArrayOf(l, t, r, t + 20f)
+        val page = listOf(box(10f, 100f, 300f), box(400f, 100f, 700f), box(10f, 130f, 280f), box(400f, 130f, 650f), box(100f, 20f, 600f))
+        assertEquals(listOf(4, 0, 2, 1, 3), PhotoMenuList.order(page.indices.toList(), page, 20f))
     }
 }

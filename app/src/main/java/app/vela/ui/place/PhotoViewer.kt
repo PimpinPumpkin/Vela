@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -202,6 +203,13 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
         val zoomed = remember { BooleanArray(1) } // the current page is pinched in
         val zoomReset = remember { mutableIntStateOf(0) }
         val textTap = remember { PhotoTextTap() } // a tap on a translated text opens its card instead of turning the page
+        // The list view of a translated photo: opened by its button alone; a tap on a row marks its place in the photo, the next tap comes back.
+        val listRows = remember { androidx.compose.runtime.mutableStateMapOf<Int, List<MenuRow>>() }
+        val listHint = remember { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() } // much of this photo is too small to print over
+        var listOn by remember { mutableStateOf(false) }
+        var listMark by remember { mutableStateOf<MenuRow?>(null) }
+        val listState = key(pager.currentPage) { androidx.compose.foundation.lazy.rememberLazyListState() }
+        LaunchedEffect(pager.currentPage, translate.on) { listOn = false; listMark = null }
         HorizontalPager(
             state = pager,
             // A tap changes the photo in one frame, no slide, to the next one
@@ -222,7 +230,9 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                         if (!still) { tapJob[0]?.cancel(); break } // a swipe/pinch/long-press owns the gesture
                         if (!ch.pressed) {
                             if (ch.uptimeMillis - down.uptimeMillis < 400) {
-                                if (textTap.handler?.invoke(down.position) == true) {
+                                if (listMark != null) {
+                                    listMark = null; listOn = true
+                                } else if (textTap.handler?.invoke(down.position) == true) {
                                     // the translated text under the finger took it
                                 } else if (zoomed[0]) {
                                     zoomReset.intValue++
@@ -363,16 +373,27 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                     onSameLanguage = { translate.answer(context, page, pager.currentPage, R.string.place_photo_already_yours) },
                     explicitLang = translate.pickedLanguage, country = translate.country,
                     taps = textTap.takeIf { page == pager.currentPage },
+                    onRows = { rows, small -> listRows[page] = rows; listHint[page] = small },
+                    mark = listMark.takeIf { page == pager.currentPage },
                 )
             }
         }
-        ViewerChromeLayer(urls, dates, pager.currentPage, onDismiss, translate, { translate.toggle(pager.currentPage, pager.isScrollInProgress) }) { pager.currentPageOffsetFraction }
+        ViewerChromeLayer(
+            urls, dates, pager.currentPage, onDismiss, translate, { translate.toggle(pager.currentPage, pager.isScrollInProgress) },
+            showList = translate.shown(pager.currentPage) != null && !listRows[pager.currentPage].isNullOrEmpty(),
+            onList = { listMark = null; listOn = true }, listHint = listHint[pager.currentPage] == true,
+        ) { pager.currentPageOffsetFraction }
+        if (listOn && translate.on) PhotoMenuListView(listRows[pager.currentPage].orEmpty(), listState, { listOn = false }) { listMark = it; listOn = false }
+        BackHandler(enabled = listMark != null) { listMark = null; listOn = true }
     }
 }
 
 /** The chrome over the pager: a top scrim, the menu and close (top right), share and save (right), the credit (bottom left). */
 @Composable
-private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: Int, onDismiss: () -> Unit, translate: PhotoTranslateState, onTranslate: () -> Unit, turning: () -> Float) {
+private fun ViewerChromeLayer(
+    urls: List<String>, dates: List<String?>, page: Int, onDismiss: () -> Unit, translate: PhotoTranslateState, onTranslate: () -> Unit,
+    showList: Boolean, onList: () -> Unit, listHint: Boolean, turning: () -> Float,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuOpen by remember { mutableStateOf(false) }
@@ -396,6 +417,7 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
         // The credit and the buttons ride with their page; the two buttons above stand still.
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -turning() * size.width; alpha = pageAlpha(turning()) }) {
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 8.dp)) {
+            if (showList) ViewerColumnButton(SymOutlined.FormatListBulleted, stringResource(R.string.place_photo_list), onClick = onList)
             TranslateToggleButton(translate.on, onTranslate)
             ViewerColumnButton(SymOutlined.Share, stringResource(R.string.place_share)) { sharePhotoUrl(context, url) }
             ViewerColumnButton(SymOutlined.Download, stringResource(R.string.place_save)) { scope.launch { savePhotoToPictures(context, url) } }
@@ -413,6 +435,10 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
                 )
             }
         }
+        if (showList && listHint) ViewerCreditPill(
+            stringResource(R.string.place_photo_list_hint),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp, start = 24.dp, end = 72.dp).clickable(onClick = onList),
+        )
         OfflineAddonPrompt(onDismiss, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
         // The credit: "Name · age" where a review has the photo, else its date, or the source of a photo not from Google.
         // A FIXED bottom clearance, because on Android 15/16 the bottom nav strip can be undrawable.

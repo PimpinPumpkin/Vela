@@ -53,6 +53,7 @@ internal fun TranslateToggleButton(on: Boolean, onClick: () -> Unit) {
 }
 
 private val ZOOM_STEPS = floatArrayOf(1f, 1.4f, 2f, 2.8f, 4f)
+private val MARK = Color(0xFFFDD663)
 
 /** What a tap on a photo does before the viewer turns the page: true when a translated text was under it. Set by the current page's overlay. */
 internal class PhotoTextTap { var handler: ((Offset) -> Boolean)? = null }
@@ -82,6 +83,10 @@ internal fun PhotoTranslateOverlay(
     country: String? = null,
     /** The viewer's tap hook while this page is the one in front; null otherwise. */
     taps: PhotoTextTap? = null,
+    /** Gets the rows of the list view once the photo is laid out. */
+    onRows: (List<MenuRow>, tooSmall: Boolean) -> Unit = { _, _ -> },
+    /** A row's place to show on the photo. */
+    mark: MenuRow? = null,
 ) {
     val context = LocalContext.current
     var result by remember(url) { mutableStateOf<PhotoText?>(null) }
@@ -113,6 +118,7 @@ internal fun PhotoTranslateOverlay(
             } finally { if (loaded.second) runCatching { loaded.first.recycle() } }
         }
         paint = made; laidZoom = zoom; card = null
+        if (made != null) onRows(made.plan.rows, made.tooSmall)
         if (made != null) android.util.Log.i(PHOTO_TRANSLATE_TAG, "layout ${made.summary(view, spPx)} ms=${android.os.SystemClock.elapsedRealtime() - t0}")
     }
     LaunchedEffect(active) {
@@ -223,6 +229,14 @@ internal fun PhotoTranslateOverlay(
                 p.draw(drawContext.canvas.nativeCanvas, originX, originY, fitted.width / p.w) { x, y ->
                     lineRevealAlpha(sweepProjection(x, y), reveal.value) * fade.value
                 }
+            }
+            if (mark != null && p != null) {
+                val k = fitted.width / p.w; val pad = 6.dp.toPx()
+                val m = p.onPhoto(p.plan.items.firstOrNull { it.original == mark.original && it.full == mark.text }?.tap ?: mark.box)
+                val at = Offset(originX + m[0] * k - pad, originY + m[1] * k - pad); val area = Size((m[2] - m[0]) * k + 2 * pad, (m[3] - m[1]) * k + 2 * pad)
+                val round = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())
+                drawRoundRect(MARK.copy(alpha = 0.18f), at, area, round)
+                drawRoundRect(MARK, at, area, round, androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx() / scale()))
             }
             if (bandMode != 0) {
                 val repeat = bandMode == 2

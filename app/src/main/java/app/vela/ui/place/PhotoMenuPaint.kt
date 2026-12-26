@@ -62,8 +62,17 @@ internal class PhotoMenuPaint(val plan: MenuPlan, painted: IntArray, private val
             "min_sp=${"%.1f".format(java.util.Locale.US, low)}"
     }
 
+    /** Too much of the menu needs type under [PhotoMenuLayout.LEAST_SP] sp: the viewer offers the list. */
+    val tooSmall: Boolean get() = plan.left.size >= 3 && plan.left.size * 6 >= plan.left.size + plan.items.count { it.kind == MenuKind.TEXT && it.row == 0 }
+
     /** The piece under a point of the photo (photo pixels), for the card with the printed words and the whole translation. */
     fun at(px: Float, py: Float): MenuItem? = frame.inFrame(px, py).let { (x, y) -> itemAt(x, y) }
+
+    /** A frame box (l, t, r, b) as its upright bounds on the photo, for the list's mark. */
+    fun onPhoto(b: FloatArray): FloatArray {
+        val c = listOf(frame.onPhoto(b[0], b[1]), frame.onPhoto(b[2], b[1]), frame.onPhoto(b[0], b[3]), frame.onPhoto(b[2], b[3]))
+        return floatArrayOf(c.minOf { it[0] }, c.minOf { it[1] }, c.maxOf { it[0] }, c.maxOf { it[1] })
+    }
 
     private fun itemAt(x: Float, y: Float): MenuItem? = plan.items.lastOrNull { it.kind == MenuKind.TEXT && x >= it.tap[0] - 6 && x <= it.tap[2] + 6 && y >= it.tap[1] - 6 && y <= it.tap[3] + 6 }
 

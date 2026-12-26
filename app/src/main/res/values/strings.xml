@@ -572,6 +572,11 @@
     <string name="place_open">Open</string>
     <string name="place_people_also_search">People also search for</string>
     <string name="place_photo_translate">Translate photo</string>
+    <string name="place_photo_list">Translated list</string>
+    <string name="place_photo_list_hint">Too small to read here: open list</string>
+    <string name="place_photo_list_price">The price as printed on the photo</string>
+    <string name="place_photo_list_unread">Words that could not be read, as printed on the photo</string>
+    <string name="place_photo_list_back">Back to the photo</string>
     <string name="place_photo_no_text">No text found in this photo</string>
     <string name="place_photo_translate_failed">Could not translate this photo</string>
     <string name="place_photo_already_yours">This photo is already in your language</string>

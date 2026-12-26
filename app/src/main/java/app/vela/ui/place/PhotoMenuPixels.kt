@@ -227,6 +227,12 @@ internal class MenuPixels(val px: IntArray, val w: Int, val h: Int) {
         return intArrayOf(l, t, rr, bb)
     }
 
+    /** The photo itself inside [r]. */
+    fun cut(r: FloatArray): MenuCut? {
+        val l = r[0].toInt().coerceIn(0, w - 1); val t = r[1].toInt().coerceIn(0, h - 1); val cw = r[2].toInt().coerceIn(l + 1, w) - l; val ch = r[3].toInt().coerceIn(t + 1, h) - t
+        return if (cw < 4 || ch < 4) null else MenuCut(cw, ch, IntArray(cw * ch) { px[(t + it / cw) * w + l + it % cw] or (0xFF shl 24) })
+    }
+
     /** A growing list of colors with the few statistics the layout asks for. */
     private class Samples {
         private var v = IntArray(1024)

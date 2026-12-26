@@ -1200,6 +1200,11 @@ the page fills it after load, and a small stub sits beside it.
     that say how a dish is cut or cooked (`PhotoMenuText.wordings`); no text ends in "...". What finds no room stays
     as printed. Pinched in, the photo is laid out again at 1.4, 2, 2.8 and 4 times, with more and fuller text.
   - A tap on a translated text shows the printed words and the whole translation; a tap anywhere closes it.
+  - **Translated list** (`PhotoMenuList`, `PhotoMenuListView`; a button above Translate, only while a translation is
+    shown, and never opened by itself). The photo's rows in reading order, column by column: the whole translation at
+    16 sp, the printed words under it, the price on the right, or the piece of the photo where a figure or the words
+    could not be read for sure. A tap on a row marks its place on the photo, the next tap returns. When a sixth of the
+    names find no room, a pill says so.
   - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
     of memory. Log tag `VelaPhotoTranslate`.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
