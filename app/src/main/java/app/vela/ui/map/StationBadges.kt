@@ -106,10 +106,21 @@ internal object StationBadges {
     /** Gives a map feature its [look] ([image]) and how far its name, [sp] large, stands from the middle of the row at each step ([gap]). */
     fun wear(f: Feature, look: String, sp: Float) {
         f.addStringProperty("st", look)
-        for (i in 0..3) f.addNumberProperty("g$i", NAME_GAP_EM + (widthPx(look, i) - BADGE) / 2f / (sp * PX_PER_DP))
+        for (i in 0..3) f.addNumberProperty("g$i", gapEm(widthPx(look, i), sp))
     }
 
-    fun image(): Expression = byZoom { Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")) }
+    /** A feature that wears Google's sign instead of its row: its name keeps the same air beside the sign. */
+    fun wearSign(f: Feature, sp: Float) {
+        for (i in 0..3) f.addNumberProperty("g$i", gapEm(GooglePictures.SIGN_DP * PX_PER_DP, sp))
+    }
+
+    /** From the middle of a picture [width] px wide to the name, in ems of [sp]. */
+    private fun gapEm(width: Float, sp: Float) = NAME_GAP_EM + (width - BADGE) / 2f / (sp * PX_PER_DP)
+
+    /** Google's sign where a feature has one, else its row. MapLibre takes "zoom" only in the outermost step, so the choice is made in each of its stops. */
+    fun image(): Expression = byZoom {
+        Expression.switchCase(Expression.has("sign"), Expression.get("sign"), Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")))
+    }
     fun gap(): Expression = byZoom { Expression.toNumber(Expression.get("g$it")) }
     /** The image of [look] at the closest step: what a sign's place holds until Google's picture is there. */
     fun closest(look: String): String = "$PREFIX$look@3"

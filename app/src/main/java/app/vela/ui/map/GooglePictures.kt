@@ -33,8 +33,8 @@ import org.maplibre.android.maps.Style
 
 /**
  * Google's own pictures on the map ([GPictures]): the drawn landmarks and the signs of stations, each fetched once from Google's icon address and kept on the
- * phone. Until one is there its image is empty under a landmark's name (a station wears the plain badge), and the picture takes it where it stands: nothing is
- * uploaded or laid out again. A picture kept on the phone is there at once. Part of "Detailed map from Google"; the dial `googlePictures` 0 turns them off.
+ * phone. Until one is there its image is empty under a landmark's name (a station wears the plain badge), and the picture takes it where it stands: no
+ * feature is uploaded again (a sign is not the badge's size, so MapLibre lays the tiles out once more). A picture kept on the phone is there at once. Part of "Detailed map from Google"; the dial `googlePictures` 0 turns them off.
  */
 internal object GooglePictures {
     fun on(): Boolean = GoogleMapDetail.active && AppTune.on("googlePictures", true)
@@ -112,7 +112,7 @@ internal object GooglePictures {
     /** Every landmark's image is a square of this side, the drawing on the middle of its lower edge: the widest met is 44 dp, the tallest 48. */
     private const val BOX_DP = 48f
     /** A station's sign. */
-    private const val SIGN_DP = 20f
+    const val SIGN_DP = 20f
 
     /** A newer style may stand when a picture comes: the old one takes nothing more. */
     private fun add(style: Style, name: String, image: Bitmap) { runCatching { if (style.isFullyLoaded) style.addImage(name, image) } }

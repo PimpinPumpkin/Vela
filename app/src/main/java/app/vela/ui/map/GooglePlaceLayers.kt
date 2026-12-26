@@ -114,7 +114,11 @@ internal object GooglePlaceLayers {
         )
         // Each wears the type of the basemap's names it stands in for, so nothing changes size where Google's tiles end.
         fun SymbolLayer.like(id: String, vararg also: PropertyValue<*>) = apply {
-            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching { setProperties(b.textFont, b.textSize, b.textLetterSpacing, b.textTransform) } }
+            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching {
+                // A getter hands an expression over as raw JSON, which the setter refuses: a size that changes with the zoom is set as an expression.
+                val size = b.textSize
+                setProperties(b.textFont, size.expression?.let { PropertyFactory.textSize(it) } ?: size, b.textLetterSpacing, b.textTransform)
+            } }
             setProperties(*also)
         }
         val big = Expression.lte(Expression.get("rank"), Expression.literal(5))
@@ -123,7 +127,7 @@ internal object GooglePlaceLayers {
         val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other")
         val waters = layer(WATER, GNameKind.WATER.name, GNameKind.ISLAND.name).like(BASE_WATER[0])
         fun badge(id: String, kind: String, font: String, sp: Float, left: Boolean, rise: Float = 0f) = layer(id, kind).withProperties(
-            PropertyFactory.iconImage(if (id == STATION) Expression.switchCase(Expression.has("sign"), Expression.get("sign"), StationBadges.image()) else Expression.get("icon")), PropertyFactory.iconSize(1f),
+            PropertyFactory.iconImage(if (id == STATION) StationBadges.image() else Expression.get("icon")), PropertyFactory.iconSize(1f),
             PropertyFactory.textFont(arrayOf(font)), PropertyFactory.textSize(sp), PropertyFactory.textOptional(true),
             PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
         ).also { l ->
@@ -177,8 +181,10 @@ internal object GooglePlaceLayers {
                         StationBadges.ensure(style, l.look)
                         StationBadges.wear(this, l.look, NAME_SP)
                         // Google's sign for a system where Vela has only the plain badge for it; the marks Vela draws itself, and rows of several, stay.
-                        if (l.pic.isNotEmpty() && '+' !in l.look && !l.look.startsWith("mark-") && GooglePictures.on())
+                        if (l.pic.isNotEmpty() && '+' !in l.look && !l.look.startsWith("mark-") && GooglePictures.on()) {
                             addStringProperty("sign", GooglePictures.sign(style, l, dark, StationBadges.closest(l.look)))
+                            StationBadges.wearSign(this, NAME_SP)
+                        }
                     }
                     GNameKind.PLACE.name -> if (!isLandmark(l)) addStringProperty("icon", StationBadges.LOT) else {
                         addStringProperty("icon", GooglePictures.landmark(style, l, dark))
