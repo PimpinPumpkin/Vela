@@ -345,6 +345,9 @@ object SafetySources {
                     tracked = setOf(SafetyCategory.VEHICLE, SafetyCategory.ROBBERY, SafetyCategory.VIOLENCE),
                 ),
             ),
-        ) + WorldAreaSources.all(fetcher)).associateBy { it.id }
+        ) + WorldAreaSources.all(fetcher)).associateBy { it.id }.let { m ->
+            // The district tables stand in front of the source each one refines, under its id.
+            m + DistrictLevels.sources(fetcher) { id -> m[id] }.associateBy { it.id }
+        }
     }
 }

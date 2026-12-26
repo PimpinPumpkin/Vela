@@ -126,6 +126,10 @@ class AreaData(
     val compare: Boolean = false,
     /** What kind of area the figures cover when the page words it by level ("province level", "police service level"); null = the default city wording. */
     val levelLabel: String? = null,
+    /** What the source publishes when it is less than the usual kinds ("thefts only", "all crimes together"): the row and the page say it and no overall level is given. */
+    val only: String? = null,
+    /** True when the figures are old enough that the row names their year next to the area. */
+    val dated: Boolean = false,
 ) : SafetyData
 
 /** How fine the figures behind an assessment are: a street circle, a neighborhood, a whole city, or a whole country. */

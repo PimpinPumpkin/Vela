@@ -55,6 +55,16 @@ disclaimer. A route card shows the same warning for its destination. **Settings 
   pickpocketing, bicycle and vehicle theft, robbery; no violence kind). South Australia reads a bundled per-suburb table built
   from South Australia Police's file and Census 2021 residents, with the suburb found by the Bureau of Statistics' keyless
   ArcGIS lookup.
+- **Districts in twelve more countries.** `DistrictLevels` puts a finer bundled table in front of a source that stays, or gives a country its
+  first one: India (728 districts, 2022), Mexico (2,469 municipalities, 2025; they also answer the six cities whose live file left its
+  address), Argentina (527 departments, 2025), Italy (106 provinces and 108 large municipalities, 2025, pickpocketing on its own), Bogota
+  (20 localities, 2025), Bangladesh (8 divisions, 2024), the Philippines (17 regions, 2024), Punjab in Pakistan (34 districts, 2020), the
+  Dominican Republic (32 provinces, 2025), Panama (13 provinces, 2025), Indonesia (34 police areas, 2024) and Thailand (23 of 77 provinces,
+  2024). Japan reads the municipality: every kind in Fukuoka, Kanagawa and Kyoto prefectures, thefts only in 31 others. Where a country
+  publishes no residents by unit they are WorldPop's estimate for 2025 over the outline, and the attribution says "estimated".
+- **A table that covers one part of crime** (`AreaData.only`: "thefts only", "violent crimes only", "all crimes together") says so in the row
+  and never gets a level word: its title is the comparison of that kind with the same kind in the country. A table with old figures (`dated`:
+  India 2022, Punjab 2020) names its year in the row.
 - **Neighborhood tables.** 37 large North American cities are bundled as one file each (`hoods/<city>.json`): every
   neighborhood, community area, cluster or police beat the city's own open-data portal publishes, with 12 full months of
   counts per kind of crime, residents (2020 Census block groups in the US, the portal's own figures in Canada), jobs (US Census

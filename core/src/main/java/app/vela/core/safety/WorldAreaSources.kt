@@ -62,7 +62,7 @@ object WorldAreaProfiles {
         SafetyProfile("ar-ba-comuna", "Buenos Aires", 3_100_000, AreaTables.load("ar_ba_comunas.json").outlineBoxes(0.003), "ar-ba-comuna", fixedBaseline = true),
         SafetyProfile("au-nt", "Northern Territory", 260_000, AreaTables.load("au_nt_areas.json").outlineBoxes(0.0), "au-nt", fixedBaseline = true),
         p("tw-township", "Taiwan", 23_400_000, b(21.8, 119.3, 25.4, 122.1), "tw-township"),
-    ) + EuropeMunicipal.profiles() + AfricaSubnational.profiles()
+    ) + EuropeMunicipal.profiles() + AfricaSubnational.profiles() + DistrictLevels.profiles()
 }
 
 object WorldAreaSources {

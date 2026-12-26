@@ -26,6 +26,8 @@ class AreaRow(
 class AreaTable(
     val period: String, val referenceName: String, val ref: AreaRow?, val rows: Map<String, AreaRow>,
     val rings: Map<String, List<DoubleArray>>,
+    /** See [AreaData.only] and [AreaData.dated]; the table file's top-level "only" and "dated". */
+    val only: String? = null, val dated: Boolean = false,
 ) {
     private class Box(val key: String, val south: Double, val west: Double, val north: Double, val east: Double, val rings: List<DoubleArray>)
 
@@ -42,6 +44,31 @@ class AreaTable(
     /** One box per bundled outline (with [margin] degrees around it): the profile gate of a table whose areas are scattered. */
     fun outlineBoxes(margin: Double = 0.02): List<LatLngBounds> =
         boxes.map { LatLngBounds(it.south - margin, it.west - margin, it.north + margin, it.east + margin) }
+
+    /** One row as the scorer reads it, against [ref]. [serviceName] stands in for a row without a name of its own. */
+    internal fun dataOf(row: AreaRow, id: String, serviceName: String?, unit: AreaUnit, levelLabel: String?): AreaData? {
+        val mine = LinkedHashMap<SafetyCategory, Int>()
+        val ref = this.ref
+        val refRates = HashMap<SafetyCategory, Double>()
+        fun put(c: SafetyCategory?, n: Int?, r: Int?) {
+            if (c == null || n == null) return
+            mine[c] = n
+            if (r != null && ref != null && ref.residents > 0) refRates[c] = r.toDouble() / ref.residents * 1000.0
+        }
+        put(SafetyCategory.VIOLENCE, row.violence, ref?.violence)
+        put(SafetyCategory.ROBBERY, row.robbery, ref?.robbery)
+        put(SafetyCategory.VEHICLE, row.vehicle, ref?.vehicle)
+        // A table with person theft feeds the Pickpocketing row; one with only general theft feeds the same slot flagged as "Theft".
+        val general = row.person == null && row.theft != null
+        if (general) put(SafetyCategory.THEFT_PERSON, row.theft, ref?.theft) else put(SafetyCategory.THEFT_PERSON, row.person, ref?.person)
+        put(SafetyCategory.ALL_OFFENSES, row.all, ref?.all)
+        if (mine.isEmpty()) return null
+        return AreaData(
+            id, row.name.ifBlank { serviceName ?: return null }, unit, mine, row.residents, refRates, referenceName, period,
+            mine.keys.toSet(), generalTheft = general && SafetyCategory.THEFT_PERSON in mine, compare = true, levelLabel = levelLabel,
+            only = only, dated = dated,
+        )
+    }
 
     /** The key of the area whose bundled outline holds the point; null outside every outline. */
     fun keyAt(lat: Double, lng: Double): String? =
@@ -84,7 +111,7 @@ object AreaTables {
             }.orEmpty()
             if (rs.isNotEmpty()) rings[k] = rs
         }
-        return AreaTable(root.s("period") ?: "", root.s("ref_name") ?: "the national rate", row(root["ref"]), rows, rings)
+        return AreaTable(root.s("period") ?: "", root.s("ref_name") ?: "the national rate", row(root["ref"]), rows, rings, root.s("only"), root.s("dated") == "true")
     }
 }
 
@@ -120,6 +147,8 @@ class AreaTableSource(
     private val levelLabel: String? = null,
     /** A unit whose level differs from the table's ([levelLabel]): its key to its own tier label (Uganda's "Kampala Metropolitan area"). */
     private val levelByKey: Map<String, String> = emptyMap(),
+    /** The same for a level told by the form of the key (Italy's large municipalities among its provinces). */
+    private val levelOf: (String) -> String? = { null },
 ) : SafetySource {
     override val attribution: String = otherwise?.let { "$attribution; ${it.attribution}" } ?: attribution
 
@@ -131,32 +160,9 @@ class AreaTableSource(
         val found = locator.locate(fetcher, table, req.center.lat, req.center.lng) ?: return otherwise?.load(req)
         synchronized(cache) { cache[found.key] }?.takeIf { clock() - it.first in 0 until CACHE_MS }?.let { return it.second }
         val row = table.rows[found.key]
-        val data = row?.let { build(table, it, found.name, levelByKey[found.key] ?: levelLabel) }
+        val data = row?.let { table.dataOf(it, id, found.name, unit, levelByKey[found.key] ?: levelOf(found.key) ?: levelLabel) }
         synchronized(cache) { cache[found.key] = clock() to data }
         return data
-    }
-
-    private fun build(table: AreaTable, row: AreaRow, serviceName: String?, levelLabel: String?): AreaData? {
-        val mine = LinkedHashMap<SafetyCategory, Int>()
-        val ref = table.ref
-        val refRates = HashMap<SafetyCategory, Double>()
-        fun put(c: SafetyCategory?, n: Int?, r: Int?) {
-            if (c == null || n == null) return
-            mine[c] = n
-            if (r != null && ref != null && ref.residents > 0) refRates[c] = r.toDouble() / ref.residents * 1000.0
-        }
-        put(SafetyCategory.VIOLENCE, row.violence, ref?.violence)
-        put(SafetyCategory.ROBBERY, row.robbery, ref?.robbery)
-        put(SafetyCategory.VEHICLE, row.vehicle, ref?.vehicle)
-        // A table with person theft feeds the Pickpocketing row; one with only general theft feeds the same slot flagged as "Theft".
-        val general = row.person == null && row.theft != null
-        if (general) put(SafetyCategory.THEFT_PERSON, row.theft, ref?.theft) else put(SafetyCategory.THEFT_PERSON, row.person, ref?.person)
-        put(SafetyCategory.ALL_OFFENSES, row.all, ref?.all)
-        if (mine.isEmpty()) return null
-        return AreaData(
-            id, row.name.ifBlank { serviceName ?: return null }, unit, mine, row.residents, refRates, table.referenceName, table.period,
-            mine.keys.toSet(), generalTheft = general && SafetyCategory.THEFT_PERSON in mine, compare = true, levelLabel = levelLabel,
-        )
     }
 
     companion object {

@@ -71,6 +71,8 @@ class SafetyPageModel(
     val totalsOnly: Boolean = false,
     /** The noun the heading and caption use for the level: [FigureScope.word] unless the table's own tier label names a finer one ("District"). */
     val scopeWord: String = scope.word,
+    /** What the source publishes when it is less than the usual kinds ([AreaData.only]): the title is then the comparison itself, never a level word. */
+    val only: String? = null,
 ) {
     /** The look of the comparison title: its ratio's band, or HIGHER for a ratio-less "Higher than..." title; null when there is no relative title. */
     val relativeBand: RelativeBand? get() = if (relativeTitle == null) null else relativeRatio?.let { RelativeBand.of(it) } ?: RelativeBand.HIGHER
@@ -168,6 +170,8 @@ object SafetyPageModels {
         // A neighborhood table's unit is named with its city, so a unit that shares its name with a city elsewhere is not read as that city.
         val area = if (useClass && scope == FigureScope.NEIGHBOURHOOD) AdminNames.withCity(shownArea, c.cityName) else shownArea
 
+        val table = a.areaSource?.takeIf { useClass }
+        val only = table?.only
         val figures: List<PageFigure> = when {
             useCountry -> countryFigures(countryRow, c)
             useClass -> c.categories.map { f ->
@@ -213,13 +217,16 @@ object SafetyPageModels {
         // level, takes its row. A district whose rows read higher than its absolute level is high only relative to its own area: its
         // sheet title is a neutral comparison ("Higher than the US average"), never a red "High crime".
         val headline = if (useCountry || !leveled) rowMax else c.label
-        val relative = leveled && !useCountry && rank(rowMax) > rank(c.label)
+        // A table that publishes one part of crime (thefts only, violent crimes only, one total) carries no overall level: its title is always the comparison of that part.
+        val relative = leveled && !useCountry && (only != null || rank(rowMax) > rank(c.label))
         // The title is the highest row's own comparison ("Twice the US average"), true by construction; a circle's rows have none, so it reads "Higher than most of <city>".
         val topRow = shaped.filter { it.included && it.level != null }.maxWithOrNull(compareBy<PageFigure>({ rank(it.level) }, { it.ratio ?: 0.0 }))
         val relativeTitle = if (relative) topRow?.comparison ?: (if (a.cityName.startsWith("the ")) "Higher than ${a.cityName}" else "Higher than most of ${a.cityName.ifBlank { area }}") else null
         val elevated = shaped.filter { it.included && it.level == CrimeLabel.HIGH }
         val totalsOnly = useClass && shaped.isNotEmpty() && shaped.all { it.category == SafetyCategory.ALL_OFFENSES }
-        val kinds = if (totalsOnly) "all crime" else if (leveled) kindsFor(if (relative) rowMax else headline, shaped, if (useClass) c else null) else neutralKinds(shaped, period)
+        val kinds = if (only != null) listOf(only, sourcePeriod).filter { it.isNotBlank() }.joinToString(", ") else if (totalsOnly) "all crime" else if (leveled) kindsFor(if (relative) rowMax else headline, shaped, if (useClass) c else null) else neutralKinds(shaped, period)
+        // Old figures name their year in the row, not only on the page ("Pune · mostly violent crime, 2022").
+        val shownKinds = if (only == null && table?.dated == true) listOfNotNull(kinds, sourcePeriod.takeIf { it.isNotBlank() }).joinToString(", ") else kinds
         val whole2 = scope != FigureScope.POINT && scope != FigureScope.NEIGHBOURHOOD
         val tier = when (scope) {
             FigureScope.POINT -> SafetyTier.POINT
@@ -233,11 +240,11 @@ object SafetyPageModels {
             level = headline, area = area, tier = tier, scope = scope,
             heading = if (whole2) "$scopeWord: $area" else if (scope == FigureScope.POINT) "Around this spot" else null,
             subheading = if (scope == FigureScope.POINT) area.takeIf { it.isNotBlank() } else null,
-            figures = shaped, elevated = elevated, kinds = kinds, periodText = period, leveled = leveled, relativeTitle = relativeTitle, relativeRatio = if (relativeTitle != null) topRow?.takeIf { it.comparison != null }?.ratio else null,
+            figures = shaped, elevated = elevated, kinds = shownKinds, periodText = period, leveled = leveled, relativeTitle = relativeTitle, relativeRatio = if (relativeTitle != null) topRow?.takeIf { it.comparison != null }?.ratio else null,
             sourceName = SourceNames.display(sourceName), sourcePeriod = sourcePeriod,
-            caption = if (whole2) "These figures cover the whole $scopePhrase of $area, not this spot. " + (if (totalsOnly) "They are the crimes the police recorded, all kinds together; the source does not split them by kind." else "A crime that is not listed is not published for $area.") else null,
+            caption = if (whole2) "These figures cover the whole $scopePhrase of $area, not this spot. " + (if (only != null && !totalsOnly) "The source publishes $only at this level, so there is no overall level." else if (totalsOnly) "They are the crimes the police recorded, all kinds together; the source does not split them by kind." else "A crime that is not listed is not published for $area.") else null,
             basis = basisFor(scope, area, c, countryRow, refName.takeIf { shaped.any { f -> f.comparison != null } }) ?: FEW_RESIDENTS_NOTE.takeIf { capped },
-            totalsOnly = totalsOnly, scopeWord = scopeWord,
+            totalsOnly = totalsOnly, scopeWord = scopeWord, only = only,
             footnote = if (shaped.any { it.comparison != null }) listOf(area, sourcePeriod).filter { it.isNotBlank() }.joinToString(" · ") else null,
         )
     }

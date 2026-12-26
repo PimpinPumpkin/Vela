@@ -261,8 +261,8 @@ class SafetyRepository(
             return hoodAssess(p) ?: assessThrough(rest, c, p, placeIso)
         }
         if (coarserThanHoods(profile)) hoodAssess(p)?.let { return it }
-        // Finest level first: a bundled city row is finer than a NUTS region, so it answers before the region profiles (Spain's municipal table is a city level of its own and keeps its place).
-        if (profile.sourceId == "eurostat-region" && profile.id != "eu-es" && world != null && cityRowHolds(p, placeIso)) return worldAssess(c, p, placeIso)
+        // Finest level first: a bundled city row is finer than a NUTS region, so it answers before the region profiles (Spain's municipal table and Italy's table of provinces and large cities are a city level of their own and keep their place).
+        if (profile.sourceId == "eurostat-region" && profile.id != "eu-es" && profile.id != "eu-it" && world != null && cityRowHolds(p, placeIso)) return worldAssess(c, p, placeIso)
         val source = sources[profile.sourceId] ?: return handOver("no-source")
         if (sourceWaiting(profile) && pointCachedQuiet(profile, c) == null) return handOver("source-waiting")
         val k = key(profile, c)
@@ -694,6 +694,8 @@ internal object SafetyCodec {
         a.areaSource?.let { d ->
             put("ad", buildJsonObject {
                 put("n", d.areaName); put("u", d.unit.name); put("res", d.residents ?: 0); put("ref", d.referenceName); put("per", d.period); put("gt", d.generalTheft)
+                d.only?.let { put("only", it) }
+                if (d.dated) put("dated", true)
                 put("c", buildJsonObject { d.counts.forEach { (c, n) -> put(c.key, n) } })
                 put("r", buildJsonObject { d.referencePer1000.forEach { (c, v) -> put(c.key, v) } })
             })
@@ -748,7 +750,7 @@ internal object SafetyCodec {
                 AreaData(
                     o.s("src")!!, ad.s("n")!!, AreaUnit.valueOf(ad.s("u")!!), counts, ad["res"].dbl()?.toInt(),
                     SafetyCategory.entries.mapNotNull { c -> rs[c.key].dbl()?.let { c to it } }.toMap(), ad.s("ref")!!, ad.s("per")!!,
-                    counts.keys, (ad["gt"] as? JsonPrimitive)?.content == "true", compare = true,
+                    counts.keys, (ad["gt"] as? JsonPrimitive)?.content == "true", compare = true, only = ad.s("only"), dated = ad.s("dated") == "true",
                 )
             },
         )

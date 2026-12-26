@@ -27,7 +27,7 @@ class FineUnit(val key: String, val name: String, val residents: Int, val counts
  * (the name is Latin letters, the optional fourth field is the source's own name, kept for checking and never shown).
  * [ref] is the wider region's counts over [refResidents] (the reference rate); the Rio file names it `state` and has no `ref_res`.
  */
-class FineTable(val period: String, val refResidents: Long, val ref: Map<String, Int>, val units: List<FineUnit>) {
+class FineTable(val period: String, val refResidents: Long, val ref: Map<String, Int>, val units: List<FineUnit>, /** See [AreaData.only]. */ val only: String? = null) {
     fun unitAt(lat: Double, lng: Double): FineUnit? = units.firstOrNull { it.holds(lat, lng) }
 
     /**
@@ -85,7 +85,7 @@ object FineTables {
             units += FineUnit(k, a[0].str() ?: return@forEach, a[1].dbl()?.toInt() ?: 0, counts(a[2]), rings)
         }
         val refCounts = counts(root["ref"] ?: root["state"])
-        return FineTable(root.s("period") ?: "", root["ref_res"].dbl()?.toLong() ?: defaultRefResidents, refCounts, units)
+        return FineTable(root.s("period") ?: "", root["ref_res"].dbl()?.toLong() ?: defaultRefResidents, refCounts, units, root.s("only"))
     }
 }
 

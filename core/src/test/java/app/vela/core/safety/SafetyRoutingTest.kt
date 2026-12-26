@@ -82,7 +82,7 @@ class SafetyRoutingTest {
     }
 
     @Test fun `a place with no city row answers from the region table, never the country row`() {
-        // Munich left this list: Germany now has its own district table, so the region path is pinned by Milan alone (Italy has no municipal table).
+        // Munich left this list: Germany now has its own district table, so the path is pinned by Milan, whose row under this source is its own municipality of the Italian table (the test below).
         for (p in listOf(milan)) {
             val a = answer(p)
             assertEquals("eurostat-region", a.sourceId)
@@ -92,10 +92,21 @@ class SafetyRoutingTest {
 
     @Test fun `a city row is finer than a region row and answers first`() {
         // Berlin and Lisbon left this list: Germany and Portugal now answer from their own district and municipality tables, which are finer than a city row.
-        for (p in listOf(rome, vienna)) { // Brussels left this list: Belgium answers from its commune table
+        for (p in listOf(vienna)) { // Brussels and Rome left this list: Belgium answers from its commune table, Rome from the Italian one (the test below)
             val a = answer(p)
             assertEquals(p.toString(), "world-city", a.sourceId)
             assertEquals("city level", a.tierLabel)
+        }
+    }
+
+    @Test fun `rome and milan answer from the Italian table, ahead of a city row or the region`() {
+        for ((p, name) in listOf(rome to "Rome", milan to "Milan")) {
+            val a = answer(p)
+            assertEquals(name, "eurostat-region", a.sourceId)
+            assertEquals(name, "municipality level", a.tierLabel)
+            assertEquals(name, a.areaName)
+            assertEquals(name, "2025", a.periodLabel)
+            assertTrue(name, (a.counts[SafetyCategory.THEFT_PERSON] ?: 0) > 10_000)
         }
     }
 
