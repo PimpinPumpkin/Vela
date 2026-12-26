@@ -61,7 +61,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Place icons while browsing | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
 | Opening a place | Google listing, correlated to the tapped feature | Yes, unless the lookup toggle is off | Tile data, or a saved copy |
 | Search | Google autocomplete per typing pause (`suggest`), Google `search?tbm=map` on submit, Photon beside them for house-number text; offline, the place packs and the downloaded places archives (`PlacesArchiveSearch`, ranked with the packs in `OfflineRank`) | Yes | Region packs, places archives |
-| Reviews, photos, popular times, About | Photos: one `hspqX` request. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
+| Reviews, photos, popular times, About | Photos: one request to Search's photo pager, else one `hspqX`. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
 | Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: the on-phone router where a region answers, else Google's line with map-tile street names | Yes | Downloaded `.obf` region |
 | Traffic and live ETA | Google directions | Yes | No |
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
@@ -281,7 +281,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Driving line, traffic, alternates | `GET /maps/preview/directions?authuser=0&hl=en&gl=us&pb=<DirectionsPb>` (4.1) |
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
-| Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
+| Photos | Search's photo pager (`searchPhotosUrl`, `wTe8We`) and its tab list (`photoTabsUrl`); `POST .../batchexecute?rpcids=hspqX` when the pager gives none (3.7); the page walk as fallback and for photo categories |
 | Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews`, on in the published bundle, and the `qv9Egd` feed behind `nativeReviewFeed`, off (3.7) |
 | Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, on for canary builds (`tuningCanary`) and off for the others (3.7); the details page as last resort |
 | Shared list | `/maps/preview/entitylist/getlist`, the request built from the list id in the share link, or lifted from the share page for a link without one (3.5) |
@@ -875,8 +875,8 @@ requests per load, measured on a Pixel 9.
 
 | Part | First source | Then |
 | --- | --- | --- |
-| Photos | one `hspqX` request for 50 (`MapDataSource.placePhotoPage`, `PHOTO_COUNT`), each photo dated | retried while empty. After the last empty answer the sheet keeps the search's hero photo and "More photos" walks the page |
-| More photos | the next `hspqX` page, one request each | one retry, then the full page walk, which also brings the photo categories |
+| Photos | one page of 20 from Search's photo pager (`MapDataSource.searchPhotoPage`, dial `searchPhotos`, 1), no dates in it; when it gives none, one `hspqX` request for 50 (`placePhotoPage`, `PHOTO_COUNT`), each photo dated | retried while empty. After the last empty answer the sheet keeps the search's hero photo and "More photos" walks the page |
+| More photos | the next page of the pager that gave the first, one request each (a cursor of Search's starts with `s~`); Search's runs to the end of the gallery | one retry, then the full page walk, which also brings the photo categories |
 | Reviews | `requestReviews` arms the load and `ensureReviews` starts it when the Reviews tab's area is on screen, never during a drive. With `searchReviews` or `nativeReviewFeed` on, one feed request (`MapDataSource.reviewFeed`); else the page scrape, capped at `FIRST_REVIEWS` (10) | the page scrape when the feed came back empty or limited, or when "More reviews" got an empty page from the `qv9Egd` feed (`ReviewLoadPolicy`), with up to 2 more scrapes when fewer than min(4, review count) came back. A scraped list is kept per place for `REVIEWS_CACHE_MS` and shown again on reopen. While Google's search is held after a refusal (`SearchRefusal`, 5.2) a tab with the feed on waits instead of scraping |
 | Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing (with `searchPopularTimes` on, only while stripped). With `searchPopularTimes` on and a reply that brought a count without popular times, `WebPopularTimesFetcher.fetch(p, popularOnly = true)` reads the week from Google Search's result page; details still missing their week then are not cached. The details page only when no try returned popular times or a count. Neither page during a drive or with the route chooser up |
 
@@ -915,7 +915,11 @@ requests per load, measured on a Pixel 9.
   launch to log every Google request's kind and host/path under `VelaGoogleReq` (never query
   parameters).
 - With `nativePlacePhotos` 0 the first batch is a page walk stopped at `FIRST_PHOTOS` (6).
-- The full walk also sends one `hspqX` request (`placePhotos`) and joins its dates by image id.
+- The full walk also sends one `hspqX` request (`placePhotos`) and joins its dates by image id. What it finds is added to the photos already shown (`mergePhotoGallery`), one entry per image.
+- Search's photo browser has tabs (All, Latest, Menu, Food & drink) and dishes. `photoChips` reads the
+  list, one request, when the Photos tab opens, and each tab's photos are one request per 20
+  (`PhotoTabRepository`: kept for the session, a failure waits 60 s). Street View and Videos are left
+  out. `SearchRefusal` holds both, like search.
   `photoDatesRpc` 0 stops that request.
 - No Google page is warmed. `warmWebViewsWhenQuiet` boots the WebView engine alone, with a
   throwaway view, at a quiet moment after the map settles, so Chromium's start does not land on
@@ -1126,8 +1130,28 @@ the page fills it after load, and a small stub sits beside it.
   an empty block through a 10 to 20 second fetch that brings no chart.
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
-- Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers
-  a Menu chip (`loadPhotoCategories`, the full walk, once per place).
+- Photos tab (`PhotosTab.kt`): a row of picture tiles for the photo browser's tabs and dishes, then the
+  picked one's photos in two columns, 20 more each time the end scrolls in. Without tabs from Google the
+  gallery's own categories stand in, with Latest first when the photos are dated (`PhotoGroups`), and a
+  food place walks the page for them once (`loadPhotoCategories`). Once the row has scrolled under the tabs, a
+  small copy of it stays there (`PhotosTabPin`). The grid runs nearly to the edges with only its two top corners
+  round. "Latest" carries the age of its newest photo. There is no "Add a photo": it needs an account.
+- The photo viewer (`PhotoViewer.kt`): a tap changes to the next photo at once, a swipe follows the
+  finger, a pinch zooms about the fingers up to 5 times and the pan stays inside the photo, a tap on a
+  zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. Until the 1280 px picture is decoded, the
+  smaller copy the page already holds stands in for it and for its backdrop (`rememberStandInRequest`, `standInKey`). It fades in where it is (70 ms), and closing goes to
+  black for 140 ms. Behind the photo is
+  the same photo blurred (Android 12 and up). Share sends the photo's address, Save writes it to
+  Pictures/Vela (Android 10 and up, no permission), and the menu opens it in the browser or copies the
+  link. The credit at the bottom left is the reviewer's name, picture and the review's age when a loaded
+  review has the photo (`PhotoCredits`, no request), else the photo's month, and the source of a photo
+  that is not Google's (a Wikimedia photo names its author). Share and Save are bare white glyphs over a soft
+  shadow of their own.
+  Behind a photo lies its own middle, enlarged (`backdropScale`), blurred and at 60 percent brightness, from Android
+  12 on. In a swipe each page brings its backdrop, credit and buttons with it and is as bright as the share of it
+  on screen (`pageShift`, `pageAlpha`).
+- A photo's date is kept as a day (`PhotoAge`). The strip labels photos from the last month ("22 days
+  ago"); the viewer and the Menu tab show the month.
 - Business posts from `paths.updates` land in `Place.updates` with no extra request. Overview
   shows the newest. The Updates tab exists when there are two or more, and then Overview's
   Updates heading ends in "Show all N updates", which opens it. The button drops under the
@@ -12600,7 +12624,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
   MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
-  `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
+  `myMapsViewerUrl` (`{MID}`), `photoTabsUrl` (`{REQPLD}`), `photoTabsProto` (`{FID}`),
+  `searchPhotosProto` (`{FID} {TOKEN} {FILTER}`). `searchPhotosUrl` has none. A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `revealPaths` (`line1`, `line2`,
   `address`, `lat`, `lng`, `details`, `partsKey`: the parts object's key as a one-number path,
@@ -13062,6 +13087,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `searchPhotos` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | 1 reads a place's photos and photo tabs from Google Search's photo browser (3.7); 0 leaves Maps' own pager |
 | `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |

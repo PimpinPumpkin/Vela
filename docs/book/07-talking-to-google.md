@@ -202,7 +202,7 @@ can override only the thing that moved. The bundle carries:
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
   traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
   (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
-  (`myMapsKmlUrl`, `myMapsViewerUrl`). A template that drops a placeholder the code fills in,
+  (`myMapsKmlUrl`, `myMapsViewerUrl`), and Search's photo browser (`searchPhotosUrl`, `photoTabsUrl`). A template that drops a placeholder the code fills in,
   such as `{PANOID}` or `{z}`, keeps the compiled address.
 - The browser identity.
 - Word tables, for the places where the app reads localized text to decide something: open and
@@ -256,6 +256,7 @@ the file that reads it. The ones on the Google path:
 | `nativePlacePhotos` | 1 | 0 reads a place's first photos from the page |
 | `nativeDetails` | 1 | 0 reads a place's details from the page |
 | `nativeReviewFeed` | 0 | 1 asks Maps' review feed (`qv9Egd`) when the Reviews tab opens |
+| `searchPhotos` | 1 | photos and photo tabs from Google Search's photo browser; 0 Maps' own pager only |
 | `photoDatesRpc` | 1 | 0 stops the one gallery request a full photo walk sends for the photos' dates |
 | `searchReviews` | 0 | 1 asks Google Search's 20-per-page review feed when the Reviews tab opens |
 | `searchPopularTimes` | 0 | 1 reads a missing week of popular times from Google Search's result page |
@@ -457,6 +458,11 @@ page only as a fallback. A hidden reviews page costs about 137 requests to Googl
 counted on a Pixel 9, and most taps never scroll to the reviews. Photos and details start about
 700 ms after the tap resolves, jittered. An address or a dropped pin (no category, rating,
 review count or featured review) asks for no reviews and shows no popular-times placeholder.
+
+Photos come first from Google Search's photo browser (`searchPhotoPage`, dial `searchPhotos`): 20 a page
+to the end of the gallery, where Maps' own pager gives a signed-out session 10. Its pages carry no dates.
+The browser's tabs and dishes (`photoChips`) are asked for when the Photos tab opens, and each tab pages
+the same way. The Maps pager below is asked when Search gives nothing.
 
 For photos, `placePhotoPage` sends one request to the gallery RPC (`hspqX`) for 50 photos, each
 with its date. "More photos" asks for the next page, one request per page, and walks the photo

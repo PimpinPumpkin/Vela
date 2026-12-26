@@ -151,7 +151,8 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 - **Reviews:** a place's first reviews, loaded when you scroll to them, and the full-screen
   reviews page when you open it. Settings > Places > "Show reviews" turns reviews off, and
   "Load reviews only when I tap" waits for a button.
-- **Photos, as a fallback:** the first photos and each "More photos" page are plain requests.
+- **Photos, as a fallback:** the first photos, each "More photos" page and the photo tabs (Menu, Latest, a
+  dish) are plain requests to Google Search and Maps.
   The gallery page, which also carries the Menu tab, is loaded only when those come back empty
   or cannot page further.
 - **Popular times and missing details:** only when the search reply and a plain follow-up

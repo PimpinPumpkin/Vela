@@ -703,6 +703,9 @@ class MapViewModel @Inject constructor(
         }
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
         warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
+        app.vela.ui.place.PhotoTabs.attach(app.vela.core.data.google.PhotoTabRepository(dataSource))
+        // A reviewer's photos carry their name into the photo viewer.
+        viewModelScope.launch { _state.map { it.reviews }.distinctUntilChanged { x, y -> x === y }.collect { PhotoCredits.addReviews(it) } }
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
@@ -5164,13 +5167,22 @@ class MapViewModel @Inject constructor(
         if (st.photosLoading) return
         _state.update { it.copy(photosLoading = true) }
         viewModelScope.launch {
-            var page = runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
+            // One page a call: Search's pager gives 20 and runs to the end of the gallery, Maps' gives 10 to 50.
+            val viaSearch = token.startsWith(SEARCH_PHOTO_TOKEN_PREFIX)
+            suspend fun nextPage() = if (viaSearch) {
+                dataSource.searchPhotoPage(fid, token.removePrefix(SEARCH_PHOTO_TOKEN_PREFIX))?.let { pg -> pg.copy(nextToken = pg.nextToken?.let { SEARCH_PHOTO_TOKEN_PREFIX + it }) }
+            } else runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
+            var page = nextPage()
             if (page?.photos.isNullOrEmpty()) { // the same first-answer emptiness as the first page
                 delay(placeRetryWait(1))
                 if (_state.value.selected?.featureId != fid) { _state.update { it.copy(photosLoading = false) }; return@launch }
-                page = runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
+                page = nextPage()
             }
-            android.util.Log.i("VelaPlaceLoad", "photos: next page ${page?.photos?.size ?: -1}${if (page?.photos.isNullOrEmpty()) ", walking the page" else ""}")
+            android.util.Log.i("VelaPlaceLoad", "photos: next page ${page?.photos?.size ?: -1}${if (viaSearch) " (search)" else if (page?.photos.isNullOrEmpty()) ", walking the page" else ""}")
+            if (viaSearch && page?.photos.isNullOrEmpty()) { // the end of Search's gallery
+                _state.update { if (it.selected?.featureId == fid) it.copy(photosLoading = false, photosNextToken = null, morePhotosFor = null) else it.copy(photosLoading = false) }
+                return@launch
+            }
             if (page?.photos.isNullOrEmpty()) {
                 // Asked for more and the RPC will not page: the page walk it is (a tap, not unasked).
                 _state.update { it.copy(photosLoading = false, photosNextToken = null, morePhotosFor = null) }
@@ -5196,6 +5208,16 @@ class MapViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** The first gallery page: Google Search's photo pager (20 photos, to the end of the gallery), and Maps' own only
+     *  when that gives none. Search's cursor carries [SEARCH_PHOTO_TOKEN_PREFIX]. */
+    private suspend fun firstPhotoPage(fid: String): app.vela.core.data.google.parse.PhotoPage? {
+        val viaSearch = dataSource.searchPhotoPage(fid)
+        if (viaSearch != null && viaSearch.photos.isNotEmpty()) {
+            return viaSearch.copy(nextToken = viaSearch.nextToken?.let { SEARCH_PHOTO_TOKEN_PREFIX + it })
+        }
+        return runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
     }
 
     /** The Photos tab's Menu chip: walk the gallery for its categories, on tap only. */
@@ -5244,19 +5266,20 @@ class MapViewModel @Inject constructor(
                 // nearbyPlaces heals too): one short, jittered retry of the ONE request beats
                 // falling through to a whole page load (seen on the 4a: 0 photos, then 10).
                 val cached = placeCacheGet(photoCache, fid, PlaceCacheDials.photosMs())
-                var page = cached ?: runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
+                var page = cached ?: firstPhotoPage(fid)
                 if (placeTries() >= 2 && page?.photos.isNullOrEmpty()) {
                     delay(placeRetryWait(1))
                     if (_state.value.selected?.featureId != fid) return@launch
-                    page = runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
+                    page = firstPhotoPage(fid)
                 }
                 if (placeTries() >= 3 && page?.photos.isNullOrEmpty()) { // a third try, later, before any page load
                     delay(placeRetryWait(2))
                     if (_state.value.selected?.featureId != fid) return@launch
-                    page = runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
+                    page = firstPhotoPage(fid)
                 }
                 val native = page?.photos.orEmpty()
-                if (cached == null && page != null) app.vela.web.GoogleStanding.onPhotoPage(appContext, native.size, page.nextToken != null)
+                // Only Maps' own page says how Google treats this session.
+                if (cached == null && page != null && page.nextToken?.startsWith(SEARCH_PHOTO_TOKEN_PREFIX) != true) app.vela.web.GoogleStanding.onPhotoPage(appContext, native.size, page.nextToken != null)
                 android.util.Log.i("VelaPlaceLoad", "photos: ${if (cached != null) "cache" else "rpc"} ${native.size}${if (native.isEmpty()) ", nothing yet (More photos walks the page)" else ""}")
                 if (native.isEmpty()) {
                     // Three empty answers: keep the search's hero photo and leave the page walk (a whole
@@ -5355,7 +5378,12 @@ class MapViewModel @Inject constructor(
             _state.update { st ->
                 val sel = st.selected
                 if (sel?.featureId == fid) st.copy(
-                    selected = if (gallery.isNotEmpty()) sel.copy(photoUrls = gallery.map { it.url }, photoDates = datesFor(gallery), photoCategories = gallery.map { it.category }) else sel,
+                    // The walk adds to what the photo request already gave: a limited page has only a few.
+                    selected = if (gallery.isNotEmpty()) {
+                        val shown = sel.photoUrls.mapIndexed { i, u -> app.vela.core.model.Photo(u, sel.photoDates.getOrNull(i), sel.photoCategories.getOrNull(i)) }
+                        val all = mergePhotoGallery(shown, gallery.zip(datesFor(gallery)) { ph, d -> ph.copy(postedText = d) })
+                        sel.copy(photoUrls = all.map { it.url }, photoDates = all.map { it.postedText }, photoCategories = all.map { it.category })
+                    } else sel,
                     photosLoading = false,
                     // A first batch that filled up means there is more to walk.
                     morePhotosFor = if (!full && gallery.size >= FIRST_PHOTOS) fid else null,

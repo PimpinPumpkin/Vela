@@ -894,6 +894,41 @@ class GoogleMapsDataSource @Inject constructor(
             .getOrNull()
     }
 
+    override suspend fun searchPhotoPage(featureId: String, pageToken: String, filter: String): app.vela.core.data.google.parse.PhotoPage? = io {
+        val cal = calibration.current()
+        if (app.vela.core.data.NoGoogle.enabled || !featureId.contains(":") || cal.tune("searchPhotos", 1.0) < 0.5 || SearchRefusal.held()) return@io null
+        session.ensure()
+        try {
+            val parser = app.vela.core.data.google.parse.SearchPhotosParser
+            val body = "f.req=${parser.requestBody(featureId, pageToken, filter, cal.searchPhotosProto).enc()}&"
+            parser.parse(postSearch(RequestShape.batchUrl(cal.searchPhotosUrl).localized(), body, kind = "photos")).also {
+                android.util.Log.i("VelaPlaceLoad", "search photo page: ${it.photos.size} photo(s)${if (it.nextToken != null) ", more waiting" else ""}")
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is GoogleRefusedException) SearchRefusal.refused()
+            diag.record("photos", "search photo page failed: ${e.javaClass.simpleName} ${e.message}")
+            null
+        }
+    }
+
+    override suspend fun photoChips(featureId: String): List<app.vela.core.data.google.parse.PhotoChip>? = io {
+        val cal = calibration.current()
+        if (app.vela.core.data.NoGoogle.enabled || !featureId.contains(":") || cal.tune("searchPhotos", 1.0) < 0.5 || SearchRefusal.held()) return@io null
+        session.ensure()
+        try {
+            val url = cal.photoTabsUrl.localized().replace("{REQPLD}", cal.photoTabsProto.localizedProto().replace("{FID}", featureId).enc())
+            app.vela.core.data.google.parse.PhotoChipsParser.parse(getSearch(url, kind = "photos"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is GoogleRefusedException) SearchRefusal.refused()
+            diag.record("photos", "photo tabs failed: ${e.javaClass.simpleName} ${e.message}")
+            null
+        }
+    }
+
     override suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
         // batchexecute `hspqX` (/MapsPhotoService.ListEntityPhotos) — a keyless POST
@@ -3009,6 +3044,35 @@ class GoogleMapsDataSource @Inject constructor(
         } catch (e: Exception) {
             diag.record("reviews", "search reviews failed: ${e.javaClass.simpleName} ${e.message}")
             null to false
+        }
+    }
+
+    /** The app's language and region in a Search proto that carries `["en"],["US"]`, taken from what [localized] puts in a URL. */
+    private fun String.localizedProto(): String {
+        val url = "&hl=en&gl=us".localized()
+        val hl = url.substringAfter("hl=").substringBefore('&')
+        val gl = url.substringAfter("gl=").substringBefore('&').uppercase()
+        return replace("[\"en\"],[\"US\"]", "[\"$hl\"],[\"$gl\"]")
+    }
+
+    /** A POST as Google Search's own page script sends it: Search's `batchexecute` calls, without the header
+     *  that belongs to Maps. */
+    private fun postSearch(url: String, body: String, kind: String? = null): String {
+        val cal = calibration.current()
+        val req = Request.Builder()
+            .url(url)
+            .post(body.toRequestBody("application/x-www-form-urlencoded;charset=UTF-8".toMediaType()))
+            .apply { kind?.let { tag(app.vela.core.net.GoogleUsage.Kind::class.java, app.vela.core.net.GoogleUsage.Kind(it)) } }
+            .browserXhrHeaders(cal.userAgent, cal.secChUa, "https://www.google.com/")
+            .header("X-Same-Domain", "1")
+            .let { agedTag(it, true) }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (SearchRefusal.on() && GoogleRefusal.refused(resp.code, resp.request.url)) {
+                throw GoogleRefusedException("HTTP ${resp.code} from ${req.url.encodedPath}")
+            }
+            if (!resp.isSuccessful) throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+            return resp.body?.string().orEmpty()
         }
     }
 

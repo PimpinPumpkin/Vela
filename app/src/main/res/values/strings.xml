@@ -618,6 +618,14 @@
     <string name="place_show_steps">Show steps</string>
     <string name="place_walk">Walk</string>
     <string name="place_gallery_counter">%1$d / %2$d</string> <!-- format -->
+    <string name="place_photos_latest">Latest</string>
+    <string name="place_viewer_more">More options</string>
+    <string name="place_viewer_open_browser">Open photo in browser</string>
+    <string name="place_viewer_copy_link">Copy link</string>
+    <string name="place_viewer_link_copied">Link copied</string>
+    <string name="place_viewer_saved">Saved to Pictures</string>
+    <string name="place_viewer_save_failed">Could not save the photo</string>
+    <string name="place_viewer_save_old_android">Saving photos needs Android 10 or newer</string>
     <string name="place_search_reviews">Search reviews</string>
     <string name="place_sort_reviews">Sort reviews</string>
     <string name="place_tab_reviews">Reviews</string>
