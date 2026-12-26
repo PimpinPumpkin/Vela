@@ -35,6 +35,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   them. "Show layers button" hides it. It and the compass sit under the category chips, and move
   up under the search bar when the chips go. The live traffic overlay shows while browsing; during
   a drive the route line carries the traffic and the overlay is hidden.
+- Live traffic is drawn as sharp lines on the roads, as wide as the zoom asks for: main roads when
+  zoomed out, smaller ones as you come closer.
+- Traffic colors in mainland China, Russia, Kazakhstan and Hong Kong too, from Amap, Yandex Maps and Hong
+  Kong's Transport Department.
 - Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
   stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
   you zoom in; with Google off, Esri's last level is enlarged instead.
@@ -140,6 +144,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
   way" under half a minute), least detour first.
+- What a place page lacks (a rating, hours, photos, a phone number) can come from other
+  sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
+  Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a
@@ -497,8 +504,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   The same page asks whether to route around plate cameras and warn near them, and shows the
   badge the map uses for them; the camera settings show their badges too.
 - Settings > Privacy has every switch that decides what Google is asked, in one list.
-- "Use Vela without Google" stops every request to Google. Reviews, photos, live traffic and Street
-  View go away.
+- "Use Vela without Google" stops every request to Google. Reviews, photos, live arrival times and
+  Street View go away. The live traffic overlay takes its colors from Bing instead, which "Traffic
+  colors from Bing" turns off.
 - "Open shared Google Maps links" still lets a short link resolve when Google is off.
 - With "Place icons on the map" on Vela data, panning sends nothing to Google where Vela has place
   data.

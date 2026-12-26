@@ -31,7 +31,8 @@ logged-out browser's. They are not tied to an account.
   open routers with no live traffic, and no request goes to a Google host. One exception:
   opening a shared short link (`maps.app.goo.gl/...`) asks Google's link shortener where it
   points, once, with no cookies. "Open shared Google Maps links" under the same switch refuses
-  those links.
+  those links. With the traffic overlay on as well, its colors come from Bing (Microsoft); "Traffic
+  colors from Bing" in the same place turns that off.
 - **A few open services** get small, specific requests (map tiles, routing, address lookups,
   transit boards, terrain). The table lists them.
 - **Your places, history and settings stay on the phone.** There is no cloud sync.
@@ -52,11 +53,21 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (hidden pages) | the features only a browser engine gets, listed under "The hidden pages" | your IP, the page's address (the place, or a transit trip's endpoints), the Google session cookie, and whatever Google's own page script collects |
 | **google.com / googleapis.com** (Street View) | opening Street View, walking between panoramas, going back in time; with photos loading by themselves, the Street View picture above a Google listing's place card | your IP, the place's coordinate or a panorama id, then image tile coordinates. For the picture above the card, the panorama Google's reply named, or, when it named none, the listing's coordinate to find the nearest one |
 | **google.com/maps/vt** (traffic layer) | "Live traffic overlay" on (Settings > Map, off by default) | your IP, the tile coordinates in view |
+| **Bing** (Microsoft, `t0` to `t3-traffic.tiles.virtualearth.net`) | "Live traffic overlay" and "Use Vela without Google" both on, unless "Traffic colors from Bing" (Settings > Privacy, on by default) is off | your IP, the tile coordinates in view |
 | **mt1.google.com** (satellite close-ups) | satellite view, zoomed in past the deepest level Esri has for the view (often 17 to 19 outside towns), unless Google is off | your IP, tile coordinates |
 | **maps.app.goo.gl**, **goo.gl**, **g.co** | opening a shared short Google Maps link | your IP and that link. No cookies |
-| **OpenFreeMap** | viewing the map; planning a drive or a reroute, to read its street names; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for street names, the street tiles the route crosses (48 at most), unless a downloaded region holds them; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
+| **OpenFreeMap** | viewing the map; with the traffic overlay on, reading its roads; planning a drive or a reroute, to read its street names; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for street names, the street tiles the route crosses (48 at most), unless a downloaded region holds them; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
 | **Esri World Imagery** | satellite view (off by default) | your IP, tile coordinates, and the view's bounds (to label the imagery date). From zoom 15, how deep Esri's imagery goes at five points: the center and the corners of a box twice the size of the view |
 | **Photon** (komoot's OpenStreetMap geocoder) | typing text that starts with a house number, every search with "Use Vela without Google" on, searches in the minute after Google refuses one, and a car search whose Google reply fails | your IP, the typed text, a bias point (the map center or your position) |
+| **Wanderlog** | opening a place Google gave no rating, hours, photos, phone or reviews for; at most once in six days per place, not with "Use Vela without Google" | your IP, a browser-style user agent, Google's id of the place, or its name and position |
+| **Yandex Maps** | the same, when the sites before it had nothing | your IP, a browser-style user agent, the place's name and position |
+| **KAYAK** | the same, for a hotel | your IP, a browser-style user agent, the hotel's name and town |
+| **Tripadvisor, Fresha** | the same, for a place that has a link to them | your IP, a browser-style user agent, the place's number or page there |
+| **Trip.com** (also `m.ctrip.com`) | the same, for a sight | your IP, a browser-style user agent, the sight's name, then its number there |
+| **Komoot** | the same, for a peak, a lake, a trail or the like | your IP, a browser-style user agent, the place's position |
+| **Naver Map, KakaoMap** | the same, for a place in South Korea | your IP, a browser-style user agent, the place's name, for Naver also its position |
+| **Amap** (`tm.amap.com`), **Yandex Maps** (`core-jams-rdr-cache.maps.yandex.net`) | "Live traffic overlay" on and the map over mainland China, or over Russia or Kazakhstan, where the usual tile has no color; never with their switch off (Settings > Places > "Other sites") | your IP, Vela's name, the tile coordinates in view |
+| **Hong Kong's Transport Department** (`resource.data.one.gov.hk`) | the same over Hong Kong, every two minutes at most | your IP and Vela's name, not where you look |
 | **OSM Nominatim** | the same moments as a point's address above, when "Use Vela without Google" is on or Google's answer fails or names nothing, and the phone has no house number for the spot: none looked up there in the last 30 days, and none in a downloaded region's addresses | your IP, that one coordinate |
 | **Transitous** (open transit data) | transit stops at street zoom, colored rail lines while "Highlight transit lines" is on, bike-share stations at street zoom while "Bike share" is on (refreshed every minute while Vela is on screen; the remote settings can set this between every 30 seconds and every 10 minutes), every departure board (refreshed every 30 s while open), the real path of a transit trip you expand, transit directions when Google is off or has only a walk for the trip, and each bike route leaving now while the "Bike share" chip is on in the Bike tab | your IP, the map area, a stop's id or coordinate, the trip's two stops, or a transit trip's start and destination. For bike-share trips, the trip's start and end and the area around them |
 | **AWS** (terrain tiles) | hillshade relief | your IP, tile coordinates |
@@ -180,8 +191,8 @@ directions, or a board outside Transitous's coverage, no hidden page loads.
 
 **You can see the numbers.** Settings > Privacy > "Requests to Google" counts every request
 Vela sends to Google, today and over the last week, by purpose, including what the hidden pages
-load. It is counted on your phone and sent nowhere. The only Google traffic it cannot see is
-map tiles the map draws itself (the traffic layer and some satellite imagery).
+load. It is counted on your phone and sent nowhere. The only Google traffic it leaves out is
+map tiles (the traffic layer and some satellite imagery).
 
 ## What stays on your phone
 

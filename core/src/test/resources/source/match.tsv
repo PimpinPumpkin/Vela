@@ -1,0 +1,30 @@
+#place	category	address	phone	hit	metres	hitAddress	hitPhone	hitCity	sameId	match
+British Museum	Museum	Great Russell St, London, UK	+44 20 7323 8000	The British Museum	19	London, London Borough of Camden	+442073238000			yes
+Dubai Mall	Shopping mall	Downtown Dubai, Dubai	+971 800 382246255	Dubai Mall	115	Downtown Dubai, Dubai	+971800382246255			yes
+Gyeongbokgung Palace	Palace	161 Sajik-ro, Seoul, South Korea	+82 2-3700-3900	Gyeongbokgung	167	Seoul	+82237003900			yes
+British Museum	Museum	Great Russell St, London, UK		British Museum	140					yes
+British Museum	Museum	Great Russell St, London, UK	+44 20 7323 8000	British Museum	140		+44 20 1111 2222			no
+British Museum	Museum	Great Russell St, London, UK		British Museum Library	140					no
+Peet's Coffee	Coffee shop	101 G St, Davis, CA		Peet's Coffee	30					yes
+Peet's Coffee	Coffee shop	101 G St, Davis, CA		Peet's Coffee	200					no
+Taqueria Davis	Restaurant	235 G St, Davis, CA		Taqueria Davis	3711	Davis, 2nd Street				no
+ICHIRAN Shibuya	Ramen restaurant	1-22-7 Jinnan, Shibuya, Tokyo	+81 50-1808-2546	Ichiran Shibuya Spain-zaka	211	Tokyo	+815018082279			no
+St Thomas' Hospital	Hospital	Westminster Bridge Rd, London	+44 20 7188 7188	Guy's Hospital	2259	London	+442071887188			no
+一蘭 渋谷店	Ramen restaurant	Jinnan, Shibuya, Tokyo	+81 50-1808-2546	Ichiran Shibuya	2	Tokyo	+815018082546			yes
+一蘭 渋谷店	Ramen restaurant	Jinnan, Shibuya, Tokyo		Ichiran Shibuya	2	Tokyo				no
+一蘭 渋谷店	Ramen restaurant	Jinnan, Shibuya, Tokyo		Duke Cafe 渋谷神南店	60	Tokyo				no
+Ακρόπολη Αθηνών	Monument	Athens, Greece		Ακρόπολη Αθηνών	20					yes
+Третьяковская галерея	Museum	Moscow, Russia		Пушкинский музей	20					no
+Hotel Adlon Kempinski	Hotel	Unter den Linden 77, 10117 Berlin, Germany		Hotel Adlon Kempinski Berlin	5			Berlin		yes
+The Plaza	Hotel	768 5th Ave, New York, NY 10019		Hotel Riu Plaza New York Times Square	1300			New York		no
+ibis Leeds Centre	Hotel	Marlborough St, Leeds, UK		Ibis Budget Leeds Centre	20			Leeds		no
+Sagrada Familia	Church	Barcelona, Spain		Hotel Sagrada Familia	100			Barcelona		no
+The Taj Mahal Palace, Mumbai	5-star hotel	Colaba, Mumbai, India		The Taj Mahal Palace, Mumbai	76			Mumbai		yes
+La Madrague	Cafe	Kyoto, Japan		喫茶マドラグ	900				yes	yes
+Peet's Coffee	Coffee shop	101 G St, Davis, CA		Peet's Coffee	5				no	no
+Museo Larco	Museum	Lima, Peru		Larco Museum	14					yes
+British Museum	Museum	London, UK		British Museum Library	10					no
+Museo Larco	Museum	Lima, Peru		Larco Museum	90					no
+India Gate indian Restaurant - Istanbul	Indian restaurant	Siraselviler Cd. 27, Istanbul, Türkiye		India Gate	27	Istanbul, Beyoglu, Siraselviler Avenue, 27				yes
+India Gate indian Restaurant - Istanbul	Indian restaurant	Siraselviler Cd. 27, Istanbul, Türkiye		India Gate	400					no
+India Gate indian Restaurant - Istanbul	Indian restaurant	Siraselviler Cd. 27, Istanbul, Türkiye		India Gate Hotel	27					no

@@ -297,8 +297,9 @@ object RoadNameTiles {
 
     /** A road from the map's `transportation` layer with its class ("primary", "minor",
      *  "service", ...) and, for a service road, its kind ("parking_aisle", "driveway", "alley").
-     *  Named or not: a parking aisle has no name, and that is the one this is read for. */
-    data class RoadLine(val cls: String?, val service: String?, val points: List<LatLng>)
+     *  Named or not: a parking aisle has no name, and that is the one this is read for. [ramp]
+     *  marks a link road of its class. */
+    data class RoadLine(val cls: String?, val service: String?, val points: List<LatLng>, val ramp: Boolean = false)
 
     // Lines a car does not drive on; a footpath along a parking aisle must not stand in for it.
     private val NOT_CAR_ROADS = setOf("path", "rail", "transit", "ferry", "aerialway", "bridleway", "cycleway", "pier")
@@ -394,15 +395,15 @@ object RoadNameTiles {
                 }
             }
             if (type != 2) continue // lines only
-            var cls: String? = null; var service: String? = null; var subclass: String? = null
+            var cls: String? = null; var service: String? = null; var subclass: String? = null; var ramp: String? = null
             var i = 0
             while (i + 1 < tags.size) {
                 val k = keys.getOrNull(tags[i]); val v = values.getOrNull(tags[i + 1])
-                when (k) { "class" -> cls = v; "service" -> service = v; "subclass" -> subclass = v }
+                when (k) { "class" -> cls = v; "service" -> service = v; "subclass" -> subclass = v; "ramp" -> ramp = v }
                 i += 2
             }
             if (cls in NOT_CAR_ROADS || subclass in NOT_CAR_ROADS) continue
-            for (part in lineParts(geom) { gx, gy -> toLatLng(gx, gy) }) out += RoadLine(cls, service, part)
+            for (part in lineParts(geom) { gx, gy -> toLatLng(gx, gy) }) out += RoadLine(cls, service, part, ramp = ramp == "1")
         }
     }
 

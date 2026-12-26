@@ -276,6 +276,9 @@ class CalibrationStore @Inject constructor(
                 tuningCanary = (o["tuningCanary"] as? JsonObject)?.mapNotNull { (k, v) ->
                     (v as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { k to it }
                 }?.toMap() ?: d.tuningCanary,
+                sources = (o["sources"] as? JsonObject)?.mapNotNull { (id, v) ->
+                    (v as? JsonObject)?.mapNotNull { (key, x) -> (x as? JsonPrimitive)?.content?.let { key to it } }?.toMap()?.let { id to it }
+                }?.toMap() ?: d.sources,
                 statusClosedWords = wordMap("statusClosedWords"),
                 statusOpenWords = wordMap("statusOpenWords"),
                 transitCategoryWords = wordList("transitCategoryWords"),
@@ -303,6 +306,8 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                bingTrafficPath = str("bingTrafficPath", d.bingTrafficPath)
+                    .takeIf { app.vela.core.tiles.BingTraffic.usablePath(it) } ?: d.bingTrafficPath,
             )
         }.getOrNull()
 
