@@ -89,7 +89,8 @@ class GTileSource(
             .browserXhrHeaders(cal.userAgent, cal.secChUa, "https://www.google.com/maps/")
         val body = call(req) { code, url -> if (code == 410) return RETIRED else if (code == 403 || GoogleRefusal.refused(code, url)) return REFUSED } ?: return 0
         val parts = GTileDecoder.split(body)
-        if (parts.isEmpty()) return 0
+        // Too long to read, or nothing in it: fewer tiles make a shorter reply.
+        if (parts.isEmpty()) return if (keys.size > SURE_TILES) ask(keys.take(SURE_TILES), lang, country) else 0
         for (p in parts) { store.put(lang, p.key, p.payload); void.remove(lang to p.key) }
         val came = parts.mapTo(HashSet()) { it.key }
         for (k in keys) if (k !in came) void += lang to k
@@ -104,7 +105,7 @@ class GTileSource(
         return GTileRequest.learn(String(page, Charsets.UTF_8))
     }
 
-    /** The body of a good reply under [MAX_BODY], or null. [other] sees the code and the address that answered first. */
+    /** The body of a good reply, or null. One over [MAX_BODY] reads as an empty one. [other] sees the code and the address that answered first. */
     private inline fun call(req: Request.Builder, kind: String = USAGE, other: (Int, okhttp3.HttpUrl) -> Unit): ByteArray? {
         val built = req.tag(NoSession::class.java, NoSession).tag(GoogleUsage.Kind::class.java, GoogleUsage.Kind(kind)).build()
         val r = try { client.newCall(built).execute() } catch (e: IOException) { return null }
@@ -112,7 +113,7 @@ class GTileSource(
             other(it.code, it.request.url)
             if (!it.isSuccessful) return null
             val src = it.body?.source() ?: return null
-            return try { if (src.request(MAX_BODY + 1)) null else src.readByteArray() } catch (e: IOException) { null }
+            return try { if (src.request(MAX_BODY + 1)) ByteArray(0) else src.readByteArray() } catch (e: IOException) { null }
         }
     }
 
@@ -123,7 +124,9 @@ class GTileSource(
         const val USAGE = "map detail"
         const val DRIVE_GAP_MS = 20_000L
         internal const val STATE = "state"
-        private const val MAX_BODY = 6_000_000L
+        /** 40 tiles in the middle of a large city are 6 MB. */
+        private const val MAX_BODY = 24_000_000L
+        private const val SURE_TILES = 20
         private const val RETIRED = -410
         private const val REFUSED = -429
     }
