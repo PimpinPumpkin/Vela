@@ -745,6 +745,11 @@ screen for a moment, and never with photos off or on tap, without Google, in Low
 This sends the step's point to Google, which otherwise does not learn a walk planned by the open foot
 router ([PRIVACY.md](../../PRIVACY.md)).
 
+Above the steps the route sheet has a card for the destination: its name and the street in front of it
+(`DestinationPicture`). The picture is cut from the panorama nearest the route's end. When the place is within
+150 m of that end it looks from the panorama straight at the place, with a red dot where the entrance should be;
+else it looks the way the route arrives. It follows the same settings as the step pictures.
+
 ### Bikes
 
 With Settings > Navigation > "Bike routes prefer bike lanes and quiet streets" on (the
