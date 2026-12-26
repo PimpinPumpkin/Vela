@@ -17,7 +17,8 @@ Settings opens over the map as a list of fourteen pages with a search field abov
 - Places: "Place icons on the map" (Vela's data, Google's or both; with "Use Vela without Google"
   on, Vela's data alone and the other two grayed), which places the map draws, how far out place
   names show, what a place page loads.
-- Navigation: the screen during a drive (kept on, over the lock screen, woken before turns),
+- Navigation: the screen during a drive (kept on, over the lock screen, woken before turns,
+  the black power saving screen and the map's frame rate),
   route picker, tolls (a transponder, a warning before a route with tolls), turn arrows,
   road-ahead bar, the written directions on the turn card, the arrow, the road name and the
   route line's thickness, speed limit (and upcoming speed limit changes) and its warnings (over

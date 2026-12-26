@@ -26,6 +26,9 @@ object HeatCap {
     /** The cap for a map that shows a [drive] on a [hot] phone. */
     fun fps(drive: Boolean, hot: Boolean): Int = if (drive && hot) HOT_NAV_MAX_FPS else UNCAPPED
 
+    /** [fps], or fewer where power saving asks for it ([app.vela.ui.PowerSaving.capped]). */
+    fun wanted(drive: Boolean, hot: Boolean, saving: Boolean): Int = if (saving) app.vela.ui.PowerSaving.FPS else fps(drive, hot)
+
     /** Gives [mapView]'s renderer [fps] unless [applied] (what it has) says it has it already.
      *  False before the renderer exists. */
     fun set(mapView: MapView, applied: IntArray, fps: Int): Boolean {
@@ -38,7 +41,7 @@ object HeatCap {
     @Composable
     fun Apply(mapView: MapView, ready: Boolean, drive: Boolean, applied: IntArray) {
         val heat = drive && hot.value
-        val want = fps(drive, hot.value)
+        val want = wanted(drive, hot.value, app.vela.ui.PowerSaving.capped(drive))
         LaunchedEffect(want, ready, mapView) {
             // Throws before the renderer exists; the next key change tries again.
             if (ready) set(mapView, applied, want)

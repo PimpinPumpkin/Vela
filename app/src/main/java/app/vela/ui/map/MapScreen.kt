@@ -164,6 +164,7 @@ import app.vela.ui.Units
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+import app.vela.ui.nav.PowerSavingScreen
 import app.vela.ui.nav.ArrivalSummary
 import app.vela.ui.nav.ManeuverBanner
 import app.vela.ui.nav.NavControls
@@ -1225,7 +1226,7 @@ fun MapScreen(
         // Picture-in-picture strips the UI to the bare map + the turn strip below: the whole
         // chrome tree composes only when the window is a real screen (MainActivity flips the
         // holder). One gate around everything after the map keeps the diff merge-friendly.
-        val pipUi = app.vela.ui.PipMode.active.value
+        val pipUi = noChrome(state)
         if (!pipUi) {
 
         // --- Debug badge (Settings → Developer → Building overlay debug) ---
@@ -1579,20 +1580,7 @@ fun MapScreen(
                     if (state.inNavOverview) Icon(Sym.ZoomInMap, contentDescription = stringResource(R.string.mapscreen_recenter))
                     else Icon(Sym.ZoomOutMap, contentDescription = stringResource(R.string.nav_overview))
                 }
-                // With pause in the bar, this slot is plain mute: one button, one meaning, no
-                // pop-out to reach past. Otherwise the two hold controls share one button here
-                // (tap opens, second tap pauses, long press mutes).
-                if (navPauseInBar) {
-                    // The glyph is the state; a tap opens the three voice choices (issue 735).
-                    app.vela.ui.nav.NavVoiceButton(muted = state.voiceMuted, onVoice = vm::setVoiceMode)
-                } else {
-                    app.vela.ui.nav.NavHoldControls(
-                        paused = state.navPaused,
-                        muted = state.voiceMuted,
-                        onPause = vm::toggleNavPause,
-                        onVoice = vm::setVoiceMode,
-                    )
-                }
+                NavHoldSlot(state, vm, navPauseInBar)
                 app.vela.ui.nav.NavFab(
                     onClick = {
                         // Three things have to line up for this panel to appear, and when it does
@@ -3716,8 +3704,12 @@ private fun MapSurface(
     // The MAP can be lit apart from the chrome (Settings > Appearance > Map): the style, the route
     // colors and the map's own overlays take these; sheets, cards and bars keep the app theme.
     // Resolved HERE, not in MapScreen, whose method is at ART's verifier limit (PipNavOverlay).
-    val mapDark = app.vela.ui.theme.isMapDark()
-    val mapAmoled = app.vela.ui.theme.isMapAmoled()
+    // The power saving screen has a black map of its own (PowerSavingMap), built on the dark one.
+    val saving = app.vela.ui.nav.powerSavingShows(state.navigating)
+    // It has no Re-center: entered from a panned map, the overview or a turn's preview, it goes back to the car first.
+    LaunchedEffect(saving) { if (saving && (state.navCameraDetached || state.previewStepIndex != null)) onNavRecenter() }
+    val mapDark = saving || app.vela.ui.theme.isMapDark()
+    val mapAmoled = !saving && app.vela.ui.theme.isMapAmoled()
     val context = LocalContext.current
     // MapTiler (when a key is built in) gives the Google-like look + its own
     // light/dark styles; otherwise fall back to the keyless OpenFreeMap basemap
@@ -3829,11 +3821,11 @@ private fun MapSurface(
         routePolyline = state.activeRoute?.let { it.drawPolyline ?: it.polyline }.let { p -> remember(p) { if (p == null) emptyList() else app.vela.core.nav.RouteSmoothing.roundBends(app.vela.core.nav.RouteSmoothing.removeZigzags(app.vela.core.nav.RouteSmoothing.straightenCircles(p))) } },
         // A PAUSED drive draws its line in slate (user 2026-09-21): the map should say the
         // guidance is on hold without reading the bar. Traffic spans keep their colors.
-        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
+        routeColor = if (saving) PowerSavingMap.ROUTE else if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
         // Paused: one color end to end, no traffic colors over the lavender.
-        routeTrafficSpans = if (state.navPaused) emptyList() else routeTrafficSpans(state.activeRoute),
+        routeTrafficSpans = if (saving || state.navPaused) emptyList() else routeTrafficSpans(state.activeRoute),
         // The expanded transit row's legs (issue #233) while the chooser owns the map, and the
         // WHOLE guided itinerary during step-by-step transit nav (issue #232) — there the camera
         // frames the CURRENT leg and re-frames as Next/auto-advance moves through the trip.
@@ -3943,6 +3935,7 @@ private fun MapSurface(
         onOverlayState = onOverlayState,
         darkTheme = mapDark,
         amoled = mapAmoled,
+        powerSaving = saving,
         applyKeylessTheme = !hasMapTiler,
         // Off-nav: the whole-map raster when the user toggles it on. During nav we
         // DON'T wash the whole map — the user asked for traffic on "just the road
@@ -3950,16 +3943,16 @@ private fun MapSurface(
         // from the directions traffic spans (VelaMapView.routeGradientStops /
         // DirectionsParser.parseTrafficSpans); the whole-map overlay stays off unless
         // the user explicitly enables it in Settings → Map.
-        trafficOn = Traffic.on.value,
-        transitOn = app.vela.ui.TransitLayer.on.value && !nonTransitRouteUp,
+        trafficOn = Traffic.on.value && !saving,
+        transitOn = app.vela.ui.TransitLayer.on.value && !nonTransitRouteUp && !saving,
         transitMetro = app.vela.ui.TransitLayer.metro.value,
         transitTrains = app.vela.ui.TransitLayer.trains.value,
         // Off while a non-transit route is on screen (chooser or drive): in a big city the colored
         // rail lines buried the route, and their orange and red read as traffic (user 2026-10-02).
         transitLines = if (nonTransitRouteUp) emptyList() else state.transitLines,
-        satelliteOn = app.vela.ui.SatelliteLayer.on.value,
+        satelliteOn = app.vela.ui.SatelliteLayer.on.value && !saving,
         satDeep = state.satDeep,
-        topographyOn = app.vela.ui.Topography.on.value,
+        topographyOn = app.vela.ui.Topography.on.value && !saving,
         previewTarget = state.previewStepIndex?.let { state.activeRoute?.maneuvers?.getOrNull(it)?.location },
         navOverviewTick = navOverviewTick,
         navRecenterTick = navRecenterTick,
@@ -4160,12 +4153,31 @@ private fun BoxScope.ClassicDirectionsHost(
     )
 }
 
+/** The drive's battery button ([app.vela.ui.nav.PowerSavingButton]) and the slot under it. With pause in the bar the slot is plain
+ *  mute: one button, one meaning, no pop-out to reach past. Otherwise the two hold controls share one button (tap opens, second tap
+ *  pauses, long press mutes). Out of MapScreen for its method's size. */
+@Composable
+private fun NavHoldSlot(state: MapUiState, vm: MapViewModel, pauseInBar: Boolean) {
+    app.vela.ui.nav.PowerSavingButton(state)
+    // The glyph is the state; a tap opens the three voice choices (issue 735).
+    if (pauseInBar) app.vela.ui.nav.NavVoiceButton(muted = state.voiceMuted, onVoice = vm::setVoiceMode)
+    else app.vela.ui.nav.NavHoldControls(paused = state.navPaused, muted = state.voiceMuted, onPause = vm::toggleNavPause, onVoice = vm::setVoiceMode)
+}
+
+/** Whether the map stands without the app's chrome: in the mini map, and on the drive's power saving screen, which brings its own. */
+private fun noChrome(state: MapUiState): Boolean = app.vela.ui.PipMode.active.value || app.vela.ui.nav.powerSavingShows(state.navigating)
+
 /** The picture-in-picture overlay: the turn card across the top and the trip's figures along the
  *  bottom. Split out of MapScreen (2026-09-28): the MapScreen method sits at ART's verifier limit
  *  and two more direct calls in it made the release build fail verification (a VerifyError at
  *  launch on Android 14, a silently dead screen on 16). */
 @Composable
 private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
+    app.vela.ui.nav.PowerSavingIdleSwitch(state)
+    if (app.vela.ui.nav.powerSavingShows(state.navigating)) {
+        PowerSavingScreen(state)
+        return
+    }
     if (pipUi && state.navigating && state.maneuverText.isNotEmpty() && app.vela.ui.PipTurnCard.on.value) {
         PipTurnCardOverlay(state)
     } else if (pipUi && state.navigating && state.maneuverText.isNotEmpty()) {
