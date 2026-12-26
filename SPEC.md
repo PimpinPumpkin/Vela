@@ -6489,6 +6489,18 @@ plus `(confidence - 0.5) * 1.6`, plus `srcbonus`, plus the landmark's outline si
 - An Overture row with confidence under 0.75 that no second source lists (no `srcbonus`, no
   outline) is capped at 3.0 and is never a landmark: closed and miscategorized places sit there.
 
+#### Listings placed by their street alone
+
+`tools/places-stray-rule.sql`, after the duplicate pass. A row whose address has a street and no
+house number stands where a geocoder put the street.
+
+- Dropped when three or more rows with the same phone and core name, all with house numbers and
+  inside one 2 km cluster, sit 2 to 40 km away and none of them has its postal code. Looser forms
+  (two rows, any postal code, a loose name match) dropped real second branches.
+- Else, when its business also has a numbered row in the region, or a numbered row shares its phone
+  and a word of its name, it carries `dupaddr` 1 and the app draws it from z17 only (`notTwice`). It
+  can still be searched for.
+
 #### Ranks and minzoom
 
 Cell ranks: `frank` (about 100 m), `rank` (400 m), `crank` (1.6 km), `xrank` (6.5 km). `lrank`
@@ -6502,19 +6514,25 @@ is the landmarks' own budget per 1.6 km cell and is not written to tiles.
 | Landmark, `lrank` <= 4 | 14 |
 | Landmark, `lrank` <= 10 | 15 |
 | `crank` 1 and prominence >= 6 | 13 |
-| `crank` <= 2, or prominence >= 5 and `crank` <= 6 | 14 |
-| `rank` <= 3, or prominence >= 4.5 and `rank` <= 8 | 15 |
+| `crank` <= 2, or prominence >= 5 and `crank` <= 6, or in a quiet cell `crank` <= 16 | 14 |
+| `rank` <= 3, or prominence >= 4.5 and `rank` <= 8, or in a quiet cell `rank` <= 6 or `frank` 1 | 15 |
 | `rank` <= 12, or prominence >= 3.5 and `rank` <= 24 | 16 |
 | Else | 17 |
 
 The cell budgets are caps. When prominence bypassed them, a z16 tile in central Tokyo carried
 963 places (Davis: 86).
 
+A quiet cell is a 1.6 km cell of at most `PLACES_SPARSE_MAX` (600) places, tile property `sparse` 1,
+written nowhere else. The budgets are sized for a downtown and held most places of a residential
+street back to z16 or z17. The app gives the extra places their icons and names by the same ranks
+(`quiet14`, `quiet15`, and `frank` <= 2 at z17); an archive without the property draws as before.
+
 #### Tile properties
 
 `id`, `name`, `name_en`, `class`, `group`, `icon`, `prominence`, `confidence`, `brand`, `addr`,
 `loc`, `website`, `phone`, `hours`, `src`, `origin`, `landmark`, `tenant`, `mark`, and the
-ranks `frank`, `rank`, `crank`, `xrank`.
+ranks `frank`, `rank`, `crank`, `xrank`, and `sparse` in a quiet cell.
+`dupaddr` 1 is written only on the rows above.
 
 - `src` stays `overture` for every row because the tap gate keys on it. `origin` (`overture`,
   `atp`, `osm`) tells the datasets apart.
