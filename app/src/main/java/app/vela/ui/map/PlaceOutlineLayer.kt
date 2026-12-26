@@ -31,9 +31,11 @@ import org.maplibre.geojson.Polygon
 internal fun PlaceOutlineEffect(style: Style?, dark: Boolean) {
     val shown = PlaceOutline.shown.value
     LaunchedEffect(style, shown, dark) {
-        val st = style ?: return@LaunchedEffect
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val st = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         if (shown == null && st.getSource(SRC) == null) return@LaunchedEffect
         val data = withContext(Dispatchers.Default) { shown?.let { features(it.outline) } ?: FeatureCollection.fromFeatures(emptyList()) }
+        if (!st.isFullyLoaded) return@LaunchedEffect
         runCatching {
             if (st.getSource(SRC) == null) install(st)
             val (fill, edge) = buildingColors(dark)
