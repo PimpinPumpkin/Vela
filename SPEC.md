@@ -242,6 +242,14 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
+- `Units` default: imperial in the US, the UK, Liberia and Myanmar, metric elsewhere. The default follows the
+  country of the last fix (`Units.applyLocation`, from `MapViewModel`, from a demo or replayed drive's position in
+  `NavController` and from the open route's midpoint in `GoogleChooser`), with the device locale only until the first fix. A pick in Settings sets `imperial_chosen`
+  and always wins; a stored value from before that marker is kept as a pick only when it differs from the
+  locale's default. `countryForLatLng` is a coarse outline (GB, Ireland, Canada, the US, northern Mexico and a few
+  others), not a geocoder. Checked against the 34,154 towns of 15,000 or more in GeoNames: all 4,563 in the US,
+  Canada and Mexico read their own side, and 3 towns in the world get the wrong units. A smaller town on a
+  border can read as its neighbor.
 - `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
   pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
@@ -6977,7 +6985,10 @@ when the feature ids match. Two requests at most.
   whatever region word its query uses, and the groceries chip's is `Groceries` while it asks
   "Grocery store", Google's category name. Google ranks "Groceries" across the town whatever the
   window, and a store beside the user can miss every page, the nearby one included; it ranks
-  "Grocery store" around the window. The order rule is `QuickChipOrder.arrange`: the saved
+  "Grocery store" around the window. The fuel region is the country of the last position the units default
+  was read from (`Units.country`), else the locale's: English says "Petrol" in the UK, Ireland, Australia,
+  New Zealand and the other petrol regions and "Gas" elsewhere, so an en-GB phone in the US says "Gas"
+  (`CategoryQuery.fuelLabel`); any other language keeps its translated `cat_gas`. The order rule is `QuickChipOrder.arrange`: the saved
   keys first, in their order, then every other chip in its default place; a saved key with no
   chip is skipped. With a saved order, a chip that returns (Bars after "Hide adult categories"
   goes off) or arrives with an update takes the end; with no saved order (only switches

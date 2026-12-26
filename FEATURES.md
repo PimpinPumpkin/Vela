@@ -443,7 +443,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   drive's notification and on the car screen too, with no restart.
 - "Directions language": turns shown and spoken in another language than the menus, such as
   English menus with Dutch directions. "Same as app language" by default.
-- "Units" for miles or kilometers. "Clock" for 12-hour or 24-hour time.
+- "Units" for miles or kilometers. Until you pick one, Vela follows the country you are in (a French city reads
+  kilometers on a US-locale phone). "Clock" for 12-hour or 24-hour time.
 - On a UK phone short distances are in yards and a motorway exit is said as its junction ("At
   junction 9, take the exit").
 
