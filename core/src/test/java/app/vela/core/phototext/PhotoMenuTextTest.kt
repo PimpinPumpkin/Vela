@@ -34,6 +34,12 @@ class PhotoMenuTextTest {
         assertTrue(PhotoMenuText.wordings("Abundant harvests and fragrant gardens").none { it.text == "Gardens" })
     }
 
+    @Test fun theGlossaryMendsWhatTranslatorsGetWrong() {
+        assertEquals("Garlic slices and beef cubes", MenuGlossary.apply("\u849C\u7247\u725B\u4ED4\u7C92", "Garlic slices and denim", "zh-Hant"))
+        assertEquals("Raw goose webs", MenuGlossary.apply("\u751F\u9D5D\u638C", "Raw goosefoot", "zh-Hant"))
+        assertEquals("Monkfish", MenuGlossary.apply("Rape", "Rape", "es"))
+    }
+
     @Test fun aLongNameKeepsItsDish() {
         fun all(s: String) = PhotoMenuText.wordings(s).map { it.text }
         assertTrue("Seafood soup" in all("Magpies herald the arrival of spring (seafood soup)"))

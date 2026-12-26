@@ -1,5 +1,6 @@
 package app.vela.ui.place
 
+import app.vela.core.phototext.MenuGlossary
 import app.vela.core.phototext.PhotoCents
 import app.vela.core.phototext.PhotoMenuText
 import app.vela.core.phototext.PhotoText
@@ -318,6 +319,15 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
                     kept += box[i].part(0f, cut)
                     out += unitRegion(i, lines[i], box[i], price.last + 1, price.last + 1 + unit.second)
                 }
+                // No translation came, but the glossary may know the name.
+                if (ids.size == 1 && lines[ids[0]].paragraph >= 0 && PhotoMenuText.prices(lines[ids[0]].original).isEmpty() && !upright(ids[0])) {
+                    val i = ids[0]; val known = MenuGlossary.name(lines[i].original, lines[i].sourceLanguage.ifEmpty { text.sourceLanguage })
+                    if (known != null) {
+                        kept.removeAt(kept.size - 1)
+                        out += Region(listOf(box[i]), listOf(Strip(i, 0f, 1f)), known, lines[i].original, false, -1, false)
+                        continue
+                    }
+                }
                 val printed = ids.joinToString(" ") { lines[it].original }
                 if (lines[ids[0]].paragraph >= 0 && printed.count { it.isLetter() && it.code >= 0x370 } >= 2) left += printed
                 continue
@@ -400,7 +410,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
                     continue
                 }
                 val original = d.segs.joinToString(" ") { lines[it.line].original.substring(it.from, it.to).trim() }
-                val told = ownScript(PhotoMenuText.printedOnly(d.text, original), text.targetLanguage)
+                val told = ownScript(MenuGlossary.apply(original, PhotoMenuText.printedOnly(d.text, original), lines[d.segs[0].line].sourceLanguage.ifEmpty { text.sourceLanguage }), text.targetLanguage)
                 // "520 yen" over a price written in a way no rule reads says nothing the print does not.
                 val words = if (PhotoMenuText.letters(PhotoMenuText.withoutPrices(told).replace("\u3007", "").replace(Regex("(?i)(?<!\\p{L})yen(?!\\p{L})"), "")) < 2) "" else told
                 if (PhotoMenuText.letters(words) == 0 || words.trim().equals(original, ignoreCase = true)) {
@@ -411,7 +421,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
                     continue
                 }
                 val first = d.segs[0]
-                if (PhotoMenuText.misread(words)) {
+                if (PhotoMenuText.misread(words, original, lines[first.line].sourceLanguage.ifEmpty { text.sourceLanguage })) {
                     left += original
                     val at = d.segs.map { box[it.line].bounds() }
                     for (s in d.segs) kept += box[s.line]

@@ -179,7 +179,7 @@ object PhotoMenuText {
         "hummus falafel yogurt butter honey jam chocolate croissant brownie pudding tiramisu cheesecake cider whisky whiskey vodka rum gin brandy cognac cocktail latte espresso cappuccino snacks drinks breakfast lunch dinner dishes hamburger hamburgers flounder squab gizzard gizzards celery cucumber cauliflower broccoli cutlet cutlets offal meat turtle fruits fruit syrup dosa halva semolina banana croquette croquettes trout herring kale leek tuna abalone webs intestines greens sprouts vermicelli brisket shank wings gnocchi fillet").split(' ').toSet()
 
     /** Whether one English word names food or drink by itself. */
-    fun names(word: String): Boolean = word.lowercase().trim { !it.isLetter() } in FOOD
+    fun names(word: String): Boolean = word.lowercase().trim { !it.isLetter() }.let { it in FOOD || it in MenuGlossary.heads }
 
     private val CONTACT = Regex("(?i)[0-9]{3}[-. ]?[0-9]{4}|[0-9]{1,2}[:.][0-9]{2} ?(?:am|pm|-|to|–)|www\\.|@|(?:^| )tel(?:ephone)?\\b|(?:^| )phone\\b")
     private val NOTE = Regex("(?i)[0-9]|^(?:for|per|serves|large|small|medium|hot|cold|or|optional|each|seasonal|half|whole)(?!\\p{L})")
@@ -260,9 +260,18 @@ object PhotoMenuText {
     private val SPACES = Regex("\\s+")
     private val CLAUSE = Regex("[.;!?]\\s")
 
-    /** A rude word on a menu is a misreading, and is not told. */
-    fun misread(translated: String): Boolean = RUDE.containsMatchIn(nice(translated))
+    /**
+     * "I put it in and put it in", "Reduce source", "It's a manga theme": a translation that is no dish and no notice, made from print whose
+     * letters hardly ever stand together on a menu, is a misreading and not told. Food words, names and figures are never taken for one.
+     */
+    fun misread(translated: String, original: String, lang: String): Boolean {
+        val t = nice(translated)
+        if (RUDE.containsMatchIn(t)) return true
+        if (t.split(' ').size > 9 || !NO_DISH.containsMatchIn(t) || foods(t).isNotEmpty() || CONTACT.containsMatchIn(t)) return false
+        return (MenuGlossary.known(original, lang) ?: 1f) < 0.34f
+    }
 
+    private val NO_DISH = Regex("(?i)^(?:i|it'?s|it is|he|she|we|they|this is|that'?s|came|went|leave|move|put|reduce|when|before)(?!\\p{L})")
     private val RUDE = Regex("(?i)(?<!\\p{L})(?:bullshit|shit|fuck\\w*|crap)(?!\\p{L})")
 
     /** The food words of [t], each once, in their order. */

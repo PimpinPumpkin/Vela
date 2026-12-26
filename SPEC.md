@@ -1199,6 +1199,10 @@ the page fills it after load, and a small stub sits beside it.
     to 6 sp). The fullest wording that goes in is taken: the whole text, then abbreviations, then without the words
     that say how a dish is cut or cooked (`PhotoMenuText.wordings`); no text ends in "...". What finds no room stays
     as printed. Pinched in, the photo is laid out again at 1.4, 2, 2.8 and 4 times, with more and fuller text.
+  - **Menu words** (`MenuGlossary`, `menu-glossary.tsv`, about 5,100 names in 11 languages). A line that is exactly a
+    known name reads as that name unless the translator's wording already says it; some words are mended inside longer
+    lines ("denim" for beef cubes). A sentence with no food word, from print whose letters hardly stand together on a
+    menu, is taken for a misreading and stays as printed. Sources and licenses: README, and Settings > About.
   - A tap on a translated text shows the printed words and the whole translation; a tap anywhere closes it.
   - **Translated list** (`PhotoMenuList`, `PhotoMenuListView`; a button above Translate, only while a translation is
     shown, and never opened by itself). The photo's rows in reading order, column by column: the whole translation at

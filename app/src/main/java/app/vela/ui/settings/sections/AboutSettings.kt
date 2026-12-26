@@ -148,6 +148,9 @@ Onboarding.openDonate(context)
         ) {
             Text(stringResource(R.string.settings_map_data_ogl_button))
         }
+        // The menu glossary of the photo translation: its sources ask to be named.
+        Spacer(Modifier.height(4.dp))
+        Hint(stringResource(R.string.settings_map_data_menu_words))
         }
         }
 
