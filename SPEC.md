@@ -6558,18 +6558,30 @@ Density is decided by rank, not by collision. The named numbers are dials (11.5)
 | 18.5 | `frank` <= `openIconCapClose` (16), or prominence >= 5.0 |
 | 19.5 | `frank` <= `openIconCapMax` (40), or prominence >= 4.5 |
 
-- From z13 to z17.5 a landmark always passes.
+- From z13 to z17.5 a landmark always passes, under z17 unless it is a minor kind held back (below).
 - A tile with no `frank` falls back to `rank` <= 4 times the cap.
 - A tenant other than fuel gets no icon from z17.5 to z18.5, so the store owns the block.
 - Default-group and health-group places need the top `openGenericBlockTop` (3) of their block or
-  `openGenericMinProminence` (4.0), else they stay dots until `GENERIC_ICON_ZOOM` (20.3).
-- In a packed area such a place past `rank` `openGenericHideRank` (`GENERIC_HIDE_RANK`, 120)
-  draws no dot either, from z17 to `GENERIC_REVEAL_ZOOM` (19.5). The rule applies only where
-  `mark` exists and is 0 and `landmark` is 0, so it never hides a named building.
+  `openGenericMinProminence` (4.0), else they are not drawn until `GENERIC_ICON_ZOOM` (20.3).
+  From `EVERY_ICON_ZOOM` (21) every place in the tile has its pin.
+- Under z17 a minor kind (`PlacePins.MINOR_CLASSES`: banks, chain coffee and fast food, drugstores,
+  clinics, gyms, salons, offices, and a "Hospital" that OpenStreetMap does not map) has a pin only as the
+  best of its 400 m cell or among the first eight (`crank`) of its 1.6 km cell (`heldBack`). The tiles
+  score these high for their brand, website and hours, so a drugstore took the place of the
+  landmark beside it. A small town's cell holds few, and keeps them.
+- Pins are placed in three steps (`PlacePins.bandKey`): landmarks and hotels of prominence 6.0 or
+  more, then 4.5 or more, then the rest with the minor kinds. Every distinct sort key is a draw call
+  of its own for icons, names and halos in every tile, so there are three and not one per score.
 - Labels use the icon steps. From z17.5 only `rank` <= `openLabelCap` (20), prominence >= 3.0
   or a landmark gets a name: a label is glyph layout plus a collision pass over four anchors.
-- Everything below the cut draws as a category-colored dot. Dots thin by opacity steps, because
-  a filter cannot read zoom: none below z15, `rank` <= 6 at z15, <= 15 at z16, all from z17.
+- A place below the cut is a dot in its pin's color, if its kind leaves one (`Look.dot`): food, shops,
+  lodging, fuel, parks, culture, sport, parking, banks, chargers. Offices, schools, clinics, churches and
+  stations leave none; they come with their pins and in search. Dots thin by rank in the 400 m
+  cell: none below z15, 15 at z15, 18 at z16, 50 at z17, all from `DOTS_ALL_ZOOM` (19.5).
+- A dot is an icon placed after every pin and name, 7 dp across with 3 dp of air. It gives way to them, to
+  its own pin too, and two dots never touch. A tap finds it in the 48 dp box round the finger.
+- While one place is open its own icon is out (`noteOpenPlace`: the same name within 150 m of the red
+  pin), so one door has one pin.
 - Settings > Places > "Place names" (`MapPoiPrefs.namesSooner`, pref `map_poi_names_sooner`:
   Default 0, More 1, Most 2) moves every icon and label step in this table, and the ambient
   label steps (5.4), out by that many zooms. The dot steps and the overlap zooms stay. The tiles
@@ -8315,12 +8327,25 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   cover a name: on the basemap's motorway, trunk, primary and secondary lines, one icon every 30 dp,
   they took a simulated San Francisco drive on a Pixel 4a from 27 fps to 14, because a z14 tile
   carries over 2 km of them and each is placed again every frame. Dial `waterNamesClear`.
-- In a packed area a low-ranked generic open place is not drawn, dot included. The rule applies to
-  a row whose tile carries `mark` 0 and no `landmark`, in group default or health, with prominence
-  under `openGenericMinProminence` (4.0) and rank in its ~400 m cell past `openGenericHideRank`
-  (`GENERIC_HIDE_RANK`, 120). Dots return at `GENERIC_REVEAL_ZOOM` (19.5), pins and names at
-  `GENERIC_ICON_ZOOM` (20.3). It is for clutter and has no frame-rate effect. Midtown Sacramento
-  draws the same with the rule on and off.
+- A generic open place (group default or health) leaves no dot, so a packed area has no gray carpet
+  of one dot per office. Its pin and name wait for the block budget and `GENERIC_ICON_ZOOM` (5.3).
+
+#### Place pins
+
+- One look per kind (`PlacePins.LOOKS`), images `vela-poi-<look>` and `vela-dot-<look>`. A look is finer
+  than the group the place logic uses (`PoiIcons.groupFor`): cafe and bar are food there, bank and
+  church civic, cinema, museum, gallery and theater culture, pharmacy and doctor health, charger
+  fuel. The red H is a hospital's alone. An open place takes its look from the tile's `class`, else
+  the baked `icon`; a Google place from its category, then its type (`PlacePins.lookFor`), which
+  works in every language; a basemap point from its class.
+- The pin: a disc in the look's color in a white ring that runs into a short tail, 25 dp across, the tail's tip
+  on the place (`icon-anchor` bottom). By night the disc is pastel with a dark glyph and a slate ring;
+  over satellite imagery the day look stays. One size for every place and zoom, times the icon
+  size setting, and drawn at the screen's density. Names take the look's ink (`PlacePins.ink`).
+- Glyphs are Material Icons from the bundled font; the H, the two crosses and the disc of a place of no
+  special kind are drawn in code.
+- Airports (`airport`): a blue plane pin and a blue name from z9, only with a three letter IATA code or
+  an international class. Hospital helipads and farm strips have none.
 
 #### Road widths
 
@@ -12216,9 +12241,8 @@ The map:
   does: the live map in `CarLiveLayers.install`, the snapshot path with `MapSnapshotter.addImage`
   once the snapshotter is built (a JSON style has loaded by then) and again when a style from a
   URL finishes loading. `PoiIcons.mapMarkers` draws them at the car's density (`mapDpi`, the
-  host's surface dpi) at the size the phone's map gives them in dp: the phone's marker is 100 by
-  92 px at the phone's own density, so beside a 420 dpi phone a 160 dpi head unit gets 39 by 36
-  px, shown at the layers' `icon-size` 0.8. They are gray backed, never the satellite white.
+  host's surface dpi) at the phone's size in dp (32 by 33 with the shadow). They are the day look in both
+  themes: the car repaints its loaded style at dusk and keeps its images.
 - The snapshotter cannot add a layer or a source, so the layers the phone's `ensureLayers` adds
   to Liberty at runtime are written into the patched style's JSON before it loads (`CarStyle.inject`):
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
@@ -12986,8 +13010,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openFarNameAlone` | 1 | switch | remote+adb | `OpenFarName.kt` | without Google, close in, Photon's first hit opens on its own when it is named as typed, is a settlement or an area, and is far from the view, and an area opened on its own, close in or over a wide view, is framed whole by its box or its kind (5.6, Without Google); 0 lists it, and a wide view's area opens as any place |
 | `openFarNameKm` | 40 (`OpenFarName.MIN_KM`) | 0 to 2000 | remote+adb | `OpenFarName.kt` | the least distance from the view's center at which `openFarNameAlone` opens a hit, and within which one of Vela's own places named as typed keeps the list; the view's height counts when it is more (5.6) |
 | `openGenericBlockTop` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | a generic place (default, health) keeps its icon only in its block's top this many (5.3) |
-| `openGenericHideRank` | 120 (`GENERIC_HIDE_RANK`) | 10 to 1000 | remote+adb | `VelaMapView.kt` | a generic place ranked past this in its 400 m cell is not drawn |
-| `openGenericMinProminence` | 4 | 0 to 15 | remote+adb | `VelaMapView.kt` | a generic place this prominent is exempt from both generic rules |
+| `openGenericMinProminence` | 4 | 0 to 15 | remote+adb | `VelaMapView.kt` | a generic place this prominent is exempt from the generic rule |
 | `openIconCapClose` | 16 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z18.5 |
 | `openIconCapMax` | 40 | 1 to 200 | remote+adb | `VelaMapView.kt` | icons per block from z19.5 |
 | `openIconCapNear` | 8 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z17.5 |

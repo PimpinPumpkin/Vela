@@ -631,7 +631,8 @@ private fun hideOpenTwins(map: MapLibreMap, style: Style, pois: List<MapMarker>,
     val shown = runCatching { map.queryRenderedFeatures(screen, AMBIENT_LAYER, AMBIENT_DOT_LAYER) }.getOrNull().orEmpty().mapNotNull { f ->
         val n = f.getStringProperty("name") ?: return@mapNotNull null
         val pt = f.geometry() as? Point ?: return@mapNotNull null
-        val kind = runCatching { f.getStringProperty("icon") }.getOrNull()?.removePrefix("vela-poi-")
+        // The icon is a look (a cafe, a bank); the open layer's `group` is the kind behind it.
+        val kind = runCatching { f.getStringProperty("icon") }.getOrNull()?.removePrefix("vela-poi-")?.let { PlacePins.kindOf(it) }
         val hn = runCatching { f.getStringProperty("hn") }.getOrNull()
         Twin(n, normName(n), LatLng(pt.latitude(), pt.longitude()), kind, hn)
     }
@@ -741,13 +742,41 @@ private fun hideBikeTwins(style: Style, stations: List<app.vela.core.data.transi
  *  point by. Read by [applyPoiTierFilters], the car map's too. */
 @Volatile internal var poiTiersSkipBikeRental = false
 
+/** The open place's own icon is out while its red pin stands there, or two pins mark one door: the same name, any case, within
+ *  [OPEN_PLACE_TWIN_M] of the pin. Null with no single place on the map. */
+private var openPlaceExclude: Expression? = null
+private var openPlaceKey: String? = null
+private const val OPEN_PLACE_TWIN_M = 150.0
+
+/** Sets [openPlaceExclude] from the pins now drawn; true when it changed and the filters need another pass. */
+private fun noteOpenPlace(markers: List<MapMarker>): Boolean {
+    val one = markers.singleOrNull()?.takeIf { it.drawn }
+    val key = one?.let { "${it.name}|${it.location.lat}|${it.location.lng}" }
+    if (key == openPlaceKey) return false
+    openPlaceKey = key
+    openPlaceExclude = one?.let { p ->
+        val ring = (0..16).map { k ->
+            val a = Math.toRadians(k * 22.5)
+            Point.fromLngLat(
+                p.location.lng + OPEN_PLACE_TWIN_M * Math.sin(a) / (111_320.0 * Math.cos(Math.toRadians(p.location.lat))),
+                p.location.lat + OPEN_PLACE_TWIN_M * Math.cos(a) / 110_540.0,
+            )
+        }
+        val name = Expression.literal(p.name.lowercase())
+        fun named(prop: String) = Expression.eq(Expression.downcase(Expression.toString(Expression.get(prop))), name)
+        Expression.not(Expression.all(Expression.any(named("name"), named("name_en")), Expression.within(org.maplibre.geojson.Polygon.fromLngLats(listOf(ring)))))
+    }
+    return true
+}
+
 private fun applyOpenPlacesHidden(style: Style) {
     val ids = openHiddenIds + openDisplacedIds + openBikeTwinIds
     val byId: Expression? = if (ids.isEmpty()) null
     else Expression.not(Expression.`in`(Expression.get("id"), Expression.literal(ids.toTypedArray<Any>())))
+    val open = openPlaceExclude
     val civic: Expression? = if (!placesHideCivic) null
     else Expression.not(Expression.`in`(Expression.coalesce(Expression.get("group"), Expression.literal("")), Expression.literal(MapViewModel.CIVIC_GROUPS.toTypedArray<Any>())))
-    val idFilter: Expression? = listOfNotNull(byId, civic).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
+    val idFilter: Expression? = listOfNotNull(byId, open, civic).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     val fuel = Expression.eq(Expression.get("group"), Expression.literal("fuel"))
     val modeFilter = when {
         // In nav the same block budget is too generous: at speed every icon is placement work on a
@@ -764,12 +793,13 @@ private fun applyOpenPlacesHidden(style: Style) {
         .let { if (it.isEmpty()) Expression.literal(true) else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     runCatching {
         style.layers.filter { it.id.startsWith("vela-places-") }.forEach { l ->
-            when (l) {
-                is SymbolLayer -> {
+            val dot = l.id.startsWith("vela-places-dots-")
+            when {
+                l is SymbolLayer && !dot -> {
                     l.setFilter(iconFilter)
                     l.setProperties(PropertyFactory.visibility(if (placesNavHold || placesPreviewHidden) Property.NONE else Property.VISIBLE))
                 }
-                is CircleLayer -> {
+                l is SymbolLayer -> {
                     l.setFilter(idFilter ?: Expression.literal(true))
                     l.setProperties(PropertyFactory.visibility(if (placesNavFuelOnly || placesNavDriveSet || placesPreviewHidden) Property.NONE else Property.VISIBLE))
                 }
@@ -2426,7 +2456,10 @@ fun VelaMapView(
                 // test instead of failing it: `frank` (the per-block icon budget) only appears in
                 // archives baked from 2026-09-16, and without this an older region drew NO icons
                 // at all past z17.5 until it was rebaked.
-                fun topOr(rankProp: String, n: Int, prom: Double, value: Expression) = Expression.switchCase(
+                // [minors]: false where a bank, a clinic or a chain's coffee counter waits for the landmarks (PlacePins.heldBack).
+                val heldBack = PlacePins.heldBack()
+                fun topOr(rankProp: String, n: Int, prom: Double, value: Expression, minors: Boolean = false) = Expression.switchCase(
+                    if (minors) Expression.literal(false) else heldBack, Expression.literal(""),
                     Expression.any(
                         Expression.lte(Expression.coalesce(Expression.get(rankProp), Expression.literal(0)), Expression.literal(n)),
                         Expression.gte(Expression.get("prominence"), Expression.literal(prom)),
@@ -2436,7 +2469,7 @@ fun VelaMapView(
                     ),
                     value, Expression.literal(""),
                 )
-                val icon = Expression.get("icon") // "vela-poi-<group>", baked
+                val icon = PlacePins.image() // the look of the place's class (a bank, a cinema), else the baked "vela-poi-<group>"
                 // A Latin-script UI reads the baked English name where the place has one (name_en,
                 // carried from OSM for a non-Latin name, 2026-09-22), else the local name.
                 val name = if (uiWantsLatinLabels()) Expression.coalesce(Expression.get("name_en"), Expression.get("name"))
@@ -2466,18 +2499,18 @@ fun VelaMapView(
                     ),
                     value, Expression.literal(""),
                 )
-                // GENERIC tenants stay dots in dense blocks (2026-09-16, measured in Midtown: dozens
+                // GENERIC tenants draw no pin in dense blocks (2026-09-16, measured in Midtown: dozens
                 // of gray office pins and small-practice health pins per block, one per tenant of a
                 // tower, which both crowded taps and cost frames). A place in the default or health
                 // group gets an icon or label only if it is among the top `openGenericBlockTop` of its
                 // ~100 m block (`frank`, or the 400 m `rank` with a 4x cut on older archives) or
-                // prominent on its own; the rest draw as dots. A suburban office or clinic is usually
+                // prominent on its own. A suburban office or clinic is usually
                 // the top of its block, so it keeps its icon.
                 val genericCap = app.vela.ui.AppTune.value("openGenericBlockTop", 3.0).coerceIn(0.0, 50.0)
                 val genericMinProm = app.vela.ui.AppTune.value("openGenericMinProminence", 4.0).coerceIn(0.0, 15.0)
                 // A shop's own counters (its pharmacy, its coffee bar, a Redbox, a Coinstar, the
                 // brand's fuel kiosk out in the lot) are baked with `tenant` = 1 and only reach the
-                // z17 tiles. They stay DOTS until 18.5, so the store keeps the block's icon and its
+                // z17 tiles. They get no pin until 18.5, so the store keeps the block's icon and its
                 // insides fill in when you are right on top of them (user 2026-09-17: a Safeway
                 // showing as a pharmacy, a sushi counter and a Coinstar).
                 fun unlessTenant(value: Expression) = Expression.switchCase(
@@ -2503,71 +2536,33 @@ fun VelaMapView(
                     ),
                     Expression.literal(""), value,
                 )
-                // In a PACKED area the same low-ranked generic places are not drawn at all, dot
-                // included (user 2026-10-04, after issue #655: downtown Montreal and Manhattan are a
-                // carpet of gray office dots). "Packed" is the place's rank in its ~400 m cell: past
-                // `openGenericHideRank` there are that many better-ranked places around it. A home
-                // office on a residential street or a tenant in a business park ranks far above
-                // that in its cell and stays. Zoomed right in they come back: dots from
-                // GENERIC_REVEAL_ZOOM, pins and names from GENERIC_ICON_ZOOM. Search finds them at any zoom.
-                val genericHideRank = app.vela.ui.AppTune.value("openGenericHideRank", GENERIC_HIDE_RANK).coerceIn(10.0, 1000.0)
-                val packedGeneric = Expression.all(
-                    // Only where the archive says which rows are landmarks or named buildings
-                    // (`mark`, baked from 2026-10-04): a famous tower's own listing is often a
-                    // low-ranked "corporate office", and it must never be one of the hidden.
-                    Expression.has("mark"),
-                    Expression.neq(Expression.get("mark"), Expression.literal(1)),
-                    Expression.neq(Expression.coalesce(Expression.get("landmark"), Expression.literal(0)), Expression.literal(1)),
-                    Expression.match(
-                        Expression.get("group"), Expression.literal(false),
-                        Expression.stop("default", true), Expression.stop("health", true),
-                    ),
-                    Expression.lt(Expression.get("prominence"), Expression.literal(genericMinProm)),
-                    Expression.gt(Expression.coalesce(Expression.get("rank"), Expression.literal(0)), Expression.literal(genericHideRank)),
-                )
                 val labelCap = app.vela.ui.AppTune.value("openLabelCap", 20.0).coerceIn(1.0, 100.0).toInt()
                 val iconCapNear = app.vela.ui.AppTune.value("openIconCapNear", 8.0).coerceIn(1.0, 100.0).toInt()
                 val iconCapClose = app.vela.ui.AppTune.value("openIconCapClose", 16.0).coerceIn(1.0, 100.0).toInt()
-                // Dots come in by rank too, Google-style: none at z14 (icons only), the top six
-                // per 400 m cell at z15, the top fifteen at z16, everything from z17. Opacity, not
-                // a filter: a hidden dot still costs nothing, and MapLibre filters cannot read
-                // the zoom. Tap queries only see drawn dots either way.
+                // Dots come in by rank too: none at z14 (pins only), then a few more per 400 m cell at each zoom, all of them from
+                // DOTS_ALL_ZOOM. No image, not a filter: MapLibre filters cannot read the zoom. A tap finds drawn dots only.
                 fun dotsAbove(n: Int) = Expression.switchCase(
-                    Expression.lte(Expression.get("rank"), Expression.literal(n)),
-                    Expression.literal(0.92f), Expression.literal(0f),
+                    Expression.lte(Expression.coalesce(Expression.get("rank"), Expression.literal(0)), Expression.literal(n)),
+                    PlacePins.dotImage(), Expression.literal(""),
                 )
-                val dotsUnlessPacked = Expression.switchCase(packedGeneric, Expression.literal(0f), Expression.literal(0.92f))
-                val dots = CircleLayer("vela-places-dots-$i", srcId).apply {
+                // An icon, not a circle: it is placed after every pin and name, so it gives way to them and to its own pin.
+                val dots = SymbolLayer("vela-places-dots-$i", srcId).apply {
                     setSourceLayer("places")
                     setMinZoom(15f)
                     setProperties(
-                        PropertyFactory.circleColor(PoiIcons.groupColor()),
-                        PropertyFactory.circleRadius(
-                            Expression.interpolate(
-                                Expression.linear(), Expression.get("prominence"),
-                                Expression.stop(0.0, 2.2f * poiIconScale), Expression.stop(8.0, 3.6f * poiIconScale),
-                            ),
-                        ),
-                        PropertyFactory.circleStrokeWidth(1.2f),
-                        PropertyFactory.circleStrokeColor(if (darkTheme) "#162640" else "#f8f7f7"),
-                        PropertyFactory.circleOpacity(
+                        PropertyFactory.iconImage(
                             Expression.step(
                                 Expression.zoom(),
-                                dotsAbove(6),
-                                Expression.stop(16f, dotsAbove(15)),
-                                Expression.stop(17f, dotsUnlessPacked),
-                                Expression.stop(GENERIC_REVEAL_ZOOM, Expression.literal(0.92f)),
+                                dotsAbove(15),
+                                Expression.stop(16f, dotsAbove(18)),
+                                Expression.stop(17f, dotsAbove(50)),
+                                Expression.stop(DOTS_ALL_ZOOM, PlacePins.dotImage()),
                             ),
                         ),
-                        PropertyFactory.circleStrokeOpacity(
-                            Expression.step(
-                                Expression.zoom(),
-                                dotsAbove(6),
-                                Expression.stop(16f, dotsAbove(15)),
-                                Expression.stop(17f, dotsUnlessPacked),
-                                Expression.stop(GENERIC_REVEAL_ZOOM, Expression.literal(0.92f)),
-                            ),
-                        ),
+                        PropertyFactory.iconSize(poiIconScale),
+                        PropertyFactory.iconAllowOverlap(false),
+                        PropertyFactory.iconIgnorePlacement(false),
+                        PropertyFactory.iconPadding(PlacePins.DOT_PADDING_DP),
                     )
                 }
                 val layer = SymbolLayer("vela-places-$i", srcId).apply {
@@ -2587,33 +2582,29 @@ fun VelaMapView(
                                 // z17): a Manhattan 400 m cell holds 3,000+ places and any shop with a
                                 // website scores about 4, so the old escape drew hundreds per block.
                                 Expression.stop(z(16f), topOr("rank", rankZ16, promZ16, icon)),
-                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, icon)),
+                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, icon, minors = true)),
                                 // FULL-FAT ICON BUDGET at street zoom (user 2026-09-16: "have a
                                 // limit to the full fat POIs period if too many are on screen...
                                 // minimizing to little circle dots is an alternative if we are too
                                 // crowded"). `frank` is the place's rank inside a ~100 m cell, so
                                 // these are per-block budgets that OPEN UP as you zoom: the best
                                 // eight per block get an icon at 17.5, sixteen at 18.5, everything
-                                // from 19.5. A place below the cut still draws as a dot (the dots
-                                // tier is unfiltered from z17), which is the "see more later when
-                                // we zoom in" behavior rather than a place disappearing.
+                                // from 19.5. A place below the cut can still be a dot, if its kind has one.
                                 Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, icon)))),
                                 Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, icon))),
                                 Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, icon))),
                                 // Right on top of a building its offices get their pins too.
                                 Expression.stop(z(GENERIC_ICON_ZOOM), blockBudget(iconCapMax, 4.5, icon)),
+                                // An office has no dot, so at the end every place has its pin.
+                                Expression.stop(z(EVERY_ICON_ZOOM), icon),
                             ),
                         ),
                         // Scaled like every other icon layer. Without this the open places layer
                         // was the ONE thing that ignored the icon-size setting and the low-density
                         // correction, so on a car screen the businesses drew huge while the road
                         // shields and street names beside them were tiny (user 2026-09-18).
-                        PropertyFactory.iconSize(
-                            Expression.interpolate(
-                                Expression.linear(), Expression.get("prominence"),
-                                Expression.stop(0.0, 0.78f * poiIconScale), Expression.stop(8.0, 1.3f * poiIconScale),
-                            ),
-                        ),
+                        PropertyFactory.iconSize(poiIconScale),
+                        PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tail's tip stands on the place
                         // Collide below z18; from z18 (about 40 ft) every icon draws even on top of a
                         // neighbor. Overture stacks a building's tenants on one parcel point, so
                         // with collision on, the shop under a stack never appeared at any zoom (user
@@ -2624,7 +2615,7 @@ fun VelaMapView(
                         ),
                         PropertyFactory.iconIgnorePlacement(false),
                         PropertyFactory.iconPadding(1.5f),
-                        PropertyFactory.symbolSortKey(Expression.subtract(Expression.literal(10f), Expression.get("prominence"))),
+                        PropertyFactory.symbolSortKey(PlacePins.bandKey()),
                         // Every icon carries its name, the way Google's do (an unlabeled pin reads as
                         // clutter, user 2026-09-14): the label steps equal the icon steps, and
                         // collision alone decides which labels survive a crowded block.
@@ -2635,7 +2626,7 @@ fun VelaMapView(
                                 Expression.stop(z(13f), topOr("crank", 2, 6.0, name)),
                                 Expression.stop(z(15f), topOr("rank", 1, 5.0, name)),
                                 Expression.stop(z(16f), topOr("rank", rankZ16, promZ16, name)),
-                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, name)),
+                                Expression.stop(z(17f), topOr("rank", rankZ17, promZ17, name, minors = true)),
                                 // Labels stay THINNED at max zoom (2026-09-16). Icons come in for
                                 // everything from 17.5 (the stop below), but labeling every one of
                                 // them is what costs: each label is glyph layout plus a collision
@@ -2648,10 +2639,11 @@ fun VelaMapView(
                                 // A label only where its ICON draws (the same budget and generic
                                 // rule), then the label cap on top: a name floating with no icon
                                 // read as broken (Midtown, 2026-09-16).
-                                Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, topOr("rank", labelCap, 3.0, name))))),
-                                Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, topOr("rank", labelCap, 3.0, name)))),
-                                Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, topOr("rank", labelCap, 3.0, name)))),
+                                Expression.stop(z(17.5f), unlessTenant(unlessCrowdedGeneric(blockBudget(iconCapNear, 6.0, topOr("rank", labelCap, 3.0, name, minors = true))))),
+                                Expression.stop(z(18.5f), unlessCrowdedGeneric(blockBudget(iconCapClose, 5.0, topOr("rank", labelCap, 3.0, name, minors = true)))),
+                                Expression.stop(z(19.5f), unlessCrowdedGeneric(blockBudget(iconCapMax, 4.5, topOr("rank", labelCap, 3.0, name, minors = true)))),
                                 Expression.stop(z(GENERIC_ICON_ZOOM), blockBudget(iconCapMax, 4.5, name)),
+                                Expression.stop(z(EVERY_ICON_ZOOM), name),
                             ),
                         ),
                         PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
@@ -2668,13 +2660,7 @@ fun VelaMapView(
                         // icons dropped every second label (textOptional keeps the icon), and Google
                         // labels every pin it draws. Below z15 only the coarse-cell winners carry text,
                         // so the extra slots cost nothing where the view holds hundreds of features.
-                        PropertyFactory.textVariableAnchor(
-                            arrayOf(
-                                Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT,
-                                Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
-                            ),
-                        ),
-                        PropertyFactory.textRadialOffset(1.4f),
+                        PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS),
                         PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
                         PropertyFactory.textMaxWidth(7f),
                         PropertyFactory.textOptional(true),
@@ -2710,7 +2696,8 @@ fun VelaMapView(
         lastPoiFuelOnly = null // forces applyData to re-apply the tier filters with the new flag
         lastOsmPoiVis = null; lastOsmParkVis = null; lastPreviewTransitHidden = null
         // Rebuilt mid-drive (a new region in view): keep the drive-nav fuel-only rule on the new layers.
-        if (placesNavFuelOnly || placesNavDriveSet || placesPreviewHidden) applyOpenPlacesHidden(style)
+        // The open place's own icon stays out on them as well.
+        if (placesNavFuelOnly || placesNavDriveSet || placesPreviewHidden || openPlaceExclude != null) applyOpenPlacesHidden(style)
     }
 
     // The posted limit under the car from the streamed speed-limit archive (~2.5 s) while driving
@@ -3005,12 +2992,7 @@ fun VelaMapView(
         val lc = poiLabelScale
         runCatching {
             st.getLayer(AMBIENT_LAYER)?.setProperties(
-                PropertyFactory.iconSize(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.get("prominence"),
-                        Expression.stop(0.0, 0.78f * sc), Expression.stop(8.0, 1.3f * sc),
-                    ),
-                ),
+                PropertyFactory.iconSize(sc),
                 PropertyFactory.textSize(
                     Expression.interpolate(
                         Expression.linear(), Expression.get("prominence"),
@@ -3018,16 +3000,9 @@ fun VelaMapView(
                     ),
                 ),
             )
-            st.getLayer(AMBIENT_DOT_LAYER)?.setProperties(
-                PropertyFactory.circleRadius(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.get("prominence"),
-                        Expression.stop(0.0, 2.6f * sc), Expression.stop(8.0, 4.2f * sc),
-                    ),
-                ),
-            )
-            listOf("poi_r1", "poi_r7", "poi_r20").forEach { id ->
-                st.getLayer(id)?.setProperties(PropertyFactory.iconSize(0.8f * sc))
+            st.getLayer(AMBIENT_DOT_LAYER)?.setProperties(PropertyFactory.iconSize(sc))
+            (OSM_POI_LAYERS + OSM_PARKING_LAYER + "airport").forEach { id ->
+                st.getLayer(id)?.setProperties(PropertyFactory.iconSize(sc))
             }
             st.getLayer(TRANSIT_STOPS_LAYER)?.setProperties(
                 PropertyFactory.iconSize(transitStopSize(sc)),
@@ -6031,7 +6006,7 @@ fun VelaMapView(
                 lastGradM[0] = -1e9 // force the nav split to re-render on the fresh style
                 splitReset[0] = true
                 PoiIcons.satellite = satelliteOn
-                PoiIcons.addTo(context, style)
+                PoiIcons.addTo(context, style, darkTheme || amoled)
                 // The Vela look takes the palette; another OpenFreeMap look keeps its own and
                 // takes only the look-independent passes.
                 when {
@@ -6684,7 +6659,8 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 ))
                 .withProperties(
                     PropertyFactory.iconImage("vela-poi-parking"),
-                    PropertyFactory.iconSize(0.8f),
+                    PropertyFactory.iconSize(1f),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                     PropertyFactory.symbolSortKey(Expression.get("rank")),
                     PropertyFactory.visibility(Property.NONE),
                 )
@@ -7025,14 +7001,8 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         style.addLayerBelow(
             SymbolLayer(AMBIENT_LAYER, AMBIENT_SRC).withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
-                // Data-driven size by prominence: low-signal dots ~0.78, anchor stores (Safeway ~7,
-                // malls ~9) up to ~1.3 — bigger + more legible, Google-style, at zero per-frame CPU.
-                PropertyFactory.iconSize(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.get("prominence"),
-                        Expression.stop(0.0, 0.78f), Expression.stop(8.0, 1.3f),
-                    ),
-                ),
+                PropertyFactory.iconSize(1f), // one size for every place (PlacePins)
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tail's tip stands on the place
                 // DECLUTTER like Google: let the dots collide (hide when they'd overlap) instead of
                 // stacking. allowOverlap+ignorePlacement were TRUE, so every ambient POI drew on top
                 // of its neighbors — a pile at tight zooms. Collision + padding spaces them; more
@@ -7069,22 +7039,14 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 // Google-style label placement. PREFER just to the LEFT of the icon; when that would
                 // collide with a neighbor, FALL BACK to sitting UNDER the icon — text-variable-anchor
                 // picks the first anchor (right = text left of point, top = text below point) that fits,
-                // and hides the label (textOptional) only if neither does. The radial offset is the
-                // center→text-edge gap in ems; 1.4 sits the label right up against the dot (was 2.7 → 2.0 →
-                // 1.4 across "too far" reports) while still clearing it. justify=auto so the left form
-                // right-justifies and the under form centers. (Tune from a device glance if it crowds the dot.)
+                // and hides the label (textOptional) only if neither does. justify=auto so the left form
+                // right-justifies and the under form centers.
                 // Four anchor slots (left of the icon, right of it, below, above) instead of the
                 // old two — with only left/below to try, a crowded block DROPPED labels (or let
                 // one sit on a neighbor's dot) when both slots were taken; a third/fourth side
                 // usually still fits. Icons still collide by design; this only helps the labels
                 // of the icons that DO render find a clear side (user 2026-07-10).
-                PropertyFactory.textVariableAnchor(
-                    arrayOf(
-                        Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT,
-                        Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
-                    ),
-                ),
-                PropertyFactory.textRadialOffset(1.4f),
+                PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS),
                 PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
                 PropertyFactory.textMaxWidth(7f),
                 PropertyFactory.textOptional(true),
@@ -7095,30 +7057,17 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             ),
             MARKERS_LAYER,
         )
-        // The DOT TIER, Google-style: every ambient place also draws as a small category-
-        // colored circle UNDER the icon layer. Icons collide and only the prominent
-        // survive a crowded view - the losers used to VANISH; now their dot still marks
-        // them (tap works, the rect query reads any layer carrying the index prop), and
-        // zooming in upgrades dots to icons as collision slots free up. Circles skip the
-        // collision engine entirely, so 140 of them cost ~nothing on a weak GPU (the
-        // icon that renders on top simply covers its own dot - the colored dot is the
-        // marker bitmap's center). Radius scales gently with prominence.
-        // Under the basemap's labels, not over them: circles skip collision, so a dot drawn
-        // above the symbol layers could sit on a street name or a POI label. Under the route
-        // line, which is under every label, each label's halo covers its dot instead (user
-        // 2026-09-14, "small dots should never cover a large POI text or icon").
+        // The DOT TIER: a place whose pin lost the collision is a small dot in its color, if its kind has one, and zooming in
+        // turns dots to pins as room frees up. An icon under the route line and every label, so it is placed last: it
+        // gives way to every pin and name, its own included, and never lies on one.
         style.place(
-            CircleLayer(AMBIENT_DOT_LAYER, AMBIENT_SRC).withProperties(
-                PropertyFactory.circleColor(Expression.toColor(Expression.get("dotColor"))),
-                PropertyFactory.circleRadius(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.get("prominence"),
-                        Expression.stop(0.0, 2.6f), Expression.stop(8.0, 4.2f),
-                    ),
-                ),
-                PropertyFactory.circleStrokeWidth(1.2f),
-                PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleOpacity(0.92f),
+            SymbolLayer(AMBIENT_DOT_LAYER, AMBIENT_SRC).withProperties(
+                PropertyFactory.iconImage(PlacePins.dotImage()),
+                PropertyFactory.iconSize(1f),
+                PropertyFactory.iconAllowOverlap(false),
+                PropertyFactory.iconIgnorePlacement(false),
+                PropertyFactory.iconPadding(PlacePins.DOT_PADDING_DP),
+                PropertyFactory.symbolSortKey(Expression.get("sort")),
             ),
             MapLayerOrder.ambientDots(StyleStack(style)),
         )
@@ -9792,12 +9741,11 @@ private fun roadNameSpacingExpr(base: Float): Expression {
     )
 }
 private const val ROAD_NAME_SPACING_MAX_PX = 1500.0
-/** A low-ranked office or small practice past this rank in its ~400 m cell is not drawn. */
-private const val GENERIC_HIDE_RANK = 120.0
-/** From here the hidden ones draw as dots again (about the 30 ft scale), and from the second
- *  zoom every generic place in the block budget gets its pin and name. */
-private const val GENERIC_REVEAL_ZOOM = 19.5f
+/** From here every generic place in the block budget gets its pin and name, and from the second zoom every place in the tile. */
 private const val GENERIC_ICON_ZOOM = 20.3f
+private const val EVERY_ICON_ZOOM = 21f
+/** From here every place whose kind has a dot can draw one. */
+private const val DOTS_ALL_ZOOM = 19.5f
 private const val ROAD_NAME_SPACING_CLOSE_PX = 300.0
 
 /** The Google ambient layer's names by zoom x prominence, every step moved out by [sooner] zooms
@@ -10046,9 +9994,6 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
             PropertyFactory.textColor(PoiIcons.ambientLabelColor(dark || amoled)),
             PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
         )
-        (l as? CircleLayer)?.setProperties(
-            PropertyFactory.circleStrokeColor(if (amoled) "#000000" else if (dark) "#162640" else "#f8f7f7"),
-        )
     }
     // Canonical GTFS stop names take the TRANSIT category color per theme - blue in light,
     // its pastel tint in dark, the same grammar every POI label follows. The creation-time
@@ -10065,10 +10010,6 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     (style.getLayer(MARKERS_LAYER) as? SymbolLayer)?.setProperties(
         PropertyFactory.textColor(if (dark || amoled) "#E8EAED" else "#3C4043"),
         PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
-    )
-    // The mini-dot tier wears a land-colored ring so dots read as crisp beads per theme.
-    (style.getLayer(AMBIENT_DOT_LAYER) as? CircleLayer)?.setProperties(
-        PropertyFactory.circleStrokeColor(if (dark) "#162640" else "#f8f7f7"),
     )
 }
 
@@ -10748,7 +10689,8 @@ private fun tuneMapTiler(style: Style, dark: Boolean) {
     poiLayers.forEach { (layer, group) ->
         style.getLayer(layer)?.setProperties(
             PropertyFactory.iconImage("vela-poi-$group"),
-            PropertyFactory.iconSize(0.5f),
+            PropertyFactory.iconSize(0.7f),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
         )
     }
 }
@@ -11738,6 +11680,7 @@ private fun applyData(
         )
         style.getSourceAs<GeoJsonSource>(MARKERS_SRC)?.setGeoJson(markersFc)
         lastAppliedMarkers = markers
+        if (noteOpenPlace(markers)) runCatching { applyOpenPlacesHidden(style) }
     }
 
     // Ambient Google POIs → category-dot features (icon = vela-poi-<group>, label = name, prominence).
@@ -11754,11 +11697,9 @@ private fun applyData(
             val ambientFc = FeatureCollection.fromFeatures(
                 ambientPois.mapIndexedNotNull { i, m ->
                     Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
-                        val group = PoiIcons.groupFor(m.name, m.category, m.placeType)
                         addStringProperty("name", m.name)
-                        addStringProperty("icon", "vela-poi-$group")
+                        addStringProperty("icon", "vela-poi-" + PoiIcons.lookFor(m.name, m.category, m.placeType))
                         m.houseNumber?.let { addStringProperty("hn", it) } // the fuel-lot rule's tie-break
-                        addStringProperty("dotColor", PoiIcons.colorFor(group)) // mini-dot tier tint
                         addNumberProperty(AMBIENT_INDEX_PROP, i)
                         // Collision priority must be STABLE across the streamed partial paints: it used
                         // to be the list index, and the pool RE-RANKS as search terms land, so the same

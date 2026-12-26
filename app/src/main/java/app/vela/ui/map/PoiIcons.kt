@@ -44,9 +44,6 @@ object PoiIcons {
         Triple("default", 0xe55f, "#5F6368"),
     )
 
-    /** The category color for a dot group (the ambient mini-dot tier tints circles with it). */
-    fun colorFor(group: String): String = GROUPS.firstOrNull { it.first == group }?.third ?: "#5F6368"
-
     /** The map's own marker for [group] (the same glyph and color the ambient icon uses), for the
      *  car's list rows; null when the icon font is not available. */
     fun groupMarker(context: Context, group: String): Bitmap? {
@@ -54,14 +51,6 @@ object PoiIcons {
         val (_, codepoint, color) = GROUPS.firstOrNull { it.first == group } ?: GROUPS.first { it.first == "default" }
         return marker(tf, codepoint, color)
     }
-
-    /** [colorFor] as a style expression over a feature's baked `group` property, for tile-sourced
-     *  layers (the open places dots) that carry no per-feature `dotColor`. */
-    fun groupColor(): Expression = Expression.match(
-        Expression.get("group"),
-        Expression.color(Color.parseColor("#5F6368")),
-        *GROUPS.map { (key, _, color) -> Expression.stop(key, Expression.color(Color.parseColor(color))) }.toTypedArray(),
-    )
 
     /** Set by VelaMapView at style load: over satellite imagery the teardrop backings render
      *  WHITE (Google hybrid's treatment) instead of the muted gray - gray sank into rooftops.
@@ -72,26 +61,21 @@ object PoiIcons {
     private fun backing(onImagery: Boolean = satellite): Int = Color.parseColor(if (onImagery) "#FFFFFF" else "#9AA0A6")
 
     /**
-     * The `vela-poi-<group>` markers for a map drawn at [densityDpi] that is not the phone's (the
-     * car's): as large as the phone's map draws them, in dp, and drawn at that density, so they
-     * stand beside the labels as on the phone and are not a phone-sized bitmap scaled down. Gray
-     * backed, since that map shows no imagery. Empty when the icon font is missing.
+     * The place pins ([PlacePins]) for a map drawn at [densityDpi] that is not the phone's (the car's):
+     * the phone's size in dp, drawn at that density. The day look in both themes, since the car
+     * repaints its loaded style at dusk and keeps its images. Empty when the icon font is missing.
      */
     fun mapMarkers(context: Context, densityDpi: Int): Map<String, Bitmap> {
         val tf = typeface(context) ?: return emptyMap()
-        // The phone's markers are MARKER_W px at the phone's own density (a new bitmap's).
-        val scale = densityDpi.toFloat() / android.util.DisplayMetrics.DENSITY_DEVICE_STABLE
-        return GROUPS.associate { (key, codepoint, color) ->
-            "vela-poi-$key" to marker(tf, codepoint, color, scale, onImagery = false).apply { density = densityDpi }
-        }
+        return PlacePins.images(tf, densityDpi / 160f, dark = false).onEach { it.value.density = densityDpi }
     }
 
-    fun addTo(context: Context, style: Style) {
+    fun addTo(context: Context, style: Style, dark: Boolean) {
         val tf = typeface(context) ?: return
-        GROUPS.forEach { (key, codepoint, color) ->
-            if (style.getImage("vela-poi-$key") == null) {
-                style.addImage("vela-poi-$key", marker(tf, codepoint, color))
-            }
+        // A bitmap's own density decides its size on the map, and the screen's decides ours, so a pin has one size in dp.
+        val metrics = context.resources.displayMetrics
+        PlacePins.images(tf, metrics.density, dark, imagery = satellite).forEach { (key, bmp) ->
+            if (style.getImage(key) == null) style.addImage(key, bmp.apply { density = metrics.densityDpi })
         }
         // The transit stop badges for a station: a rounded square, so it reads apart from the round
         // bus badge, with the subway or the railway glyph (both stand on rails). Replaces the
@@ -592,25 +576,20 @@ object PoiIcons {
                 val layer = style.getLayer(id) as? SymbolLayer ?: return@forEach
                 layer.setProperties(
                     PropertyFactory.iconImage(icon),
-                    PropertyFactory.iconSize(0.8f),
+                    PropertyFactory.iconSize(1f),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tail's tip stands on the place
                     // Rank the collision by the tile's `rank` (lower = more prominent), which matches
                     // symbol-sort-key order (lower is placed first = wins the slot). So a Safeway (low
                     // rank) beats a tiny tenant inside it (high rank) instead of arbitrary tile order.
                     PropertyFactory.symbolSortKey(Expression.get("rank")),
                     // Label placement MATCHES the ambient Google-POI layer exactly (variable anchor:
-                    // prefer left-of-icon at a tight 1.4-em gap, fall back to under-icon on collision).
+                    // prefer left-of-icon at a tight gap, fall back to under-icon on collision).
                     // These OSM layers show whenever ambient ISN'T (fresh area pre-fetch, offline, nav,
                     // search) — the old fixed -2.6 offset here was the "state where labels are too far
                     // from the icon until they re-render" (the re-render = ambient taking over).
-                    PropertyFactory.textVariableAnchor(
-                        // Four slots like the ambient layer: left/right/below/above the icon, so a
-                        // crowded block keeps its labels instead of dropping them (see VelaMapView).
-                        arrayOf(
-                            Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT,
-                            Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
-                        ),
-                    ),
-                    PropertyFactory.textRadialOffset(1.4f),
+                    // Four slots like the ambient layer: left/right/below/above the icon, so a
+                    // crowded block keeps its labels instead of dropping them (see VelaMapView).
+                    PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS),
                     PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
                     // UPRIGHT font, matching the ambient Google-POI layer. Liberty's default POI face is
                     // Noto Sans ITALIC, so when ambient clears (search / a place selected / nav) these OSM
@@ -636,18 +615,13 @@ object PoiIcons {
             (style.getLayer("poi_transit") as? SymbolLayer)?.let { layer ->
                 layer.setProperties(
                     PropertyFactory.iconImage(icon),
-                    PropertyFactory.iconSize(0.8f),
+                    PropertyFactory.iconSize(1f),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                     PropertyFactory.symbolSortKey(Expression.get("rank")),
                     // Same tight variable-anchor placement as the poi_r* layers above / the ambient layer.
-                    PropertyFactory.textVariableAnchor(
-                        // Four slots like the ambient layer: left/right/below/above the icon, so a
-                        // crowded block keeps its labels instead of dropping them (see VelaMapView).
-                        arrayOf(
-                            Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT,
-                            Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
-                        ),
-                    ),
-                    PropertyFactory.textRadialOffset(1.4f),
+                    // Four slots like the ambient layer: left/right/below/above the icon, so a
+                    // crowded block keeps its labels instead of dropping them (see VelaMapView).
+                    PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS),
                     PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
                     PropertyFactory.textFont(arrayOf("Noto Sans Regular")), // upright, like ambient (Liberty's default is italic)
                 )
@@ -655,8 +629,30 @@ object PoiIcons {
                 layer.setMinZoom(16f)
                 hideNameless(layer)
             }
+            // Airports (`aerodrome_label`): a blue pin with a plane and a blue name, from z9. Only the ones people fly from, a
+            // three letter IATA code or an international class, or every hospital's helipad and farm strip has a pin.
+            (style.getLayer("airport") as? SymbolLayer)?.let { layer ->
+                layer.setProperties(
+                    PropertyFactory.iconImage(PlacePins.AIRPORT),
+                    PropertyFactory.iconSize(1f),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                    PropertyFactory.textColor(PlacePins.airportInk(dark)),
+                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                    PropertyFactory.textJustify(Property.TEXT_JUSTIFY_CENTER),
+                    PropertyFactory.textOffset(arrayOf(0f, 0.35f)),
+                    PropertyFactory.textMaxWidth(11f),
+                    PropertyFactory.textOptional(true),
+                    PropertyFactory.symbolSortKey(-5f),
+                )
+                layer.setMinZoom(9f)
+                layer.setFilter(Expression.raw(AIRPORT_FILTER))
+            }
         }
     }
+
+    private const val AIRPORT_FILTER = """["all",["has","name"],["!=",["get","class"],"private"],["!=",["get","class"],"military"],
+        ["any",["all",["has","iata"],["==",["length",["to-string",["get","iata"]]],3]],["==",["get","class"],"international"]]]"""
 
     /** Restrict a POI symbol layer to features that have a `name`, preserving the
      *  layer's existing (rank) filter by AND-ing the two. */
@@ -669,23 +665,11 @@ object PoiIcons {
     /** Build a MapLibre `match` on the POI `class` → a value per group. */
     private fun match(default: String, value: (String) -> String): String {
         val sb = StringBuilder("""["match",["get","class"]""")
-        CLASS_GROUPS.forEach { (group, classes) ->
+        PlacePins.basemapClasses(CLASS_GROUPS).forEach { (group, classes) ->
             sb.append(',').append(classes.joinToString(",", "[", "]") { "\"$it\"" })
             sb.append(',').append(value(group))
         }
         return sb.append(',').append(default).append(']').toString()
-    }
-
-    /** Blend [hex] toward white by [f] — Google's DARK-mode POI labels are pastel TINTS of the
-     *  category color (ground-truthed against the Maps app in Davis: restaurants read light
-     *  peach, shopping light blue, lodging light pink), not the saturated light-mode color. */
-    private fun lighten(hex: String, f: Float): String {
-        val c = hex.removePrefix("#").toLong(16)
-        fun ch(shift: Int): Int {
-            val v = ((c shr shift) and 0xFF).toInt()
-            return (v + ((255 - v) * f)).toInt().coerceIn(0, 255)
-        }
-        return String.format("#%02X%02X%02X", ch(16), ch(8), ch(0))
     }
 
     /** The label color for a category [group] per theme: the icon color in light, its pastel
@@ -694,22 +678,14 @@ object PoiIcons {
      *  (the canonical GTFS stop labels take the transit category color per theme). */
     fun labelColorFor(group: String, dark: Boolean): String = labelColor(group, dark)
 
-    private fun labelColor(group: String, dark: Boolean): String {
-        val base = GROUPS.first { it.first == group }.third
-        return if (dark) lighten(base, 0.55f) else base
-    }
+    private fun labelColor(look: String, dark: Boolean): String = PlacePins.ink(look, dark)
 
-    /** Data-driven text color for the AMBIENT Google-POI layer: match the feature's `icon`
-     *  property ("vela-poi-<group>") to the category label color, Google-style — the label
-     *  reads as part of the icon. Default = the plain per-theme label gray. */
-    fun ambientLabelColor(dark: Boolean): Expression {
-        val sb = StringBuilder("""["match",["get","icon"]""")
-        GROUPS.forEach { (group, _, _) ->
-            sb.append(",\"vela-poi-").append(group).append("\",\"").append(labelColor(group, dark)).append('"')
-        }
-        sb.append(",\"").append(if (dark) "#C8CDD4" else "#3C4043").append("\"]")
-        return Expression.raw(sb.toString())
-    }
+    /** The place labels' color, by the look of each place's pin: the label reads as part of the icon. */
+    fun ambientLabelColor(dark: Boolean): Expression = PlacePins.labelInk(dark)
+
+    /** The pin a place wears ([PlacePins.lookFor]); its image is `vela-poi-<look>`. */
+    fun lookFor(name: String?, category: String?, placeType: String? = null): String =
+        PlacePins.lookFor(category, placeType, groupFor(name, category, placeType))
 
     // The list-icon keys a saved-place map pin can carry (PlaceList.icon), as classic
     // Material Icons codepoints (the bundled MaterialIcons-Regular.ttf).
