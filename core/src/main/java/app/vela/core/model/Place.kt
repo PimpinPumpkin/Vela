@@ -34,6 +34,9 @@ data class Place(
     val countryCode: String? = null,
     val phone: String? = null,
     val website: String? = null,
+    /** Who filled the fields the place's own source left empty ("Bing", or "Bing, Yelp" with a
+     *  rating Bing has from Yelp), for the line on the place page. Null: nobody. */
+    val detailsFrom: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
     val openNow: Boolean? = null,
@@ -101,6 +104,13 @@ data class Place(
      *  Null for places from other sources. Never saved. */
     @kotlinx.serialization.Transient
     val osmKind: OsmKind? = null,
+    /** Reviews of this place on other sites (SPEC 5.10). Never saved. */
+    @kotlinx.serialization.Transient
+    val siteReviews: List<SiteReview> = emptyList(),
+    /** What Google's reviews of this place talk about, most mentioned first (`reviewTopics`): the
+     *  chips over the Reviews tab. Never saved. */
+    @kotlinx.serialization.Transient
+    val reviewTopics: List<ReviewTopic> = emptyList(),
     /** Google lists the place with no address and no country, and a phone number or a website: a
      *  business that hides its address and serves an area. The point Google gives it is a stand-in
      *  (one sat 600 km out at sea), and Google's own page shows no pin and no Directions. Such a
@@ -160,6 +170,8 @@ data class PlaceDetails(
     val reviewCount: Int? = null,
     /** As [Place.ratingHistogram], from the focused search reply. */
     val ratingHistogram: List<Int>? = null,
+    /** As [Place.reviewTopics], from the focused search reply. */
+    val reviewTopics: List<ReviewTopic> = emptyList(),
     val hours: List<String> = emptyList(),
     val address: String? = null,
     val phone: String? = null,
@@ -184,7 +196,7 @@ data class PlaceDetails(
     val atThisPlace: List<Place> = emptyList(),
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
-        rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
+        rating == null && reviewCount == null && ratingHistogram == null && reviewTopics.isEmpty() && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
         category == null && !temporarilyClosed && atThisPlace.isEmpty()
@@ -249,7 +261,68 @@ data class Review(
     val relativeTime: String?,
     val text: String?,
     val photos: List<String> = emptyList(),
+    /** When it was written, where the source says so in full (milliseconds). */
+    val postedAt: Long? = null,
+    /** Google's own id for it, which keeps a page boundary from doubling a card. */
+    val id: String? = null,
+    /** The line about the author in Google's own words and language ("Local Guide · 502 reviews"),
+     *  where the source sends one; else [authorReviews] and [localGuide] say the same. */
+    val reviewerLine: String? = null,
+    val authorReviews: Int? = null,
+    val localGuide: Boolean = false,
+    /** What the reviewer answered about the visit, in Google's order and language ("Dine in", "Dinner",
+     *  "$20–30"): the line under the stars. */
+    val visitDetails: List<String> = emptyList(),
+    /** The visit's other answers: scores ("Food" 5) and named ones ("Group size"), in Google's order and language. */
+    val visitAnswers: List<VisitAnswer> = emptyList(),
+    /** The price per person and the meal out of [visitDetails], told apart by Google's question id. */
+    val visitPrice: String? = null,
+    val visitMeal: String? = null,
+    /** When the visit was, in Google's words ("Visited in December"). */
+    val visitedText: String? = null,
+    /** Google's mark for a review of the last weeks. */
+    val recent: Boolean = false,
+    /** The business's reply, and when it was written. */
+    val ownerResponse: String? = null,
+    val ownerResponseTime: String? = null,
+    /** When Google translated the review, [text] is the translation, this the author's own words and
+     *  [originalLanguage] their language as Google names it. The owner's reply has the same pair. */
+    val originalText: String? = null,
+    val originalLanguage: String? = null,
+    val ownerResponseOriginal: String? = null,
+    val ownerResponseLanguage: String? = null,
+    /** The site it was written on when that is not Google ("Yelp"), and its page there: [text] is a
+     *  preview. [SiteReview.toReview] makes these. */
+    val site: String? = null,
+    val url: String? = null,
 )
+
+/** One answer about a visit under Google's own [name] for it: a [score] of 1 to 5, or the picked or typed [values]. */
+@Serializable
+data class VisitAnswer(val name: String, val score: Int? = null, val values: List<String> = emptyList())
+
+/** One thing the reviews talk about ("wait time") and how many of them do, when Google says. */
+@Serializable
+data class ReviewTopic(val label: String, val count: Int? = null) {
+    companion object {
+        private val CHIP = Regex("^(.+?)(?:\\s*×\\s*|\\s+)(\\d[\\d,]*)$")
+
+        /** Chip texts as the reviews page draws them ("wait time 139", "potato dumplings ×50", "All").
+         *  The chip for everything has no letters of a topic and is left out by the page's script. */
+        fun ofChips(chips: List<String>): List<ReviewTopic> = chips.mapNotNull { c ->
+            val m = CHIP.matchEntire(c.trim())
+            val label = (m?.groupValues?.get(1) ?: c).trim()
+            if (label.length > 40 || label.none(Char::isLetter)) null
+            else ReviewTopic(label, m?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull())
+        }.distinctBy { it.label.lowercase() }
+    }
+}
+
+/** A review from another site than Google, as far as the source gives it: [text] may be cut off,
+ *  and [url] is the whole review on [site]. */
+data class SiteReview(val site: String, val author: String, val stars: Int, val date: String?, val text: String, val url: String) {
+    fun toReview() = Review(author, null, stars, date, text, site = site, url = url)
+}
 
 data class SearchResult(
     val query: String,

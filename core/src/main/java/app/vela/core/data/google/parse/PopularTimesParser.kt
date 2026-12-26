@@ -66,6 +66,7 @@ object PopularTimesParser {
             rating = matched?.rating,
             reviewCount = matched?.reviewCount,
             ratingHistogram = matched?.ratingHistogram,
+            reviewTopics = matched?.reviewTopics.orEmpty(),
             hours = matched?.hours.orEmpty(),
             address = matched?.address,
             phone = matched?.phone,

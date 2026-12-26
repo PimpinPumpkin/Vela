@@ -258,6 +258,9 @@ import java.util.Locale
  *  a rated place's details are still loading, so the action pills below do not move when it lands. */
 private const val RATING_ROW_DP = 30f
 
+/** The height of the pinned tab row, under which the Reviews tab's bar pins. */
+private const val PINNED_TABS_DP = 48
+
 private val SheetDark = SheetPalette.Dark
 private val SheetLight = SheetPalette.Light
 private val InkDark = SheetPalette.InkDark
@@ -537,6 +540,8 @@ fun PlaceSheet(
     var placeTab by remember(place.id, initialTab) { mutableStateOf(initialTab) }
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
     var tabRowY by remember(place.id) { mutableStateOf(Float.MAX_VALUE) }
+    val reviewFilter = remember(place.id) { ReviewFilter() }
+    val reviewPin = remember(place.id) { ReviewBarPin() }
     var bodyY by remember { mutableStateOf(0f) }
     val tabScope = rememberCoroutineScope()
     // Landing minimized rescrolls the body to its top. The fold clamps most of a scrolled
@@ -907,6 +912,15 @@ fun PlaceSheet(
                     ),
                 )
             }
+            // Who filled what the place's own source left empty (Bing, SPEC 5.9).
+            place.detailsFrom?.takeIf { !resolving }?.let { from ->
+                Text(
+                    stringResource(R.string.place_details_from, from),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = dim.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             // The rating row is the other thing that lands late above the action pills, and it is
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here
@@ -1163,7 +1177,7 @@ fun PlaceSheet(
                 resolving = resolving, selectedKey = placeTab, onSelect = { placeTab = it },
                 onTabs = { tabKeys = it }, onTabRowY = { tabRowY = it },
                 photosLoading = photosLoading, morePhotos = morePhotos, onMorePhotos = onMorePhotos, onPhotoCategories = onPhotoCategories,
-                photosHeld = onShowPhotos != null,
+                photosHeld = onShowPhotos != null, reviewFilter = reviewFilter, reviewPin = reviewPin,
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
@@ -1409,6 +1423,7 @@ fun PlaceSheet(
                 enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
                 exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
             ) {
+                Column(Modifier.background(if (dark) SheetDark else SheetLight)) {
                 PlaceTabRow(
                     tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
                     onSelect = { k ->
@@ -1416,8 +1431,14 @@ fun PlaceSheet(
                         val delta = tabRowY - bodyY
                         tabScope.launch { bodyScroll.scrollBy(delta) }
                     },
-                    modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
+                // The Reviews tab's own bar, once the one in the list has gone under the tabs.
+                if (placeTab == "Reviews" && reviewPin.y < bodyY + with(LocalDensity.current) { PINNED_TABS_DP.dp.toPx() }) {
+                    ReviewFilterBar(reviewFilter, pinned = true)
+                    HorizontalDivider(thickness = 1.dp, color = ReviewLook.line(dark))
+                }
+                }
             }
             }
         }
@@ -3639,6 +3660,7 @@ fun PlaceOverlays() {
         val dark = isAppInDarkTheme()
         FullScreenReviewsContent(r.featureId, r.place, if (dark) InkDark else InkLight, if (dark) DimDark else DimLight) { FullReviewsOverlay.dismiss() }
     }
+    ReviewPageHost()
     GalleryOverlay.req?.let { r ->
         PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() }
     }
@@ -4018,41 +4040,6 @@ private fun PanelControls(
     }
 }
 
-/** Native rating distribution (Google-style amber bars), counts ordered [5★,4★,3★,2★,1★] —
- *  scraped off the live reviews panel so the histogram renders in Vela's own UI. */
-@Composable
-private fun RatingHistogram(counts: List<Int>, dim: Color, modifier: Modifier = Modifier) {
-    val max = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        counts.forEachIndexed { i, n ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${5 - i}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = dim,
-                    modifier = Modifier.width(12.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(dim.copy(alpha = 0.22f)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(n / max.toFloat())
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFFF9AB00)),
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Reviews / About tabs. Only tabs with content show; the content area is
  *  height-capped and scrolls (e.g. the reviews list). */
 @Composable
@@ -4083,6 +4070,8 @@ private fun PlaceTabs(
     onMorePhotos: () -> Unit = {},
     onPhotoCategories: (() -> Unit)? = null,
     photosHeld: Boolean = false,
+    reviewFilter: ReviewFilter,
+    reviewPin: ReviewBarPin,
     overviewTail: @Composable () -> Unit = {},
     overview: @Composable () -> Unit = {},
 ) {
@@ -4129,6 +4118,8 @@ private fun PlaceTabs(
     androidx.compose.runtime.SideEffect { onTabs(tabs) }
     val selected = tabs.indexOf(selectedKey).takeIf { it >= 0 } ?: 0
 
+    // A review's own page goes with its place.
+    DisposableEffect(place.featureId ?: place.id) { onDispose { ReviewPageOverlay.clear() } }
     Column(Modifier.padding(top = 12.dp)) {
         // In engaged reviews mode the panel takes the WHOLE sheet, so no tab bar above it.
         if (!panelEngaged && tabs.size > 1) {
@@ -4144,7 +4135,11 @@ private fun PlaceTabs(
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).
-                        ReviewSummaryCard(place, ink, dim, onOpen = { onShowReviews?.invoke(); onSelect("Reviews") })
+                        var shots by remember(place.id) { mutableStateOf<Triple<List<String>, List<String?>, Int>?>(null) }
+                        OverviewReviews(place, reviews, ink, dim, onOpen = { onShowReviews?.invoke(); onSelect("Reviews") }) { urls, start, caption ->
+                            shots = Triple(urls, urls.map { caption }, start)
+                        }
+                        shots?.let { (urls, caps, start) -> PhotoGallery(urls, caps, start) { shots = null } }
                     }
                     // The newest post only; the Updates tab has them all (Google's layout).
                     if (place.updates.isNotEmpty()) {
@@ -4187,7 +4182,7 @@ private fun PlaceTabs(
                         }
                     } else
                     ReviewsTab(
-                        place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim,
+                        place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim, reviewFilter, reviewPin,
                         onPhotoTap = { urls, start, caption ->
                             reviewPhotos = Triple(urls, urls.map { caption }, start)
                         },
@@ -4323,349 +4318,6 @@ private fun FullScreenReviewsContent(featureId: String, place: Place, ink: Color
     }
     reviewPhotos?.let { (urls, caps, start) ->
         PhotoGallery(urls, caps, start) { reviewPhotos = null }
-    }
-}
-
-@Composable
-private fun ReviewsTab(
-    place: Place,
-    reviews: List<Review>,
-    loading: Boolean,
-    found: Int,
-    onRetry: () -> Unit,
-    ink: Color,
-    dim: Color,
-    onPhotoTap: (List<String>, Int, String?) -> Unit = { _, _, _ -> },
-    onReadAll: (() -> Unit)? = null,
-    limited: Boolean = false,
-    onMoreReviews: (() -> Unit)? = null,
-    moreLoading: Boolean = false,
-) {
-    // Search within the loaded reviews (author or text, case-insensitive). Resets per place.
-    var reviewQuery by remember(place.id) { mutableStateOf("") }
-    // The local search hides behind a magnifier beside the All-reviews pill — a full text field
-    // stacked right under the pill read as clutter (user 2026-07-10); the panel's server-side
-    // search stays the headline way to get granular.
-    var reviewSearchOpen by remember(place.id) { mutableStateOf(false) }
-    // 0 = Google's order, 1 = highest first, 2 = lowest first (the loaded reviews only).
-    var reviewSort by remember(place.id) { mutableIntStateOf(0) }
-    Column {
-        place.rating?.let { r ->
-            // Google's summary block: the big number leads, stars + count stack beside it,
-            // left-aligned with the reviews below — the old centered strip floated oddly
-            // between the tabs and the button (user 2026-07-10).
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp),
-            ) {
-                Text(
-                    String.format(Locale.US, "%.1f", r),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = ink,
-                )
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    RatingStars(r)
-                    place.reviewCount?.let {
-                        Text(
-                            pluralStringResource(R.plurals.place_review_count, it, it),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = dim,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
-                    }
-                }
-                // The per-star distribution fills the block's empty right half, Google's layout
-                // (user 2026-07-11). Counts arrive in passing from the photo walk; absent = no bars.
-                place.ratingHistogram?.let { counts ->
-                    Spacer(Modifier.width(18.dp))
-                    RatingHistogram(counts, dim, Modifier.weight(1f))
-                } ?: run {
-                    // Held open while the reviews page may still send the breakdown.
-                    if (loading && (place.reviewCount ?: 0) > 0) {
-                        Spacer(Modifier.width(18.dp))
-                        Box(Modifier.weight(1f).height(92.dp))
-                    }
-                }
-            }
-        }
-        // Entry to the full-screen live Google reviews — all of them, plus Google's own SORT and
-        // server-side search. The label says so (the button used to just say "Read all").
-        // Google's limited view (issue #602): a short list and no more pages for this session or
-        // network. Say so, so a short list does not read as a broken sheet.
-        if (limited && !loading) {
-            Text(
-                stringResource(R.string.place_reviews_limited),
-                style = MaterialTheme.typography.bodySmall,
-                color = dim,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        // Sort (on the loaded list), local search, and Google's full page for everything else.
-        // Google's own page has every review with its sort and search: the headline way in.
-        onReadAll?.let { open ->
-            FilledTonalButton(
-                onClick = open, shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).dpadHighlight(CircleShape),
-            ) {
-                Text(place.reviewCount?.let { stringResource(R.string.place_all_n_reviews_open, it) } ?: stringResource(R.string.place_all_reviews_short))
-                Spacer(Modifier.width(8.dp))
-                Icon(Sym.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        }
-        val sortable = (place.reviewCount ?: 0) > 1 || reviews.size >= 3
-        if (sortable) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (sortable) {
-                    // The search chip leads: on a narrow phone the row's last chip sits off the edge
-                    // until a swipe (issue #788). A rule parts it from the sort choices.
-                    FilterChip(
-                        selected = reviewSearchOpen,
-                        onClick = {
-                            reviewSearchOpen = !reviewSearchOpen
-                            if (!reviewSearchOpen) reviewQuery = "" // a hidden filter must not keep filtering
-                        },
-                        label = { Icon(Sym.Search, contentDescription = stringResource(R.string.place_search_reviews), modifier = Modifier.size(18.dp)) },
-                        shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape),
-                    )
-                    VerticalDivider(modifier = Modifier.height(24.dp), color = dim.copy(alpha = 0.4f))
-                    listOf(
-                        0 to R.string.place_sort_relevant,
-                        1 to R.string.place_sort_highest,
-                        2 to R.string.place_sort_lowest,
-                    ).forEach { (k, label) ->
-                        FilterChip(
-                            selected = reviewSort == k, onClick = { reviewSort = k },
-                            label = { Text(stringResource(label)) }, shape = CircleShape,
-                            modifier = Modifier.dpadHighlight(CircleShape),
-                        )
-                    }
-                }
-            }
-        }
-        // Featured-review quote is only a TEASER while the real reviews are still streaming in —
-        // once they arrive it'd be a redundant "quote break" between the button and the list, so
-        // drop it then (the actual reviews below say it better).
-        if (reviews.isEmpty()) {
-            place.featuredReview?.let { rev ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Sym.FormatQuote, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(rev, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = ink, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-        // The WebView scrape legitimately takes a while (~10-40 s on busy places), so show REAL
-        // progress the whole time it runs: the scraper streams its running count (the "N of ~M"
-        // bar) AND the reviews themselves, which fill the list BELOW this header as they're found
-        // — the wait reads as work arriving, not a hang.
-        if (loading) {
-            // What the scrape can at most deliver: the place's own count, capped like the scraper.
-            val target = (place.reviewCount ?: 0).coerceAtMost(50)
-            Column(Modifier.padding(vertical = 6.dp)) {
-                if (found > 0 && target > 0) {
-                    LinearProgressIndicator(progress = { found.toFloat() / maxOf(target, found) }, modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                Text(
-                    if (found > 0) stringResource(R.string.place_reviews_so_far, found) else stringResource(R.string.place_gathering_reviews),
-                    style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-        when {
-            // Still loading with nothing streamed yet — the header above is the whole story.
-            loading && reviews.isEmpty() -> {}
-            // The count says this place HAS reviews but we have none — the RPC flaked (it's
-            // intermittent), so this is a load FAILURE, not a review-less place. Say so and
-            // let the user retry instead of lying with "No reviews available."
-            reviews.isEmpty() && (place.reviewCount ?: 0) > 0 -> Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onRetry() }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Sym.Refresh, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.place_reviews_load_failed), style = MaterialTheme.typography.bodyMedium, color = dim)
-            }
-            reviews.isEmpty() -> Text(stringResource(R.string.place_no_reviews), style = MaterialTheme.typography.bodyMedium, color = dim)
-            else -> {
-                // Reaches here DURING loading too — partials stream in and render under the
-                // progress header above, growing until the scrape completes.
-                // Search box (only once there's enough to be worth filtering) — matches text OR
-                // author. Held back until the scrape COMPLETES: popping a text field in above rows
-                // the user is reading mid-stream shifts everything under their finger; appearing at
-                // completion it takes the space the progress header just vacated (a near-swap).
-                if (reviewSearchOpen && reviews.isNotEmpty()) {
-                    OutlinedTextField(
-                        value = reviewQuery,
-                        onValueChange = { reviewQuery = it },
-                        placeholder = { Text(stringResource(R.string.place_search_reviews), color = dim) },
-                        leadingIcon = { Icon(Sym.Search, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp)) },
-                        trailingIcon = if (reviewQuery.isNotEmpty()) {
-                            {
-                                Icon(
-                                    Sym.Close, contentDescription = stringResource(R.string.place_clear_review_search), tint = dim,
-                                    modifier = Modifier.size(18.dp).clip(CircleShape).dpadHighlight(CircleShape).clickable { reviewQuery = "" },
-                                )
-                            }
-                        } else null,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).dpadFieldEscape(),
-                    )
-                }
-                val q = reviewQuery.trim()
-                val filtered = if (q.isEmpty()) reviews else reviews.filter {
-                    it.text?.contains(q, ignoreCase = true) == true || it.author.contains(q, ignoreCase = true)
-                }
-                val shown = when (reviewSort) {
-                    1 -> filtered.sortedByDescending { it.rating }
-                    2 -> filtered.sortedBy { it.rating }
-                    else -> filtered
-                }
-                if (shown.isEmpty()) {
-                    Text(
-                        stringResource(R.string.place_no_reviews_mention, q, reviews.size),
-                        style = MaterialTheme.typography.bodyMedium, color = dim,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                } else {
-                    shown.forEach { ReviewRow(it, ink, dim, onPhotoTap, q) }
-                    // The feed said there is a next page: one request, appended (no page load).
-                    if (onMoreReviews != null && q.isEmpty()) {
-                        if (moreLoading) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                        } else {
-                            TextButton(onClick = onMoreReviews, modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp))) {
-                                Text(stringResource(R.string.place_more_reviews))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Emphasize every occurrence of [query] in [text] (case-insensitive) in bold — used to show
- *  what a review search matched. Empty query → plain text. */
-private fun emphasize(text: String, query: String): androidx.compose.ui.text.AnnotatedString = buildAnnotatedString {
-    if (query.isBlank()) { append(text); return@buildAnnotatedString }
-    val lc = text.lowercase()
-    val q = query.lowercase()
-    var i = 0
-    while (true) {
-        val idx = lc.indexOf(q, i)
-        if (idx < 0) { append(text.substring(i)); break }
-        append(text.substring(i, idx))
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(idx, idx + query.length)) }
-        i = idx + query.length
-    }
-}
-
-// Lines a review's body shows before it collapses behind a "More" toggle (Google shows ~4).
-private const val REVIEW_COLLAPSED_LINES = 4
-
-@Composable
-private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<String>, Int, String?) -> Unit = { _, _, _ -> }, query: String = "") {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (review.authorPhoto != null) {
-                OnScreenAsyncImage(
-                    model = review.authorPhoto,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.2f)),
-                )
-            } else {
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.Center,
-                ) { Text(review.author.take(1), style = MaterialTheme.typography.bodyMedium, color = ink) }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(emphasize(review.author, query), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RatingStars(review.rating.toDouble(), starSize = 12.dp)
-                    review.relativeTime?.let {
-                        Spacer(Modifier.width(6.dp))
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = dim)
-                    }
-                }
-            }
-        }
-        review.text?.let { body ->
-            // Collapse a long review to a few lines with a tappable "More" (Google-style) so one wordy
-            // review doesn't force endless scrolling past the rest (user 2026-07-19). The full text is
-            // already captured (issue #181), so expanding is a pure display toggle, no extra fetch. The
-            // "More"/"Less" toggle shows ONLY when the body actually overflows the collapsed cap.
-            var expanded by remember(review.author, body) { mutableStateOf(false) }
-            var overflows by remember(review.author, body) { mutableStateOf(false) }
-            Text(
-                emphasize(body, query),
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink,
-                maxLines = if (expanded) Int.MAX_VALUE else REVIEW_COLLAPSED_LINES,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-                modifier = Modifier.padding(top = 6.dp)
-                    // Touch-only convenience: the More label below is the focusable D-pad path,
-                    // so the body tap must not become an invisible focus stop (dpad audit).
-                    .then(
-                        if (overflows && !expanded) {
-                            Modifier.pointerInput(Unit) {
-                                detectTapGestures { expanded = true }
-                            }
-                        } else Modifier,
-                    ),
-            )
-            if (overflows) {
-                Text(
-                    stringResource(if (expanded) R.string.place_review_less else R.string.place_review_more),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = ink,
-                    modifier = Modifier.padding(top = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .dpadHighlight(RoundedCornerShape(6.dp))
-                        .clickable { expanded = !expanded }
-                        .padding(vertical = 2.dp, horizontal = 2.dp),
-                )
-            }
-        }
-        // User-attached review photos (Google-style thumbnail strip) — tap to open the shared
-        // full-screen gallery, captioned "Author · date" (the whole review's photo set, opened
-        // at the tapped index).
-        if (review.photos.isNotEmpty()) {
-            val caption = listOfNotNull(review.author.ifBlank { null }, review.relativeTime).joinToString(" · ").ifBlank { null }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                review.photos.forEachIndexed { i, url ->
-                    OnScreenAsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        // Subtle fill so the slot isn't a transparent gap while the
-                        // thumbnail loads (or if it fails).
-                        modifier = Modifier.size(104.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(dim.copy(alpha = 0.12f))
-                            .dpadHighlight(RoundedCornerShape(10.dp))
-                            .clickable { onPhotoTap(review.photos, i, caption) },
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -5175,49 +4827,6 @@ private fun PlaceTabRow(
         selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink,
         edgePadding = 0.dp, modifier = modifier, tabs = tabContent,
     )
-}
-
-/** Rating, star histogram and Google's featured snippet, with a link to the Reviews tab. */
-@Composable
-private fun ReviewSummaryCard(place: Place, ink: Color, dim: Color, onOpen: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(12.dp))
-            .background(dim.copy(alpha = 0.08f)).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-    ) {
-        // A flow, not a row with a weighted middle: in German the button reads "Bewertungen
-        // anzeigen", and on a large font it took the row and squeezed the stars and the count
-        // into a column three letters wide (issue #692). The button drops to its own line
-        // when the two do not fit side by side.
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.CenterVertically)) {
-                Text(String.format(Locale.US, "%.1f", place.rating ?: 0.0), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium, color = ink)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    app.vela.ui.RatingStars(place.rating ?: 0.0)
-                    place.reviewCount?.let {
-                        Text(pluralStringResource(R.plurals.place_review_count, it, it), style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-            TextButton(onClick = onOpen, modifier = Modifier.align(Alignment.CenterVertically).dpadHighlight(CircleShape)) {
-                Text(stringResource(R.string.place_show_reviews), maxLines = 1, softWrap = false)
-            }
-        }
-        place.ratingHistogram?.takeIf { it.isNotEmpty() }?.let {
-            RatingHistogram(it, dim, Modifier.padding(top = 8.dp, end = 10.dp))
-        }
-        place.featuredReview?.let {
-            Text(
-                "\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = ink,
-                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, end = 10.dp),
-            )
-        }
-    }
 }
 
 /** Hairline between the place's info rows, inset past the row icons. */
