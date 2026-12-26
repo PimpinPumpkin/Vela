@@ -128,6 +128,8 @@ class MapLayerOrderTest {
             below("vela-flock-cluster", "symbol", MapLayerOrder.FLOCK)
             below("vela-flock-dir", "symbol", MapLayerOrder.FLOCK)
             place(L("vela-speedcam", "symbol"), MapLayerOrder.speedCameras(stack))
+            place(L("vela-stop-lines", "line"), MapLayerOrder.stopLines(stack))
+            below("vela-stop-lines-casing", "line", "vela-stop-lines")
             top(MapLayerOrder.TRANSIT_STOPS, "symbol")
             place(L("vela-osm-stations", "symbol", "poi"), MapLayerOrder.osmStations(stack))
             top("vela-me-accuracy", "fill")

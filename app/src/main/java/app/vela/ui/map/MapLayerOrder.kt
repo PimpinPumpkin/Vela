@@ -137,6 +137,8 @@ object MapLayerOrder {
         Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
+        // Beside the traffic and the drawn shapes, in the order they are switched on.
+        Group("lines of the open stop", 63, setOf("vela-stop-lines", "vela-stop-lines-casing"), highest = 66),
         Group("traffic raster", 64, setOf(TRAFFIC)),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
@@ -388,6 +390,14 @@ object MapLayerOrder {
 
     fun transitLines(stack: LayerStack): Slot =
         stack.firstOf("vela-transit")?.let { Slot.Above(it) } ?: transit(stack)
+
+    /** The open stop's lines: above the roads, the transit highlight and the traffic, under the place dots, the route and every label. */
+    fun stopLines(stack: LayerStack): Slot =
+        stack.firstOf("vela-stop-lines-casing")?.let { Slot.Above(it) }
+            ?: stack.lowestIn(setOf("place dots"))?.let { Slot.Below(it) }
+            ?: routeFloor(stack)?.let { Slot.Below(it) }
+            ?: firstLabel(stack)?.let { Slot.Below(it) }
+            ?: Slot.Top
 
     fun transitLabels(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
 
