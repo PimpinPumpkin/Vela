@@ -10043,6 +10043,71 @@ OpenStreetMap's own station objects decide.
 - `OsmStationsTest.replies` groups saved `map/stops` replies both ways for comparison
   (`-DvelaStations`, `-DvelaStopReplies`, `-DvelaStationsOut`).
 
+#### Moving vehicles
+
+- "Transit vehicles" in Layers ("Buses and trains on the move" in Settings > Map, `MovingTransitLayer`, key
+  `moving_transit_on`, off by default) shows buses, trams, trains and ferries where they are from zoom 11
+  (`LiveVehicles`). It runs only on screen, never in a drive, offline or in picture-in-picture, and every 60 s
+  instead of 15 s with low data mode.
+- **The agencies' own GPS feeds.** `FeedCatalog` reads the Mobility Database's catalog (`catalogs-csv`, once a
+  week): GTFS-Realtime feeds with vehicle positions, no key, a schedule and a service area. A feed with no
+  usable area there takes one from `feed_boxes.json`, measured from its vehicles, or learns it from one
+  snapshot. `LiveVehicles.BUILT_IN` holds a feed the catalog has under a dead address or without its lines'
+  colors, and replaces the catalog's row (`mergeFeeds`). The three smallest areas in view are asked every 15 s. A feed that answers three times with no
+  vehicle rests for 10 minutes; one that says 429 waits as long as it asks for, else 1, 2, 4 minutes and on.
+  Where a feed carries both road and rail vehicles nothing else is asked.
+- The catalog and its copies of schedules are in Google's cloud storage. With "Use Vela without Google" they are not
+  asked (`VehicleFeedReader.open`), so without a catalog from before Transitous fills the layer, beside the built-in feeds.
+- **Transitous** (`/api/v1/map/trips`, every 30 s) fills in where no feed covers the view, or the kinds of
+  vehicle a feed lacks: each run's legs between two stops with live or planned times, moved along the path
+  with an eased start and stop. A ring instead of a full dot is the timetable. Some feeds' clocks lag by whole
+  hours; `FeedClockSkew` measures that from vehicles both sources know, at most once an hour, and corrects it.
+- **Names.** A live feed gives only a trip id. `VehicleSchedule` gets the agency's schedule once a week and
+  keeps its lines, colors and shapes in small files (`files/live_vehicles`). At most 50 MB; of a larger one only
+  `routes.txt` and `trips.txt`, by range request or, on an unmetered link, read out of the whole (up to 300 MB). On a metered link with low data mode, 5 MB. Until it is there
+  vehicles move without a name.
+- **Motion** (`VehicleMotion`, `VehicleTrack`). On a known shape a vehicle drives at the speed of its last fixes,
+  at most 90 s ahead of the last one; the difference a new fix brings melts away over seconds. Without a shape
+  it glides to the new fix, a tram or train along the mapped track. A fix that needs more than 130 km/h on the
+  road is dropped once. A vehicle silent for 5 minutes goes.
+- **Place on the street** (`VehiclePlacement`, `TrackMatch`, `VehicleRoads`). A fix with no shape snaps to the
+  nearest mapped street within 20 m or track within 40 m. A leg that is only a line between its stops is put on
+  the mapped streets or tracks, a worker thread's job. The two directions of one line stand on their own side of
+  it, by the feed's country. From zoom 14 a rail vehicle with no surface track under it is not drawn.
+- **Look.** Dots, then vehicles seen from above from zoom 12.5, then footprints at real size at street zoom, bent
+  along their shape car by car and raised on a tilted map; "Draw them as vehicles" off keeps the dots. The
+  color is the line's own, London's lines and buses in theirs, else one for the kind.
+- **3D vehicles** (`ui/map/transit3d`). From zoom 14.5, with "Draw them as vehicles" on, every live vehicle is a 3D model
+  in its line's color, with a badge of the line's name; further out, and after a graphics failure, the flat forms above.
+  - MapLibre 13 has no layer for models, so `Transit3dView` is a transparent OpenGL ES 3.0 view inside the MapView, over
+    the map and under every control, with its own thread, that never takes a touch. It is a SurfaceView over the usual
+    map, so a vehicle frame redraws nothing of the app, and a TextureView over a texture-rendered one.
+  - One callback per display frame places every vehicle at that frame's own time (`LiveVehicles.frameEval`), moves the
+    Follow camera and fits the live map's camera (`GroundCam`). A frame is drawn only when the camera moved, a vehicle
+    moved 1 dp or turned 1 degree, or a badge fades: at most 12 a second on a still map, every one while it moves. In
+    between the callback rests up to 50 ms, and the vehicle pass runs 4 times a second instead of 20.
+  - Each car rides the vehicle's path on its own two bogie points, on a path whose corners are rounded to at most 25 m
+    (`Transit3dTrack`), so a tram bends car by car. A vehicle never moves backwards on its path. Real size, but at least
+    26 dp long (at most 4 times real size).
+  - Models by kind (`Transit3dPlace.consist`): a bus; a regional train; 4 metro cars; 3 light rail cars; a tram of 3 parts; a
+    ferry. The bus, the train and the metro have a texture whose alpha says where the line's color goes. Adreno 5xx
+    graphics crash on those, so there the bus and the metro (6 cars) have plain models and the train is a locomotive with 5 coaches
+    (`Transit3dGpu`). Files, authors and format: `app/src/main/assets/transit3d/README.md`; credits in Settings > About.
+  - On the dark map windows, head lamps and tail lamps are lit; over satellite pictures it is always day.
+  - A picked vehicle stands in a thin ring of its line's color and vehicles of other lines fade. A tap is tested
+    against what was drawn last.
+  - The view is let go when the layer is off, in a drive, and when memory runs short in the background.
+- A tap wins over the stop or shop under it. The card has the line, where it goes, whether it is live and how
+  late, and the next three stops with their times; the route is drawn, faded behind the vehicle
+  (`VehicleFocus`; `/api/v1/trip` for a Transitous run, the schedule's shape for a feed's vehicle, which has no
+  stops). The others dim. "Follow" keeps it in the middle; a hand on the map pauses that for 5 s, and a vehicle
+  missing for a while keeps its place before the pick is dropped.
+- **On a stop's page** (`StopCallouts`), while the layer is on: the next vehicle of up to 3 lines has a bubble with the line
+  and the minutes until it is there. A departure counts when the board calls it live, its trip id is the vehicle's (or ends in it)
+  and the vehicle is one the layer knows; the bubble goes 20 s after its time. Looked at once a second, and gone with
+  the page. A board from the phone's memory (offline) has none.
+- Drawing: GeoJSON text into reused buffers, only as often as a vehicle moves a visible part of a pixel.
+
 #### Bike-share stations
 
 - `BikeShareLayer` (key `bike_share_layer_on`, off by default) is the "Bike share" switch in
