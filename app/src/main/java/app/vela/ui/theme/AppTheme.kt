@@ -54,6 +54,10 @@ object AppTheme {
      *  A fixed choice (Dark, AMOLED black) stays what it says. See [appBlackOwn] and [mapBlackOwn]. */
     val amoledDark = mutableStateOf(false)
 
+    /** On Android Auto, start with the chosen theme and switch to the car's day/night signal once
+     *  it changes during the session ([app.vela.car.CarDarkSignal]). */
+    val carDayNightOverride = mutableStateOf(false)
+
     private var lat: Double? = null
     private var lng: Double? = null
     private var at: Long = 0L // when the point was recorded (epoch ms); 0 = a pre-timestamp store
@@ -71,6 +75,7 @@ object AppTheme {
             .getOrDefault(ThemeMode.SYSTEM)
         navDayNight.value = prefs(context).getBoolean(KEY_NAV_DAY_NIGHT, false)
         amoledDark.value = prefs(context).getBoolean(KEY_AMOLED_DARK, false)
+        carDayNightOverride.value = prefs(context).getBoolean(KEY_CAR_DAY_NIGHT_OVERRIDE, false)
         mapMode.value = mapModeFrom(prefs(context).getString(KEY_MAP, null))
         val p = prefs(context)
         if (p.contains(KEY_LAT)) {
@@ -96,6 +101,11 @@ object AppTheme {
     fun setNavDayNight(context: Context, value: Boolean) {
         navDayNight.value = value
         prefs(context).edit().putBoolean(KEY_NAV_DAY_NIGHT, value).apply()
+    }
+
+    fun setCarDayNightOverride(context: Context, value: Boolean) {
+        carDayNightOverride.value = value
+        prefs(context).edit().putBoolean(KEY_CAR_DAY_NIGHT_OVERRIDE, value).apply()
     }
 
     fun setAmoledDark(context: Context, value: Boolean) {
@@ -149,6 +159,7 @@ object AppTheme {
     private const val KEY = "theme_mode"
     private const val KEY_NAV_DAY_NIGHT = "theme_nav_day_night"
     private const val KEY_AMOLED_DARK = "theme_amoled_dark"
+    private const val KEY_CAR_DAY_NIGHT_OVERRIDE = "car_day_night_override"
     private const val KEY_MAP = "theme_map_mode"
     private const val KEY_LAT = "theme_sun_lat"
     private const val KEY_LNG = "theme_sun_lng"

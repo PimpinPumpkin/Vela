@@ -535,10 +535,12 @@ the theme, and only the traffic raster is added to its style. Offline, when the 
 stands in for such a look, Liberty takes Vela's palette in the look's light or dark, as on the
 phone.
 
-An explicit choice on the phone holds on the car, so a driver who set Vela to dark does not get a
-light map because the head unit says day. Before each frame the renderer checks that the look it
-applied is still the current one and applies the palette again if it changed, so the map goes
-dark with the car.
+An explicit choice on the phone holds on the car unless "Follow car day and night signal" is on
+in Settings > Android Auto, in which case the car map starts with the phone's chosen theme (such
+as Day and night) until the car's day or night signal changes in the session, then follows the
+car's signal and refreshes when `onCarConfigurationChanged` fires. Before each frame the renderer
+checks that the look it applied is still the current one and applies the palette again if it
+changed, so the map goes dark with the car.
 
 The phone loads its style again for a new theme. The car paints the style it has, and the
 palettes do not each set what the other sets: the night palettes color every label and its halo,

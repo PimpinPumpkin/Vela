@@ -202,6 +202,10 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         parseNavQuery(intent)?.let { screens.push(SearchCarScreen(carContext, deps, it)) }
     }
 
+    override fun onCarConfigurationChanged(newConfiguration: android.content.res.Configuration) {
+        deps.mapRenderer(carContext).onConfigurationChanged()
+    }
+
     /** Parse an `androidx.car.app.action.NAVIGATE` intent's `geo:` URI into a destination. Handles
      *  `geo:lat,lng` and `geo:0,0?q=lat,lng(Label)`; a free-text `q=` (needs geocoding) returns null
      *  (the app just opens normally). NB `geo:` URIs are OPAQUE (non-hierarchical), so `Uri
