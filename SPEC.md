@@ -11547,6 +11547,8 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   (issue #811). Which itineraries are expanded in the directions panel is held in
   `TransitExpanded`, keyed by the itinerary, so an expanded route survives the panel dropping
   to its card (issue #812); a new set of results prunes the keys.
+- The expanded Google-style chooser gives the first 8 step rows with the list and one more each
+  frame after that (`rememberStepRows`). A route swapped in under an open list keeps its rows.
 - Outgoing content ignores pointer input, is hidden from accessibility, and reads
   `LocalSheetActive` as false, which disables its own back handlers.
 - Predictive back translates the current sheet by its measured height times the gesture

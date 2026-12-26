@@ -185,6 +185,9 @@ key is held beside it (`HeldSnapshots`) until the sheet has gone. Handed the who
 it kept every state it ever saw, and with them every route that had been dismissed. A canceled
 back swipe returns the sheet and changes nothing.
 
+In the expanded route chooser the turn list is filled a row a frame after its first screenful, so
+pulling a long route up does not stall on it.
+
 The step list keeps its own animation, shared with the navigation bar. When browsing and
 navigation swap, the top controls fade and slide (`NavigationChromeTransition`). The map and
 the guidance session stay live.
