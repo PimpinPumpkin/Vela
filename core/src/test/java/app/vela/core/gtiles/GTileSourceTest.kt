@@ -67,6 +67,26 @@ class GTileSourceTest {
         assertFalse(s.lacks("en", kb)); assertNull(s.tile("en", kb))
     }
 
+    @Test fun `a reply of many megabytes is read`() {
+        val small = TileWriter.reply(listOf(a))
+        // A field the reader does not know, so the reply is 7 MB and still holds its one tile.
+        answer = { 200 to small + Bytes().bytes(15, ByteArray(7_000_000)).done() }
+        val s = source()
+        assertTrue(s.fetch(listOf(ka), "en", "us"))
+        assertArrayEquals(a.payload(), s.tile("en", ka))
+    }
+
+    @Test fun `a reply too long to read is asked again with fewer tiles`() {
+        val keys = listOf(ka) + (0 until 39).map { GTileKey(16, it, 1) }
+        answer = { 200 to if (asked.size == 1) ByteArray(24_000_001) else TileWriter.reply(listOf(a)) }
+        val s = source()
+        assertTrue(s.fetch(keys, "en", "us"))
+        assertEquals(2, asked.size)
+        assertTrue("the second request names fewer tiles", asked[1].url.toString().length < asked[0].url.toString().length)
+        assertFalse("a tile of the second request that did not come is left alone", s.lacks("en", keys[1]))
+        assertTrue("a tile only the first one named is asked for later", s.lacks("en", keys[30]))
+    }
+
     @Test fun `nothing is asked without Google, under low data, or with the dial off`() {
         val s = source()
         NoGoogle.enabled = true; assertFalse(s.fetch(listOf(ka), "en", "us")); NoGoogle.enabled = false
