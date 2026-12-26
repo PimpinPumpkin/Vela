@@ -242,6 +242,12 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
+- `Units` default: imperial in the US, the UK, Liberia and Myanmar, metric elsewhere. The default follows the
+  country of the last fix (`Units.applyLocation`, from `MapViewModel`, from a demo or replayed drive's position in
+  `NavController` and from the open route's midpoint in `GoogleChooser`), with the device locale only until the first fix. A pick in Settings sets `imperial_chosen`
+  and always wins; a stored value from before that marker is kept as a pick only when it differs from the
+  locale's default. `countryForLatLng` is a coarse outline (GB, Ireland, Canada, the US, northern Mexico and a few
+  others), not a geocoder; a border town can read as its neighbor.
 - `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
   pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
@@ -5146,13 +5152,14 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
 - The speed box (`NavCorner`) shows from the first fix, standing still too, above the bar in
   portrait (the bar's measured height, `DrivingBar.heightPx`, plus 16 dp) and right of it
   in landscape (`DrivingBar.rightPx` plus 10 dp), under "Show speed and speed limit".
-- The limit sign beside the speed, on the phone, the car and the route bar, follows the phone's
-  region (`RegionRules.rectangleSpeedSign`, read from the system locale at launch as `Units.region`):
-  the white "SPEED LIMIT" rectangle in the US and its territories, the red ring everywhere else,
-  the UK's miles included. With no region the units decide, the rectangle with miles (switch
-  `speedSignByRegion`, off restores that). "Use miles" defaults on where roads are signed in miles
+- The limit sign beside the speed, on the phone, the car and the route bar, is that of the country
+  of the last fix (`Units.signRegion`, `RegionRules.speedSign`): the white "SPEED LIMIT" rectangle in
+  the US and its territories, the white "MAXIMUM" rectangle in Canada, the red ring everywhere else,
+  the UK's miles included. A drive over a border changes the sign. Before the first fix the phone's
+  region stands in (the system locale at launch, `Units.region`). With no region the units decide, the
+  rectangle with miles (switch `speedSignByRegion`, off restores that). "Use miles" defaults on where roads are signed in miles
   (`RegionRules.MILES`: US, GB, LR, MM), and on a UK phone a short distance is in yards (4.6, Guidance).
-  None of these knows the country of the road being driven: Vela has no country for a route.
+  The yards follow the phone's region, not the country of the road.
 - `SearchGates.drivingChrome` says when the chrome draws: the mode on, nothing owning the
   screen (no drive, search page, place, results, directions, steps, pick, replay, arrival,
   Street View, area pick, drawing or resume prompt). `fabChromeOk` is false while it draws, so
@@ -6977,7 +6984,10 @@ when the feature ids match. Two requests at most.
   whatever region word its query uses, and the groceries chip's is `Groceries` while it asks
   "Grocery store", Google's category name. Google ranks "Groceries" across the town whatever the
   window, and a store beside the user can miss every page, the nearby one included; it ranks
-  "Grocery store" around the window. The order rule is `QuickChipOrder.arrange`: the saved
+  "Grocery store" around the window. The fuel region is the country of the last position the units default
+  was read from (`Units.country`), else the locale's: English says "Petrol" in the UK, Ireland, Australia,
+  New Zealand and the other petrol regions and "Gas" elsewhere, so an en-GB phone in the US says "Gas"
+  (`CategoryQuery.fuelLabel`); any other language keeps its translated `cat_gas`. The order rule is `QuickChipOrder.arrange`: the saved
   keys first, in their order, then every other chip in its default place; a saved key with no
   chip is skipped. With a saved order, a chip that returns (Bars after "Hide adult categories"
   goes off) or arrives with an update takes the end; with no saved order (only switches
@@ -13070,7 +13080,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `session400Sim` | 0 | 0 to 5 | adb-only | `Session400Sim.kt` | answers the next n searches typed after it is set with HTTP 400 on the phone and sends nothing; 0, then n again, arms it again (3.6, Sessions) |
 | `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
-| `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
+| `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only in the US and its territories, the Canadian one in Canada, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `startJoin` | 1 | switch | remote+adb | `StartJoin.kt` | a drive started off its route's line (a parking lot) is not rerouted until it has reached the line or gone another way (4.6, Rerouting); 0 counts off-route fixes from the first |
 | `startJoinAccM` | 20 (`StartJoin.FIRST_ACC_M`) | 5 to 50 | remote+adb | `StartJoin.kt` | a first fix wider than this does not say whether the drive starts on its line; the first one this good does |
 | `startJoinAwayM` | 300 (`StartJoin.AWAY_M`) | 100 to 1000 | remote+adb | `StartJoin.kt` | a car this much farther from the route's first point than where it started, in a straight line, has gone another way |

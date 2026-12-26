@@ -1,9 +1,13 @@
 package app.vela.core.nav
 
+/** The look of a speed-limit sign: the white "SPEED LIMIT" rectangle of the US, the white "MAXIMUM"
+ *  rectangle of Canada, the red ring of the rest of the world. */
+enum class SpeedSign { US, CANADA, RING }
+
 /**
  * The rules that follow the phone's region (its `Locale` country, read from the system's own
- * locale): the default units and the look of the speed-limit sign. The app knows no country for
- * the road it is on, so the region stands in for where the phone is driven (SPEC 10.2, the speed
+ * locale): the default units and the look of the speed-limit sign. The sign follows the country of
+ * the last fix where the app knows it, and this region before the first one (SPEC 10.2, the speed
  * box).
  */
 object RegionRules {
@@ -39,5 +43,13 @@ object RegionRules {
         val r = region?.uppercase()?.takeIf { it.length == 2 }
         if (r == null || app.vela.core.config.CalibrationStore.latest.tune("speedSignByRegion", 1.0) < 0.5) return imperial
         return r in SPEED_LIMIT_RECTANGLE
+    }
+
+    /** The sign for [region], by [rectangleSpeedSign] and with Canada's own. The switch
+     *  `speedSignByRegion` off leaves only the two looks the units choose between. */
+    fun speedSign(region: String?, imperial: Boolean): SpeedSign = when {
+        rectangleSpeedSign(region, imperial) -> SpeedSign.US
+        region?.uppercase() == "CA" -> SpeedSign.CANADA
+        else -> SpeedSign.RING
     }
 }

@@ -277,8 +277,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   lane to one side.
 - "Route line thickness" draws the route line Thick or Extra thick at every zoom, on the phone and
   the car screen.
-- Your speed and the posted limit. The limit's sign is the "SPEED LIMIT" rectangle when the phone
-  is set to the US, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
+- Your speed and the posted limit. The limit's sign is the one of the country you drive in: the
+  "SPEED LIMIT" rectangle in the US, the "MAXIMUM" one in Canada, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
   hides them. "Show upcoming speed limit changes" shows the next limit on your route and how far
   ahead it starts (looking 100 m to 1 km ahead), on the phone and the car screen.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
@@ -443,7 +443,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   drive's notification and on the car screen too, with no restart.
 - "Directions language": turns shown and spoken in another language than the menus, such as
   English menus with Dutch directions. "Same as app language" by default.
-- "Units" for miles or kilometers. "Clock" for 12-hour or 24-hour time.
+- "Units" for miles or kilometers. Until you pick one, Vela follows the country you are in (a French city reads
+  kilometers on a US-locale phone). "Clock" for 12-hour or 24-hour time.
 - On a UK phone short distances are in yards and a motorway exit is said as its junction ("At
   junction 9, take the exit").
 

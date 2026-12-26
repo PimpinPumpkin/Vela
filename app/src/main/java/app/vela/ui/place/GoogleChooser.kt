@@ -135,6 +135,13 @@ fun GoogleStyleDirectionsPanel(
     val dark = isAppInDarkTheme()
     val ink = SheetPalette.ink(dark)
     val dim = SheetPalette.dim(dark)
+    // While no explicit Settings > Units choice is stored, track the open route's midpoint so its
+    // distances read in the region's system.
+    val unitsCtx = androidx.compose.ui.platform.LocalContext.current
+    val regionPoint = (activeRoute ?: routes.firstOrNull())?.polyline?.takeIf { it.isNotEmpty() }?.let { it[it.size / 2] }
+    androidx.compose.runtime.LaunchedEffect(regionPoint?.lat, regionPoint?.lng) {
+        if (regionPoint != null) app.vela.ui.Units.applyLocation(unitsCtx, regionPoint.lat, regionPoint.lng)
+    }
     val collapsed = remember { mutableStateOf(true) } // Google opens at the summary, not the list
     val firstFocus = app.vela.ui.rememberDpadAutoFocus() // D-pad: the panel opens on the Drive tab
     // Start asks first on a drive with tolls while "Warn before a route with tolls" is on (#909).

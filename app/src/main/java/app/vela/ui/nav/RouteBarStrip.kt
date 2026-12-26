@@ -91,9 +91,9 @@ fun RouteBarStrip(model: RouteBar.Model, hideEmpty: Boolean, modifier: Modifier 
                             modifier = Modifier.size(MINI.dp).span(p.at, p.at, kind = ROLE_DOT),
                         )
                         // A speed limit drop (issue #857) is the new limit's sign, drawn like the
-                        // speed badge: a black-edged rectangle in the US, a red-ring disc elsewhere.
+                        // speed badge: a black-edged rectangle in the US and Canada, a red-ring disc elsewhere.
                         RouteBar.Mark.LIMIT_DROP -> {
-                            val rectangle = app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, app.vela.ui.Units.imperial.value)
+                            val rectangle = app.vela.core.nav.RegionRules.speedSign(app.vela.ui.Units.signRegion, app.vela.ui.Units.imperial.value) != app.vela.core.nav.SpeedSign.RING
                             val shape = if (rectangle) RoundedCornerShape(4.dp) else CircleShape
                             Box(
                                 Modifier

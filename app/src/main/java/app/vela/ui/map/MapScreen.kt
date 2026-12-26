@@ -6819,6 +6819,13 @@ private fun RoadPillText(name: String) {
     )
 }
 
+/** What stands over the number on the white signs. The words of the road, so not translated. */
+internal fun signWords(sign: app.vela.core.nav.SpeedSign): List<String> = when (sign) {
+    app.vela.core.nav.SpeedSign.US -> listOf("SPEED", "LIMIT")
+    app.vela.core.nav.SpeedSign.CANADA -> listOf("MAXIMUM")
+    app.vela.core.nav.SpeedSign.RING -> emptyList()
+}
+
 @Composable
 private fun SpeedWidget(
     speedMps: Float?,
@@ -6861,6 +6868,7 @@ private fun SpeedWidget(
     val over = limitDisp != null && speedDisp > limitDisp + tol
     val overColor = Color(0xFFE8514A)
     val signInk = Color(0xFF202124)
+    val sign = app.vela.core.nav.RegionRules.speedSign(app.vela.ui.Units.signRegion, imperial)
 
     // ONE rounded rectangle in both states (user 2026-07-14): without a posted limit it's a
     // snug box around just the speed, and when a limit is known the box simply WIDENS as the
@@ -6879,8 +6887,8 @@ private fun SpeedWidget(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
             if (limitDisp != null) {
-                // The American rectangle in the US, the red ring elsewhere, the UK's miles included.
-                if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
+                // The sign of the country driven in: the rectangle of the US or of Canada, the red ring elsewhere, the UK included.
+                if (sign != app.vela.core.nav.SpeedSign.RING) {
                     Surface(
                         shape = RoundedCornerShape(7.dp),
                         color = Color.White,
@@ -6890,8 +6898,7 @@ private fun SpeedWidget(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                         ) {
-                            Text("SPEED", color = Color(0xFF3C4043), fontSize = 7.sp, fontWeight = FontWeight.SemiBold, lineHeight = 8.sp)
-                            Text("LIMIT", color = Color(0xFF3C4043), fontSize = 7.sp, fontWeight = FontWeight.SemiBold, lineHeight = 8.sp)
+                            for (word in signWords(sign)) Text(word, color = Color(0xFF3C4043), fontSize = 7.sp, fontWeight = FontWeight.SemiBold, lineHeight = 8.sp)
                             Text("$limitDisp", color = if (over) overColor else signInk, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 21.sp)
                         }
                     }
@@ -6908,7 +6915,7 @@ private fun SpeedWidget(
                     }
                 }
             }
-            UpcomingSpeedBadge(upcomingLimitKmh, upcomingDistM, limitDisp, app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial), dark)
+            UpcomingSpeedBadge(upcomingLimitKmh, upcomingDistM, limitDisp, sign != app.vela.core.nav.SpeedSign.RING, dark)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("$value", fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, color = if (over) overColor else SheetPalette.ink(dark))
                 Text(unit, fontSize = 9.sp, color = SheetPalette.dim(dark), lineHeight = 10.sp)

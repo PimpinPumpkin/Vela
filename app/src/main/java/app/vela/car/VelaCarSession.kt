@@ -124,6 +124,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             app.vela.ui.AutoParking.onFix(t, LatLng(loc.latitude, loc.longitude), if (loc.hasSpeed()) loc.speed.toDouble() else null)
         }
         if (app.vela.core.location.GuidanceFix.phoneFeeding(now)) return
+        app.vela.ui.Units.drivenAt(loc.latitude, loc.longitude) // the speed limit's sign
         val acc = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null
         val sp = if (loc.hasSpeed()) loc.speed.toDouble() else null
         val wide = (acc ?: 0.0) > app.vela.core.location.Stillness.ACC_TRUST_M
