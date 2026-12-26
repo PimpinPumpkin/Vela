@@ -102,6 +102,33 @@ class CarFramingTest {
         assertEquals(null, CarFraming.routeBarBounds(200f, 250f, 0.65f))
     }
 
+    @Test fun `route bar sits on the left wall between turn and ETA cards when room allows`() {
+        for (bottom in listOf(720f, 600f)) {
+            val p = CarFraming.routeBarPlacement(visLeft = 360f, visTop = 0f, visBottom = bottom, k = 1f)!!
+            assertEquals("bottom=$bottom leftX", 12f, p.leftX, 0f)
+            assertEquals("bottom=$bottom pillMinX", 4f, p.pillMinX, 0f)
+            assertTrue("bottom=$bottom topY=${p.topY}", p.topY >= CarFraming.TURN_CARD_CLEARANCE_DP)
+            assertTrue("bottom=$bottom botY=${p.botY}", p.botY <= bottom - CarFraming.ETA_CARD_CLEARANCE_DP)
+            assertTrue("bottom=$bottom barH=${p.botY - p.topY}", p.botY - p.topY >= 100f)
+        }
+    }
+
+    @Test fun `route bar falls back to corner area on short screens or without a left card column`() {
+        val short = CarFraming.routeBarPlacement(visLeft = 280f, visTop = 0f, visBottom = 480f, k = 1f)!!
+        assertEquals(292f, short.leftX, 0f)
+        assertEquals(284f, short.pillMinX, 0f)
+        val (fbTop, fbBot) = CarFraming.routeBarBounds(0f, 480f, 1f)!!
+        assertEquals(fbTop, short.topY, 0f)
+        assertEquals(fbBot, short.botY, 0f)
+
+        val noCard = CarFraming.routeBarPlacement(visLeft = 0f, visTop = 0f, visBottom = 720f, k = 1f)!!
+        assertEquals(12f, noCard.leftX, 0f)
+        assertEquals(4f, noCard.pillMinX, 0f)
+        val (ncTop, ncBot) = CarFraming.routeBarBounds(0f, 720f, 1f)!!
+        assertEquals(ncTop, noCard.topY, 0f)
+        assertEquals(ncBot, noCard.botY, 0f)
+    }
+
     @Test fun `bridge corridor lists match active route and reject stale reroute lists`() {
         val routeA = listOf(LatLng(38.5449, -121.7405), LatLng(38.5600, -121.7000))
         val routeB = listOf(LatLng(38.5449, -121.7405), LatLng(38.5816, -121.4944))
