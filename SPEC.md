@@ -8840,7 +8840,8 @@ the placement order, the tile's lines the label: the app's language, then the pl
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by
   `minzoom` (`OFF_ZOOM`), which lays nothing out; transparent names would keep their room. The rectangle
   stays while it holds the screen. Outside it, and while a tile is missing, everything stays. A
-  station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures. In
+  station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures; where
+  Google's station has operators' marks, the nearest rail stop wears its row (`StationBadges.rows`). In
   a drive, on a route and with a result list up there is no rectangle.
 - **Dots** (`GPlaces.dots`). In Google's app the small dots are mostly the places its next zoom adds. So the
   finer tiles under the view (tile zoom 17 to 19) give, per tile of the view, the places with a dot

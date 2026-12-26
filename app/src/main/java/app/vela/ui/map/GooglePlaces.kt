@@ -106,7 +106,7 @@ internal object GooglePlaces {
                 (p.mapLabel?.kind == GNameKind.STATION.name && p.mapLabel?.look !in OWN_MARKS && rail.any { p.location.distanceTo(LatLng(it.lat, it.lon)) < STATION_TWIN_M })
         }
     }
-    private const val STATION_TWIN_M = 150.0
+    internal const val STATION_TWIN_M = 150.0
     /** Marks no stop of Vela's stop layer stands for. */
     private val OWN_MARKS = setOf("ferry", "gondola", "funicular", "terminal")
 }

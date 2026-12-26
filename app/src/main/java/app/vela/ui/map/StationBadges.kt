@@ -9,6 +9,11 @@ import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
+import app.vela.core.data.transit.Transitous
+import app.vela.core.gtiles.GNameKind
+import app.vela.core.model.LatLng
+import app.vela.core.model.Place
+import app.vela.core.model.distanceTo
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.geojson.Feature
@@ -27,6 +32,25 @@ internal object StationBadges {
     private val SIGNS = mapOf("tram" to 0xe571, "subway" to 0xe56f, "train" to 0xe570, "ferry" to 50, "monorail" to 51, "funicular" to 52, "gondola" to 53, "metro" to 54, "terminal" to TERMINAL_SIGN)
 
     fun has(look: String): Boolean = look.split('+').all { it in SIGNS || it in ART }
+
+    /**
+     * The row each stop of [stops] wears on the stop layer, null for its plain badge. A station of Google's in [places] is not drawn beside such a
+     * stop ([GooglePlaces.withoutDoubles]), so where it has operators' marks the nearest rail stop takes them.
+     */
+    fun rows(stops: List<Transitous.MapStop>, places: List<Place>): List<String?> {
+        val out = MutableList<String?>(stops.size) { null }
+        for (p in places) {
+            val look = p.mapLabel?.takeIf { it.kind == GNameKind.STATION.name && "mark-" in it.look && has(it.look) }?.look ?: continue
+            stops.indices.filter { out[it] == null && stopKind(stops[it].modes) != "bus" }
+                .map { it to p.location.distanceTo(LatLng(stops[it].lat, stops[it].lon)) }.filter { it.second < GooglePlaces.STATION_TWIN_M }
+                .minByOrNull { it.second }?.let { out[it.first] = look }
+        }
+        return out
+    }
+
+    /** `icon-image` of the stop layer: a feature's row, else [plain]. That layer begins at zoom 15, the rows' last step. */
+    fun stopImage(plain: Expression): Expression =
+        Expression.switchCase(Expression.has("st"), Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@3")), plain)
 
     /** A mark on its own square of [size] units: colors and SVG paths, the lowest first. */
     private class Art(val size: Float, val paint: List<Pair<Int, String>>)

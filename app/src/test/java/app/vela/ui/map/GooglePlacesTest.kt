@@ -87,6 +87,16 @@ class GooglePlacesTest {
         assertEquals("the page may know it by another name", listOf(station), GooglePlaces.withoutDoubles(list, emptyList(), cafe.copy(id = "x", name = "The Cafe")))
     }
 
+    @Test fun aStopBesideAStationWearsItsOperatorsMarks() {
+        val row = "mark-rail+train+mark-underground"
+        val marked = GooglePlaces.placeOf(g("King's Cross", "0x7:0x8", GNameKind.STATION, row))
+        val plain = GooglePlaces.placeOf(g("Powell St", "0xb:0xc", GNameKind.STATION, "subway"))
+        val near = Transitous.MapStop(name = "Near", lat = 10.0002, lon = 20.0, modes = listOf("SUBWAY"))
+        val stops = listOf(near.copy(name = "Far", lat = 10.001), near, near.copy(name = "Bus", lat = 10.0, modes = listOf("BUS")))
+        assertEquals("one stop, the nearest rail stop", listOf(null, row, null), StationBadges.rows(stops, listOf(marked)))
+        assertEquals("a plain station leaves the badges", listOf(null, null, null), StationBadges.rows(stops, listOf(plain)))
+    }
+
     /** Measured on screenshots: the row of King's Cross at two zooms, of Penn Station at one. */
     @Test fun aRowOfStationMarksHasItsWidth() {
         assertEquals(103f, StationBadges.widthPx("mark-rail+train+mark-underground", 2), 1f)

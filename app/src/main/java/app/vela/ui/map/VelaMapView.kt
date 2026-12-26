@@ -572,6 +572,8 @@ private var lastFlockControls: List<app.vela.core.data.TrafficControl>? = null
 private var lastAppliedFlock: List<app.vela.core.data.AlprCamera>? = null
 private var lastAppliedSpeedCams: List<app.vela.core.data.SpeedCamera>? = null
 private var lastAppliedTransitStops: List<app.vela.core.data.transit.Transitous.MapStop>? = null
+private var lastStopStations: GooglePlaces.Shown? = null
+private var lastStopRows: List<String?> = emptyList()
 
 /** One saved place drawn on the browse map (issue #171): its list's icon key + color. */
 data class SavedPin(val lat: Double, val lng: Double, val icon: String, val color: Long, val iconUrl: String? = null, val name: String = "")
@@ -7310,11 +7312,14 @@ PropertyFactory.iconPadding(2f),
                 setProperties(
                     // A station where a subway or a train calls wears its glyph; a bus stop the bus.
                     // Stations place first, so their names win a crowded corner (issue #900).
+                    // Where Google's station beside a stop has operators' marks, the stop wears them ([StationBadges.rows]).
                     PropertyFactory.iconImage(
-                        Expression.match(
-                            Expression.get("kind"), Expression.literal(TRANSIT_STOP_IMG),
-                            Expression.stop("train", PoiIcons.STOP_TRAIN_IMG),
-                            Expression.stop("metro", PoiIcons.STOP_METRO_IMG),
+                        StationBadges.stopImage(
+                            Expression.match(
+                                Expression.get("kind"), Expression.literal(TRANSIT_STOP_IMG),
+                                Expression.stop("train", PoiIcons.STOP_TRAIN_IMG),
+                                Expression.stop("metro", PoiIcons.STOP_METRO_IMG),
+                            ),
                         ),
                     ),
                     PropertyFactory.symbolSortKey(
@@ -11913,19 +11918,7 @@ private fun applyData(
     }
 
     // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler.
-    if (transitStops != lastAppliedTransitStops) {
-        val stopsFc = FeatureCollection.fromFeatures(
-            transitStops.mapIndexed { i, st ->
-                Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat)).apply {
-                    addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
-                    addStringProperty("name", st.name)
-                    addStringProperty("kind", stopKind(st.modes))
-                }
-            },
-        )
-        style.getSourceAs<GeoJsonSource>(TRANSIT_STOPS_SRC)?.setGeoJson(stopsFc)
-        lastAppliedTransitStops = transitStops
-    }
+    applyTransitStops(style, transitStops)
     // While the canonical layer has coverage here, hide the basemap's own OSM bus icons (class
     // "bus" in poi_transit) so the same stop can't draw twice at slightly different corners;
     // rail/airport stay basemap. Original filter captured once per style load and restored when
@@ -12483,6 +12476,30 @@ internal fun speedCamBitmap(): Bitmap {
     return bmp
 }
 
+/** Uploads the stop layer's points when the stops change, or the rows of marks they wear: Google's stations come with its tiles, which may be read after the stops. */
+private fun applyTransitStops(style: Style, transitStops: List<app.vela.core.data.transit.Transitous.MapStop>) {
+    val stations = GooglePlaces.painted
+    val fresh = transitStops != lastAppliedTransitStops
+    if (!fresh && stations === lastStopStations) return
+    lastStopStations = stations
+    val rows = StationBadges.rows(transitStops, stations?.places.orEmpty())
+    if (!fresh && rows == lastStopRows) return
+    rows.filterNotNull().distinct().forEach { StationBadges.ensure(style, it) }
+    val stopsFc = FeatureCollection.fromFeatures(
+        transitStops.mapIndexed { i, st ->
+            Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat)).apply {
+                addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
+                addStringProperty("name", st.name)
+                addStringProperty("kind", stopKind(st.modes))
+                rows[i]?.let { addStringProperty("st", it) }
+            }
+        },
+    )
+    style.getSourceAs<GeoJsonSource>(TRANSIT_STOPS_SRC)?.setGeoJson(stopsFc)
+    lastStopRows = rows
+    lastAppliedTransitStops = transitStops
+}
+
 /** Canonical GTFS stop badge: a small blue circle with a white bus glyph, the same marker
  *  language as the ALPR badge but round + transit-blue so it reads as a stop, not a POI. */
 /** The badge a stop wears: "train" when a train calls there, else "metro" when a subway, tram or
@@ -12491,9 +12508,13 @@ internal fun speedCamBitmap(): Bitmap {
  *  than a bus stop, about the size of a place icon (issue #999: at a quarter larger it was still
  *  too small to find), and the same size as the basemap's stations below it. */
 private fun transitStopSize(sc: Float): Expression {
-    fun bySize(bus: Float, station: Float) = Expression.match(
-        Expression.get("kind"), Expression.literal(bus * sc),
-        Expression.stop("train", station * sc), Expression.stop("metro", station * sc),
+    // A row of operators' marks is drawn at its own size.
+    fun bySize(bus: Float, station: Float) = Expression.switchCase(
+        Expression.has("st"), Expression.literal(sc),
+        Expression.match(
+            Expression.get("kind"), Expression.literal(bus * sc),
+            Expression.stop("train", station * sc), Expression.stop("metro", station * sc),
+        ),
     )
     return Expression.interpolate(
         Expression.linear(), Expression.zoom(),
