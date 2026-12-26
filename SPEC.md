@@ -12600,7 +12600,7 @@ nothing. No key and no cookie is sent.
   Google, so a place Bing covers sends Google no Street View request: the nearest picture within
   60 m, its 512 px faces (24 tiles), a 90 degree cut of 256 by 153 px at the horizon toward the
   place (the way the car drove within 3 m of it). With none, on a low data connection, or for an area (a city, a
-  region, a neighborhood, by the reply's place type), Google's thumbnail is used as before. A saved
+  region, a neighborhood, by the reply's place type, or with none by `Place.areaZoom`), Google's thumbnail is used as before. A saved
   place and a dropped pin are asked about like any other. With Google off the window is Bing's picture or the 360 button. It
   follows the photo settings. 48 answers are kept, a miss for one minute. A tap opens the viewer as
   the card's button does, so it can show Google's picture where the window showed Bing's.

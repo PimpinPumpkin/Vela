@@ -3,6 +3,7 @@ package app.vela.core.data
 import app.vela.core.config.Calibration
 import app.vela.core.config.CalibrationStore
 import app.vela.core.model.LatLng
+import app.vela.core.model.Place
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -53,6 +54,15 @@ class BingPlaceShotTest {
         assertFalse(BingPlaceShot.isArea("street_address", null))
         assertFalse(BingPlaceShot.isArea(null, "Town hall"))
         assertFalse(BingPlaceShot.isArea(null, null))
+    }
+
+    @Test fun aGoogleCityResultIsAnAreaWithOrWithoutItsType() {
+        fun result(name: String, address: String?, category: String? = null, type: String? = null) =
+            Place(id = "g:1", name = name, location = LatLng(38.5449, -121.7405), address = address, category = category, placeType = type)
+        assertTrue(BingPlaceShot.isArea(result("Davis", "California")))
+        assertTrue(BingPlaceShot.isArea(result("Davis", "Davis, CA", type = "SearchResult.TYPE_LOCALITY")))
+        assertFalse(BingPlaceShot.isArea(result("Davis Food Co-op", "620 G St, Davis, CA 95616", "Grocery store")))
+        assertFalse(BingPlaceShot.isArea(result("615 3rd Street", "615 3rd Street, Davis, CA")))
     }
 
     @Test fun theCutLooksTheWayItIsAsked() {

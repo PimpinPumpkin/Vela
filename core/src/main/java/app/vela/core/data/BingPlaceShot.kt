@@ -1,6 +1,8 @@
 package app.vela.core.data
 
 import app.vela.core.model.LatLng
+import app.vela.core.model.Place
+import app.vela.core.model.areaZoom
 import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import okhttp3.OkHttpClient
@@ -29,9 +31,13 @@ object BingPlaceShot {
         "neighborhood", "sublocality", "sublocality1", "sublocality_level_1",
     )
 
+    /** Whether the open place is an area. Google's city results often carry no type, only a region for an address
+     *  and no category, which [areaZoom] reads. */
+    fun isArea(place: Place): Boolean = isArea(place.placeType, place.category) || place.areaZoom() != null
+
     /** Whether a place is an area, which gets no picture: one street of a city is not the city. */
     fun isArea(placeType: String?, category: String?): Boolean = listOfNotNull(placeType, category).any {
-        val word = it.trim().lowercase().replace(' ', '_').replace('-', '_')
+        val word = it.trim().lowercase().removePrefix("searchresult.type_").replace(' ', '_').replace('-', '_')
         word in AREAS || word.startsWith("administrative_area") || word.endsWith("_province") ||
             word.endsWith("_prefecture") || word.endsWith("_administrative_region")
     }
