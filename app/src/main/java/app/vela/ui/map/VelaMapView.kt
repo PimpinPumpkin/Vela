@@ -1644,7 +1644,7 @@ fun VelaMapView(
     val navRoadLatinHolder = rememberUpdatedState(onNavRoadLatin)
     LaunchedEffect(navMode, routePolyline, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
-        if (!navMode || routePolyline.size < 2) return@LaunchedEffect
+        if (!navMode || routePolyline.size < 2) { if (!navMode) app.vela.ui.nav.RoadSigns.seen = app.vela.ui.nav.RoadSigns.Seen(); return@LaunchedEffect }
         resetNavLabelsForLine(style)
         var lastApplied: List<String>? = null
         // QUANTIZED (2026-07-16, the "camera dropping frames since the bubbles" report): the
@@ -1660,6 +1660,8 @@ fun VelaMapView(
         // Accumulate local-name -> basemap Latin name across the whole drive (issue #184). Grows as
         // tiles for upcoming roads load; emitted to the VM (voice + banner) only when it gains entries.
         val latinAcc = HashMap<String, String>()
+        // And what the tiles say of each numbered road, for the turn card's signs.
+        val numbered = app.vela.core.nav.RoadTagTable(app.vela.ui.nav.RoadSigns.seen.roads)
         val classFilter = Expression.match(
             Expression.get("class"), Expression.literal(false),
             *(NAV_LABEL_MAJOR_CLASSES + NAV_LABEL_SLOW_CLASSES).map { Expression.stop(it, true) }.toTypedArray(),
@@ -1783,6 +1785,18 @@ fun VelaMapView(
                         val name = runCatching { f.getStringProperty("name") }.getOrNull() ?: continue
                         if (name.isBlank() || name in latinAcc) continue
                         latinAliasOf(f, name)?.let { latinAcc[name] = it }
+                    }
+                    val numberedBefore = numbered.size
+                    for (f in feats) runCatching {
+                        if (f.hasNonNullValueForProperty("ref")) numbered.add(f.getStringProperty("ref"), f.getStringProperty("network"), f.getStringProperty("class"), f.getStringProperty("route_1_network"))
+                    }
+                    if (quantumChanged || numbered.size != numberedBefore) {
+                        val at = pointAtMeters(routePolyline, routeCum, navPuck.progressM).first
+                        val roads = numbered.snapshot()
+                        // Beside this pass: the outlines are read from a file the first time.
+                        launch(kotlinx.coroutines.Dispatchers.Default) {
+                            app.vela.ui.nav.RoadSigns.seen = app.vela.ui.nav.RoadSigns.Seen(roads, app.vela.core.data.DrivingConvention.countryAt(at.lat, at.lng))
+                        }
                     }
                     if (latinAcc.size != latinBefore) {
                         navRoadLatinHolder.value(HashMap(latinAcc))
@@ -2000,9 +2014,7 @@ fun VelaMapView(
             style.getLayer(TRANSIT_STOPS_LAYER)
                 ?.setProperties(PropertyFactory.visibility(if (driveLive) Property.NONE else Property.VISIBLE))
         }
-        // CAR-MODE strip (drive nav only, 2026-07-16 - the battery report): basemap highway
-        // shields (a wall of badges including the other carriageway's; the banner's chips carry
-        // the route refs), bike/trail accent lines, hillshade, the transit-lines accent, and the
+        // CAR-MODE strip (drive nav only, 2026-07-16 - the battery report): bike/trail accent lines, hillshade, the transit-lines accent, and the
         // address-overlay number layers (their minZoom arms at 17 during slow nav, fetching tiles
         // for labels nobody reads while driving - the VM also skips their per-viewport refresh
         // while DRIVE-navigating). Walking and biking keep all of it: a bike route NEEDS the bike
@@ -2034,7 +2046,9 @@ fun VelaMapView(
         runCatching {
             (
                 listOf(
-                    "highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us", "highway_ref",
+                    // Fiord's bare road numbers, with no sign and no spacing of their own. The other looks'
+                    // shield layers stay: RoadShields.look spaces them for a drive.
+                    "highway_ref",
                     "vela-bikeroutes", "vela-trails", TRANSIT_LAYER,
                     // Neighborhood/hamlet titles (2026-07-16): the read-by-nobody label tier.
                     // WATER names deliberately STAY (user 2026-07-16: liked them, and rivers are
@@ -2349,28 +2363,7 @@ fun VelaMapView(
             }
         }
     }
-    // ROUTE SHIELDS: the number of the road being driven, on the route line (RouteShields). The
-    // basemap's own shield layers are hidden in a drive, so without these the driven road has no
-    // number on the map. A handful of points per route, uploaded once.
-    LaunchedEffect(navShields, styleRef, navMode) {
-        val style = styleRef ?: return@LaunchedEffect
-        val shields = navShields.takeIf { navMode }.orEmpty()
-        if (shields.isEmpty() && style.getSource(NAV_SHIELD_SRC) == null) return@LaunchedEffect
-        runCatching {
-            ensureNavShieldLayer(style)
-            style.getSourceAs<GeoJsonSource>(NAV_SHIELD_SRC)?.setGeoJson(
-                FeatureCollection.fromFeatures(
-                    shields.map { sh ->
-                        Feature.fromGeometry(Point.fromLngLat(sh.at.lng, sh.at.lat)).apply {
-                            addStringProperty("icon", RoadShields.routeIcon(sh.type, sh.text))
-                            addStringProperty("text", sh.text)
-                            addBooleanProperty("light", RoadShields.lightText(sh.type))
-                        }
-                    },
-                ),
-            )
-        }
-    }
+    RoadSignEffect(styleRef, navShields.takeIf { navMode }.orEmpty(), drive = driveLive && navDriveMode, route = !navMode && routePolyline.size >= 2, overview = inNavOverview)
     LaunchedEffect(hideCivic, styleRef) {
         placesHideCivic = hideCivic
         styleRef?.let { runCatching { applyOpenPlacesHidden(it) } }
@@ -4627,6 +4620,10 @@ fun VelaMapView(
         if (!mapInitRequested && mapRef == null) {
             mapInitRequested = true
             mv.getMapAsync { map ->
+                // A road's badge is an image the style asks for by name, drawn here on demand for the country the map shows.
+                val signDensity = context.resources.displayMetrics.density
+                mv.addOnStyleImageMissingListener { id -> RoadShields.missing(id, signDensity)?.let { bmp -> map.style?.addImage(id, bmp) } }
+                BadgeCountry.watch(map)
                 map.uiSettings.isLogoEnabled = false
                 // Hide the bottom-left attribution "ⓘ" — open-tile attribution lives
                 // in Settings → About instead, so the map stays clean (Google-style).
@@ -6040,7 +6037,7 @@ fun VelaMapView(
                     else -> applyLookTheme(StyleHost(style), darkTheme)
                 }
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
-                emphasizeShields(context, style)
+                emphasizeShields(context, style, driveLive && navDriveMode, darkTheme || amoled)
                 applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
@@ -7848,7 +7845,7 @@ private const val NAV_EXIT_LAYER = "vela-nav-exit"
 private const val NAV_SHIELD_SRC = "vela-nav-shields-src"
 private const val NAV_SHIELD_LAYER = MapLayerOrder.NAV_SHIELDS // "vela-nav-": kept through turns, hidden in the overview
 
-/** The route shield layer: the basemap's shield images (RoadShields.install), upright, under the
+/** The route shield layer: the driven road's sign as one image ([RoadShields.signName]), upright, under the
  *  signs and the callouts so those win a collision. */
 private fun ensureNavShieldLayer(style: Style) {
     if (style.getSource(NAV_SHIELD_SRC) == null) style.addSource(GeoJsonSource(NAV_SHIELD_SRC))
@@ -7856,24 +7853,9 @@ private fun ensureNavShieldLayer(style: Style) {
     val layer = SymbolLayer(NAV_SHIELD_LAYER, NAV_SHIELD_SRC).withProperties(
         PropertyFactory.iconImage(Expression.get("icon")),
         PropertyFactory.iconSize(1f),
-        PropertyFactory.textField(Expression.get("text")),
-        PropertyFactory.textSize(11f),
-        PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-        PropertyFactory.textHaloWidth(0f),
-        PropertyFactory.textColor(
-            Expression.switchCase(Expression.get("light"), Expression.color(android.graphics.Color.WHITE), Expression.color(0xFF202124.toInt())),
-        ),
-        // The Interstate's number sits in the blue, under the red band (as on the basemap's).
-        PropertyFactory.textOffset(
-            Expression.switchCase(Expression.get("light"), Expression.literal(arrayOf(0f, 0.22f)), Expression.literal(arrayOf(0f, 0f))),
-        ),
         PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-        PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
         PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-        PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
         PropertyFactory.iconPadding(6f),
-        PropertyFactory.iconOptional(false),
-        PropertyFactory.textOptional(false),
     ).apply { minZoom = 11f }
     style.place(layer, MapLayerOrder.routeShields(StyleStack(style)))
 }
@@ -9573,10 +9555,41 @@ private fun applySatelliteLabels(style: Style) {
     }
 }
 
-/** Route shields: Google-style bitmaps over the sprite's outline-only ones plus text-fit on the
- *  three shield layers, see [RoadShields]. Runs after the theme pass on every style (re)load. */
-private fun emphasizeShields(context: android.content.Context, style: Style) {
-    RoadShields.install(style, context.resources.displayMetrics.density, basemapSrc(style))
+/** Road number badges, drawn by Vela in place of the sprite's outline-only ones, see [RoadShields]. Runs after the theme pass on every style (re)load. */
+private fun emphasizeShields(context: android.content.Context, style: Style, drive: Boolean, dark: Boolean) {
+    RoadShields.install(style, context.resources.displayMetrics.density, basemapSrc(style), drive, dark)
+}
+
+/**
+ * The road number signs' look and the driven road's own signs. In a drive the basemap's signs are larger and far apart, and
+ * the roads the route line numbers itself ([shields], `RouteShields`) are left out of them, so the driven road carries one
+ * sign and not the other carriageway's too. In the [overview] the route line's signs are hidden, so the basemap has them all.
+ */
+@Composable
+private fun RoadSignEffect(styleRef: Style?, shields: List<app.vela.core.nav.RouteShields.Shield>, drive: Boolean, route: Boolean, overview: Boolean) {
+    val driven = remember(shields, overview) { if (overview) RoadShields.Driven() else RoadShields.driven(shields.map { it.type to it.text }) }
+    LaunchedEffect(driven, styleRef, drive, route) { styleRef?.let { st -> runCatching { RoadShields.look(st, drive, route, driven) } } }
+    // A handful of points per route, uploaded once.
+    LaunchedEffect(shields, styleRef) {
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val style = styleRef?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+        if (shields.isEmpty() && style.getSource(NAV_SHIELD_SRC) == null) return@LaunchedEffect
+        val basemapSigns = RoadShields.hasLayers(style)
+        val own = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            RoadShields.countries(shields).filter { (sh, iso) -> RoadShields.onRouteLine(sh, iso, basemapSigns) }
+                .mapNotNull { (sh, iso) -> RoadShields.badge(sh, iso)?.let { sh.at to it } }
+        }
+        runCatching {
+            ensureNavShieldLayer(style)
+            style.getSourceAs<GeoJsonSource>(NAV_SHIELD_SRC)?.setGeoJson(
+                FeatureCollection.fromFeatures(
+                    own.map { (at, badge) ->
+                        Feature.fromGeometry(Point.fromLngLat(at.lng, at.lat)).apply { addStringProperty("icon", RoadShields.signName(badge)) }
+                    },
+                ),
+            )
+        }
+    }
 }
 
 /**
