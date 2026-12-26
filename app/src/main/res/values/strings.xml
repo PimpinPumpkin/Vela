@@ -592,6 +592,8 @@
     <string name="place_mode_walk">Walk</string>
     <string name="place_mode_bike">Bike</string>
     <string name="place_finding_route">Finding the best route…</string>
+    <string name="place_route_no_way">Can\'t seem to find a way there</string>
+    <string name="place_route_none_offline">You\'re offline. The route loads when the connection is back; tap the mode to try again.</string>
     <string name="place_start">Start</string>
     <string name="place_steps">Steps</string>
     <string name="place_search_along_route">Search along route</string>
@@ -885,7 +887,6 @@
     <string name="mapvm_gpx_end">End of %1$s</string> <!-- format -->
     <string name="mapvm_gpx_unreadable">No track found in that file</string>
     <string name="mapvm_gpx_matching">Matching %1$s to the roads…</string>
-    <string name="mapvm_no_mode_route_found">No %1$s route found</string> <!-- format -->
     <string name="mapvm_directions_need_recalibration">Directions need recalibration: %1$s</string> <!-- format -->
     <string name="mapvm_routing_failed_reason">Routing failed: %1$s</string> <!-- format -->
     <string name="mapvm_no_transit_routes">No transit routes found</string>

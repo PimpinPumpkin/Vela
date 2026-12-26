@@ -1961,6 +1961,21 @@ no steps.
   picked route's time alike: under `SAME_TIME_S` (60 s) slower is "About the same time", more is
   "N min slower than the fastest route".
 
+#### A route fetch that ends empty
+
+- The empty route sheet is one state at a time: the spinner while a fetch is out, and once it has
+  ended `ChooserUi.routeNote` (`RouteWaitRow`) in its place: "You're offline..."
+  (`place_route_none_offline`) when the link is down, "Can't seem to find a way there" under a
+  pin for an empty answer and the failure's reason for an error. No second status card repeats it.
+- A fetch that ended offline, or on an `IOException`, runs again by itself when the connectivity
+  callback reports the link back (`routeRetryWanted`, `retryRouteOnReconnect`). Tapping the current
+  mode's chip runs it again for a trip that has no routes while no fetch is out (`setTravelMode`).
+  A downloaded region that covers the trip still answers through the data source's on-device
+  fallback, so the note never shows then.
+- A transit leg's distance, which arrives in Google's wording ("5.8 km", "0.3 mi"), is shown in the
+  Units setting (`transitDistanceText`); text already in that system, or that is not a distance, is
+  left as it is.
+
 #### Step fixes on every router's output
 
 - `RouteGeometry.consolidateExits` (OSRM and Valhalla) folds the merges right after a ramp, or

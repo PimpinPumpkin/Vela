@@ -2989,6 +2989,7 @@ class MapViewModel @Inject constructor(
                 _state.update { if (it.offline) it.copy(offline = false) else it }
                 // Coming back online re-decides a shallow installed basemap (see refreshBasemapArchive).
                 if (was) refreshBasemapArchive()
+                if (routeRetryWanted) viewModelScope.launch { retryRouteOnReconnect() }
             } else if (offlineLatchJob?.isActive != true) {
                 // DEBOUNCE the offline latch (user 2026-07-18, "thinks it's offline too often"):
                 // a WiFi-to-cellular handoff or a doze wake routinely passes through a moment
@@ -5851,6 +5852,7 @@ class MapViewModel @Inject constructor(
         autoStartOnRoute = false // backing out of directions cancels a pending auto-start (issue #272)
         destination = null
         routeJob?.cancel() // an in-flight directions fetch must not repopulate the route we're backing out of
+        routeRetryWanted = false; app.vela.ui.place.ChooserUi.routeNote.value = null
         modeEtaJob?.cancel(); modeEtaKey = null
         _state.update {
             it.copy(
@@ -7785,7 +7787,14 @@ class MapViewModel @Inject constructor(
     }
 
     fun setTravelMode(mode: TravelMode) {
-        if (_state.value.travelMode == mode) return
+        if (_state.value.travelMode == mode) {
+            // Tapping the current mode's chip retries a trip that has nothing on it: the fetch
+            // failed or came back empty, and no fetch is out right now.
+            val s = _state.value
+            val idle = if (mode == TravelMode.TRANSIT) !s.transitLoading && s.transit.isEmpty() else routeJob?.isActive != true && s.routes.isEmpty()
+            if (s.directionsOpen && idle) route(mode)
+            return
+        }
         // Sticky: the pick becomes the default for the NEXT directions session too (a cyclist
         // shouldn't re-tap Bike every trip; Google remembers the same way). No Settings row -
         // the habit IS the setting (user 2026-07-11).
@@ -7994,19 +8003,27 @@ class MapViewModel @Inject constructor(
         // Guard: this reply is only applied if directions is still open for the SAME mode (the user hasn't
         // backed out or switched away while it was fetching). Mirrors routeTransit's stale-load guard.
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
+        routeRetryWanted = false
+        app.vela.ui.place.ChooserUi.routeNote.value = null
         routeJob = viewModelScope.launch {
             try {
                 val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
+                // Nothing came back: say why on the sheet (offline reads as offline, never as "no
+                // route"), and run the fetch again when the link returns.
+                val offlineMsg = if (routes.isEmpty() && offlineNow()) appContext.getString(R.string.place_route_none_offline) else null
+                val emptyMsg = offlineMsg ?: appContext.getString(R.string.place_route_no_way)
+                if (routes.isEmpty()) { routeRetryWanted = offlineMsg != null; app.vela.ui.place.ChooserUi.routeNote.value = emptyMsg }
                 _state.update {
                     it.copy(
                         routes = routes,
                         activeRoute = routes.firstOrNull(),
                         flockOnRoute = emptyList(), // recomputed below when the alert's on
                         transit = emptyList(), transitLoading = false,
-                        status = if (routes.isEmpty()) appContext.getString(R.string.mapvm_no_mode_route_found, mode.name.lowercase()) else null,
+                        // The empty reason is on the route sheet (routeNote); a second card with the same text only repeats it.
+                        status = null,
                     )
                 }
                 // A fetch that found nothing must not leave the Start-pill auto-start armed for
@@ -8035,9 +8052,25 @@ class MapViewModel @Inject constructor(
             } catch (e: CalibrationNeededException) {
                 if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
             } catch (e: Exception) {
-                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_routing_failed_reason, e.message), statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null) }
+                if (stillWanted()) {
+                    val off = offlineNow()
+                    val msg = if (off) appContext.getString(R.string.place_route_none_offline) else appContext.getString(R.string.mapvm_routing_failed_reason, e.message)
+                    routeRetryWanted = off || e is java.io.IOException
+                    app.vela.ui.place.ChooserUi.routeNote.value = msg // shown on the sheet, so no status card repeats it
+                }
             }
         }
+    }
+
+    /** A drive, walk or bike fetch ended empty or failed for want of a network: the connectivity
+     *  callback runs it again once the link is back. */
+    private var routeRetryWanted = false
+
+    private fun retryRouteOnReconnect() {
+        if (!routeRetryWanted) return
+        val s = _state.value
+        routeRetryWanted = false
+        if (s.directionsOpen && s.routes.isEmpty() && s.travelMode != TravelMode.TRANSIT) route(s.travelMode)
     }
 
     /**

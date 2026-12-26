@@ -775,7 +775,6 @@
     <string name="mapvm_none_found_along_route">Δεν βρέθηκε «%1$s» κατά μήκος της διαδρομής σας</string>
     <string name="mapvm_search_failed">Η αναζήτηση απέτυχε</string>
     <string name="mapvm_dropped_pin">Τοποθετήθηκε πινέζα</string>
-    <string name="mapvm_no_mode_route_found">Δεν βρέθηκε διαδρομή %1$s</string>
     <string name="mapvm_directions_need_recalibration">Οι οδηγίες χρειάζονται αναβάθμιση: %1$s</string>
     <string name="mapvm_routing_failed_reason">Ο υπολογισμός της διαδρομής απέτυχε: %1$s</string>
     <string name="mapvm_no_transit_routes">Δεν βρέθηκαν διαδρομές δημόσιας συγκοινωνίας</string>

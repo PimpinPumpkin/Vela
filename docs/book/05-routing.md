@@ -387,7 +387,10 @@ no rule of its own: its words name no street, and the street it ends on is a tur
   A keep shows a keep arrow, and an exit a ramp arrow to the side of its ramp icon. A turn ban
   found earlier in the drive applies to these routes too, though no open route checks them. A
   reply with no steps at all gets a start and an arrival, so the drive still tracks and arrives.
-- Neither answers and no region covers the trip: no route.
+- Neither answers and no region covers the trip: no route. The route sheet then says why in place
+  of its spinner: "You're offline" when the link is down, "Can't seem to find a way there" for an empty
+  answer, the error for a failure. A fetch that ended offline runs again when the connection
+  returns, and tapping the current mode's tab runs it again for a trip with no routes.
 
 During a drive, the recheck swaps in full steps, street names or traffic once the missing
 source answers. If the car is on the open router's own route, or one snapped through points of
