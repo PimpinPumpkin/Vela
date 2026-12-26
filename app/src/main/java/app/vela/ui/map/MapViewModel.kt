@@ -702,6 +702,8 @@ class MapViewModel @Inject constructor(
                 }
         }
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
+        // A search's first rows get their hygiene and crime answers while the list is read.
+        viewModelScope.launch { _state.collect { app.vela.ui.place.AskAhead.rows(it.results) } }
         warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
@@ -4276,6 +4278,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.pickingStop) { addStop(p); return }
         if (_state.value.pickingDest) { setDirectionsDestination(p); return }
         if (_state.value.pickingOrigin) { setDirectionsOrigin(p); return }
+        app.vela.ui.place.AskAhead.one(p)
         suggestJob?.cancel()
         routeJob?.cancel() // a directions fetch in flight must not resurrect the stale panel
         _state.update {
@@ -5090,6 +5093,7 @@ class MapViewModel @Inject constructor(
                         ?: d.address ?: sel.address,
                     phone = sel.phone ?: d.phone,
                     website = sel.website ?: d.website,
+                    nativeName = sel.nativeName ?: d.nativeName,
                     statusText = sel.statusText ?: d.statusText,
                     openNow = sel.openNow ?: d.openNow,
                     priceText = sel.priceText ?: d.priceText,
@@ -6039,6 +6043,8 @@ class MapViewModel @Inject constructor(
         // same-named POIs tapped in quick succession (a chain's two branches) otherwise let the slower
         // resolve for the first hijack the second's sheet, since the old gate matched name only (audit 2026-07-06).
         val placeholder = seed ?: Place(id = app.vela.core.model.LabelPlace.basemapId(name), name = name, location = location)
+        // Our own rows are asked at the tap, not after the listing's details.
+        app.vela.ui.place.AskAhead.one(placeholder.copy(category = placeholder.category ?: poiKind))
         // A transit STOP is usually named by its intersection ("Main St & 1st Ave"), and Google resolves
         // that bare string to the road JUNCTION, not the stop - so a tapped stop opened as an "Intersection"
         // with no board (issue #71 follow-up; verified in a live capture: "<x> & <y>" -> Intersection,
@@ -10356,6 +10362,10 @@ class MapViewModel @Inject constructor(
         refreshTransitStops(south, west, north, east, zoom) // + canonical GTFS stop icons at street zoom
         refreshTransitLines(south, west, north, east, zoom) // + rail lines in their own colors, when that layer is on
         bikeShare.onViewport(south, west, north, east, zoom) // + bike-share stations, when that layer is on
+        val off = offlineNow()
+        app.vela.ui.place.FoodInspectionNotes.offline.value = off
+        app.vela.ui.place.SafetyNotes.offline.value = off
+        SafetyLayerFeed.onViewport(south, west, north, east, zoom, off, _state.value.navigating)
         refreshImageryYear(south, west, north, east) // + the capture year for the satellite attribution
         refreshSatDeep(south, west, north, east, zoom) // + deep-zoom imagery availability (issue #244)
         // Half-diagonal of the visible box — used to hand the map only the POIs near the view (the
@@ -10363,6 +10373,7 @@ class MapViewModel @Inject constructor(
         // collider every frame.
         val viewRadius = center.distanceTo(LatLng(north, east))
         maybeLoadAmbientPois(center, zoom, viewRadius)
+        app.vela.ui.place.AskAhead.rest(center, zoom, _state.value.navigating)
     }
 
     private var ambientJob: Job? = null

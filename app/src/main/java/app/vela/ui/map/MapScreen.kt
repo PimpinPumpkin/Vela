@@ -4225,6 +4225,8 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
             }
         }
     }
+    app.vela.ui.place.FoodInspectionHost()
+    app.vela.ui.place.SafetyHost()
 }
 
 /** The mini map's glyph, the turn card's: off the route why ([app.vela.core.nav.CardSteps.OffLine]),
@@ -4624,6 +4626,10 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
     // taken, so the landscape bar keeps its half width. Nothing shows, so nothing is reported to
     // TopButtons and the compass sits under the bar.
     if (app.vela.ui.DrivingMode.on.value) { Spacer(modifier); return }
+    if (SafetyLayer.on.value) {
+        SafetyLayerChips(modifier.then(rememberTopEdge(chips = true)))
+        return
+    }
     // (localized label, STABLE English search query, icon) — the query is the logic key sent to Google
     // search (works in any locale), the label is what the user sees, so the chips localize without
     // changing what's searched. The list is in the user's order, less the chips switched off
