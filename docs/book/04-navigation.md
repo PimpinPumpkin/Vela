@@ -1220,6 +1220,10 @@ carry a 45 onto the side street you turned onto. Where the region has no limit, 
 region, the badge reads the hosted tiles: the nearest tagged road within 20 m, from the one tile
 the car is in.
 
+Where no number is posted, mappers write the country's code for the place, such as `DE:urban` or
+`GB:nsl_single`, and the badge shows the number the law gives it (`MaxspeedZones`), unless it
+differs by region or hour.
+
 The hosted tiles also carry timed limits (`maxspeed:conditional`). Most Dutch motorways are
 tagged `maxspeed=100` with `130 @ (19:00-06:00)`: 100 km/h by day, 130 in the evening and at
 night. The badge reads the rule against the phone's clock at each lookup, so it changes at 19:00
