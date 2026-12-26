@@ -4,6 +4,7 @@ import app.vela.ui.icons.Sym
 
 import android.graphics.Bitmap
 import app.vela.core.model.distanceTo
+import app.vela.core.model.pictureMaker
 import app.vela.core.model.bearingTo
 import app.vela.ui.item
 import androidx.compose.ui.layout.onSizeChanged
@@ -396,7 +397,7 @@ fun StreetViewScreen(
         val date = monthYear(shownYear, shownMonth)
         Surface(shape = CircleShape, color = OVER_PICTURE, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 8.dp).height(32.dp)) {
             Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(listOfNotNull("Google", date).joinToString(" \u00B7 "), color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(listOfNotNull(pictureMaker(pano.copyright), date).joinToString(" \u00B7 "), color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
     }
