@@ -346,9 +346,10 @@ signed file the app fetches at launch (SPEC 11).
 - A hidden Google page is a subclass of `web/HiddenWebView`. Never copy the WebView plumbing.
 - `NavSession` counts stops only while the engine's route (`_state.route`) is the very object
   in `planRoute`. Replace both together or neither.
-- `MapViewModel` and `NavController` properties that an `init` collector touches are declared
-  above `init`. `viewModelScope` is `Main.immediate`, so a collector's first pass runs inline,
-  before anything declared below exists.
+- An `init` block that starts work or calls functions of its class stands below every property the
+  class makes (`InitOrderTest`). `viewModelScope` is `Main.immediate`, so a collector's first pass
+  runs inline, and to it a property declared below is null; a `by lazy` one throws. `MapViewModel`
+  has one `init`, at its end: what has to happen at construction is a function called there.
 
 ## Traps
 

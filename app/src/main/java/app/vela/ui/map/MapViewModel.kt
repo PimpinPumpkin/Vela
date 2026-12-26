@@ -609,8 +609,7 @@ class MapViewModel @Inject constructor(
 
     // The nav side (start/stop/demo/replay, the nav-state observer, dead reckoning, the corridor
     // fetches, the route bar, resume) lives in NavController; the view model keeps the shared
-    // state and forwards. Declared ABOVE the init block: the controller's observer runs its first
-    // pass inline inside init (issue #474 rule).
+    // state and forwards.
     private val navHost = object : NavController.Host {
         override var destination: LatLng?
             get() = this@MapViewModel.destination
@@ -682,7 +681,7 @@ class MapViewModel @Inject constructor(
      *  collector below adds to it. */
     private var routeLatin: Map<String, String> = emptyMap()
 
-    init {
+    private fun startUp() {
         // The route on screen brings its Latin names, in the preview as on the drive, so the step
         // list, the card and the prepared opener show and say them from the start.
         viewModelScope.launch {
@@ -706,7 +705,6 @@ class MapViewModel @Inject constructor(
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
-        // (Raw prefs read: the settingsPrefs property is declared below this init block.)
         navSession.liveRechecks = appContext
             .getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
             .getBoolean("nav_live_rechecks", true)
@@ -2674,7 +2672,7 @@ class MapViewModel @Inject constructor(
     }
     /** The user's search while the list shows the "open now" wording of it, else null. */
     private var openNowBase: String? = null
-    init { app.vela.ui.SearchActions.openNow = ::searchOpenNow }
+    private fun offerOpenNow() { app.vela.ui.SearchActions.openNow = ::searchOpenNow }
 
     /** The words the "Open now on by default" setting asks for [q] (#1027). */
     private fun openNowAsked(q: String): String =
@@ -4103,7 +4101,7 @@ class MapViewModel @Inject constructor(
     /** The link stop being searched for, -1 when none. */
     private var linkFindSlot = -1
 
-    init { LinkTrip.find = ::findLinkStop; LinkTrip.pickStart = ::beginPickOrigin }
+    private fun offerLinkTrip() { LinkTrip.find = ::findLinkStop; LinkTrip.pickStart = ::beginPickOrigin }
 
     /** "Search for it" on a stop the link named and nothing answered for: the stop search opens
      *  on the link's own words, and the pick lands where the link had the stop ([addStop]). */
@@ -7098,13 +7096,13 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(lists = lists, selected = null) }
     }
 
-    init {
+    private fun offerParking() {
         app.vela.ui.ParkingActions.saveHere = ::saveParkingSpot
         app.vela.ui.ParkingActions.saveAt = ::saveParkingAt
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }
-    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
+    private fun offerPlaceActions() { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
         // The camera chip's ask for this trip ends with the directions.
         viewModelScope.launch {
             _state.map { it.directionsOpen }.distinctUntilChanged().collect { open -> if (!open) cameraRoutePlan.clearAsk() }
@@ -7138,7 +7136,7 @@ class MapViewModel @Inject constructor(
 
     /** Saves the open place a few seconds after it stops changing: what was actually loaded for
      *  it and nothing more (no extra request is made so that there is something to store). */
-    init {
+    private fun keepViewedPlaces() {
         viewModelScope.launch {
             _state.map { Triple(it.selected, it.reviews, it.offline) }.distinctUntilChanged().collectLatest { (sel, reviews, off) ->
                 if (sel == null || sel.featureId == null || off || !app.vela.ui.OfflinePlaces.on.value || app.vela.ui.GoogleFree.on.value) return@collectLatest
@@ -7844,7 +7842,7 @@ class MapViewModel @Inject constructor(
         route(_state.value.travelMode)
     }
 
-    init {
+    private fun offerDriveActions() {
         app.vela.ui.nav.DriveActions.setAvoid = ::setDriveAvoid
         app.vela.ui.nav.DriveActions.rememberNow = ::rememberDriveOptions
         app.vela.ui.nav.DriveActions.satelliteToggled = ::onSatelliteToggled
@@ -9028,12 +9026,6 @@ class MapViewModel @Inject constructor(
     }
 
     private val settingsPrefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-
-    // Seeded HERE, not in the main init block above: Kotlin runs property initializers and init
-    // blocks in DECLARATION order, and `settingsPrefs` is declared this far down the class, so an
-    // early caller reads it as null and the app dies on launch before the map ever draws. Any
-    // future pref read that has to happen at construction belongs after this line too.
-    init { refreshRouteBar(); scheduleAutoRegionPatches() }
 
     /**
      * "Update downloaded regions" doing what it says. When the setting allows the current
@@ -10514,8 +10506,8 @@ class MapViewModel @Inject constructor(
 
     // A page over the whole map (MapHidden): the fan-out under way and the neighbor warm-up stop,
     // and when the map shows again the view is asked for once more through the usual gates.
-    // Dispatched, not immediate, so it never runs before the properties below exist.
-    init {
+    // Dispatched, not immediate, so it does not run inside the constructor.
+    private fun pauseAmbientWhileHidden() {
         viewModelScope.launch(Dispatchers.Main) {
             androidx.compose.runtime.snapshotFlow { MapHidden.now }.collect { hidden ->
                 if (hidden) {
@@ -12921,6 +12913,22 @@ class MapViewModel @Inject constructor(
             .callTimeout(java.time.Duration.ZERO)
             .readTimeout(java.time.Duration.ofSeconds(120))
             .build()
+    }
+
+    // The only init block, below every property: what starts here runs at once (`Main.immediate`) or on
+    // another thread, and to it a property declared below an init block is still null (a `by lazy` one
+    // throws and ends the app). InitOrderTest keeps it so.
+    init {
+        startUp()
+        offerOpenNow()
+        offerLinkTrip()
+        offerParking()
+        offerPlaceActions()
+        keepViewedPlaces()
+        offerDriveActions()
+        refreshRouteBar()
+        scheduleAutoRegionPatches()
+        pauseAmbientWhileHidden()
     }
 
     companion object {
