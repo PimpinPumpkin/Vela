@@ -5658,7 +5658,10 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   bake, with Overpass as the fallback only where no region exists.
 - Same-kind nodes within `CONTROLS_CLUSTER_M` (45 m) merge to their centroid. OSM maps one node
   per approach, and at 30 m a wide four-way drew two lights.
-- Icon size runs from 0.98 at z15.5 to 1.95 at z19.
+- A light's or a stop sign's icon size runs from 0.98 at z15.5 to 1.95 at z19. A level crossing and a speed hump are
+  discs of 21 dp (`ROAD_AID_DP`) on every screen, at every zoom.
+- Level crossings and speed humps are drawn in a drive only; the browse map shows the rails alone, as Google's does.
+- The plate reader and speed camera badges are never under 12 dp (`cameraBadgeSize`).
 - The browse map fetches them from z16 and draws them from `CONTROLS_BROWSE_SHOW_ZOOM` (z19).
   Navigation draws from z15.4, just under the camera's 15.5 floor (`NavFraming.ZOOM_FLOOR`).
   With Zoom to the next turn the camera goes as far out as z12, where they do not draw.
