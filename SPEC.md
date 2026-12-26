@@ -1140,6 +1140,7 @@ the page fills it after load, and a small stub sits beside it.
 | Performance > Load all photos and reviews | `FullPlaceLoad`, `place_full_load`, off | every tap runs the full photo walk and scrapes up to 50 reviews at once |
 | Places > Load reviews only when I tap | `ReviewsOnTap`, `reviews_on_tap`, off | a Show reviews button replaces the scroll trigger (`reviewsAwaitingTapFor`, `loadReviewsNow`); the rating card's Show reviews on the overview counts as that tap and opens the tab loading (issue #845); overrides `FullPlaceLoad` for reviews |
 | Places > Load photos only when I tap | `PhotosOnTap`, `photos_on_tap`, off | the photo request waits for a Show photos button (`photosAwaitingTapFor`, `loadPhotosNow`) |
+| Places > Get the drive as a place opens | `DriveAheadPref`, `route_with_place`, on | off asks for the route at the tap on Directions, as before (4.1) |
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
@@ -1220,6 +1221,14 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
 ### 4.1 Which source answers
 
 `GoogleMapsDataSource.directions` serves every route request from five sources.
+
+**Asked with the place page** (`DriveAhead`): 0.4 s after a place page opens, when the last
+directions were by car, one Google request is made for the drive there (not offline, without Google,
+under Low data, at 5 m/s or more, for 500 km in a straight line, with "Live traffic only when I
+tap" on, for the parked car or a drawn shape, or with `DriveAheadPref` off). It is kept 5 minutes or 150 m.
+A tap on Directions paints it at once as provisional routes (a line of over 2,000 points thinned
+for this first paint), and the full request takes that answer in place of asking Google again
+(`ReadyDrive`); the named turns replace the first paint when they are in.
 
 | Source | What it is |
 | --- | --- |
