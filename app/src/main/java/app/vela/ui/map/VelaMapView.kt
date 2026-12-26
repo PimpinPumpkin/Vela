@@ -1211,6 +1211,10 @@ fun VelaMapView(
     val twoDown = remember { booleanArrayOf(false) }
     val navUserTilt = remember { doubleArrayOf(Double.NaN) } // shove-set tilt override (like navUserZoom)
     val browseUserTilt = remember { doubleArrayOf(Double.NaN) } // kept until the compass is tapped or a drive starts
+    val turnBegan = remember { arrayOf<() -> Unit>({}) } // what a two-finger turn does to the follow, set with the map's listeners
+    // The bearing two fingers turned the map to while it follows the dot (NaN = north). Infinite: the follow takes the one it finds
+    // once the fingers are gone. Lasts until the follow ends, the locate button or the compass.
+    val browseUserTurn = remember { doubleArrayOf(Double.NaN) }
     val browseZoomGoal = remember { doubleArrayOf(Double.NaN) } // locate-tap standard zoom, eased by the browse ticker
     val browseFlying = remember { booleanArrayOf(false) } // cold-engage flight in progress - ticker parks until it lands
     // Has this follow SESSION already engaged? The cold-engage fly-to-street-zoom below must run
@@ -1408,8 +1412,8 @@ fun VelaMapView(
     // DRAWING: a finger that comes down on a drawn point owns the gesture. Dragging moves the
     // point, a plain tap removes it; anything else falls through to the map (pan, zoom, and the
     // tap that adds a point). The listener sees the touch before the map's own gestures.
-    // The zoom gestures (MapZoomGestures) see what the drawing leaves. With "Smooth zoom" off they
-    // are MapLibre's, and its scale listener runs the same hooks.
+    // Vela's gestures (MapTwoFingers, MapZoomGestures) see what the drawing leaves. With "Smooth zoom"
+    // off they are MapLibre's. A pinch reports through MapLibre's scale listener either way.
     // The same effect lends the voice search's retry the loaded street names (VoiceStreetRetry).
     val smoothZoom = app.vela.ui.SmoothZoom.on.value
     DisposableEffect(mapView, mapRef, smoothZoom) {
@@ -1428,7 +1432,7 @@ fun VelaMapView(
                     overviewLive[0] = false
                     browseZoomGoal[0] = Double.NaN // fingers beat a pending locate-tap zoom
                     val turn = map.gesturesManager.rotateGestureDetector
-                    if (!turn.isInProgress) turn.angleThreshold = TURN_START_PINCHING_DEG
+                    if (!smoothZoom && !turn.isInProgress) turn.angleThreshold = TURN_START_PINCHING_DEG // else TwoFingers decides
                 }
                 // Capture the zoom CONTINUOUSLY (not only on end) so the override is set even
                 // if the end callback is missed; we keep FOLLOWING at it and never detach.
@@ -1453,13 +1457,22 @@ fun VelaMapView(
                         zoomOverride.value(true)
                     }
                     scaling[0] = false
-                    map.gesturesManager.rotateGestureDetector.angleThreshold = TURN_START_DEG
+                    if (!smoothZoom) map.gesturesManager.rotateGestureDetector.angleThreshold = TURN_START_DEG
                 }
-                override fun following() = (navModeHolder.value && navFollowingHolder.value) || driveFollowingHolder.value
                 override fun onSettle() { zoomSettling[0] = true }
             }
-            val zoomGestures = if (smoothZoom) MapZoomGestures(map, mapView, zoomHooks) else null
-            val scaleListener = if (smoothZoom) null else object : MapLibreMap.OnScaleListener {
+            val twoFingers = if (!smoothZoom) null else MapTwoFingers(map, mapView, object : MapTwoFingers.Host {
+                // Not in a drive: there the camera keeps the car in place itself.
+                override fun followedDot(): android.graphics.PointF? =
+                    if (navModeHolder.value || browseDot[0].isNaN()) null
+                    else map.projection.toScreenLocation(MLLatLng(browseDot[0], browseDot[1]))
+                override fun turnStarted() = turnBegan[0]()
+                override fun zoomStarted() = zoomHooks.onZoomBegin()
+                override fun zoomed() = zoomHooks.onZoom()
+                override fun zoomEnded() = zoomHooks.onZoomEnd()
+            })
+            val zoomGestures = twoFingers?.let { two -> MapZoomGestures(map, mapView, zoomHooks) { two.allowsFling(it) } }
+            val scaleListener = object : MapLibreMap.OnScaleListener {
                 override fun onScaleBegin(detector: StandardScaleGestureDetector) = zoomHooks.onZoomBegin()
                 override fun onScale(detector: StandardScaleGestureDetector) = zoomHooks.onZoom()
                 override fun onScaleEnd(detector: StandardScaleGestureDetector) = zoomHooks.onZoomEnd()
@@ -1497,12 +1510,16 @@ fun VelaMapView(
                     android.view.MotionEvent.ACTION_CANCEL -> if (held < 0) false else { held = -1; true }
                     else -> held >= 0 // a second finger while a point is held: ignored
                 }
-                drawTook || zoomGestures?.onTouch(ev) == true
+                if (drawTook) true else {
+                    twoFingers?.onTouch(ev)
+                    zoomGestures?.onTouch(ev) == true
+                }
             }
             onDispose {
                 mapView.setOnTouchListener(null)
                 zoomGestures?.release()
-                scaleListener?.let { map.removeOnScaleListener(it) }
+                twoFingers?.release()
+                map.removeOnScaleListener(scaleListener)
                 // The switch can flip in mid-zoom, and the end of that zoom is never told.
                 scaling[0] = false
                 zoomSettling[0] = false
@@ -3075,6 +3092,7 @@ fun VelaMapView(
     // driveFollowing so it only spins while the user is actually being followed; a pan drops the
     // flag and this relaunches into the reset branch, handing the source back to applyData.
     LaunchedEffect(navMode, driveFollowing) {
+        browseUserTurn[0] = Double.NaN
         if (navMode || !driveFollowing) {
             browseBeam[0] = Float.NaN   // applyData paints the raw fix again once we're not following
             browseCam[0] = Double.NaN
@@ -3312,11 +3330,13 @@ fun VelaMapView(
                     // that isn't a follow-dropping gesture) was invisible to it and the map stayed
                     // rotated (user drive 2026-07-14). Reading the real values each frame
                     // self-corrects no matter where the rotation came from; the built-in compass
-                    // shows while it settles and fades at north. A manual rotate is a gesture,
-                    // which drops follow, so fingers still win.
-                    val realBrg = ((cp.bearing + 540.0) % 360.0) - 180.0 // signed, eases to 0
+                    // shows while it settles and fades at north. A turn by two fingers is kept
+                    // (browseUserTurn); with "Smooth zoom" off it drops the follow instead.
+                    if (browseUserTurn[0].isInfinite()) browseUserTurn[0] = cp.bearing
+                    val home = if (browseUserTurn[0].isNaN()) 0.0 else browseUserTurn[0]
+                    val realBrg = ((cp.bearing - home + 540.0) % 360.0) - 180.0 // signed, eases to 0
                     attSettling = kotlin.math.abs(realBrg) > 0.15 || kotlin.math.abs(tiltGoal - cp.tilt) > 0.15
-                    browseAtt[0] = realBrg * (if (snapAtt) 0.0 else 1.0 - k)
+                    browseAtt[0] = home + realBrg * (if (snapAtt) 0.0 else 1.0 - k)
                     browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * (if (snapAtt) 1.0 else k)
                 }
             } else {
@@ -4937,7 +4957,7 @@ fun VelaMapView(
                     // time the camera first moves, onZoomBegin/onShoveBegin has set the flag:
                     // the ordering the nav listener already relies on. gestureMove stays set
                     // either way so "Search this area" still keys off a zoom change.
-                    if (gestureMove[0] && !scaling[0] && !shoving[0] && twoFingerMove[0] == 0f) userPan.value()
+                    if (gestureMove[0] && !scaling[0] && !shoving[0] && twoFingerMove[0] == 0f && !browseUserTurn[0].isInfinite()) userPan.value()
                 }
                 // Tell a PAN from a PINCH during nav (the move-started reason can't): a pan
                 // detaches the follow-camera so you can look around (the Re-center button
@@ -4946,7 +4966,8 @@ fun VelaMapView(
                 // so it can't fight your fingers; on release we adopt your zoom as the override.
                 map.addOnMoveListener(object : MapLibreMap.OnMoveListener {
                     override fun onMoveBegin(detector: MoveGestureDetector) {
-                        twoFingerMove[0] = if (detector.pointersCount >= 2) 1f else 0f
+                        // While following, MapTwoFingers has already held the drag back this long.
+                        twoFingerMove[0] = if (detector.pointersCount >= 2 && map.uiSettings.focalPoint == null) 1f else 0f
                         twoFingerMove[1] = 0f
                     }
                     // Detach on a genuine PAN — decided in onMove, NOT onMoveBegin: by the time
@@ -4977,21 +4998,29 @@ fun VelaMapView(
                     }
                     override fun onMoveEnd(detector: MoveGestureDetector) { twoFingerMove[0] = 0f }
                 })
-                // Turning the map by hand is taking the camera: the browse follow lets go (it would
-                // ease the bearing straight back). The two-finger wait above no longer does it.
+                // Turning the map by hand: the browse follow goes on about the dot at the new bearing. Not
+                // while driving, where the map's turn is the follow's own, and not with "Smooth zoom"
+                // off, where the map turns about the fingers: there the follow lets go.
+                turnBegan[0] = {
+                    if (!navModeHolder.value) {
+                        if (app.vela.ui.SmoothZoom.on.value && !browseDot[0].isNaN() && browseDrive[1] < 0.5) browseUserTurn[0] = Double.POSITIVE_INFINITY
+                        else userPan.value()
+                    }
+                }
                 val turnEnded = booleanArrayOf(false)
                 map.addOnRotateListener(object : MapLibreMap.OnRotateListener {
                     override fun onRotateBegin(detector: org.maplibre.android.gestures.RotateGestureDetector) {
-                        if (!navModeHolder.value) userPan.value()
+                        turnBegan[0]()
                     }
                     override fun onRotate(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
                     // Checked once the camera rests (the idle listener below), because the
                     // turn's fling runs on after this call.
+                    // Only MapLibre's own turns: TwoFingers begins none by a pinch's wobble.
                     override fun onRotateEnd(detector: org.maplibre.android.gestures.RotateGestureDetector) {
-                        turnEnded[0] = !navModeHolder.value
+                        turnEnded[0] = !navModeHolder.value && !app.vela.ui.SmoothZoom.on.value
                     }
                 })
-                // Pinch zoom and one-finger zoom: set up with the touch listener (MapZoomGestures, or
+                // Pinch zoom and one-finger zoom: set up with the touch listener (MapTwoFingers and MapZoomGestures, or
                 // MapLibre's own with "Smooth zoom" off).
                 // Two-finger TILT (shove). Without this the nav ticker kept writing its own tilt
                 // every frame and the gesture jittered and lost (user 2026-07-15). The shove flag
@@ -5595,6 +5624,7 @@ fun VelaMapView(
                         return null
                     }
                     findCompass(mapView)?.setOnClickListener {
+                        browseUserTurn[0] = Double.NaN
                         if (!onCompassTapHolder.value()) {
                             // North up and flat, and the kept tilt is let go (Google's compass does both).
                             browseUserTilt[0] = Double.NaN
@@ -6170,6 +6200,7 @@ fun VelaMapView(
                         // 2026-07-15: "doesn't bring me back to the standard zoom consistently").
                         // Hand the ticker a zoom GOAL instead; it eases position and zoom together.
                         browseZoomGoal[0] = zoom
+                        browseUserTurn[0] = Double.NaN
                     } else {
                         flightDepth[0]++
                         map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(t.lat, t.lng), zoom), 500, flightCb())
