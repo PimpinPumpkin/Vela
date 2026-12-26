@@ -169,6 +169,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
   net/            GoogleTransport (the Cronet hook, AgedSession)
   location/       LocationProvider (AOSP), HeadingProvider, MotionProvider, SpeedKalman,
                   AlongRouteFilter, DemoTrace
+  hazard/         WorldAlertFeeds, WorldAlertParser, NwsAlertsParser, EcccAlertsParser, HazardPolicy, HazardText
+                  (weather warnings, 4.9b; read by data/HazardClient; nothing calls them yet)
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
                   AheadAlerts, LimitDrops, ExitLabel
@@ -5942,6 +5944,36 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9b Weather warnings
+
+`core/hazard` and `core/data/HazardClient` read official weather warnings around the world, all without a key. Nothing
+in the app asks for them yet.
+
+- United States. `fetchNwsList` asks the National Weather Service (`api.weather.gov/alerts/active`) for warnings of
+  CAP severity Moderate or worse. Many name zones and carry no outline; `fetchNwsZoneBatch` reads those from the map
+  service the NWS draws its own warning map from, 80 forecast, fire or marine zones or 40 counties a request
+  (`NwsZoneQueries`), generalized to about 1 km. `fetchNwsPoint` asks for one point.
+- National feeds (`WorldAlertFeeds.ALL`, 68 adapters, read by `fetchWorld`), each with a coverage box a view has to
+  meet: 38 MeteoAlarm countries through MeteoAlarm's own map service (at most 6 requests in flight, 30 warning
+  texts a pass), Environment and Climate Change Canada, Japan, Victoria and the Bureau of Meteorology in Australia,
+  Taiwan, Brazil, South Africa, Indonesia, Mexico, Chile, Colombia, Argentina, Panama, Costa Rica, New Zealand,
+  Korea, Hong Kong, Macao, Singapore (two), India, Thailand, Saudi Arabia, Kuwait, Jordan, Sri Lanka, the Maldives,
+  Timor-Leste, and GDACS for orange and red cyclones and floods where no national feed is. A list feed reads its
+  newest files (20, fewer for the large ones). A file with no outline is not drawn, so no area is made up from its
+  name. `EonetParser` and `GdacsParser` read the two world overview feeds.
+- A feed in another language gets an English title from its structured fields (`WorldAlertEnglish`), and keeps the
+  original text and its language for a "Show original".
+- `au_bom_areas.tsv` (936 KB) has the outlines of the Bureau of Meteorology's warning areas, simplified to about
+  3 km. It is read line by line, so only the areas in force are parsed.
+- Every call reads through a byte limit and returns null when the service failed, so a failure never reads as "no
+  warnings". `weatherWarningServers` in the remote settings (section 11) moves a server or switches it off.
+- `HazardPolicy.isShown` and `WorldAlertRules.isShown` keep Moderate or worse and drop statements, outlooks and end
+  notices. `peekAlerts` picks what a view shows: outlines that meet it, the one over you first, then the worst, then the
+  nearest, and none when the view is wider than 1,500 km. `enforceVertexBudget` simplifies outlines, and outlines across
+  the antimeridian are one shape.
+- `HazardBadge` names the map badge of a warning, `HazardTones` the chip colors for severity, urgency and certainty, and
+  `HazardCacheCodec` writes a list to disk and back. `HazardText` lays the text out and leaves the issuer's words alone.
 
 ### 4.10 Trips, replay and demo mode
 
@@ -12615,6 +12647,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - `transitLineColors`: colors for transit lines whose feed has none, by agency and line (section
   8, Stops and boards). An agency in the bundle replaces that agency's compiled lines; the other
   agencies keep theirs. A value that is not a color is skipped.
+- `weatherWarningServers`: replacement servers for the weather warnings (4.9b) by host, such as
+  `api.weather.gov`. An empty address switches one off; one that is not a plain https server is dropped.
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.

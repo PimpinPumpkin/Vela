@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+    <identifier>avisossmn-LLuvias-490</identifier>
+    <sender>smn.conagua.gob.mx</sender>
+    <sent>2026-11-24T11:00:00-06:00</sent>
+    <status>Actual</status>
+    <msgType>Alert</msgType>
+    <scope>Public</scope>
+    <code>01</code>
+    <info>
+        <language>es-MX</language>
+        <category>Met</category>
+        <event>Aviso de lluvias</event>
+        <responseType>Execute</responseType>
+        <urgency>Future</urgency>
+        <severity>Moderate</severity>
+        <certainty>Possible</certainty>
+        <effective>2026-11-24T11:00:00-06:00</effective>
+        <expires>2026-11-25T06:00:00-06:00</expires>
+        <senderName>Servicio Meteorológico Nacional</senderName>
+        <headline>Frente núm. 8 y canal de baja presión</headline>
+        <description>Durante este día, se prevén lluvias puntuales intensas (75 a 150 mm) con descargas eléctricas y rachas de viento.</description>
+        <instruction>Extremar precauciones a la población en general en las zonas de los estados mencionados y atender las recomendaciones emitidas por las autoridades del Sistema Nacional de Protección Civil, en cada entidad.</instruction>
+        <web>https://smn.conagua.gob.mx/</web>
+        <contact>webmaster.smn@conagua.gob.mx</contact>
+        <parameter>
+            <valueName>layer:Google:Region:0.1</valueName>
+            <value>Golfo de México, Pacifico Sur, Mesa de Norte</value>
+        </parameter>
+        <area>
+            <areaDesc>QROO, YUC</areaDesc>
+            <polygon>20.95631,-88.27515 20.51193,-88.19275 20.24158,-87.45941 20.54279,-87.30286 20.83571,-86.98975 21.13318,-86.85791 21.41472,-87.00073 21.39426,-87.22595 21.45051,-87.54456 21.57827,-88.12683 20.95631,-88.27515</polygon>
+        </area>
+    </info>
+</alert>
