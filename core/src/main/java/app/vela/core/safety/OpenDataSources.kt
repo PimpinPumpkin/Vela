@@ -30,7 +30,26 @@ class SocrataTable(
     val lagMonths: Int = 0,
     val numericBox: Boolean = false,
     val pointCoords: Boolean = false,
+    /** The case number of a table with one row per person involved: a case counts once per category (Kansas City: 3,305 robbery rows of 2025 are 1,045 cases, the FBI has 1,036). */
+    val caseField: String? = null,
 )
+
+/**
+ * The ids of a source that opens a new table every January. [known] are the years in the code; a later year of the window is looked up in the portal's own list ([find]) and kept, and while it is
+ * not there (Kansas City opened 2026 on January 7) asked for again after a day: until then the known tables answer, and twelve months reach back into them.
+ */
+class YearTables(private val known: Map<Int, String>, private val clock: () -> Long = System::currentTimeMillis, private val find: suspend (Int) -> String?) {
+    private val found = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    private val asked = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
+    suspend fun ids(window: SafetyWindow): List<String> = (window.priorStart.year..window.end.year).mapNotNull { y -> known[y] ?: found[y] ?: look(y) }
+
+    private suspend fun look(y: Int): String? {
+        if (y < known.keys.max() || asked[y]?.let { clock() - it in 0 until 24L * 3_600_000 } == true) return null
+        asked[y] = clock()
+        return find(y)?.also { found[y] = it }
+    }
+}
 
 /**
  * Socrata open-data portals (NYC, Chicago, San Francisco, Seattle): `within_circle` over the 24 months before the
@@ -45,9 +64,11 @@ class SocrataSource(
     private val fetcher: SafetyFetcher,
     private val tables: List<SocrataTable>,
     private val tracked: Set<SafetyCategory> = ALL_CATEGORIES,
+    /** The tables of a window, for a portal with one table a year ([YearTables]); null = [tables] whatever the date. */
+    private val yearly: (suspend (SafetyWindow) -> List<SocrataTable>)? = null,
 ) : SafetySource {
     fun url(t: SocrataTable, req: SafetyRequest): String {
-        val sel = (listOf(t.dateField, t.latField, t.lngField) + t.textFields + listOfNotNull(t.timeField)).distinct().joinToString(",")
+        val sel = (listOf(t.dateField, t.latField, t.lngField) + t.textFields + listOfNotNull(t.timeField, t.caseField)).distinct().joinToString(",")
         val end = req.window.end.minusMonths(t.lagMonths.toLong())
         val where = spatial(t, req) +
             " AND ${t.dateField} >= '${req.window.priorStart.minusMonths(t.lagMonths.toLong())}T00:00:00' AND ${t.dateField} <= '${end}T23:59:59'"
@@ -67,9 +88,10 @@ class SocrataSource(
 
     override suspend fun load(req: SafetyRequest): SafetyData? {
         val records = ArrayList<CrimeRecord>()
+        val cases = HashSet<Pair<String, SafetyCategory>>()
         var truncated = false
         var lag = 0
-        for (t in tables) {
+        for (t in yearly?.invoke(req.window) ?: tables) {
             lag = maxOf(lag, t.lagMonths)
             val rows = fetcher.get(url(t, req))?.let { parseArray(it) } ?: return null
             if (rows.size >= LIMIT) truncated = true
@@ -79,6 +101,7 @@ class SocrataSource(
                 val (lat, lng) = pointOf(o, t) ?: continue
                 val text = t.textFields.mapNotNull { o.s(it) }.joinToString(" ")
                 val m = OffenceMapper.map(text) ?: continue
+                if (t.caseField?.let { o.s(it) }?.let { cases.add(it to m.category) } == false) continue
                 val hour = t.timeField?.let { clockHour(o.s(it)) } ?: isoHour(o.s(t.dateField))
                 records += CrimeRecord(lat, lng, m.category, day, hour, m.weapon)
             }
@@ -93,11 +116,11 @@ class SocrataSource(
 
     override suspend fun cityTotals(window: SafetyWindow): Map<SafetyCategory, Int>? {
         val totals = HashMap<SafetyCategory, Int>()
-        for (t in tables) {
+        for (t in yearly?.invoke(window) ?: tables) {
             val grp = t.textFields.joinToString(",")
             val lag = t.lagMonths.toLong()
             val where = "${t.dateField} >= '${window.currentStart.minusMonths(lag)}T00:00:00' AND ${t.dateField} <= '${window.end.minusMonths(lag)}T23:59:59'"
-            val url = "https://${t.domain}/resource/${t.id}.json?\$select=${enc("$grp,count(*) as n")}&\$where=${enc(where)}&\$group=${enc(grp)}&\$limit=$LIMIT"
+            val url = "https://${t.domain}/resource/${t.id}.json?\$select=${enc("$grp,count(${t.caseField?.let { "distinct $it" } ?: "*"}) as n")}&\$where=${enc(where)}&\$group=${enc(grp)}&\$limit=$LIMIT"
             val rows = fetcher.get(url)?.let { parseArray(it) } ?: return null
             for (e in rows) {
                 val o = e as? JsonObject ?: continue

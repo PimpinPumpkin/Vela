@@ -7,7 +7,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -36,15 +35,21 @@ internal object NorthAmericaTables {
         listOf("nibr_code", "nibr_description"), null, 0, numericBox = true,
     )
 
+    // Dallas and Kansas City have no latitude and longitude columns: asking for them is an error, so the point column is asked for in their place (found by the live check of 2026-12-25).
     fun dallas() = SocrataTable(
-        "www.dallasopendata.com", "qv6i-rri7", "date1", "latitude", "longitude", "geocoded_column",
+        "www.dallasopendata.com", "qv6i-rri7", "date1", "geocoded_column", "geocoded_column", "geocoded_column",
         listOf("offincident", "signal", "nibrs_crime"), "time1", pointCoords = true,
     )
 
-    fun kcmo() = SocrataTable(
-        "data.kcmo.org", "f7wj-ckmw", "from_date", "latitude", "longitude", "location",
-        listOf("offense", "description"), "from_time", pointCoords = true,
+    /** One table a year ("KCPD Crime Data <year>"): [kcmoYears] finds the next ones in the portal's catalog. */
+    fun kcmo(id: String = "f7wj-ckmw") = SocrataTable(
+        "data.kcmo.org", id, "from_date", "location", "location", "location",
+        listOf("offense", "description"), "from_time", pointCoords = true, caseField = "report",
     )
+    fun kcmoYears(fetcher: SafetyFetcher, known: Map<Int, String> = mapOf(2025 to "dmnp-9ajg", 2026 to "f7wj-ckmw")) = YearTables(known) { y ->
+        val list = fetcher.get("https://data.kcmo.org/api/catalog/v1?domains=data.kcmo.org&search_context=data.kcmo.org&only=dataset&limit=5&q=${enc("KCPD Crime Data $y")}")?.let { parseObject(it) }
+        (list?.get("results") as? JsonArray)?.mapNotNull { (it as? JsonObject)?.get("resource") as? JsonObject }?.firstOrNull { it.s("name")?.trim() == "KCPD Crime Data $y" }?.s("id")
+    }
 
     fun cincinnati() = SocrataTable(
         "data.cincinnati-oh.gov", "t9kw-3jfx", "eventdate", "lat_x", "lon_x", null,
@@ -194,17 +199,16 @@ internal object NorthAmericaLayers {
         ),
     )
 
-    fun dc2025() = ArcGisLayer(
-        "https://maps2.dcgis.dc.gov/dcgis/rest/services/FEEDS/MPD/FeatureServer/7",
-        "REPORT_DAT", listOf("OFFENSE"),
-        tracked = TRACKED_VRV,
-    )
+    private const val DC = "https://maps2.dcgis.dc.gov/dcgis/rest/services/FEEDS/MPD/FeatureServer"
 
-    fun dc2026() = ArcGisLayer(
-        "https://maps2.dcgis.dc.gov/dcgis/rest/services/FEEDS/MPD/FeatureServer/41",
-        "REPORT_DAT", listOf("OFFENSE"),
-        tracked = TRACKED_VRV,
-    )
+    /** One layer a year ("Crime Incidents - <year>"): [dcYears] finds the next ones in the service's own list. */
+    fun dc(id: String) = ArcGisLayer("$DC/$id", "REPORT_DAT", listOf("OFFENSE"), tracked = TRACKED_VRV)
+    fun dc2025() = dc("7")
+    fun dc2026() = dc("41")
+    fun dcYears(fetcher: SafetyFetcher) = YearTables(mapOf(2025 to "7", 2026 to "41")) { y ->
+        (fetcher.get("$DC?f=json")?.let { parseObject(it) }?.get("layers") as? JsonArray)?.mapNotNull { it as? JsonObject }
+            ?.firstOrNull { it.s("name")?.trim() == "Crime Incidents - $y" }?.get("id").dbl()?.toInt()?.toString()
+    }
 }
 
 /**
@@ -225,9 +229,8 @@ class BostonSource(
     private fun box(req: SafetyRequest): String {
         val dLat = req.radiusM / 110_574.0
         val dLng = req.radiusM / (111_320.0 * kotlin.math.cos(Math.toRadians(req.center.lat.coerceIn(-85.0, 85.0))))
-        fun f(d: Double) = "%.6f".format(java.util.Locale.ROOT, d)
-        return "CAST(NULLIF(\"Lat\", '') AS FLOAT) >= ${f(req.center.lat - dLat)} AND CAST(NULLIF(\"Lat\", '') AS FLOAT) <= ${f(req.center.lat + dLat)}" +
-            " AND CAST(NULLIF(\"Long\", '') AS FLOAT) >= ${f(req.center.lng - dLng)} AND CAST(NULLIF(\"Long\", '') AS FLOAT) <= ${f(req.center.lng + dLng)}"
+        // The coordinates are text and the portal allows no NULLIF any more (403, "Not authorized to call function"): compared as text, exact because every one has two digits before the point.
+        return textRange("\"Lat\"", req.center.lat - dLat, req.center.lat + dLat) + " AND " + textRange("\"Long\"", req.center.lng - dLng, req.center.lng + dLng)
     }
 
     private fun dates(from: LocalDate, to: LocalDate) = "\"OCCURRED_ON_DATE\" >= '$from' AND \"OCCURRED_ON_DATE\" < '${to.plusDays(1)}'"
@@ -239,13 +242,30 @@ class BostonSource(
         return (root["result"] as? JsonObject)?.get("records") as? JsonArray
     }
 
+    /**
+     * The last day whose reports carry a position: the portal stopped placing them on 2026-10-28 while the reports went on (Oct 27: 224 of 253, Oct 28: 2 of 248, then none). The twelve months
+     * then end on that day, for the place and for the city alike. [end] when the positions run to within two weeks of the newest report, or when the count does not answer.
+     */
+    private suspend fun placedTo(end: LocalDate): LocalDate {
+        val days = query(
+            "SELECT left(\"OCCURRED_ON_DATE\",10) AS d,count(\"Lat\") AS p,count(*) AS n FROM \"$resourceId\" WHERE \"OCCURRED_ON_DATE\" >= '${end.minusDays(120)}' GROUP BY 1 ORDER BY 1",
+        )?.mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            Triple(isoDay(o.s("d")) ?: return@mapNotNull null, o["p"].dbl() ?: return@mapNotNull null, o["n"].dbl() ?: return@mapNotNull null)
+        }.orEmpty()
+        if (days.isEmpty()) return end
+        val last = days.lastOrNull { (_, placed, all) -> placed * 2 >= all }?.first ?: return end.minusDays(120)
+        return if (days.last().first - last > 14) LocalDate.ofEpochDay(last) else end
+    }
+
     fun sql(req: SafetyRequest): String =
         "SELECT \"OFFENSE_DESCRIPTION\",\"OCCURRED_ON_DATE\",\"Lat\",\"Long\",\"HOUR\",\"SHOOTING\" FROM \"$resourceId\" " +
             "WHERE ${dates(req.window.priorStart, req.window.end)} AND ${box(req)} " +
             "ORDER BY \"OCCURRED_ON_DATE\" DESC LIMIT $LIMIT"
 
     override suspend fun load(req: SafetyRequest): SafetyData? {
-        val rows = query(sql(req)) ?: return null
+        val to = placedTo(req.window.end)
+        val rows = query(sql(SafetyRequest(req.center, SafetyWindow(to), req.radiusM))) ?: return null
         val records = ArrayList<CrimeRecord>()
         for (e in rows) {
             val o = e as? JsonObject ?: continue
@@ -259,15 +279,19 @@ class BostonSource(
         }
         if (records.isEmpty()) return null
         val truncated = rows.size >= LIMIT
+        if (to == req.window.end) return PointData(id, records, req.window.periodLabel(), monthsCovered = 12, priorYearCovered = !truncated, truncated = truncated, tracked = TRACKED)
+        val from = to.minusMonths(12).plusDays(1)
+        val day = SafetyScorer.monthLabel(to).substringBefore(' ') + " " + to.dayOfMonth
         return PointData(
-            id, records, req.window.periodLabel(),
-            monthsCovered = 12, priorYearCovered = !truncated, truncated = truncated, tracked = TRACKED,
+            id, records, "${SafetyScorer.monthLabel(from.plusDays(14))} to $day, ${to.year}",
+            monthsCovered = 12, priorYearCovered = !truncated, truncated = truncated, currentFromDay = from.toEpochDay(), tracked = TRACKED, span = "in the 12 months to $day",
         )
     }
 
     override suspend fun cityTotals(window: SafetyWindow): Map<SafetyCategory, Int>? {
+        val placed = SafetyWindow(placedTo(window.end))
         val sql = "SELECT \"OFFENSE_DESCRIPTION\", count(*) AS n FROM \"$resourceId\" " +
-            "WHERE ${dates(window.currentStart, window.end)} AND \"Lat\" IS NOT NULL AND \"Lat\" <> '' AND \"Lat\" <> '0' " +
+            "WHERE ${dates(placed.currentStart, placed.end)} AND \"Lat\" IS NOT NULL AND \"Lat\" <> '' AND \"Lat\" <> '0' " +
             "GROUP BY \"OFFENSE_DESCRIPTION\" ORDER BY n DESC LIMIT $LIMIT"
         val totals = HashMap<SafetyCategory, Int>()
         for (e in query(sql) ?: return null) {
@@ -301,13 +325,15 @@ class MultiArcGisSource(
     private val fetcher: SafetyFetcher,
     private val layers: List<ArcGisLayer>,
     private val priorStartMin: LocalDate? = null,
+    /** The layers of a window, for a service with one layer a year ([YearTables]); null = [layers] whatever the date. */
+    private val yearly: (suspend (SafetyWindow) -> List<ArcGisLayer>)? = null,
 ) : SafetySource {
     private val one = ArcGisSource(id, attribution, fetcher, layers.first())
 
     override suspend fun load(req: SafetyRequest): SafetyData? {
         val records = ArrayList<CrimeRecord>()
         var truncated = false
-        for (layer in layers) {
+        for (layer in yearly?.invoke(req.window) ?: layers) {
             val (rows, capped) = one.pageLayer(layer, req.window.priorStart, req.window.end, req) ?: return null
             records += rows
             if (capped) truncated = true
@@ -322,7 +348,7 @@ class MultiArcGisSource(
 
     override suspend fun cityTotals(window: SafetyWindow): Map<SafetyCategory, Int>? {
         val totals = HashMap<SafetyCategory, Int>()
-        for (layer in layers) {
+        for (layer in yearly?.invoke(window) ?: layers) {
             val grp = layer.textFields.joinToString(",")
             val stats = """[{"statisticType":"count","onStatisticField":"${layer.dateField}","outStatisticFieldName":"n"}]"""
             val dateWhere = "${layer.dateField} >= timestamp '${window.currentStart} 00:00:00' " +
@@ -346,37 +372,35 @@ class MultiArcGisSource(
 /**
  * US metros without a city point feed: the FBI Crime Data Explorer's agency yearly counts, one area
  * query per offence group (violent crime, robbery, motor vehicle theft) over the trailing 12 months,
- * scored as the agency's area against the US national rate from the same replies. The endpoint is
- * the one the Crime Data Explorer page asks (`api.usa.gov`), with the key that page hands every visitor: [FbiPageKey]
- * reads it from the page when a figure is wanted, and no key is written here. An agency with fewer than 9 reporting months, or all-zero
- * counts (a non-reporting agency), is no data, never "quiet".
+ * scored as the agency's area against the US national rate from the same replies. The endpoint used
+ * is `api.usa.gov` with the [DEMO_KEY] that api.data.gov gives everybody (it answered with a limit of 10
+ * requests an hour on 2026-12-25). Past the limit there is no answer and the bundled agency row stands in.
+ * An agency with fewer than 9 reporting months, or all-zero counts (a non-reporting agency), is no data, never "quiet".
  */
 class FbiSource(
     override val id: String,
     val placeName: String,
     private val ori: String,
     private val fetcher: SafetyFetcher,
-    private val key: FbiPageKey = FbiPageKey(fetcher),
+    private val key: String = DEMO_KEY,
 ) : SafetySource {
     override val attribution = "FBI Crime Data Explorer, agency yearly counts"
 
     private fun month(d: LocalDate) = "%02d-%04d".format(java.util.Locale.ROOT, d.monthValue, d.year)
 
-    private fun url(offense: String, from: LocalDate, to: LocalDate, key: String) =
+    private fun url(offense: String, from: LocalDate, to: LocalDate) =
         "https://api.usa.gov/crime/fbi/cde/summarized/agency/$ori/$offense" +
             "?from=${month(from)}&to=${month(to)}&API_KEY=$key"
 
     private class Group(val total: Int, val months: Int, val usAnnualPer100k: Double, val usMonths: Int, val pop: Int)
 
-    /** The service answers 503 to about half of the questions nobody asked lately (measured 2026-12-22) and 200 a moment later, so a 503 is asked again. */
+    /** The service answers 503 to about half of the questions nobody asked lately (measured 2026-12-22) and 200 a moment later, so a 503 is asked once more. */
     private suspend fun ask(offense: String, from: LocalDate, to: LocalDate): String? {
         repeat(TRIES) { n ->
-            val k = key.get() ?: return null
-            val reply = fetcher.getWithStatus(url(offense, from, to, k), countThrottle = n == TRIES - 1) ?: return null
+            val reply = fetcher.getWithStatus(url(offense, from, to), countThrottle = n == TRIES - 1) ?: return null
             when (reply.status) {
                 in 200..299 -> return reply.body
-                401, 403 -> { key.refused(k); return null }
-                503 -> if (n < TRIES - 1) delay(RETRY_WAIT_MS * (n + 1))
+                503 -> if (n < TRIES - 1) delay(RETRY_WAIT_MS)
                 else -> return null
             }
         }
@@ -414,7 +438,19 @@ class FbiSource(
         return byMonth.values.mapNotNull { it.dbl()?.toInt() }.firstOrNull { it > 0 }
     }
 
+    /** The city's answer for one span of months. It is the same for every cell of the city, and three requests are a third of [DEMO_KEY]'s hour, so a second cell never asks again. */
+    @Volatile private var kept: Pair<String, SafetyData>? = null
+    private val asking = Mutex()
+
     override suspend fun load(req: SafetyRequest): SafetyData? {
+        val span = month(req.window.currentStart) + month(req.window.end)
+        fun known() = kept?.takeIf { it.first == span }?.second
+        known()?.let { return it }
+        asking.lock()
+        return try { known() ?: ask(req)?.also { kept = span to it } } finally { asking.unlock() }
+    }
+
+    private suspend fun ask(req: SafetyRequest): SafetyData? {
         val from = req.window.currentStart
         val to = req.window.end
         val violent = group("violent-crime", from, to) ?: return null
@@ -447,47 +483,11 @@ class FbiSource(
     }
 
     companion object {
+        /** The public trial key of api.data.gov, counted per address (https://api.data.gov/docs/rate-limits/). */
+        const val DEMO_KEY = "DEMO_KEY"
         const val MIN_MONTHS = 9
-        private const val TRIES = 4
+        private const val TRIES = 2
         private const val RETRY_WAIT_MS = 300L
         val TRACKED = setOf(SafetyCategory.VIOLENCE, SafetyCategory.ROBBERY, SafetyCategory.VEHICLE)
-    }
-}
-
-/**
- * The key the FBI's Crime Data Explorer hands to every visitor of its page: the page names its script, the script holds
- * `API_KEY=<key>`. Read only when an FBI figure is wanted (the script is about 3 MB) and kept in memory until the app ends
- * or the service refuses it. One read at a time, and a read that finds no key is not repeated for [RETRY_MS].
- */
-class FbiPageKey(private val fetcher: SafetyFetcher, private val clock: () -> Long = System::currentTimeMillis) {
-    private val lock = Mutex()
-    @Volatile private var key: String? = null
-    private var failedAt = -RETRY_MS
-    private var refusedAt = -RETRY_MS
-
-    suspend fun get(): String? = key ?: lock.withLock {
-        key?.let { return@withLock it }
-        if (clock() - failedAt < RETRY_MS) return@withLock null
-        val page = fetcher.get(PAGE)
-        val script = page?.let { SCRIPT.find(it) }?.groupValues?.get(1)
-        val found = script?.let { fetcher.getBytes(PAGE + it) }?.let { KEY.find(String(it, Charsets.ISO_8859_1)) }?.groupValues?.get(1)
-        if (found == null) failedAt = clock()
-        found.also { key = it }
-    }
-
-    /** The service refused [used]: the next figure reads the page again. A second refusal soon after waits, so the page is not read over and over. */
-    fun refused(used: String) {
-        if (key != used) return
-        val now = clock()
-        if (now - refusedAt < RETRY_MS) failedAt = now
-        refusedAt = now
-        key = null
-    }
-
-    companion object {
-        const val PAGE = "https://cde.ucr.cjis.gov/LATEST/webapp/"
-        const val RETRY_MS = 30L * 60_000
-        private val SCRIPT = Regex("""src="(main-[A-Za-z0-9]+\.js)"""")
-        private val KEY = Regex("API_KEY=([A-Za-z0-9]{40})\\b")
     }
 }

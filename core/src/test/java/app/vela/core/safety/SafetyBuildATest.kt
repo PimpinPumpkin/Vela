@@ -108,7 +108,7 @@ class MoreSourcesTest {
         val d = SouthAfricaSource(SafetyFetcher(http)).load(req) as AreaData
         val q = decoded(http.urls.single())
         assertTrue(q, q.contains("ST_Point(-121.740500,38.544900)"))
-        assertTrue(q, q.contains("from stats_202425"))
+        assertTrue(q, q.contains("from stats_202526 n join stats_202425 g on n.station=g.station")) // the newest year's counts on the outlines that fit
         assertEquals("Test Central", d.areaName)
         assertEquals(AreaUnit.PRECINCT, d.unit)
         assertEquals(350, d.counts[SafetyCategory.VIOLENCE])
@@ -117,7 +117,7 @@ class MoreSourcesTest {
         assertEquals(setOf(SafetyCategory.VIOLENCE, SafetyCategory.ROBBERY, SafetyCategory.VEHICLE), d.tracked)
         val a = SafetyScorer.scoreArea(d, davis, "x", 1L)
         val n = a.notices.first { it.category == SafetyCategory.ROBBERY }
-        assertTrue(n.text, n.text.contains("in the police precinct of Test Central in 2024/25"))
+        assertTrue(n.text, n.text.contains("in the police precinct of Test Central in 2025/26"))
         assertNull(SouthAfricaSource(SafetyFetcher(FakeHttp { ok("""{"rows":[]}""") })).load(req))
     }
 

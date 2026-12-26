@@ -93,6 +93,8 @@ class PointData(
     val truncated: Boolean = false,
     val currentFromDay: Long? = null,
     val tracked: Set<SafetyCategory> = ALL_CATEGORIES,
+    /** The words for the period in a notice when it does not end about now ("in the 12 months to Oct 27"). */
+    val span: String? = null,
 ) : SafetyData
 
 /** What an area source's unit is called in a notice ("in the neighborhood", "in the commune", ...). */

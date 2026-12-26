@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,13 +37,14 @@ class SafetyNaFix1130Test {
         val src = BostonSource(SafetyFetcher(FakeHttp { ok("{}") }))
         val q = src.sql(req(42.3601, -71.0589, LocalDate.of(2026, 4, 30)))
         assertTrue(q, q.contains("\"OCCURRED_ON_DATE\" < '2026-05-01'"))
-        assertTrue(q, q.contains("NULLIF(\"Lat\", '')"))
-        assertTrue(q, q.contains("NULLIF(\"Long\", '')"))
+        // The portal refuses NULLIF since December 2026: the columns are compared as text, where a blank one is smaller than any latitude and longitude and falls out without an error.
+        assertTrue(q, q.contains("\"Lat\" >= '42.35") && q.contains("\"Long\" >= '-71.05"))
+        assertFalse(q, q.contains("NULLIF") || q.contains("CAST"))
     }
 
     @Test fun `p4 fbi urls use ascii digits`() = runBlocking {
         val http = FakeHttp { null }
-        FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(http), PAGE_KEY).load(req(0.0, 0.0))
+        FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(http)).load(req(0.0, 0.0))
         assertTrue(http.urls.isNotEmpty())
         for (u in http.urls) assertTrue(u, u.contains(Regex("from=\\d{2}-\\d{4}&to=\\d{2}-\\d{4}")))
     }
@@ -66,15 +68,15 @@ class SafetyNaFix1130Test {
             }
             ok(bodyFor(off))
         }
-        val d = FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(http), PAGE_KEY).load(req(0.0, 0.0)) as AreaData
+        val d = FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(http)).load(req(0.0, 0.0)) as AreaData
         assertEquals(180, d.counts[SafetyCategory.VIOLENCE])
         assertEquals(60, d.counts[SafetyCategory.ROBBERY])
         assertEquals(120, d.counts[SafetyCategory.VEHICLE])
         assertEquals((30.0 * 12 - 6.0 * 12) / 100.0, d.referencePer1000[SafetyCategory.VIOLENCE]!!, 0.001)
         val zeroUs = FakeHttp { ok(fbiBody(12, 10, 12, 0.0)) }
-        assertNull(FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(zeroUs), PAGE_KEY).load(req(0.0, 0.0)))
+        assertNull(FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(zeroUs)).load(req(0.0, 0.0)))
         val fewUs = FakeHttp { ok(fbiBody(12, 10, 3, 25.0)) }
-        assertNull(FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(fewUs), PAGE_KEY).load(req(0.0, 0.0)))
+        assertNull(FbiSource("fbi-x", "Nowhere", "XX0000000", SafetyFetcher(fewUs)).load(req(0.0, 0.0)))
     }
 
     @Test fun `p6 tampa never covers the prior year and dc prior depends on 2025`() = runBlocking {

@@ -8,21 +8,33 @@ import java.time.LocalDate
 
 /**
  * South Africa, police-precinct level: ISS Africa's CrimeHub map reads a keyless CARTO SQL endpoint; one request finds
- * the SAPS precinct polygon holding the place and returns its annual counts and residents. Annual (latest 2024/25), so
+ * the SAPS precinct polygon holding the place and returns its annual counts and residents. Annual (April to March, the newest year first), so
  * the unit is the whole precinct and a notice says "in the police precinct of X". A point outside every precinct
  * (Lesotho, the sea) answers no rows: null, never "quiet". Categories: violence = murder + grievous-bodily-harm assault
  * + common assault + sexual offences, robbery = common + aggravated, vehicle = theft of and from motor vehicles; the
- * reference is the same sums over all 1,168 precincts per 1,000 of their 63.0 M residents (queried 2026-11-29).
+ * reference is the same sums over all precincts per 1,000 of their 63.0 M residents, from the same reply.
+ * The outlines and residents come from [MAP], joined by the station's name: the 2025/26 table holds other stations' polygons (1,164 of
+ * 1,174 are more than 5 km off; the center of Cape Town falls into Vanderkloof), while its counts are right for the station they name.
  */
-class SouthAfricaSource(private val fetcher: SafetyFetcher, private val table: String = "stats_202425") : SafetySource {
+class SouthAfricaSource(private val fetcher: SafetyFetcher) : SafetySource {
     override val id = "za-saps"
     override val attribution = "South African Police Service via ISS Africa"
 
     override suspend fun load(req: SafetyRequest): SafetyData? {
         val f = { d: Double -> "%.6f".format(java.util.Locale.ROOT, d) }
-        val sql = "select station,pop24,m,aigb,ca,tsc,cr,rac,tmv,tomv from $table where " +
-            "ST_Intersects(the_geom,ST_SetSRID(ST_Point(${f(req.center.lng)},${f(req.center.lat)}),4326)) limit 1"
-        val row = (fetcher.get("$ENDPOINT?q=${enc(sql)}")?.let { parseObject(it) }?.get("rows") as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+        // The year to March 2026 is table stats_202526, published in the autumn: the year before stands in until then.
+        for (y in listOf(req.window.end.year - 1, req.window.end.year - 2)) {
+            val t = "stats_$y${(y + 1) % 100}"
+            val sql = "select n.station,g.pop24,n.m,n.aigb,n.ca,n.tsc,n.cr,n.rac,n.tmv,n.tomv,(select sum(pop24) from $MAP) as np,(select sum(m+aigb+ca+tsc) from $t) as nv," +
+                "(select sum(cr+rac) from $t) as nr,(select sum(tmv+tomv) from $t) as nc from $t n join $MAP g on n.station=g.station where " +
+                "ST_Intersects(g.the_geom,ST_SetSRID(ST_Point(${f(req.center.lng)},${f(req.center.lat)}),4326)) limit 1"
+            val rows = fetcher.get("$ENDPOINT?q=${enc(sql)}")?.let { parseObject(it) }?.get("rows") as? JsonArray ?: continue
+            return fromRow(rows.firstOrNull() as? JsonObject ?: return null, "$y/${(y + 1) % 100}")
+        }
+        return null
+    }
+
+    private fun fromRow(row: JsonObject, period: String): AreaData? {
         val residents = row["pop24"].dbl()?.toInt()?.takeIf { it > 0 } ?: return null
         fun sum(vararg k: String): Int? = k.map { row[it].dbl() }.let { v -> if (v.any { it == null }) null else v.sumOf { it!! }.toInt() }
         val counts = HashMap<SafetyCategory, Int>()
@@ -30,11 +42,16 @@ class SouthAfricaSource(private val fetcher: SafetyFetcher, private val table: S
         sum("cr", "rac")?.let { counts[SafetyCategory.ROBBERY] = it }
         sum("tmv", "tomv")?.let { counts[SafetyCategory.VEHICLE] = it }
         if (counts.isEmpty()) return null
-        return AreaData(id, row.s("station") ?: return null, AreaUnit.PRECINCT, counts, residents, NATIONAL_PER_1000, "the South African national rate", "2024/25")
+        val all = row["np"].dbl()?.takeIf { it > 0 }
+        fun rate(k: String, c: SafetyCategory) = if (all == null) NATIONAL_PER_1000.getValue(c) else row[k].dbl()?.let { it * 1000 / all } ?: NATIONAL_PER_1000.getValue(c)
+        val reference = mapOf(SafetyCategory.VIOLENCE to rate("nv", SafetyCategory.VIOLENCE), SafetyCategory.ROBBERY to rate("nr", SafetyCategory.ROBBERY), SafetyCategory.VEHICLE to rate("nc", SafetyCategory.VEHICLE))
+        return AreaData(id, row.s("station") ?: return null, AreaUnit.PRECINCT, counts, residents, reference, "the South African national rate", period)
     }
 
     companion object {
         const val ENDPOINT = "https://map.issafrica.org/user/dev/api/v2/sql"
+        const val MAP = "stats_202425"
+        /** Of 2024/25, for a reply without its totals. */
         val NATIONAL_PER_1000: Map<SafetyCategory, Double> = mapOf(
             SafetyCategory.VIOLENCE to 7.074, SafetyCategory.ROBBERY to 2.888, SafetyCategory.VEHICLE to 1.758,
         )

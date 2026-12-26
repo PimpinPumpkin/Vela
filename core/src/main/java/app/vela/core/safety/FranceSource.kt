@@ -25,11 +25,16 @@ class FranceSource(
         val geo = fetcher.get("https://geo.api.gouv.fr/communes?lat=${f(req.center.lat)}&lon=${f(req.center.lng)}&fields=nom,code,population") ?: return null
         val commune = parseCommune(geo) ?: return null
         val year = req.window.end.year - 1
-        for (y in listOf(year, year - 1)) {
-            val url = "https://tabular-api.data.gouv.fr/api/resources/$resourceId/data/?CODGEO_2026__exact=${commune.code}&annee__exact=$y&page_size=50"
-            val rows = (fetcher.get(url)?.let { parseObject(it) }?.get("data") as? JsonArray) ?: continue
-            val data = fromRows(rows, commune, y)
-            if (data != null) return data
+        // The commune column is named after the edition (CODGEO_2026, out in January or February): this year's, else last year's.
+        for (edition in listOf(req.window.end.year, req.window.end.year - 1)) {
+            var answered = false
+            for (y in listOf(year, year - 1)) {
+                val url = "https://tabular-api.data.gouv.fr/api/resources/$resourceId/data/?CODGEO_${edition}__exact=${commune.code}&annee__exact=$y&page_size=50"
+                val rows = (fetcher.get(url)?.let { parseObject(it) }?.get("data") as? JsonArray) ?: break
+                answered = true
+                fromRows(rows, commune, y)?.let { return it }
+            }
+            if (answered) return null
         }
         return null
     }

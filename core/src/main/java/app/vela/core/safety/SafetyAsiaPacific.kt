@@ -5,17 +5,12 @@ import app.vela.core.util.scan
 import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
 import java.util.zip.ZipInputStream
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Asia-Pacific + Middle East area sources (2026-11-30): New South Wales BOCSAR by LGA, Tokyo MPD by ward
- * (cho-chome rows summed), Israel Police by locality (Yeshuv), Hong Kong Police territory-wide. All four are
+ * Asia-Pacific area sources (2026-11-30): New South Wales BOCSAR by LGA, Tokyo MPD by ward
+ * (cho-chome rows summed), Hong Kong Police territory-wide. All three are
  * area sources (counts per district, scored through [SafetyScorer.scoreArea] with a local baseline); none
  * publishes point coordinates, so the privacy-offset check for point sources does not apply to this file.
  */
@@ -107,9 +102,6 @@ internal object Nominatim {
     }
 
     fun headers(lang: String): Map<String, String> = mapOf("Accept-Language" to lang, "User-Agent" to app.vela.core.VelaConfig.VELA_UA)
-
-    /** Hebrew/French-style loose key: spaces, hyphens and dashes dropped, so "תל־אביב–יפו" meets "תל אביב -יפו". */
-    fun loose(s: String): String = s.replace(Regex("""[\s\u05BE\u2013\u2014-]+"""), "")
 
     suspend fun lookup(fetcher: SafetyFetcher, lat: Double, lng: Double, lang: String): JsonObject? =
         app.vela.core.data.NominatimGate.SHARED.pass { address(fetcher.get(url(lat, lng, lang), headers(lang))) }
@@ -364,106 +356,6 @@ class TokyoMpdSource(
 }
 
 /**
- * Israel, locality (Yeshuv) level: the Police case file on data.gov.il (2025 resource, one row per offence with a
- * statistical offence type; keyless CKAN) counted server-side per type with limit=0 (a full city's rows would be
- * megabytes, so rows are never downloaded), the locality's CBS code and 2022-census population from the CBS
- * locality table, and the place's locality from Nominatim (Hebrew, loosely matched). The national reference per
- * 1,000 of the 9.59 M census residents was measured 2026-11-30 and is pinned below (Queensland precedent).
- */
-class IsraelPoliceSource(
-    private val fetcher: SafetyFetcher,
-    private val clock: () -> Long = System::currentTimeMillis,
-) : SafetySource {
-    override val id = "il-police"
-    override val attribution = "Israel Police via data.gov.il; population: Israel Central Bureau of Statistics 2022 Census"
-
-    private class Localities(val atMs: Long, val byName: Map<String, Pair<Int, Int>>)
-
-    @Volatile private var localities: Localities? = null
-
-    internal fun countsUrl(yCode: Int, tCode: Int): String {
-        val filters = enc("""{"YeshuvKod":$yCode,"StatisticTypeKod":$tCode}""")
-        return "$DATASTORE?resource_id=$CRIME_RESOURCE&filters=$filters&limit=0"
-    }
-
-    internal fun countOf(body: String?): Int? {
-        val root = body?.let { parseObject(it) } ?: return null
-        val result = root["result"] as? JsonObject ?: return null
-        return result["total"].dbl()?.toInt()
-    }
-
-    private suspend fun localities(): Map<String, Pair<Int, Int>>? {
-        localities?.takeIf { clock() - it.atMs in 0 until CACHE_MS }?.let { return it.byName }
-        val body = fetcher.get("$DATASTORE?resource_id=$POP_RESOURCE&limit=1500") ?: return null
-        val records = (parseObject(body)?.get("result") as? JsonObject)?.get("records") as? JsonArray ?: return null
-        val map = HashMap<String, Pair<Int, Int>>()
-        for (e in records) {
-            val o = e as? JsonObject ?: continue
-            val code = o["LocalityCode"].dbl()?.toInt() ?: continue
-            val name = o.s("LocNameHeb") ?: continue
-            val pop = o.s("Total_Population")?.replace(",", "")?.toIntOrNull()?.takeIf { it > 0 } ?: continue
-            map[Nominatim.loose(name)] = code to pop
-        }
-        if (map.isEmpty()) return null
-        localities = Localities(clock(), map)
-        return map
-    }
-
-    override suspend fun load(req: SafetyRequest): SafetyData? {
-        val addr = Nominatim.lookup(fetcher, req.center.lat, req.center.lng, "he") ?: return null
-        val city = (addr["city"] ?: addr["town"] ?: addr["village"] ?: addr["municipality"])?.str()?.takeIf { it.isNotBlank() } ?: return null
-        val table = localities() ?: return null
-        val (code, residents) = table[Nominatim.loose(city)] ?: return null
-        // The English name comes from the bundled CBS locality list by the code the source holds, never from the geocoder.
-        val display = NameTables.load("il_localities_en.json")[code.toString()] ?: "Israel (locality)"
-        val gate = Semaphore(4)
-        // A missing answer is never 0: a type that fails drops its whole category.
-        val fetched: List<Pair<Int, Int?>> = coroutineScope {
-            TYPES.keys.map { type ->
-                async {
-                    gate.withPermit { type to countOf(fetcher.get(countsUrl(code, type))) }
-                }
-            }.awaitAll()
-        }
-        val byCat = HashMap<SafetyCategory, MutableList<Int?>>()
-        for ((type, n) in fetched) byCat.getOrPut(TYPES.getValue(type)) { ArrayList() } += n
-        val counts = HashMap<SafetyCategory, Int>()
-        for ((cat, ns) in byCat) {
-            if (ns.any { it == null }) continue
-            counts[cat] = ns.sumOf { it!! }
-        }
-        if (counts.isEmpty()) return null
-        return AreaData(id, display, AreaUnit.MUNICIPALITY, counts, residents, NATIONAL_PER_1000, "the Israeli national rate", "2025", counts.keys.toSet())
-    }
-
-    companion object {
-        const val DATASTORE = "https://data.gov.il/api/3/action/datastore_search"
-        const val CRIME_RESOURCE = "e311b6a1-be5a-4a82-8298-f3afbee07b6b"
-        const val POP_RESOURCE = "38207cf8-afe2-48ed-a3b0-c8f70c796015"
-        const val CACHE_MS = 30L * 24 * 3_600_000
-
-        /** StatisticTypeKod to category (Hebrew offence names; English categories only reach the app). */
-        val TYPES: Map<Int, SafetyCategory> = mapOf(
-            301 to SafetyCategory.VIOLENCE, 302 to SafetyCategory.VIOLENCE, 303 to SafetyCategory.VIOLENCE,
-            305 to SafetyCategory.VIOLENCE, 306 to SafetyCategory.VIOLENCE, 307 to SafetyCategory.VIOLENCE,
-            308 to SafetyCategory.VIOLENCE, 401 to SafetyCategory.VIOLENCE, 403 to SafetyCategory.VIOLENCE,
-            404 to SafetyCategory.VIOLENCE, 405 to SafetyCategory.VIOLENCE, 406 to SafetyCategory.VIOLENCE,
-            407 to SafetyCategory.VIOLENCE, 410 to SafetyCategory.VIOLENCE, 412 to SafetyCategory.VIOLENCE,
-            701 to SafetyCategory.ROBBERY, 702 to SafetyCategory.ROBBERY, 704 to SafetyCategory.ROBBERY,
-            711 to SafetyCategory.VEHICLE, 712 to SafetyCategory.VEHICLE, 723 to SafetyCategory.VEHICLE,
-            713 to SafetyCategory.BIKE_THEFT, 714 to SafetyCategory.THEFT_PERSON, 722 to SafetyCategory.THEFT_PERSON,
-            223 to SafetyCategory.WEAPONS,
-        )
-
-        /** 2025 national counts per 1,000 of 9,593,408 residents (measured 2026-11-30). */
-        val NATIONAL_PER_1000: Map<SafetyCategory, Double> = mapOf(
-            SafetyCategory.VIOLENCE to 6.456, SafetyCategory.ROBBERY to 0.1461, SafetyCategory.VEHICLE to 3.308,
-            SafetyCategory.BIKE_THEFT to 0.5893, SafetyCategory.THEFT_PERSON to 0.07788, SafetyCategory.WEAPONS to 0.02158,
-        )
-    }
-}
-
-/**
  * Hong Kong, territory level: the Police "Police in Figures" JSON (annual to 2024, English labels, keyless,
  * 97 KB, cached a month) gives territory counts plus per-100,000 rates (residents derived Dutch-style); the
  * reference is the world median rate from the bundled UNODC/Eurostat table. District tables are a JS page with
@@ -476,9 +368,24 @@ class HkPifSource(
     override val id = "hk-pif"
     override val attribution = "Hong Kong Police Force; peer rates: UNODC and Eurostat via crimewatches.com"
 
-    private class Cached(val atMs: Long, val body: String)
+    private class Cached(val atMs: Long, val data: AreaData?)
 
     @Volatile private var cached: Cached? = null
+
+    /** The police's year page ("Police in Figures <year>"), out in February, while the data file still ended with 2024 in December 2026: three columns, the newest last. Null when the page's last year is not [year]. */
+    internal fun parsePage(html: String, year: Int): AreaData? {
+        val cells = html.replace(Regex("(?s)<(style|script).*?</\\1>"), "").replace(Regex("<[^>]+>"), "|").replace("&nbsp;", " ").replace(' ', ' ').replace(Regex("\\|[|\\s]+"), "|")
+        val table = cells.substringAfter("|CRIMES", "").trimStart { it == '|' || it.isWhitespace() }
+        if (table.split("|").take(3).lastOrNull()?.trim() != "$year") return null
+        fun n(label: String): Int? = Regex("\\|" + Regex.escape(label) + "\\s*\\|[^|]*\\|[^|]*\\|([\\d ]+)\\|").find(table)?.groupValues?.get(1)?.replace(" ", "")?.toIntOrNull()
+        fun item(sub: String, item: String?, v: Int?) = v?.let { (if (item == null) "" else "\"Item EN\":\"$item\",") + "\"Sub-cat EN\":\"$sub\",\"Count\":\"$it\"" }
+        val rows = listOfNotNull(
+            item("Overall crime", null, n("Overall crime")), item("Overall crime", "Overall crime per 100 000 population", n("Overall crime per 100 000 population")),
+            item("Violent crime", null, n("Violent crime")), item("Robbery", null, n("Robbery")), item("Theft", "Pickpocketing", n("Pickpocketing")),
+            item("Theft", "Snatching", n("Snatching")), item("Theft", "Missing motor vehicles", n("Missing motor vehicles")),
+        )
+        return parse("{\"$year\":{" + rows.withIndex().joinToString(",") { (i, r) -> "\"$i\":{$r}" } + "}}")
+    }
 
     internal fun parse(body: String): AreaData? {
         val root = parseObject(body) ?: return null
@@ -528,10 +435,11 @@ class HkPifSource(
         // Territory source: answer only for points inside Hong Kong (the profile box also covers Shenzhen).
         val addr = Nominatim.lookup(fetcher, req.center.lat, req.center.lng, "en") ?: return null
         if (!isHongKong(addr)) return null
-        cached?.takeIf { clock() - it.atMs in 0 until CACHE_MS }?.let { return parse(it.body) }
-        val body = fetcher.get(PIF_URL) ?: return null
-        cached = Cached(clock(), body)
-        return parse(body)
+        cached?.takeIf { clock() - it.atMs in 0 until CACHE_MS }?.let { return it.data }
+        val file = fetcher.get(PIF_URL)?.let { parse(it) }
+        val year = req.window.end.year - 1
+        val page = if ((file?.period?.toIntOrNull() ?: 0) >= year) null else fetcher.get("https://www.police.gov.hk/info/doc/police_in_figure/$year/${year}_en.html")?.let { parsePage(it, year) }
+        return (page ?: file)?.also { cached = Cached(clock(), it) }
     }
 
     companion object {

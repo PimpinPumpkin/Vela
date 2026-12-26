@@ -53,25 +53,6 @@ class SafetyApacFix1130Test {
         assertEquals(5.0, d.referencePer1000.getValue(SafetyCategory.ROBBERY), 0.001)
     }
 
-    // R3+R8: a failed count type drops its category (never 0); surviving zero categories stay tracked.
-    @Test fun `r3 israel null type drops its category`() = runBlocking {
-        val nomin = str("nominatim_telaviv_he.json")
-        val census = """{"result":{"records":[{"LocalityCode":5000,"LocNameHeb":"תל אביב -יפו","Total_Population":"100,000"}]}}"""
-        val http = FakeHttp { url ->
-            when {
-                url.contains("nominatim") -> ok(nomin)
-                url.contains("38207cf8") -> ok(census)
-                url.contains("StatisticTypeKod%22%3A701") -> null
-                url.contains("datastore_search") -> ok("""{"result":{"total":0,"records":[]}}""")
-                else -> null
-            }
-        }
-        val d = IsraelPoliceSource(SafetyFetcher(http)).load(req(32.0853, 34.7818)) as AreaData
-        assertFalse(d.tracked.contains(SafetyCategory.ROBBERY))
-        assertTrue(d.tracked.contains(SafetyCategory.VIOLENCE))
-        assertEquals(0, d.counts.getValue(SafetyCategory.VIOLENCE))
-    }
-
     // R4: 村 inside a city name (東村山市, 武蔵村山市, 羽村市) must not end the match; Nishitama county strips.
     @Test fun `r4 tokyo murayama cities resolve`() {
         val src = TokyoMpdSource(SafetyFetcher(FakeHttp { null }))
@@ -100,26 +81,6 @@ class SafetyApacFix1130Test {
         }, bytes = { crime })
         val d = TokyoMpdSource(SafetyFetcher(http)).load(req(35.6812, 139.7671)) as AreaData
         assertEquals("Chiyoda", d.areaName)
-    }
-
-    // R5 Israel: the notice name is the English lookup, never the Hebrew city.
-    @Test fun `r5 israel uses english display name`() = runBlocking {
-        val he = str("nominatim_telaviv_he.json")
-        val en = """{"address":{"city":"Tel-Aviv","country":"Israel","country_code":"il"}}"""
-        val census = """{"result":{"records":[{"LocalityCode":5000,"LocNameHeb":"תל אביב -יפו","Total_Population":"492,872"}]}}"""
-        val count = str("il_count_ta702.json")
-        val http = HdrHttp(fn = { url, headers ->
-            when {
-                url.contains("nominatim") -> ok(if (headers["Accept-Language"] == "en") en else he)
-                url.contains("38207cf8") -> ok(census)
-                url.contains("%22StatisticTypeKod%22%3A702") -> ok(count)
-                url.contains("datastore_search") -> ok("""{"result":{"total":0,"records":[]}}""")
-                else -> null
-            }
-        })
-        val d = IsraelPoliceSource(SafetyFetcher(http)).load(req(32.0853, 34.7818)) as AreaData
-        assertEquals("Tel Aviv - Yafo", d.areaName) // the name is now the bundled CBS English name by locality code, not the geocoder's
-        assertEquals(62, d.counts.getValue(SafetyCategory.ROBBERY))
     }
 
     // R6: the territory source answers Central but not Futian/Shenzhen.
