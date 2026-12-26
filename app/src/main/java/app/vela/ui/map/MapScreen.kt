@@ -3937,6 +3937,7 @@ private fun MapSurface(
         // A start view that is not the phone's position holds the map until the locate button.
         driveFollowing = (driveFollowing && !state.startHold) || (state.navigating && (state.navPaused || state.nav.offRoute) && !state.navCameraDetached),
         navFreeDrawn = state.navigating && (state.navPaused || state.nav.offRoute),
+        navOffRoute = state.navigating && !state.navPaused && state.nav.offRoute,
         onMapTap = onMapTap,
         onUserPan = onUserPan,
         onScaleChanged = { metersPerPixelState.value = it },
