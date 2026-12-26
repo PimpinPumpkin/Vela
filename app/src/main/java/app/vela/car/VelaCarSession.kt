@@ -87,7 +87,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         CarLocationAccess.check(carContext)
         // The guidance voice, as the phone's map starts it: a process the car started has no map,
         // and a voice never started holds every line (GuidanceVoiceSetup).
-        app.vela.voice.GuidanceVoiceSetup.ensure(carContext.applicationContext, deps.voiceGuide, deps.piperSynth)
+        app.vela.voice.GuidanceVoiceSetup.ensure(carContext.applicationContext, deps.voiceGuide, deps.piperSynth, deps.voicevoxSynth)
         // A car app that takes Vela's own voice plays it on the car's directions channel.
         CarVoiceHandoff.attach(carContext, runCatching { carContext.hostInfo?.packageName }.getOrNull())
         // The camera and speeding alerts that run from the fixes, which this feed hands in too, so

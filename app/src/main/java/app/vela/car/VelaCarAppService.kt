@@ -40,6 +40,7 @@ class VelaCarAppService : CarAppService() {
     @Inject lateinit var voiceGuide: VoiceGuide
     @Inject lateinit var routeEngine: RouteEngine
     @Inject lateinit var piperSynth: app.vela.voice.PiperSynth
+    @Inject lateinit var voicevoxSynth: app.vela.voice.VoicevoxSynth
     @Inject lateinit var offlinePois: app.vela.core.data.OfflinePoiStore
     @Inject lateinit var offlineAddresses: app.vela.core.data.OfflineAddressStore
     @Inject lateinit var poiPacks: app.vela.offline.PoiPackStore
@@ -82,7 +83,7 @@ class VelaCarAppService : CarAppService() {
         // The car's speed limit sign reads the phone badge's sources itself (CarRoadLimit).
         CarRoadLimit.bind(CarRoadLimit.Sources(routeEngine, cellStore, obfStore, regionCatalog, maxspeedStore), http)
         return VelaCarSession(
-        CarDeps(navSession, locationProvider, mapDataSource, recentPlaces, savedPlaces, shortcuts, voiceGuide, offlinePois, offlineAddresses, http, basemapStore, piperSynth, placesStore),
+        CarDeps(navSession, locationProvider, mapDataSource, recentPlaces, savedPlaces, shortcuts, voiceGuide, offlinePois, offlineAddresses, http, basemapStore, piperSynth, voicevoxSynth, placesStore),
         )
     }
 }

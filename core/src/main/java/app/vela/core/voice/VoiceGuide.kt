@@ -464,7 +464,12 @@ class VoiceGuide @Inject constructor(
             installedEnginesCache = list
             list
         }
-        val vela = if (VelaPiper.isReady(context)) listOf(VoiceEngine(VelaPiper.ENGINE_ID, VelaPiper.LABEL)) else emptyList()
+        // Vela's own in-process voices first: the bundled VOICEVOX voice when this build
+        // carries it, then the Piper voice when a model is downloaded.
+        val vela = buildList {
+            if (VelaVoicevox.isReady(context)) add(VoiceEngine(VelaVoicevox.ENGINE_ID, VelaVoicevox.LABEL))
+            if (VelaPiper.isReady(context)) add(VoiceEngine(VelaPiper.ENGINE_ID, VelaPiper.LABEL))
+        }
         return vela + installed
     }
 

@@ -12,7 +12,7 @@ import app.vela.core.model.distanceTo
 import app.vela.core.nav.NavSession
 import app.vela.core.voice.VoiceGuide
 import app.vela.service.NavigationService
-import app.vela.voice.PiperSynth
+import app.vela.core.voice.NeuralSynth
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +74,7 @@ internal class NavController(
         fun passAlert(here: LatLng, speedMps: Double?)
         fun clearSpeedLimit()
         fun clearSelection()
-        fun neuralSynthFor(engineId: String?): PiperSynth?
+        fun neuralSynthFor(engineId: String?): NeuralSynth?
         suspend fun nameIfNeeded(route: Route): Route
         suspend fun roadFeaturesCoverRoute(poly: List<LatLng>): MapViewModel.RoadCover
         fun sanePosition(here: LatLng, prev: LatLng?, lastSpeed: Float?, dt: Double, outlierStreak: IntArray): LatLng

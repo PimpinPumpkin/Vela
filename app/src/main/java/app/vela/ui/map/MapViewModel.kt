@@ -39,11 +39,14 @@ import app.vela.core.nav.NavSession
 import app.vela.core.nav.NavState
 import app.vela.core.voice.PiperCatalog
 import app.vela.core.voice.PiperVoice
+import app.vela.core.voice.NeuralSynth
 import app.vela.core.voice.VelaPiper
+import app.vela.core.voice.VelaVoicevox
 import app.vela.core.voice.VoiceEngine
 import app.vela.core.voice.VoiceGuide
 import app.vela.voice.KokoroInstaller
 import app.vela.voice.PiperSynth
+import app.vela.voice.VoicevoxSynth
 import app.vela.voice.VoiceInstaller
 import app.vela.service.NavigationService
 import app.vela.core.model.TransitItinerary
@@ -518,6 +521,7 @@ class MapViewModel @Inject constructor(
     private val voiceInstaller: VoiceInstaller,
     private val kokoroInstaller: KokoroInstaller,
     private val piperSynth: PiperSynth,
+    private val voicevoxSynth: VoicevoxSynth,
     private val navSession: NavSession,
     private val recentStore: RecentSearchStore,
     private val recentPlaceStore: RecentPlaceStore,
@@ -643,7 +647,7 @@ class MapViewModel @Inject constructor(
             this@MapViewModel.passAlert(here, speedMps, android.os.SystemClock.elapsedRealtime())
         override fun clearSpeedLimit() = this@MapViewModel.clearSpeedLimit()
         override fun clearSelection() = this@MapViewModel.clearSelection()
-        override fun neuralSynthFor(engineId: String?): PiperSynth? = this@MapViewModel.neuralSynthFor(engineId)
+        override fun neuralSynthFor(engineId: String?): NeuralSynth? = this@MapViewModel.neuralSynthFor(engineId)
         override suspend fun nameIfNeeded(route: Route): Route = this@MapViewModel.nameIfNeeded(route)
         override suspend fun roadFeaturesCoverRoute(poly: List<LatLng>): RoadCover = this@MapViewModel.roadFeaturesCoverRoute(poly)
         override fun sanePosition(here: LatLng, prev: LatLng?, lastSpeed: Float?, dt: Double, outlierStreak: IntArray): LatLng =
@@ -964,7 +968,7 @@ class MapViewModel @Inject constructor(
         }
         // The saved voice, its synth, init, speed and volume: shared with the car screen, which can
         // start the process without this view model (GuidanceVoiceSetup). Null is the system TTS.
-        val savedEngine = app.vela.voice.GuidanceVoiceSetup.ensure(appContext, voice, piperSynth)
+        val savedEngine = app.vela.voice.GuidanceVoiceSetup.ensure(appContext, voice, piperSynth, voicevoxSynth)
         if (savedEngine != null) {
             val label = velaLabel(savedEngine)
                 ?: voice.availableEngines().firstOrNull { it.packageName == savedEngine }?.label ?: savedEngine
@@ -9874,10 +9878,16 @@ class MapViewModel @Inject constructor(
     fun voiceEngines(): List<VoiceEngine> = voice.availableEngines()
 
     /** The in-process synth backing a Vela neural engine id (else null for a system TTS engine). */
-    private fun neuralSynthFor(engineId: String?): PiperSynth? =
-        if (engineId == VelaPiper.ENGINE_ID) piperSynth else null
-    private fun velaLabel(engineId: String): String? =
-        if (engineId == VelaPiper.ENGINE_ID) VelaPiper.LABEL else null
+    private fun neuralSynthFor(engineId: String?): NeuralSynth? = when (engineId) {
+        VelaPiper.ENGINE_ID -> piperSynth
+        VelaVoicevox.ENGINE_ID -> voicevoxSynth
+        else -> null
+    }
+    private fun velaLabel(engineId: String): String? = when (engineId) {
+        VelaPiper.ENGINE_ID -> VelaPiper.LABEL
+        VelaVoicevox.ENGINE_ID -> VelaVoicevox.LABEL
+        else -> null
+    }
 
     fun setVoiceEngine(e: VoiceEngine) {
         neuralSynthFor(e.packageName)?.let { voice.neural = it; it.warmUp() } // point VoiceGuide at the right synth

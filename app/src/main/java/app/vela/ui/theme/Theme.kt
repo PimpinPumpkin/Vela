@@ -109,7 +109,12 @@ fun VelaTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = when {
+    // ボイボナビ: character theme link (voicevox_theme_link). When on, the
+    // navigator's colors win over both Vela's scheme and Material You - the
+    // user explicitly asked the app to dress as the character.
+    app.vela.ui.boibo.BoiboPrefs.ensureInit(context)
+    val characterLinked = app.vela.ui.boibo.BoiboPrefs.themeLink.value
+    val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             val saneBackground = if (darkTheme) dyn.background.luminance() < 0.4f else dyn.background.luminance() > 0.6f
@@ -126,14 +131,52 @@ fun VelaTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
+    val colorScheme = if (characterLinked) baseScheme.withNurseRoboColors(darkTheme) else baseScheme
     val family = app.vela.ui.AppFont.family.value
     val typography = androidx.compose.runtime.remember(family) { velaTypography(family) }
     MaterialTheme(colorScheme = colorScheme, typography = typography, content = content)
 }
+
+/**
+ * ボイボナビ character colors over any base scheme: ナースロボ_タイプＴ green
+ * (#00B050) as primary, a deeper green as secondary, red-sugar red as tertiary.
+ * Surfaces stay the base scheme's (neutral light/dark/AMOLED), so the map and
+ * sheets keep their legibility - only the accent roles dress as the character.
+ * Paired on/container slots are set together for contrast in both themes.
+ */
+private fun androidx.compose.material3.ColorScheme.withNurseRoboColors(dark: Boolean) =
+    if (dark) copy(
+        primary = NurseRoboGreenLight,
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF00331A),
+        primaryContainer = androidx.compose.ui.graphics.Color(0xFF0B4D2A),
+        onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFB9F2D2),
+        secondary = NurseRoboGreen,
+        onSecondary = androidx.compose.ui.graphics.Color.White,
+        secondaryContainer = androidx.compose.ui.graphics.Color(0xFF14402A),
+        onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFFCDEEDB),
+        tertiary = androidx.compose.ui.graphics.Color(0xFFFF9D9D),
+        onTertiary = androidx.compose.ui.graphics.Color(0xFF4D0B0B),
+        tertiaryContainer = androidx.compose.ui.graphics.Color(0xFF6B2222),
+        onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFFFFDADA),
+    ) else copy(
+        primary = NurseRoboGreenDark,
+        onPrimary = androidx.compose.ui.graphics.Color.White,
+        primaryContainer = androidx.compose.ui.graphics.Color(0xFFB9F2D2),
+        onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF00331A),
+        secondary = NurseRoboGreen,
+        onSecondary = androidx.compose.ui.graphics.Color.White,
+        secondaryContainer = androidx.compose.ui.graphics.Color(0xFFCDEEDB),
+        onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFF0B3320),
+        tertiary = NurseRoboRed,
+        onTertiary = androidx.compose.ui.graphics.Color.White,
+        tertiaryContainer = androidx.compose.ui.graphics.Color(0xFFFFDADA),
+        onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFF4D0B0B),
+    )
 
 /** True only while the wallpaper's colors are really in use: the setting is on AND the phone's
  *  scheme passed the check above. Where it fell back to Vela's own scheme, a "wallpaper colored"
  *  button would come out teal. */
 @Composable
 fun wallpaperColorsInUse(): Boolean =
-    DynamicColor.on.value && MaterialTheme.colorScheme.primary.let { it != VelaTeal && it != VelaTealLight }
+    DynamicColor.on.value && !app.vela.ui.boibo.BoiboPrefs.themeLink.value &&
+        MaterialTheme.colorScheme.primary.let { it != VelaTeal && it != VelaTealLight }

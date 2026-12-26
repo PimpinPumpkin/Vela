@@ -60,6 +60,13 @@ internal fun SettingsHub(
         autoFocusBack = returnTo == null,
     ) { topRow ->
         Spacer(Modifier.height(4.dp))
+        // ボイボナビ: VOICEVOX front and center - a big hero card above
+        // everything else on the hub, opening the dedicated VOICEVOX page.
+        VoicevoxHeroCard(
+            modifier = if (returnTo == SettingsSection.VOICEVOX && LocalSettingsPageActive.current) Modifier.dpadAutoFocus(returnFocus) else Modifier,
+            onClick = { onOpen(SettingsSection.VOICEVOX, null) },
+        )
+        Spacer(Modifier.height(8.dp))
         // Settings search, rebuilt for hub-and-spoke: the old single page scrolled to the matched
         // row's measured Y, which died with the long page - a match now OPENS ITS SPOKE instead.
         // The index is static (label resource -> section); matching is a simple contains() on the
@@ -521,3 +528,40 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_update_check_now to SettingsSection.ABOUT,
     R.string.keep_updating_title to SettingsSection.ABOUT,
 )
+
+/** ボイボナビ hero card: the VOICEVOX entry, deliberately bigger than every
+ *  other hub row - navigator badge, theme-color wash, large title. */
+@Composable
+private fun VoicevoxHeroCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    app.vela.ui.boibo.BoiboPrefs.ensureInit(context)
+    val themeColor = app.vela.ui.boibo.BoiboCharacters.nurseRobo.color
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(DpadShape(26.dp))
+            .background(themeColor.copy(alpha = 0.16f))
+            .dpadHighlight(DpadShape(26.dp))
+            .dpadClickable(onClick = onClick)
+            .padding(vertical = 20.dp, horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        app.vela.ui.boibo.BoiboNavigatorIcon(size = 64.dp, color = themeColor)
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "VOICEVOX",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "ナビゲーター設定（${app.vela.ui.boibo.BoiboCharacters.nurseRobo.name}）",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
