@@ -7631,6 +7631,21 @@ the shared 12 s timeout cuts it off.
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
+- "Parking nearby" lists the public garages and lots around a point (`ParkingNearbyHost`, drawn by
+  `MapFloaters`). The parking button's menu has it, for the middle of the map; with no spot saved a
+  long press opens that menu, which then has Save parking spot, Parking history and Parking nearby.
+  A car park's own page (`ParkingNearby.isParking`, by its category) has a row that opens the list
+  around it. A row says the kind, the spaces, paid or free where the map knows, the distance, and
+  the walk in minutes (the straight line times 1.25 at 80 m a minute). A tap opens the car park as
+  a place. Nothing is asked before the list is open. `NearbyParking` (`:core`) asks Overpass once
+  for `amenity=parking` within 550 m and keeps the answer per 55 m grid cell while the app runs; a
+  failed request says so and is asked again on the next opening.
+  - Left out: closed to the public (`access` private, customers, permit and the like, or a name
+    that says so), park and ride, along a street, and surface lots with neither a name nor a fee.
+  - The list is empty unless a garage, a paid lot or two lots with a name stand within 450 m: one
+    free lot with a name is a shop's.
+  - Nearest first, with a head start for a name (90 m), a building (65 m) and 80 or more spaces
+    (50 m). At most 8 rows, each car park once.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix
@@ -7905,6 +7920,38 @@ prices under the Open Government Licence v3.0.
 - A place is filled once. A newer file reaches the next search or tap.
 
 ---
+
+### 5.14 Live numbers from open feeds
+
+Waits at theme parks, free parking spaces and fuel prices in Portugal, from feeds that are published
+for others to use (`core/feed`). A feed joins `Feed` only when its terms allow this and its robots file
+does not forbid the address asked.
+
+| `Feed` | What | Asked when | It learns | Kept | On condition of |
+| --- | --- | --- | --- | --- | --- |
+| `THEME_PARKS` | ride waits, `api.themeparks.wiki/v1` | a theme park is opened | which park | 5 min; the park list a week, a park's position 4 weeks | the credit "Powered by ThemeParks.wiki"; not passed on as data |
+| `QUEUE_TIMES` | ride waits, `queue-times.com` | a theme park is opened | which park | 5 min; the park list a week | the credit "Powered by Queue-Times.com" with its link |
+| `MOBIDATA_BW` | free spaces in Germany, `api.mobidata-bw.de/park-api` | "Parking nearby" is opened | the point to three decimals, about 100 m | 5 min | Datenlizenz Deutschland, attribution 2.0 |
+| `HONG_KONG` | free spaces and hourly price, `api.data.gov.hk` | the same, in Hong Kong | nothing about the point | 5 min; the list of car parks 30 days | credit to the department and DATA.GOV.HK |
+| `SINGAPORE` | free spaces, `data.gov.sg`, `api.data.gov.sg` | the same, in Singapore | nothing about the point | 5 min; the list 30 days | Singapore Open Data Licence 1.0, a notice with its link |
+| `DGEG` | fuel prices, `precoscombustiveis.dgeg.gov.pt` | a gas station in Portugal without a price is among the results or open | nothing about the point | one list for the country, 24 h | the source and the time of the last report are shown, the numbers unchanged |
+
+- `OpenFeeds` asks with the app's own name (`VELA_UA`), one caller per address at a time, 20 s and 6 MB
+  at most, never with "Use less data". A server that answers 401, 403, 429 or 503 is left alone for 30
+  minutes. An old reply is never shown as new. Settings > Places > "Live numbers" has a switch for each
+  feed (`FeedSwitches`, `feed_<name>`, on), and each has a dial (11.5).
+- **Ride waits** (`RideWaits`, `RideWaitsCard` on the place sheet). The park is the one whose telling
+  words are the place's name's and that lies within 2 km. Open rides with a posted wait; one both feeds
+  post counts once, and not at all when they are more than 15 minutes apart. At least 3 rides, measured
+  within 30 minutes. The card has the average, the five longest, all on a tap, the time and the credits.
+- **Free spaces** (`ParkingSpaces`) are put on the lots of the "Parking nearby" list: the lot within
+  40 m, or of the same name within 150 m. A counted car park the map does not have is added after them.
+  A count is at most 30 minutes old. A price is shown only when one holds at all times. The rows wait
+  2.5 s at most for the counts, so that none grows under a finger; the distance stands first in a row.
+- **Portugal** (`FuelPt`, `PtFuelPrices`): the nearest station within 75 m, as in 5.8, with its price for
+  gasolina 95 and gasóleo. `Place.fuelSource` puts "DGEG" and the exact time beside them. Reports older
+  than 21 days are not shown. The car screen does not have them.
+- `OpenFeedsTest`, on recorded replies.
 
 ## 6. Map rendering
 
@@ -12912,7 +12959,13 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `fasterTurnOffDropS` | 4 (`FASTER_TURN_OFF_DROP_S`) | 0 to 30 | remote+adb | `NavSession.kt` | an offer up is withdrawn once its turn off this road is this many seconds ahead at the car's speed (at least 40 m) |
 | `fasterTurnOffLeadS` | 12 (`FASTER_TURN_OFF_LEAD_S`) | 0 to 60 | remote+adb | `NavSession.kt` | a faster route is offered only when its turn off this road is at least this many seconds ahead at the car's speed, or `fasterTurnOffMinM` |
 | `fasterTurnOffMinM` | 150 (`FASTER_TURN_OFF_MIN_M`) | 0 to 2000 | remote+adb | `NavSession.kt` | the least meters ahead that turn must be when offered |
+| `feedDgeg` | 1 | switch | remote+adb | `OpenFeeds.kt` | fuel prices in Portugal (5.14); 0 asks nothing |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
+| `feedHongKong` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Hong Kong (5.14); 0 asks nothing |
+| `feedMobidataBw` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Germany (5.14); 0 asks nothing |
+| `feedQueueTimes` | 1 | switch | remote+adb | `OpenFeeds.kt` | ride waits from Queue-Times (5.14); 0 asks nothing |
+| `feedSingapore` | 1 | switch | remote+adb | `OpenFeeds.kt` | free parking spaces in Singapore (5.14); 0 asks nothing |
+| `feedThemeParks` | 1 | switch | remote+adb | `OpenFeeds.kt` | ride waits from ThemeParks.wiki (5.14); 0 asks nothing |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |

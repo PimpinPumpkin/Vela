@@ -140,6 +140,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
   way" under half a minute), least detour first.
+- A theme park shows the wait at its rides, from ThemeParks.wiki and Queue-Times.
+- "Parking nearby" shows how many spaces are free in many car parks in Germany, Hong Kong and Singapore.
+- Gas stations in Portugal show the prices they report to the state.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a
@@ -485,6 +488,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   is and when you parked. "Parking history" keeps past spots. When a drive ends, the arrival card
   offers to save the spot too. "Parking button" off hides the button while no spot is saved, and
   the arrival card stops offering it.
+- "Parking nearby", in the parking button's menu, lists the public garages and lots around the
+  middle of the map, with the walk to each and, where OpenStreetMap knows, the number of spaces and
+  whether it costs money. With no spot saved, hold the button for the menu. A car park's page has
+  the same list around it.
 - "Save where I park" (off by default) saves the spot by itself after a drive: when you walk
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.

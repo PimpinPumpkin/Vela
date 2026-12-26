@@ -657,6 +657,10 @@ class MapViewModel @Inject constructor(
     private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
     // UK gas stations get their price from the Fuel Finder file (SPEC 5.8). Above init like nav.
     private val ukFuel = UkFuelPrices(appContext, viewModelScope, _state, http)
+    // The open feeds: ride waits, free parking spaces, fuel prices in Portugal (SPEC 5.14).
+    private val openFeeds = app.vela.core.feed.OpenFeeds(http, java.io.File(appContext.cacheDir, "feeds"), app.vela.ui.FeedSwitches::isOn)
+        .also { app.vela.ui.FeedSwitches.feeds = it }
+    private val ptFuel = PtFuelPrices(openFeeds, viewModelScope, _state)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
     private val bikeShare = BikeShareStations(appContext, viewModelScope, _state, http)
     // Bike-share trips beside the bike routes while the Bike tab's chip is on (SPEC 8).
@@ -1059,6 +1063,7 @@ class MapViewModel @Inject constructor(
         app.vela.data.StreamedSpeedLimit.useClient(http)
         nav.bind()
         ukFuel.bind()
+        ptFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.
@@ -6822,6 +6827,13 @@ class MapViewModel @Inject constructor(
         val history = parkingStore.save(app.vela.core.model.ParkedSpot(here.lat, here.lng, now))
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
     }
+
+    /** The middle of the map on screen: where the parking button's "Parking nearby" looks. */
+    fun mapMiddle(): LatLng? = mapCenter ?: _state.value.myLocation
+
+    /** The public car parks around [at], or null when no server answered. */
+    suspend fun nearbyParking(at: LatLng): List<app.vela.core.data.ParkingLot>? =
+        withContext(Dispatchers.IO) { runCatching { app.vela.core.data.NearbyParking.fetch(http, at) }.getOrNull() }
 
     fun clearParkingSpot() {
         // Only the CURRENT spot clears — history stays (it's the safety net).
