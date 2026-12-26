@@ -307,8 +307,9 @@ private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
         if (app.vela.ui.nav.VoiceSlideOutOpen.value) 0f else 1f,
         label = "osmCredit",
     )
+    val topo = app.vela.ui.TopoLayer.shown()
     Text(
-        stringResource(R.string.map_osm_attribution),
+        stringResource(if (topo) R.string.map_topo_attribution else R.string.map_osm_attribution),
         style = MaterialTheme.typography.labelSmall,
         // Drawn on the map, so it follows the map's light or dark, as the scale bar over it does.
         color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
@@ -320,7 +321,7 @@ private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
             .dpadHighlight(RoundedCornerShape(6.dp))
             .clickable {
                 runCatching {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/copyright")))
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(if (topo) "https://opentopomap.org/about" else "https://www.openstreetmap.org/copyright")))
                 }
             }
             .padding(horizontal = 4.dp, vertical = 2.dp),

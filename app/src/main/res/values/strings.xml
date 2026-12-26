@@ -1351,6 +1351,7 @@
     <string name="map_satellite_attribution" translatable="false">Esri, Maxar, Earthstar Geographics</string>
     <string name="map_satellite_attribution_google" translatable="false">Google</string>
     <string name="map_osm_attribution" translatable="false">© OpenStreetMap</string>
+    <string name="map_topo_attribution" translatable="false">© OpenStreetMap, SRTM · © OpenTopoMap (CC-BY-SA)</string>
     <string name="settings_map_data">Map data</string>
     <string name="settings_map_data_hint">The map, its streets, labels and house numbers are OpenStreetMap data, available under the Open Database License, served as vector tiles by OpenFreeMap. The businesses on the map in covered regions are places data from the Overture Maps Foundation (sourced from Meta and Microsoft), available under the Community Data License Agreement, Permissive 2.0. Place details, reviews, routing and traffic come from Google. Satellite imagery is from Esri and Google. How the voice says some 3,500 place names comes from English Wikipedia and its contributors, under CC BY-SA 4.0.</string>
     <string name="settings_map_data_button">OpenStreetMap copyright</string>
@@ -1395,6 +1396,7 @@
     <string name="map_layers_details">Map details</string>
     <string name="map_layers_places_title">Place icons</string>
     <string name="map_layers_satellite">Satellite</string>
+    <string name="map_layers_topo">Topographic</string>
     <string name="map_layers_traffic">Traffic</string>
     <string name="map_layers_transit">Transit lines</string>
     <string name="map_layers_bike_share">Bike share</string>

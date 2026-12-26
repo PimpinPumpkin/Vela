@@ -8584,6 +8584,24 @@ light or dark (`isMapDark`), as the scale bar's does, not the app's. Both fade o
 speaker's three voice choices are slid out (`VoiceSlideOutOpen`, up to `OPEN_MS`), since that row
 runs across the same strip and was drawn under them (issue #840).
 
+#### Topographic map
+
+- The Topographic map type (`TopoLayer`, pref `topo_on`, off by default) draws OpenTopoMap's hiking map
+  (`TopoMapTiles`: three hosts, 256 px tiles, z1 to z17 and enlarged past that) where the satellite
+  photo goes (`MapLayerOrder.TOPO`), at brightness 0.8 and saturation -0.1. It is in `styleKey`, so
+  turning it on or off loads the style again. Satellite wins if both prefs are set.
+- The raster has its own roads, names and ground, so `TopoMap.hides` takes away everything drawn from
+  the basemap's source: names over names and a second set of roads fight with the contour lines.
+  Vela's transit highlight, bike paths and trails, drawn from that source too, stay, and so does
+  everything from other sources (route, pins, traffic, stops, the location dot). A drive's declutter
+  shows some of those layers again when it ends, so `TopoMap.KeepHidden` runs after it.
+- Vela's labels on it take the satellite's white ink and black halo. `isMapDark()` is false while it
+  is up, since the picture is light in every theme, so the scale bar and credits are dark. No 3D
+  buildings and no hill shading from the Terrain tile.
+- The credit reads "© OpenStreetMap, SRTM · © OpenTopoMap (CC-BY-SA)" and opens OpenTopoMap's about
+  page. No tile is fetched ahead and none goes into a download: it is a volunteer-run service. With
+  no signal only the tiles the map engine still has in its cache show.
+
 #### Dials
 
 The map's dials are in 11.5: the road widths, edges, names and outlines (`roadWidthScale`,
@@ -11034,16 +11052,16 @@ reuses it.
   button's place. The move is not animated.
 - The layers button (`LayersCorner`, `ui/map/LayersPanel.kt`) opens a `VelaMenu` of picture
   tiles, four to a row, with a label under each. Three groups: Map type has the five looks
-  (`MapStyle`, the same pick as Settings > Appearance > Map look) and Satellite; Map details has
+  (`MapStyle`, the same pick as Settings > Appearance > Map look), Satellite and Topographic; Map details has
   traffic, transit lines, terrain and 3D buildings; Place icons has Vela data, Google and Both
   (`MapPoiPrefs.placesSource`); with Google off, Vela data shows chosen and the other two are
   grayed (5.1). The "Use Vela without Google" switch stays a row under them,
-  then the "Driving mode" and "Measure distance" rows. Every tile flips the holder Settings flips (`MapLook`, `SatelliteLayer`, `Traffic`, `TransitLayer`,
+  then the "Driving mode" and "Measure distance" rows. Every tile flips the holder Settings flips (`MapLook`, `SatelliteLayer`, `TopoLayer`, `Traffic`, `TransitLayer`,
   `Topography`, `Buildings3d`, `GoogleFree`). The chosen or on tile has a 2.5 dp `primary` ring on
-  its picture and a `primary` label. Map type is one choice: picking a look while satellite is on
-  turns satellite off, and the satellite tile toggles. A look's picture is drawn in Compose from
+  its picture and a `primary` label. Map type is one choice: picking a look while satellite or topographic is on
+  turns it off, and those two tiles toggle. Terrain is grayed under Topographic, which has its own hill shading. A look's picture is drawn in Compose from
   that look's own land, water, park, building and road colors (the Vela look's follow the map
-  theme: light, dark or AMOLED); satellite is a drawn green and gray patch; a detail tile is the
+  theme: light, dark or AMOLED); satellite is a drawn green and gray patch, topographic a hill in contour lines; a detail tile is the
   app's glyph for it on a disc that fills `primary` while on. The button takes `primary` while
   satellite, traffic, transit or terrain is on. The gate that shows the button stays in
   `MapScreen`: on the browse map, and beside a place sheet whose measured top edge clears the

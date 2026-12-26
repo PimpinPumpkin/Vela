@@ -1161,6 +1161,7 @@ fun VelaMapView(
     // route and a reroute, off while paused. navMode is off whenever the arrow is not held to a
     // route, so keying the declutter on it undid the drive's setup at every missed turn.
     val driveLive = navMode || DriveLive.on.value
+    val topoMapOn = app.vela.ui.TopoLayer.shown(satelliteOn)
     // A stopped activity (the screen off, another app in front) pauses the frame loops but not a
     // sensor listener or a loop on a timer, and does not recompose, so an effect keyed on the drive
     // runs on after the drive ends there. Those effects wait on the lifecycle themselves.
@@ -2020,7 +2021,7 @@ fun VelaMapView(
         // mid-drive is not lost.
         val dvis = if (driveLive && navDriveMode) Property.NONE else Property.VISIBLE
         runCatching {
-            ensureTopography(style, topographyOn && !(driveLive && navDriveMode))
+            ensureTopography(style, topographyOn && !topoMapOn && !(driveLive && navDriveMode))
         }
         val driveSet = driveLive && navDriveMode && navTapPlaces
         if (driveSet != placesNavDriveSet) {
@@ -2052,6 +2053,8 @@ fun VelaMapView(
         // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
         runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
     }
+
+    TopoMap.KeepHidden(topoMapOn, styleRef, driveLive && navDriveMode, ::basemapSrc)
 
     // Open building-footprint overlays (Microsoft, ODbL — PMTiles): render each region's footprints in a fill
     // layer BENEATH the OSM `building` layer, so it only fills GAPS where OSM is thin (a suburb the Microsoft→OSM
@@ -2859,7 +2862,7 @@ fun VelaMapView(
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureShapeDraft(style, shapeDraft, drawDots.orEmpty()) }.onFailure { android.util.Log.w("VelaShapes", "draft: ${it.message}") }
     }
-    LaunchedEffect(addressOverlays, styleRef, darkTheme, satelliteOn) {
+    LaunchedEffect(addressOverlays, styleRef, darkTheme, satelliteOn, topoMapOn) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { style.layers.filter { it.id.startsWith("vela-addr-") }.forEach { style.removeLayer(it) } }
         runCatching { style.sources.filter { it.id.startsWith("vela-addr-src-") }.forEach { style.removeSource(it) } }
@@ -2877,8 +2880,8 @@ fun VelaMapView(
         }
         // Over satellite imagery: white-with-black-halo like every other label (these layers
         // mount AFTER applySatelliteLabels' style-load sweep, so they style themselves).
-        val txt = if (satelliteOn) "#ffffff" else if (darkTheme) "#9aa0a6" else "#8a8a8a"
-        val halo = if (satelliteOn) "#000000" else if (darkTheme) "#1b2432" else "#ffffff"
+        val txt = if (satelliteOn || topoMapOn) "#ffffff" else if (darkTheme) "#9aa0a6" else "#8a8a8a"
+        val halo = if (satelliteOn || topoMapOn) "#000000" else if (darkTheme) "#1b2432" else "#ffffff"
         prefetchStreamed(addressOverlays)
         addressOverlays.forEachIndexed { i, uri ->
             runCatching {
@@ -2916,7 +2919,7 @@ fun VelaMapView(
                             PropertyFactory.textSize(10f),
                             PropertyFactory.textColor(txt),
                             PropertyFactory.textHaloColor(halo),
-                            PropertyFactory.textHaloWidth(if (satelliteOn) 1.8f else 1f),
+                            PropertyFactory.textHaloWidth(if (satelliteOn || topoMapOn) 1.8f else 1f),
                             // Numbers still YIELD to icons/labels (allow-overlap stays false), but they
                             // never enter the collision index themselves: nothing needs to dodge a house
                             // number, and keeping hundreds of them out of the index makes each placement
@@ -2953,7 +2956,7 @@ fun VelaMapView(
     // tile, which a gate on visibility pays twice per tilt. It is hidden outright only with the
     // setting off and in a drive, where the car-mode strip above re-lays out the basemap in the
     // same frame anyway. A walk or a ride keeps it at opacity 0.
-    val b3dKeep = app.vela.ui.Buildings3d.on.value && !satelliteOn && !driveNavNow
+    val b3dKeep = app.vela.ui.Buildings3d.on.value && !satelliteOn && !topoMapOn && !driveNavNow
     val buildings3d = b3dKeep && !driveLive && tilted3d.value
     LaunchedEffect(buildings3d, b3dKeep, styleRef) {
         runCatching {
@@ -5932,7 +5935,7 @@ fun VelaMapView(
         // The offline basemap rides the key: entering or leaving an installed region reloads the
         // style with its tile source pointed at the local archive (or back at OpenFreeMap), and so
         // does the streamed map going offline (fonts and sprite from files, SPEC 7.5).
-        val styleKey = "$styleUri|dark=$darkTheme|amoled=$amoled|pal=${app.vela.ui.MapColors.current()}|sat=$satelliteOn|hn=${app.vela.ui.HouseNumbers.level.value}|names=${app.vela.ui.MapNames.mode.value}|base=${basemapArchive ?: ""}"
+        val styleKey = "$styleUri|dark=$darkTheme|amoled=$amoled|pal=${app.vela.ui.MapColors.current()}|sat=$satelliteOn|topo=$topoMapOn|hn=${app.vela.ui.HouseNumbers.level.value}|names=${app.vela.ui.MapNames.mode.value}|base=${basemapArchive ?: ""}"
         if (appliedStyleKey != styleKey) {
             appliedStyleKey = styleKey
             // An installed offline basemap, or the streamed map held offline, wins over every style
@@ -6039,10 +6042,11 @@ fun VelaMapView(
                     painted -> applyMapTheme(StyleHost(style), darkTheme, amoled)
                     else -> applyLookTheme(StyleHost(style), darkTheme)
                 }
-                if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
+                if (satelliteOn || topoMapOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
                 applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
+                if (topoMapOn) runCatching { TopoMap.install(style, basemapSrc(style)) }
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                 // The traffic raster is Google's tile server; off entirely without Google, and
                 // not during a drive: the route line carries the traffic, and in the tilted
@@ -6051,7 +6055,7 @@ fun VelaMapView(
                 // blinked (issue 733).
                 ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
-                ensureTopography(style, topographyOn)
+                ensureTopography(style, topographyOn && !topoMapOn)
             }
         } else {
             styleRef?.let {
@@ -6071,7 +6075,7 @@ fun VelaMapView(
                     ensureSatellite(it, satelliteOn)
                     ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                     ensureTransit(it, transitOn, accentMetro, accentTrains)
-                    ensureTopography(it, topographyOn)
+                    ensureTopography(it, topographyOn && !topoMapOn)
                 }
             }
         }
