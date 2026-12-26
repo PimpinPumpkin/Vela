@@ -409,6 +409,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
+| `nativeName` | `[1][101]` | the name in the place's own script; kept only when it differs from `name` |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
 | `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
 | `featureId` | `[1][10]` | `0xHIGH:0xLOW` |
@@ -7904,6 +7905,22 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.9 Health inspections
+
+`core/inspect/*`, `ui/place/FoodInspectionUi.kt`; setting Settings > Places "Health inspections" (`food_inspections`, default on); log tag `VelaInspect`. No Google request is made for a result; nothing fetches for non-food places, while offline, in low data mode, or when switched off.
+
+- **Authority catalog (`FoodInspections.catalog`).** One reader per authority or portal family, each with the area it covers: open-data APIs, the public web pages of health authorities, and 14 bundled gzipped tables (`core/src/main/resources/app/vela/core/inspect/*.tsv.gz`: Sydney, New South Wales, Denmark, Norway, Latvia, Germany, Ireland, Hungary, Florida, Los Angeles County, Nevada, South Korea and two for Taiwan). No reader needs a key, an account or a captcha. Three sources republish official results: `oivakartta.fi` (Finland), and for Canada `passorfail.ca` (a list of cities, with earlier visits) and `openwarning.com` (latest result only), both asked after a place's own authority; every other source is the authority's own.
+- **Transport (`InspectionHttp`, `SafetyFetcher`).** Web pages are asked with the browser name of the remote settings, because one vendor's sites answer 403 to any other name; data APIs with the HTTP library's own name. A host that answers 403 or 429 is left alone for 6 hours. Every address passes `openDataUrls`, so the remote settings can move or stop it (11, Community services).
+- **Matching & caching (`InspectionMatcher`, `InspectionCache`).** Strict name + address + coordinate matching prevents false positives. A hit is kept 30 days per place in `cacheDir/inspections`, a miss 1 day and only while the name, address, covering authorities and installation it was made with are the same, so an address that lands later or a new build asks again.
+- **Tenants and hosts (`InspectionMatcher.isTenantOf`).** A listed "X at Y" or "X @ Y" is the tenant X, never the host Y, when X has a word of its own: "Epicerie Boulud @ Ova" is not Ova's record. A tenant that is asked for takes its own row first and its host's only when it has none. A plain word before "at" ("Coffee at Breads Bakery") names no tenant. It holds for "@" with or without spaces, "at", "in" and "inside", however the list writes the host ("AFC SUSHI@JEWEL-OSCO #3368"), and in Chicago for a license's second name. Where such a tenant is listed, the host's own record at the address counts under a plainer name too ("JEWEL FOOD STORE #3368" for Jewel-Osco). Counted on 9,027 restaurants of New York and Chicago: no other match changed.
+- **House number ranges (`InspectionMatcher.sharesRange`).** "38-40 High Street" is the address of 38 and of 40, up to a span of 20 numbers. Ends of the same parity hold only that parity (39 is across the street), "24-25" holds both; "38/40", "38 & 40" and "1020-22" are read alike. A hyphenated number is one house in Queens, Hawaii and Fair Lawn (New Jersey), told by the ZIP code, and in Chinese, Japanese and Korean addresses. A number after "#", unit, suite, shop, level, room, flat, stall or block is no house range.
+- **What is typed into a search (`InspectionWords.kt`).** A word that has to be part of the listed name ends at the apostrophe ("mcdonald" is part of "MCDONALD'S" and of "MCDONALDS"); a phrase is the beginning of the name as typed ("chick-fil-a", "a&w"). `CdpEhsSource` (North Carolina) shortens a direction in the street ("231 N GRAHAM") and drops a door letter after it ("231 N Graham St B"). `HarrisCountySource` asks once more by house number when the map's ZIP code finds nothing, because the county files some places under the next one, and `passorfail.ca` is asked once more with the house number when its first page of 30 rows holds no row at the address.
+- **State and province lines (`AddressRegion`).** Where the address names its state or province, only the sources of that one are asked; an address that names none asks both sides.
+- **A host that sleeps (`FoodInspectionSource.slowStart`: Alberta Health Services).** When it has not answered after 1 s, the sources after it are asked beside it; what they find is shown at once and replaced when it answers. After 20 s it counts as failed, and the stand-in is not kept. Its list page is half a megabyte and slow, and the grid settings that page hands to every visitor do not age, so one copy ships with the app (`ahs_config.txt`, an encrypted view setting, no key and no sign-in); the page is read when the portal no longer takes it.
+- **Other languages.** A feed in Hangul, Cyrillic or Chinese is asked with the place's own name (`Place.nativeName`) when the map name finds nothing. A result in another language shows its English under it on the page (`EnglishText`: Bing's web translator, then Google's public translate address unless Google is off). It is asked when the page opens, at most eight texts, and an English text makes no request.
+- **Abu Dhabi Zadna Rating.** Official, JSON POST; the emirate of Abu Dhabi (OpenStreetMap relation 3766481). `ae-adafsa-zadna`, `ZadnaSource` (`InspectionZadna.kt`). The authority's app and its public web page ask the same service, which needs no account: one POST by a part of the name (English or Arabic), 20,107 rated premises on 2026-12-25 with date and position. Excellent, Very Good and Good are PASS, Need Improvement CONDITIONAL. Legal forms and branch words are cut from the license name; a row without a position matches only by an almost identical name in the area the map's address names. Phone and mail of the reply are never read.
+- **UI (`FoodInspectionUi.kt`).** `FoodInspectionRow` on `PlaceSheet` Overview shows the official grade/score/status with a color-and-shape-coded utensils glyph (`PAIR`, `PAIR_WARN`, `PAIR_CERT`, `CROSSED`, `CLOSED`); tapping opens the full-screen `FoodInspectionHost` page with visual track record strip, dated inspection history, violation counts, and direct report link (respecting `HideExternalLinks`).
+
 ---
 
 ## 6. Map rendering
@@ -12643,7 +12660,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   (`https://github.com/SirioNero/MyCar`). The card names the first, the suggested one. A `note`
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
-  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below), and `openDataUrls`,
+  where a public open-data reader's address moved to (same place).
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12690,6 +12708,12 @@ a number is the compiled default.
   `transitLineCutM`, `transitLineTurnBack` and `transitLineTurnBackDeg`, `transitStopsMinZoom`,
   `stationNameMatch`, `osmStations`, `osmComplexM`, `departureTwins`, `bikeShareRefreshSec` and
   `bikeShareGroupsMin`.
+- Open-data readers. `openDataUrls` maps the start of a compiled address to its new start
+  (`{"https://old.example.org/api": "https://new.example.org/v2"}`), so a moved endpoint is a push.
+  An empty value stops that reader, which then answers as it does when its server fails. The
+  longest start that ends at a `/`, `?`, `&` or `#` wins. A key or value that is not an address as
+  above is dropped alone; at most 64 are kept. `OpenServiceDials.openDataUrl` applies it in the
+  reader's transport.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
   switched off it without an update, and asks for caching. It answers a point's address when
   the phone's earlier answers, Google (unless it is off) and the address packs have no mapped

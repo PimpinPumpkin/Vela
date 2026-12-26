@@ -139,6 +139,18 @@ object OpenServiceDials {
     fun bikeShareGroupsMs(c: Calibration = source()): Long =
         (c.dial("bikeShareGroupsMin", BIKE_SHARE_GROUPS_MS / 60_000.0).coerceIn(5.0, 120.0) * 60_000).toLong()
 
+    // --- Open-data readers -------------------------------------------------------------------
+
+    /** The address an open-data reader asks: [url], or what the longest matching start in
+     *  `openDataUrls` turns it into. Null when the bundle stopped that address; the reader then
+     *  answers as it does when its server fails. */
+    fun openDataUrl(url: String, c: Calibration = source()): String? {
+        val (from, to) = c.openDataUrls.entries
+            .filter { (k, _) -> url.startsWith(k) && (url.length == k.length || url[k.length] in "/?&#") }
+            .maxByOrNull { it.key.length } ?: return url
+        return if (to.isEmpty()) null else to + url.substring(from.length)
+    }
+
     // --- Nominatim --------------------------------------------------------------------------
 
     /** `nominatimOff`: no reverse lookup is made; each caller sees a failed one. */

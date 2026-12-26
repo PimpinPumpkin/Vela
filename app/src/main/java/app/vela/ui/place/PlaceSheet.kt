@@ -1367,6 +1367,9 @@ fun PlaceSheet(
                 }
             }
 
+            // Food hygiene / health inspection row (FoodInspectionUi.kt); nothing for non-food places or without a match.
+            FoodInspectionRow(place, dark, ink, dim)
+
             // Popular times sit BELOW the action buttons (Google's order). Lazily
             // filled by the WebView detail fetch, so it pops in a beat after open.
             place.popularTimes?.let {

@@ -1,0 +1,38 @@
+[
+ {
+  "id": "ca-sk-insite",
+  "n": 1,
+  "query": "Subway Regina",
+  "name": "Subway",
+  "address": "2525 Broad St Regina SK S4P 4H6",
+  "community": "Regina (Net3)",
+  "date": "2026-03-03",
+  "infractions": 1,
+  "nohit": true,
+  "href": "/Facility/Details/404f64e2-6fe2-47f7-aa73-9e24ad8d6a17"
+ },
+ {
+  "id": "ca-sk-insite",
+  "n": 2,
+  "query": "Pizza Saskatoon",
+  "name": "Boston Pizza North Saskatoon",
+  "address": "826 51st St. Saskatoon SK S7K 5C7",
+  "community": "Saskatoon (Net1)",
+  "date": "2026-08-11",
+  "infractions": 2,
+  "nohit": false,
+  "href": "/Facility/Details/c66d260c-d9a8-4d83-9cd4-96ba553ccf00"
+ },
+ {
+  "id": "ca-sk-insite",
+  "n": 3,
+  "query": "Cafe Moose Jaw",
+  "name": "Saskatchewan Polytechnic Cafeteria - Moose Jaw Campus",
+  "address": "600 Saskatchewan St. W. Moose Jaw SK S6H 4R4",
+  "community": "Moose Jaw",
+  "date": "2026-09-25",
+  "infractions": 1,
+  "nohit": true,
+  "href": "/Facility/Details/cf698c83-df3c-4171-81ad-072da92f0443"
+ }
+]
