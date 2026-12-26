@@ -1798,4 +1798,7 @@
         <item quantity="many">import arrêté. %1$d lieux conservé en %2$s.</item>
         <item quantity="other">Importeren gestopt. %1$d plaatsen behouden in %2$s.</item>
     </plurals>
+    <string name="place_at_this_place">Op deze plek</string>
+    <string name="settings_voice_bluetooth">Stem afspelen via Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Uit, de aanwijzingen wordt afgespeeld vanaf de telefoon terwijl een auto of headset is aangesloten via Bluetooth. Oproepen en Android Auto worden niet beïnvloed.</string>
 </resources>

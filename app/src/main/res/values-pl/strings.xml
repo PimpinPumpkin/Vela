@@ -1859,4 +1859,7 @@
         <item quantity="other">Importeren gestopt. %1$d plaatsen behouden in %2$s.</item>
     </plurals>
     <string name="car_screen_group">Ekran samochodowy</string>
+    <string name="place_at_this_place">W tym miejscu</string>
+    <string name="settings_voice_bluetooth">Odtwarzaj głos przez Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Funkcja jest wyłączona – wskazówki nawigacyjne są odtwarzane z telefonu gdy samochód lub zestaw słuchawkowy są połączone przez Bluetooth. Nie ma to wpływu na połączenia telefoniczne ani na działanie Android Auto.</string>
 </resources>
