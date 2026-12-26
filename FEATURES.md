@@ -426,8 +426,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The "Voice library" has about 40 Piper voices. Any text-to-speech voice on the phone works too.
 - "Spoken directions" is the on and off switch, the same as mute in a drive.
 - "Guidance volume", "Voice speed" and "Test voice". The Vela voice is leveled to a standard
-  loudness, and the volume setting scales from there. Louder and Loudest also raise a voice
-  from the phone, such as Google's or Samsung's.
+  loudness, and the volume setting scales from there (with a Custom slider from 0.2x to 5.0x for
+  the Vela voice). Louder and Loudest also raise a voice from the phone, such as Google's or
+  Samsung's.
 - "Play voice over Bluetooth", on by default. Off, directions and their chimes play from the phone
   while a car or headset is connected over Bluetooth, for a car whose radio is not on its Bluetooth
   source. Calls and Android Auto are left alone.

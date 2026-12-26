@@ -234,6 +234,8 @@ private fun DriveOptionsBody(
                     selected = volume == v,
                     onClick = {
                         if (interactive && volume != v) {
+                            ctx.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+                                .edit().putBoolean("voice_volume_custom", false).apply()
                             onVolume(v)
                             DriveActions.setVolume?.invoke(v)
                         }
