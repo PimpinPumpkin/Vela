@@ -703,6 +703,7 @@ class MapViewModel @Inject constructor(
         }
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
         warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
+        app.vela.ui.place.HotelRatesHolder.source = dataSource
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
@@ -5103,6 +5104,7 @@ class MapViewModel @Inject constructor(
                     // A map label opens on a summary that may lack both (issue #930).
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
+                    hotelRates = d.hotelRates ?: sel.hotelRates,
                 ),
                 // An address's own reply lists the businesses at it ("At this place"), ahead of
                 // the search rows already shown there.

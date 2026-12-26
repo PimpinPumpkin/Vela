@@ -77,6 +77,9 @@ data class Calibration(
     val transitPageUrl: String = DEFAULT_TRANSIT_PAGE,
     val placePageUrl: String = DEFAULT_PLACE_PAGE,
     val cidPageUrl: String = DEFAULT_CID_PAGE,
+    // A hotel's rates for other dates (SPEC 3.7), and its proto (`HotelRatesRequest`).
+    val hotelRatesUrl: String = DEFAULT_HOTEL_RATES_URL,
+    val hotelRatesPb: String = app.vela.core.hotel.HotelRatesRequest.DEFAULT_PB,
     val homeWarmUrl: String = DEFAULT_HOME_WARM,
     val photoWarmUrl: String = DEFAULT_PHOTO_WARM,
     // A shared My Maps map ({MID}, URL-encoded): its KML and the viewer page that names its icons.
@@ -236,7 +239,7 @@ data class Calibration(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
             streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
-            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
+            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint, hotelRatesUrl,
         )
 
     // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
@@ -318,6 +321,7 @@ data class Calibration(
         const val DEFAULT_HOME_WARM = "https://www.google.com/?hl=en&gl=us"
         const val DEFAULT_PHOTO_WARM = "https://www.google.com/maps?hl=en"
         const val DEFAULT_MY_MAPS_KML = "https://www.google.com/maps/d/kml?mid={MID}&forcekml=1"
+        const val DEFAULT_HOTEL_RATES_URL = "https://www.google.com/maps/preview/placeupdate?authuser=0&hl=en&gl=us"
         const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
 
         /** The placeholders the code fills in each URL or pb template. A pushed template missing one
@@ -337,6 +341,7 @@ data class Calibration(
             "cidPageUrl" to listOf("{CID}"),
             "myMapsKmlUrl" to listOf("{MID}"),
             "myMapsViewerUrl" to listOf("{MID}"),
+            "hotelRatesPb" to listOf("{GUESTS}", "{Y1}", "{M1}", "{D1}", "{Y2}", "{M2}", "{D2}", "{FID}"),
         )
 
         // By-panoid metadata (photometa/v1). `!3m3!1m2!1e2!2s{PANOID}` selects the pano.

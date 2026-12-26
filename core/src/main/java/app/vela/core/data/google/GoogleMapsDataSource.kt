@@ -870,6 +870,33 @@ class GoogleMapsDataSource @Inject constructor(
         runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details", heal = "place details"), place.featureId, cal.paths, at = place.location) }.getOrNull()
     }
 
+    override suspend fun hotelRates(
+        featureId: String, checkIn: java.time.LocalDate, checkOut: java.time.LocalDate, guests: Int,
+    ): app.vela.core.hotel.HotelRates? = io {
+        if (app.vela.core.data.NoGoogle.enabled || !featureId.contains(":")) return@io null
+        session.ensure()
+        val cal = calibration.current()
+        try {
+            val pb = app.vela.core.hotel.HotelRatesRequest.pb(featureId, checkIn, checkOut, guests, cal.hotelRatesPb)
+            // Always as the desktop browser: asked as Chrome for Android, Google answers the default stay whatever the dates.
+            val req = Request.Builder().url("${cal.hotelRatesUrl}&pb=${pb.enc()}".localized())
+                .tag(app.vela.core.net.GoogleUsage.Kind::class.java, app.vela.core.net.GoogleUsage.Kind("hotel rates"))
+                .browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER)
+                .header("User-Agent", cal.userAgent).header("Sec-CH-UA", cal.secChUa)
+                .header("Sec-CH-UA-Mobile", "?0").header("Sec-CH-UA-Platform", "\"Windows\"")
+                .let { agedTag(it, true) }.build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+                app.vela.core.hotel.HotelRatesParser.parseUpdate(GoogleResponse.parse(resp.body?.string().orEmpty()), featureId)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            diag.record("details", "hotel rates failed: ${e.javaClass.simpleName} ${e.message}")
+            null
+        }
+    }
+
     override suspend fun placePhotoPage(featureId: String, pageToken: String): app.vela.core.data.google.parse.PhotoPage? = io {
         if (app.vela.core.data.NoGoogle.enabled || !featureId.contains(":")) return@io null
         session.ensure()
