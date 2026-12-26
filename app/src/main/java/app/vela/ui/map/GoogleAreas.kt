@@ -68,7 +68,7 @@ internal fun GoogleAreasEffect(map: MapLibreMap?, style: Style?, dark: Boolean, 
 
 /**
  * Google's AREAS under Vela's own roads (SPEC 6.5): land, water, green, shop streets, campus, airport and building outlines from the vector tiles Google's
- * web map draws from. Roads, rails, paint and street names stay Vela's.
+ * web map draws from, and their borders. Roads, rails, paint and street names stay Vela's.
  *
  * It covers, it never hides: each delivered tile brings its own square of ground color, so the map's own ground shows wherever no tile lies, and a missing
  * tile, a refusal or an offline phone costs nothing but the difference. Two levels, one source each: `far` (tiles to zoom 16) above the basemap's
@@ -83,6 +83,8 @@ internal object GoogleAreas {
     /** Their place in the stack: [MapLayerOrder.googleGround]. */
     private const val PFX = "vela-garea-"
     private const val SETTLE_MS = 450L
+    /** Google draws its lines at 1.5 pixels a unit where a phone has 1.75. */
+    private const val LINE = 0.857f
     /** A camera that has moved by itself this long follows a car; before that it is a flight to a place. */
     private const val FOLLOW_MS = 5_000L
     /** An older view's pass holds a new view up no longer than this. */
@@ -94,8 +96,10 @@ internal object GoogleAreas {
     /** The layers of a level, bottom first: kinds in one layer never overlap, or lie in the right order in the tile. */
     private enum class Group(val kinds: List<String>) {
         BASE(listOf(GAreaJson.BASE)), WILD(listOf("WOOD", "DRY", "STEPPE", "FOREST", "GRASS", "SHRUB", "SAND", "BARREN", "SNOW")), TOWN(listOf("TOWN")),
-        BLOCK(listOf("BUSINESS", "CAMPUS", "HOSPITAL", "AIRPORT")), GREEN(listOf("PARK", "CEMETERY", "THICK")), FIELD(listOf("PITCH", "PARKING", "PAVED")),
+        BLOCK(listOf("BUSINESS", "CAMPUS", "HOSPITAL", "AIRPORT")), GREEN(listOf("PARK", "CEMETERY", "THICK", "BARE")), FIELD(listOf("PITCH", "PARKING", "PAVED")),
         VEIL(listOf("ZONE", "LIT", "SHADE", "DARK")), STREAM(listOf(GAreaJson.STREAM)), WET(listOf("WATER", "RUNWAY")),
+        /** Google's borders, under all streets as in its app. */ WARD(listOf(GAreaJson.WARD)), PROVINCE(listOf(GAreaJson.PROVINCE)), PROVINCE_LONG(listOf(GAreaJson.PROVINCE_LONG)),
+        BORDER_OPEN(listOf(GAreaJson.BORDER_OPEN)), BORDER(listOf(GAreaJson.BORDER)),
         HOUSE(listOf("HOME", "SHOP")), EDGE(listOf(GAreaJson.EDGE + "HOME", GAreaJson.EDGE + "SHOP"))
     }
 
@@ -152,6 +156,7 @@ internal object GoogleAreas {
         this.dark = dark; this.amoled = amoled; this.drive = drive
         for (s in listOf(far, close)) { s.clear(); s.under.clear() }
         patchy = false
+        if (GoogleMapDetail.active) sinkBorders(style)
         soon()
     }
 
@@ -312,6 +317,17 @@ internal object GoogleAreas {
     /** The map's own flat footprints: the basemap's and the open-data ones beside them. */
     private fun house(id: String) = MapLayerOrder.groupOf(id)?.name == "flat buildings"
 
+    /** The width of a border at Google's zoom 4, 5 and 6 up. A camera set to a whole zoom lands a hair under it. */
+    private fun byZoom(z4: Float, z5: Float, z6: Float) = Expression.step(Expression.zoom(), Expression.literal(z4 * LINE), Expression.stop(3.99f, z5 * LINE), Expression.stop(4.99f, z6 * LINE))
+
+    /** The basemap's borders go under the place of Google's ground, which hides them where it lies with its own; elsewhere they are seen as before. */
+    private fun sinkBorders(style: Style) {
+        if (style.getLayer(MapLayerOrder.SATELLITE) != null) return
+        val roads = style.layers.firstOrNull { it.id.startsWith("tunnel_") || it.id.startsWith("road_") }?.id ?: return
+        runCatching { for (id in listOf("boundary_3", "boundary_2", "boundary_disputed")) style.getLayer(id)?.let { style.removeLayer(it); style.addLayerBelow(it, roads) } }
+            .onFailure { Log.w(TAG, "borders not moved: $it") }
+    }
+
     /** A layer for each group the data has, made when first needed, at its place: under the first road or tunnel, the outlines over the tunnels. */
     private fun install(style: Style, up: Up): Boolean {
         val at = MapLayerOrder.googleGround(StyleStack(style), close = up.side === close) ?: return false
@@ -321,21 +337,30 @@ internal object GoogleAreas {
         for (g in Group.entries.reversed()) {
             val id = up.side.id(g)
             val built = g >= Group.HOUSE
-            if (g == Group.WET) above = null // the outlines stand apart, over the tunnels
+            if (g == Group.BORDER) above = null // the outlines stand apart, over the tunnels
             var layer = style.getLayer(id)
             if (layer == null) {
                 if (g.kinds.none { it in up.kinds }) continue
-                layer = if (g == Group.STREAM || g == Group.EDGE) LineLayer(id, up.side.src) else FillLayer(id, up.side.src)
+                layer = if (g == Group.STREAM || g == Group.EDGE || g in Group.WARD..Group.BORDER) LineLayer(id, up.side.src) else FillLayer(id, up.side.src)
                 val c = Expression.get("c")
                 val filter = Expression.any(*g.kinds.map { Expression.eq(c, Expression.literal(it)) }.toTypedArray())
                 if (layer is FillLayer) layer.setFilter(filter) else (layer as LineLayer).setFilter(filter)
                 when (g) {
                     // Squares side by side, and veils: smoothing their edges would only draw them twice.
                     Group.BASE, Group.VEIL -> layer.setProperties(PropertyFactory.fillAntialias(false))
+                    // The engine smooths a shape by a line along it, over all shapes of the layer: the edge of a wood shone through the meadow over it as a
+                    // thin ring. Google's own edges are hard in the coarser tiles.
+                    Group.WILD, Group.TOWN, Group.BLOCK, Group.GREEN, Group.WET -> if (up.side === far) layer.setProperties(PropertyFactory.fillAntialias(false))
                     // Google's brooks: half a pixel wide to its zoom 13, 2 at 14, 4 from 16.
                     Group.STREAM -> layer.setProperties(PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
                         Expression.stop(12f, 0.5f), Expression.stop(13f, 2f), Expression.stop(14f, 2f), Expression.stop(15f, 4f))))
                     Group.EDGE -> layer.setProperties(PropertyFactory.lineWidth(0.6f))
+                    // Google's style sheet by its zoom, one more than the map's: widths in dp, dashes in widths.
+                    Group.WARD -> layer.setProperties(PropertyFactory.lineWidth(0.5f * LINE), PropertyFactory.lineDasharray(arrayOf(6f, 6f)))
+                    Group.PROVINCE -> layer.setProperties(PropertyFactory.lineWidth(byZoom(0.5f, 0.75f, 0.625f)), PropertyFactory.lineDasharray(arrayOf(3.2f, 3.2f)))
+                    Group.PROVINCE_LONG -> layer.setProperties(PropertyFactory.lineWidth(byZoom(0.5f, 0.75f, 1f)), PropertyFactory.lineDasharray(arrayOf(3f, 3f)))
+                    Group.BORDER_OPEN -> layer.setProperties(PropertyFactory.lineWidth(byZoom(0.5f, 1f, 1.25f)), PropertyFactory.lineDasharray(arrayOf(4.8f, 3.2f)))
+                    Group.BORDER -> layer.setProperties(PropertyFactory.lineWidth(byZoom(0.5f, 1f, 1.25f)))
                     else -> Unit
                 }
                 color(style, layer, g)
@@ -357,6 +382,7 @@ internal object GoogleAreas {
         val land = if (!flat) "" else runCatching { hex((style.getLayer("background") as BackgroundLayer).backgroundColorAsInt) }.getOrNull() ?: return
         val all = g.kinds.map { k ->
             k to when {
+                k in GAreaJson.BORDERS -> AreaInk.browse(k, dark)
                 flat -> AreaInk.flat(k, land, fill("landcover_grass", land), fill("water", land), fill("building", land))
                 drive -> AreaInk.drive(k, dark)
                 else -> AreaInk.browse(k, dark)

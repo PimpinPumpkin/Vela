@@ -67,6 +67,47 @@ class GAreasTest {
         assertEquals(0, Json.parseToJsonElement(none).jsonObject.getValue("features").jsonArray.size)
     }
 
+    /** A hole that ends at the tile's border leaves the ring running out and back along it: nothing wide, and smoothed it was a line across the meadow. */
+    @Test fun `a thread along the tile border is taken out`() {
+        val rings = listOf(box(0, 0, 1024, 1024), box(0, 300, 500, 600, hole = true))
+        val out = GAreaJson.unthread(rings, 1024)
+        val ring = out.single().single()
+        val n = ring.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val alongLeft = ring[2 * i] == 0 && ring[2 * j] == 0
+            assertFalse("no side left across the hole's mouth", alongLeft && minOf(ring[2 * i + 1], ring[2 * j + 1]) < 600 && maxOf(ring[2 * i + 1], ring[2 * j + 1]) > 300)
+        }
+        assertEquals("the same ground", 2L * (1024 * 1024 - 500 * 300), kotlin.math.abs(GTileDecoder.ringArea(ring)))
+    }
+
+    @Test fun `a shape on the tile border reaches a little past it`() {
+        assertEquals(listOf(-16, -16, 4112, -16, 4112, 500, -16, 500), GAreaJson.spread(intArrayOf(0, 0, 4096, 0, 4096, 500, 0, 500), 4096).toList())
+        assertEquals(listOf(5, 5, 9, 5, 9, 9), GAreaJson.spread(intArrayOf(5, 5, 9, 5, 9, 9), 4096).toList())
+    }
+
+    @Test fun `a border is what Google's type says`() {
+        assertEquals(GAreaJson.BORDER, GAreaJson.border(intArrayOf(0, 1782, 1807))); assertEquals(GAreaJson.BORDER_OPEN, GAreaJson.border(intArrayOf(0, 1782, 1807, 1808)))
+        assertEquals(GAreaJson.PROVINCE, GAreaJson.border(intArrayOf(0, 1782, 1792))); assertEquals(GAreaJson.PROVINCE_LONG, GAreaJson.border(intArrayOf(0, 1782, 1792, 1798)))
+        assertEquals(GAreaJson.WARD, GAreaJson.border(intArrayOf(0, 1782, 1811))); assertNull(GAreaJson.border(intArrayOf(0, 1025)))
+        val t = TileWriter(10, 100, 200).full(0, 543).line(0, 1782, 1807, paths = listOf(intArrayOf(0, 0, 1024, 1024)))
+        assertTrue(GAreaJson.BORDER in checkNotNull(GAreaJson.pack(t.tile())).kinds)
+    }
+
+    @Test fun `dry ground in a nature park lies over the park and under a smaller one`() {
+        val park = intArrayOf(0, 3060, 3081); val dry = intArrayOf(0, 19, 28, 39); val small = intArrayOf(0, 3060, 3073)
+        assertEquals(GAreaKind.BARE, GAreaKind.of(dry)); assertEquals(GAreaKind.THICK, GAreaKind.of(intArrayOf(0, 16, 40)))
+        fun at(t: IntArray) = GAreaJson.rank(checkNotNull(GAreaKind.of(t)), t)
+        assertTrue(at(park) < at(dry)); assertTrue(at(dry) < at(small)); assertTrue(at(intArrayOf(0, 19, 28)) < at(park))
+    }
+
+    @Test fun `a small tile without a house brings its ground where it is not all town`() {
+        val yard = TileWriter(18, 42416, 100618, extent = 4096).full(0, 543).area(0, 3060, rings = listOf(box(0, 0, 900, 900))).tile()
+        assertTrue(checkNotNull(GAreaJson.pack(yard)).solid)
+        val town = TileWriter(18, 42416, 100618, extent = 4096).full(0, 543).full(0, 581, 899).tile()
+        assertFalse(checkNotNull(GAreaJson.pack(town)).solid)
+    }
+
     @Test fun `a house of a Japanese city center stays, a station level goes`() {
         assertEquals(GAreaKind.HOME, GAreaKind.of(intArrayOf(3406, 3407, 3427)))
         assertNull(GAreaKind.of(intArrayOf(3406, 3407, 3429)))
@@ -80,6 +121,7 @@ class GAreasTest {
 
     @Test fun `hill shading comes far out only, cut at the tile's border`() {
         assertEquals(GAreaKind.SHADE, GAreaKind.of(intArrayOf(0, 49, 52), 6)); assertNull(GAreaKind.of(intArrayOf(0, 49, 52), 14))
+        assertEquals("still shaded at 12 and 13", GAreaKind.SHADE, GAreaKind.of(intArrayOf(0, 49, 52), 13))
         assertNull("a reservation from tile zoom 6 up", GAreaKind.of(intArrayOf(1783), 5)); assertEquals(GAreaKind.ZONE, GAreaKind.of(intArrayOf(1783), 6))
         assertTrue(GAreaKind.SHADE.veil && GAreaKind.ZONE.veil && !GAreaKind.WATER.veil)
         val e = 4096

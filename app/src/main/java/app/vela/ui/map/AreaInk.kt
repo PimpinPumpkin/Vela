@@ -33,12 +33,16 @@ internal object AreaInk {
         "SAND" -> one("#292F42")
         "BARREN" -> one("#1D2A33")
         "SNOW" -> one("#485876")
-        "THICK" -> one("#12313A")
         "ZONE" -> one("#374255")
         "LIT" -> one("#FFFFFF")
         "SHADE", "DARK" -> one("#111110")
         "WOOD" -> DarkGround.FIELD
         "DRY" -> one("#32394E")
+        "THICK" -> listOf(15f to "#12313A", 16f to "#154043")
+        "BARE" -> listOf(10.9f to "#31374A", 11f to "#394156")
+        GAreaJson.BORDER, GAreaJson.BORDER_OPEN -> one("#9AA0A6")
+        GAreaJson.PROVINCE, GAreaJson.PROVINCE_LONG -> one("#80868B")
+        GAreaJson.WARD -> one("#6C6C6C")
         "BUSINESS" -> DarkGround.COMMERCIAL
         "CAMPUS" -> one(DarkGround.CAMPUS)
         "HOSPITAL" -> one("#3D3D57")
@@ -63,12 +67,16 @@ internal object AreaInk {
         "SAND" -> one("#F5F0E4")
         "BARREN" -> one("#CCD0CB")
         "SNOW" -> one("#FFFFFF")
-        "THICK" -> listOf(6.9f to "#8BD5BA", 7f to "#AFEFCA")
         "ZONE" -> one("#D6D9D6")
         "LIT" -> one("#000000")
         "SHADE", "DARK" -> one("#FFFDEB")
         "WOOD" -> one(LightGround.FIELD)
         "DRY" -> one("#F5F0E5")
+        "THICK" -> listOf(6.9f to "#8BD5BA", 7f to "#AFEFCA", 15f to "#AFEFCA", 16f to LightGround.FIELD)
+        "BARE" -> one("#F2E7D4")
+        GAreaJson.BORDER, GAreaJson.BORDER_OPEN -> one("#282A2D")
+        GAreaJson.PROVINCE, GAreaJson.PROVINCE_LONG -> one("#5F6368")
+        GAreaJson.WARD -> one("#A0A0A0")
         "BUSINESS" -> LightGround.COMMERCIAL
         "CAMPUS" -> one(LightGround.CAMPUS)
         "HOSPITAL" -> one("#FCE8E6")
@@ -91,7 +99,7 @@ internal object AreaInk {
         val c = DriveColors.of(dark)
         return when (kind) {
             "WOOD", "FOREST", "GRASS", "SHRUB", "THICK" -> one(c.grass)
-            "PARK", "CEMETERY" -> c.park
+            "PARK", "CEMETERY", "BARE" -> c.park
             "PITCH" -> one(if (dark) "#0D4956" else "#A9EAC2")
             "WATER", GAreaJson.STREAM -> c.water
             "HOME", "SHOP" -> one(c.building)
@@ -102,7 +110,7 @@ internal object AreaInk {
 
     /** The looks with flat colors of their own (Classic, Black, Contrast by night): four colors, as the caller reads them off the map's layers. */
     fun flat(kind: String, land: String, green: String, water: String, building: String): Ramp = one(when (kind) {
-        "WOOD", "FOREST", "GRASS", "SHRUB", "THICK", "PARK", "CEMETERY", "PITCH" -> green
+        "WOOD", "FOREST", "GRASS", "SHRUB", "THICK", "BARE", "PARK", "CEMETERY", "PITCH" -> green
         "WATER", GAreaJson.STREAM -> water
         "HOME", "SHOP", EDGE_HOME, EDGE_SHOP -> building
         else -> land
