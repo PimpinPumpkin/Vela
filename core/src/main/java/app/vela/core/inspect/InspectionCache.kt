@@ -49,6 +49,24 @@ class InspectionCache(private val dir: File?, private val clock: () -> Long = Sy
         if (!f.exists() || f.length() > 200_000) null else json.decodeFromString(Stored.serializer(), f.readText())
     }.getOrNull()
 
+    /** The sources that refused a request, with the time: one small file beside the answers, so that opening the app anew does not ask them again. */
+    private val refusals: HashMap<String, Long> by lazy {
+        val m = HashMap<String, Long>()
+        runCatching { dir?.let { File(it, REFUSALS) }?.takeIf { it.exists() && it.length() < 20_000 }?.forEachLine { l -> l.split(' ').let { w -> w.getOrNull(1)?.toLongOrNull()?.let { m[w[0]] = it } } } }
+        m
+    }
+
+    @Synchronized fun refusedToday(source: String): Boolean = refusals[source]?.let { clock() - it in 0 until REFUSED_TTL_MS } == true
+
+    @Synchronized fun refused(source: String) {
+        refusals[source] = clock()
+        val d = dir ?: return
+        runCatching {
+            d.mkdirs()
+            File(d, REFUSALS).writeText(refusals.entries.joinToString("\n") { "${it.key} ${it.value}" })
+        }
+    }
+
     private fun fileFor(d: File, key: String): File {
         val h = MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         return File(d, "$h.json")
@@ -58,6 +76,8 @@ class InspectionCache(private val dir: File?, private val clock: () -> Long = Sy
         const val HIT_TTL_MS = 30L * 24 * 3600 * 1000
         /** How far a tapped pin may sit from the listing it opens. */
         const val NEAR_M = 60.0
+        const val REFUSED_TTL_MS = 24L * 3600 * 1000
+        private const val REFUSALS = "refused.txt"
         const val MISS_TTL_MS = 24L * 3600 * 1000
     }
 }

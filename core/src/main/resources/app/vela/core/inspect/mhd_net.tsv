@@ -1,0 +1,171 @@
+va-alexandria	Alexandria Health Department (Virginia)	51510	V	on
+va-alleghany-roanoke	Roanoke City and Alleghany Health Districts (Virginia)	51005 51023 51045 51161 51580 51775 51770	V	on
+va-arlington	Arlington County Public Health (Virginia)	51013 51610	V	on
+va-blue-ridge	Blue Ridge Health District (Virginia)	51003 51540 51065 51079 51109 51125	V	on
+va-central-shenandoah	Central Shenandoah Health District (Virginia)	51015 51017 51091 51163 51165 51530 51660 51678 51790 51820	V	on
+va-central	Central Virginia Health District (Virginia)	51009 51011 51019 51031 51680	V	on
+va-chesapeake	Chesapeake Health Department (Virginia)	51550	V	on
+va-chesterfield	Chesterfield Health District (Virginia)	51041 51570 51145	V	on
+va-chickahominy	Chickahominy Health District (Virginia)	51036 51075 51085 51127	V	on
+va-crater	Crater Health District (Virginia)	51053 51595 51081 51670 51730 51149 51181 51183	V	on
+va-cumberland-plateau	Cumberland Plateau Health District (Virginia)	51027 51051 51167 51185	V	on
+va-eastern-shore	Eastern Shore Health District (Virginia)	51001 51131	V	on
+va-hampton	Hampton Health Department (Virginia)	51650	V	on
+va-henrico	Henrico County Health Department (Virginia)	51087	V	on
+va-lenowisco	Lenowisco Health District (Virginia)	51105 51720 51169 51195	V	on
+va-lord-fairfax	Lord Fairfax Health District (Virginia)	51043 51069 51139 51171 51187 51840	V	on
+va-loudoun	Loudoun County Health Department (Virginia)	51107	V	on
+va-mount-rogers	Mount Rogers Health District (Virginia)	51021 51520 51035 51640 51077 51173 51191 51197	V	on
+va-new-river	New River Health District (Virginia)	51063 51071 51121 51155 51750	V	on
+va-norfolk	Norfolk Department of Public Health (Virginia)	51710	V	on
+va-peninsula	Peninsula Health District (Virginia)	51095 51700 51735 51830 51199	V	on
+va-piedmont	Piedmont Health District (Virginia)	51007 51029 51037 51049 51111 51135 51147	V	on
+va-pittsylvania-danville	Pittsylvania-Danville Health District (Virginia)	51143 51590	V	on
+va-portsmouth	Portsmouth Health Department (Virginia)	51740	V	on
+va-prince-william	Prince William Health District (Virginia)	51153 51683 51685	V	on
+va-rappahannock	Rappahannock Area Health District (Virginia)	51033 51630 51099 51177 51179	V	on
+va-rappahannock-rapidan	Rappahannock-Rapidan Health District (Virginia)	51047 51061 51113 51137 51157	V	on
+va-richmond	Richmond City Health District (Virginia)	51760	V	on
+va-southside	Southside Health District (Virginia)	51025 51083 51117	V	on
+va-three-rivers	Three Rivers Health District (Virginia)	51057 51073 51097 51101 51103 51115 51119 51133 51159 51193	V	on
+va-virginia-beach	Virginia Beach Department of Public Health (Virginia)	51810	V	on
+va-west-piedmont	West Piedmont Health District (Virginia)	51067 51089 51141 51690	V	on
+va-western-tidewater	Western Tidewater Health District (Virginia)	51093 51175 51620 51800	V	on
+tennessee	Tennessee Department of Health	47*	S	on
+soh	Hawaii Department of Health	15*	V	on
+montana	Montana Department of Public Health and Human Services	30001 30003 30005 30007 30009 30011 30013 30015 30017 30019 30021 30023 30025 30027 30033 30035 30037 30039 30041 30043 30045 30047 30049 30051 30053 30055 30057 30059 30061 30065 30067 30069 30071 30073 30075 30077 30079 30081 30083 30085 30087 30089 30091 30093 30095 30097 30099 30101 30103 30105 30107 30109 30111	V	on
+or-baker-county	Baker County (Oregon)	41001	S
+or-crook-county	Crook County (Oregon)	41013	S
+or-curry-county	Curry County (Oregon)	41015	S
+or-grant-county	Grant County (Oregon)	41023	S
+or-harney-county	Harney County (Oregon)	41025	S
+or-hood-river-county	Hood River County (Oregon)	41027	S
+or-lake-county	Lake County (Oregon)	41037	S
+or-malheur-county	Malheur County (Oregon)	41045	S
+fort-worth-texas	City of Fort Worth Consumer Health (Texas)	@32.55,-97.61,33.05,-97.03	V	on
+frisco	City of Frisco Health and Food Safety (Texas)	@33.08,-96.95,33.23,-96.72	V*
+net	Northeast Texas Public Health District	48423	V
+orangecotx	Orange County Environmental Health (Texas)	48361	S
+tx_southplains	South Plains Public Health District (Texas)	48165 48115 48445 48501	V
+ca-san-luis-county	San Luis Obispo County Environmental Health (California)	06079	V	on
+yolocountyeh	Yolo County Environmental Health (California)	06113	V
+pchd	Placer County Environmental Health (California)	06061	V
+ca_tehama	Tehama County Environmental Health (California)	06103	V
+ca-lakecounty	Lake County Health Services (California)	06033	V
+utah-utahcounty	Utah County Health Department	49049	V	on
+brhdut	Bear River Health Department (Utah)	49005 49003 49033	V
+bfhd	Benton-Franklin Health District (Washington)	53005 53021	V
+grant-county	Grant County Health District (Washington)	53025	V
+clallam	Clallam County Environmental Health (Washington)	53009	V
+graysharbor	Grays Harbor County Public Health (Washington)	53027	V
+wa-okanogan	Okanogan County Public Health (Washington)	53047	V*
+wa-wallawalla-county	Walla Walla County Community Health (Washington)	53071	V
+wa-columbiacounty	Columbia County Public Health (Washington)	53013	V
+broomfield	Broomfield Public Health and Environment (Colorado)	08014	V
+dchd	Douglas County Health Department (Colorado)	08035	V
+navajo	Navajo County Public Health (Arizona)	04017	V
+az_yavapai	Yavapai County Community Health Services (Arizona)	04025	V
+st-clair-county	St. Clair County Health Department (Michigan)	26147	V
+lenawee-mi	Lenawee County Health Department (Michigan)	26091	V
+cheyenne-laramie	Cheyenne-Laramie County Public Health (Wyoming)	56021	V
+tetonwy	Teton County Health Department (Wyoming)	56039	V
+casper-natrona	Casper-Natrona County Health Department (Wyoming)	56025	V
+bureau-putnam-marshall	Bureau, Putnam and Marshall County Health Department (Illinois)	17011 17155 17123	V
+fulton	Fulton County Health Department (Illinois)	17057	V
+henry-stark	Henry and Stark County Health Departments (Illinois)	17073 17175	V
+il-clinton-county	Clinton County Health Department (Illinois)	17027	V
+il-hancock	Hancock County Health Department (Illinois)	17067	V
+il-jackson	Jackson County Health Department (Illinois)	17077	V
+il-montgomery-county	Montgomery County Health Department (Illinois)	17135	V
+il-pike-county	Pike County Health Department (Illinois)	17149	V
+il_kankakee	Kankakee County Health Department (Illinois)	17091	V
+il_oakparkdph	Oak Park Department of Public Health (Illinois)	@41.865,-87.806,41.909,-87.774	V
+dkchd	DeKalb County Health Department (Illinois)	17037	V
+mo-jackson	Jackson County Environmental Health (Missouri)	29095	V
+mo-cass-county	Cass County Health Department (Missouri)	29037	V
+johnsoncounty	Johnson County Community Health Services (Missouri)	29101	V
+jhd	Joplin Health Department (Missouri)	@37.02,-94.60,37.16,-94.42	V
+taneycounty	Taney County Health Department (Missouri)	29213	V
+chd	Chatham Health District (Connecticut)	@41.42,-72.62,41.68,-72.25	V
+uhd	Uncas Health District (Connecticut)	@41.40,-72.32,41.72,-71.90	V
+wisconsin-monroe	Monroe County Health Department (Wisconsin)	55081	V
+wisconsin-datcp	Wisconsin Department of Agriculture, Trade and Consumer Protection	55*	V
+monongalia	Monongalia County Health Department (West Virginia)	54061	V
+beckleyraleigh	Beckley-Raleigh County Health Department (West Virginia)	54081	V
+boone	Boone County Health Department (West Virginia)	54005	V
+kanawhacharleston	Kanawha-Charleston Health Department (West Virginia)	54039	V	on
+cabellhuntington	Cabell-Huntington Health Department (West Virginia)	54011	V
+morgan	Morgan County Health Department (West Virginia)	54065	V
+berkeley	Berkeley County Health Department (West Virginia)	54003	V
+marion	Marion County Health Department (West Virginia)	54049	V
+greenbrier	Greenbrier County Health Department (West Virginia)	54025	V
+hancock	Hancock County Health Department (West Virginia)	54029	V
+midohiovalley	Mid-Ohio Valley Health Department (West Virginia)	54107 54105 54073 54085 54087 54013	V
+mercer	Mercer County Health Department (West Virginia)	54055	V
+fayette	Fayette County Health Department (West Virginia)	54019	V
+harrisonclarksburg	Harrison-Clarksburg Health Department (West Virginia)	54033	V
+nicholas	Nicholas County Health Department (West Virginia)	54067	V
+putnam	Putnam County Health Department (West Virginia)	54079	V
+mchd_wv	Monroe County Health Department (West Virginia)	54063	V
+jackson_wv	Jackson County Health Department (West Virginia)	54035	V
+jefferson_wv	Jefferson County Health Department (West Virginia)	54037	V
+lewis	Lewis County Health Department (West Virginia)	54041	V
+wv-grafton-taylor	Grafton-Taylor County Health Department (West Virginia)	54091	V
+wv-wayne	Wayne County Health Department (West Virginia)	54099	V
+wv-hardy	Hardy County Health Department (West Virginia)	54031	V
+wv-mineral	Mineral County Health Department (West Virginia)	54057	V
+wv-hampshire-county	Hampshire County Health Department (West Virginia)	54027	V
+wv-wheeling-ohio	Wheeling-Ohio County Health Department (West Virginia)	54069	V
+oh_cleveland	City of Cleveland Department of Public Health (Ohio)	39035	V	on
+ccbh	Cuyahoga County Board of Health (Ohio)	39035	V	on
+scph	Summit County Public Health (Ohio)	39153	V
+oh_canton	Canton City Public Health (Ohio)	39151	V
+oh_stark	Stark County Health Department (Ohio)	39151	V
+oh_middletown	City of Middletown Health Department (Ohio)	39017	V
+oh_butler	Butler County General Health District (Ohio)	39017	V
+lchd	Licking County Health Department (Ohio)	39089	V
+ffhd	Fairfield County Health Department (Ohio)	39045	V
+marionpublichealth	Marion Public Health (Ohio)	39101	V
+harrisoncountyph	Harrison County Public Health (Ohio)	39067	V
+jacksoncountyhd	Jackson County Health Department (Ohio)	39079	V
+morgancountyhd	Morgan County Health Department (Ohio)	39115	V
+knoxpublichealth	Knox Public Health (Ohio)	39083	V
+wyandotcounty	Wyandot County Public Health (Ohio)	39175	V
+oh_mariettabelpre	Marietta/Belpre Health Department (Ohio)	39167	V
+oh_zanesvillemuskingum	Zanesville-Muskingum County Health Department (Ohio)	39119	V
+oh_portsmouth	Portsmouth City Health Department (Ohio)	39145	V
+oh_rchd	Ross County Health District (Ohio)	39141	V
+oh_galioncity	Galion City Health Department (Ohio)	39033	V
+oh_allen	Allen County Public Health (Ohio)	39003	V
+oh_athens	Athens City-County Health Department (Ohio)	39009	V
+oh_clermont	Clermont County Public Health (Ohio)	39025	V
+oh_clinton	Clinton County Health District (Ohio)	39027	V
+oh_coshocton	Coshocton Public Health District (Ohio)	39031	V
+oh_delaware	Delaware Public Health District (Ohio)	39041	V
+oh_geauga	Geauga Public Health (Ohio)	39055	V
+oh_guernsey	Cambridge-Guernsey County Health Department (Ohio)	39059	V
+oh_hamilton	Hamilton County Public Health (Ohio)	39061	V
+oh_hancock	Hancock Public Health (Ohio)	39063	V
+oh_henry	Henry County Health Department (Ohio)	39069	V
+oh_highland	Highland County Health Department (Ohio)	39071	V
+oh_huron	Huron County Public Health (Ohio)	39077	V
+oh_lake	Lake County General Health District (Ohio)	39085	V
+oh_lawrence	Lawrence County Health Department (Ohio)	39087	V
+oh_lorain	Lorain County Public Health (Ohio)	39093	V
+oh_madison	Madison County Public Health (Ohio)	39097	V
+oh_medina	Medina County Health Department (Ohio)	39103	V
+oh_miami	Miami County Public Health (Ohio)	39109	V
+oh_monroe	Monroe County Health Department (Ohio)	39111	V
+oh_morrow	Morrow County Health District (Ohio)	39117	V
+oh_pickaway	Pickaway County Public Health (Ohio)	39129	V
+oh_portage	Portage County Health District (Ohio)	39133	V
+oh_richland	Richland Public Health (Ohio)	39139	V
+oh_seneca	Seneca County General Health District (Ohio)	39147	V
+oh_toledolucas	Toledo-Lucas County Health Department (Ohio)	39095	V	on
+oh_tuscarawas	Tuscarawas County Health Department (Ohio)	39157	V
+oh_vanwert	Van Wert County General Health District (Ohio)	39161	V
+oh_wood	Wood County Health Department (Ohio)	39173	V
+wa_islandcounty	Island County Public Health (Washington)	53029	V
+oh-union-county-health-department	Union County Health Department (Ohio)	39159	V
+island-health	Island Health (British Columbia)	@CA 48.30,-128.50,50.95,-123.25	V	on
+governmentofnwt	Government of the Northwest Territories, Environmental Health	@CA 60.00,-136.50,78.80,-102.00	V

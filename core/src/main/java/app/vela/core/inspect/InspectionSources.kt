@@ -362,7 +362,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
             var i = 0
             while (i < covering.size) {
                 val src = covering[i++]
-                val beside = if (src.slowStart) covering.drop(i) else emptyList()
+                val beside = if (src.slowStart) covering.drop(i).takeWhile { !it.openedOnly } else emptyList()
                 i += beside.size
                 val a = if (beside.isEmpty()) ask(src, n, address, lat, lng) else both(src, beside, key, n, address, lat, lng)
                 failed = failed || a.failed
@@ -414,6 +414,10 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
 
     private suspend fun ask(src: FoodInspectionSource, n: String, address: String?, lat: Double, lng: Double): Answer {
         val t0 = System.currentTimeMillis()
+        if (src.openedOnly && cache.refusedToday(src.id)) {
+            log(src.id, "silent today", t0)
+            return Answer(null, true)
+        }
         return try {
             InspectionMatcher.lastMatch = null
             InspectionMatcher.lastCandidates = -1
@@ -426,6 +430,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
             throw e
         } catch (e: Exception) {
             log(src.id, "fail ${e.javaClass.simpleName} ${e.message?.take(40)}", t0)
+            if (src.openedOnly && REFUSAL.containsMatchIn(e.message.orEmpty())) cache.refused(src.id) // nothing more of it for a day, a restart included
             Answer(null, true)
         }
     }
@@ -437,6 +442,9 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
     }
 
     private val locks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    /** What a host says to a visitor it does not want: 403, 429, or 405 and a page with a human check. */
+    private val REFUSAL = Regex("""\bhttp (?:403|405|429)\b|human check""")
 
     private fun key(name: String, lat: Double, lng: Double) =
         "${"%.5f".format(java.util.Locale.ROOT, lat)}|${"%.5f".format(java.util.Locale.ROOT, lng)}|${name.lowercase()}"
@@ -473,6 +481,7 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
                 UkFsaSource(fetcher), NycSource(fetcher), ChicagoSource(fetcher), TorontoSource(fetcher), SanFranciscoSource(fetcher), AustinSource(fetcher),
             ) +
                 genericInspectionSources(http) + // official feeds read by the generic readers (InspectionAuthorities.kt)
+                regionSources(http) + // the rest of the MyHealthDepartment platform and the JSON portals of the healthinspections.us family (InspectionRegions.kt)
                 hyg2Sources(http) + // Durham, Grand Erie, Vancouver Coastal, Windsor-Essex, Interior Health and Eastern Ontario (InspectionOntarioBc.kt); the authorities' own portals come before the Pass or Fail aggregator
                 listOf(PassOrFailSource(http), OpenWarningSource(http), OivakarttaSource(http), TaiwanHygieneSource(), TaiwanNationalHygieneSource(), NswPenaltySource(), SfaSafeSource(http), FehdSuspensionSource(http)) +
                 europeInspectionSources(http) + // Stockholm, Linkoping and the bundled enforcement lists (InspectionEurope.kt)
@@ -495,6 +504,6 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
  */
 internal object InspectionOff {
     val reasons: Map<String, String> = mapOf(
-        "us-tn-doh" to "the site refuses automated requests, so its matches could not be measured",
+        "us-tn-doh" to "replaced: Tennessee is asked by MhdNetSource (mhd_net.tsv), which shows the department's score neutrally",
     )
 }

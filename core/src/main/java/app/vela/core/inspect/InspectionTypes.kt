@@ -43,6 +43,8 @@ data class InspectionRecord(
 interface FoodInspectionSource {
     val id: String
     fun covers(lat: Double, lng: Double, country: String?): Boolean
+    /** A host that takes several requests a place or blocks a busy visitor: it is asked last, and a refusal silences it for a day. */
+    val openedOnly: Boolean get() = false
     /** A host that sleeps between visitors and then needs many seconds for its first answer: the source after it is asked beside it and shown until it answers. */
     val slowStart: Boolean get() = false
     suspend fun lookup(name: String, address: String?, lat: Double, lng: Double): InspectionRecord?
