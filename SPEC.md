@@ -13233,6 +13233,9 @@ MapLibre's render thread serializes symbol placement, every `setGeoJson` and `se
 and drawing. The main thread hosts the camera tickers, all JNI style calls and Compose
 recomposition. Neither can be parallelized, so the rules send each less work.
 
+- A fixed pattern in a function that runs often is written `rx("...")` (`core/util/Rx`), which
+  makes it once: `Regex("...")` compiles at every call. Only literals: a pattern built from data
+  would stay in the cache for good.
 - Identity-gate every source upload and property write, and reset the gate holders on style
   reload.
 - Never move route geometry per frame or on a short timer (section 4.8).

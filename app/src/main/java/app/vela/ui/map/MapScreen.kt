@@ -1,5 +1,6 @@
 package app.vela.ui.map
 
+import app.vela.core.util.rx
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 
@@ -5890,8 +5891,8 @@ internal fun plainReleaseNotes(notes: String): String =
         .let { l -> val i = l.indexOfFirst { NOTES_HEADING.containsMatchIn(it) }; if (i in 0..3) l.filterIndexed { k, _ -> k != i } else l }
         .takeWhile { !it.trim().startsWith("Everything since ") && !it.trim().startsWith("Everything in this release") }
         .map { it.trim().trimStart('#').trim() }
-        .map { it.replace(Regex("""^[-*]\s+"""), "\u2022 ") }
-        .map { it.replace(Regex("""\[([^\]]+)\]\([^)]*\)"""), "$1").replace(Regex("""\*\*|__|`"""), "") }
+        .map { it.replace(rx("""^[-*]\s+"""), "\u2022 ") }
+        .map { it.replace(rx("""\[([^\]]+)\]\([^)]*\)"""), "$1").replace(rx("""\*\*|__|`"""), "") }
         .filter { it.isNotBlank() && !it.startsWith("versionName", ignoreCase = true) && !it.startsWith("versionCode", ignoreCase = true) && !it.startsWith("<") }
         .take(24)
         .joinToString("\n")
