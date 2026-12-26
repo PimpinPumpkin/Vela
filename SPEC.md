@@ -234,7 +234,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `Buildings3d`, `CategoryChipsPref`, `ContactsSearch`, `DetailsRetry`, `DynamicColor`,
   `FasterRouteAuto`, `Flock`, `FlockDetour`, `FlockNavAlert`, `FlockRouteAlert`,
   `FullPlaceLoad`, `GoogleFree`, `HideAdult`, `HideExternalLinks`, `HouseNumbers`,
-  `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
+  `JunctionPicture`, `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
@@ -1156,6 +1156,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > Junction picture | `JunctionPicture.on`, `junction_picture`, false | a drawing of the junction ahead under the turn card (10.2, Junction picture) |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
@@ -11096,9 +11097,50 @@ or last chip scrolls the row all the way to that end.
   While paused, one tap resumes. A long press steps the voice (on, alerts only, off). The
   slide-out is the key path to the voice. The glyph shows pause or resume, the accent fill a held
   drive, a crossed speaker a muted one, a bell "Alerts only" (4.9).
-- The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and
-  names the next step in its short form (`NavStrings.cue`, 9.1), in up to two lines. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
-  the tab is as wide as the card. Both widths are measured.
+- The "Then" tab hangs off the live turn card's lower left, a shade darker than the card: the word at
+  22 sp and the next step's arrow at 34 dp, with the step's short form (`NavStrings.cue`, 9.1) as the
+  arrow's content description. It shows (`TurnCard.thenShown`) for a next step with something to do
+  within `PHONE_THEN_M` (300 m) of this one, once this one is as near (at freeway speed, once the lanes
+  would show); for the arrival from `PHONE_THEN_ARRIVE_M` (700 m) before the last turn; and after a merge
+  for the exit that follows it. Not beside the lane strip, nor on a swiped-ahead step. The card's
+  lower-left corner is square while the tab shows. The car and the glance screen keep their own rule
+  (`isCompoundNext`, `carThenShown`).
+- The phone's lanes show from `phoneLaneShowM`: `PHONE_LANE_S` (30 s) of travel before the turn, at the
+  car's speed or, on a road posted 88 km/h (55 mph) or more, at the limit when that is higher, and from
+  `PHONE_LANE_MIN_M` (450 m) in town. The car keeps `laneShowM`.
+- The turn card under the finger (`CardSwipe`): it follows a sideways drag, and past `SWIPE_PX` (110 px)
+  the step changes as the finger lifts, so the camera leaves at once. The new card slides in beside
+  the leaving one over 250 ms, the leaving one drawn from its last picture, and a second swipe can
+  start while it does. A shorter drag, and one past the last step or back past the live one, springs
+  back. A tap on the live card shows the coming turn (`previewStep` of the live step): the card stays
+  green and counts on, with its lanes from any distance (`peeking`); a second tap goes back to the
+  car. A shown step the car has passed gives way to the live card.
+- With a new maneuver the glyph and the words fade in (200 ms, `fadeOnChange`), never for the distance.
+  The lane strip and the "Then" tab grow in and shrink away (`GrowIn`). A road name that does not fit
+  on two lines goes from 28 to 24 sp, then takes a third line (`RoadHeadline`).
+- First card (`core/nav/FirstCard`): until `HOLD_M` (26 m) of the route is driven the card says which way
+  to set off, with no distance and the first turn as its "Then". It reads "toward" and the next cross
+  street when Google's first step heads for one ("Head toward 4th St", `Route.stepHeads`, put on the
+  departure step as `Maneuver.departToward` when both routes leave the start the same way); else the
+  road the route starts on when the first turn is over `CLOSE_TURN_M` (300 m) away; else "toward" and
+  the road the first turn enters. None when the departure and the first turn name no road.
+- Junction picture (`JunctionPanel`, `core/junction`; "Junction picture", off by default): a drawing of the
+  junction ahead under the turn card, one panel with it, 0.66 of its width tall (180 dp or 40 percent of the
+  screen in landscape), with the lane strip at its foot in place of the card's.
+  - From what: the step alone. `JunctionSketcher.build` takes a turn, fork, keep, ramp or roundabout with lane
+    data and at least three lanes, one lane that only turns, or a numbered road's exit or fork; a roundabout
+    needs its measured shape. Never a merge, straight on, a U-turn or the arrival. The road ahead and the
+    cross street are drawn as such a junction has them, not surveyed: other roads of the real junction are
+    missing.
+  - When (`JunctionGate`): 12 s before the turn at the car's speed, within 200 to 300 m. Not for a step you
+    look at, not off the route, not on the compact card. A tap hides it for that turn.
+  - Side of the road: the way a roundabout of the trip turns, else the phone's region.
+- The arrival step shows the place's name in the road's size over its street (`destinationLines`), or the
+  street alone when the place has no name of its own. An arrival at a stop on the way keeps the sentence.
+- The card's microphone is voice search (hidden with it off, and on a swiped-ahead step). During a
+  drive what is said goes to `MapViewModel.voiceInDrive`: "what is my ETA" is answered, a place is
+  looked for along the route ahead (`searchAlongRoute`), and a trip somewhere else gets "End this
+  drive first".
 - In portrait the turn card and its "Then" tab stay within `BANNER_MAX_FRACTION` (a third) of the
   screen height. Past it the card's font scale steps down, by `BANNER_FIT_STEP` (0.9) or down to
   `BANNER_FIT_MIN_STEP` (0.7) for a card far over, never below the default text size, and tries
@@ -11108,12 +11150,16 @@ or last chip scrolls the row all the way to that end.
   (3) lines.
 - Glance layout (`TurnCardText.of`, `core/nav`): when the step can be taken apart, the card is
   placed as Google's card is (compared step by step on a Davis to Sacramento route, 2026-11-25):
-  a 72 dp glyph near the card's edge (6 dp start padding and gap), then a column of the distance
-  (`titleLarge` at 26 sp, regular weight) with the current road's shield beside it (not on a
+  a 72 dp glyph near the card's edge (6 dp start padding, 10 dp gap, so the words begin at 88 dp), then
+  a column of the distance (25 sp, regular weight) with the current road's shield beside it (not on a
   swiped-ahead step, whose card is about a turn down the road: `currentShield`), the chips
   row, and one large line (28 sp; a road in medium weight, a sign's towns regular,
   `TurnCardText.towns`; `titleLarge` when compact; at most 2 lines) for where you are going: the
-  sizes of Google's text, measured on a 4a. Each name's closing street word is drawn at 0.6 em
+  sizes of Google's text, measured on a 720 px phone. The card has 16 dp corners, 12 dp over and 11 dp
+  under its words, 8 dp of map around it, and goes 19 percent paler while rerouting. The distance over
+  the sentence layout is 25 sp too, the sentence 24 sp. The compact card is for screens under 500 dp
+  both ways: a phone on its side keeps the full one. Each name's closing street word and its compass
+  letter ("E" in "E 8th St") are drawn at 0.54 em
   (`RoadNameShort.trailingType`: "Russell Blvd"), tied to the name's last word by a no-break space
   so a wrap never leaves it alone. For a turn whose text contains
   `Maneuver.road` whole-word, that line is the road, with the words after it small below (at

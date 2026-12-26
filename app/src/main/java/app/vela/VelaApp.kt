@@ -272,6 +272,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.PreferButtons.init(this)
         app.vela.ui.MapKeys.init(this)
         app.vela.ui.PipTurnCard.init(this)
+        app.vela.ui.nav.JunctionPicture.init(this) // the junction ahead under the turn card, off by default
         app.vela.ui.PauseInBar.init(this)
         app.vela.ui.FasterRouteAuto.init(this)
         app.vela.ui.RegionUpdates.init(this)
