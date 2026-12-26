@@ -159,6 +159,7 @@ object MapLayerOrder {
         Group(
             "road names", 110,
             setOf("highway-name-path", "highway-name-minor", "highway-name-major", "highway_name_other", "highway_name_motorway"),
+            listOf("vela-gstreet-name"),
         ),
         Group("shields", 115, BASEMAP_SHIELDS.toSet()),
         Group("exit numbers", 115, setOf(EXIT_SHIELD)),
