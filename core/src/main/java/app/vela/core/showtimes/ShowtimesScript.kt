@@ -30,6 +30,9 @@ object ShowtimesScript {
     var tz = doc.querySelector("div.lr_c_tz_msg");
     if (tz && tz.textContent) res.tz = tz.textContent.trim().slice(0, 80);
     var dayEls = doc.querySelectorAll("div.WIDPrb[data-date]");
+    // Element counts for the log line: days with no film read say which selector stopped matching.
+    var n = function(q){ return doc.querySelectorAll(q).length; };
+    res.found = {days: dayEls.length, movies: n("[data-movie-name]"), groups: n("div.lr_c_fcc"), buttons: n("div.wcluHf"), sk: n("[data-sk]")};
     for (var di = 0; di < dayEls.length && di < 8; di++){
       var day = dayEls[di];
       var d = {date: day.getAttribute("data-date") || "", theater: day.getAttribute("data-theater-name") || "", films:[]};

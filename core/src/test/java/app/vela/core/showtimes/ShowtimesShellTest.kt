@@ -36,6 +36,10 @@ class ShowtimesShellTest {
         assertEquals("", ShowtimesDiag.describe(null))
         assertEquals("", ShowtimesDiag.describe("null"))
         assertEquals("", ShowtimesDiag.describe("""{"days":[]}"""))
+        assertEquals(
+            "found=[days=7 movies=12 groups=0 buttons=0 sk=30]",
+            ShowtimesDiag.describe("""{"days":[],"found":{"days":7,"movies":12,"groups":0,"buttons":0,"sk":30}}"""),
+        )
     }
 
     @Test fun shellTextCarriesTheMarkersTheScriptLooksFor() {

@@ -26,18 +26,17 @@ object ShowtimesDiag {
         return (days as? kotlinx.serialization.json.JsonArray)?.isEmpty() == true
     }
 
-    /** `first=[...] second=[...] live=[...]` for the parts the reply carries; blank when none. */
+    /** `first=[...] second=[...] live=[...] found=[...]` for the parts the reply carries; blank when none. */
     fun describe(raw: String?): String {
         if (raw.isNullOrBlank() || raw.trim() == "null") return ""
-        val diag = runCatching { (json.parseToJsonElement(raw) as? JsonObject)?.get("diag") as? JsonObject }.getOrNull()
-            ?: return ""
-        return listOf("first", "second", "live").mapNotNull { k ->
-            (diag[k] as? JsonObject)?.let { "$k=[" + part(it) + "]" }
-        }.joinToString(" ")
+        val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return ""
+        val diag = root["diag"] as? JsonObject
+        val parts = listOf("first", "second", "live").map { it to diag?.get(it) } + ("found" to root["found"])
+        return parts.mapNotNull { (k, v) -> (v as? JsonObject)?.let { "$k=[" + part(it) + "]" } }.joinToString(" ")
     }
 
     private fun part(o: JsonObject): String =
-        listOf("status", "bytes", "seiLen", "polls", "ms", "wid", "enablejs", "refresh", "sorry", "path").mapNotNull { k ->
+        listOf("status", "bytes", "seiLen", "polls", "ms", "wid", "enablejs", "refresh", "sorry", "path", "days", "movies", "groups", "buttons", "sk").mapNotNull { k ->
             val p = o[k] as? JsonPrimitive ?: return@mapNotNull null
             val v = p.booleanOrNull?.let { if (it) "1" else "0" } ?: p.intOrNull?.toString() ?: p.content.take(24)
             "$k=$v"
