@@ -856,7 +856,6 @@
     <string name="settings_places_source_open">Vela-adat</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Mindkettő</string>
-    <string name="settings_places_source_open_hint">Az ikonok a Vela saját adataiból származnak. A térkép mozgatása soha nem fordul a Google-höz, és offline is működik.</string>
     <string name="settings_places_source_google_hint">Az ikonok a Google-től származnak. Minden mozgatás elküldi a térképpozíciódat a Google-nek, és offline semmi nem rajzolódik ki.</string>
     <string name="settings_places_source_both_hint">A Vela ikonjai, és amint abbahagyod a mozgatást, mindaz, amit a Google ezen felül ismer.</string>
     <string name="settings_places_source_more">Tudj meg többet</string>
