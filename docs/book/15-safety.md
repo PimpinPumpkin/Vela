@@ -2,12 +2,11 @@
 
 ## What you see
 
-A place where police-recorded crime is clearly above what its city usually sees gets a row on its sheet, in red (high or
-very high) or amber (higher than usual): a headline such as "Pickpocketing is very high here" and a line with the raw count,
-where it was counted and the period. Tapping it, or the neutral "Safety in this area" entry that every covered place has, opens
-the safety page: a summary, one row per category with its level and the ratio, "Not tracked here" for a category the source
+Every covered place gets a row on its sheet: its level ("Low crime", "Moderate crime", "High crime") or a comparison such as
+"Higher than the US average", then the area and the kinds that make up most of it. Where there are too few reports for a level it
+reads "Crime reports". Tapping it opens the safety page: a summary, one row per category with its level and the ratio, "Not tracked here" for a category the source
 does not publish, the busiest hours when the source records a time of day, the period and the data's name, and a plain
-disclaimer. A route card shows the same warning for its destination. **Settings > Places > Safety notes** turns it all off.
+disclaimer. A route card shows the same row for its destination. **Settings > Places > Safety notes** turns it all off.
 
 ## Where the data comes from
 
