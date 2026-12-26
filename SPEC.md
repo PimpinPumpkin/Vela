@@ -11088,8 +11088,10 @@ or last chip scrolls the row all the way to that end.
   (`NavVoiceButton`): the glyph is the voice mode, and a tap slides the three choices out beside
   it for 6 s, the current one filled.
 - The step-list button takes the slot when `PreferButtons` is on (pref `prefer_buttons`, default
-  off) or the device is keypad-first. With both wanted the bar carries both and the figures
-  shrink. With neither, the slot is a 54 dp spacer that keeps the figures centered against End.
+  off) or the device is keypad-first. On Android Auto during a drive, `PreferButtons` also adds
+  zoom in and zoom out to the map action strip (10.6). With both wanted the bar carries both and
+  the figures shrink. With neither, the slot is a 54 dp spacer that keeps the figures centered
+  against End.
 - With pause out of the bar, the stack has `NavHoldControls`: one 56 dp button for pause and
   mute. On a running drive the first tap slides the three voice choices out beside it for
   `OPEN_MS` (6 s), on, alerts only and off with the current one filled, and a second tap pauses.
@@ -11921,7 +11923,9 @@ car does not gray Vela out while in gear.
   dot, and the line ahead in the phone's paused lavender while the drive is paused.
 - Map action strips: recenter, zoom in, zoom out on the landing map; overview (re-frame the
   selected route), zoom in, zoom out on the preview; recenter and an overview toggle
-  (`toggleOverview`, exempt from the pan auto-recenter) on the drive. The drive's top strip is
+  (`toggleOverview`, exempt from the pan auto-recenter) on the drive, plus zoom in and zoom out
+  (`CarMapRenderer.zoomBy`, which clears `overview`) when `PreferButtons` is on (4 actions total,
+  the host's limit). The drive's top strip is
   the voice button and End, as on Google's car screen: pausing and adding stops are on the
   phone, and a pinch zooms where the unit takes one. End is a plain round button, not the strip's
   primary action: in the compact layout the host sets the primary action beside its trip card,
