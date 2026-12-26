@@ -1,5 +1,16 @@
 package app.vela.core.inspect
 
+/**
+ * The longest name word that is no kind of food place, cut at an apostrophe: a list may hold "MCDONALD'S" or "MCDONALDS", and both contain "mcdonald". The word may stand in the
+ * middle of a listed name, so nothing before the first letter that changes is lost. The map's branch behind a dash or in brackets stands on no list: "Burger Punk - Paseo Arts District"
+ * is asked as "punk", not as "district".
+ */
+internal fun nameWord(name: String): String? {
+    val own = name.split(BRANCH, 2)[0].takeIf { phraseStart(it) != null } ?: name
+    val w = partWords(own).filter { it.length >= 3 }
+    return w.filter { it !in COMMON }.maxByOrNull { it.length } ?: w.maxByOrNull { it.length } ?: phraseStart(own) // "A&W" has no word of three letters
+}
+
 /** The words of a name for a search that looks for a part of the listed one: cut at the apostrophe, for "mcdonalds" is no part of "McDonald's" and "mcdonald" is part of every spelling. */
 internal fun partWords(name: String): List<String> = InspectionMatcher.queryWords(name.replace(APOSTROPHE, " "))
 
@@ -21,3 +32,8 @@ internal fun phraseStart(name: String): String? {
 private val LONE_AMP = Regex("""(?<!\p{L})(\p{L}) & (\p{L})(?!\p{L})""")
 private val SPACE = Regex("""\s+""")
 private val APOSTROPHE = Regex("['\u2019`\u02bc]")
+private val BRANCH = Regex("""\s+[-\u2013\u2014|]\s+|\s*\(""")
+private val COMMON = setOf(
+    "pizza", "pizzeria", "grill", "kitchen", "coffee", "bakery", "express", "chinese", "mexican", "indian", "burger", "burgers", "sushi", "tavern", "house", "market", "lounge", "diner",
+    "steakhouse", "company", "brewing", "breakfast", "sandwiches", "chicken", "tacos", "bistro", "wings", "buffet",
+)

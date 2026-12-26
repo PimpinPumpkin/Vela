@@ -23,6 +23,9 @@ fun interface InspectionHttp {
 
 /** A form or JSON POST, for the few search sites that have no GET query. Same body rules as [InspectionHttp.get]. */
 interface InspectionForm {
+    /** The address a GET ends at after its redirects (a session's own path); null when the client cannot say. */
+    suspend fun landing(url: String): String? = null
+
 
     suspend fun post(url: String, body: String, contentType: String): String?
 
@@ -87,7 +90,9 @@ class OkInspectionHttp(
         null
     }
 
-    private suspend fun send(url: String, postBody: String?, contentType: String?, cap: Long = maxBytes, extra: Map<String, String> = emptyMap()): String? {
+    override suspend fun landing(url: String): String? = send(url, null, null, addressOnly = true)
+
+    private suspend fun send(url: String, postBody: String?, contentType: String?, cap: Long = maxBytes, extra: Map<String, String> = emptyMap(), addressOnly: Boolean = false): String? {
         val at = OpenServiceDials.openDataUrl(url) ?: throw InspectionFetchException("stopped by the remote settings")
         val host = at.substringAfter("://").substringBefore('/').lowercase()
         if (backoff.blocked(host)) throw InspectionFetchException("backoff $host")
@@ -112,6 +117,7 @@ class OkInspectionHttp(
                                 resp.code == 403 || resp.code == 429 -> { backoff.refused(host); InspectionFetchException("http ${resp.code}") }
                                 resp.code == 404 -> NOT_FOUND
                                 !resp.isSuccessful -> InspectionFetchException("http ${resp.code}")
+                                addressOnly -> resp.request.url.toString() // after its redirects
                                 else -> {
                                     val body = resp.body ?: return@use InspectionFetchException("no body")
                                     val src = body.source()

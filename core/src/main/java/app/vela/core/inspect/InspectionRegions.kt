@@ -4,7 +4,7 @@ import app.vela.core.model.LatLng
 
 /** Sources that stand after the older official feeds and before the aggregators, in the order they are asked. */
 internal fun regionSources(http: InspectionHttp): List<FoodInspectionSource> =
-    listOf(MhdNetSource(http)) + tylerPortalSources(http)
+    listOf(MhdNetSource(http)) + tylerPortalSources(http) + stateFormSources(http) + WisconsinSource(http)
 
 /**
  * [InspectionMatcher.match], but none when a neighbor at the same address explains the name better: "Cochon Butcher" at 930 Tchoupitoulas Street is not the listed "Cochon

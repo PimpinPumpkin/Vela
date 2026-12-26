@@ -101,7 +101,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Singapore, Hong Kong, Taiwan, South Korea, India, Punjab and Bermuda. Tapping the row opens the
   earlier inspections, a strip of past results and the link to the authority's report. Settings >
   Places > "Health inspections" turns it off. In the United States, department portals add Virginia, Tennessee,
-  Hawaii, Montana, Louisiana, Rhode Island, Cleveland, Toledo, Fort Worth, Charleston and more.
+  Hawaii, Montana, Louisiana, Rhode Island, Cleveland, Toledo, Fort Worth, Charleston and more; the
+  states' own lists add Pennsylvania, Arkansas, Iowa, Vermont, Maine, Oklahoma, Alabama, Wisconsin, the
+  Dakotas, Wyoming and Alaska.
 
 ## Search
 
