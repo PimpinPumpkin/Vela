@@ -308,7 +308,6 @@
     <string name="settings_places_source_open">Date Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Ambele</string>
-    <string name="settings_places_source_open_hint">Pictogramele provin din datele proprii ale Vela. Panoramarea nu contactează niciodată Google și funcționează off-line.</string>
     <string name="settings_places_source_google_hint">Pictogramele provin de la Google. Fiecare panoramare trimite poziția ta pe hartă către Google și nimic nu se afișează off-line.</string>
     <string name="settings_places_source_both_hint">Pictogramele Vela, plus orice altceva are Google după ce oprești panoramarea.</string>
     <string name="settings_places_source_note">Când cauți sau dai clic pe o locație, programul de lucru, recenziile și fotografiile provin în continuare de la Google, indiferent de ce alegi.</string>
@@ -320,7 +319,6 @@
     <string name="settings_directions_language">Limba indicațiilor de orientare</string>
     <string name="settings_directions_same_as_app">La fel ca limba aplicației</string>
     <string name="settings_directions_language_hint">Indicațiile de orientare vocale sunt afișate și rostite. Alege o voce potrivită din biblioteca de voci.</string>
-    <string name="settings_places_source_more_body">Datele despre locațiile Vela provin de la Overture Maps, un set de date deschis al organizațiilor, gestionat de Meta, Microsoft și alții. Vela le oferă din propriul depozit GitHub, așa că nimic despre locul căutat nu ajunge la Meta sau Google.\n\nSe încarcă pe măsură ce navighezi și se descarcă împreună cu regiunea pentru utilizare off-line. În cazul în care Vela nu are încă date pentru o anumită zonă, harta revine la Google.\n\nCăutarea, informațiile despre locații, orele de lucru, recenziile și fotografiile provin întotdeauna de la Google, indiferent de opțiunea aleasă.</string>
     <string name="settings_show_civic">Parcuri, școli și locuri publice</string>
     <string name="settings_show_civic_hint">Strat de locuri necomerciale. Dezactivat = se afișează doar companiile.</string>
     <string name="settings_show_transit_stops">Stații de transport</string>
@@ -738,7 +736,6 @@
     <string name="welcome_google_intro">Poți modifica această setare ulterior în „Setări” sau poți dezactiva doar anumite părți ale acesteia.</string>
     <string name="welcome_google_on_title">Folosește Google</string>
     <string name="welcome_google_on_gives">Recenzii, fotografii, informații în timp real despre trafic și Street View.</string>
-    <string name="welcome_google_on_sends">Căutările și traseele sunt redirecționate către Google, fără a fi necesar un cont.</string>
     <string name="welcome_google_off_title">Fără Google</string>
     <string name="welcome_google_off_gives">Doar date deschise. Fără recenzii, fotografii sau informații în timp real despre trafic.</string>
     <string name="welcome_google_off_sends">Nu se transmite nimic către Google.</string>

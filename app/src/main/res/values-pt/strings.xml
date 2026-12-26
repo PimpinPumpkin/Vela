@@ -837,13 +837,11 @@
     <string name="settings_places_source_open">Dados da Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Ambos</string>
-    <string name="settings_places_source_open_hint">Os ícones vêm dos dados da própria Vela. Arrastar o mapa nunca consulta a Google, e funciona offline.</string>
     <string name="settings_places_source_google_hint">Os ícones vêm da Google. Cada movimento envia a sua posição no mapa para a Google, e nada é desenhado offline.</string>
     <string name="settings_places_source_both_hint">Os ícones da Vela, mais o que a Google tiver a mais quando para de arrastar.</string>
     <string name="settings_places_source_more">Saber mais</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_source_more_title">De onde vêm os dados de locais da Vela</string>
-    <string name="settings_places_source_more_body">Os dados de locais da Vela são do Overture Maps, um conjunto de dados aberto de estabelecimentos mantido pela Meta, pela Microsoft e por outros. A Vela serve-os a partir do seu próprio repositório no GitHub, por isso nada sobre onde olha chega à Meta ou à Google.\n\nChegam à medida que explora e são transferidos com uma região para uso offline. Onde a Vela ainda não tem dados para uma área, o mapa recorre à Google.\n\nA pesquisa, os detalhes dos locais, os horários, as avaliações e as fotos vêm sempre da Google, seja qual for a opção que escolher.</string>
     <string name="settings_show_civic">Parques, escolas e locais públicos</string>
     <string name="settings_show_civic_hint">O nível de ícones que não são estabelecimentos. Desligado mostra apenas estabelecimentos.</string>
     <string name="settings_show_transit_stops">Paragens de transportes</string>
@@ -1371,7 +1369,6 @@
     <string name="welcome_google_intro">Pode alterar isto mais tarde nas Preferências, ou desligar apenas partes.</string>
     <string name="welcome_google_on_title">Usar Google</string>
     <string name="welcome_google_on_gives">Avaliações, fotos, trafego em direto e Street View.</string>
-    <string name="welcome_google_on_sends">Pesquisas e rotas enviadas para a Google, sem conta.</string>
     <string name="welcome_google_off_title">Sem Google</string>
     <string name="welcome_google_off_gives">Apenas dados abertos. Sem avaliações, fotos ou trafego em direto.</string>
     <string name="welcome_google_off_sends">Nada é enviado para a Google.</string>

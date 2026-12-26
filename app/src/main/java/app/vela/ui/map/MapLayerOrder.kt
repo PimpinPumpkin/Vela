@@ -28,6 +28,8 @@ object MapLayerOrder {
     const val ROUTE = "vela-route"
     const val ALT_ROUTE = "vela-alt-route"
     const val AMBIENT = "vela-ambient"
+    /** The ambient places whose name has the one side Google's tile names. */
+    const val AMBIENT_SIDE = "vela-ambient-side"
     const val AMBIENT_DOTS = "vela-ambient-dots"
     const val MARKERS = "vela-markers"
     const val CONTROLS = "vela-controls"
@@ -99,10 +101,10 @@ object MapLayerOrder {
 
     /** Bottom to top. */
     val GROUPS: List<Group> = listOf(
-        Group("background", 0, setOf("background", "natural_earth")),
+        Group("background", 0, setOf("background", MapGround.FAR_LAYER, "natural_earth")),
         Group(
             "land", 10,
-            setOf("park", "park_outline", "vela-wetland", "vela-pitch", "vela-commercial"),
+            setOf("park", "park_outline", "vela-wetland", "vela-pitch", "vela-commercial") + MapGround.LAYERS,
             listOf("landuse", "landcover"),
         ),
         Group("water", 10, setOf("water", "water-intermittent"), listOf("waterway")),
@@ -111,10 +113,14 @@ object MapLayerOrder {
         // Liberty draws its footprints above the bridges, the others under the tunnels. Overlay
         // footprints (vela-ovl-<i>) go directly under `building`.
         Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 58),
+        // The areas of Google's tiles, over the basemap's own ground and under its tunnels, on the Vela look only.
+        Group("Google's ground", 12, prefixes = listOf("vela-garea-")),
         // Above the land and water, under the roads. Its anchor is the first `road` layer, which
         // comes after the tunnels (and on some looks the airport and building fills).
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),
         Group("tunnels and ferries", 30, setOf("ferry"), listOf("tunnel")),
+        // Their building outlines: over the tunnels, under the first road.
+        Group("Google's buildings", 30, setOf("vela-garea-far-house", "vela-garea-far-edge", "vela-garea-close-house", "vela-garea-close-edge"), highest = 40),
         // Under the roads and the route, so a road or a bridge over a river covers its name
         // ([waterSink]). Black's `water_name` is under its airport and building fills. With
         // imagery on they draw above the photo, where the look puts them, or it covers them
@@ -173,7 +179,9 @@ object MapLayerOrder {
         Group("traffic control claim", 145, setOf(CONTROLS_CLAIM)),
         Group("cameras", 150, CAMERA_BADGES + setOf("vela-flock-dir")),
         Group("transit line labels", 155, setOf("vela-transit-labels")),
-        Group("ambient places", 160, setOf(AMBIENT)),
+        Group("ambient places", 160, setOf(AMBIENT, AMBIENT_SIDE)),
+        // Towns, waters, stations and car parks off Google's tiles, on and beside its pins.
+        Group("Google's names", 160, prefixes = listOf("vela-gname-")),
         Group("open places", 165, prefixes = listOf("vela-places-")),
         Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
@@ -345,7 +353,20 @@ object MapLayerOrder {
     /** Overlay footprints: under `building`, so OSM wins where it has the house. */
     fun buildingOverlay(stack: LayerStack): Slot = stack.firstOf("building")?.let { Slot.Below(it) } ?: Slot.Top
 
-    fun openPlaces(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Above(it) } ?: Slot.Top
+    /** Google's ground: [ground] is the layer its areas go under, [streets] the one its building outlines go under. */
+    class GoogleGround(val ground: String, val streets: String)
+
+    /** The areas go under the first tunnel or road, the far level under the [close] one too, and under the flat footprints once
+     *  those have been moved down there. Null on a look without such roads. */
+    fun googleGround(stack: LayerStack, close: Boolean): GoogleGround? {
+        val ids = stack.layers.map { it.id }
+        val roads = ids.indexOfFirst { it.startsWith("tunnel_") || it.startsWith("road_") }
+        val streets = ids.firstOrNull { it.startsWith("road_") } ?: return null
+        val ground = if (close) roads else ids.indexOfFirst { it.startsWith("vela-garea-close") || groupOf(it)?.name == "flat buildings" }.takeIf { it in 0 until roads } ?: roads
+        return GoogleGround(ids[ground], streets)
+    }
+
+    fun openPlaces(stack: LayerStack): Slot = stack.firstOf(AMBIENT_SIDE, AMBIENT)?.let { Slot.Above(it) } ?: Slot.Top
 
     fun openPlaceDots(stack: LayerStack, places: String): Slot = Slot.Below(routeFloor(stack) ?: firstLabel(stack) ?: places)
 

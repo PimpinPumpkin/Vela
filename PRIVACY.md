@@ -11,7 +11,12 @@ logged-out browser's. They are not tied to an account.
   same as NewPipe's for YouTube. It is not a claim of zero Google contact.
 - **There is no Vela server.** No backend, no account, no analytics, no crash reporting, no ad
   SDK. Nothing you do is sent to the project.
-- **Browsing the map does not reach Google, by default.** The businesses you pan past are
+- **Browsing the map asks Google for one thing by default: its map tiles.** Land, parks,
+  water, buildings, places and their names come from Google's map, one request for each new area you look at. The request
+  carries no cookie, account or key, and an area is not asked for again for 30 days. Google sees your
+  IP address and which squares of the map you look at. Settings > Map > "Detailed map from Google"
+  turns it off.
+- **Without those tiles the places on the map are not Google's, by default.** The businesses you pan past are then
   Vela data: Overture Maps and AllThePlaces, positioned with OpenStreetMap, built in Vela's
   repository and streamed from its releases, or read from a downloaded region. Settings >
   Places > "Place icons on the map" is set to **Vela data** out of the box. **Both** adds one
@@ -44,7 +49,7 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (autocomplete) | as you type in the search box, each time you pause, from the second character (the remote settings can move this to the fifth, never earlier) | your IP, the text so far, the map view (center and span), and a cookie that lasts only while Vela runs. When the map shows somewhere 50 km or more from you, a second request centered on your position |
 | **google.com** (search) | every search you submit; a tap on a place on the map; a house address you type, when none of the autocomplete's suggestions is that address near the map, at the same pause as the autocomplete; a search along a route; importing a Google Takeout list | your IP, the query (for a tap, the place's name), the map view (for a tap, the tapped spot). When you search from inside the view, a second request over about 2.5 km around your position so nearby places rank first. A search along a route asks around the route's middle, or on a route over 25 km up to ten views 20 km apart along it. A Takeout import searches each place's name near where its Google id puts it, one place at a time. The same short-lived cookie |
 | **google.com** (places on the map) | with "Place icons on the map" on **Both** (one request after you stop panning) or **Google** (as you pan), and on **Vela data** where Vela has no place data for the view | your IP, the map area |
-| **google.com** (place details, photos, reviews) | opening a place | your IP, the place's name and address or Google's id for it, and the Google session cookie (below). Photos and reviewers' pictures load from Google's image hosts (`googleusercontent.com`, `ggpht.com`) |
+| **google.com** (place details, photos, reviews) | opening a place | your IP, the place's name and address or Google's id for it (a place off Google's map tiles is asked by its id alone), and the Google session cookie (below). Photos and reviewers' pictures load from Google's image hosts (`googleusercontent.com`, `ggpht.com`) |
 | **google.com** (shared lists, My Maps) | opening a shared Google Maps list link, or a Google My Maps link | your IP, the list's or the map's id, and the same short-lived cookie. A My Maps map's marker icons load from Google's icon server (`mt.googleapis.com`), or from the addresses the map's author gave them |
 | **google.com** (a point's address) | long-pressing to drop a pin, tapping a house number, a building or an unnamed icon, picking a point with "Choose on map", and opening a link that is only a coordinate, when the phone has not looked up the same spot (within about 10 m) in the last 30 days. "Look up dropped pins on Google" (Settings > Privacy) or "Use Vela without Google" turns it off, and the address then comes from the phone or Nominatim | your IP, that one coordinate (as the point and as the center of a map view about 1.5 km tall), and the same short-lived cookie |
 | **google.com** (directions) | planning a driving route, a walking route once, and a cycling route when the bike-lanes setting is off or its routers have no answer | your IP, and the coordinates of the start, the end and any stops. When the end is a place found on Google, its name, address and Google id too. The start is your position when you route from "Your location". Google's answer is the route you drive. A drive is asked twice, the second time with tolls avoided, to show a no-toll route beside a toll one; Settings > Navigation > "No-toll route option" turns the second off |
@@ -52,6 +57,8 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (hidden pages) | the features only a browser engine gets, listed under "The hidden pages" | your IP, the page's address (the place, or a transit trip's endpoints), the Google session cookie, and whatever Google's own page script collects |
 | **google.com / googleapis.com** (Street View) | opening Street View, walking between panoramas, going back in time; with photos loading by themselves, the Street View picture above a Google listing's place card | your IP, the place's coordinate or a panorama id, then image tile coordinates. For the picture above the card, the panorama Google's reply named, or, when it named none, the listing's coordinate to find the nearest one |
 | **google.com/maps/vt** (traffic layer) | "Live traffic overlay" on (Settings > Map, off by default) | your IP, the tile coordinates in view |
+| **google.com/maps/vt/icon** (landmark drawings, station signs) | a landmark or a transit system Google pictures is on the map for the first time, with "Detailed map from Google" on; kept on the phone afterwards; never under Low data or with "Use Vela without Google" | your IP and the name of the picture (which landmark or system). No cookie |
+| **google.com/maps/vt/proto** (land, water, buildings, places and names) | looking at a part of the map the phone has not kept in the last 30 days, with "Detailed map from Google" on (Settings > Map, on by default); in a drive at most one request every 20 seconds; close in, at times one more for the small place dots; never offline, under Low data or with "Use Vela without Google" | your IP, the squares of the map on and just around the screen, the app's language and the country of the phone's language setting. No cookie, and not your position as such |
 | **mt1.google.com** (satellite close-ups) | satellite view, zoomed in past the deepest level Esri has for the view (often 17 to 19 outside towns), unless Google is off | your IP, tile coordinates |
 | **maps.app.goo.gl**, **goo.gl**, **g.co** | opening a shared short Google Maps link | your IP and that link. No cookies |
 | **OpenFreeMap** | viewing the map; planning a drive or a reroute, to read its street names; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for street names, the street tiles the route crosses (48 at most), unless a downloaded region holds them; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
@@ -181,7 +188,8 @@ directions, or a board outside Transitous's coverage, no hidden page loads.
 **You can see the numbers.** Settings > Privacy > "Requests to Google" counts every request
 Vela sends to Google, today and over the last week, by purpose, including what the hidden pages
 load. It is counted on your phone and sent nowhere. The only Google traffic it cannot see is
-map tiles the map draws itself (the traffic layer and some satellite imagery).
+map tiles the map draws itself (the traffic layer and some satellite imagery). The requests for
+land, buildings and places are counted, as "Map detail".
 
 ## What stays on your phone
 

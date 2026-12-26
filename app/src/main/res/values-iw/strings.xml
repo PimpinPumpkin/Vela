@@ -813,7 +813,6 @@
     <string name="settings_places_source_open">נתוני Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">שניהם</string>
-    <string name="settings_places_source_open_hint">הסמלים מגיעים מהנתונים של Vela. גלילה במפה אף פעם לא יוצרת קשר עם Google, והיא עובדת גם כשאין חיבור לרשת.</string>
     <string name="settings_places_source_google_hint">הסמלים מגיעים מ־Google. כל גלילה במפה שולחת את מיקומך במפה ל־Google, ושום דבר לא עובד כשאין חיבור לרשת.</string>
     <string name="settings_places_source_both_hint">הסמלים של Vela, יחד עם כל מה שיש ל־Google להציע בנוסף לאחר עצירה על מיקום במפה.</string>
     <string name="settings_places_source_more">מידע נוסף</string>
@@ -821,7 +820,6 @@
     <string name="settings_places_lookup">בדוק ב-Google מקומות שהקשת עליהם</string>
     <string name="settings_places_lookup_hint">הקשה על מקום מביאה את השעות, הביקורות והתמונות שלו מ-Google, ו-Vela זוכר את ההתאמה כך שההקשה הבאה מיידית. כבוי = מקום שהקשת עליו מציג רק את מה שיש בנתונים של Vela (שם, סוג, כתובת, טלפון, אתר) ושום דבר על ההקשה לא מגיע ל-Google. חיפוש ומסלולים עדיין משתמשים ב-Google.</string>
     <string name="settings_places_source_more_title">מאיפה מגיעים נתוני המקומות של Vela</string>
-    <string name="settings_places_source_more_body">נתוני המקומות של Vela לקוחים ממיזם Overture Maps, מאגר עסקים פתוח המתוחזק על ידי Meta,‏ Microsoft ועוד חברות אחרות, לרבות AllThePlaces, שאוסף רשתות מנתוני כתובות הסניפים שלהן, כאשר נעשה שימוש ב־OpenStreetMap לתיקון הכתובת המדויקת של כל סניף. היישום Vela משלב את שלושת המקורות לכדי מקומות במפה ומספק אותם מתוך מאגר ה־GitHub שלו, כך ששום מידע על המקומות שהסתכלת עליהם לא מגיע אל Meta או Google.\n\nהנתונים נטענים תוך כדי עיון וניתן להוריד אזורים כדי להציג אותם ללא חיבור לרשת. היכן שליישום Vela עדיין אין נתונים על האזור, תתבצע נסיגה להצגת נתוני המפה מתוך Google.\n\nנתוני החיפוש, פרטי המקומות, שעות הפתיחה, הביקורות והתמונות תמיד מגיעים מתוך Google, לא משנה באיזו אפשרות בוחרים.</string>
     <string name="settings_show_civic">פארקים, בתי ספר ומקומות ציבוריים</string>
     <string name="settings_show_civic_hint">שכבת האייקונים שאינה עסקית. כבוי מציג עסקים בלבד.</string>
     <string name="settings_show_transit_stops">תחנות תחבורה ציבורית</string>
@@ -1338,7 +1336,6 @@
     <string name="search_open_now_phrase">פתוח כעת</string>
     <string name="welcome_feature_private_body">בלי חשבון, בלי פרסומות, בלי אנליטיקות ובלי שרת ייחודי של Vela.</string>
     <string name="welcome_cameras_title">מצלמות לוחית רישוי</string>
-    <string name="welcome_google_on_sends">החיפושים והמסלולים מגיעים אל Google, בלי חשבון.</string>
     <string name="welcome_google_off_sends">לא נשלח דבר אל Google.</string>
     <string name="settings_voice_mode_on">מופעל</string>
     <string name="settings_voice_mode_off">מושבת</string>
