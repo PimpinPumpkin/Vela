@@ -5919,6 +5919,8 @@ the search bar.
   center rounded to two decimals (about 1 km), never the phone's position. Asked when the map settles, at most every 20 minutes for
   one area and at once 8 km away from it, and every 20 minutes while the map is in the foreground. Not offline and not with "Use less
   data" on. A failure waits 30 seconds, doubled up to 10 minutes; past 8 km the old area's numbers go.
+  Only the newest place asked for counts (`WeatherFollow`): a queued, retried or late request for a place left behind neither
+  changes the card nor takes it down, and the retry asks for where the map is then. The card fades in and out.
 - `WeatherPolicy.modelForLocation` picks the forecast model by region, and Open-Meteo's own pick answers where that model has no
   data. `SkyPolicy` turns the weather code and cloud cover into one of eight icons, which `WeatherGlyph` draws.
 - `AirQuality` gives the index people read locally: US AQI in North America and the UK, the European, French, German, Spanish and

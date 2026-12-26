@@ -1,5 +1,9 @@
 package app.vela.ui.map
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,8 +51,17 @@ internal fun BareMapWeather(state: MapUiState, clear: Boolean) {
  *  [MapWeather] has a reading. */
 @Composable
 internal fun WeatherChip(modifier: Modifier = Modifier, onClick: () -> Unit = { MapWeather.sheetOpen.value = true }) {
-    val now = MapWeather.now.value ?: return
-    if (!MapWeather.on.value) return
+    val reading = MapWeather.now.value?.takeIf { MapWeather.on.value }
+    // The last reading stays drawn while the card fades out: it never pops in or out.
+    val kept = remember { arrayOfNulls<MapWeather.Now>(1) }
+    if (reading != null) kept[0] = reading
+    AnimatedVisibility(visible = reading != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(100))) {
+        kept[0]?.let { WeatherCard(it, modifier, onClick) }
+    }
+}
+
+@Composable
+private fun WeatherCard(now: MapWeather.Now, modifier: Modifier, onClick: () -> Unit) {
     val dark = isAppInDarkTheme()
     val ink = if (dark) Color(0xFFE8EAED) else Color(0xFF1F1F1F)
     Surface(

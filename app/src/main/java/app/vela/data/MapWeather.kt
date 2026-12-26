@@ -7,6 +7,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
 import app.vela.core.weather.AirQuality
 import app.vela.core.weather.Aq
+import app.vela.core.weather.WeatherFollow
 import app.vela.core.weather.WeatherPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +82,7 @@ object MapWeather {
 
     private val mutex = Mutex()
     private var fetchedAt = 0L
-    private var fetchedFor: LatLng? = null
+    private val follow = WeatherFollow<Now>()
     private var failures = 0
     private var notBefore = 0L
     private var pollJob: Job? = null
@@ -111,13 +112,16 @@ object MapWeather {
      *  and gate the next attempt behind an exponential backoff. */
     suspend fun refresh(center: LatLng) {
         if (!on.value || app.vela.core.data.LowDataMode.enabled) return
+        follow.want(center)
         mutex.withLock {
+            // Queued behind a slow fetch while the map moved on: the newer request answers.
+            if (follow.superseded(center)) return
             val nowMs = System.currentTimeMillis()
-            val last = fetchedFor
+            val last = follow.fetchedFor
             val dist = last?.let { center.distanceTo(it) } ?: Double.MAX_VALUE
             if (!WeatherPolicy.shouldRefresh(nowMs, fetchedAt, dist, notBefore)) {
-                // Another town under the old town's numbers is worse than no chip.
-                if (nowMs < notBefore && WeatherPolicy.chipStale(dist)) now.value = null
+                // Another town under the old town's numbers is worse than no chip; back in their town they return.
+                now.value = follow.shownAt(center)
                 return
             }
             val lat = Math.round(center.lat * 100) / 100.0
@@ -128,17 +132,19 @@ object MapWeather {
                 failures += 1
                 notBefore = System.currentTimeMillis() + WeatherPolicy.backoffDelayMs(failures)
                 Log.d(TAG, "no weather, ${failures} failed, again in ${WeatherPolicy.backoffDelayMs(failures) / 1000} s: ${res.exceptionOrNull()?.javaClass?.simpleName}")
-                if (WeatherPolicy.chipStale(dist)) now.value = null
-                scheduleRetry(center)
+                if (!follow.superseded(center)) now.value = follow.shownAt(center)
+                scheduleRetry()
                 return
             }
             failures = 0
             notBefore = 0L
+            retryJob?.cancel()
+            retryJob = null
             val doneMs = System.currentTimeMillis()
             fetchedAt = doneMs
-            fetchedFor = center
+            val inView = follow.got(center, got.now)
             if (on.value) {
-                now.value = got.now
+                if (inView) now.value = got.now
                 got.detail?.let { d ->
                     detail.value = d
                     detailFor = center
@@ -154,19 +160,21 @@ object MapWeather {
     internal fun wantsTownName(title: String?, sheetShown: Boolean): Boolean = title == null && sheetShown
 
     /** A failed fetch is tried again when its backoff ends, without waiting for the next camera settle (a
-     *  still map never settles again, and the chip would stay empty or old for the 20 minute refresh). */
-    private fun scheduleRetry(center: LatLng) {
+     *  still map never settles again, and the chip would stay empty or old for the 20 minute refresh).
+     *  It asks for the place wanted THEN, not the one that failed. */
+    private fun scheduleRetry() {
         retryJob?.cancel()
         retryJob = pollScope.launch {
             delay((notBefore - System.currentTimeMillis()).coerceAtLeast(0L) + 500L)
-            refresh(center)
+            retryJob = null // a success inside refresh cancels the pending retry, never itself
+            follow.wanted?.let { refresh(it) }
         }
     }
 
     /** Loads the sheet data for the area the chip shows. Usually an instant cache hit because [refresh] already
      *  prefetched the full hourly/daily payload in its single Open-Meteo call. */
     suspend fun loadDetail() {
-        val center = fetchedFor ?: return
+        val center = follow.fetchedFor ?: return
         val nowMs = System.currentTimeMillis()
         val cur = detail.value
         if (cur != null && detailFor == center && nowMs - detailAt < DETAIL_TTL_MS) {
@@ -215,7 +223,7 @@ object MapWeather {
     /** App-foreground resume: revalidate the last area (a normal throttled refresh). */
     fun onForeground() {
         if (!on.value) return
-        val last = fetchedFor ?: return
+        val last = follow.wanted ?: return
         pollScope.launch { refresh(last) }
     }
 
@@ -225,7 +233,7 @@ object MapWeather {
         pollJob = pollScope.launch {
             while (true) {
                 delay(TTL_MS)
-                val last = fetchedFor ?: continue
+                val last = follow.wanted ?: continue
                 refresh(last)
             }
         }

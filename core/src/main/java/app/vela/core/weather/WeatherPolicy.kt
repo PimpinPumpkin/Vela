@@ -1,5 +1,8 @@
 package app.vela.core.weather
 
+import app.vela.core.model.LatLng
+import app.vela.core.model.distanceTo
+
 /** The rules of the weather on the map (SPEC 4.9c), with no Android in them. `MapWeather` asks and `WeatherChip` draws. */
 object WeatherPolicy {
     /** The weather of one area is asked for again after this long. */
@@ -119,5 +122,37 @@ object WeatherPolicy {
         val host = rest.substringBefore('/')
         val to = servers[host] ?: return url
         return if (to.isEmpty()) null else to.trimEnd('/') + rest.removePrefix(host)
+    }
+}
+
+/**
+ * Which place the weather card answers, and what it shows there. Only the newest place asked for counts:
+ * an older request still queued, retried or in flight must not change the card (a retry of a place
+ * left long ago used to fail and take down the reading just fetched: the card blinked while driving).
+ * The last good reading is kept, so it comes back when the map returns to its own area.
+ */
+class WeatherFollow<T : Any> {
+    @Volatile var wanted: LatLng? = null
+        private set
+    var fetchedFor: LatLng? = null
+        private set
+    private var good: T? = null
+
+    fun want(center: LatLng) { wanted = center }
+
+    /** A newer place was asked for since [center]: its request decides. */
+    fun superseded(center: LatLng): Boolean = wanted != center
+
+    /** A reading fetched for [center] arrived. It goes on the card only while the wanted place is in its area. */
+    fun got(center: LatLng, value: T): Boolean {
+        fetchedFor = center
+        good = value
+        return !WeatherPolicy.chipStale(wanted?.distanceTo(center) ?: 0.0)
+    }
+
+    /** The card at [center] when nothing new can be had: the last reading in its own area, else nothing. */
+    fun shownAt(center: LatLng): T? {
+        val last = fetchedFor ?: return null
+        return if (WeatherPolicy.chipStale(center.distanceTo(last))) null else good
     }
 }
