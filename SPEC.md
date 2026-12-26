@@ -9506,6 +9506,10 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   the stated `Retry-After` (60 s without one, an hour at most). A lost answer is asked again after
   4, 8 and 12 s, so a map lying still gets its lines.
 
+- A London line sent without a color (the Underground, the DLR, the trams) takes its color from `transitLineColors`, the table the
+  departure boards use. The reply names no agency, so a line counts as London's when its track starts in Greater London. The
+  source's own color wins.
+
 - The endpoint has no mode parameter and answers one polyline per pair of consecutive stops and
   run pattern. Each route's `segments` name a polyline and its two stops (`from`, `to`: indexes
   into `stops`). The phone drops buses, coaches and boats, applies the three rules below, cuts
