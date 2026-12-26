@@ -29,6 +29,75 @@ import kotlinx.coroutines.coroutineScope
  * moment the viewer closes. NEVER the full pyramid (16384×8192 ≈ 400 MB decoded).
  */
 object StreetViewTiles {
+    /** A flat (rectilinear) [outW] x [outH] photo of [pano] looking at compass [facingDeg] at the
+     *  horizon, [fovXDeg] wide: the large picture on the page of an address or a stop. Only the tiles the view covers are fetched, from the lowest level at least about one
+     *  source pixel per output pixel (six tiles on a modern pano). Null = no tile came back. */
+    suspend fun still(source: MapDataSource, pano: StreetViewPano, facingDeg: Double, outW: Int, outH: Int, fovXDeg: Double): Bitmap? {
+        val dims = pano.levelDims.ifEmpty { List(6) { 512 * (1 shl it) to 256 * (1 shl it) } }
+        val needW = outW * 360.0 / fovXDeg
+        val topZ = dims.indexOfFirst { it.first >= needW * 0.9 }.takeIf { it >= 0 } ?: (dims.size - 1)
+        // A picture whose sharpest tiles are gone still serves the lower levels.
+        for (z in topZ downTo 0) {
+            val bmp = stillAt(source, pano, facingDeg, outW, outH, fovXDeg, dims, z)
+            if (bmp != null) return bmp
+        }
+        return null
+    }
+
+    private suspend fun stillAt(source: MapDataSource, pano: StreetViewPano, facingDeg: Double, outW: Int, outH: Int, fovXDeg: Double, dims: List<Pair<Int, Int>>, z: Int): Bitmap? {
+        val (w, h) = dims[z]
+        val ts = pano.tileSize.coerceAtLeast(1)
+        val cols = (w + ts - 1) / ts
+        val tx = Math.tan(Math.toRadians(fovXDeg / 2))
+        val ty = tx * outH / outW
+        // Source position of an output pixel (u in source px, unwrapped; v in source px).
+        fun src(i: Int, j: Int): Pair<Double, Double> {
+            val x = (2.0 * (i + 0.5) / outW - 1.0) * tx
+            val y = (1.0 - 2.0 * (j + 0.5) / outH) * ty
+            val yaw = facingDeg + Math.toDegrees(Math.atan(x))
+            val pitch = Math.toDegrees(Math.atan2(y, Math.sqrt(1 + x * x)))
+            return (0.5 + (yaw - pano.headingDeg) / 360.0) * w to (0.5 - pitch / 180.0) * h
+        }
+        // The tiles the view touches, found by mapping a coarse grid of output pixels (wrapped
+        // across the seam on the image's own width, so an old 416-wide pyramid never reads padding).
+        val rows = (h + ts - 1) / ts
+        val need = HashSet<Int>()
+        for (j in (0 until outH step 16) + (outH - 1)) for (i in (0 until outW step 16) + (outW - 1)) {
+            val (u, v) = src(i, j)
+            val x = Math.floorMod(Math.floor(u).toInt(), w) / ts
+            val y = Math.floor(v).toInt().coerceIn(0, h - 1) / ts
+            need += y * cols + x
+        }
+        val tiles = arrayOfNulls<IntArray>(rows * cols)
+        val tileW = IntArray(rows * cols)
+        coroutineScope {
+            need.map { k ->
+                async(Dispatchers.IO) {
+                    val bytes = source.streetViewTile(pano.panoId, k % cols, k / cols, z) ?: return@async
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@async
+                    val px = IntArray(bmp.width * bmp.height)
+                    bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                    tileW[k] = bmp.width
+                    bmp.recycle()
+                    tiles[k] = px
+                }
+            }.forEach { it.await() }
+        }
+        if (tiles.all { it == null }) return null
+        val out = IntArray(outW * outH)
+        for (j in 0 until outH) for (i in 0 until outW) {
+            val (u, v) = src(i, j)
+            val uw = Math.floorMod(Math.floor(u).toInt(), w)
+            val vi = Math.floor(v).toInt().coerceIn(0, h - 1)
+            val k = (vi / ts) * cols + uw / ts
+            val t = tiles[k] ?: continue
+            val tw = tileW[k]
+            val idx = (vi % ts) * tw + (uw % ts)
+            if ((uw % ts) < tw && idx < t.size) out[j * outW + i] = t[idx]
+        }
+        return Bitmap.createBitmap(out, outW, outH, Bitmap.Config.ARGB_8888)
+    }
+
     private const val OUT_W = 4096
     private const val OUT_H = 2048
 
