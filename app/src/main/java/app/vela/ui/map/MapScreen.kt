@@ -1259,7 +1259,7 @@ fun MapScreen(
         // shield already uses; prefer its ref ("US-23 S") and fall back to the street name.
         // Hidden while previewing a step (previewing must not change where you "are"), in PiP,
         // and until the ticker has reported a puck position.
-        val roadLabelMode = app.vela.ui.RoadLabel.mode.value
+        val roadLabelMode = roadLabelNow()
         if (state.navigating && !pipUi && state.previewStepIndex == null && roadLabelMode != app.vela.ui.RoadLabel.OFF && roadLabelMode != app.vela.ui.RoadLabel.IN_BAR) {
             val onRoad = navRoadLabel(state)
             // Composition reads only "do we have a position"; the value itself is read in layout.
@@ -1277,12 +1277,9 @@ fun MapScreen(
                 // can always be centered, whatever the name's length) or pinned under the arrow
                 // (issue #288's mockup; long names clamp to the screen edge there).
                 val abovePill = roadLabelMode == app.vela.ui.RoadLabel.BAR
-                Surface(
-                    shape = CircleShape,
-                    border = if (amoled) BorderStroke(1.dp, SheetPalette.BorderAmoled) else null,
-                    color = if (amoled) SheetPalette.Amoled else MaterialTheme.colorScheme.surface,
-                    shadowElevation = 3.dp,
-                    modifier = if (abovePill) Modifier
+                RoadPill(
+                    shownRoad, amoled,
+                    if (abovePill) Modifier
                         .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
                         // Landscape: beside the left column, past the speed box, on the bottom edge.
                         // The column is too short to hold the banner, both pills and the bar.
@@ -1339,9 +1336,7 @@ fun MapScreen(
                                 )
                             }
                         },
-                ) {
-                    RoadPillText(shownRoad)
-                }
+                )
             }
         }
         NavigationChromeTransition(state) { state ->
@@ -1569,15 +1564,9 @@ fun MapScreen(
                 // camera) glides straight back into the follow.
                 // A second press while the overview shows goes back to the follow (issue #631: it
                 // re-ran the fit, which read as the map jerking and then settling again).
-                app.vela.ui.nav.NavFab(
-                    onClick = {
-                        if (state.inNavOverview) { vm.recenterNav(); navRecenterTick++ }
-                        else { vm.navOverview(); navOverviewTick++ }
-                    },
-                    modifier = Modifier.dpadHighlight(CircleShape),
-                ) {
-                    if (state.inNavOverview) Icon(Sym.ZoomInMap, contentDescription = stringResource(R.string.mapscreen_recenter))
-                    else Icon(Sym.ZoomOutMap, contentDescription = stringResource(R.string.nav_overview))
+                app.vela.ui.nav.NavViewButtons(state.inNavOverview, state.travelMode) {
+                    if (state.inNavOverview) { vm.recenterNav(); navRecenterTick++ }
+                    else { vm.navOverview(); navOverviewTick++ }
                 }
                 // With pause in the bar, this slot is plain mute: one button, one meaning, no
                 // pop-out to reach past. Otherwise the two hold controls share one button here
@@ -3829,7 +3818,7 @@ private fun MapSurface(
         routePolyline = state.activeRoute?.let { it.drawPolyline ?: it.polyline }.let { p -> remember(p) { if (p == null) emptyList() else app.vela.core.nav.RouteSmoothing.roundBends(app.vela.core.nav.RouteSmoothing.removeZigzags(app.vela.core.nav.RouteSmoothing.straightenCircles(p))) } },
         // A PAUSED drive draws its line in slate (user 2026-09-21): the map should say the
         // guidance is on hold without reading the bar. Traffic spans keep their colors.
-        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
+        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else if (app.vela.ui.DriveView3d.on.value && state.navigating && state.travelMode == app.vela.core.model.TravelMode.DRIVE) DriveLook3d.routeColor(mapDark) else routeTrafficColor(state.activeRoute),
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
         // Paused: one color end to end, no traffic colors over the lavender.
@@ -6792,10 +6781,32 @@ private val navBarRightPx = androidx.compose.runtime.mutableIntStateOf(0)
 /** The top of the nav button column, in window px: the compass sits on it, as the column's first button. */
 internal val navFabTopPx = androidx.compose.runtime.mutableIntStateOf(0)
 
+/** Where the road's name goes: in the 3D drive view always under the car, unless it is off or in the bar. */
+private fun roadLabelNow(): String {
+    val mode = app.vela.ui.RoadLabel.mode.value
+    return if (mode == app.vela.ui.RoadLabel.BAR && Drive3dState.shown.value) app.vela.ui.RoadLabel.PUCK else mode
+}
+
+/** The pill with the road being driven. In the 3D drive view it is blue on a dark map and white on a light one, whatever the app's theme. */
+@Composable
+private fun RoadPill(name: String, amoled: Boolean, modifier: Modifier) {
+    val in3d = Drive3dState.shown.value
+    val night = app.vela.ui.theme.isMapDark()
+    Surface(
+        shape = CircleShape,
+        border = if (amoled && !in3d) BorderStroke(1.dp, SheetPalette.BorderAmoled) else null,
+        color = if (in3d) (if (night) Color(0xFF114EE7) else Color.White) else if (amoled) SheetPalette.Amoled else MaterialTheme.colorScheme.surface,
+        shadowElevation = 3.dp,
+        modifier = modifier,
+    ) {
+        RoadPillText(name, if (!in3d) MaterialTheme.colorScheme.primary else if (night) Color.White else Color(0xFF1A73E8))
+    }
+}
+
 /** The road name in the floating pill: street words shortened as a sign does it (issue #837),
  *  the text shrunk to 80 percent before it is cut with an ellipsis. */
 @Composable
-private fun RoadPillText(name: String) {
+private fun RoadPillText(name: String, ink: Color) {
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val style = MaterialTheme.typography.titleMedium
@@ -6808,7 +6819,7 @@ private fun RoadPillText(name: String) {
         style = style,
         fontSize = style.fontSize * scale.floatValue,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
+        color = ink,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,

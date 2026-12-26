@@ -52,6 +52,30 @@ internal object RoadWidths {
         "secondary_tertiary" to 9.0, "trunk_primary" to 10.0, "motorway" to 12.0,
     )
 
+    /** The map's road lines under the pavement drawn up close ([PavementLayer]), two-way and one-way, meters: no wider than the narrowest pavement
+     *  of the class with its sidewalks, so nothing of the line shows beside it. */
+    val UNDER_PAVEMENT_M: Map<String, Pair<Double, Double>> = mapOf(
+        "minor" to (8.0 to 8.0), "secondary_tertiary" to (12.0 to 7.0), "trunk_primary" to (10.5 to 8.5),
+    )
+
+    /** [meters] of a road of class [cls] under the pavement: from z16.5 to 17 it goes down to [UNDER_PAVEMENT_M]. */
+    fun underPavement(cls: String, oneway: Boolean, meters: Double, z: Double): Double {
+        val to = UNDER_PAVEMENT_M[cls]?.let { if (oneway) it.second else it.first } ?: return meters
+        return meters + (minOf(to, meters) - meters) * ((z - 16.5) / 0.5).coerceIn(0.0, 1.0)
+    }
+
+    /** Streets in a drive seen flat, two-way and one-way, meters: wider than on the browse map, as Google draws its drives (measured side by
+     *  side at the same scale). Freeways, their ramps and service roads keep [WIDTH_M]. */
+    val DRIVE_WIDTH_M: Map<String, Pair<Double, Double>> = mapOf(
+        "minor" to (13.5 to 13.5), "secondary_tertiary" to (17.5 to 12.0), "trunk_primary" to (22.0 to 15.0),
+    )
+
+    /** Real width of class [cls], meters; [drive]: in a drive seen flat. */
+    fun meters(cls: String, oneway: Boolean, drive: Boolean): Double {
+        if (drive) DRIVE_WIDTH_M[cls]?.let { return if (oneway) it.second else it.first }
+        return ONEWAY_WIDTH_M[cls]?.takeIf { oneway } ?: WIDTH_M.getValue(cls)
+    }
+
     /** Past z18 the widths stop at these, dp, in the same order as the classes. */
     val CAP_DP: Map<String, Double> = mapOf(
         "minor" to 64.0, "service_track" to 20.0, "link" to 40.0, "motorway_link" to 40.0,
@@ -86,19 +110,19 @@ internal object RoadWidths {
     fun edgeFloor(z: Double, edges: Boolean): Double =
         if (!edges) 0.0 else ((z - 13.5) / 2.5).coerceIn(0.0, 1.0) * ROAD_EDGE_DP * 2
 
-    /** The fill of class [cls] at zoom [z], for a real width of [meters] (already scaled). */
-    fun fill(cls: String, z: Double, meters: Double): Double {
+    /** The fill of class [cls] at zoom [z], for a real width of [meters] (already scaled), up to [capScale] times its [CAP_DP]. */
+    fun fill(cls: String, z: Double, meters: Double, capScale: Double = 1.0): Double {
         val base = expInterp(BASE.getValue(cls).first, z)
         if (base <= 0.0 || meters <= 0.0) return base
-        return maxOf(base, minOf(CAP_DP.getValue(cls), dp(meters, z) * realShare(cls, z)))
+        return maxOf(base, minOf(CAP_DP.getValue(cls) * capScale, dp(meters, z) * realShare(cls, z)))
     }
 
     /** The casing of class [cls] at zoom [z]: the fill plus the base border, never under the edge floor. */
-    fun casing(cls: String, z: Double, meters: Double, edges: Boolean): Double {
+    fun casing(cls: String, z: Double, meters: Double, edges: Boolean, capScale: Double = 1.0): Double {
         val (fillBase, casingBase) = BASE.getValue(cls)
         val baseFill = expInterp(fillBase, z)
         if (baseFill <= 0.0) return expInterp(casingBase, z)
         val border = maxOf((expInterp(casingBase, z) - baseFill).coerceAtLeast(0.0), edgeFloor(z, edges))
-        return fill(cls, z, meters) + border
+        return fill(cls, z, meters, capScale) + border
     }
 }

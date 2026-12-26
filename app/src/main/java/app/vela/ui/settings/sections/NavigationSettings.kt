@@ -123,6 +123,13 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         )
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_drive_view_3d),
+            checked = app.vela.ui.DriveView3d.on.value,
+            onCheckedChange = { app.vela.ui.DriveView3d.set(context, it) },
+            hint = stringResource(R.string.settings_drive_view_3d_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_route_bar),
             checked = app.vela.ui.RouteBarPref.on.value,
             onCheckedChange = { vm.setRouteBar(it) },

@@ -600,6 +600,20 @@ the car. A tap in the step list also drops the list, so the map shows the step. 
 reroute, a faster route, a stop) ends a preview; the lights and traffic added to the same route
 do not.
 
+### The 3D drive view
+
+The cube button swaps the drive's map for one with depth: buildings at their full height, roads a little wider than life,
+bridges raised over the road that passes under them. The camera is the bigger change. It comes down and in as a turn nears, so
+the corner fills the screen, starts earlier for a freeway exit, and pulls back when the next mile holds nothing.
+
+Fewer names stand on this map than on the flat one. The street you turn into and the exit you take get a big bubble; the streets you
+only pass get none, because at this angle they stack up over the road ahead.
+
+Two details took the most thought. A tilted map with the car low on it runs into MapLibre's limit on the tilt, so the camera
+aims at a point ahead of the car instead of pushing the picture down. And a raised bridge would hide the car as it drives
+under, so that one bridge turns to glass until the car is out. The view ends with the drive: it draws a lot, and the battery
+pays. [SPEC 4.7c](../../SPEC.md#47c-the-3d-drive-view) has the numbers.
+
 ### What the map hides
 
 In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the basemap's street
@@ -620,6 +634,12 @@ step at 16 dropped every house in one frame.
 All of it holds from Start to the end of the drive (`DriveLive`), through a missed turn and the
 reroute that follows, so nothing pops up at the turn where the driver has to look. A pause puts
 the map back as it is with no drive, since the car may go anywhere; resuming hides it all again.
+
+Streets are drawn wider than on the browse map, freeways and ramps the same; the 3D view has its own
+widths. The street paint stays, brighter than on the browse map, and follows those widths: crosswalks, lane lines, the center line, a
+freeway's edge lines and arrows, from z14.2. The app makes it from OpenStreetMap's streets one square
+of the road at a time, the first while you still look at the route and each next one while the road
+700 m ahead is still in the last ([SPEC 6.3](../../SPEC.md#street-paint)).
 
 Creek and river names stay, and read level with the screen for the whole drive. Drawn along
 their line, MapLibre keeps a name upright by flipping it whenever its first letter lands right of

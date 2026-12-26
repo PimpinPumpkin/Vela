@@ -64,4 +64,31 @@ class RoadWidthsTest {
             assertEquals(RoadWidths.expInterp(RoadWidths.BASE.getValue(cls).first, z), RoadWidths.fill(cls, z, 0.0), 1e-9)
         }
     }
+
+    /** Up close the pavement and its 2 m of sidewalk a side cover the map's own road line. */
+    @Test fun `the road line under the pavement does not show beside it`() {
+        val narrowest = mapOf( // two-way, one-way
+            "minor" to listOf(mapOf("highway" to "unclassified"), mapOf("highway" to "unclassified", "oneway" to "yes")),
+            "secondary_tertiary" to listOf(mapOf("highway" to "tertiary"), mapOf("highway" to "tertiary", "oneway" to "yes")),
+            "trunk_primary" to listOf(mapOf("highway" to "primary", "lanes" to "2"), mapOf("highway" to "primary", "lanes" to "2", "oneway" to "yes")),
+        )
+        for ((cls, ways) in narrowest) for ((i, tags) in ways.withIndex()) {
+            val map = (if (i == 1) RoadWidths.ONEWAY_WIDTH_M[cls] else null) ?: m(cls)
+            assertTrue("$cls $tags", RoadWidths.underPavement(cls, i == 1, map, 17.0) <= app.vela.core.roadsurface.PavementWidths.widthM(tags) + 4.0)
+            assertEquals("the map's own width where there is no pavement yet", map, RoadWidths.underPavement(cls, i == 1, map, 16.5), 1e-9)
+        }
+        assertEquals(m("motorway"), RoadWidths.underPavement("motorway", false, m("motorway"), 18.0), 0.0)
+    }
+
+    /** Seen flat, a drive's streets are wider than the browse map's, in the same order; freeways, ramps and service roads are the same. */
+    @Test fun `a drive's streets are wider and keep their order`() {
+        for (oneway in listOf(false, true)) {
+            for (cls in RoadWidths.BASE.keys) {
+                val browse = RoadWidths.meters(cls, oneway, drive = false); val drive = RoadWidths.meters(cls, oneway, drive = true)
+                if (cls in RoadWidths.DRIVE_WIDTH_M) assertTrue("$cls $oneway", drive in browse * 1.05..browse * 1.55) else assertEquals(cls, browse, drive, 0.0)
+            }
+            assertTrue(RoadWidths.meters("secondary_tertiary", oneway, true) < RoadWidths.meters("trunk_primary", oneway, true))
+        }
+        assertEquals(RoadWidths.WIDTH_M.getValue("minor"), RoadWidths.meters("minor", true, false), 0.0) // a one-way local street is a whole street
+    }
 }
