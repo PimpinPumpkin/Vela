@@ -8637,6 +8637,20 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
 
 Gate state is composable-scoped, because `getMapAsync` can register listeners twice.
 
+### 6.5 Tiles the engine never finishes
+
+A tile shows a new layout only once every image in it has been answered for. MapLibre 13.6.1 drops the tile from its list of askers
+when the tile is laid out again while a question for an image the style lacks is still open, but leaves the question on the tile
+(`ImageManager::removeRequestor`). The next missing image is then never answered to it: the tile stays empty, or keeps the other
+theme's colors, and no later layout helps.
+
+- `StuckTiles` listens to the tile and letter events. A second after the camera rests, or after a new style, it looks for tiles of
+  the zoom on screen that have been in layout for 1 s with no letters on their way and no tile of the map worked on for 350 ms.
+- A source seen so twice, 300 ms apart, has its layers switched off for two frames, which makes the engine drop its tiles and read
+  them again. Not while a finger moves the map or the camera flies, and at most twice for a source under one style.
+- `RoadShields.bare` takes the style's own badge pictures out of the style text before it loads (`RoadShields.install` writes
+  Vela's), so no question for one of them can be open.
+
 ---
 
 ## 7. Offline data
