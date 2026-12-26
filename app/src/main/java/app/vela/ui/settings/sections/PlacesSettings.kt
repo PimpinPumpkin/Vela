@@ -49,6 +49,13 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.place.FoodInspectionNotes.set(context, it) },
             hint = stringResource(R.string.settings_food_inspections_hint),
         )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_safety_notes),
+            checked = app.vela.ui.place.SafetyNotes.on.value,
+            onCheckedChange = { app.vela.ui.place.SafetyNotes.set(context, it) },
+            hint = stringResource(R.string.settings_safety_notes_hint),
+        )
         }
         Spacer(Modifier.height(24.dp))
     }
