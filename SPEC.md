@@ -153,6 +153,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     naming/               HybridRoute, LineNamer, RoadNameTiles
     RouteGeometry         OSRM steps, lanes, via snapping
     RouteEngine           on-phone routing interface
+    EarlyRoutes           a planned drive's routes shown before their turns are named (4.13)
     ObfRouteEngine        OsmAnd router over .obf files
     ValhallaRouter        bicycle routing, map matching
     RouteCorridor         search along a route; ahead() during a drive
@@ -6221,6 +6222,32 @@ bar.
 - The card keeps above the navigation bar's bottom inset (`WindowInsets.navigationBars`, bottom
   side only), so a 3-button navigation bar does not cover it. With the bar on the side the inset
   is 0 and the landscape column's own padding applies.
+
+### 4.13 Early routes of a planned drive
+
+After Google has answered, a planned drive is still named turn by turn (4.2), and that work grows
+with the trip. `EarlyRoutes` puts Google's routes in the chooser and on the map meanwhile.
+
+- The caller of `directions` puts an `EarlyRoutes.Sink` in the coroutine context, so
+  `MapDataSource` is unchanged. `GoogleMapsDataSource` hands it Google's routes when the full
+  answer is still out `GRACE_MS` (600 ms) after them, or at once when the top route is
+  `LONG_TRIP_M` (100 km) or longer. A short trip is done inside the wait and is drawn once.
+- Only a planned drive with one destination and no avoid: no stops, not a reroute, no heading, no
+  budget. Without Google, or with traffic only on a tap, there is nothing to hand over. No request
+  is added.
+- `EarlyRoutes.pick`: routes with a line of at least 5 points and a time, tagged
+  `GOOGLE_PROVISIONAL`, fastest first by the shown time.
+- `MapViewModel.withEarlyRoutes` shows them while the same fetch is still wanted (same mode,
+  directions open, not superseded) and no start is waiting for its route. The finished answer
+  replaces them and always wins.
+- Start (`StartTap`): with a finished route, or a picked one with no fetch running, the drive
+  begins. While the fetch runs and the route is missing or early, the start is armed once and goes
+  with the finished route, and the status line says "Route still loading. Navigation starts as soon
+  as it is ready". The toll question ("Warn before a route with tolls") is then asked about the
+  finished route when the early one carried no toll note. With no route and no fetch the line says
+  "No route to start yet". An early route is never driven on Google's short steps.
+- Log, tag `VelaDirections`: `early routes: <n> after <ms> ms`, no coordinates.
+- `EarlyRoutesTest`, `EarlyRoutesFetchTest`, `StartTapTest`.
 
 ---
 
