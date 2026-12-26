@@ -11072,6 +11072,13 @@ padding, with its first chip in line with the search bar. In landscape, beside t
 its end runs out. A navigation bar on the side ends the row at its edge, and focus on the first
 or last chip scrolls the row all the way to that end.
 
+A saved Home leads the row, and stands before the one "Categories" chip (`HomeShortcutChip`). A
+tap opens the routes to Home, as a typed "take me home" does (`MapViewModel.routeHome`): no
+search page and no place card on the way. The view model sets the `HomeChip` holder, since
+`MapScreen` takes no new argument. With no Home saved the chip still shows, and a tap gives the
+typed command's note on where to set one (`intent_home_unset`). With the row hidden or in
+driving mode it is hidden with it.
+
 #### Drive chrome
 
 - The nav bar is flush with the screen's bottom edge, top corners rounded. `navBarLook()` sets

@@ -833,6 +833,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Search, places and links
 
+- The Home chip at the head of the category row (SPEC 10.2, `HomeShortcutChip`): built, no unit
+  test (a chip and a call). Check on a phone that a tap opens the routes home with no place card
+  first, that with no Home saved a tap says where to set one, that keys reach it, and that the
+  one-button mode shows it beside the Categories chip.
 - Closing a place opened from a list of results returns to the results' view (#1003,
   `ResultCamera`): in portrait, beside the landscape side panel, and with a D-pad.
 - "Open now" on by default for a search for a kind of place (#1027, SPEC 5.6).

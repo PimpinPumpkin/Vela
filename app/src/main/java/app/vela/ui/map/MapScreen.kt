@@ -4634,17 +4634,20 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
         app.vela.ui.CategoryChipsPref.Mode.HIDDEN -> return
         app.vela.ui.CategoryChipsPref.Mode.BUTTON -> {
             var open by remember { mutableStateOf(false) }
-            Box(modifier.then(rememberTopEdge(chips = true))) {
-                ElevatedAssistChip(
-                    onClick = { open = true },
-                    modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
-                    label = { Text(stringResource(R.string.cat_menu)) },
-                    leadingIcon = { Icon(Sym.Category, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    shape = CircleShape,
-                )
-                app.vela.ui.VelaMenu(expanded = open, onDismissRequest = { open = false }) {
-                    categories.forEach { (labelRes, query, icon) ->
-                        item(stringResource(labelRes), icon) { open = false; onPick(query) }
+            Row(modifier.then(rememberTopEdge(chips = true)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HomeShortcutChip()
+                Box {
+                    ElevatedAssistChip(
+                        onClick = { open = true },
+                        modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
+                        label = { Text(stringResource(R.string.cat_menu)) },
+                        leadingIcon = { Icon(Sym.Category, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        shape = CircleShape,
+                    )
+                    app.vela.ui.VelaMenu(expanded = open, onDismissRequest = { open = false }) {
+                        categories.forEach { (labelRes, query, icon) ->
+                            item(stringResource(labelRes), icon) { open = false; onPick(query) }
+                        }
                     }
                 }
             }
@@ -4686,6 +4689,8 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
         // Your lists used to lead this row as a round button. It moved into the search bar beside
         // the settings gear (issue #290): on the far left it competed with the quick-category
         // chips, which are a different kind of control, and the reach was awkward.
+        // The saved Home leads the row: one tap opens the routes to it.
+        HomeShortcutChip(Modifier.onFocusChanged { if (it.isFocused) scope.launch { scroll.animateScrollTo(0) } })
         categories.forEachIndexed { i, (labelRes, query, icon) ->
             ElevatedAssistChip(
                 onClick = { onPick(query) },
@@ -4710,6 +4715,23 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
             MoreCategoriesChip(onPick)
         }
     }
+}
+
+/** Home as a chip under the search bar, the routes to it in one tap (no search page, no place
+ *  card). It shows before a Home is saved too, so it can be found: then a tap says where to set
+ *  one, as a typed "take me home" does. */
+@Composable
+private fun HomeShortcutChip(modifier: Modifier = Modifier) {
+    ElevatedAssistChip(
+        onClick = { app.vela.ui.HomeChip.open?.invoke() },
+        modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)).then(modifier),
+        label = { Text(stringResource(R.string.shortcut_home)) },
+        leadingIcon = { Icon(Sym.Home, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        shape = CircleShape,
+        colors = androidx.compose.material3.AssistChipDefaults.elevatedAssistChipColors(
+            leadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
 }
 
 /** "Choose on map" mode: a full-screen overlay over the live map with a center crosshair, a hint

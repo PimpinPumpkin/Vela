@@ -128,6 +128,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   off. The map frames the results near the area searched; branches in other cities stay in the
   list.
 - "Category shortcuts" such as restaurants, gas and EV charging, as a row, one button, or hidden.
+- A Home chip leads the shortcuts: one tap opens the routes home.
 - "Quick search buttons" picks which shortcuts show and in what order, on the map, on a route and
   in the car. A More chip at the end of the row opens every one, the switched-off ones included.
 - Commands, typed or spoken, such as "take me home", "nearest pharmacy" and "what's my ETA".

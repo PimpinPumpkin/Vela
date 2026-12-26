@@ -801,6 +801,10 @@ lists every chip, the switched-off ones included, and a pick runs that search. A
 off still works when its words are typed. Custom chips of the user's own are not built
 (ROADMAP.md).
 
+A saved Home leads the row, or stands before the one "Categories" chip. A tap opens the routes
+to Home, as a typed "take me home" does, with no search page and no place card on the way. With
+no Home saved, a tap says where to set one. The chip hides with the row.
+
 Each chip sends a fixed English query, which Google understands in any locale and the offline
 store expands. Only the label is translated. The fuel chip sends "Petrol station" in regions
 whose English says petrol. The Groceries chip sends "Grocery store", Google's category name, and
