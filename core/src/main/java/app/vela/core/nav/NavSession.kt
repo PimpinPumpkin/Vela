@@ -264,6 +264,17 @@ class NavSession @Inject constructor(
     // faster-route / replay) - a fresh route carries fresh traffic of its own. Volatile: written
     // by the recheck coroutine, read on the location thread's publish path.
     @Volatile private var etaScale = 1.0
+    /** This trip has shown a live time ([onKnownPace]). */
+    @Volatile private var hadLive = false
+
+    /** A route fetched during the trip that brought no live time (Google late or silent) goes on at the pace shown so far, instead of
+     *  dropping to the open router's free flow. A drive that never had live times keeps the router's own. The recheck still heals it. */
+    private fun onKnownPace(r: Route): Route {
+        val s = _state.value
+        val from = s.route ?: return r
+        if (from.hasLiveTraffic) hadLive = true
+        return if (r.hasLiveTraffic || mode == TravelMode.DRIVE && !hadLive) r else TripTime.onPace(r, s.nav.remainingDuration, s.nav.remainingDistance)
+    }
     // Replay hermeticity: a trip REPLAY must be deterministic — no live reroute fetches, no
     // faster-route rechecks (a live fetch mid-replay swapped the route and the recorded fixes
     // were then matched against a route the driver never drove: arrow on another street, the
@@ -422,6 +433,7 @@ class NavSession @Inject constructor(
         dismissedFasterKey = 0L
         dismissedFasterSaving = 0.0
         etaScale = 1.0
+        hadLive = false
         synchronized(stopLock) {
             this.stops = stops
             this.stopMarks = NavEngine.stopMarks(route, stops.map { it.location })
@@ -741,7 +753,7 @@ class NavSession @Inject constructor(
             val fetch = askReroute(loc, dest, newRemaining, attempt.urgent, course, attempt.budgetMs, app.vela.core.data.TurnRoundVerdict(), rank) {
                 attempt.timeoutMs - (SystemClock.elapsedRealtime() - started) - REROUTE_NAME_SLACK_MS
             }
-            val r = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { fetch.await() } ?: run { fetch.cancel(); null }
+            val r = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { fetch.await() }?.let(::onKnownPace) ?: run { fetch.cancel(); null }
             if (gen != sessionGen) return@launch
             if (r == null) {
                 note("stops reroute FAILED, list kept, next reroute/recheck retries")
@@ -2259,7 +2271,7 @@ class NavSession @Inject constructor(
                 )
                 return if (ok) joined else null
             }
-            val r = bridged?.route ?: landed?.let { full -> rejoined(full) ?: full }
+            val r = bridged?.route ?: landed?.let { full -> onKnownPace(rejoined(full) ?: full) }
             val tookMs = SystemClock.elapsedRealtime() - now
             if (gen != sessionGen) return@launch // session ended / restarted while fetching — drop it
             // BACK ON COURSE: while we were fetching (~1-3 s), did the driver return to the ORIGINAL route?
@@ -2520,7 +2532,7 @@ class NavSession @Inject constructor(
                 val job = askReroute(from, dest, stops, attempt.urgent, heading, attempt.budgetMs, app.vela.core.data.TurnRoundVerdict()) {
                     attempt.timeoutMs - (SystemClock.elapsedRealtime() - started) - REROUTE_NAME_SLACK_MS
                 }
-                val got = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { job.await() }
+                val got = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { job.await() }?.let(::onKnownPace)
                     ?: run { job.cancel(); note("reroute: asked again past the first turn, no answer, keeping the route"); return@launch }
                 if (gen != sessionGen || !stillOn() || tookIt() || _state.value.paused) return@launch
                 val car = lastTrustedFix ?: return@launch
