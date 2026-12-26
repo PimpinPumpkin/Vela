@@ -8023,6 +8023,14 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
 - The full-screen search page is black under `isAppInAmoled()` (`SheetPalette.bg(dark, amoled)`),
   like the settings pages and the recent rows painted on it. The place and results sheets keep
   `SheetPalette.Dark` (#131314) over the black map.
+- A change of the theme alone, or of satellite alone, keeps the last picture of the old style over the
+  map until the new style is drawn (`StyleSwitch`), 2.5 s at most, then fades it in 250 ms. For a theme
+  change the picture is of the whole window where the window's copy shows a hole for the map, so the
+  buttons turn with the map. A finger on the map takes it away. In a drive the map never rests: the
+  picture goes when the route, turn arrows, turn bubble, crosswalks and signs that were on screen are
+  drawn again, and a moving car waits 600 ms at most after the style is loaded. MapLibre draws the old
+  road shapes in the new colors for about 0.6 s, and a layer whose color depends on the road in only one
+  of the two themes came out black.
 - `styleKey` carries the style URI, the dark and AMOLED flags, the palette, satellite, the
   house-number level, the names mode and the offline basemap archive. A change in any of them
   reloads the style. The navigation icon is not in it: its image is replaced on the loaded style.
