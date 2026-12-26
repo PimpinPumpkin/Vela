@@ -63,6 +63,9 @@ internal object PowerSavingMap {
 
     /** Turns the loaded [style] into the power saving one. A width doubles with each zoom level, so two stops carry it. */
     fun apply(style: Style, latDeg: Double) {
+        // Colors by zoom and for a drive (another painter of the Vela look) know their style by this ground layer, and repaint a
+        // drive after this has run: navy land and blue streets. Without the layer they leave the black map alone.
+        style.removeLayer("vela-far-ground")
         style.getLayer("background")?.setProperties(PropertyFactory.backgroundColor("#000000"))
         val oneway = Expression.neq(Expression.coalesce(Expression.get("oneway"), Expression.literal(0)), Expression.literal(0))
         for (l in style.layers) {

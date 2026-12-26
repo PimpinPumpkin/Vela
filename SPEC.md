@@ -10872,9 +10872,10 @@ reuses it.
   - The map: `powerSaving` is in the style key, so the mode loads a style of its own.
     `PowerSavingMap.apply` runs last over it: a black background, each road's fill in #303030 at its
     width on the ground (a street 11.5 m, one half of a divided road narrower), and every layer that
-    `keeps` does not name hidden. `PowerSavingMapEffect` hides them again every 2 s, since other
-    effects can show one. The route is #DBDBDB with a #525252 edge, no traffic colors, #707070 behind
-    the car; the turn's bubble is gray with a white edge and the name alone; the car is a light arrow
+    `keeps` does not name hidden. It also takes out a `vela-far-ground` layer where the style has one,
+    the mark by which colors by zoom know a map to repaint for a drive. `PowerSavingMapEffect`
+    hides them again every 2 s, since other effects can show one. The route is #DBDBDB with a
+    #525252 edge, no traffic colors, #707070 behind the car; the turn's bubble is gray with a white edge and the name alone; the car is a light arrow
     on a dark disc whatever icon is chosen. `vela-ms-*` stays, or the posted limit cannot be read.
     Satellite, terrain, traffic and transit are off in it.
   - The drive's loop runs every `TICK_MS` (60 ms) plus the frame, and once a second
