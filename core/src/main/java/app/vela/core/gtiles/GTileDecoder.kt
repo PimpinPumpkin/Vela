@@ -259,7 +259,7 @@ object GTileDecoder {
     }
 
     /** Rings to polygons: every ring that turns like the largest one is an outer ring, the others are holes of the smallest outer ring round them. */
-    private fun nest(rings: List<IntArray>): List<List<IntArray>> {
+    internal fun nest(rings: List<IntArray>): List<List<IntArray>> {
         if (rings.isEmpty()) return emptyList()
         val sized = rings.map { it to ringArea(it) }.filter { it.second != 0L }
         val up = (sized.maxByOrNull { abs(it.second) } ?: return emptyList()).second > 0
