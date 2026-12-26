@@ -62,7 +62,7 @@ object MenuGlossary {
         var out = translated
         for (m in t.mends) if (m.printed in k) out = m.wrong.replace(out, Regex.escapeReplacement(m.right))
         val right = t.names[k] ?: return out
-        // The translator's own wording stays when it already says the dish.
-        return if (!out.equals(right, ignoreCase = true) && words(out).any { it in words(right) }) out else right
+        // The translator's own wording stays when it already says the dish, and more than dots and capitals apart from the table's.
+        return if (key(out) != key(right) && words(out).any { it in words(right) }) out else right
     }
 }

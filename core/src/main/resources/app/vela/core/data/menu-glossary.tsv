@@ -3217,6 +3217,18 @@ fr	viande de cheval	Horse meat
 fr	couenne	Pork rind
 fr	couennes	Pork rind
 fr	Huile d'argan	Argan oil
+fr	Pommes frites	Fries
+fr	Pommes anglaises	Boiled potatoes
+fr	Pommes grenaille	Baby potatoes
+fr	Andouille	Smoked tripe sausage
+fr	Crottin	Small goat cheese
+fr	Pets de nonne	Choux fritters
+fr	Religieuse	Cream-filled choux pastry
+fr	Chou chantilly	Cream puff
+fr	Dame blanche	Vanilla sundae with chocolate sauce
+fr	Colin	Hake
+fr	Pièce du boucher	Butcher's steak
+fr	Travers de porc	Pork ribs
 fr	bavette	flank steak	bibs?
 fr	onglet	hanger steak	tabs?|nails?
 fr	pavé	thick steak	paving stones?|cobblestones?
@@ -3225,6 +3237,18 @@ fr	raie	skate	(?:stripes?|rays?|lines?)
 fr	entrées	starters	entrances?|entries|tickets
 fr	garçon	waiter	boy
 fr	formule	set menu	formula
+fr	boudin noir	blood sausage	black (?:(?:sluts?|whores?|hookers?|bitch(?:es)?)|puddings?|sausages?|boudin)|boudin
+fr	boudin blanc	white sausage	white (?:(?:sluts?|whores?|hookers?|bitch(?:es)?)|puddings?|boudin)|boudin
+fr	baba au rhum	rum cake	baba(?: (?:with|in|au|of))? (?:rum|rhum)
+fr	andouille	tripe sausage	idiots?|morons?|fools?
+fr	crottin	goat cheese	(?:horse )?(?:dung|droppings?|manure|turds?|poop|crap|shit)
+fr	pets de nonne	choux fritters	nun'?s?'? ?(?:farts?|pets)|farts? of (?:the )?nuns?
+fr	ris de veau	veal sweetbreads	(?:veal|calf) (?:rice|laughs?)|(?:rice|laughs?) of (?:veal|calf)
+fr	dame blanche	vanilla sundae	white (?:lady|woman)
+fr	chou chantilly	cream puff	(?:chantilly )?cabbage(?: (?:chantilly|with whipped cream))?
+fr	pommes anglai	boiled potatoes	english apples?|apples?(?: anglai\w*)?
+fr	pommes grenaille	baby potatoes	(?:grenade |shot )?apples?
+fr	pommes frites	fries	(?:french )?fried apples?
 it	Antipasti	Starters
 it	Primi	Pasta and first courses
 it	Primi piatti	Pasta and first courses

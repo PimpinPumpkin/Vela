@@ -286,7 +286,9 @@ object PhotoMenuText {
     }
 
     private val NO_DISH = Regex("(?i)^(?:i|it'?s|it is|he|she|we|they|this is|that'?s|came|went|leave|move|put|reduce|when|before)(?!\\p{L})")
-    private val RUDE = Regex("(?i)(?<!\\p{L})(?:bullshit|shit|fuck\\w*|crap)(?!\\p{L})")
+    /** Swearing, slurs and sexual words: a menu prints none, so a translation with one is a mistranslation and the print is shown instead. */
+    private val RUDE = Regex("(?i)(?<!\\p{L})(?:bullshit|shit|fuck\\w*|motherfuck\\w*|crap|sluts?|whores?|hookers?|bitch(?:es)?|bastards?|cunts?|puss(?:y|ies)|dicks?|cocks?|penis(?:es)?|vaginas?|tits|boobs?|" +
+        "arse(?:holes?)?|assholes?|wank\\w*|twats?|bollocks|nigg\\w+|faggots?|retard(?:ed|s)?)(?!\\p{L})")
 
     /** The food words of [t], each once, in their order. */
     private fun foods(t: String): List<String> = t.split(' ', '/', ',', '-').map { it.trim { c -> !c.isLetter() } }.filter { it.length >= 3 && it.lowercase() !in LIGHT && names(it) }.distinct()

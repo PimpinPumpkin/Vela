@@ -40,6 +40,24 @@ class PhotoMenuTextTest {
         assertEquals("Monkfish", MenuGlossary.apply("Rape", "Rape", "es"))
     }
 
+    @Test fun frenchDishNamesAreNotTranslatedWordForWord() {
+        for ((printed, told, right) in listOf(
+            Triple("Boudin noir aux deux pommes", "Black slut with two apples", "blood sausage with two apples"),
+            Triple("Boudin noir .....", "Black pudding.....", "Blood sausage"), Triple("Boudin blanc truffé", "Truffled white boudin", "Truffled white sausage"),
+            Triple("Baba au rhum .", "Baba with rum .", "Rum cake"), Triple("Baba au rhum.......", "Baba with rum.......", "Rum cake"),
+            Triple("Andouille de Vire", "Idiot of Vire", "tripe sausage of Vire"), Triple("Crottin chaud", "Hot dung", "Hot goat cheese"),
+            Triple("Pets de nonne au sucre", "Nun's farts with sugar", "choux fritters with sugar"), Triple("Ris de veau poêlé", "Pan-fried veal rice", "Pan-fried veal sweetbreads"),
+            Triple("Dame blanche meringuée", "White lady meringue", "vanilla sundae meringue"), Triple("Chou chantilly maison", "Homemade chantilly cabbage", "Homemade cream puff"),
+            Triple("Pommes anglaise", "Apples Anglaie", "boiled potatoes"), Triple("Pommes grenaille rôties", "Roasted grenade apples", "Roasted baby potatoes"),
+            Triple("Pommes frites.", "French fried apples.", "Fries"),
+        )) assertEquals(printed, right, MenuGlossary.apply(printed, told, "fr"))
+    }
+
+    @Test fun aSlurOrSexualWordIsNeverToldAsADish() {
+        for (told in listOf("Black slut with two pon", "Cock in wine", "Whore's spaghetti", "Old bitch cheese")) assertTrue(told, PhotoMenuText.misread(told, "Spaghetti maison", "fr"))
+        for (told in listOf("Blood sausage with apples", "Cocktail of the day", "Chicken in wine")) assertTrue(told, !PhotoMenuText.misread(told, "Spaghetti maison", "fr"))
+    }
+
     @Test fun aLongNameKeepsItsDish() {
         fun all(s: String) = PhotoMenuText.wordings(s).map { it.text }
         assertTrue("Seafood soup" in all("Magpies herald the arrival of spring (seafood soup)"))
