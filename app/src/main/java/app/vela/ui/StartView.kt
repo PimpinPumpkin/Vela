@@ -122,10 +122,26 @@ fun shownStartMode(mode: String, homeSet: Boolean, placeSet: Boolean): String = 
 }
 
 /**
+ * The view for a start from a link that named a point: [center], the camera's target after the
+ * link was read, at the link's own [zoom] or street zoom. Null when the link set no target, which
+ * leaves [center] on the last known position [fix] or empty (a name to search for, a place still
+ * being looked up), or when a drive has the camera.
+ */
+fun linkStart(center: LatLng?, fix: LatLng?, zoom: Double?, navigating: Boolean): StartCamera? =
+    if (center == null || center == fix || navigating) null
+    else StartCamera(center, (zoom ?: StartView.HOME_ZOOM).coerceIn(0.0, 22.0))
+
+/**
+ * [at] as a target the camera moves to. The map flies only when its target changes, so a link to
+ * the point it was last sent to ([last]) did nothing, whatever its zoom and however far the map
+ * had been moved since. That one is a tenth of a meter off.
+ */
+fun newTarget(at: LatLng, last: LatLng?): LatLng = if (at == last) LatLng(at.lat + 1e-6, at.lng) else at
+
+/**
  * Where the map opens for [mode]. Null when [taken] says the camera already belongs to something:
  * an intent that opened its own place or route (a link from another app, a shared place, a pinned
- * trip), or a drive that is running. A launch from a link opens as it always has, in driving mode
- * too.
+ * trip), or a drive that is running. A link that names a point has [linkStart].
  *
  * [locationOn] is whether fixes can arrive (permission granted, a provider switched on) and
  * [fix] the last known position, which may be old. [last] is the view the map was left on,

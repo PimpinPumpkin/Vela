@@ -1381,7 +1381,7 @@ class MapViewModel @Inject constructor(
                 // like the locate button, unless the map has been panned or put to use since.
                 val awaited = startAwaitsFix
                 val arrive = awaited && !userPannedSinceLaunch &&
-                    _state.value.let { s -> !s.navigating && s.selected == null && !s.directionsOpen && s.results.isEmpty() }
+                    _state.value.let { s -> !s.navigating && s.selected == null && !s.directionsOpen && s.results.isEmpty() && !s.searching }
                 startAwaitsFix = false
                 FixAge.set(here, loc.elapsedRealtimeNanos)
                 lastFixRawAccM = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null
@@ -1613,6 +1613,9 @@ class MapViewModel @Inject constructor(
         startDecided = true
         startHadPermission = locationProvider.hasPermission()
         val s = _state.value
+        // A link that named a point has set the camera's target: the map is made there, and no
+        // first move goes to the phone.
+        if (launchLink) app.vela.ui.linkStart(s.center, s.myLocation, s.centerZoom, s.navigating)?.let { holdStart(it.center, it.zoom); return }
         val start = app.vela.ui.startFor(
             mode = app.vela.ui.StartView.mode.value,
             taken = launchLink || s.navigating,
@@ -1626,8 +1629,13 @@ class MapViewModel @Inject constructor(
         if (start.drive) app.vela.ui.DrivingMode.on.value = true
         if (!start.hold) return // the last known fix, or nothing: what init already set up
         startAwaitsFix = start.untilFix
-        _state.update { it.copy(center = start.center, startZoom = start.zoom ?: app.vela.ui.StartView.HOME_ZOOM, startHold = true) }
-        refreshBasemapArchive(start.center) // the offline map is picked for where the map opens
+        holdStart(start.center, start.zoom ?: app.vela.ui.StartView.HOME_ZOOM)
+    }
+
+    /** Opens the map on [center] at [zoom] and keeps it there until the locate button or a drive. */
+    private fun holdStart(center: LatLng?, zoom: Double) {
+        _state.update { it.copy(center = center, startZoom = zoom, startHold = true) }
+        refreshBasemapArchive(center) // the offline map is picked for where the map opens
         // A drive takes the camera, and the map follows the car again when it ends.
         viewModelScope.launch {
             _state.first { it.navigating || !it.startHold }
@@ -1938,7 +1946,7 @@ class MapViewModel @Inject constructor(
         routeJob?.cancel()
         _state.update {
             it.copy(
-                selected = base, center = base.location, placesHere = emptyList(), reviews = emptyList(),
+                selected = base, center = base.location, centerZoom = null, placesHere = emptyList(), reviews = emptyList(),
                 reviewsLoading = false, reviewsFound = 0, photosLoading = false, loadingDetails = false,
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
                 directionsOpen = false, routes = emptyList(), activeRoute = null,
@@ -2415,7 +2423,7 @@ class MapViewModel @Inject constructor(
         routeJob?.cancel()
         _state.update {
             it.copy(
-                selected = base, center = base.location, placesHere = emptyList(), reviews = emptyList(),
+                selected = base, center = base.location, centerZoom = null, placesHere = emptyList(), reviews = emptyList(),
                 reviewsLoading = false, reviewsFound = 0, photosLoading = false, loadingDetails = false,
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
                 // Same cohesion rule as selectPlace: a new destination closes the old chooser.
@@ -3868,6 +3876,9 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** [at] as a new target for the camera ([app.vela.ui.newTarget]). */
+    private fun moved(at: LatLng): LatLng = app.vela.ui.newTarget(at, _state.value.center)
+
     fun openDeepLink(link: MapLink) {
         launchLink = true
         linkMode = null
@@ -3916,12 +3927,13 @@ class MapViewModel @Inject constructor(
         val q = link.query
         when {
             !q.isNullOrBlank() -> {
-                _state.update { it.copy(query = q, center = near ?: it.center, centerZoom = link.zoom) }
+                _state.update { it.copy(query = q, center = near?.let(::moved) ?: it.center, centerZoom = link.zoom) }
                 runSearch(q, near ?: _state.value.myLocation ?: _state.value.center)
                 val key = app.vela.core.data.TakeoutCsv.featureKey(link.featureId)
                 if (key != null) pickLinkHit(q, key) else if (near != null) anchorLinkSearch(q, near, link.pinned)
             }
             near != null -> {
+                val to = moved(near)
                 onMapLongPress(near)
                 // A long-press is always at an on-screen point, so it never moves the camera. A
                 // deep link's point can be anywhere: fly there too (honoring its z= when given),
@@ -3929,7 +3941,7 @@ class MapViewModel @Inject constructor(
                 // every geo: URI, cold or warm).
                 // The zoom goes in AFTER the pin: dropping a pin clears it, and a second pin
                 // drop that once followed this line threw every link's z= away.
-                _state.update { it.copy(center = near, centerZoom = link.zoom) }
+                _state.update { it.copy(center = to, centerZoom = link.zoom) }
             }
         }
     }
@@ -3946,7 +3958,7 @@ class MapViewModel @Inject constructor(
         val pano = link.panoId
         if (at == null && pano == null) return false
         diag.record("search", "link: street view${if (pano != null) " by pano" else ""}")
-        if (at != null) _state.update { it.copy(center = at, centerZoom = 18.0) }
+        if (at != null) _state.update { it.copy(center = moved(at), centerZoom = 18.0) }
         val heading = link.heading?.let { ((it % 360.0) + 360.0) % 360.0 }
         loadStreetView(faceHeading = heading, panoIdHint = pano, nearLocation = at) {
             pano?.let { dataSource.streetViewByPano(it) } ?: at?.let { dataSource.streetView(it) }
@@ -4032,7 +4044,7 @@ class MapViewModel @Inject constructor(
         val la = link.lat; val ln = link.lng
         if (la != null && ln != null) {
             val pt = LatLng(la, ln)
-            _state.update { it.copy(center = pt, centerZoom = link.zoom) }
+            _state.update { it.copy(center = moved(pt), centerZoom = link.zoom) }
             viewModelScope.launch {
                 // Only a directions link or a pinned one (a name given with its own point) pairs a
                 // name with that place's own coordinate. Another place or geo: link's point can be
@@ -10254,7 +10266,7 @@ class MapViewModel @Inject constructor(
 
     fun dismissPsdsTip() = _state.update { it.copy(showPsdsTip = false) }
 
-    fun recenter() = _state.update { it.copy(center = it.myLocation, recenterTick = it.recenterTick + 1, startHold = false) }
+    fun recenter() = _state.update { it.copy(center = it.myLocation, centerZoom = null, recenterTick = it.recenterTick + 1, startHold = false) }
 
     /** Driving mode from the map's layers menu (issue #727): the mode on, the map following the
      *  fix again, as a locate tap leaves it. The free-drive follow turns heading-up once you move. */
@@ -12121,7 +12133,7 @@ class MapViewModel @Inject constructor(
             it.copy(
                 selected = placeholder,
                 results = emptyList(),
-                center = placeholder.location,
+                center = placeholder.location, centerZoom = null,
                 placesHere = emptyList(),
                 reviews = emptyList(),
                 stopDepartures = null,
@@ -12161,7 +12173,7 @@ class MapViewModel @Inject constructor(
             it.copy(
                 selected = place,
                 results = emptyList(),
-                center = place.location,
+                center = place.location, centerZoom = null,
                 placesHere = emptyList(),
                 reviews = emptyList(),
                 stopDepartures = null,

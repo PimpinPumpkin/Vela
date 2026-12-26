@@ -7423,7 +7423,13 @@ when the feature ids match. Two requests at most.
   When the link starts directions or a drive (the link setting), its destination is that point
   under that name, with no lookup, as a directions link's named end is (`linkPin`).
 - A `geo:` link's `z=` sets the camera's zoom. It is applied after the pin is dropped, which
-  clears it.
+  clears it. It is for that one view: the locate button and any place opened later clear it.
+- A link that names a point and starts the app opens the map on that point (`linkStart`, the hold of
+  "Where the map opens"): the map is made there at the link's zoom, or 15.5, and neither the first
+  fix nor the launch moves it. The locate button follows the phone again. The one flight to the
+  phone at launch is also off while a place is open.
+- A link to the point the camera was last sent to moves it again (`newTarget`): the map flies only
+  to a new target, so the point is a tenth of a meter off. `StartViewTest`.
 - The `geo:` link a shared trip and the place sheet's Share > "Map pin" carry is `MapLinkParser.geoShareLink`:
   `geo:<lat>,<lng>?q=<lat>,<lng>%28<name>%29`, the parentheses percent-encoded with the name, so
   a mail or chat app that makes the link tappable keeps the closing one. Read back, the label

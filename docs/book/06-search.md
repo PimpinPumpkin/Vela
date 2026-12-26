@@ -652,6 +652,10 @@ Photon knows names and addresses, not categories. Categories come from Vela's da
 
 ### Links from other apps
 
+A link that names a point moves the map there, at the zoom the link asks for. If it also started
+Vela, the map opens on that point and stays, even when your position comes in a moment later. The
+locate button takes you back to it. The same link tapped again moves the map again.
+
 A link that asks for directions opens the route chooser on its destination. `MapLinkParser`
 reads four shapes: `maps?saddr=..&daddr=..` (the last of several places is the destination),
 `maps/dir/?api=1&destination=..&origin=..&travelmode=..`, `maps/dir/A/B/`, and the

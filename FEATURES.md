@@ -142,6 +142,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   way" under half a minute), least detour first.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
+- A link that starts Vela opens the map on its place, at the zoom it asks for.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a
   state or a country typed by name opens on its own, the whole of it in view, when it is far from
   the map.
