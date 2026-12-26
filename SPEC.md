@@ -61,7 +61,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Place icons while browsing | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
 | Opening a place | Google listing, correlated to the tapped feature | Yes, unless the lookup toggle is off | Tile data, or a saved copy |
 | Search | Google autocomplete per typing pause (`suggest`), Google `search?tbm=map` on submit, Photon beside them for house-number text; offline, the place packs and the downloaded places archives (`PlacesArchiveSearch`, ranked with the packs in `OfflineRank`) | Yes | Region packs, places archives |
-| Reviews, photos, popular times, About | Photos: one `hspqX` request. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
+| Reviews, photos, popular times, About | Photos: one request to Search's photo pager, else one `hspqX`. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
 | Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: the on-phone router where a region answers, else Google's line with map-tile street names | Yes | Downloaded `.obf` region |
 | Traffic and live ETA | Google directions | Yes | No |
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
@@ -281,9 +281,9 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Driving line, traffic, alternates | `GET /maps/preview/directions?authuser=0&hl=en&gl=us&pb=<DirectionsPb>` (4.1) |
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
-| Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
+| Photos | Search's photo pager (`searchPhotosUrl`, `wTe8We`) and its tab list (`photoTabsUrl`); `POST .../batchexecute?rpcids=hspqX` when the pager gives none (3.7); the page walk as fallback and for photo categories |
 | Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews`, on in the published bundle, and the `qv9Egd` feed behind `nativeReviewFeed`, off (3.7) |
-| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, on for canary builds (`tuningCanary`) and off for the others (3.7); the details page as last resort |
+| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`, `searchPopularTimes`, on; 3.7); the details page as last resort |
 | Shared list | `/maps/preview/entitylist/getlist`, the request built from the list id in the share link, or lifted from the share page for a link without one (3.5) |
 | My Maps | `GET /maps/d/kml?mid=<id>&forcekml=1` (`myMapsKmlUrl`), then the viewer page (`myMapsViewerUrl`) (5.6) |
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
@@ -407,10 +407,15 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `phone` | `[1][178][0][0]` | |
 | `priceText` | `[1][4][2]` | a range such as "$10-20"; `SearchParser.priceLevelOf` derives the 1 to 4 level |
 | `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
+| `zone` | `[1][30]` | the place's IANA zone id ("Europe/London"); calibration key `zone`. `PlaceZoneParser` feeds it to `PlaceZones` |
+| `zoneRules` | `[0][5][1][0]` | on a focused result: `[id, names, standardOffsetMinutes, [utcHour, dstMinutes, ...]]`, the zone's own rules (`PlaceZone.fromBlock`); calibration key `zoneRules` |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
-| `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
+| `menus` | `[1][125][0]` | the listing's text menus: sections `[1]`, title `[0][0]`, items `[1][0]` with name, description and price |
+| `menuHighlights` | `[1][120][4][0][1]` | the dishes marked popular: name `[4]`, photo `[6][0][6][0]` |
+| `actions` | `[1][75][0]` | every button Google lists (reserve, order, book), up to three: type `[0]`, partners `[2]`, label `[5][0]`, link `[5][1][2][0]`, short label `[5][10]` (`PlaceAction`, `SearchParser.parseActions`) |
+| `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the first of them, for a reply whose list does not read |
 | `featureId` | `[1][10]` | `0xHIGH:0xLOW` |
 | `placeId` | `[1][78]` | |
 | `photos` | `[1][72][0]` | FIFE URL at `[i][6][0]`, resized with `=w500-h350`. Landmark extras at `[1][204][0][i][1][2][0][0]` (compiled) |
@@ -513,6 +518,26 @@ This runs with the search when Settings > Search "Find other locations automatic
 the reply returns `SearchResult.focus`, the list ends in a "Show other locations" row
 (`MapUiState.resultsBranches`), and the tap calls `searchBranches` and frames every branch
 (`resultsBranchesLoaded` lifts the hold-view rule).
+
+#### A place's own clock
+
+`PlaceZones` (`core/util/PlaceZone.kt`) holds the time zone of every place a reply described this
+session, so a time can be read in the place's clock and not the phone's. `PlaceZoneParser` fills it
+from each search reply: the zone id per result, and on a focused result the zone's rules block. A
+zone is looked up by feature id, else by the nearest described place within 60 km, else it is
+unknown and the caller keeps the phone's clock. Offsets follow Google's rules from their first
+transition on, so a phone with a stale zone database stays right after a law change; before that
+the phone's table for the id answers. `PlaceZone.epochSec` inverts `localDateTime`, taking the later
+instant in a repeated hour and the instant after the jump in a skipped one. The table keeps at most
+2,000 feature ids and 300 location samples (one per 0.05 degree cell and zone) and is never
+written to disk.
+
+Hours are judged on that clock: the place sheet's "Open · Closes 9 PM" from the weekly hours, the Open
+now filter and "Include places opening soon" (`PlaceZones.localClock`), and the warning that a place
+closes before you arrive. For a place no reply has described, the sheet uses the one zone of the
+country it lies in (`SingleZoneCountry`: 150 countries and territories with a single clock, placed by
+the Natural Earth outlines of `SafetyCountryOutlines`), else the phone's clock. A country with several
+zones is not in that table.
 
 ### 3.3 Hours node
 
@@ -875,10 +900,10 @@ requests per load, measured on a Pixel 9.
 
 | Part | First source | Then |
 | --- | --- | --- |
-| Photos | one `hspqX` request for 50 (`MapDataSource.placePhotoPage`, `PHOTO_COUNT`), each photo dated | retried while empty. After the last empty answer the sheet keeps the search's hero photo and "More photos" walks the page |
-| More photos | the next `hspqX` page, one request each | one retry, then the full page walk, which also brings the photo categories |
+| Photos | one page of 20 from Search's photo pager (`MapDataSource.searchPhotoPage`, dial `searchPhotos`, 1), no dates in it; when it gives none, one `hspqX` request for 50 (`placePhotoPage`, `PHOTO_COUNT`), each photo dated | retried while empty. After the last empty answer the sheet keeps the search's hero photo and "More photos" walks the page |
+| More photos | the next page of the pager that gave the first, one request each (a cursor of Search's starts with `s~`); Search's runs to the end of the gallery | one retry, then the full page walk, which also brings the photo categories |
 | Reviews | `requestReviews` arms the load and `ensureReviews` starts it when the Reviews tab's area is on screen, never during a drive. With `searchReviews` or `nativeReviewFeed` on, one feed request (`MapDataSource.reviewFeed`); else the page scrape, capped at `FIRST_REVIEWS` (10) | the page scrape when the feed came back empty or limited, or when "More reviews" got an empty page from the `qv9Egd` feed (`ReviewLoadPolicy`), with up to 2 more scrapes when fewer than min(4, review count) came back. A scraped list is kept per place for `REVIEWS_CACHE_MS` and shown again on reopen. While Google's search is held after a refusal (`SearchRefusal`, 5.2) a tab with the feed on waits instead of scraping |
-| Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing (with `searchPopularTimes` on, only while stripped). With `searchPopularTimes` on and a reply that brought a count without popular times, `WebPopularTimesFetcher.fetch(p, popularOnly = true)` reads the week from Google Search's result page; details still missing their week then are not cached. The details page only when no try returned popular times or a count. Neither page during a drive or with the route chooser up |
+| Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing (with `searchPopularTimes` on, only while stripped). With `searchPopularTimes` on and a reply that brought a count without popular times, `WebPopularTimesFetcher.fetch(p, popularOnly = true)` reads the week from Google Search's result page; details still missing their week then are not cached. An open place whose week carries no fresh live bar asks the same page once in 15 minutes (`liveBarWanted`), also when nothing else is missing. The details page only when no try returned popular times or a count. Neither page during a drive or with the route chooser up |
 
 - A one-request load gets `placeTries()` tries (dial `placeTries`, default 3, range 1 to 5).
   The wait before retry n is `placeRetryMs` (2500) plus `placeRetryStepMs` (1000) per later
@@ -903,7 +928,7 @@ requests per load, measured on a Pixel 9.
   86,400 s.
 - Kill switches in `tuning` (1 = the one-request path, 0 = the page path): `nativePlacePhotos`
   (default 1), `nativeDetails` (default 1), `nativeReviewFeed` (default 0), `searchReviews`
-  (default 0), `searchPopularTimes` (default 0).
+  (default 0), `searchPopularTimes` (default 1).
 - With `imagesOnScreen` 1 (default 0), below-the-fold place-sheet images (menu tiles, review
   avatars and photos, the Photos tab grid, Updates thumbnails) render through
   `OnScreenAsyncImage` (`OnScreenRule`): each slot stays idle until its bounds come within
@@ -915,7 +940,11 @@ requests per load, measured on a Pixel 9.
   launch to log every Google request's kind and host/path under `VelaGoogleReq` (never query
   parameters).
 - With `nativePlacePhotos` 0 the first batch is a page walk stopped at `FIRST_PHOTOS` (6).
-- The full walk also sends one `hspqX` request (`placePhotos`) and joins its dates by image id.
+- The full walk also sends one `hspqX` request (`placePhotos`) and joins its dates by image id. What it finds is added to the photos already shown (`mergePhotoGallery`), one entry per image.
+- Search's photo browser has tabs (All, Latest, Menu, Food & drink) and dishes. `photoChips` reads the
+  list, one request, when the Photos tab opens, and each tab's photos are one request per 20
+  (`PhotoTabRepository`: kept for the session, a failure waits 60 s). Street View and Videos are left
+  out. `SearchRefusal` holds both, like search.
   `photoDatesRpc` 0 stops that request.
 - No Google page is warmed. `warmWebViewsWhenQuiet` boots the WebView engine alone, with a
   throwaway view, at a quiet moment after the map settles, so Chromium's start does not land on
@@ -943,7 +972,7 @@ rows; the data row is `["wrb.fr","<id>","<payload JSON string>",...]`.
 | Payload | `[0]` photos, `[5]` next cursor. `[1]` is not the photo total and is not read | `[1]` next-page token, `[2]` reviews, `[5]` true at the end of the list |
 | Entry | URL `[6][0]` (`googleusercontent` only, resized to `=w1024-h768`), date `[21][6][8]` = `[year, month, day, hour]` | under `[i][0]`: author `[1][4][5][0]`, avatar `[1][4][5][1]`, relative time `[1][6]`, stars `[2][0][0]`, text `[2][15][0][0]`, photos `[2][2][k][1][6][0]` |
 
-The photo RPC tags no category, so the Menu tab comes only from the page walk.
+The photo RPC tags no category, so the Menu tab's photos come from Search's photo browser, else from the page walk.
 
 The `qv9Egd` feed stays off (`nativeReviewFeed` 0). Google limits a new anonymous session to five
 reviews with no paging. A full session answers a native request with an empty list and `[6] =
@@ -1075,12 +1104,27 @@ results stream whenever the set grows. Per-photo dates are read from the page's
 `WebPopularTimesFetcher` needs a specific query, name plus address. A bare-name search returns
 a 20-result list without `[84]`; name plus address resolves to one focused result that has it.
 
-With `searchPopularTimes` on (default 0, 1 in the published bundle for canary builds), the fetcher reads the week from Google Search's result
+With `searchPopularTimes` on (default 1), the fetcher reads the week from Google Search's result
 page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
 
-- The week is the array that starts `[[1,[[[` (Monday with hours) or `[[1,[null,1]],[2,[[[`
-  (Monday closed), Monday to Sunday hour buckets. Hours 24 to 27 are after midnight and map to 0
-  to 3. `SearchPopularTimesParser.hasWeek` is the same test on raw text.
+- The week is the array that starts `[[1,[[[` (Monday with hours), `[[1,[null,1]]` or `[[1,[]`
+  (Monday closed) or `[[7,[[[` (Sunday first), seven days of hour buckets. Hours 24 to 27 are after
+  midnight and map to 0 to 3. A page that has the drawn chart (`data-md="123"`) and no array gives
+  the one day it shows (`parseDomFallback`). `SearchPopularTimesParser.hasWeek` is the same test on
+  raw text.
+- How busy the place is right now is the seventh slot of the current hour, `[percent, "Busier than
+  usual"]`, or the "Live:" label and bar of the drawn chart (`extractDomLive`). `LiveBusyness` keeps
+  the hour, the percent, Google's words and the time it was read, and is drawn for 15 minutes. The
+  page also says how long people stay ("People typically spend 30 min to 2.5 hr here", or "up to 1.5
+  hours"), read only from an English page. An hour of the week can carry its own wait wording
+  ("No wait"), kept with the hour.
+- `PopularLiveMerge` decides when a live bar is asked for: the place is open now, the shown week has
+  no fresh one, and the last ask is 15 minutes old. Not with "Use less data" and not during a drive.
+  Only the live value is taken; the hours already on the page stay.
+- The page is asked for by name and address. When it is not about the place, it is asked once more by
+  name and city (`searchWithRetry`), then the Maps search runs in the same view. A page counts as
+  about the place when it holds the feature id, the id without leading zeros, or the decimal customer
+  id (`featureIdTokens`).
 - `PageResourceRules.popularPageWanted` skips bare street addresses, category-less areas and
   dropped pins before the WebView boots.
 - With session cookies already set it warms on a blank `https://www.google.com/` document instead
@@ -1094,7 +1138,7 @@ page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
   async widgets and suggestions. Google's pings follow the telemetry setting like every hidden
   page.
 - Results are cached per feature id in `PopularTimesCache` (`cacheDir/popularcache`, up to 400
-  files): 7 days for a week, 1 day for a place with none, never for a failed fetch.
+  files): 7 days for a week, 15 minutes for one with a live value, 1 day for a place with none, never for a failed fetch.
   `popularCacheSkip` (adb-only) bypasses the cache.
 
 #### Transit directions
@@ -1111,6 +1155,62 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- Reserve, Order and Book are Google's own buttons (`PlaceActions.kt`): one pill each in the action
+  row with the short label, and the first two in full on Overview. `openPartnerAction` decides where a
+  button goes. Google's own "Order online" (`google.com/searchviewer/...`) and "Reserve a table"
+  (`google.com/maps/reserve/...`) pages, which list the partners, open full screen in
+  `PartnerPageActivity`, a WebView with the phone browser's own identity; Google's consent and
+  unusual-traffic pages may stay in it (`PartnerPageRoute.staysInPage`). Any other link opens in a
+  Custom Tab over the app (`ui/InAppBrowser`): an `ACTION_VIEW` with a null session extra and no
+  library, whose selector admits browsers only, so a `google.com/maps` link does not come back to Vela.
+  With "Use Vela without Google" a button goes straight to the partner's page when Google named it.
+  A page that fails offers Try again, the partner's own page and the browser; a dead renderer
+  rebuilds the screen. The page follows the app's dark theme (algorithmic darkening).
+- That page can be translated in place (`PageTranslator`). Nothing is sent before the tap: the bar
+  offers it when the page's language attribute, or without one its script and common words, is not the
+  app's language (`PageTranslatePolicy.looksForeign`), and the globe always does it. A script groups the
+  visible text by block, marks a block's inline parts with `<aN>` so a sentence is translated whole, and
+  puts each part back into its own node; later changes of the page follow, and Show original puts every
+  text back. Prices, numbers, links and names of two to four capitalized words are not sent, nor what is
+  typed into a field. `PageEngine` sends batches of lines, three requests at once, to Bing's translator
+  (`BingTranslator`: its page's token, 25 minutes) and, when that fails or takes over 2.5 s, to Google's
+  (`translateUrl`; never with "Use Vela without Google"), at most 2,500 lines per page.
+- Translate in the photo viewer (`PhotoTranslateState`, `PhotoTranslateOverlay`) reads the text of a photo and
+  draws its translation over the original lines, in their place, size and colors. It happens on the phone
+  (`OfflinePhotoTranslate`): a text reader (PP-OCR through ONNX Runtime, `OfflineOcrEngine`) and Bergamot, the
+  translator Firefox uses, as its WebAssembly build in a hidden page that can load nothing but its own files
+  (`OfflineTranslatorWeb`). The photo is not sent anywhere. The reader and one pack per language are downloads
+  under Settings > Offline maps > Photo translation; the list is `offline-photo-packs.json`, and every file is checked
+  by size and SHA-256 before it is used. A press that lacks one says which, with a Get button.
+  - It stays on until pressed again or the viewer closes. A photo is read once it rests for 300 ms, and its
+    result is kept (`PhotoTextStore`, 200 photos, in the cache folder, filed under a hash).
+  - The script of the text picks the packs; among those of one script the user's pick on the language chip comes
+    first, then a clear score over the text, then the place's country (`OfflinePhotoPolicy.packFor`).
+  - Lines that wrap are translated as one (`OfflineParagraphs`). English beside a line leaves the line alone when it
+    says the same thing, or when the photo prints most of its lines that way (`PhotoBilingual`).
+  - **Drawing** (`PhotoMenuLayout`, `PhotoMenuPixels`, `PhotoMenuPaint`). The print is painted over with the colors of
+    the paper beside it, and the translation stands in the printed line's own box, at its turn and in its color,
+    running on only over plain free ground beside or below it. A photo taken at a tilt is laid out leveled.
+  - **Prices stay as printed.** A figure with a currency mark, or in a menu's price place, is never painted over or
+    written again; the text is cut at it (`PhotoMenuText.prices`). A unit printed after a price ("/份") is translated
+    into the same place. A column of names whose prices were not read keeps its print. Small raised cents, which a
+    reader gives as plain digits, get their point back from the photo's pixels (`PhotoCents`).
+  - **Size.** One size per column, at most 1 sp apart, never under 8 sp unless the print itself is smaller (then down
+    to 6 sp). The fullest wording that goes in is taken: the whole text, then abbreviations, then without the words
+    that say how a dish is cut or cooked (`PhotoMenuText.wordings`); no text ends in "...". What finds no room stays
+    as printed. Pinched in, the photo is laid out again at 1.4, 2, 2.8 and 4 times, with more and fuller text.
+  - A tap on a translated text shows the printed words and the whole translation; a tap anywhere closes it.
+  - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
+    of memory. Log tag `VelaPhotoTranslate`.
+- A Menu tab, an About tab or a list of updates in another language than the app's has a Translate row on top
+  (`TextTranslation`). A menu translates by itself when it is opened, unless Settings > Places > "Translate menus by
+  themselves" is off (`auto_translate_menus`, on by default) or "Use less data" is on; the other two wait for a tap.
+  "Show original" puts the text back. The lines go out in batches to the engines of the Order page
+  (`PageTranslation.engine`): Bing, then Google's public translator (never with "Use Vela without Google"), then, for
+  an English reader, a language downloaded for photos. That third engine serves the Order page too. Answers are kept
+  in the cache folder (`TranslatedLines`, 2,000 lines, filed under a hash). Prices and links are not sent.
+  Its language is read from the first 12,000 characters in one pass (`MenuTranslatePolicy.sampleOf`,
+  `PageTranslatePolicy.letterRuns`): a regular expression over a menu of 903 items held the screen for seconds.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
@@ -1124,10 +1224,64 @@ the page fills it after load, and a small stub sits beside it.
   after `PopularTimesHint.MISSES_OFF` (3) details answers in a row came back with no chart; a
   chart turns it back on (`popular_times_misses`, issue #904). This keeps a sheet from holding
   an empty block through a 10 to 20 second fetch that brings no chart.
+- The popular times card (`PopularTimesUi.kt`) shows one day at a time, Sunday first, from the day
+  menu or by a swipe. "Now" is the place's own clock, and before 4 a.m. it is still the day before,
+  as in Google's data. The axis is every hour of the longest day, open or not, with no label on its
+  two ends. The line
+  over the chart reads the current hour, or the bar that was tapped (left and right on a keypad); the
+  same bar again clears it. The hour's wait wording follows behind a middle dot. With a fresh live value today's chart draws that bar over the usual one
+  and the line reads "Live 4 p.m." and Google's words. Below are a dot per day and the time people
+  usually spend. A day without bars reads "Closed Mondays" and "Pick another day", with no axis. A
+  phone set to US English reads "9 AM" and "9a", other English "9 a.m." and "9am".
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
-- Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers
-  a Menu chip (`loadPhotoCategories`, the full walk, once per place).
+- Photos tab (`PhotosTab.kt`): a row of picture tiles for the photo browser's tabs and dishes, then the
+  picked one's photos in two columns, 20 more each time the end scrolls in. Without tabs from Google the
+  gallery's own categories stand in, with Latest first when the photos are dated (`PhotoGroups`), and a
+  food place walks the page for them once (`loadPhotoCategories`). Once the row has scrolled under the tabs, a
+  small copy of it stays there (`PhotosTabPin`). The grid runs nearly to the edges with only its two top corners
+  round. "Latest" carries the age of its newest photo. There is no "Add a photo": it needs an account.
+- Menu tab (`MenuTab.kt`), right after Overview: chips (View menu, Highlights, each section), the photos of
+  Google's Menu tab in a row, 20 more as it scrolls, the popular dishes as tiles, then the menu as text by
+  section with its prices, a long section folded after 8 items. A menu written per weekday ("Tuesday
+  Menu") starts with today's on the place's clock, the days before it follow at the end (`menuFromToday`). While the page scrolls the chips stay under
+  the tab row and mark the section on screen (`SectionPin`). The text is the listing's own menu
+  (`paths.menus`, `paths.menuHighlights`, which only the details reply has, so a food place without a menu
+  asks for its details), else one request when the tab opens (`placeMenu`, `placeMenuProto`, none with "Use
+  less data"). The tab is there when a food place has any of these (`menuPlaceServesFood`,
+  `menuTabHasContent`): a grocery store needs Google's own Menu tab, and a gas station's or a pharmacy's
+  photos are no menu. When Google's photo tabs fail, the page walk's menu photos stand in.
+  A long menu has 900 items: its sections and their chips are composed a few with every frame
+  (`menuSectionsNext`, `MENU_CHIPS_STEP`), since all at once held the change of tabs for seconds. The dish
+  cards stand two to a row, 8 dp from the edges and from each other, and a 10 dp band parts the sections.
+  The section chips are 32 dp high with no fill but the chosen one's, over a line, and look the same pinned.
+  On Overview the price row and the menu's link are one card group, and "See the menu" shows only with a tab.
+- Overview shows the menu too, after popular times (`OverviewMenu`): the first menu photo, up to eight
+  dishes, "See the menu", and what people pay per person with the number of answers and, on a tap, how
+  they split. That price comes from the Search page read for popular times.
+- With "Use Vela without Google" the menu comes from Wolt or from the restaurant's own website
+  (`MenuSources`): Wolt's feed of the area (one request per 2 km, kept 12 hours, not on a phone with
+  little memory) is matched by name within 150 m and gives the whole menu with prices; else one request to
+  the website finds its menu page or PDF, and the tab links to it. Not with "Use less data", and no link
+  with "Hide website & external links".
+- A results row's Menu button shows for every food place (`menuButtonShown`), without Google only when the
+  area's feed has the place, and opens the page on its Menu tab.
+- The photo viewer (`PhotoViewer.kt`): a tap changes to the next photo at once, a swipe follows the
+  finger, a pinch zooms about the fingers up to 5 times and the pan stays inside the photo, a tap on a
+  zoomed photo zooms out, a pull down closes it, and left and right page on a keypad. Until the 1280 px picture is decoded, the
+  smaller copy the page already holds stands in for it and for its backdrop (`rememberStandInRequest`, `standInKey`). It fades in where it is (70 ms), and closing goes to
+  black for 140 ms. Behind the photo is
+  the same photo blurred (Android 12 and up). Share sends the photo's address, Save writes it to
+  Pictures/Vela (Android 10 and up, no permission), and the menu opens it in the browser or copies the
+  link. The credit at the bottom left is the reviewer's name, picture and the review's age when a loaded
+  review has the photo (`PhotoCredits`, no request), else the photo's month, and the source of a photo
+  that is not Google's (a Wikimedia photo names its author). Share and Save are bare white glyphs over a soft
+  shadow of their own.
+  Behind a photo lies its own middle, enlarged (`backdropScale`), blurred and at 60 percent brightness, from Android
+  12 on. In a swipe each page brings its backdrop, credit and buttons with it and is as bright as the share of it
+  on screen (`pageShift`, `pageAlpha`).
+- A photo's date is kept as a day (`PhotoAge`). The strip labels photos from the last month ("22 days
+  ago"); the viewer and the Menu tab show the month.
 - Business posts from `paths.updates` land in `Place.updates` with no extra request. Overview
   shows the newest. The Updates tab exists when there are two or more, and then Overview's
   Updates heading ends in "Show all N updates", which opens it. The button drops under the
@@ -2758,6 +2912,14 @@ During a drive:
   stop's time, distance and arrival with "To <stop>" after them, and the car's travel estimate is
   the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
   and then the trip's end as destinations in order of arrival.
+- The arrival clock (`formatArrivalClock`, `core/util/ArrivalClock`) is read in the destination's own
+  time zone, as Google's does. `NavController` sets `ArrivalClock.destination` at a start and at a
+  demo drive (`ArrivalClock.zoneForDestination`) from `PlaceZones` (the picked place when it is within
+  1 km of the destination, else the nearest described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
+  from the phone's offset now, the time carries a suffix: the platform's short zone name ("PST",
+  "EDT") where the locale has one, else "GMT+9", "GMT+5:30", "GMT-3". The phone's offset is read
+  at the call, the destination's at the arrival instant, so a daylight change on the way moves the
+  clock and the suffix. With no known zone the phone's clock is shown with no suffix.
 
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm
@@ -12600,7 +12762,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
   MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
-  `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
+  `myMapsViewerUrl` (`{MID}`), `photoTabsUrl` (`{REQPLD}`), `photoTabsProto` and `placeMenuProto` (`{FID}`),
+  `searchPhotosProto` (`{FID} {TOKEN} {FILTER}`), `translateUrl` (`{TO}`). `searchPhotosUrl` has none, and
+  `bingTranslatePath` (`{IG}` `{IID}`) is a path, and its host is compiled in. A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `revealPaths` (`line1`, `line2`,
   `address`, `lat`, `lng`, `details`, `partsKey`: the parts object's key as a one-number path,
@@ -13062,7 +13226,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
-| `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
+| `searchPhotos` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | 1 reads a place's photos and photo tabs from Google Search's photo browser (3.7); 0 leaves Maps' own pager |
+| `searchPopularTimes` | 1 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times and its live value from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |
 | `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
@@ -13322,7 +13487,7 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   "Clear history", "Clear map cache" and "Delete all offline data". The cache folder is not
   backed up.
 - Popular times (`cache/popularcache`, `core/placedata/PopularTimesCache`: up to 400 JSON files,
-  7 days for histograms and 1 day for places without one, 3.7) live in the cache folder too, so
+  7 days for histograms, 15 minutes for one with a live value and 1 day for places without one, 3.7) live in the cache folder too, so
   Android's Clear cache, "Clear history", "Clear map cache" and "Delete all offline data" empty
   them, and they are not backed up.
 

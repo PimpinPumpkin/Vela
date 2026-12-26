@@ -42,6 +42,13 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.HideExternalLinks.set(context, it) },
             hint = stringResource(R.string.settings_hide_external_links_hint),
         )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_auto_translate_menus),
+            checked = app.vela.ui.place.AutoTranslateMenus.on.value,
+            onCheckedChange = { app.vela.ui.place.AutoTranslateMenus.set(context, it) },
+            hint = stringResource(R.string.settings_auto_translate_menus_hint),
+        )
         }
         Spacer(Modifier.height(24.dp))
     }
