@@ -74,6 +74,22 @@ object GAreaJson {
     const val BASE = "BASE"
     const val STREAM = "STREAM"
     const val EDGE = "EDGE_"
+    /** Google's lines that are no roads, and its names of waters along them. */
+    const val RAIL = "W_RAIL"
+    /** Japan's: the thin dark line of the private and city railways, the striped one of JR, the Shinkansen's. */
+    const val RAIL_THIN = "W_RAIL_THIN"
+    const val RAIL_JP = "W_RAIL_JP"
+    const val RAIL_FAST = "W_RAIL_FAST"
+    const val FERRY = "W_FERRY"
+    const val TRAIL = "W_TRAIL"
+    const val PATH = "W_PATH"
+    const val WALK = "W_WALK"
+    const val WALK_CLOSE = "W_WALK_CLOSE"
+    const val WATER_NAME = "W_NAME"
+    /** The letter styles of Google's names of waters and islands' waters. These numbers can move with the format; then the basemap's names stay. */
+    private val WATER_INK = setOf(19550, 19551, 19552, 19569, 19571)
+    /** From this tile zoom the streets carry their own rails and paths, which this does not read. */
+    private const val CLOSE_TILES = 17
     const val BORDER = "L_BORDER"
     /** A border that is not settled. */
     const val BORDER_OPEN = "L_BORDER_OPEN"
@@ -121,7 +137,33 @@ object GAreaJson {
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
         for (l in t.lines) if (557 in l.type) w.lines(STREAM, l.paths) else border(l.type)?.let { w.lines(it, l.paths) }
         if (t.z in GRoad.TILES) for (l in t.lines) GRoad.of(l.type)?.let { k -> w.lines(k.key, l.paths.flatMap { GRoad.clip(it, e) }) }
+        if (t.z < CLOSE_TILES) {
+            for (l in t.lines) way(l.type)?.let { w.lines(it, l.paths) }
+            // A water's name along its course: no type, a water's letter style, a path instead of a point.
+            for (name in t.names) {
+                val path = name.path?.takeIf { name.type.isEmpty() && name.main.firstOrNull()?.style in WATER_INK } ?: continue
+                val text = (name.main + name.second).filter { it.text.isNotBlank() }.joinToString(" ") { it.text.trim() }.ifEmpty { continue }
+                w.named(WATER_NAME, text, path)
+            }
+        }
         return Pack(w.sb.toString(), w.kinds)
+    }
+
+    /** A line of Google's that is no road: railway, ferry, footpath. Null: none of them, or one Google draws otherwise (a path with pavement of its own). */
+    internal fun way(type: IntArray): String? {
+        fun has(v: Int) = v in type
+        return when {
+            has(1025) -> if (has(1028)) null else RAIL // 1028: a transit line over the tracks, its own layer in Google's app
+            // Japan's tiles hold no 1025: its railways are these, each with a look of its own, and Google draws them without its transit layer.
+            has(1028) && has(1029) -> if (has(1032)) RAIL_FAST else if (has(1031)) RAIL_JP else RAIL_THIN
+            has(978) -> FERRY
+            !has(957) || has(972) -> null
+            has(961) -> TRAIL
+            has(963) -> PATH
+            has(965) || has(968) -> WALK
+            has(970) -> WALK_CLOSE
+            else -> null
+        }
     }
 
     fun collection(packs: List<Pack>): String =
@@ -236,6 +278,15 @@ object GAreaJson {
         val sb = StringBuilder(8 * 1024)
         val kinds = HashSet<String>()
         private val n = (1L shl t.z).toDouble()
+        private var more = ""
+
+        /** A line with the property `n`, the words written along it. */
+        fun named(kind: String, words: String, path: IntArray) {
+            val clean = buildString { for (c in words) when { c == '"' || c == '\\' -> append('\\').append(c); c < ' ' -> append(' '); else -> append(c) } }
+            more = ",\"n\":\"$clean\""
+            lines(kind, listOf(path))
+            more = ""
+        }
         /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter; far out 11 m are a seventh of one. */
         private val decimals = if (t.z <= 9) 4 else if (t.z <= 17) 6 else 7
         private val scale = if (t.z <= 9) 10_000L else if (t.z <= 17) 1_000_000L else 10_000_000L
@@ -243,7 +294,7 @@ object GAreaJson {
         private fun open(kind: String, form: String) {
             if (sb.isNotEmpty()) sb.append(',')
             kinds += kind
-            sb.append("{\"type\":\"Feature\",\"properties\":{\"c\":\"").append(kind).append("\"},\"geometry\":{\"type\":\"").append(form).append("\",\"coordinates\":[")
+            sb.append("{\"type\":\"Feature\",\"properties\":{\"c\":\"").append(kind).append('"').append(more).append("},\"geometry\":{\"type\":\"").append(form).append("\",\"coordinates\":[")
         }
 
         /** One polygon is one feature: MapLibre fills a feature even-odd, so two overlapping polygons in one would cut each other out. */

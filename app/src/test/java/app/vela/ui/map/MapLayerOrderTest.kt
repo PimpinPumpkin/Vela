@@ -437,6 +437,9 @@ class MapLayerOrderTest {
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
         // Google's roads far out.
         "GoogleRoads.kt: LineLayer(id" to listOf("bridge_vela-r-case", "bridge_vela-r-fill"),
+        // Google's railways, ferries and paths.
+        "GoogleWays.kt: id(kind" to listOf("vela-gway-w_rail"),
+        "GoogleWays.kt: stripes(kind" to listOf("vela-gway-w_rail_jp-d"),
         // The groups of Google's ground.
         "GoogleAreas.kt: LineLayer(id" to listOf("vela-garea-far-stream", "vela-garea-close-stream", "vela-garea-close-edge"),
         "GoogleAreas.kt: FillLayer(id" to listOf("vela-garea-far-base", "vela-garea-close-base", "vela-garea-close-house"),

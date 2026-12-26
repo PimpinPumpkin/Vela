@@ -108,6 +108,17 @@ class GAreasTest {
         assertFalse(checkNotNull(GAreaJson.pack(town)).solid)
     }
 
+    @Test fun `a water's name runs along its course, and Japan's railways are told by their own numbers`() {
+        val t = TileWriter(13, 1325, 3144, extent = 4096).full(0, 543)
+            .line(0, 581, 1024, 1028, 1029, 1031, paths = listOf(intArrayOf(0, 100, 4096, 100)))
+            .name(path = intArrayOf(0, 2000, 4096, 2100), first = listOf("Putah \"Creek\"" to 19550))
+        val p = checkNotNull(GAreaJson.pack(t.tile()))
+        assertTrue(GAreaJson.RAIL_JP in p.kinds && GAreaJson.WATER_NAME in p.kinds)
+        assertEquals("Putah \"Creek\"", features(p).single { kind(it) == GAreaJson.WATER_NAME }.getValue("properties").jsonObject.getValue("n").jsonPrimitive.content)
+        assertEquals(GAreaJson.RAIL, GAreaJson.way(intArrayOf(0, 1024, 1025))); assertNull(GAreaJson.way(intArrayOf(0, 1024, 1025, 1028)))
+        assertEquals(GAreaJson.FERRY, GAreaJson.way(intArrayOf(0, 978))); assertEquals(GAreaJson.TRAIL, GAreaJson.way(intArrayOf(0, 957, 961)))
+    }
+
     @Test fun `a house of a Japanese city center stays, a station level goes`() {
         assertEquals(GAreaKind.HOME, GAreaKind.of(intArrayOf(3406, 3407, 3427)))
         assertNull(GAreaKind.of(intArrayOf(3406, 3407, 3429)))
