@@ -317,7 +317,6 @@
     <string name="settings_places_source_open">Data Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Keduanya</string>
-    <string name="settings_places_source_open_hint">Ikon berasal dari data Vela sendiri. Menggeser peta tidak pernah menghubungi Google, dan berfungsi secara offline.</string>
     <string name="settings_places_source_google_hint">Ikon berasal dari Google. Setiap pergeseran peta mengirimkan posisi peta Anda ke Google, dan tidak ada yang dimuat secara offline.</string>
     <string name="settings_places_source_both_hint">Ikon Vela, ditambah informasi tambahan dari Google setelah Anda berhenti menggeser peta.</string>
     <string name="settings_places_source_note">Menelusuri atau mengetuk tempat akan tetap meminta jam buka, ulasan, and foto dari Google, apa pun opsi yang Anda pilih.</string>
@@ -736,7 +735,6 @@
     <string name="welcome_google_intro">Anda dapat mengubahnya nanti di Setelan, atau menonaktifkan sebagian fiturnya saja.</string>
     <string name="welcome_google_on_title">Gunakan Google</string>
     <string name="welcome_google_on_gives">Ulasan, foto, lalu lintas langsung, dan Street View.</string>
-    <string name="welcome_google_on_sends">Penelusuran dan rute dikirim ke Google, tanpa akun.</string>
     <string name="welcome_google_off_title">Tanpa Google</string>
     <string name="welcome_google_off_gives">Hanya data terbuka. Tanpa ulasan, foto, atau lalu lintas langsung.</string>
     <string name="welcome_google_off_sends">Tidak ada yang dikirim ke Google.</string>

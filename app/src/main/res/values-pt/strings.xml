@@ -837,7 +837,6 @@
     <string name="settings_places_source_open">Dados da Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Ambos</string>
-    <string name="settings_places_source_open_hint">Os ícones vêm dos dados da própria Vela. Arrastar o mapa nunca consulta a Google, e funciona offline.</string>
     <string name="settings_places_source_google_hint">Os ícones vêm da Google. Cada movimento envia a sua posição no mapa para a Google, e nada é desenhado offline.</string>
     <string name="settings_places_source_both_hint">Os ícones da Vela, mais o que a Google tiver a mais quando para de arrastar.</string>
     <string name="settings_places_source_more">Saber mais</string>
@@ -1371,7 +1370,6 @@
     <string name="welcome_google_intro">Pode alterar isto mais tarde nas Preferências, ou desligar apenas partes.</string>
     <string name="welcome_google_on_title">Usar Google</string>
     <string name="welcome_google_on_gives">Avaliações, fotos, trafego em direto e Street View.</string>
-    <string name="welcome_google_on_sends">Pesquisas e rotas enviadas para a Google, sem conta.</string>
     <string name="welcome_google_off_title">Sem Google</string>
     <string name="welcome_google_off_gives">Apenas dados abertos. Sem avaliações, fotos ou trafego em direto.</string>
     <string name="welcome_google_off_sends">Nada é enviado para a Google.</string>

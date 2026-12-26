@@ -7,6 +7,15 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- Road numbers look like the road's own sign in 133 countries: Interstate, US route and state signs,
+  Canada's provinces and maple leaf, France's red, Germany's hexagon, China's green board, Japan's
+  triangle. They are calmer at night and larger in a drive, and the turn card shows the same signs.
+- The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
+  and campuses have their own tint, and railways have cross ties. In a drive the ground is plainer and
+  the roads stand out more, by day and by night.
+- "Detailed map from Google" draws land, parks, water, airports, parking lots, borders and building shapes from
+  Google's map under Vela's own roads, and writes the street names and road numbers where Google puts them. Areas are kept for 30 days. Off, offline or without Google the
+  map is OpenStreetMap's alone.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
@@ -300,7 +309,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   screen and the directions of the next route, instead of a dedication name no sign shows.
 - Street-name callouts where cross streets meet your route, with your turn and exit highlighted.
   Your turn's callout shows the light or stop sign you turn at.
-- The number of the road you are on, as a shield on the route line about every mile.
+- The number of the road you are on, as its sign on the route line about every mile, and now and
+  then the numbers of the roads around.
 - Pause holds the drive with no rerouting, voice or offers, and the map follows you as it does
   with no route. "Pause button on the navigation bar" moves it.
 - An overview button fits the rest of the route, and Re-center returns to the drive.
@@ -500,8 +510,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Use Vela without Google" stops every request to Google. Reviews, photos, live traffic and Street
   View go away.
 - "Open shared Google Maps links" still lets a short link resolve when Google is off.
-- With "Place icons on the map" on Vela data, panning sends nothing to Google where Vela has place
-  data.
+- With "Place icons on the map" on Vela data and "Detailed map from Google" off, panning sends nothing
+  to Google where Vela has place data.
 - "Look up tapped places on Google" off keeps taps to Vela's own data.
 - "Google session" starts a new anonymous session weekly, daily or at every launch.
 - A Google session that Google answers with HTTP 400 is replaced by a new one and the request is

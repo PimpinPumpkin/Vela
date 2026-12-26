@@ -194,7 +194,6 @@
     <string name="settings_places_source_open">Dejta minn Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">It-tnejn li huma</string>
-    <string name="settings_places_source_open_hint">L-ikoni jiġu mid-dejta ta\' Vela stess. Google qatt ma jkun ikkuntattjat meta tmexxi l-mappa, u jaħdmu bla internet.</string>
     <string name="settings_places_source_google_hint">L-ikoni jiġu minn Google. Kull darba li tmexxi l-mappa l-lokazzjoni tagħha tintbagħat lil Google, u xejn ma jidher bla internet.</string>
     <string name="settings_places_source_both_hint">L-ikoni minn Vela, u kwalunkwe dejta nieqsa li għandu Google biss meta tieqaf tmexxi l-mappa.</string>
     <string name="settings_places_source_note">Google xorta jiġi mistaqsi għas-sigħat, riċensjonijiet u ritratti jekk tfittex għal jew tagħfas fuq post, skont x\'għażilt int.</string>
@@ -569,7 +568,6 @@
     <string name="welcome_google_intro">Tista\' tbiddel dan kollu iktar tard fil-Preferenzi, jew titfi biss partijiet tiegħu.</string>
     <string name="welcome_google_on_title">Uża lil Google</string>
     <string name="welcome_google_on_gives">Riċensjonijiet, ritratti, traffiku kurrenti u Veduti mit-Toroq.</string>
-    <string name="welcome_google_on_sends">Tfitrxijiet u rotot jintbgħatu s\'għand Google, mingħajr kont.</string>
     <string name="welcome_google_off_title">Bla Google</string>
     <string name="welcome_google_off_gives">Dejta pubblika biss. Mkngħajr riċensjonijiet, ritratti jew traffiku kurrenti.</string>
     <string name="welcome_google_off_sends">Xejn ma jintbagħat lil Google.</string>
