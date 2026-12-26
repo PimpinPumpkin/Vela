@@ -838,9 +838,17 @@ private const val TWIN_PASS_HIDDEN_POLL_MS = 250L
 private const val FOLLOW_JUMP_M = 1000.0
 private const val FREE_LOOKAHEAD_TAU_S = 2.5f
 
-private fun flightCb() = object : org.maplibre.android.maps.MapLibreMap.CancelableCallback {
-    override fun onFinish() { if (flightDepth[0] > 0) flightDepth[0]-- }
-    override fun onCancel() { if (flightDepth[0] > 0) flightDepth[0]-- }
+/** [goalZoom]: where the flight ends, when that is known: the tiles of the zooms on the way are then not asked for ([ZoomHold]). */
+private fun flightCb(goalZoom: Double? = null): org.maplibre.android.maps.MapLibreMap.CancelableCallback {
+    val flight = goalZoom?.let { ZoomHold.flightTo(it) } ?: 0
+    fun over() {
+        if (flightDepth[0] > 0) flightDepth[0]--
+        ZoomHold.landed(flight)
+    }
+    return object : org.maplibre.android.maps.MapLibreMap.CancelableCallback {
+        override fun onFinish() = over()
+        override fun onCancel() = over()
+    }
 }
 
 // The painted-roads test dial's own client (Overpass or `debug.vela.paintUrl`, never Google). One
@@ -1465,6 +1473,7 @@ fun VelaMapView(
                 override fun onScaleEnd(detector: StandardScaleGestureDetector) = zoomHooks.onZoomEnd()
             }.also { map.addOnScaleListener(it) }
             mapView.setOnTouchListener { _, ev ->
+                ZoomHold.touch(ev)
                 val dots = drawDotsHolder.value
                 twoDown[0] = when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_MOVE -> ev.pointerCount >= 2
@@ -3214,12 +3223,13 @@ fun VelaMapView(
                         browseEngaged[0] = true
                         browseFlying[0] = true
                         flightDepth[0]++
+                        val flight = ZoomHold.flightTo(15.5)
                         cam.animateCamera(
                             CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), 15.5),
                             650,
                             object : MapLibreMap.CancelableCallback {
-                                override fun onFinish() { browseFlying[0] = false; if (flightDepth[0] > 0) flightDepth[0]-- }
-                                override fun onCancel() { browseFlying[0] = false; if (flightDepth[0] > 0) flightDepth[0]-- }
+                                override fun onFinish() { browseFlying[0] = false; if (flightDepth[0] > 0) flightDepth[0]--; ZoomHold.landed(flight) }
+                                override fun onCancel() { browseFlying[0] = false; if (flightDepth[0] > 0) flightDepth[0]--; ZoomHold.landed(flight) }
                             },
                         )
                         continue
@@ -3537,7 +3547,7 @@ fun VelaMapView(
         didLaunchCenter[0] = true
         runCatching {
             flightDepth[0]++
-            cam.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), browseZoom()), 650, flightCb())
+            cam.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), browseZoom()), 650, flightCb(browseZoom()))
         }
     }
 
@@ -5234,6 +5244,7 @@ fun VelaMapView(
                     idleWork[0]?.invoke()
                 }
                 map.addOnCameraIdleListener { onCameraRest() }
+                ZoomHold.watch(map) { navModeHolder.value } // zooming in, no tiles for zooms only passed
                 dpadHolder.value?.onMoveEnd = { onCameraRest() }
                 idleWork[0] = {
                     idleWorkAt[0] = android.os.SystemClock.elapsedRealtime()
@@ -6172,7 +6183,7 @@ fun VelaMapView(
                         browseZoomGoal[0] = zoom
                     } else {
                         flightDepth[0]++
-                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(t.lat, t.lng), zoom), 500, flightCb())
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(t.lat, t.lng), zoom), 500, flightCb(zoom))
                     }
                 }
             }
@@ -6316,7 +6327,7 @@ fun VelaMapView(
                             val end = routePolyline.last()
                             flightDepth[0]++
                             map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(),
+                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(9.0),
                             )
                             return@runCatching
                         }
@@ -6391,7 +6402,7 @@ fun VelaMapView(
                     // framed at its own zoom. The cluster fit below put a country at street level
                     // in its middle, with the hotels Google pads the list with.
                     flightDepth[0]++
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(lead.location.lat, lead.location.lng), lead.areaZoom), 700, flightCb())
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(lead.location.lat, lead.location.lng), lead.areaZoom), 700, flightCb(lead.areaZoom))
                 } else if (!holdView) {
                 // Frame the result CLUSTER, not every last pin: a single stray hit hundreds of
                 // miles away (Google pads sparse local searches with far matches) used to zoom
@@ -6477,7 +6488,7 @@ fun VelaMapView(
                         val zoom = if (cameraTargetZoom == null && cameraBottomInsetPx > 0) maxOf(base, map.cameraPosition.zoom.coerceAtMost(19.0)) else base
                         flightDepth[0]++
                         map.animateCamera(
-                            CameraUpdateFactory.newLatLngZoom(MLLatLng(target.lat, target.lng), zoom), flightCb(),
+                            CameraUpdateFactory.newLatLngZoom(MLLatLng(target.lat, target.lng), zoom), flightCb(zoom),
                         )
                     }
                 }

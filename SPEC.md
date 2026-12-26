@@ -12915,6 +12915,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
+| `flightHold` | 1 | switch | adb-only | `ZoomHold.kt` | a flight asks for no tiles of the zooms it only passes (13); 0 turns it off |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |
@@ -12952,7 +12953,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
 | `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |
-| `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt` | zoom levels the tilted view's tiles are shifted down |
+| `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt`, `ZoomHold.kt` | zoom levels the tilted view's tiles are shifted down |
 | `lookPastQuiet` | 1 | switch | remote+adb | `VoiceDials.kt` | a silent step (a straight-on rename) does not hold back the next step's lines, which come at that step's own distances (4.6, Guidance); 0 waits until the car reaches the silent step |
 | `lowerAfterDistance` | 1 | switch | remote+adb | `NavStrings.kt` | English lowers an instruction's opening word after "In 500 feet," ("In 500 feet, turn right") (9.1); 0 keeps it as written ("In 500 feet, Turn right") |
 | `matchKeepsSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a stretch's match whose road pieces did not come keeps its own steps, and the tiles only name its plain turns (4.2, Steps for a stretch); 0 lets the tiles' steps replace it when they have names |
@@ -13165,6 +13166,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
 | `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |
 | `xlabelFixed` | 0 | switch | adb-only | `VelaMapView.kt` | cross-street bubbles at fixed meters at every zoom, for A/B |
+| `zoomHold` | 1 | switch | adb-only | `ZoomHold.kt` | while fingers zoom in, tiles stay those of the zoom the move began at (13); 0 turns it off |
 
 ## 12. Degoogled constraints
 
@@ -13259,6 +13261,12 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   zoom.
 - A phone throttles after a few minutes. Check `dumpsys thermalservice` and alternate A and B
   runs.
+- Zooms only passed ask for no tiles (`ui/map/ZoomHold`). While fingers zoom in, and on a flight
+  whose end zoom is known, MapLibre goes on choosing tiles by the whole zoom the move began at
+  (`setTileLodZoomShift`, on top of dial `lodShift`), 3 zooms deep at most; a flight asks for its
+  end's tiles 0.7 zooms before it. The hold ends when the fingers lift, lie still for 120 ms, or
+  the flight lands. Nothing is held going out, or in a drive. A flight to bounds has no known end
+  zoom and holds nothing. Dials `zoomHold` 0 and `flightHold` 0.
 - From thermal status `SEVERE` up, a drive draws the map at `HeatCap.HOT_NAV_MAX_FPS` (30)
   through MapLibre's `setMaximumFps` (issue #795), and goes back to the display's rate when the
   status drops or the drive ends. A hot phone was taking 13 to 25 seconds to render a voice
