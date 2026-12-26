@@ -995,6 +995,10 @@ The base class owns:
   Google page otherwise keeps its compositor and timers running, measured at about 27% of app
   CPU during a map pan. `pauseTimers()` is process-wide and is not used.
 - The reap after 120 s idle (`reapIdleMs`), and at once under severe memory pressure.
+- A dead renderer is contained (`onRenderProcessGone`, `WebRendererCrash`). Without an override Chromium
+  takes the whole app down when its renderer process dies. The fetcher destroys the dead view, completes
+  every waiting request with the empty payload (the ordinary "no result") and returns true; the next fetch
+  builds a new view. The All reviews panel takes its failure path (a toast, then it closes).
 - Blocking non-http(s) schemes. A fetcher can refuse hosts through `allowNavigation` (the photo
   walk stays on google.com) and drop unneeded subresources through `skipResource` before
   `WebProxy.intercept`.

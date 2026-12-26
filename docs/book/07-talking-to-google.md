@@ -336,6 +336,8 @@ The six hidden ones share `HiddenWebView`:
   which measured as about 27% of the app's CPU during a map pan.
 - A view idle for 120 s (`reapIdleMs`) is destroyed, and under severe memory pressure it is
   destroyed at once. The next fetch builds a new one.
+- If Chromium's renderer process dies, the view is destroyed, the requests waiting on it come back
+  empty and the app carries on (`onRenderProcessGone`). Left unhandled, it ends the whole app.
 - No Google page is loaded ahead of need. A few seconds after the map first settles, one empty
   WebView is built and destroyed so that Chromium's own start does not land under the first
   place tap. Not on a low-RAM phone, and not with Google off.
