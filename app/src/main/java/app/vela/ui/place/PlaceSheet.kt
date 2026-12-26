@@ -1090,10 +1090,10 @@ fun PlaceSheet(
                 if (isParking) {
                     ActionPill(Sym.Delete, stringResource(R.string.place_clear_parking), onClick = onClearParking)
                 }
-                // Google's own action (Order online / Reserve a table / Book online) when parsed.
-                if (!place.actionLabel.isNullOrBlank() && place.actionUrl != null && !app.vela.ui.HideExternalLinks.on.value) {
-                    ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
+                // Google's own buttons (Reserve, Order, Book), one pill each, in its order.
+                if (!app.vela.ui.HideExternalLinks.on.value) {
+                    placeActionsOf(place).forEach { act ->
+                        ActionPill(actionIconFor(act.kind), act.shortLabel ?: act.label) { openPartnerAction(context, act, dark) }
                     }
                 }
                 place.phone?.let { ph ->
@@ -1336,36 +1336,8 @@ fun PlaceSheet(
                 }
             }
 
-            // Action link (Book online / Reserve a table / Order online) — Google shows this
-            // as a prominent button. Rendered only when the parse found a real URL + label.
-            if (place.actionUrl != null && !place.actionLabel.isNullOrBlank() && !app.vela.ui.HideExternalLinks.on.value) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
-                        .dpadHighlight(RoundedCornerShape(12.dp))
-                        .clickable {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
-                        }
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        place.actionLabel!!,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        Sym.ArrowForward,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
+            // The same buttons in full (Reserve a table, Order online), side by side.
+            PlaceActionButtons(place, dark)
 
             // Popular times sit BELOW the action buttons (Google's order). Lazily
             // filled by the WebView detail fetch, so it pops in a beat after open.

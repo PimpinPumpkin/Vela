@@ -5103,6 +5103,7 @@ class MapViewModel @Inject constructor(
                     // A map label opens on a summary that may lack both (issue #930).
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
+                    actions = sel.actions.ifEmpty { d.actions },
                 ),
                 // An address's own reply lists the businesses at it ("At this place"), ahead of
                 // the search rows already shown there.

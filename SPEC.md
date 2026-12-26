@@ -410,7 +410,8 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
-| `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
+| `actions` | `[1][75][0]` | every button Google lists (reserve, order, book), up to three: type `[0]`, partners `[2]`, label `[5][0]`, link `[5][1][2][0]`, short label `[5][10]` (`PlaceAction`, `SearchParser.parseActions`) |
+| `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the first of them, for a reply whose list does not read |
 | `featureId` | `[1][10]` | `0xHIGH:0xLOW` |
 | `placeId` | `[1][78]` | |
 | `photos` | `[1][72][0]` | FIFE URL at `[i][6][0]`, resized with `=w500-h350`. Landmark extras at `[1][204][0][i][1][2][0][0]` (compiled) |
@@ -1111,6 +1112,26 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- Reserve, Order and Book are Google's own buttons (`PlaceActions.kt`): one pill each in the action
+  row with the short label, and the first two in full on Overview. `openPartnerAction` decides where a
+  button goes. Google's own "Order online" (`google.com/searchviewer/...`) and "Reserve a table"
+  (`google.com/maps/reserve/...`) pages, which list the partners, open full screen in
+  `PartnerPageActivity`, a WebView with the phone browser's own identity; Google's consent and
+  unusual-traffic pages may stay in it (`PartnerPageRoute.staysInPage`). Any other link opens in a
+  Custom Tab over the app (`ui/InAppBrowser`): an `ACTION_VIEW` with a null session extra and no
+  library, whose selector admits browsers only, so a `google.com/maps` link does not come back to Vela.
+  With "Use Vela without Google" a button goes straight to the partner's page when Google named it.
+  A page that fails offers Try again, the partner's own page and the browser; a dead renderer
+  rebuilds the screen. The page follows the app's dark theme (algorithmic darkening).
+- That page can be translated in place (`PageTranslator`). Nothing is sent before the tap: the bar
+  offers it when the page's language attribute, or without one its script and common words, is not the
+  app's language (`PageTranslatePolicy.looksForeign`), and the globe always does it. A script groups the
+  visible text by block, marks a block's inline parts with `<aN>` so a sentence is translated whole, and
+  puts each part back into its own node; later changes of the page follow, and Show original puts every
+  text back. Prices, numbers, links and names of two to four capitalized words are not sent, nor what is
+  typed into a field. `PageEngine` sends batches of lines, three requests at once, to Bing's translator
+  (`BingTranslator`: its page's token, 25 minutes) and, when that fails or takes over 2.5 s, to Google's
+  (`translateUrl`; never with "Use Vela without Google"), at most 2,500 lines per page.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
@@ -12600,7 +12621,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
   MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
-  `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
+  `myMapsViewerUrl` (`{MID}`), `translateUrl` (`{TO}`). `bingTranslatePath` (`{IG}` `{IID}`) is a path,
+  and its host is compiled in. A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `revealPaths` (`line1`, `line2`,
   `address`, `lat`, `lng`, `details`, `partsKey`: the parts object's key as a one-number path,

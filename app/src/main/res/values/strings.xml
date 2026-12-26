@@ -1827,4 +1827,15 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <!-- Google's Order online / Reserve a table page inside Vela -->
+    <string name="partner_page_error">This page could not be loaded.</string>
+    <string name="partner_page_retry">Try again</string>
+    <string name="partner_page_browser">Open in browser</string>
+    <string name="partner_page_open_provider">Open %1$s</string> <!-- format: "Open OpenTable" -->
+    <string name="partner_page_translate">Translate page</string>
+    <string name="partner_page_translate_offer">Translate this page</string>
+    <string name="partner_page_translating">Translating...</string>
+    <string name="partner_page_translated">Translated</string>
+    <string name="partner_page_show_original">Show original</string>
+    <string name="partner_page_translate_failed">Couldn\'t translate this page</string>
 </resources>
