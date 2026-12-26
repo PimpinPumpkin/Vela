@@ -99,4 +99,12 @@ class GooglePlacesTest {
         assertEquals("a bus stop is no station", list, GooglePlaces.withoutDoubles(list, listOf(rail.copy(modes = listOf("BUS"))), null))
         assertEquals("the page may know it by another name", listOf(station), GooglePlaces.withoutDoubles(list, emptyList(), cafe.copy(id = "x", name = "The Cafe")))
     }
+
+    /** Measured on screenshots: the row of King's Cross at two zooms, of Penn Station at one. */
+    @Test fun aRowOfStationMarksHasItsWidth() {
+        assertEquals(103f, StationBadges.widthPx("mark-rail+train+mark-underground", 2), 1f)
+        assertEquals(113f, StationBadges.widthPx("mark-rail+train+mark-underground", 3), 1.5f)
+        assertEquals(96f, StationBadges.widthPx("train+mark-amtrak+mark-mta", 2), 1.5f)
+        assertTrue(StationBadges.has("mark-jr+train+mark-tokyometro+mark-toei")); assertFalse(StationBadges.has("mark-rail+mark-nobody"))
+    }
 }

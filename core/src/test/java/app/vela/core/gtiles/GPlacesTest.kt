@@ -38,6 +38,16 @@ class GPlacesTest {
         assertEquals(38.55, airport.lat, 0.05); assertEquals(-121.75, airport.lng, 0.05)
     }
 
+    /** The pictures before a station's name, in their order; a picture nobody has met is left out, and a row without the station's own kind is not believed. */
+    @Test fun `a station wears the marks of its operators in one row`() {
+        fun look(kind: Int, vararg icons: Int) = GPlaces.of(TileWriter(15, 5302, 12577, extent = 4096).name(0, 581, 1853, 1856, kind, at = intArrayOf(9, 9),
+            first = icons.map { "" to it }, second = listOf("Cross" to 9), rank = 9, id = "0x1:0x9").tile()).single().look
+        assertEquals("mark-rail+train+mark-underground", look(1953, 5367, 2158, 2163))
+        assertEquals("mark-rail+mark-underground", look(1953, 5367, 77, 5349))
+        assertEquals("mark-jr", look(2002, 5341)); assertEquals("train", look(1962, 41))
+        assertEquals("the numbers have moved", "mark-underground", look(1953, 5341, 2218))
+    }
+
     @Test fun `a place without text is its icon, and keeps its name for the tap`() {
         val school = places.single { it.look == "edu" }
         assertEquals("School of Law", school.title); assertTrue(school.lines.isEmpty())
@@ -59,6 +69,17 @@ class GPlacesTest {
         val own = listOf(p("a", "Market", 14f))
         val next = listOf(p("a", "Market", 14f), p("b", "Market", 15f), p("c", "Gallery", 15f, rank = 5), p("d", "Kiosk", 16f), p("e", "Unknown", 0f), p("f", "Market", 15f, lng = 20.5))
         assertEquals(listOf("c", "f"), GPlaces.finer(own, next, 15).map { it.id })
+    }
+
+    @Test fun `a landmark brings its drawing and a station its system's sign`() {
+        val t = TileWriter(15, 5302, 12577, extent = 4096)
+            .name(0, 2123, 2185, 2242, 2245, at = intArrayOf(100, 100), first = listOf("" to 40), second = listOf("Old Tower" to 9), id = "0x3:0x1")
+            .name(0, 581, 1853, 1855, 1875, 1888, 1940, at = intArrayOf(2000, 2000), first = listOf("" to 41), second = listOf("Central" to 9), id = "0x3:0x2")
+            .name(0, 2123, 2185, 3111, 3118, at = intArrayOf(3000, 3000), first = listOf("" to 43), second = listOf("Cafe" to 9), id = "0x3:0x3")
+        val by = GPlaces.of(t.tile()).associateBy { it.title }
+        assertTrue(by.getValue("Old Tower").pic.startsWith("notre_dame_2_layer_1"))
+        assertEquals("transit-container-round-outline,paris-metro_v2", by.getValue("Central").pic)
+        assertEquals("", by.getValue("Cafe").pic)
     }
 
     @Test fun `of two of one rank the better known is placed first`() {

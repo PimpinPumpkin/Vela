@@ -22,6 +22,8 @@ class GPlace(
     val from: Float = 0f,
     /** A place Google steps back in this tile ([GName.back]). */
     val back: Boolean = false,
+    /** Google's own picture for it, a key of [GPictures]: a landmark's drawing, a station's sign. Empty: none. */
+    val pic: String = "",
 )
 
 /**
@@ -65,11 +67,26 @@ object GPlaces {
     private const val PIER = 2111
     private const val MARK_ZOOM = 15
     /** Station families: metro (2119 has Google's plain M, the others an operator's mark), light rail and tram, train, monorail, ferry (2111 plain, 2086 of an
-     *  operator), funicular, cable car, an airport's terminals, and the two operators whose mark Vela draws. Bus stops and bike docks stay with Vela's own layers. */
-    private val RAIL = mapOf(1875 to "subway", 1941 to "subway", 2116 to "train", 2119 to "metro", 2120 to "tram", 2046 to "tram", 1962 to "train", 2079 to "monorail",
+     *  operator), funicular, cable car, an airport's terminals, and the operators whose mark Vela draws. Bus stops and bike docks stay with Vela's own layers. */
+    private val RAIL = mapOf(1965 to "mark-rail", 1963 to "mark-overground", 2012 to "mark-elizabeth", 1931 to "mark-mta", 2023 to "mark-path", 2002 to "mark-jr",
+        1942 to "mark-tokyometro", 1943 to "mark-toei", 2045 to "train",
+        1875 to "subway", 1941 to "subway", 2116 to "train", 2119 to "metro", 2120 to "tram", 2046 to "tram", 1962 to "train", 2079 to "monorail",
         2086 to "ferry", 2111 to "ferry", 2112 to "funicular", 2113 to "gondola", 2114 to "monorail", 3407 to "terminal", 1953 to "mark-underground", 2027 to "mark-amtrak")
     /** Every look a [GNameKind.STATION] can have; the app has a badge for each (test). */
-    val stationLooks: Set<String> = RAIL.values.toSet()
+    val stationLooks: Set<String> get() = RAIL.values.toSet() + ICONS.values
+    /** The pictures in front of a station's name, by letter style, both kinds the tiles hold: a large station has one for each of its operators (Shinjuku: JR,
+     *  the train square, Tokyo Metro, Toei). From 1,100 stations; the numbers can move with the format, see [stationLook]. */
+    private val ICONS = mapOf(2163 to "mark-underground", 5349 to "mark-underground", 2262 to "mark-elizabeth", 8034 to "mark-elizabeth", 2528 to "mark-overground",
+        5367 to "mark-rail", 14296 to "mark-rail", 19361 to "mark-mta", 19390 to "mark-mta", 18169 to "mark-path", 25244 to "mark-amtrak", 25430 to "mark-amtrak",
+        5341 to "mark-jr", 14241 to "mark-jr", 2211 to "mark-tokyometro", 6738 to "mark-tokyometro", 2218 to "mark-toei", 6771 to "mark-toei",
+        2158 to "train", 5340 to "train", 6802 to "train", 15627 to "train", 4789 to "metro", 12158 to "metro", 6826 to "tram", 16527 to "tram")
+
+    /** A station's look by its own type, and the whole row ("mark-rail+train") where the pictures are known and its own is among them: numbers that moved say nothing. */
+    private fun stationLook(n: GName): String {
+        val own = RAIL.getValue(n.type.last { it in RAIL })
+        val row = n.main.filter { it.text.isEmpty() }.mapNotNull { ICONS[it.style] }.distinct()
+        return if (row.size > 1 && own in row) row.joinToString("+") else own
+    }
     /** Water and island names carry no type, only a letter style. These numbers can move with the format; then Vela's own water names stay. */
     private val WATER_INK = setOf(19550, 19551, 19552, 19569, 19571)
     private val ISLAND_INK = setOf(20340, 20351, 20353)
@@ -111,8 +128,10 @@ object GPlaces {
         // The mark of a terminal stands without a name too; its page brings it.
         val oneLine = title(lines, n.plain, n.hidden) ?: if (TERMINALS in n.type) "Terminal" else return@mapNotNull null
         val world = (1L shl t.z).toDouble()
+        // A landmark's drawing on a place, a system's sign on a station; neither on anything else.
+        val picture = if (kind != GNameKind.PLACE && kind != GNameKind.STATION) null else GPictures.of(n.type)?.takeIf { it.landmark == (kind == GNameKind.PLACE) }
         GPlace(
-            kind, when (kind) { GNameKind.STATION -> RAIL.getValue(n.type.last { it in RAIL }); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> "" },
+            kind, when (kind) { GNameKind.STATION -> stationLook(n); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> "" },
             oneLine, lines, local.map { it.text.trim() },
             Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + at[1] / t.extent.toDouble()) / world)))), (t.x + at[0] / t.extent.toDouble()) / world * 360 - 180,
             n.placeId, n.rank, if (kind == GNameKind.CITY) when { 1815 in n.type -> 3; 1817 in n.type -> 4; 1825 in n.type -> 5; else -> 10 } else 0,
@@ -120,6 +139,7 @@ object GPlaces {
             n.side,
             (31f - n.style / 512f).takeIf { it in 2f..22f } ?: 0f, // outside that the number is no zoom: entries Google does not draw
             n.back && kind == GNameKind.PLACE,
+            picture?.key.orEmpty(),
         )
     }.sortedByDescending { it.rank }
 

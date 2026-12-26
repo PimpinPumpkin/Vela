@@ -206,6 +206,8 @@ data class MapLabel(
     val side: Int = 0,
     /** Google's zoom from which the place has its pin, 0 when unknown. */
     val from: Float = 0f,
+    /** Google's own picture for it (a landmark's drawing, a station's sign), empty when none. */
+    val pic: String = "",
 )
 
 /** One business post: its text, when it was posted, an optional link and photo. */

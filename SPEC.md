@@ -8878,7 +8878,13 @@ the placement order, the tile's lines the label: the app's language, then the pl
   look of their own. A pin of the rarer kinds is drawn when a map first needs it.
 - **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the type of the
   basemap's own names; parks and plazas; stations, piers, cable cars and airport terminals with a badge
-  (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. Water and island names
+  (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. A station shows the marks
+  of its operators and the plain square in one row, in the tile's order (`GPlaces.stationLook`, by the
+  letter style of the pictures before its name): National Rail, London Underground, Overground and
+  Elizabeth line, New York's MTA and PATH, Amtrak, JR, Tokyo Metro and Toei. The marks are vector paths
+  in the code, the rows grow at zoom 13, 14 and 15, and the name keeps clear of the row. Those style
+  numbers can move with the format too; a row that lacks the station's own type is not believed, and the
+  station wears the one mark of its type. Water and island names
   carry only a letter style number, which can move with the format; then the basemap's stay. Bus stops,
   countries, states, rivers, street names and house numbers stay Vela's.
 - **Which places.** The first 260 by tile rank, stations counted apart (200): they rank over every museum,
@@ -8892,6 +8898,13 @@ the placement order, the tile's lines the label: the app's language, then the pl
 - **Name side.** Where the tile names a side (the second text block's field 4: 2 right, 3 left) the name has
   that one place, in a layer of its own (`vela-ambient-side`), because MapLibre takes an anchor from the
   data only without variable anchors. The other names keep the four places.
+- **Landmarks and station signs** (`GPictures`, `GooglePictures`, dial `googlePictures`, on). A record's type
+  chain names Google's own picture: a drawing for a landmark (four layers, one color each) or a system's
+  sign for a station (a container and its mark). `gtiles/pictures.tsv` holds 1,087 type codes with the
+  layer names and colors, read out of Google's style sheet. The pictures are fetched from Google's icon
+  address the first time one is on the map and kept in the app's files; none is in the app. A landmark
+  stands in the areas' layer with its name under it; a sign takes the place of Vela's plain station
+  badge (the marks Vela draws itself stay). Vela's own stop badge still wins beside a mapped rail stop.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
   basemap's points, stations and parking lots are filtered out with `within`; their sources hold
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by
@@ -13203,6 +13216,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleLatinDepartM` | 100 (`GoogleLatinNames.DEPART_M`) | 30 to 1000 | remote+adb | `NamingDials.kt` | meters of line the departure's street must share with a street Google names, by its departure or a step, to take that street's Latin name (4.2, LineNamer) |
 | `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin, and the departure's street, record Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
 | `googleRailJp` | 1 | switch | remote+adb | `GoogleWays.kt` | Japan's railways as Google's tiles number them (6.5); 0 leaves them to the basemap |
+| `googlePictures` | 1 | switch | remote+adb | `GooglePictures.kt` | Google's pictures for landmarks and station signs (6.6); 0 shows pins and plain badges |
 | `googleReqLog` | 0 | switch | adb-only | `VelaApp.kt` | logs every Google request's kind and host/path under `VelaGoogleReq` (without query parameters); read at launch |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleRoadsFar` | 1 | switch | remote+adb | `GoogleRoads.kt` | Google's own roads from zoom 9 to 15.5 out of its tiles (6.5); 0 keeps the basemap's |
