@@ -8,7 +8,7 @@ import app.vela.core.model.LatLng
  */
 internal object CameraFlight {
     /**
-     * What one camera frame carries. The padding stays the map's own. [goalLngNear] and [goalBearingNear] are set only on a start
+     * What one camera frame carries. The padding stays the map's own, but for a fit's ([padAt]). [goalLngNear] and [goalBearingNear] are set only on a start
      * that [rebase] made: the goal's longitude and bearing are then taken as the copy nearest them (the way round the flight
      * already chose), because such a start lies behind the camera and may be more than half a turn from the goal.
      */
@@ -86,6 +86,9 @@ internal object CameraFlight {
             ((from.bearing + swing * s.rest) % 360.0 + 360.0) % 360.0,
         )
     }
+
+    /** The camera padding (left, top, right, bottom) at [share] of the way from [from] to a fit's [to]. */
+    fun padAt(from: DoubleArray, to: DoubleArray, share: Double): DoubleArray = DoubleArray(4) { from[it] + (to[it] - from[it]) * share }
 
     /** From this share of the way on a flight keeps its goal: the start [rebase] works out would lie too far behind. */
     const val REAIM_UNTIL = 0.95

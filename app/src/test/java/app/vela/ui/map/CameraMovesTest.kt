@@ -1,5 +1,6 @@
 package app.vela.ui.map
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -104,5 +105,12 @@ class CameraMovesTest {
         assertFalse("to the dot: the follow would pull on from there", CameraMoves.stopsAtTouch(drive = false, toDot = true))
         assertFalse("a drive's own", CameraMoves.stopsAtTouch(drive = true, toDot = false))
         assertTrue("one that moved the map ends the rest", CameraFlight.movedAway(pose(16.0), pose(16.0, lat = 1e-4)))
+    }
+
+    @Test fun `a fit ends with its own padding`() {
+        val from = doubleArrayOf(0.0, 0.0, 0.0, 600.0)
+        val to = doubleArrayOf(140.0, 420.0, 140.0, 740.0)
+        assertArrayEquals(from, CameraFlight.padAt(from, to, CameraMoves.progress(0.0)), 1e-9)
+        assertArrayEquals(to, CameraFlight.padAt(from, to, CameraMoves.progress(1.0)), 1e-9)
     }
 }

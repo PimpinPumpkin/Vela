@@ -876,17 +876,19 @@ private fun flightTouched(drive: Boolean) {
 /** Flies to [lat], [lng], by [CameraMoves] and with the zoom, tilt and bearing the map has where none is given. */
 private fun flyTo(
     map: MapLibreMap, lat: Double, lng: Double, zoom: Double = map.cameraPosition.zoom,
-    tilt: Double = map.cameraPosition.tilt, bearing: Double = map.cameraPosition.bearing, listMove: Boolean = false, toDot: Boolean = false, onEnd: () -> Unit = {},
+    tilt: Double = map.cameraPosition.tilt, bearing: Double = map.cameraPosition.bearing, listMove: Boolean = false, toDot: Boolean = false,
+    pad: DoubleArray? = null, onEnd: () -> Unit = {},
 ) {
     val goal = CameraFlight.Pose(lat, lng, zoom, tilt, bearing)
-    flyCamera(map, CameraMoves.plan(poseOf(map.cameraPosition), goal, map.viewport(), listMove), toDot, { goal }, onEnd)
+    flyCamera(map, CameraMoves.plan(poseOf(map.cameraPosition), goal, map.viewport(), listMove), toDot, { goal }, pad, onEnd)
 }
 
 /** Flies to the view that fits [bounds] inside [pad] (left, top, right, bottom px). */
 private fun flyToFit(map: MapLibreMap, bounds: MLLatLngBounds, pad: IntArray, listMove: Boolean = false) {
     val fit = map.getCameraForLatLngBounds(bounds, pad) ?: return
     val at = fit.target ?: return
-    flyTo(map, at.latitude, at.longitude, fit.zoom, listMove = listMove)
+    // The fit's target is the middle of [bounds]; it stands in the middle of [pad] only with that padding on the camera.
+    flyTo(map, at.latitude, at.longitude, fit.zoom, listMove = listMove, pad = fit.padding)
 }
 
 /**
@@ -895,13 +897,16 @@ private fun flyToFit(map: MapLibreMap, bounds: MLLatLngBounds, pad: IntArray, li
  * where it is. A flight that starts while another is in the air takes over its speed, so the camera neither jumps nor stops. A finger
  * ends it ([flightTouched]), and so does any other camera move. It counts as a flight ([flightDepth]).
  */
-private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, toDot: Boolean, goal: () -> CameraFlight.Pose, onEnd: () -> Unit) {
+private fun flyCamera(
+    map: MapLibreMap, plan: CameraFlight.Plan, toDot: Boolean, goal: () -> CameraFlight.Pose, pad: DoubleArray? = null, onEnd: () -> Unit,
+) {
     val was = if (cameraFlight[0] != null) flightSpeed else null
     endCameraFlight()
     flightSpeed = null
     flightToDot = toDot
     map.cancelTransitions()
     var from = poseOf(map.cameraPosition)
+    val padFrom = map.cameraPosition.padding ?: DoubleArray(4)
     var aim = goal()
     var written: CameraFlight.Pose? = null
     var writtenMs = 0L
@@ -931,9 +936,12 @@ private fun flyCamera(map: MapLibreMap, plan: CameraFlight.Plan, toDot: Boolean,
             }
         }
         last = f
-        val course = CameraFlight.poseAt(from, aim, plan.curve(f), floor)
+        val sample = plan.curve(f)
+        val course = CameraFlight.poseAt(from, aim, sample, floor)
         val p = if (still || drift == null) course else drift.at(course, (now - startMs).toDouble())
-        map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(MLLatLng(p.lat, p.lng)).zoom(p.zoom).tilt(p.tilt).bearing(p.bearing).build()))
+        val camera = CameraPosition.Builder().target(MLLatLng(p.lat, p.lng)).zoom(p.zoom).tilt(p.tilt).bearing(p.bearing)
+        if (pad != null) camera.padding(CameraFlight.padAt(padFrom, pad, sample.rest))
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(camera.build()))
         val at = poseOf(map.cameraPosition) // read back: a bound MapLibre put on this write is not another move
         if (before != null && now > writtenMs) flightSpeed = CameraFlight.speed(before, at, (now - writtenMs).toDouble())
         written = at
