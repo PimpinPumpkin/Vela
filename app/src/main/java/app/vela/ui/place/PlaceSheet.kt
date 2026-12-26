@@ -5069,13 +5069,17 @@ private fun HoursSection(
                 tint = dim,
             )
             Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.place_hours),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = ink,
-                maxLines = 1,
-            )
+            // A place with more hour sets than the week (a kitchen, delivery, a drive-through, departments) says so.
+            Column {
+                Text(
+                    stringResource(R.string.place_hours),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = ink,
+                    maxLines = 1,
+                )
+                if (departments.isNotEmpty()) Text(stringResource(R.string.place_see_more_hours), style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1)
+            }
             Spacer(Modifier.weight(1f))
             if (!expanded) {
                 days.firstOrNull()?.let {
@@ -5093,7 +5097,7 @@ private fun HoursSection(
                 }
             }
             Icon(
-                if (expanded) Sym.ExpandLess else Sym.ExpandMore,
+                if (expanded) Sym.ExpandLess else if (departments.isNotEmpty()) Sym.ChevronRight else Sym.ExpandMore,
                 contentDescription = if (expanded) stringResource(R.string.place_collapse_hours) else stringResource(R.string.place_expand_hours),
                 tint = dim,
             )

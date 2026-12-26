@@ -524,6 +524,10 @@ collapsing a label that repeats itself across a separator to one;
 `OpeningHours` strips the label before it parses the times. Google's live status string stays
 primary, because only it reflects an owner's one-off closure.
 
+A place with other hour sets (Kitchen, Delivery, Drive-through, a store's departments) says "See more
+hours" under "Hours" on the closed card, with an arrow to the right; opening the card lists every set
+with its own status.
+
 ### 3.4 Directions response
 
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
