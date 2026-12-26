@@ -198,7 +198,7 @@ object RestaurantGuru {
 
     /** One request. Null when there is no answer to read, and after a refusal the pause has begun. */
     private fun get(client: OkHttpClient, c: Calibration, url: String, json: Boolean, referer: String = SITE): String? {
-        val req = Request.Builder().url(url).header("User-Agent", c.userAgent).header("Accept-Language", "en-US,en;q=0.9").header("Referer", referer)
+        val req = Request.Builder().url(url).header("User-Agent", c.userAgent).header("Accept-Language", "en-US,en;q=0.9").header("Referer", headerValue(referer))
         // The search and the lists are what the site's own page loads as JSON, and are asked for as it does.
         if (json) req.header("X-Requested-With", "XMLHttpRequest").header("Accept", "application/json")
         return client.newCall(req.build()).execute().use { r ->
