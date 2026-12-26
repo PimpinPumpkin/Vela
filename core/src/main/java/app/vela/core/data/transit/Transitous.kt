@@ -1192,6 +1192,46 @@ object Transitous {
         return stop.copy(stopId = one.stopId, lat = one.lat, lon = one.lon, curbs = left)
     }
 
+    private const val ON_GOOGLE_M = 35.0
+    private const val SAME_CORNER_M = 25.0
+    private const val TWIN_M = 80.0
+
+    /** [at]: where each of the feeds' bus stops is drawn, null for one that would stand on top of a stop Google marks. [only]: Google's stops the feeds have none for. */
+    class Placed(val at: List<app.vela.core.model.LatLng?>, val only: List<app.vela.core.gtiles.GStop>)
+
+    /** The bus stops of both sources as one set: the feeds' on Google's marks, Google's own added, no icon on top of another. */
+    fun placeStops(feed: List<app.vela.core.model.LatLng>, google: List<app.vela.core.gtiles.GStop>): Placed {
+        val moved = onGoogle(feed, google.map { it.at })
+        val at = moved.mapIndexed { i, p ->
+            val onMark = p !== feed[i]
+            if (!onMark && google.any { distM(p.lat, p.lng, it.at.lat, it.at.lng) <= SAME_CORNER_M }) null else p
+        }
+        return Placed(at, google.filter { g -> moved.none { it === g.at } })
+    }
+
+    /** Each of the feeds' stops at the place Google's tiles give it: the nearest of [google] within reach, one to one, the closest pairs first; the feed's own
+     *  place where the tiles have none. */
+    fun onGoogle(stops: List<app.vela.core.model.LatLng>, google: List<app.vela.core.model.LatLng>): List<app.vela.core.model.LatLng> {
+        if (google.isEmpty()) return stops
+        val pairs = ArrayList<Triple<Int, Int, Double>>()
+        for ((i, s) in stops.withIndex()) for ((j, g) in google.withIndex()) {
+            val d = distM(s.lat, s.lng, g.lat, g.lng)
+            if (d <= ON_GOOGLE_M) pairs += Triple(i, j, d)
+        }
+        val out = stops.toMutableList()
+        val moved = HashSet<Int>(); val taken = HashSet<Int>()
+        for ((i, j, _) in pairs.sortedBy { it.third }) if (i !in moved && j !in taken) { out[i] = google[j]; moved += i; taken += j }
+        return out
+    }
+
+    /** The feeds' stop that is Google's [stop]: the nearest of the same name within reach, with its board. */
+    fun sameNamed(stop: MapStop, among: List<MapStop>): MapStop? {
+        val key = stopKey(stop.name)
+        return among.flatMap { st -> if (st.curbs.isEmpty()) listOf(st) else st.curbs.indices.map { curbOf(st, it) } }
+            .filter { stopKey(it.name) == key && distM(it.lat, it.lon, stop.lat, stop.lon) <= TWIN_M }
+            .minByOrNull { distM(it.lat, it.lon, stop.lat, stop.lon) }
+    }
+
     /** One icon for a group: at its real stop nearest their middle ([oneOf]), with every mode of every member; bus stops keep
      *  their own places too ([MapStop.curbs]). Its
      *  board ids are the members' parent or own ids, the most used first, so a station with many

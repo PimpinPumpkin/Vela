@@ -7,6 +7,7 @@ import app.vela.core.data.transit.Transitous
 import app.vela.core.gtiles.GNameKind
 import app.vela.core.gtiles.GPlace
 import app.vela.core.gtiles.GPlaces
+import app.vela.core.gtiles.GStop
 import app.vela.core.gtiles.GTileDecoder
 import app.vela.core.gtiles.GTileKey
 import app.vela.core.gtiles.GTileSource
@@ -41,6 +42,8 @@ internal object GooglePlaces {
         val z: Int, val box: GoogleAreasPlan.Box, val tiles: Set<GTileKey>, val places: List<Place>, val dots: Set<GTileKey> = emptySet(),
         /** The tiles under the screen itself, without the ring round it. */
         val need: GoogleAreasPlan.Box = box,
+        /** Where those tiles mark bus stops ([GoogleStops]). */
+        val stops: List<GStop> = emptyList(),
     ) {
         fun holds(at: LatLng, zoom: Double): Boolean {
             val x = GoogleAreasPlan.worldX(at.lng); val y = GoogleAreasPlan.worldY(at.lat)
@@ -57,6 +60,7 @@ internal object GooglePlaces {
 
     private val names = LruCache<GTileKey, List<GPlace>>(200)
     private var namesLang = ""
+    private val busStops = LruCache<GTileKey, List<GStop>>(200)
 
     init { GPlaces.onUnknown = { Log.i(TAG, "place type $it is not known: neutral pin") } }
 
@@ -77,8 +81,9 @@ internal object GooglePlaces {
     /** Worker: the places of a level and the dots of the finer tiles [next], or null when a tile of the view is missing or not understood. [below]: the tiles one
      *  zoom finer that are asked for anyway; the places Google already writes at this zoom out of them join ([GPlaces.finer]). */
     fun read(tiles: GTileSource, level: GoogleAreasPlan.Level, next: List<GTileKey>, lang: String, below: List<GTileKey> = emptyList()): Shown? {
-        if (lang != namesLang) { names.evictAll(); namesLang = lang }
-        fun of(k: GTileKey): List<GPlace>? = names.get(k) ?: tiles.tile(lang, k)?.let(GTileDecoder::decode)?.let(GPlaces::of)?.also { names.put(k, it) }
+        if (lang != namesLang) { names.evictAll(); busStops.evictAll(); namesLang = lang }
+        fun of(k: GTileKey): List<GPlace>? = names.get(k)
+            ?: tiles.tile(lang, k)?.let(GTileDecoder::decode)?.let { t -> busStops.put(k, GPlaces.busStops(t)); GPlaces.of(t) }?.also { names.put(k, it) }
         val view = level.view.map { of(it) ?: return null }
         // The ring round the view joins only when it is whole: the covered part must stay one rectangle.
         val ring = level.wide.filter { it !in level.view }.map(::of)
@@ -90,7 +95,8 @@ internal object GooglePlaces {
         val fine = next.mapNotNull { k -> of(k)?.let { k to it } }.toMap()
         val dots = GPlaces.dots(all, fine) { PlacePins.tileDot(it).isNotEmpty() }.take(MAX_DOTS)
         val standing = capped(GPlaces.standing(own, all, level.z))
-        return Shown(level.z, GoogleAreasPlan.boxOf(covered), covered, standing.map { placeOf(it) } + dots.map { placeOf(it, DOT) }, next.toSet(), GoogleAreasPlan.boxOf(level.view.toSet()))
+        return Shown(level.z, GoogleAreasPlan.boxOf(covered), covered, standing.map { placeOf(it) } + dots.map { placeOf(it, DOT) }, next.toSet(), GoogleAreasPlan.boxOf(level.view.toSet()),
+            covered.flatMap { busStops.get(it).orEmpty() }.distinctBy { it.id })
             .also { Log.i(TAG, "places: ${all.size} in ${covered.size} tiles z${level.z}, ${more.size} of them finer, ${dots.size} dots in ${fine.size} of ${next.size} finer tiles") }
     }
 
@@ -111,6 +117,13 @@ internal object GooglePlaces {
     )
 
     fun markerOf(p: Place): MapMarker? = p.mapLabel?.let { MapMarker(p.name, p.location, prominence = it.rank / 1000.0, google = it) }
+
+    /** The zoom from which Google shows the rail stop [st], by its station beside it in the tiles; 0 where they have none. */
+    fun stationFrom(st: Transitous.MapStop, places: List<Place>): Float {
+        val here = LatLng(st.lat, st.lon)
+        return places.filter { it.mapLabel?.kind == GNameKind.STATION.name && it.location.distanceTo(here) < STATION_TWIN_M }
+            .minOfOrNull { it.mapLabel?.from ?: 0f } ?: 0f
+    }
 
     /** [places] without what the map already shows: the stations Vela's own stop layer marks (its badge opens the departures at once), and the open place. */
     fun withoutDoubles(places: List<Place>, stops: List<Transitous.MapStop>, open: Place?): List<Place> {

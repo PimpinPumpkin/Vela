@@ -5,6 +5,9 @@ import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.sinh
 
+/** A bus stop as Google's tile marks it, at its curb. [from]: the zoom of the MAP from which Google's screen shows it ([GPlaces.stopFrom]). */
+data class GStop(val at: app.vela.core.model.LatLng, val name: String, val id: String, val from: Float = 0f)
+
 /** What a point name of a [GTile] is on the map. AREA: a name without an icon (a park, a plaza, an airport's ground close in). */
 enum class GNameKind { PLACE, STATION, CITY, HOOD, WATER, ISLAND, AREA }
 
@@ -99,6 +102,35 @@ object GPlaces {
         }
     }
 
+    private const val BUS_STOP = 2110
+
+    /**
+     * The first zoom of the MAP (Google's less one) for a stop or station, out of its record's number: Google shows it from the next WHOLE zoom of its own. Half of
+     * the records (type 1856, often a second one of the same stop) carry 16384 more in that field, which reads as 32 zooms less, and begin one zoom before they
+     * stand. At Google's zoom 16 it drew 20 of 31 stops that begin at 15.5 and 11 of 146 that begin at 16.5 (seven cities). Any other number: the map's 16.
+     */
+    fun stopFrom(from: Float): Float = if (from in 2f..22f) kotlin.math.ceil(from) - UNDER else if (from + 32 in 2f..22f) kotlin.math.ceil(from + 33) - UNDER else 16f
+
+    /** One zoom to the map's, and a little under the whole one, which a camera rarely meets exactly. */
+    private const val UNDER = 1.05f
+
+    /** As [stopFrom], of a record: one of the second kind (1856) without the flag stands two zooms later (none of 32 at Google's 17 that begin at 15.6 to 15.8). */
+    private fun stopFrom(n: GName): Float = (31f - n.style / 512f).let { z -> stopFrom(z) + if (1856 in n.type && z in 2f..22f) 2f else 0f }
+
+    /** The bus stops a tile marks, each at its own curb. Two marks of one stop are one, the earlier. */
+    fun busStops(t: GTile): List<GStop> {
+        val world = (1L shl t.z).toDouble()
+        return t.names.mapNotNull { n ->
+            val at = n.at ?: return@mapNotNull null
+            if (STATIONS !in n.type || BUS_STOP !in n.type || at[0] !in 0 until t.extent || at[1] !in 0 until t.extent) return@mapNotNull null
+            val id = n.placeId ?: return@mapNotNull null
+            val spot = app.vela.core.model.LatLng(
+                Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + at[1] / t.extent.toDouble()) / world)))), (t.x + at[0] / t.extent.toDouble()) / world * 360 - 180,
+            )
+            GStop(spot, n.hidden ?: n.plain ?: "", id, stopFrom(n))
+        }.sortedBy { it.from }.distinctBy { it.id }
+    }
+
     /** Every place and name of a tile that stands at a point inside it, the first placed first. A name over the border comes with the tile it stands in. */
     fun of(t: GTile): List<GPlace> = t.names.mapNotNull { n ->
         val at = n.at ?: return@mapNotNull null
@@ -118,7 +150,8 @@ object GPlaces {
             n.placeId, n.rank, if (kind == GNameKind.CITY) when { 1815 in n.type -> 3; 1817 in n.type -> 4; 1825 in n.type -> 5; else -> 10 } else 0,
             n.style - 512 * (31 - t.z),
             n.side,
-            (31f - n.style / 512f).takeIf { it in 2f..22f } ?: 0f, // outside that the number is no zoom: entries Google does not draw
+            // A station's sign begins where a stop's would; for every other name a number outside the range is no zoom: entries Google does not draw.
+            if (kind == GNameKind.STATION) stopFrom(n) else (31f - n.style / 512f).takeIf { it in 2f..22f } ?: 0f,
             n.back && kind == GNameKind.PLACE,
         )
     }.sortedByDescending { it.rank }

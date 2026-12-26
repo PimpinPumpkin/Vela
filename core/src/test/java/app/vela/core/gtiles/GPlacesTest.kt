@@ -166,4 +166,22 @@ class GPlacesTest {
         assertEquals(listOf("Example Airport", "International airport", 3.8, 2578, "Sacramento, CA"), listOf(d.name, d.category, d.rating, d.reviewCount, d.address))
         assertNull(PlaceById.asSearchReply(GoogleResponse.parse("[null,[],null]")))
     }
+
+    /** A stop's record: [zoom] as the tile says it, [flag] the second kind's extra, which reads as 32 zooms less. */
+    private fun stop(id: String, x: Int, zoom: Float, flag: Boolean = false, second: Boolean = flag) = GName(
+        intArrayOf(0, 581, 1853, if (second) 1856 else 1855, 2110, 2121), ((31f - zoom) * 512).toInt() + if (flag) 16384 else 0, 1,
+        emptyList(), emptyList(), intArrayOf(x, 5), null, id, "Elm St",
+    )
+
+    @Test fun `bus stops come off a tile with the zoom Google begins to show each at`() {
+        // Two records of one stop, one with the flag; a stop a zoom later; a record of the second kind without the flag; a metro station, which is no bus stop.
+        val station = GName(intArrayOf(0, 581, 1853, 1962), 9000, 1, emptyList(), emptyList(), intArrayOf(200, 5), null, "rail", "Elm St")
+        val got = GPlaces.busStops(GTile(17, 5, 5, 1024, emptyList(), emptyList(), listOf(
+            stop("a", 5, 15.48f), stop("a", 5, 14.48f, flag = true), stop("b", 60, 16.48f), stop("c", 90, 15.7f, second = true), stop("off", 2000, 15.5f), station,
+        )))
+        assertEquals("the map's zoom, one less than Google's, each stop once, the earliest first", listOf("a" to 15, "b" to 16, "c" to 17), got.map { it.id to Math.round(it.from) })
+        assertTrue("just under the whole zoom, not over it", got.all { it.from < Math.round(it.from) })
+        assertEquals("Elm St", got[0].name)
+        assertEquals(16f, GPlaces.stopFrom(-40f), 0f)
+    }
 }

@@ -12164,6 +12164,12 @@ class MapViewModel @Inject constructor(
      *  DIRECTLY by stop id - no Google resolution, no name correlation. */
     fun onTransitStopTap(stop: app.vela.core.data.transit.Transitous.MapStop) {
         if (_state.value.navigating) return // dead during a live drive, like onPoiTap
+        if (stop.stopId.startsWith("gt:")) { // only Google's tiles have it
+            // The feeds' stop of that name nearby has the board; else Google's own place for the tile's id.
+            app.vela.core.data.transit.Transitous.sameNamed(stop, _state.value.transitStops)?.let { onTransitStopTap(it.copy(lat = stop.lat, lon = stop.lon)); return }
+            openTilePlace(Place(id = stop.stopId, name = stop.name, location = app.vela.core.model.LatLng(stop.lat, stop.lon), category = "Bus stop", featureId = stop.stopId.removePrefix("gt:")))
+            return
+        }
         val placeholder = Place(
             id = "gtfs:${stop.stopId}",
             name = stop.name,

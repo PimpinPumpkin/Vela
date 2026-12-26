@@ -1144,4 +1144,29 @@ class TransitousTest {
         assertTrue(Transitous.intercityOnly(ms("us-Amtrak_LAX", null, 0.0, 0.0, "LONG_DISTANCE,BUS", "Los Angeles")))
         assertTrue(!Transitous.intercityOnly(ms("gb-national-rail_9100KNGX2", null, 0.0, 0.0, "LONG_DISTANCE,REGIONAL_RAIL,SUBURBAN", "London Kings Cross")))
     }
+
+    private fun at(lat: Double, lng: Double) = app.vela.core.model.LatLng(lat, lng)
+
+    @Test fun `stops stand where Google marks them, one to one, else where the feed says`() {
+        val feed = listOf(at(38.57500, -121.48000), at(38.57503, -121.48000), at(38.58000, -121.48000))
+        val google = listOf(at(38.57520, -121.48010), at(38.57490, -121.47990))
+        val placed = Transitous.onGoogle(feed, google)
+        assertEquals(setOf(google[0], google[1]), placed.take(2).toSet())
+        assertEquals(feed[2], placed[2])
+    }
+
+    @Test fun `a stop only Google has is drawn, a second one on its corner is not`() {
+        val google = listOf(app.vela.core.gtiles.GStop(at(38.57500, -121.48000), "J St", "0x1:0x1"), app.vela.core.gtiles.GStop(at(38.57600, -121.48000), "K St", "0x1:0x2"))
+        val both = Transitous.placeStops(listOf(at(38.57501, -121.48000), at(38.57506, -121.48000)), google)
+        assertEquals(listOf(google[0].at, null), both.at)
+        assertEquals(listOf("0x1:0x2"), both.only.map { it.id })
+    }
+
+    @Test fun `a tap on Google's stop finds the feed's stop of that name nearby`() {
+        val tile = Transitous.MapStop(name = "5th St & D St", stopId = "gt:0x1:0x1", lat = 38.5450, lon = -121.7400, modes = listOf("BUS"))
+        val near = Transitous.MapStop(name = "5th St & D St", stopId = "a_1", lat = 38.5453, lon = -121.7400, modes = listOf("BUS"))
+        val far = near.copy(stopId = "a_2", lat = 38.5470)
+        assertEquals("a_1", Transitous.sameNamed(tile, listOf(far, near))?.stopId)
+        assertNull(Transitous.sameNamed(tile, listOf(far, near.copy(name = "6th St & D St"))))
+    }
 }

@@ -123,7 +123,10 @@ internal object GooglePlaceLayers {
         )
         val under = listOf(ambient)
         put(style, badge(LOT, "LOT", FONT, NAME_SP, left = false), below = under)
-        put(style, badge(STATION, GNameKind.STATION.name, FONT, NAME_SP, left = true), above = ambient) // these three over the pins, as Google ranks them
+        val stations = badge(STATION, GNameKind.STATION.name, FONT, NAME_SP, left = true)
+        // The tiles name every station long before Google's screen shows it: nine places had 117 signs at its zoom 13 where it drew 12.
+        if (GoogleStops.enabled()) stations.setFilter(Expression.all(checkNotNull(stations.filter), Expression.lte(Expression.get("from"), Expression.zoom())))
+        put(style, stations, above = ambient) // these three over the pins, as Google ranks them
         // An airport terminal's mark stands ON its point, its name beside its middle.
         put(style, badge(TERMINAL, "TERMINAL", FONT, NAME_SP, left = true, rise = -0.9f)
             .withProperties(PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM)), above = ambient)
@@ -157,6 +160,7 @@ internal object GooglePlaceLayers {
                 if (l.local.isNotEmpty()) addStringProperty("loc", (if (l.text.isEmpty()) "" else "\n") + l.local)
                 addNumberProperty("rank", l.size)
                 addNumberProperty("sort", sortBand(m.prominence))
+                addNumberProperty("from", l.from)
                 addNumberProperty(indexProp, i)
                 when (l.kind) {
                     GNameKind.STATION.name -> addStringProperty("icon", StationBadges.image(l.look))

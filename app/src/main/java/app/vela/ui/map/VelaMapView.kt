@@ -573,6 +573,8 @@ private var lastFlockControls: List<app.vela.core.data.TrafficControl>? = null
 private var lastAppliedFlock: List<app.vela.core.data.AlprCamera>? = null
 private var lastAppliedSpeedCams: List<app.vela.core.data.SpeedCamera>? = null
 private var lastAppliedTransitStops: List<app.vela.core.data.transit.Transitous.MapStop>? = null
+private var lastStopPlaces: GooglePlaces.Shown? = null // Google's tiles the stop layer's points were made with
+private var lastStopMarks: List<app.vela.core.gtiles.GStop> = emptyList()
 
 /** One saved place drawn on the browse map (issue #171): its list's icon key + color. */
 data class SavedPin(val lat: Double, val lng: Double, val icon: String, val color: Long, val iconUrl: String? = null, val name: String = "")
@@ -4794,8 +4796,17 @@ fun VelaMapView(
                             ?.let { st -> bikeStationTap.value(st); return@handleTap true }
                     }
                     if (gtfsStop != null && (business == null || screenDist2(gtfsStop) < screenDist2(business))) {
+                        val drawn = gtfsStop.geometry() as? Point // the pin goes where the icon stands
+                        if (gtfsStop.hasProperty("gid") && drawn != null) { // a stop only Google's tiles have
+                            transitStopTap.value(app.vela.core.data.transit.Transitous.MapStop(
+                                name = gtfsStop.getStringProperty("name"), stopId = "gt:" + gtfsStop.getStringProperty("gid"),
+                                lat = drawn.latitude(), lon = drawn.longitude(), modes = listOf("BUS"),
+                            ))
+                            return@handleTap true
+                        }
                         transitStopsNow.value.getOrNull(gtfsStop.getNumberProperty(TRANSIT_STOP_INDEX_PROP).toInt())?.let { st ->
-                            transitStopTap.value(app.vela.core.data.transit.Transitous.curbOf(st, gtfsStop.getNumberProperty("curb")?.toInt() ?: -1))
+                            val tapped = app.vela.core.data.transit.Transitous.curbOf(st, gtfsStop.getNumberProperty("curb")?.toInt() ?: -1)
+                            transitStopTap.value(if (drawn == null) tapped else tapped.copy(lat = drawn.latitude(), lon = drawn.longitude()))
                             return@handleTap true
                         }
                     }
@@ -7261,12 +7272,8 @@ PropertyFactory.iconPadding(2f),
                 // basemap's. Stations show from the fetch on (issue #999), where the basemap's own
                 // stations step aside for them.
                 setMinZoom(15f)
-                setFilter(
-                    Expression.any(
-                        Expression.neq(Expression.get("kind"), Expression.literal("bus")),
-                        Expression.gte(Expression.zoom(), Expression.literal(16f)),
-                    ),
-                )
+                // Where Google's tiles are read, a stop it lists begins at the zoom its record names instead.
+                setFilter(GoogleStops.filter())
                 setProperties(
                     // A station where a subway or a train calls wears its glyph; a bus stop the bus.
                     // Stations place first, so their names win a crowded corner (issue #900).
@@ -11930,23 +11937,16 @@ private fun applyData(
         lastAppliedSpeedCams = speedCameras
     }
 
-    // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler.
-    if (transitStops != lastAppliedTransitStops) {
-        val stopsFc = FeatureCollection.fromFeatures(
-            // Bus stops behind one icon are drawn each at its own curb, never at a point between them.
-            transitStops.flatMapIndexed { i, st ->
-                st.curbs.ifEmpty { listOf(st) }.mapIndexed { n, at ->
-                    Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)).apply {
-                        addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
-                        addNumberProperty("curb", if (st.curbs.isEmpty()) -1 else n)
-                        addStringProperty("name", st.name)
-                        addStringProperty("kind", stopKind(st.modes))
-                    }
-                }
-            },
-        )
-        style.getSourceAs<GeoJsonSource>(TRANSIT_STOPS_SRC)?.setGeoJson(stopsFc)
+    // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler. Bus stops behind one icon are drawn
+    // each at its own curb, never at a point between them, and on Google's marks where its tiles are read ([GoogleStops]).
+    val shown = GooglePlaces.latest.takeIf { GoogleStops.enabled() }
+    val marks = GoogleStops.marks(shown)
+    if (transitStops != lastAppliedTransitStops || shown !== lastStopPlaces || marks != lastStopMarks) {
+        val spots = GoogleStops.spots(transitStops, marks, shown?.places.orEmpty())
+        style.getSourceAs<GeoJsonSource>(TRANSIT_STOPS_SRC)?.setGeoJson(FeatureCollection.fromFeatures(GoogleStops.features(spots, TRANSIT_STOP_INDEX_PROP)))
         lastAppliedTransitStops = transitStops
+        lastStopPlaces = shown
+        lastStopMarks = marks
     }
     // While the canonical layer has coverage here, hide the basemap's own OSM bus icons (class
     // "bus" in poi_transit) so the same stop can't draw twice at slightly different corners;
@@ -12560,8 +12560,8 @@ private fun osmStationTextField(): Expression {
 /** Which of the basemap's bus stops and stations draw: none that Vela's stop layer or Google's tiles draw too. */
 private fun applyStationFilters(style: Style, transitStops: List<app.vela.core.data.transit.Transitous.MapStop>) {
     val hideOsmBus = transitStops.isNotEmpty()
-    // Google's stations stand inside its tiles' rectangle; its bus stops are not drawn, so the basemap's stay.
-    val railOutside = GooglePlaceLayers.exclude?.let { Expression.any(it, Expression.eq(Expression.get("class"), Expression.literal("bus"))) }
+    // Google's stations stand inside its tiles' rectangle, and its bus stops with the stop layer ([GoogleStops]); without that the basemap's stay.
+    val railOutside = GooglePlaceLayers.exclude?.let { if (GoogleStops.enabled()) it else Expression.any(it, Expression.eq(Expression.get("class"), Expression.literal("bus"))) }
     if (hideOsmBus != lastTransitBusHidden || GooglePlaceLayers.revision != lastStationRevision) {
         runCatching {
             (style.getLayer("poi_transit") as? SymbolLayer)?.let { poi ->
