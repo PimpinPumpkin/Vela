@@ -1,6 +1,7 @@
 package app.vela.core.util
 
 import app.vela.core.model.LatLng
+import app.vela.core.safety.SafetyCountryOutlines
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,6 +29,24 @@ class SingleZoneCountryTest {
         assertNull(id(-33.8688, 151.2093)) // Sydney, Australia
         assertNull(id(-6.2088, 106.8456)) // Jakarta, Indonesia
         assertNull(id(28.3949, -16.5000)) // Tenerife: Spain's outline also holds the Canaries, so Spain is out
+    }
+
+    /** Natural Earth's default file draws Crimea with Russia and puts Narva and Heihe on the Russian bank of their rivers: both outline files are corrected there. */
+    @Test fun crimeaNarvaAndHeiheLieInTheirCountries() {
+        for ((lat, lng, iso) in listOf(
+            Triple(44.9521, 34.1024, "UA"), Triple(45.3531, 36.4743, "UA"), Triple(44.6167, 33.5254, "UA"), // Simferopol, Kerch, Sevastopol
+            Triple(45.3570, 36.6150, "UA"), Triple(45.3400, 36.6750, "RU"), Triple(45.2126, 36.7167, "RU"), // Port Krym; Port Kavkaz and Taman across the strait
+            Triple(59.3797, 28.1791, "EE"), Triple(59.3764, 28.2233, "RU"), // Narva, Ivangorod
+            Triple(50.2451, 127.5286, "CN"), Triple(50.2907, 127.5272, "RU"), // Heihe, Blagoveshchensk
+        )) {
+            assertEquals("$lat,$lng", iso, SafetyCountryOutlines.isoAt(lat, lng))
+        }
+        for ((lat, lng, iso) in listOf(Triple(44.9521, 34.1024, "UA"), Triple(59.3797, 28.1791, "EE"), Triple(50.2451, 127.5286, "CN")))
+            assertTrue(iso, iso in SafetyCountryOutlines.landInView(lat - 0.05, lng - 0.05, lat + 0.05, lng + 0.05, 1500).keys)
+        assertEquals("Europe/Tallinn", id(59.3797, 28.1791))
+        // Ukraine, Russia and China keep more than one clock, so nothing is guessed there: Crimea's clocks show Moscow's time.
+        assertNull(id(44.9521, 34.1024))
+        assertNull(id(50.2451, 127.5286))
     }
 
     @Test fun capitals() {

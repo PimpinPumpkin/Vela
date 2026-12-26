@@ -527,7 +527,8 @@ now filter and "Include places opening soon" (`PlaceZones.localClock`), and the 
 closes before you arrive. For a place no reply has described, the sheet uses the one zone of the
 country it lies in (`SingleZoneCountry`: 150 countries and territories with a single clock, placed by
 the Natural Earth outlines of `SafetyCountryOutlines`), else the phone's clock. A country with several
-zones is not in that table.
+zones is not in that table. Both outline files are corrected in three places against Natural Earth's default: Crimea
+lies in Ukraine (by Natural Earth's Ukrainian file), Narva in Estonia and Heihe in China (by geoBoundaries).
 
 ### 3.3 Hours node
 
