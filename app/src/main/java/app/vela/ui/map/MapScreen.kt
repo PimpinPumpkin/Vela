@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -166,6 +167,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import app.vela.ui.nav.ArrivalSummary
 import app.vela.ui.nav.ManeuverBanner
+import app.vela.ui.nav.navGlow
 import app.vela.ui.nav.NavControls
 import app.vela.ui.nav.StepsSheet
 import app.vela.ui.StatusText
@@ -224,10 +226,10 @@ private const val PUCK_LABEL_GAP_PX = NavFraming.ARROW_BELOW_PX
  *  bottom-left corner: the box's height plus its 16 dp margin and a couple of dp of air. */
 private val SPEED_BOX_LIFT_DP = 78.dp
 
-/** The nav FAB column: a stack of 56 dp buttons hard against the right edge with this much air
- *  outside it. VelaMapView steps MapLibre's compass in by [NAV_FAB_COLUMN_DP] in landscape so the
+/** The nav FAB column: a stack of 56 dp buttons against the right edge with this much air
+ *  outside it, at most ([app.vela.ui.nav.NavButtonLook.edge]). VelaMapView steps MapLibre's compass in by [NAV_FAB_COLUMN_DP] in landscape so the
  *  two cannot overlap, which is the only reason these are shared constants rather than literals. */
-internal val NAV_FAB_EDGE_DP = 16.dp
+internal val NAV_FAB_EDGE_DP = 20.dp
 internal val NAV_FAB_COLUMN_DP = 56.dp + NAV_FAB_EDGE_DP
 
 // The route chooser's body cap on short screens (issue #400): the map strip that must stay
@@ -1548,7 +1550,7 @@ fun MapScreen(
         // (the sheet reaches the turn banner; they would sit on top of it).
         if (state.navigating && state.results.isEmpty() && !state.showSteps && !state.editingStops) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = app.vela.ui.nav.NavButtonLook.column(landscapeChrome),
                 // END, not centered: the hold control grows to the LEFT when its mute button slides
                 // out, and a centered column re-centers every sibling on the new width - so opening
                 // it slid the recenter, overview and search buttons sideways (user 2026-09-18).
@@ -1560,7 +1562,7 @@ fun MapScreen(
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     // Landscape: the bar is in the left column, so the buttons go to the bottom edge.
-                    .padding(end = NAV_FAB_EDGE_DP, bottom = if (landscapeChrome) 16.dp else navBarClearance)
+                    .padding(end = app.vela.ui.nav.NavButtonLook.edge(landscapeChrome), bottom = if (landscapeChrome) 16.dp else navBarClearance)
                     .popIn()
                     .onGloballyPositioned { navFabTopPx.intValue = it.boundsInWindow().top.toInt() },
             ) {
@@ -1574,10 +1576,9 @@ fun MapScreen(
                         if (state.inNavOverview) { vm.recenterNav(); navRecenterTick++ }
                         else { vm.navOverview(); navOverviewTick++ }
                     },
-                    modifier = Modifier.dpadHighlight(CircleShape),
                 ) {
                     if (state.inNavOverview) Icon(Sym.ZoomInMap, contentDescription = stringResource(R.string.mapscreen_recenter))
-                    else Icon(Sym.ZoomOutMap, contentDescription = stringResource(R.string.nav_overview))
+                    else Icon(Sym.AltRoute, contentDescription = stringResource(R.string.nav_overview))
                 }
                 // With pause in the bar, this slot is plain mute: one button, one meaning, no
                 // pop-out to reach past. Otherwise the two hold controls share one button here
@@ -1605,7 +1606,6 @@ fun MapScreen(
                         navSearchOpen = !navSearchOpen
                         if (!navSearchOpen) focusManager.clearFocus()
                     },
-                    modifier = Modifier.dpadHighlight(CircleShape),
                 ) { Icon(Sym.Search, contentDescription = stringResource(R.string.place_search_along_route)) }
             }
         }
@@ -6836,8 +6836,8 @@ private fun SpeedWidget(
         NavChromeEdges.speedTopPx = at.y.roundToInt()
         NavChromeEdges.speedRightPx = speedBoxRightPx.intValue
     }
-    val dark = isAppInDarkTheme()
-    val amoled = isAppInAmoled()
+    // It stands on the map, so it follows the map's light or dark and not the app's.
+    val dark = app.vela.ui.theme.isMapDark()
     // Smooth the DISPLAYED speed (Google shows the fused estimate, not each raw doppler sample - the
     // raw 1 Hz readout flickered 59/60/61 at a steady cruise), with a small deadband so a stop reads
     // a clean 0 instead of 1 mph jitter.
@@ -6857,61 +6857,53 @@ private fun SpeedWidget(
     val (value, unit) = formatSpeed(shownSpeed)
     val speedDisp = if (imperial) shownSpeed * 2.236936f else shownSpeed * 3.6f
     val limitDisp = limitKmh?.let { formatSpeedLimit(it).first }
-    val tol = if (imperial) 3f else 5f
-    val over = limitDisp != null && speedDisp > limitDisp + tol
-    val overColor = Color(0xFFE8514A)
-    val signInk = Color(0xFF202124)
+    val rectSign = app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)
+    val speedColor by androidx.compose.animation.animateColorAsState(
+        when (SpeedBoxLook.state(value, limitDisp, imperial)) {
+            SpeedBoxLook.State.OVER -> SpeedBoxLook.OVER
+            SpeedBoxLook.State.AT_LIMIT -> if (dark) SpeedBoxLook.WARN_DARK else SpeedBoxLook.WARN_LIGHT
+            SpeedBoxLook.State.UNDER -> SheetPalette.ink(dark)
+        },
+        tween(200), label = "speedColor",
+    )
 
-    // ONE rounded rectangle in both states (user 2026-07-14): without a posted limit it's a
-    // snug box around just the speed, and when a limit is known the box simply WIDENS as the
-    // sign joins it - the same surface growing, never a second widget or a shape change.
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        border = if (amoled) BorderStroke(1.dp, SheetPalette.BorderAmoled) else null,
-        color = SheetPalette.bg(dark, amoled),
-        contentColor = SheetPalette.ink(dark),
-        shadowElevation = 4.dp,
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+    // ONE rounded rectangle in both states (user 2026-07-14): without a posted limit it is the speed
+    // alone, and when a limit is known the box simply WIDENS as the sign joins it, never a second
+    // widget or a shape change. The texts stand on fixed baselines, so a larger font setting scales
+    // the whole box and not the text inside it.
+    val alone = limitDisp == null
+    val corner = if (alone) 8.6.dp else 9.8.dp
+    val scaled = LocalDensity.current.let { androidx.compose.ui.unit.Density(it.density * it.fontScale, 1f) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaled) {
+        Surface(
+            shape = RoundedCornerShape(corner),
+            color = if (dark) Color.Black else Color.White,
+            contentColor = SheetPalette.ink(dark),
+            // The glow stays outside animateContentSize, which clips.
+            modifier = modifier.navGlow(dark, corner).animateContentSize(tween(250)),
         ) {
-            if (limitDisp != null) {
-                // The American rectangle in the US, the red ring elsewhere, the UK's miles included.
-                if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.5.dp, signInk),
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                        ) {
-                            Text("SPEED", color = Color(0xFF3C4043), fontSize = 7.sp, fontWeight = FontWeight.SemiBold, lineHeight = 8.sp)
-                            Text("LIMIT", color = Color(0xFF3C4043), fontSize = 7.sp, fontWeight = FontWeight.SemiBold, lineHeight = 8.sp)
-                            Text("$limitDisp", color = if (over) overColor else signInk, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 21.sp)
-                        }
-                    }
-                } else {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        border = BorderStroke(3.5.dp, Color(0xFFD32F2F)),
-                        modifier = Modifier.size(42.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                            Text("$limitDisp", color = if (over) overColor else signInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+            Row(Modifier.height(if (alone) 59.dp else 57.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (limitDisp != null) {
+                    Spacer(Modifier.width(3.9.dp))
+                    if (rectSign) LimitPlate(limitDisp, dark) else LimitRing(limitDisp, 46.dp, dark)
                 }
-            }
-            UpcomingSpeedBadge(upcomingLimitKmh, upcomingDistM, limitDisp, app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial), dark)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("$value", fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, color = if (over) overColor else SheetPalette.ink(dark))
-                Text(unit, fontSize = 9.sp, color = SheetPalette.dim(dark), lineHeight = 10.sp)
+                UpcomingSpeedBadge(upcomingLimitKmh, upcomingDistM, limitDisp, rectSign, dark)
+                Box(
+                    Modifier.padding(end = if (alone) 0.dp else 2.9.dp).widthIn(min = if (alone) 55.dp else 40.7.dp).fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    val flex = app.vela.ui.AppFont.builtin.value
+                    Text(
+                        "$value", fontSize = 25.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp, color = speedColor, maxLines = 1, softWrap = false,
+                        // Three digits widen the box and keep off the sign.
+                        modifier = Modifier.padding(horizontal = if (value > 99) 5.dp else 0.dp).baselineAt(if (alone) 31.dp else 29.9.dp),
+                    )
+                    Text(
+                        unit, fontSize = if (alone) 14.sp else 13.sp, fontWeight = if (flex) SpeedBoxLook.UNIT_WEIGHT else FontWeight.Bold, letterSpacing = (-0.5).sp,
+                        color = SheetPalette.ink(dark), maxLines = 1, softWrap = false, fontFamily = if (flex) SpeedBoxLook.FLEX else null,
+                        modifier = Modifier.baselineAt(if (alone) 46.dp else 44.2.dp),
+                    )
+                }
             }
         }
     }
@@ -6930,35 +6922,8 @@ private fun UpcomingSpeedBadge(
     if (!app.vela.ui.SpeedDisplay.upcomingOn.value || limitDisp == null) return
     val upcomingDisp = upcomingLimitKmh?.let { formatSpeedLimit(it).first }?.takeIf { it != limitDisp } ?: return
     val upcomingDistText = upcomingDistM?.takeIf { it > 0.0 }?.let { formatDistance(it) } ?: return
-    val signInk = Color(0xFF202124)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (rectSign) {
-            Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = Color.White,
-                border = BorderStroke(1.2.dp, signInk),
-            ) {
-                Text(
-                    "$upcomingDisp",
-                    color = signInk,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 15.sp,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
-        } else {
-            Surface(
-                shape = CircleShape,
-                color = Color.White,
-                border = BorderStroke(2.5.dp, Color(0xFFD32F2F)),
-                modifier = Modifier.size(28.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Text("$upcomingDisp", color = signInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+    Column(Modifier.padding(start = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (rectSign) LimitPlate(upcomingDisp, dark, 0.58f) else LimitRing(upcomingDisp, 28.dp, dark)
         Text(upcomingDistText, fontSize = 9.sp, color = SheetPalette.dim(dark), lineHeight = 10.sp)
     }
 }

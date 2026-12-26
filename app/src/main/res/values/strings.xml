@@ -1341,7 +1341,7 @@
     <string name="settings_map_buttons">Map buttons</string>
     <string name="settings_map_buttons_round">Round</string>
     <string name="settings_map_buttons_square">Square</string>
-    <string name="settings_map_buttons_hint">The locate and parking buttons on the map: round, or with square corners like the Material You apps around them.</string>
+    <string name="settings_map_buttons_hint">The buttons on the map and in a drive: round, or with square corners like the Material You apps around them.</string>
     <string name="settings_map_colors_modern">Modern</string>
     <string name="settings_map_colors_classic">Classic</string>
     <string name="settings_map_colors_contrast">Contrast</string>

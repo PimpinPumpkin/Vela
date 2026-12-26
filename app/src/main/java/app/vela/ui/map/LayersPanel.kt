@@ -113,10 +113,10 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     ) {
         Surface(
             color = mapButtonColor(darkTheme),
-            shape = CircleShape,
+            shape = app.vela.ui.MapButtonShape.shape(),
             border = mapButtonRing(darkTheme),
             shadowElevation = 3.dp,
-            modifier = Modifier.size(LAYERS_BUTTON_SIZE).dpadHighlight(CircleShape),
+            modifier = Modifier.size(LAYERS_BUTTON_SIZE).dpadHighlight(app.vela.ui.MapButtonShape.shape()),
         ) {
             IconButton(onClick = { open = true }) {
                 Icon(

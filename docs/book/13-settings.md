@@ -7,7 +7,7 @@ Settings opens over the map as a list of fourteen pages with a search field abov
 - Appearance: the theme, with Material You colors, "AMOLED black for dark" and "Day and night
   while navigating" under it; the map's own light or dark, map look (the Vela look on Liberty,
   or OpenFreeMap's Bright, Positron, Fiord or Black as served), map colors, map buttons (round
-  or square); font, interface size, units, clock, language, directions language, Page
+  or square, the drive's too); font, interface size, units, clock, language, directions language, Page
   transitions, and the app name ("Call it just Maps").
 - Map: traffic, transit lines, bike-share stations, terrain, the layers and parking buttons,
   "Smooth zoom", tilt, "Keep north up", "Turn the map as you drive", 3D buildings, "Fill missing

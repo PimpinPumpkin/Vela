@@ -1148,7 +1148,7 @@ the page fills it after load, and a small stub sits beside it.
 | Map > Turn the map as you drive | `TurnWithTravel`, `free_heading_up`, on | off, the free-drive follow and the car's no-route view stay north-up at any speed (issue #905). The rotation gesture stays on and drives still turn heading-up. Hidden while Keep north up is on |
 | Navigation > Navigation icon | `PuckStyle.shape`, `puck_shape`, arrow | see below |
 | Appearance > Map | `AppTheme.mapMode`, `theme_map_mode`, `FOLLOW` | the map's light or dark apart from the app: the app's, Light, Dark, or Day and night by the sun under any app theme (`AUTO`, issue #874); 6.2 has the order of the rules |
-| Appearance > Map buttons | `MapButtonShape.mode`, `map_button_shape`, `round` | the locate and parking buttons round, or with 16 dp corners (`square`); the FABs read it through `mapButtonShape`, a getter in place of `CircleShape`'s, so `MapScreen` grows no bytecode |
+| Appearance > Map buttons | `MapButtonShape.mode`, `map_button_shape`, `round` | the buttons on the map (locate, parking, layers) and in a drive (`NavFab`, Re-center, `NavHoldControls`) round, or with 16 dp corners (`square`); the FABs read it through `mapButtonShape`, a getter in place of `CircleShape`'s, so `MapScreen` grows no bytecode |
 | Navigation > Road numbers first | `RoadNumbers`, `road_numbers`, off | mirrored into `core/nav/RoadNumbers.preferred`: `roadLabel` and `instructionRoad` put the number on every road that has one (issue #836) |
 | Navigation > Turn toward the next turn | `ZoomToTurn.turn`, `zoom_to_turn_yaw`, off | shown under Zoom to the next turn while it is on: the drive camera turns toward the turn it frames, up to 90 degrees, instead of staying heading-up with the side fit (4.7, Framing) |
 | Navigation > Zoom out as far as | `ZoomToTurn.floor`, `zoom_to_turn_floor`, 0 | the floor of Zoom to the next turn, 12, 10 or 8 (Town, Region, Far); 0 is no pick, and the `turnZoomMin` dial decides (4.7, Framing) |
@@ -4869,7 +4869,7 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   zoom then frames the turn from where the arrow is drawn, each side's room counted on its own,
   and what still does not fit is taken by zooming out.
 - The speed box (bottom left, its measured right and top edges) and the drive's button column
-  (`NAV_FAB_COLUMN_DP` in from the right, from the compass 66 dp over the column's measured top,
+  (`NAV_FAB_COLUMN_DP`, 76 dp, in from the right, from the compass one step over the column's top,
   `navFabTopPx`) are corners: map behind the arrow ends at them, and the arrow's footprint stays
   clear of them, widened to half the road-name pill's measured width (`NavChromeEdges.pillWidthPx`)
   when the pill hangs under the arrow. A long street name leaves less room to the right.
@@ -5148,7 +5148,7 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
   in landscape (`DrivingBar.rightPx` plus 10 dp), under "Show speed and speed limit".
 - The limit sign beside the speed, on the phone, the car and the route bar, follows the phone's
   region (`RegionRules.rectangleSpeedSign`, read from the system locale at launch as `Units.region`):
-  the white "SPEED LIMIT" rectangle in the US and its territories, the red ring everywhere else,
+  the white rectangle in the US and its territories (the car screen writes "SPEED LIMIT" on it), the red ring everywhere else,
   the UK's miles included. With no region the units decide, the rectangle with miles (switch
   `speedSignByRegion`, off restores that). "Use miles" defaults on where roads are signed in miles
   (`RegionRules.MILES`: US, GB, LR, MM), and on a UK phone a short distance is in yards (4.6, Guidance).
@@ -11016,7 +11016,7 @@ reuses it.
   (a 56 dp button at 16 dp; the 42 dp layers button at 23 dp, the 48 dp parking button at 20
   dp, the compass at 44 dp less half the stock image), so the four line up when they stack
   in landscape. The compass view is 48 dp whatever image it shows, so the drive compass, whose
-  56 dp image is scaled into it, sits at 20 dp under the drive's column, on the same line.
+  56 dp image is scaled into it, is centered on the drive's column.
 - Browsing with the zoom buttons shown ("Prefer buttons over swipes" or a D-pad), when the
   buttons' top with the minimized results lift (`chromeLift`, 76 dp) would reach within 8 dp of
   the compass's bottom, the compass moves `COMPASS_BESIDE_ZOOM_DP` (64 dp) in, beside them. A
@@ -11079,8 +11079,13 @@ or last chip scrolls the row all the way to that end.
   (4.2, Traffic grade; `MapUiState.etaTraffic`, `TripTraffic`): `TrafficRed`, `TrafficAmber`, or green
   (`#4CAF50` on a dark bar, `#188038` on a light one), and the bar's ink with no grade. The
   handle is a flat grab bar that also opens the step list on a tap.
-- The floating buttons (`NavFab`: overview, mute, search) and `NavRecenterPill` wear the bar's
-  colors, or `primaryContainer` when `wallpaperColorsInUse()` is true. That requires the Material
+- The floating buttons (`NavFab`: overview, mute, search), `NavHoldControls` and `NavRecenterPill`
+  share `NavButtonLook`: 56 dp, a 34 dp glyph box, black with a light glyph (`#E8EAED`) on a dark
+  map and white with `#3C4043` on a light one. They stand on the map, so the map's theme decides,
+  not the app's. `navGlow` draws a one pixel rim and a soft glow on all sides (white by night,
+  `#AAAAAA` by day) in place of a shadow, which does not show on a black map. In portrait the
+  column stands 20 dp from the edge with 19.7 dp between two buttons, in landscape 16 and 10 dp;
+  the compass keeps the same step above it. They take `primaryContainer` when `wallpaperColorsInUse()` is true. That requires the Material
   You setting on and a phone scheme that passed the sanity check. Where the scheme fell back to
   Vela's own, a wallpaper-colored button would come out teal.
 - Pause sits in the bar's right slot when `PauseInBar` is on (pref `nav_pause_in_bar`, default
@@ -11184,6 +11189,13 @@ or last chip scrolls the row all the way to that end.
 - Route shields (`RouteShield`) grow with the font scale up to `SHIELD_MAX_SCALE` (1.6), badge and
   number together, so a number fits its badge at any text size. A fixed badge with font-scaled
   digits cut "113" to "11" at 2.0.
+- The speed box (`SpeedWidget`, `SpeedBoxLook`) wears the buttons' black or white and glow. With no
+  limit it is the speed alone, 55 by 59 dp; a known limit widens it to 57 dp tall with the sign on
+  the left: `LimitPlate` (45.9 by 51 dp, a black line inside a white plate) or `LimitRing` (46 dp,
+  the ring 11.5 percent of it), by the country rule in 4.7. By night the signs' white is `#E8EAED`.
+  The speed's color follows the numbers on screen (`SpeedBoxLook.state`): orange from the limit
+  (`#E37400`, `#F89D00` by night), red `#D93025` from 5 mph or 10 km/h above it. The font size
+  setting scales the whole box. The coming limit is the same sign, smaller, between the two.
 - Away from the car (panned, pinched, previewing a step), `NavRecenterPill` takes the speed box's
   place and the road name hides.
 - The road name (`RoadLabel`, pref `road_label`) defaults to `PUCK`: a pill under the arrow,
@@ -12002,7 +12014,7 @@ car does not gray Vela out while in gear.
   reads the same value. Under it, on Settings > Android Auto and shown only while it is on, "Your
   speed on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's own badge;
   off, the car shows the limit sign alone, in the badge's corner, since a car has a speedometer. The spoken speeding alert is a separate setting. The car's limit sign follows the
-  phone's (4.7, the speed box): the "SPEED LIMIT" rectangle in the US, the red-ring disc
+  phone's rule (4.7, the speed box): the "SPEED LIMIT" rectangle in the US, the red-ring disc
   elsewhere, and a red number past 3 mph or 5 km/h over.
 - The guidance voice is band-limited by the protocol: the Android Auto guidance stream is 16 kHz
   mono.

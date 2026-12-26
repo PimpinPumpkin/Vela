@@ -277,8 +277,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   lane to one side.
 - "Route line thickness" draws the route line Thick or Extra thick at every zoom, on the phone and
   the car screen.
-- Your speed and the posted limit. The limit's sign is the "SPEED LIMIT" rectangle when the phone
-  is set to the US, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
+- Your speed and the posted limit. The limit's sign is a white plate with a black line when the
+  phone is set to the US, and the red ring elsewhere, in mph in the UK. The speed turns orange at the
+  limit and red from 5 mph or 10 km/h over it. "Show speed and speed limit"
   hides them. "Show upcoming speed limit changes" shows the next limit on your route and how far
   ahead it starts (looking 100 m to 1 km ahead), on the phone and the car screen.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
@@ -461,7 +462,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pinned to the search page. A place's Save button shows filled when it is already in a list.
 - Hide a list on the map: "Show on map" off in its editor takes its pins and lines off the map.
   Opening the list still shows them.
-- "Map buttons" draws the locate and parking buttons round or with square corners.
+- "Map buttons" draws the buttons on the map and in a drive round or with square corners.
 - Export saved places and lists to a file and import them, or one list on its own from its
   editor. Import also reads GPX, KML and GeoJSON,
   and a list from Google Takeout's Saved folder (one CSV per list) becomes a list of the same name,

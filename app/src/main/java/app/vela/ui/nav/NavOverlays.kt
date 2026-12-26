@@ -1250,34 +1250,34 @@ fun NavBarButton(onClick: () -> Unit, filled: Boolean = false, end: Boolean = fa
     ) { content() }
 }
 
-/** A button floating over the nav map: a black circle with a white glyph, which reads on any
- *  map; with wallpaper colors turned on (Settings > Appearance) it takes the theme's instead. */
+/** A button floating over the nav map, in [NavButtonLook]'s dress and the shape of Settings > Appearance > Map buttons. */
 @Composable
 fun NavFab(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val themed = app.vela.ui.theme.wallpaperColorsInUse()
-    androidx.compose.material3.FloatingActionButton(
-        onClick = onClick, modifier = modifier, shape = androidx.compose.foundation.shape.CircleShape,
-        // Off wallpaper colors the buttons wear what the bar wears: white in the light theme, near black in the dark ones.
-        containerColor = if (themed) MaterialTheme.colorScheme.primaryContainer else navBarLook().bg,
-        contentColor = if (themed) MaterialTheme.colorScheme.onPrimaryContainer else navBarLook().ink,
-    ) { content() }
+    val shape = app.vela.ui.MapButtonShape.shape()
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = navButtonFill(),
+        contentColor = navButtonInk(),
+        modifier = modifier.size(NavButtonLook.SIZE_DP.dp).navButtonGlow().dpadHighlight(shape),
+    ) { Box(contentAlignment = Alignment.Center) { Box(Modifier.size(NavButtonLook.GLYPH), propagateMinConstraints = true) { content() } } }
 }
 
 /** Google's Re-center: a labeled pill at the bottom left while the camera is away from the car. */
 @Composable
 fun NavRecenterPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val themed = app.vela.ui.theme.wallpaperColorsInUse()
-    androidx.compose.material3.ExtendedFloatingActionButton(
+    val shape = app.vela.ui.MapButtonShape.shape()
+    Surface(
         onClick = onClick,
-        modifier = modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape),
-        shape = androidx.compose.foundation.shape.CircleShape,
-        // Off wallpaper colors the buttons wear what the bar wears: white in the light theme, near black in the dark ones.
-        containerColor = if (themed) MaterialTheme.colorScheme.primaryContainer else navBarLook().bg,
-        contentColor = if (themed) MaterialTheme.colorScheme.onPrimaryContainer else navBarLook().ink,
+        shape = shape,
+        color = navButtonFill(),
+        contentColor = navButtonInk(),
+        modifier = modifier.heightIn(min = NavButtonLook.SIZE_DP.dp).navButtonGlow().dpadHighlight(shape),
     ) {
-        Icon(SymOutlined.Navigation, contentDescription = null, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.mapscreen_recenter), style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(SymOutlined.Navigation, contentDescription = null, modifier = Modifier.size(21.dp))
+            Text(stringResource(R.string.mapscreen_recenter), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }
 
@@ -1738,21 +1738,23 @@ fun NavHoldControls(
         VoiceSlideOut(
             open = open,
             muted = muted,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = navButtonFill(),
+            contentColor = navButtonInk(),
             onVoice = onVoice,
         ) { open = false; runCatching { buttonFocus.requestFocus() } }
+        val shape = app.vela.ui.MapButtonShape.shape()
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = if (paused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-            contentColor = if (paused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-            shadowElevation = 6.dp,
+            // The column's dress; the accent fill says the drive is held.
+            shape = shape,
+            color = if (paused) MaterialTheme.colorScheme.primary else navButtonFill(),
+            contentColor = if (paused) MaterialTheme.colorScheme.onPrimary else navButtonInk(),
+            modifier = Modifier.navButtonGlow(),
         ) {
             Box(
                 Modifier
-                    .size(56.dp)
+                    .size(NavButtonLook.SIZE_DP.dp)
                     .focusRequester(buttonFocus)
-                    .dpadHighlight(RoundedCornerShape(16.dp))
+                    .dpadHighlight(shape)
                     .combinedClickable(
                         // The FIRST tap only opens the pop-out (user 2026-09-18). Pausing on that
                         // tap meant the one way to reach mute was to hold the drive first, which
@@ -1784,6 +1786,7 @@ fun NavHoldControls(
                 Icon(
                     if (paused) Sym.PlayArrow else Sym.Pause,
                     contentDescription = stringResource(R.string.nav_hold_controls),
+                    modifier = Modifier.size(NavButtonLook.GLYPH),
                 )
                 if (muted) {
                     // The second state, as a badge rather than a second button: a held drive and a
@@ -1828,7 +1831,6 @@ fun NavVoiceButton(
             open = false
         }
     }
-    val themed = app.vela.ui.theme.wallpaperColorsInUse()
     val alertsOnly = app.vela.ui.VoiceAlertsOnly.on.value
     // A pick by keypad removes the focused choice with the slide-out, so focus comes back to the
     // button instead of jumping to the turn card.
@@ -1837,13 +1839,13 @@ fun NavVoiceButton(
         VoiceSlideOut(
             open = open,
             muted = muted,
-            color = if (themed) MaterialTheme.colorScheme.primaryContainer else navBarLook().bg,
-            contentColor = if (themed) MaterialTheme.colorScheme.onPrimaryContainer else navBarLook().ink,
+            color = navButtonFill(),
+            contentColor = navButtonInk(),
             onVoice = onVoice,
         ) { open = false; runCatching { buttonFocus.requestFocus() } }
         NavFab(
             onClick = { open = !open; openedAt = System.currentTimeMillis() },
-            modifier = Modifier.focusRequester(buttonFocus).dpadHighlight(CircleShape),
+            modifier = Modifier.focusRequester(buttonFocus),
         ) {
             Icon(
                 if (!muted) Sym.VolumeUp else if (alertsOnly) Sym.NotificationsActive else Sym.VolumeOff,
