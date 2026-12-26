@@ -1106,8 +1106,8 @@ the page fills it after load, and a small stub sits beside it.
 
 #### Place sheet
 
-- The header holds the name and the X. Save and Share are pills in the action row with
-  Directions, Start and Call, Google's layout (issue #830): Save opens the save menu (the quick
+- The header holds the name, Save, Share and the X. Save and Share are pills in the action row too,
+  with Directions, Start and Call (issue #830): Save opens the save menu (the quick
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
@@ -10873,6 +10873,41 @@ reuses it.
 
 #### Layout rules
 
+- A section of a tapped place with nothing in hand is drawn as gray blocks in the shape of its rows
+  (`OverviewSkeleton`: the tab row and four rows with an icon; `rememberPulse` is read in the draw
+  phase, so the pulse recomposes nothing). The rating's block and the rating stand in one 30 dp slot.
+- A dropped pin and a tapped house number go through the same state: `tapResolvingFor` is set at the
+  tap and `PinSkeleton` holds two rows, until the address is in or 1.8 s passed (`resolvePoint`,
+  `POINT_RESOLVE_SHOW_MS`; a later answer still fills the sheet). They hold no room for a rating, tabs
+  or photos (`isPointPlace`). A house number opens with the map's own road beside it. The pin keeps
+  its own `id` when the address lands, so the sheet stays the same one.
+- A dropped pin with no house at its point is titled with its coordinates in degrees, minutes and
+  seconds (`pinSheetTitle`, `PinTitle.formatDms`); the road stays in its address. A name of the
+  person's own is left alone, and while the point is looked up the title is "Dropped pin" and the
+  coordinates row is not drawn. A house number may stand behind the street's name
+  (`PinTitle.hasHouseNumber`), and a tapped number is then set there (`HouseNumberPin`).
+- `loadingDetails`, which draws the gray bars, ends 5 s after a place opens (`GRAY_BARS_MAX_MS`). The
+  retries and the hidden page go on, and what they bring still lands.
+- The place page is built of the parts in `ui/place/PlaceParts.kt`; their colors, type and measures are in
+  one file, `PlaceStyle.kt`, and were measured on Google Maps on a phone. The button colors are in
+  `TealButtons` and give way to the wallpaper's pairs when those are on.
+  - The name stands over the body with Save, Share and Close as 32 dp circles beside its first line, and
+    the body scrolls under it. Once the tabs stick, the name is cut to one line. Save opens the save menu
+    there and from its pill.
+  - Under it: the rating, one line of price, kind and distance, the open line, the pills, then the photos,
+    the first one large and the rest two high beside it (in landscape one row), off the sheet's edge.
+  - Hours, address, website and phone are one group of cards (`InfoCard`): 48 dp rows, 20 dp corners at the
+    ends of the group and 4 dp inside it. The hours row says "Open · Closes 9 PM" and unfolds the week; a
+    place with schedules of its departments adds "See more hours". A long press copies a row.
+  - Once the pills have scrolled away they stand again at the bottom edge, Directions and Start as circles.
+- More rows come from the place's record in the replies the page already loads (`PlaceRowsParser`,
+  `PlaceRowsStore`, `ui/place/OverviewRows.kt`), with no request of their own. The slots are in `[1]`:
+  "Find a table" with its site `[46][0][0]`; the address in the place's own language `[183][0]`, kind 5; the
+  country `[183][1][6]`; a lot or garage of the place `[100][1]`, else named in About; a hotel's amenities
+  `[64][2]` and the hotels near it `[35][29][0]`; "LGBTQ+ friendly" `[196][3]`. A list's reply has fewer of
+  them than the place's own, and what is known is kept.
+  - A name or an address in a language other than the reader's has a speaker (`PlaceSpeaker`): the phone's
+    own voice in the main language of the country, or a notice when it has none.
 - Nothing above the place sheet's action pills moves after the first frame. The photo strip and
   the rating row reserve their space while `detailsLoading` is true and the place has a non-blank
   `category`. The test is on the category because a place tapped on the open places layer has no
