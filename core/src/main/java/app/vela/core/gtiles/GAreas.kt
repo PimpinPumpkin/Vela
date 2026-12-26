@@ -2,6 +2,7 @@ package app.vela.core.gtiles
 
 import kotlin.math.PI
 import kotlin.math.atan
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sinh
 
@@ -9,17 +10,37 @@ import kotlin.math.sinh
 enum class GAreaKind {
     /** The ground under everything: Vela paints it itself, so it never leaves the tile. */
     LAND,
-    WOOD, DRY, TOWN, BUSINESS, CAMPUS, HOSPITAL, AIRPORT, /** A green inside another one: the middle of a junction. */ THICK, /** Dry ground inside a nature park, over the park's green. */ BARE,
-    PARK, CEMETERY, PITCH, PARKING, PAVED, WATER, RUNWAY,
+    /** Land cover far out (tiles under [FAR_TILES]), where Google gives each its own green or purple; from there in they are [WOOD] and [DRY]. */
+    STEPPE, FOREST, GRASS, SHRUB, SAND, BARREN, SNOW,
+    WOOD, DRY, TOWN, BUSINESS, CAMPUS, HOSPITAL, AIRPORT, /** A green inside another cover: far out a thicker wood, close in the middle of a junction. */ THICK, /** Dry ground inside a nature park, over the park's green. */ BARE,
+    PARK, CEMETERY, PITCH, PARKING, PAVED,
+    /** Far out, thin veils over all of it: a reservation or range, and the sunny and shaded sides of the hills. */
+    ZONE, LIT, SHADE, DARK,
+    WATER, RUNWAY,
     /** Building outlines, zoom 17 up: any building, and one with businesses in it. */
     HOME, SHOP;
 
+    /** Drawn half through, so where two tiles overlap it would show twice: cut at the tile's border. */
+    val veil: Boolean get() = this in ZONE..DARK
+
     companion object {
+        /** From this tile zoom the land covers share two colors and the hill shading is as good as gone. */
+        const val FAR_TILES = 12
+
+        /** The finest tile zoom whose hill shading is drawn: Google goes on shading at its zoom 12 and 13 with the same veils, and its tiles of 14 hold none. */
+        const val SHADE_TO = 13
+
+        /** Type number to kind, far out only; the first match counts (38 comes along with another). */
+        private val FAR = listOf(39 to BARE, 38 to THICK, 20 to STEPPE, 22 to FOREST, 24 to GRASS, 26 to SHRUB, 28 to SAND, 34 to BARREN, 36 to SNOW,
+            50 to LIT, 51 to LIT, 52 to SHADE, 53 to DARK, 1783 to ZONE)
+
         /**
-         * The kind of a type chain, as seen on 200 tiles of five cities. Unknown types are null, so a new one leaves a gap in the tint, never a wrong color.
+         * The kind of a type chain, as seen on 200 tiles of five cities. Unknown types are null, so a new one leaves a gap in the tint, never a wrong color. [z]: the tile's zoom.
          */
-        fun of(type: IntArray): GAreaKind? {
+        fun of(type: IntArray, z: Int = FAR_TILES): GAreaKind? {
             fun has(vararg t: Int) = t.any { it in type }
+            if (z in FAR_TILES..SHADE_TO && has(50, 51, 52, 53)) return FAR.first { it.first in type }.second
+            if (z < FAR_TILES && has(19, 49, 1783)) return FAR.firstOrNull { it.first in type }?.second?.takeIf { it != ZONE || z > 5 } // at 3 to 5 the covers lie over it
             return when {
                 has(3508) -> if (has(3527)) PARK else null // the road family: only its planted verges
                 has(3407) -> if (has(3429)) null else if (has(3408)) SHOP else HOME // 3429: levels of a station, a quarter of their ground lies across streets. 3427 alone is most houses of a Japanese city center (1,205 of them, 0.3 percent over streets)
@@ -30,7 +51,7 @@ enum class GAreaKind {
                 has(543) -> LAND
                 has(19) -> if (has(39)) BARE else if (has(38)) PARK else if (has(20, 28, 30)) DRY else if (has(34, 36)) null else WOOD
                 has(18) -> WOOD
-                has(40) -> THICK // the green inside a junction, over its dry ground
+                z >= FAR_TILES && has(40) -> THICK // the green inside a junction, over its dry ground
                 has(3442) -> if (has(3449)) PAVED else if (has(3446)) PITCH else null
                 has(3060) -> if (has(3065)) DRY else if (has(3074, 3076)) PITCH else PARK
                 has(3086) -> HOSPITAL
@@ -76,7 +97,7 @@ object GAreaJson {
      * its types, and painting it would lay bare ground over the map.
      */
     fun pack(t: GTile): Pack? {
-        val kinds = t.areas.map { GAreaKind.of(it.type) }
+        val kinds = t.areas.map { GAreaKind.of(it.type, t.z) }
         if (GAreaKind.LAND !in kinds) return null
         val w = Out(t)
         val e = t.extent
@@ -91,7 +112,10 @@ object GAreaJson {
         val allTown = byKind.any { it.first == GAreaKind.TOWN && it.second.full }
         for ((kind, a) in byKind) {
             if (if (solid) allTown && kind < GAreaKind.TOWN else kind < GAreaKind.PARK) continue
-            for (q in a.polygons) for (p in unthread(q, e)) w.polygon(kind.name, p.map { spread(it, e) })
+            for (q in a.polygons) for (p in unthread(q, e)) {
+                val shape = if (kind.veil) p.map { clip(it, e) }.filter { it.size >= 6 } else p.map { spread(it, e) }
+                if (shape.isNotEmpty()) w.polygon(kind.name, shape)
+            }
         }
         for (kind in listOf(GAreaKind.HOME, GAreaKind.SHOP))
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
@@ -101,6 +125,28 @@ object GAreaJson {
 
     fun collection(packs: List<Pack>): String =
         packs.filter { it.json.isNotEmpty() }.joinToString(",", "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { it.json }
+
+    /** A ring cut to the tile's square, one side after the other; empty when nothing is left. */
+    internal fun clip(ring: IntArray, e: Int): IntArray {
+        var r = ring
+        for (side in 0..3) {
+            val axis = side / 2
+            fun depth(i: Int) = if (side % 2 == 0) r[2 * i + axis] else e - r[2 * i + axis] // from the side inward
+            val n = r.size / 2
+            val out = ArrayList<Int>(r.size + 4)
+            for (i in 0 until n) {
+                val j = (i + n - 1) % n
+                val a = depth(j); val b = depth(i)
+                if ((a < 0) != (b < 0)) {
+                    val f = a.toDouble() / (a - b)
+                    for (k in 0..1) out += (r[2 * j + k] + f * (r[2 * i + k] - r[2 * j + k])).roundToInt()
+                }
+                if (b >= 0) { out += r[2 * i]; out += r[2 * i + 1] }
+            }
+            r = out.toIntArray()
+        }
+        return r
+    }
 
     /**
      * Google paints a nature park first, on it what grows or lies bare there, then the smaller parks: without this the dry ground of a mountain park went
@@ -189,9 +235,9 @@ object GAreaJson {
         val sb = StringBuilder(8 * 1024)
         val kinds = HashSet<String>()
         private val n = (1L shl t.z).toDouble()
-        /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter. */
-        private val decimals = if (t.z <= 17) 6 else 7
-        private val scale = if (t.z <= 17) 1_000_000L else 10_000_000L
+        /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter; far out 11 m are a seventh of one. */
+        private val decimals = if (t.z <= 9) 4 else if (t.z <= 17) 6 else 7
+        private val scale = if (t.z <= 9) 10_000L else if (t.z <= 17) 1_000_000L else 10_000_000L
 
         private fun open(kind: String, form: String) {
             if (sb.isNotEmpty()) sb.append(',')

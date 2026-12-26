@@ -21,7 +21,7 @@ class GoogleAreasPlanTest {
     private fun plan(zoom: Double, moving: Boolean = false) = GoogleAreasPlan.plan(zoom, view(zoom), moving)!!
 
     @Test fun `tiles are Google's own zoom, and carry buildings from where the map shows them`() {
-        assertEquals(listOf(null, 10, 14, 16, 17, 17, 18, 19, 19), listOf(8.9, 9.0, 13.5, 15.9, 16.0, 16.9, 17.0, 18.0, 20.0).map { GoogleAreasPlan.tileZoom(it) })
+        assertEquals(listOf(null, 3, 5, 9, 10, 14, 16, 17, 17, 18, 19, 19), listOf(1.9, 2.0, 4.6, 8.9, 9.0, 13.5, 15.9, 16.0, 16.9, 17.0, 18.0, 20.0).map { GoogleAreasPlan.tileZoom(it) })
     }
 
     @Test fun `one request holds the view first and stays within the limit`() {
@@ -57,7 +57,7 @@ class GoogleAreasPlanTest {
     }
 
     @Test fun `a level is gone before its border is on the screen`() {
-        for (z in listOf(9.5, 12.0, 15.0, 16.1, 16.5, 18.0)) {
+        for (z in listOf(3.2, 4.6, 7.5, 9.5, 12.0, 15.0, 16.1, 16.5, 18.0)) {
             val l = plan(z).must
             val (from, full) = GoogleAreasPlan.fade(l)
             assertTrue(full > from)

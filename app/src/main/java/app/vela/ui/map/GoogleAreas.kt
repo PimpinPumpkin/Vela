@@ -96,9 +96,9 @@ internal object GoogleAreas {
 
     /** The layers of a level, bottom first: kinds in one layer never overlap, or lie in the right order in the tile. */
     private enum class Group(val kinds: List<String>) {
-        BASE(listOf(GAreaJson.BASE)), WILD(listOf("WOOD", "DRY")), TOWN(listOf("TOWN")),
+        BASE(listOf(GAreaJson.BASE)), WILD(listOf("WOOD", "DRY", "STEPPE", "FOREST", "GRASS", "SHRUB", "SAND", "BARREN", "SNOW")), TOWN(listOf("TOWN")),
         BLOCK(listOf("BUSINESS", "CAMPUS", "HOSPITAL", "AIRPORT")), GREEN(listOf("PARK", "CEMETERY", "THICK", "BARE")), FIELD(listOf("PITCH", "PARKING", "PAVED")),
-        STREAM(listOf(GAreaJson.STREAM)), WET(listOf("WATER", "RUNWAY")),
+        VEIL(listOf("ZONE", "LIT", "SHADE", "DARK")), STREAM(listOf(GAreaJson.STREAM)), WET(listOf("WATER", "RUNWAY")),
         /** Google's borders, under all streets as in its app. */ WARD(listOf(GAreaJson.WARD)), PROVINCE(listOf(GAreaJson.PROVINCE)), PROVINCE_LONG(listOf(GAreaJson.PROVINCE_LONG)),
         BORDER_OPEN(listOf(GAreaJson.BORDER_OPEN)), BORDER(listOf(GAreaJson.BORDER)),
         HOUSE(listOf("HOME", "SHOP")), EDGE(listOf(GAreaJson.EDGE + "HOME", GAreaJson.EDGE + "SHOP"))
@@ -366,8 +366,8 @@ internal object GoogleAreas {
                 val filter = Expression.any(*g.kinds.map { Expression.eq(c, Expression.literal(it)) }.toTypedArray())
                 if (layer is FillLayer) layer.setFilter(filter) else (layer as LineLayer).setFilter(filter)
                 when (g) {
-                    // Squares side by side: smoothing their edges would only draw them twice.
-                    Group.BASE -> layer.setProperties(PropertyFactory.fillAntialias(false))
+                    // Squares side by side, and veils: smoothing their edges would only draw them twice.
+                    Group.BASE, Group.VEIL -> layer.setProperties(PropertyFactory.fillAntialias(false))
                     // The engine smooths a shape by a line along it, over all shapes of the layer: the edge of a wood shone through the meadow over it as a
                     // thin ring. Google's own edges are hard in the coarser tiles.
                     Group.WILD, Group.TOWN, Group.BLOCK, Group.GREEN, Group.WET -> if (up.side === far) layer.setProperties(PropertyFactory.fillAntialias(false))
@@ -408,13 +408,17 @@ internal object GoogleAreas {
                 else -> AreaInk.browse(k, dark)
             }
         }
+        val veils = !flat && !drive // the shading and reservations are the browse map's alone
         fun at(z: Float): Expression {
-            fun one(s: Ramp) = Expression.color(Ramps.at(s, z) or 0xFF000000.toInt())
-            return if (all.size == 1) one(all[0].second)
-                else Expression.match(Expression.get("c"), one(all[0].second), *all.drop(1).map { (k, s) -> Expression.stop(k, one(s)) }.toTypedArray())
+            fun one(k: String, s: Ramp): Expression {
+                val a = AreaInk.veil(k)?.let { v -> if (veils) v.lastOrNull { it.first <= z }?.second ?: v[0].second else 0f } ?: 1f
+                return Expression.color((Ramps.at(s, z) and 0xFFFFFF) or (Math.round(a * 255) shl 24))
+            }
+            return if (all.size == 1) one(all[0].first, all[0].second)
+                else Expression.match(Expression.get("c"), one(all[0].first, all[0].second), *all.drop(1).map { (k, s) -> Expression.stop(k, one(k, s)) }.toTypedArray())
         }
-        val zooms = all.flatMap { (_, s) -> s.map { it.first } }.distinct().sorted()
-        val ink = if (all.all { it.second.size == 1 }) at(0f)
+        val zooms = all.flatMap { (k, s) -> s.map { it.first } + AreaInk.veil(k).orEmpty().map { it.first } }.distinct().sorted()
+        val ink = if (zooms.size == 1) at(0f)
             else Expression.interpolate(Expression.linear(), Expression.zoom(), *zooms.map { Expression.stop(it, at(it)) }.toTypedArray())
         layer.setProperties(if (layer is LineLayer) PropertyFactory.lineColor(ink) else PropertyFactory.fillColor(ink))
     }
