@@ -1702,6 +1702,32 @@
     <string name="nav_stop_offer_detour">+%1$s</string>
     <string name="settings_nav_tap_places">Tap places while driving (experiment)</string>
     <string name="settings_nav_tap_places_hint">While navigating, fuel, food and charging places stay on the map and tapping one offers it as a stop; a second tap adds it. Off by default, since nav hides places to keep the map readable. Turning this on also turns on Show places.</string>
+    <!-- Beside each drive in the route picker, and the lights still ahead in a drive's bottom bar. -->
+    <plurals name="route_traffic_lights">
+        <item quantity="one">%1$d traffic light</item>
+        <item quantity="other">%1$d traffic lights</item>
+    </plurals>
+    <plurals name="route_stop_signs">
+        <item quantity="one">%1$d stop sign</item>
+        <item quantity="other">%1$d stop signs</item>
+    </plurals>
+    <string name="route_label_shortest">Shortest</string>
+    <string name="route_label_fewer_lights">Fewer traffic lights</string>
+    <string name="route_unpaved">Includes unpaved roads</string>
+    <string name="route_rough">Includes roads in poor condition</string>
+    <!-- The route that likely uses the least fuel; %1$d is a rounded estimate in percent. -->
+    <string name="route_fuel_less">Uses less fuel</string>
+    <string name="route_fuel_less_pct">Uses about %1$d%% less fuel</string>
+    <string name="route_energy_less">Uses less energy</string>
+    <string name="route_energy_less_pct">Uses about %1$d%% less energy</string>
+    <string name="route_fuel_hint">Estimated from speed, traffic, lights, stop signs and turns, beside the other routes. Hills are not counted.</string>
+    <string name="route_energy_hint">Estimated for an electric car from speed, traffic, lights, stop signs and turns, beside the other routes. Hills are not counted.</string>
+    <string name="settings_engine_type">Engine type</string>
+    <string name="settings_engine_gas">Gas</string>
+    <string name="settings_engine_diesel">Diesel</string>
+    <string name="settings_engine_hybrid">Hybrid</string>
+    <string name="settings_engine_electric">Electric</string>
+    <string name="settings_engine_type_hint">Decides which route gets the leaf in driving directions. The estimate is made on your phone and nothing is sent.</string>
     <string name="mapvm_start_from_here">Starting from where you are</string>
     <string name="place_busy_not">Not busy</string>
     <string name="place_busy_not_too">Not too busy</string>
