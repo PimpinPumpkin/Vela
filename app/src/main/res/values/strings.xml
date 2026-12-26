@@ -1517,6 +1517,7 @@
     <string name="settings_road_label_puck">Under the arrow</string>
     <string name="settings_road_label_inbar">Inside the bottom bar</string>
     <string name="settings_route_line_width">Route line thickness</string>
+    <string name="settings_route_line_width_thin">Thin</string>
     <string name="settings_route_line_width_normal">Normal</string>
     <string name="settings_route_line_width_thick">Thick</string>
     <string name="settings_route_line_width_extra">Extra thick</string>

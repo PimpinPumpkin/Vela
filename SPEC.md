@@ -1157,7 +1157,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
-| Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
+| Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Thin, Normal, Thick or Extra thick: every route width on the phone and the car times 0.5, 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
 | Android Auto > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone. Shown while Navigation > Show speed and speed limit is on |
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
@@ -8433,9 +8433,9 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 - Alternates use `ALT_REAL_M` (7.65 m), capped at `ALT_CAP_DP` (30), with their edge
   (`vela-alt-route-edge`) inside that width. Both widths follow `roadWidthScale`.
 - Settings > Navigation > Route line thickness (`RouteLineWidth`, issue #1125) multiplies every
-  stop of these curves, after the cap: Normal 1, Thick `THICK_FACTOR` (1.35), Extra thick
-  `EXTRA_FACTOR` (1.7), equal steps. At z17.5 the 8.5 m line becomes 11.5 m and 14.5 m, about a
-  three-lane and a four-lane road; at the 32 dp cap, 43 and 54 dp. The factor covers the route
+  stop of these curves, after the cap: Thin `THIN_FACTOR` (0.5), Normal 1, Thick `THICK_FACTOR`
+  (1.35), Extra thick `EXTRA_FACTOR` (1.7). At z17.5 the 8.5 m line becomes 4.25 m, 11.5 m and
+  14.5 m; at the 32 dp cap, 16, 43 and 54 dp. The factor covers the route
   pieces and their outlines (the outline's edge widens with it), the preview's traffic
   stretches, the alternates and their edge, and the turn arrows' shafts and heads, so each keeps
   its share of the line. The walking and cycling dots keep their size. The dots behind the traveler

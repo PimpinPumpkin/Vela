@@ -377,9 +377,9 @@ change on them, never new geometry ([SPEC 6.3, Turn arrows](../../SPEC.md#turn-a
 ### The route line during a drive
 
 The line is as wide as a two-lane street (`ROUTE_REAL_M = 8.5` m), with a dark blue outline of
-`ROUTE_OUTLINE_DP = 1.25` dp a side. Settings > Navigation > Route line thickness draws it 1.35
-(Thick) or 1.7 (Extra thick) times as wide at every zoom, with its outline, the alternates and
-the turn arrows in step, in the route preview, during a drive and on the car screen
+`ROUTE_OUTLINE_DP = 1.25` dp a side. Settings > Navigation > Route line thickness draws it 0.5
+(Thin), 1.35 (Thick) or 1.7 (Extra thick) times as wide at every zoom, with its outline, the
+alternates and the turn arrows in step, in the route preview, during a drive and on the car screen
 ([SPEC 6.3](../../SPEC.md#63-layer-rules), Route line). Where two roads' centers meet at a
 junction the line turns on a curve that starts 10 m before the corner and ends 10 m after it, a
 right angle passing 3.5 m inside the corner, so the arrow on the line goes round the turn the
