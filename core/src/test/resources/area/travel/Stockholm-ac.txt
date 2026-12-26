@@ -1,0 +1,6 @@
+)]}'
+
+1022
+[["wrb.fr","H028ib","[[[[3,\"Stockholm, Sweden\",\"Stockholm\",\"Capital of Sweden\",\"/m/06mxs\",null,null,null,null,null,null,3,0.986998975276947],[[[1,\"Stockholm Arlanda Airport\",\"Stockholm\",null,\"/m/06mxs\",\"ARN\",null,null,\"ARN\",null,null,1],\"22 mi\"],[[1,\"Stockholm Skavsta Airport\",\"Stockholm\",null,\"/m/06mxs\",\"NYO\",null,null,\"NYO\",null,null,1],\"55 mi\"]]],[[4,\"Stockholm archipelago, Sweden\",\"Stockholm archipelago\",\"Archipelago in Sweden\",\"/m/067cb6\",null,null,null,null,null,null,4,0.6094693541526794]],[[4,\"Stockholm County, Sweden\",\"Stockholm County\",null,\"/m/0syfj\",null,null,null,null,null,null,4,0.4380947947502136]],[[3,\"Stockholm Municipality, Sweden\",\"Stockholm Municipality\",\"Municipality in Sweden\",\"/m/03_0sh\",null,null,null,null,null,null,3,0.37539321184158325],[[[1,\"Bromma Stockholm Airport\",\"Stockholm\",null,\"/m/06mxs\",\"BMA\",null,null,\"BMA\",null,null,1],\"\"]]]]]",null,null,null,"generic"],["di",71],["af.httprm",70,"4502704344114649225",30]]
+26
+[["e",4,null,null,1060]]

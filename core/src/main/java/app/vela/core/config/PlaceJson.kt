@@ -41,6 +41,7 @@ object PlaceJson {
                 p.featureId?.let { put("featureId", it) }
                 p.placeId?.let { put("placeId", it) }
                 p.placeType?.let { put("placeType", it) }
+                p.areaType?.let { put("areaType", it) }
                 p.countryCode?.let { put("countryCode", it) }
                 p.distanceMeters?.let { put("distanceMeters", it) }
             }
@@ -73,6 +74,7 @@ object PlaceJson {
                 featureId = s("featureId"),
                 placeId = s("placeId"),
                 placeType = s("placeType"),
+                areaType = s("areaType"),
                 countryCode = s("countryCode"),
                 distanceMeters = d("distanceMeters"),
             )

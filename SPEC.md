@@ -7906,6 +7906,35 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.13 City, region and country pages
+
+- A city, a region, a country, a continent or a neighborhood opens as a page of its own instead of a business page with empty
+  rows (`AreaSheetBody`, "City and country pages" in Settings > Places, key `area_pages`, on by default): photos, a description
+  with its source, "When to visit", "Where to stay", "Fan favorite attractions" and About. A section with nothing to show is left
+  out. The page has no Start, no Street View and no distance.
+- Which places: `AreaClassifier` reads Google's type marker in the search reply (`areaType` in the calibrated paths), then
+  OpenStreetMap's own kind for a hit of the open search. A place with neither is an area only when its exact name is a country, a
+  state or a continent and the line under it fits (`AreaNames`), or when that line is only a region or a country
+  (`AreaOpen.typed`). A place with opening hours, a rating or a street address is never one. A big city Google gives no type
+  (Turin, Taipei) is recognized by its Google Travel destination, one lookup for such a place.
+- However it is opened, the page is the same: `AreaSheetControl` watches the open place and loads it once. A tapped name label
+  is looked up as the area its map class says (`LabelTap`), never as a business of that name, and still gets a page when Google
+  has no row for it. A typed text that is exactly a city's or a country's name opens that page. Recent and saved areas keep their
+  type (`SavedPlace.areaType`).
+- "When to visit" starts folded. Opened, it has twelve months from the current one, each with its icon and its average high and
+  low. The table is Google Search's own for "<city> weather by month" (a hidden page), else Open-Meteo's last five years.
+  Peak season, off season and the one to three dots of crowding are Google Travel's. A coastal city also has the sea's temperature
+  by month, from three years of Open-Meteo's marine history. Cities only.
+- "Where to stay" (cities and neighborhoods) and the attractions are two searches around the area's own center, limited to its
+  own box and country (`AreaSearchWindow`). Hotels need a photo; those with a price come first.
+- About has the region, the weather now (a country's is its capital's, named), and "Add a missing place" without Google.
+- With "Use Vela without Google" the page is made from open sources (`VelaAreaLoader`): Wikipedia's summary and pictures,
+  Wikivoyage's pictures, Wikidata's population, a table of countries in the app (`countries.tsv`, built from Wikidata by `tools/build-countries.py`) and NASA POWER's 30-year
+  averages, with Open-Meteo behind it. The best and hardest months are worked out from the table and say so. Answers are kept
+  for 14 days.
+- One load when the page opens, kept for 30 minutes. With "Use less data" there is no climate, no weather and no open source.
+  `areaPageServers` (section 11) moves a server or switches it off.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
@@ -12644,6 +12673,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `areaPageServers`: replacement servers for the page of a city or a country (5.13) by host, such as
+  `archive-api.open-meteo.com`; "" switches one off.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`

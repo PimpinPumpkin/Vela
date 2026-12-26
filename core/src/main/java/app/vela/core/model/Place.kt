@@ -30,6 +30,18 @@ data class Place(
     /** Google's language-independent place type from the search reply ("SearchResult.TYPE_GAS_STATION"),
      *  null for places from other sources. */
     val placeType: String? = null,
+    /** What kind of area this is, as Google types it ("locality", "country", "administrative_area_level_1"),
+     *  or a business type; null when the reply names none ([app.vela.core.area.AreaClassifier]). */
+    val areaType: String? = null,
+    /** The name in the place's own language ("Ísland" for Iceland), when it differs. */
+    val nativeName: String? = null,
+    /** The line under an area's name ("Bolivar, Colombia"), from the reply's own address parts. */
+    val parentLine: String? = null,
+    /** A hotel's price for one night, its star class and the two dates, as the reply writes them. */
+    val hotelPriceText: String? = null,
+    val hotelStarClass: String? = null,
+    val hotelCheckIn: String? = null,
+    val hotelCheckOut: String? = null,
     /** The place's country as Google gives it in the search reply ("GB", "FR"), null elsewhere. */
     val countryCode: String? = null,
     val phone: String? = null,
@@ -81,6 +93,9 @@ data class Place(
     /** The business's own posts ("From the owner" updates), newest first. */
     val updates: List<PlaceUpdate> = emptyList(),
     val editorialSummary: String? = null,   // Google's one-line description ("Classic burger chain serving…")
+    /** Who wrote [editorialSummary] when it is an area's text from another site ("Wikipedia"), and its page. */
+    val descriptionSourceLabel: String? = null,
+    val descriptionSourceUrl: String? = null,
     val ownerDescription: String? = null,   // "From the owner" — the business's own longer blurb
     val popularTimes: PopularTimes? = null, // Google's "popular times" histogram
     val similarPlaces: List<SimilarPlace> = emptyList(), // "People also search for"
@@ -182,12 +197,18 @@ data class PlaceDetails(
     /** An address's reply: the businesses Google lists "At this place" on it
      *  (`AddressBusinesses.fromReply`). Empty for a business. */
     val atThisPlace: List<Place> = emptyList(),
+    /** An area's type, header lines and text source ([Place.areaType] and the fields beside it). */
+    val areaType: String? = null,
+    val nativeName: String? = null,
+    val parentLine: String? = null,
+    val descriptionSourceLabel: String? = null,
+    val descriptionSourceUrl: String? = null,
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed && atThisPlace.isEmpty()
+        category == null && !temporarilyClosed && atThisPlace.isEmpty() && areaType == null && nativeName == null && parentLine == null
 }
 
 /** One business post: its text, when it was posted, an optional link and photo. */

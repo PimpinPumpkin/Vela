@@ -1,0 +1,6 @@
+)]}'
+
+644
+[["wrb.fr","H028ib","[[[[3,\"Cartagena, Colombia\",\"Cartagena\",\"City in Colombia\",\"/m/0h45n\",null,null,null,null,null,null,3,0.9090584516525269],[[[1,\"Rafael Núñez International Airport\",\"Cartagena\",null,\"/m/0h45n\",\"CTG\",null,null,\"CTG\",null,null,1],\"4 mi\"]]],[[3,\"Cartagena del Chairá, Colombia\",\"Cartagena del Chairá\",\"Town in Colombia\",\"/m/026b8n7\",null,null,null,null,null,null,3,0.2537449300289154],[[[1,\"Gustavo Artunduaga Paredes Airport\",\"Florencia\",null,\"/m/02qrvfq\",\"FLA\",null,null,\"FLA\",null,null,1],\"52 mi\"]]]]]",null,null,null,"generic"],["di",41],["af.httprm",41,"-7037208074459057408",31]]
+25
+[["e",4,null,null,684]]
