@@ -2659,7 +2659,8 @@ private fun displayedPlaces(state: MapUiState): List<Place> = when {
 private fun ambientShownOf(state: MapUiState): List<Place> =
     if (state.results.isEmpty() && !state.navigating && !state.replaying && state.activeRoute == null) {
         val sel = state.selected
-        val shown = if (sel == null) state.ambientPois else state.ambientPois.filterNot {
+        val all = GooglePlaces.withoutDoubles(state.ambientPois, state.transitStops, sel)
+        val shown = if (sel == null) all else all.filterNot {
             it.name.equals(sel.name, ignoreCase = true) && it.location.distanceTo(sel.location) < 150.0
         }
         // A bike-share station drawn from its live feed wins over Google's copy of it.
@@ -2671,8 +2672,17 @@ private fun ambientShownOf(state: MapUiState): List<Place> =
 // The layer's icon size and collision order read the prominence each place was PAINTED with, the
 // same value the view model ranked and capped on (AmbientStability), so a refined pool cannot
 // resize or reorder what is already on screen.
-private fun ambientMarkersOf(state: MapUiState): List<MapMarker> =
-    ambientShownOf(state).map { MapMarker(it.name, it.location, it.category, AmbientStability.prominenceOf(it), houseNumber = app.vela.core.util.PlaceNames.houseNumber(it.address), placeType = it.placeType) }
+private fun ambientMarkersOf(state: MapUiState): List<MapMarker> {
+    // The last list again while everything it is made of is the same object: a few hundred markers off Google's tiles, asked at every recomposition.
+    val key = listOf<Any?>(state.ambientPois, state.transitStops, state.selected, state.bikeStations, state.activeRoute, state.results.isEmpty(), state.navigating, state.replaying)
+    ambientKey?.let { k -> if (key.indices.all { key[it] === k[it] || (key[it] is Boolean && key[it] == k[it]) }) return ambientLast }
+    return buildAmbientMarkers(state).also { ambientLast = it; ambientKey = key }
+}
+private var ambientKey: List<Any?>? = null
+private var ambientLast: List<MapMarker> = emptyList()
+
+private fun buildAmbientMarkers(state: MapUiState): List<MapMarker> =
+    ambientShownOf(state).map { GooglePlaces.markerOf(it) ?: MapMarker(it.name, it.location, it.category, AmbientStability.prominenceOf(it), houseNumber = app.vela.core.util.PlaceNames.houseNumber(it.address), placeType = it.placeType) }
 
 /** The places with a pin on the map: [displayedPlaces] less what the results sheet's filters
  *  (Open now, rating, price) dropped, whose surviving ids come up as [filteredIds] (null: no
@@ -4068,7 +4078,7 @@ private fun MapSurface(
         // Index into the SHOWN list (the same one ambientMarkersOf uploads), not the raw
         // pool - while a place is open the shown list drops the selected place's copy, so
         // raw-pool indices would be off by one past it.
-        onAmbientTap = { i -> ambientShownOf(state).getOrNull(i)?.let(vm::selectPlace) },
+        onAmbientTap = { i -> ambientShownOf(state).getOrNull(i)?.let { if (it.mapLabel != null) vm.openTilePlace(it) else vm.selectPlace(it) } },
         onCameraIdle = vm::onCameraIdle,
         onMapLongPress = vm::onMapLongPress,
         onAddressLabelTap = vm::onAddressLabelTap,

@@ -19,8 +19,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -366,6 +371,63 @@ class NavSession @Inject constructor(
         return true
     }
 
+    private var laneJob: Job? = null
+
+    /**
+     * Lane rows for the turns of a drive the open router gave none, off the critical path ([LaneCorridor], [LaneSources]): one request for the streets before those
+     * turns, the next [LaneCorridor.MAX_STEPS] as the drive reaches them, again only when a route leaves the corridor for more than [LaneCorridor.REFETCH_SHARE] of
+     * its length, and after a pause when it failed. Turns still without a row are looked up in Google's street tiles, which [LaneCorridor.held] brings. Every
+     * new route, step and arrival fills the rows again.
+     */
+    private fun followLanes() {
+        laneJob?.cancel()
+        if (mode != TravelMode.DRIVE || replayMode || LaneCorridor.http == null || !LaneCorridor.on()) return
+        val gen = sessionGen
+        laneJob = scope.launch(Dispatchers.IO) {
+            val held = LaneCorridor.held
+            var ways: List<app.vela.core.data.PaintedRoads.Way> = emptyList()
+            var fetchedFor: List<LatLng>? = null // the line [ways] belong to
+            var covered: List<LatLng> = emptyList() // the circle centers whose streets are in [ways]
+            var line: List<LatLng>? = null
+            var askAt = 0L
+            var fails = 0
+            val changes = combine(_state.map { it.route to it.nav.stepIndex }, held?.arrivals ?: flowOf(0)) { at, n -> Triple(at.first, at.second, n) }
+            while (gen == sessionGen) {
+                val now = changes.first()
+                val (r, step) = now
+                var wait = Long.MAX_VALUE
+                if (r != null && _state.value.navigating && !app.vela.core.data.TrackRide.isTrack(r)) {
+                    if (r.polyline !== line) {
+                        line = r.polyline
+                        if (fetchedFor?.let { LaneCorridor.changedShare(r.polyline, it) > LaneCorridor.REFETCH_SHARE } != false) {
+                            fetchedFor = r.polyline; ways = emptyList(); covered = emptyList(); fails = 0
+                        }
+                    }
+                    fun open(c: LatLng) = covered.none { it.distanceTo(c) <= 30.0 }
+                    val ahead = LaneCorridor.centers(r, step)
+                    val gap = ahead.take(5).firstOrNull { open(it.second) }?.first
+                    if (gap != null && fails <= LaneCorridor.PAUSES.size) {
+                        if (SystemClock.elapsedRealtime() >= askAt) {
+                            val got = LaneCorridor.fetch(r, gap)
+                            if (got != null) { ways = ways + got.ways; covered = covered + LaneCorridor.centers(r, gap).map { it.second }; fails = 0 }
+                            else { askAt = SystemClock.elapsedRealtime() + LaneCorridor.PAUSES[fails.coerceAtMost(LaneCorridor.PAUSES.lastIndex)]; fails++ }
+                            runCatching { android.util.Log.i("VelaLanes", if (got == null) "corridor failed" else "corridor bytes=${got.bytes} ms=${got.ms} ways=${got.ways.size}") }
+                        }
+                        if (ahead.take(5).any { open(it.second) } && fails <= LaneCorridor.PAUSES.size) wait = (askAt - SystemClock.elapsedRealtime()).coerceAtLeast(500L)
+                    }
+                    val cur = _state.value.route
+                    if (gen == sessionGen && cur != null && ways.isNotEmpty()) {
+                        val filled = LaneSources.fill(cur, ways, RegionRules.keepsLeft()) { held?.tile(it) }
+                        if (filled.maneuvers.map { it.lanes } != cur.maneuvers.map { it.lanes } && swapSameLine(cur, filled))
+                            runCatching { LaneSources.logLines(filled).forEach { android.util.Log.i("VelaLanes", it) } }
+                        held?.want(LaneCorridor.paintTiles(filled, step))
+                    }
+                }
+                withTimeoutOrNull(wait) { changes.first { it.first !== now.first || it.second != now.second || it.third != now.third } }
+            }
+        }
+    }
+
     fun start(
         route: Route,
         destination: LatLng,
@@ -392,6 +454,7 @@ class NavSession @Inject constructor(
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
         rerouteJob?.cancel()
         lateJob?.cancel()
+        laneJob?.cancel()
         pendingLatchClear.set(false)  // a stale clear from the previous session must not leak in
         // Nor the last drive's failed offline reroute: its "No signal" showed on the new drive's
         // card until the car had moved along the new route.
@@ -477,6 +540,7 @@ class NavSession @Inject constructor(
             destinationAddress = destinationAddress,
             tripDistanceMeters = route.distanceMeters,
         )
+        followLanes()
         // speakOpener (not speak): briefly hold the opener until the first road's real romanized name
         // has loaded from the map tiles, so a foreign street isn't read as an ICU skeleton at T=0 while
         // the nav-zoom tiles are still loading (issue #184). Falls through to speaking after a short cap.
@@ -638,6 +702,7 @@ class NavSession @Inject constructor(
         recheckJob?.cancel()
         rerouteJob?.cancel()
         lateJob?.cancel()
+        laneJob?.cancel()
         pendingLatchClear.set(false)
         noSignalReroute = false
         backCum = null
@@ -2680,7 +2745,8 @@ class NavSession @Inject constructor(
          *  [base] or a copy of it with the same line and the same steps (a traffic copy keeps both);
          *  null for any other route. */
         internal fun withLightsOf(cur: Route, base: Route, lit: Route): Route? {
-            if (cur === lit || cur.polyline !== base.polyline || cur.legs !== base.legs) return null
+            if (cur === lit || cur.polyline !== base.polyline) return null
+            if (cur.legs !== base.legs) return LaneSources.carry(cur, base, lit) // lane rows came in meanwhile
             return cur.copy(legs = lit.legs)
         }
 

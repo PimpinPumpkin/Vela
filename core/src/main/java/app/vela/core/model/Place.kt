@@ -30,6 +30,10 @@ data class Place(
     /** Google's language-independent place type from the search reply ("SearchResult.TYPE_GAS_STATION"),
      *  null for places from other sources. */
     val placeType: String? = null,
+    /** Its name in the place's own script when that differs ("澳門國際機場"), from Google's reply. */
+    val nativeName: String? = null,
+    /** Set on a place read off Google's map tiles: how the map draws it, and the mark that its page opens by [featureId], not by name. */
+    @kotlinx.serialization.Transient val mapLabel: MapLabel? = null,
     /** The place's country as Google gives it in the search reply ("GB", "FR"), null elsewhere. */
     val countryCode: String? = null,
     val phone: String? = null,
@@ -182,6 +186,10 @@ data class PlaceDetails(
     /** An address's reply: the businesses Google lists "At this place" on it
      *  (`AddressBusinesses.fromReply`). Empty for a business. */
     val atThisPlace: List<Place> = emptyList(),
+    /** The name in the app's language, the one in the place's own script and Google's type, for a place opened with the map's words. */
+    val name: String? = null,
+    val nativeName: String? = null,
+    val placeType: String? = null,
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
@@ -189,6 +197,10 @@ data class PlaceDetails(
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
         category == null && !temporarilyClosed && atThisPlace.isEmpty()
 }
+
+/** How Google's map draws a place (`core.gtiles.GPlaces`): its icon ([look]), its text as broken into lines ([text]; [local] the same in the place's script), its
+ *  [rank] (higher is placed first), and for a town its importance ([size]). [kind] is a `GNameKind` name, or DOT for a small dot. */
+data class MapLabel(val kind: String, val look: String, val text: String, val local: String, val rank: Int, val size: Int)
 
 /** One business post: its text, when it was posted, an optional link and photo. */
 @Serializable

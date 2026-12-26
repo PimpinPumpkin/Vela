@@ -210,6 +210,7 @@ private fun googleUsageLabel(kind: String): String = when {
     kind == "pin addresses" -> stringResource(R.string.google_usage_kind_pins)
     kind == "session" -> stringResource(R.string.google_usage_kind_session)
     kind == "shared list" -> stringResource(R.string.google_usage_kind_lists)
+    kind == app.vela.core.gtiles.GTileSource.USAGE -> stringResource(R.string.google_usage_kind_map_detail)
     kind == "page resources" -> stringResource(R.string.google_usage_kind_page_resources)
     kind.startsWith("page: ") -> stringResource(R.string.google_usage_kind_page, kind.removePrefix("page: "))
     else -> stringResource(R.string.google_usage_kind_other)
