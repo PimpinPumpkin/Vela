@@ -22,11 +22,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
-- Pinch and turn in one gesture. A small turn goes back to north when you let go.
-- A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
-  Both keep zooming after a quick flick, and a touch stops them.
-- A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
-  "Smooth zoom" off goes back to the older gestures.
+- Two fingers zoom or turn the map, whichever they do more of, so a pinch does not turn it by accident. A turn can go on into a zoom.
+- While the map follows you, a pinch and a turn go about your location, and the map goes on following at the new zoom and direction.
+- Tap, then touch again and drag to zoom with one finger: down zooms in. It and a pinch keep zooming
+  after a quick flick, and a touch stops them.
+- A flick on the map throws it on and slows like a list. "Smooth zoom" off goes back to the older gestures.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
@@ -45,7 +45,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Traffic lights, stop signs, railway crossings and speed humps show at close zoom.
 - "House numbers" sets how far out numbers show. "Fill missing buildings" draws buildings the map
   lacks.
-- A blue dot with a heading cone, or a wide circle when the fix is approximate.
+- A blue dot with an arrowhead where the phone points, and a circle at the fix's true accuracy, which is
+  wide when the location is approximate.
+- Tap the dot for "Your location": the address, the plus code and the accuracy, with buttons to save
+  parking, share or copy the spot, see places nearby, get directions and calibrate the compass.
 - When the phone runs hot during a drive, the map draws at 30 frames a second to leave room for
   the voice.
 - Driving with no route, the map turns heading-up and shows your speed and the limit. "Turn the
@@ -58,6 +61,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Names in the app language where the data has them, or romanized. "Names on the map" can show
   the local script instead where there is no English name, local names only, or local and
   English together.
+- The locate button goes to you and follows. A second tap turns the map the way the phone faces, tilted, and a third
+  tap or the compass goes back to north up. The button shows which of the three it is in.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.
@@ -67,13 +72,16 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A place page with name, category, rating, review count, price level, address, phone, website and
   distance. A long press on the address, phone, website, coordinates or hours copies it.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
+- A plus code under the address, worked out on the phone: "G7V5+XR Davis" when the address names the town,
+  the whole code otherwise. Its button copies it.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
 - Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
   Google's full page.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
-- Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
+- Share sends a Google Maps link, a geo: pin, coordinates, the plus code or the address, or opens
+  another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
   the search box, or tap it in any app. Every place shows at once while it is looked up, and the
@@ -105,6 +113,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   postal code or an address shows alone, as on Google's site.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
+- A plus code in the search box drops a pin on its spot: a full code, a short code counted from the map or
+  from you, or a short code with a town after it ("G7V5+XR Davis"). A plus.codes link opens the same way.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before

@@ -232,13 +232,14 @@ cursor at the end.
 ### Search on Enter
 
 `search()` biases to the viewport center, or to your position before the map has one. The text
-first goes to the intent parser (below). If that declines, `runSearch` checks three shapes
+first goes to the intent parser (below). If that declines, `runSearch` checks four shapes
 before searching. A pasted Google Maps address, such as a place or a trip planned on a desktop,
 opens the way the same link opens from another app. Pasted coordinates drop a pin: two numbers
 with decimal points and a comma or spaces between them, optionally followed by a name in
-parentheses ("38.5449, -121.7405", "38.5449 -121.7405 (Davis)"). A pasted Google Maps share link
-opens the place it points to, imports a shared list as results with a Save offer, or imports a
-My Maps custom map.
+parentheses ("38.5449, -121.7405", "38.5449 -121.7405 (Davis)"). A plus code does too, once
+counted: a full code as it is, a short code from the map center or from the town typed after it.
+A pasted Google Maps share link opens the place it points to, imports a shared list as results with
+a Save offer, or imports a My Maps custom map.
 With Google off, list and custom map imports are refused, and a short link is resolved only
 while "Open shared Google Maps links" is on.
 

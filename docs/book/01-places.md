@@ -36,6 +36,9 @@ The spider is AllThePlaces' scraper for that chain. An OSM row's line links to i
 relation, so a wrong place can be fixed at its source. "Hide website & external links"
 removes the link.
 
+A plus code row follows the address row: the point's Open Location Code, worked out on the phone,
+shortened to the local part with the town beside it when the address names one. Its button copies it.
+
 While Google is asked, the rating, review tabs and photos pulse as gray bars. The listing then
 replaces the sheet in place. Where its photos, reviews and details come from is in
 [chapter 7](07-talking-to-google.md#a-place-tap-photos-reviews-and-details). A long press on the
@@ -504,6 +507,11 @@ compete, so a dot a few meters away cannot beat the icon under the finger: a pin
 its tip, about 40 px below the blob the finger aims at, while a dot sits on its own point. With
 nothing at the pixel, a 48 dp box decides, so a lone dot stays tappable. Distance is measured
 on screen, in pixels from the finger.
+
+Your own location dot opens "Your location": the address, the plus code, the accuracy of the
+fix, and what you can do with the spot. Next to a place, a pin or a stop, whichever is drawn
+nearer to the finger opens, and on a tie the other thing does, since the dot is there again a
+moment later.
 
 With no place in the box, the next in order are a house-number label, which opens that house
 with its own number; an unnamed icon, which opens the address at the tap; a custom map's line or

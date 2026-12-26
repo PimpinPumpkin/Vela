@@ -981,8 +981,11 @@ fun MapScreen(
     // it (no rationale screen needed, the tap IS the intent). Granted → normal recenter.
     val onRecenter: () -> Unit = {
         if (hasLocation()) {
-            followMe = true // re-arm free-drive follow: the locate tap means "track me again"
-            vm.recenter()
+            // On you already, the tap turns the map with the phone, and the next one turns it back (HeadingFollow).
+            if (HeadingFollow.tapCenters(context, onYou(state, driveFollowing))) {
+                followMe = true // re-arm free-drive follow: the locate tap means "track me again"
+                vm.recenter()
+            }
         } else {
             permLauncher.launch(
                 arrayOf(
@@ -2248,7 +2251,7 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 24.dp, bottom = chromeLift + 144.dp),
+                    .padding(end = 20.dp, bottom = chromeLift + 144.dp),
             ) {
                 Column(Modifier.width(40.dp)) {
                     Box(
@@ -2320,9 +2323,10 @@ fun MapScreen(
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(16.dp)
-                    .padding(bottom = chromeLift),
+                    .padding(bottom = chromeLift)
+                    .size(LOCATE_BUTTON_DP),
             ) {
-                LocateGlyph(darkTheme) // draws the ring itself
+                LocateGlyph(darkTheme, onYou(state, driveFollowing)) // draws the ring itself
             }
             // The parking button, its menu and its history sheet (ParkingControl, below).
             ParkingControl(state, vm, darkTheme, chromeLift)
@@ -2390,9 +2394,10 @@ fun MapScreen(
                         .offset {
                             androidx.compose.ui.unit.IntOffset(
                                 -16.dp.roundToPx(),
-                                sheetEdge.top.value - 72.dp.roundToPx(),
+                                sheetEdge.top.value - (LOCATE_BUTTON_DP + 16.dp).roundToPx(),
                             )
-                        },
+                        }
+                        .size(LOCATE_BUTTON_DP),
                 ) {
                     LocateGlyph(darkTheme)
                 }
@@ -2769,17 +2774,20 @@ private fun mapButtonInk(dark: Boolean, accent: Color? = null) =
  *  `MapScreen` grows no bytecode (see the size notes). */
 private val mapButtonShape: androidx.compose.ui.graphics.Shape get() = app.vela.ui.MapButtonShape.shape()
 
+/** Whether the map sits on you and moves with you. A view held at the start (StartView) waits, with the follow already on. */
+private fun onYou(state: MapUiState, driveFollowing: Boolean) = driveFollowing && !state.startHold && state.myLocation != null
+
 /** The locate button's face: the glyph inside the ring (drawn here, since the button's own
  *  modifier chain ends in its position). */
 @Composable
-private fun LocateGlyph(dark: Boolean) {
+private fun LocateGlyph(dark: Boolean, following: Boolean = false) {
     val ring = mapButtonRing(dark)
+    val face by androidx.compose.animation.animateColorAsState(locateFace(dark, following), androidx.compose.animation.core.tween(200), label = "locateFace")
     Box(
-        Modifier.size(56.dp).then(if (ring != null) Modifier.border(ring, mapButtonShape) else Modifier),
+        Modifier.size(LOCATE_BUTTON_DP).background(face, mapButtonShape).then(if (ring != null) Modifier.border(ring, mapButtonShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        // Blue, as the dot it sends you back to is: the one place on these buttons blue means "you".
-        Icon(Sym.MyLocation, contentDescription = stringResource(R.string.mapscreen_center_on_my_location), tint = if (app.vela.ui.theme.wallpaperColorsInUse()) androidx.compose.material3.LocalContentColor.current else if (dark) Color(0xFF8AB4F8) else Color(0xFF1A73E8))
+        LocateGlyphs(dark, following, face, mapButtonInk(dark), stringResource(R.string.mapscreen_center_on_my_location))
     }
 }
 
@@ -6569,7 +6577,7 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = chromeLift + 92.dp)
+                .padding(end = 16.dp, bottom = chromeLift + 80.dp) // 16 dp over the locate button, on its center line
                 .dpadHighlight(mapButtonShape),
         ) {
             Box(

@@ -3192,11 +3192,54 @@ class MapViewModel @Inject constructor(
     // Maps in two hidden views on the chance a place got tapped, two whole web apps per search.
     // A tap's photos and reviews are single RPCs now; the pages load only when actually needed.)
 
+    /** "G7V5+XR Davis": the town is looked up (online, or in the downloaded places), the code is counted from it and a pin is
+     *  dropped there. A town that is not found, or a code that does not fit it, runs the whole entry as a text search. */
+    private fun searchPlusCodeNearTown(
+        q: String,
+        code: app.vela.core.location.PlusCodeQuery.NearTown,
+        near: LatLng?,
+        remember: Boolean,
+        expand: Boolean,
+        kindOpenNow: Boolean,
+    ) {
+        suggestJob?.cancel()
+        if (remember) {
+            recentStore.add(q)
+            _state.update { it.copy(recents = recentStore.recent()) }
+        }
+        val bias = plausibleBias(near) ?: plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _state.update { it.copy(searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
+            val town = try {
+                if (isOnline()) withContext(Dispatchers.IO) { dataSource.search(code.town, bias).places.firstOrNull()?.location }
+                else offlineSearch(code.town, bias).firstOrNull()?.location
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { null }
+            val at = town?.let { app.vela.core.location.PlusCodeQuery.placeNear(code, it.lat, it.lng) }
+            if (at == null) {
+                _state.update { it.copy(searching = false) }
+                runSearch(q, near, remember = false, expand = expand, kindOpenNow = kindOpenNow, plusCode = false)
+                return@launch
+            }
+            val spot = LatLng(at.lat, at.lng)
+            _state.update { it.copy(searching = false, center = spot) }
+            onMapLongPress(spot)
+        }
+    }
+
     /** [kindOpenNow]: a search of the user's own, which the "Open now on by default" setting may
      *  start with Open now on ([startsOpenNow]). Links, shares and other callers pass false.
      *  [keepOpenNow]: the list had Open now on ("Search this area"), so the search keeps it,
      *  whatever the words and the setting. */
-    private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true, kindOpenNow: Boolean = false, keepOpenNow: Boolean = false) {
+    private fun runSearch(
+        q: String,
+        near: LatLng?,
+        remember: Boolean = true,
+        expand: Boolean = true,
+        kindOpenNow: Boolean = false,
+        keepOpenNow: Boolean = false,
+        plusCode: Boolean = true,
+    ) {
         if (q.isEmpty()) return
         // The open now words of a search for a kind of place ([openNowBase] is what was typed),
         // whose answer is spread over the view when it is short ([spreadOpenNow]). The words
@@ -3227,6 +3270,24 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(recents = recentStore.recent(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), searching = false, center = at) }
             onMapLongPress(at)
             return
+        }
+        // A plus code ("84CWG7V5+XR", or "G7V5+XR" counted from the map or from the town typed after it) drops a
+        // pin on its spot like pasted coordinates. [plusCode] is false for the search that follows a town that
+        // could not be found, so that entry is searched as text.
+        if (plusCode && "://" !in q && !MapLinkParser.isShareLink(q)) {
+            val ref = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) ?: plausibleBias(near)
+            when (val code = app.vela.core.location.PlusCodeQuery.of(q, ref?.lat, ref?.lng)) {
+                is app.vela.core.location.PlusCodeQuery.At -> {
+                    searchJob?.cancel()
+                    val at = LatLng(code.lat, code.lng)
+                    recentStore.add(q)
+                    _state.update { it.copy(recents = recentStore.recent(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), searching = false, center = at) }
+                    onMapLongPress(at)
+                    return
+                }
+                is app.vela.core.location.PlusCodeQuery.NearTown -> { searchPlusCodeNearTown(q, code, near, remember, expand, kindOpenNow); return }
+                null -> {}
+            }
         }
         // Re-poll connectivity per search: the registered callback alone proved able to
         // wedge `offline` on (missed onAvailable after doze) until an app relaunch. HEAL ONLY:
@@ -3849,7 +3910,8 @@ class MapViewModel @Inject constructor(
     fun openSharedText(raw: String) {
         if (raw.isNotBlank()) launchLink = true // read once, by openStartView
         val token = raw.trim().split(Regex("\\s+")).firstOrNull {
-            MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true)
+            MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true) ||
+                it.contains("plus.codes/", ignoreCase = true)
         }
         when {
             token != null && MapLinkParser.isShareLink(token) -> {
@@ -6821,6 +6883,22 @@ class MapViewModel @Inject constructor(
         val now = System.currentTimeMillis()
         val history = parkingStore.save(app.vela.core.model.ParkedSpot(here.lat, here.lng, now))
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
+    }
+
+    /** The address of the spot the phone is at, from a downloaded region first, or null. */
+    suspend fun addressOfMyLocation(): String? {
+        val here = _state.value.myLocation ?: return null
+        val local = runCatching { withContext(Dispatchers.IO) { addressStore.reverseGeocode(here) } }.getOrNull()
+        if (!local.isNullOrBlank()) return local
+        return runCatching { dataSource.reverseGeocode(here)?.address }.getOrNull()
+    }
+
+    /** "See nearby places": the restaurants around the phone. */
+    fun searchNearbyMe(query: String = "restaurants") {
+        val here = _state.value.myLocation ?: return
+        clearSelection()
+        _state.update { it.copy(query = query) }
+        runSearch(query, here)
     }
 
     fun clearParkingSpot() {
@@ -10262,6 +10340,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.selected != null) clearSelection() // a minimized sheet would hide the mode's chrome
         app.vela.ui.DrivingMode.on.value = true
         app.vela.ui.FollowMe.on.value = true
+        HeadingFollow.leave() // the mode turns the map with the road
         if (_state.value.myLocation != null) recenter()
     }
 

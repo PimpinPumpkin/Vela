@@ -56,6 +56,7 @@ internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: Sh
     // Only beside its sheet: with the search page up the place stays selected and the sheet is gone.
     if (sheet.shown.value) StreetViewThumb(state, vm, sheet.top)
     MapKeysCrosshair(state)
+    app.vela.ui.place.YourLocationSheetHost(state, vm)
 }
 
 /** The map strip beside the landscape panel the Street View window needs: 12 dp off the panel, the

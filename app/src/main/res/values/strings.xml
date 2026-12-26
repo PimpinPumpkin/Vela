@@ -269,7 +269,7 @@
     <string name="settings_auto_parking_bt_hint">Asks for Nearby devices, to tell your car from headphones, and for location all the time, so it works with Vela closed.</string>
     <string name="settings_auto_parking_bt_denied">Without Nearby devices, Vela can\'t tell your car\'s Bluetooth from headphones.</string>
     <string name="settings_smooth_zoom">Smooth zoom</string>
-    <string name="settings_smooth_zoom_hint">A pinch zooms at any speed and glides on after a flick. Off: the older gestures.</string>
+    <string name="settings_smooth_zoom_hint">A pinch either zooms or turns the map, and glides on after a flick. Off: the older gestures.</string>
     <string name="settings_two_finger_tilt">Tilt with two fingers</string>
     <string name="settings_two_finger_tilt_hint">Drag two fingers up or down to tilt the map into 3D. Off: a pinch only ever zooms.</string>
     <string name="settings_keep_north_up">Keep north up</string>
@@ -557,6 +557,8 @@
     <string name="place_temporarily_closed">Temporarily closed</string>
     <string name="place_address_copied">Address copied</string>
     <string name="place_copy_address">Copy address</string>
+    <string name="place_copy_plus_code">Copy plus code</string>
+    <string name="place_plus_code_copied">Plus code copied</string>
     <string name="place_directions">Directions</string>
     <string name="place_call">Call</string>
     <string name="place_website">Website</string>
@@ -665,6 +667,7 @@
     <string name="place_share_map_pin">Map pin (geo:)</string>
     <string name="place_open_other_app">Open in another map app</string>
     <string name="place_share_coordinates">Coordinates</string>
+    <string name="place_share_plus_code">Plus code</string>
     <string name="place_copy_coordinates">Copy coordinates</string>
     <string name="place_coordinates_copied">Coordinates copied</string>
     <string name="place_phone_copied">Phone number copied</string>
@@ -1091,6 +1094,29 @@
     <string name="map_parking_earlier">Earlier spots</string>
     <string name="map_parking_clear">Clear parking</string>
     <string name="map_parking_moved">Parking moved here</string>
+    <string name="your_location">Your location</string>
+    <string name="your_location_near">Near %1$s</string> <!-- an address -->
+    <string name="your_location_accuracy">Accurate to %1$s</string> <!-- a distance -->
+    <string name="your_location_save_parking">Save parking</string>
+    <string name="your_location_update_parking">Update parking</string>
+    <string name="your_location_share">Share location</string>
+    <string name="your_location_nearby">See nearby places</string>
+    <string name="your_location_calibrate">Calibrate</string>
+    <string name="your_location_hide_compass">Hide compass</string>
+    <string name="your_location_copy">Copy</string>
+    <string name="your_location_copied">Copied: %1$s</string>
+    <string name="your_location_heading">Compass heading: %1$d° %2$s</string> <!-- degrees, then a compass point such as NE -->
+    <string name="your_location_calibrate_hint">Tilt and move your phone in a figure 8 a few times to make the compass more accurate.</string>
+    <string-array name="your_location_compass_points">
+        <item>N</item>
+        <item>NE</item>
+        <item>E</item>
+        <item>SE</item>
+        <item>S</item>
+        <item>SW</item>
+        <item>W</item>
+        <item>NW</item>
+    </string-array>
     <string name="map_import_needs_google">A shared Google Maps list can\'t open while Vela runs without Google.</string>
     <string name="map_link_needs_google">\"Open shared Google Maps links\" is off in Settings > Privacy.</string>
     <string name="map_link_unreadable">Couldn\'t open that link.</string>
