@@ -6549,6 +6549,7 @@ fun VelaMapView(
                 .size(with(density) { sizePx.toDp() }),
         )
     }
+    MovingTransitCard(navMode) // the picked bus or train's card, over the map
     if (PuckPicker.open.value) PuckPickerDialog(onClose = { PuckPicker.open.value = false })
     }
 }
