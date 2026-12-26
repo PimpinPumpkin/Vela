@@ -60,9 +60,24 @@ object TurnCard {
     /** True when the next maneuver follows closely enough to show the compound "Then" row. */
     fun isCompoundNext(nextDistanceMeters: Double?): Boolean = nextDistanceMeters != null && nextDistanceMeters <= COMPOUND_M
 
-    /** The approach gate for lanes and the "Then" row, the phone's and the car's: [LANE_SHOW_M] at
-     *  town speeds, 30 s of travel at highway speed. */
+    /** The car's approach gate for lanes and the "Then" row: [LANE_SHOW_M] at town speeds, 30 s of
+     *  travel at highway speed. The phone's is [phoneLaneShowM]. */
     fun laneShowM(speedMps: Double?): Double = maxOf(LANE_SHOW_M, (speedMps ?: 0.0) * 30.0)
+
+    /** The phone's lanes come this long before the turn, and never later than [PHONE_LANE_MIN_M] from it. */
+    const val PHONE_LANE_S = 30.0
+    const val PHONE_LANE_MIN_M = 450.0
+    /** From this posted limit (55 mph) a slower car goes by the limit: in heavy traffic a freeway exit needs its lanes as early. */
+    private const val FREEWAY_LIMIT_KMH = 88.0
+    /** The phone's "Then" tab: a next step this close after the shown one, and in town the shown one this near. */
+    const val PHONE_THEN_M = 300.0
+    /** The arrival as the next step shows this far from the last turn, however long the way after it is. */
+    const val PHONE_THEN_ARRIVE_M = 700.0
+
+    fun phoneLaneShowM(speedMps: Double?, limitKmh: Double?): Double {
+        val limit = limitKmh?.takeIf { it >= FREEWAY_LIMIT_KMH }?.div(3.6) ?: 0.0
+        return maxOf(PHONE_LANE_MIN_M, maxOf(speedMps ?: 0.0, limit) * PHONE_LANE_S)
+    }
 
     // ---- Badges ----
 
@@ -337,10 +352,22 @@ object TurnCard {
     fun lanesShown(distanceM: Double, laneShow: Double, previewing: Boolean, offLine: Boolean, lanes: List<Lane>, laneHint: String?): Boolean =
         (previewing || distanceM <= laneShow) && !offLine && (lanes.isNotEmpty() || laneHint != null)
 
-    /** The "Then" row: a next step that follows closely ([isCompoundNext]), near the turn, never on
-     *  a swiped-ahead step (Google's has none) and never off the route. */
-    fun thenShown(nextText: String?, nextType: ManeuverType?, nextDistanceM: Double?, distanceM: Double, laneShow: Double, previewing: Boolean, offLine: Boolean): Boolean =
-        nextText != null && nextType != null && isCompoundNext(nextDistanceM) && !previewing && distanceM <= laneShow && !offLine
+    /**
+     * The phone's "Then" tab for a card of [type]: a next step to do something at within [PHONE_THEN_M]
+     * of this one, once this one is near; the arrival from [PHONE_THEN_ARRIVE_M]; and after a merge the
+     * exit that follows it, however far. Not beside the lane strip ([lanesOn]), which says more, nor on a
+     * swiped-ahead step (Google's has none) nor off the route.
+     */
+    fun thenShown(
+        type: ManeuverType, nextText: String?, nextType: ManeuverType?, nextDistanceM: Double?, distanceM: Double, laneShow: Double,
+        lanesOn: Boolean, previewing: Boolean, offLine: Boolean,
+    ): Boolean {
+        if (nextText == null || nextType == null || lanesOn || previewing || offLine) return false
+        if (nextType == ManeuverType.ARRIVE && distanceM <= PHONE_THEN_ARRIVE_M) return true
+        if (type == ManeuverType.MERGE && (nextType == ManeuverType.RAMP_LEFT || nextType == ManeuverType.RAMP_RIGHT)) return true
+        val near = if (laneShow <= PHONE_LANE_MIN_M) PHONE_THEN_M else laneShow
+        return nextType != ManeuverType.STRAIGHT && nextType != ManeuverType.CONTINUE && nextDistanceM != null && nextDistanceM <= PHONE_THEN_M && distanceM <= near
+    }
 
     /** The "Then" row's text: the next step's short form ("Exit 72B toward CA 113 N"). */
     fun thenRow(nextText: String, strings: NavStrings = NavStringsRegistry.current()): String = strings.cue(nextText)
@@ -372,7 +399,7 @@ object TurnCard {
     /**
      * The phone's turn card as a [CardFace], from what `MapScreen`'s card is handed: [text] is the
      * instruction as the card gets it (shortened, romanized), [road] the road entered in the same
-     * form, [ref] the step's `shieldRef`, [laneShow] the speed-scaled gate ([laneShowM]).
+     * form, [ref] the step's `shieldRef`, [laneShow] the speed-scaled gate ([phoneLaneShowM]).
      */
     fun phoneFace(
         step: Int, type: ManeuverType, text: String, road: String?, ref: String?, lanes: List<Lane>, laneHint: String?,
@@ -385,7 +412,7 @@ object TurnCard {
         val signs = signs(text, ref, type, currentRef, rerouting)
         val parts = textParts(text, road, type, rerouting, signs, strings)
         val lanesOn = lanesShown(distanceM, laneShow, previewing, off, lanes, laneHint)
-        val thenOn = thenShown(nextText, nextType, nextDistanceM, distanceM, laneShow, previewing, off)
+        val thenOn = thenShown(type, nextText, nextType, nextDistanceM, distanceM, laneShow, lanesOn, previewing, off)
         return CardFace(
             CardFace.PHONE, step, type, band,
             flags = buildList {

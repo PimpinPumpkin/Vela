@@ -163,6 +163,7 @@ import app.vela.ui.formatDuration
 import app.vela.ui.Units
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.vela.ui.nav.ArrivalSummary
 import app.vela.ui.nav.ManeuverBanner
@@ -810,8 +811,7 @@ fun MapScreen(
                 ?.trim()?.trimEnd('.', '!', '?', ',', ';', ':')?.trim()
             if (!heard.isNullOrEmpty()) {
                 focusManager.clearFocus()
-                vm.fillQuery(heard)
-                vm.search()
+                vm.onHeard(heard)
             }
         }
     }
@@ -1346,7 +1346,7 @@ fun MapScreen(
         }
         NavigationChromeTransition(state) { state ->
         if (state.navigating) {
-            NavTurnBanner(state, vm, landscapeChrome, sidePanelWidthDp) { navBannerBottomPx = it }
+            NavTurnBanner(state, vm, landscapeChrome, sidePanelWidthDp, onMic) { navBannerBottomPx = it }
         } else if (state.pickOnMap == null && state.transitNav == null && !state.areaPicking) {
             // (Hidden during transit step-by-step guidance too — its bottom pane owns the screen
             // with the map above it, and a floating search bar over the guided map read as
@@ -4390,11 +4390,16 @@ private fun BoxScope.NavTurnBanner(
     vm: MapViewModel,
     landscapeChrome: Boolean,
     sidePanelWidthDp: androidx.compose.ui.unit.Dp,
+    onMic: (() -> Unit)?,
     onBottomPx: (Int) -> Unit,
 ) {
     val mans = state.activeRoute?.maneuvers
     val liveStep = state.nav.stepIndex
-    val previewing = state.previewStepIndex != null
+    // The coming turn, shown by a tap on the card, is no preview: the card stays green and counts on.
+    val peeking = state.previewStepIndex != null
+    val previewing = peeking && state.previewStepIndex != liveStep
+    // A shown turn the car has passed gives way to the live card and the drive's camera.
+    LaunchedEffect(liveStep) { if ((state.previewStepIndex ?: liveStep) < liveStep) vm.clearPreview() }
     // Show the previewed step when swiping ahead, else the live maneuver.
     val shownIdx = (state.previewStepIndex ?: liveStep).coerceIn(0, (mans?.lastIndex ?: 0).coerceAtLeast(0))
     val shown = mans?.getOrNull(shownIdx)
@@ -4412,7 +4417,10 @@ private fun BoxScope.NavTurnBanner(
         as? app.vela.core.nav.CardSteps.Lead.Stop)?.takeIf { !previewing }
     val stopName = stopLead?.label
     val stopCard = stopLead != null
-    val next = if (stopCard) shown else mans?.getOrNull(nextIdx)
+    // Before the car has moved the card says which way to set off, with the first turn as its "then" (FirstCard).
+    val first = if (peeking || toTrack != null || stopCard || state.travelMode == app.vela.core.model.TravelMode.TRANSIT) null
+        else app.vela.core.nav.FirstCard.of(mans, liveStep, state.nav.traveledM)
+    val next = if (first != null) mans?.getOrNull(1) else if (stopCard) shown else mans?.getOrNull(nextIdx)
     // Show the real romanized road name where the basemap gave us one (issue #184): swap the
     // local-script name in the instruction for its Latin form. No ICU fallback here - a name we
     // have no real romanization for keeps its local script (a skeleton on a sign reads broken).
@@ -4424,7 +4432,7 @@ private fun BoxScope.NavTurnBanner(
     // says what the card was given.
     // The road inside the text is abbreviated the way the pill does it (issue #837); the
     // voice keeps the full words from `maneuverText`.
-    val cardText = if (stopCard) stopName.orEmpty() else navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
+    val cardText = if (first != null) navRomanize(mans?.firstOrNull()?.instruction.orEmpty()) else if (stopCard) stopName.orEmpty() else navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
     // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
     // distanceMeters is the travel AFTER it (Route.kt convention): showing it here
     // put the leg-after on the previewed step's headline ("3.1 mi, Turn right onto
@@ -4435,31 +4443,30 @@ private fun BoxScope.NavTurnBanner(
     } else {
         toTrack ?: stopLead?.meters ?: state.nav.distanceToNextManeuver
     }
-    val cardType = if (toTrack != null) ManeuverType.DEPART else if (stopCard) ManeuverType.ARRIVE else shown?.type ?: ManeuverType.STRAIGHT
-    val cardRef = shown?.shieldRef.takeIf { toTrack == null && !stopCard }
+    val cardType = if (toTrack != null || first != null) ManeuverType.DEPART else if (stopCard) ManeuverType.ARRIVE else shown?.type ?: ManeuverType.STRAIGHT
+    val cardRef = if (first != null) null else shown?.shieldRef.takeIf { toTrack == null && !stopCard }
     // The same road text the line above puts into `text` (shortened, then romanized), so the
     // card can set it on its own line.
     val cardRoad = shown?.road?.takeIf { it.isNotBlank() && toTrack == null && !stopCard }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
-    val cardLaneHint = shown?.laneHint.takeIf { toTrack == null && !stopCard }
-    val cardLanes = if (toTrack != null || stopCard) emptyList() else shown?.lanes.orEmpty()
+    val cardLaneHint = shown?.laneHint.takeIf { toTrack == null && !stopCard && first == null }
+    val cardLanes = if (toTrack != null || stopCard || first != null) emptyList() else shown?.lanes.orEmpty()
     val cardNextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) }
     // The road being driven = the one entered by the LIVE maneuver last passed
     // (never the previewed one - previewing shouldn't change where you "are").
-    val cardCurrentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) }
+    val cardCurrentRef = if (first != null) null else mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) }
     // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
     // the travel AFTER it, to the next maneuver; both OSRM and the Google parser use that
     // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
     // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
     // suppressed true exit-then-merge compounds whose merge had a long following leg.
-    val cardNextDistance = stopLead?.thenM
+    val cardNextDistance = if (first != null) mans?.firstOrNull()?.distanceMeters else stopLead?.thenM
         ?: shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
-    // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
-    // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
-    val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())
+    // The approach gate for lanes and the "Then" tab: 450 m in town, 30 s of travel on a freeway.
+    val cardLaneShow = app.vela.core.nav.TurnCard.phoneLaneShowM(state.mySpeed?.toDouble(), state.speedLimitKmh ?: state.speedLimitOverlayKmh)
     val cardBanned = shown?.mayBeBanned == true && !stopCard
     androidx.compose.runtime.SideEffect {
         app.vela.diag.CardLog.phone(
-            state.activeRoute, shownIdx, cardType, cardText, cardRoad, cardRef, cardLanes, cardLaneHint,
+            state.activeRoute, if (first != null) 0 else shownIdx, cardType, cardText, cardRoad, cardRef, cardLanes, cardLaneHint,
             cardNextText, next?.type, cardNextDistance, cardCurrentRef, cardDistance, cardLaneShow, previewing,
             state.nav.offRoute, state.nav.backToRoute != null, toTrack != null, cardBanned,
         )
@@ -4471,7 +4478,7 @@ private fun BoxScope.NavTurnBanner(
         text = cardText,
         distanceMeters = cardDistance,
         type = cardType,
-        roundabout = shown?.roundabout.takeIf { toTrack == null && !stopCard },
+        roundabout = shown?.roundabout.takeIf { toTrack == null && !stopCard && first == null },
         ref = cardRef,
         road = cardRoad,
         laneHint = cardLaneHint,
@@ -4482,8 +4489,9 @@ private fun BoxScope.NavTurnBanner(
         nextRef = next?.shieldRef,
         currentRef = cardCurrentRef,
         nextDistanceMeters = cardNextDistance,
-        destName = if (stopCard) null else state.arrivedLabel,
-        destAddress = if (stopCard) null else state.navDestAddress,
+        // The trip's destination, for its last arrival; a stop's arrival on the way is another place.
+        destName = state.arrivedLabel.takeIf { !stopCard && shownIdx == mans?.lastIndex },
+        destAddress = state.navDestAddress.takeIf { !stopCard && shownIdx == mans?.lastIndex },
         laneShowM = cardLaneShow,
         previewing = previewing,
         mayBeBanned = cardBanned,
@@ -4492,7 +4500,13 @@ private fun BoxScope.NavTurnBanner(
             val prev = mans?.let { app.vela.core.nav.CardSteps.prev(it, shownIdx) } ?: (shownIdx - 1)
             if (prev <= liveStep) vm.clearPreview() else vm.previewStep(prev)
         },
-        onExitPreview = vm::clearPreview,
+        stepKey = shownIdx,
+        hasPrev = shownIdx > liveStep,
+        hasNext = shownIdx < (mans?.lastIndex ?: 0),
+        peeking = peeking,
+        onTap = { if (peeking) vm.clearPreview() else if (mans != null && toTrack == null && !stopCard) vm.previewStep(if (first != null) maxOf(liveStep, 1) else liveStep) },
+        onMic = onMic,
+        first = first?.let { it.copy(road = navRomanize(app.vela.core.util.RoadNameShort.shorten(it.road))) },
         // Landscape: the turn card becomes a LEFT column rather than a full-width banner
         // (issue #297). Spanning the width, it and the ETA bar left a thin horizontal
         // sliver of map between them with the puck half under the bar - the road ahead is
@@ -4501,7 +4515,7 @@ private fun BoxScope.NavTurnBanner(
             .align(if (landscapeChrome) Alignment.TopStart else Alignment.TopCenter)
             .landscapeColumn(landscapeChrome, sidePanelWidthDp)
             .statusBarsPadding()
-            .padding(start = if (landscapeChrome) NAV_LAND_EDGE_DP else 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+            .padding(8.dp)
             .coversMap() // docs/dpad.md, map keys
             // Report the banner's bottom edge so the compass can drop just below it (any height),
             // and to the drive camera, which keeps the road ahead out from under it.
@@ -6798,7 +6812,7 @@ internal val navFabTopPx = androidx.compose.runtime.mutableIntStateOf(0)
 private fun RoadPillText(name: String) {
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    val style = MaterialTheme.typography.titleMedium
+    val style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.4.sp, lineHeight = 20.sp, letterSpacing = (-0.045).em)
     // Its height (the tallest at this density and font scale) is what the drive camera leaves
     // under the arrow for it.
     val dens = LocalDensity.current
