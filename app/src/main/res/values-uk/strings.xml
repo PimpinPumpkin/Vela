@@ -759,7 +759,6 @@
     <string name="settings_places_source_open">Дані Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Обидва</string>
-    <string name="settings_places_source_open_hint">Значки беруться з власних даних Vela. Рух картою ніколи не звертається до Google, і це працює офлайн.</string>
     <string name="settings_places_source_google_hint">Значки беруться з Google. Кожен рух картою надсилає Google вашу позицію, і офлайн нічого не малюється.</string>
     <string name="settings_places_source_both_hint">Значки Vela, а коли ви припиняєте рух картою, ще й те, що додатково має Google.</string>
     <string name="settings_places_source_more">Докладніше</string>
