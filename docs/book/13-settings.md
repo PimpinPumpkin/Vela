@@ -9,7 +9,7 @@ Settings opens over the map as a list of fourteen pages with a search field abov
   or OpenFreeMap's Bright, Positron, Fiord or Black as served), map colors, map buttons (round
   or square); font, interface size, units, clock, language, directions language, Page
   transitions, and the app name ("Call it just Maps").
-- Map: traffic, transit lines, bike-share stations, terrain, the layers and parking buttons,
+- Map: traffic, closures and roadworks, transit lines, bike-share stations, terrain, the layers and parking buttons,
   "Smooth zoom", tilt, "Keep north up", "Turn the map as you drive", 3D buildings, "Fill missing
   buildings", category shortcuts, house numbers, names on the map (English then romanized,
   English then local, local only, or local and English), where the map opens, and "Save where I

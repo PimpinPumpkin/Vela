@@ -659,6 +659,11 @@ class MapViewModel @Inject constructor(
     private val ukFuel = UkFuelPrices(appContext, viewModelScope, _state, http)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
     private val bikeShare = BikeShareStations(appContext, viewModelScope, _state, http)
+    // Road closures, crashes and roadworks while their layer is on (SPEC 4.9a).
+    private val roadIncidents = RoadIncidents(
+        viewModelScope, _state,
+        app.vela.core.incident.IncidentFetch(http, googleOff = { app.vela.ui.GoogleFree.on.value }),
+    )
     // Bike-share trips beside the bike routes while the Bike tab's chip is on (SPEC 8).
     private val bikeShareTrips = BikeShareTripSearch(http)
     private var bikeShareJob: Job? = null
@@ -1061,6 +1066,7 @@ class MapViewModel @Inject constructor(
         ukFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
+        roadIncidents.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { app.vela.ui.TransitLayer.on.value }.collect {
@@ -10356,6 +10362,7 @@ class MapViewModel @Inject constructor(
         refreshTransitStops(south, west, north, east, zoom) // + canonical GTFS stop icons at street zoom
         refreshTransitLines(south, west, north, east, zoom) // + rail lines in their own colors, when that layer is on
         bikeShare.onViewport(south, west, north, east, zoom) // + bike-share stations, when that layer is on
+        roadIncidents.onViewport(south, west, north, east, zoom) // + road closures and roadworks, when that layer is on
         refreshImageryYear(south, west, north, east) // + the capture year for the satellite attribution
         refreshSatDeep(south, west, north, east, zoom) // + deep-zoom imagery availability (issue #244)
         // Half-diagonal of the visible box — used to hand the map only the POIs near the view (the

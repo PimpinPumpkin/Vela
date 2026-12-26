@@ -119,6 +119,8 @@
     <string name="settings_live_traffic_hint">Shades roads by congestion while browsing. Navigation already colors your route by traffic.</string>
     <string name="settings_transit_layer">Highlight transit lines</string>
     <string name="settings_transit_layer_hint">Draws train and subway lines on the map, each line in its own color where the open transit data has one.</string>
+    <string name="settings_incidents_layer">Closures and roadworks</string>
+    <string name="settings_incidents_layer_hint">Shows road closures, lane closures, crashes and roadworks from the public feeds of road agencies, where Vela reads one. Tap a sign for what it says. Browsing the map with this on asks the agencies of the area you look at. Off by default.</string>
     <string name="settings_bike_share_layer">Bike-share stations</string>
     <string name="settings_bike_share_layer_hint">Shows bike-share stations from street zoom with their free bikes, from the open Transitous service. Tap one for its free docks. The counts refresh every minute while Vela is open.</string>
     <string name="settings_transit_lines_metro">Subway, tram and light rail lines</string>
@@ -1396,6 +1398,23 @@
     <string name="map_layers_places_title">Place icons</string>
     <string name="map_layers_satellite">Satellite</string>
     <string name="map_layers_traffic">Traffic</string>
+    <string name="settings_incidents_auto">Closures with traffic and on your route</string>
+    <string name="settings_incidents_auto_hint">Shows the same signs whenever the traffic layer is on, marks the ones on the route you are about to drive, and lists them under the routes. Asks the agencies along the way.</string>
+    <string name="incident_on_route">On your route</string>
+    <plurals name="incident_on_route_places">
+        <item quantity="one">On your route, %d place</item>
+        <item quantity="other">On your route, %d places</item>
+    </plurals>
+    <string name="map_layers_incidents">Closures</string>
+    <string name="incident_closed">Road closed</string>
+    <string name="incident_lane">Lane closure</string>
+    <string name="incident_crash">Crash</string>
+    <string name="incident_weather">Weather hazard</string>
+    <string name="incident_works">Roadworks</string>
+    <string name="incident_hazard">Hazard</string>
+    <string name="incident_until">Until %1$s</string>
+    <string name="incident_source">Source: %1$s</string>
+    <string name="incident_hide_layer">Hide closures</string>
     <string name="map_layers_transit">Transit lines</string>
     <string name="map_layers_bike_share">Bike share</string>
     <string name="map_layers_terrain">Terrain</string>

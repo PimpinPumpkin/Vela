@@ -2807,6 +2807,7 @@ fun VelaMapView(
         runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
     }
+    RoadIncidentEffect(styleRef) // road closures, crashes and roadworks (SPEC 4.9a)
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
     LaunchedEffect(bikeStations, styleRef, darkTheme, amoled, poiIconScale, poiLabelScale) {
         val style = styleRef ?: return@LaunchedEffect
@@ -4801,6 +4802,13 @@ fun VelaMapView(
                         .minByOrNull(::screenDist2)
                     // The stop wins only when it really is the icon under the finger.
                     val business = listOfNotNull(amb, hit).minByOrNull(::screenDist2)
+                    // A road incident sign (SPEC 4.9a) competes the same way.
+                    val sign = feats.filter { it.hasProperty(RoadIncidentMapLayer.ID_PROP) }.minByOrNull(::screenDist2)
+                    if (sign != null && listOfNotNull(business, gtfsStop).none { screenDist2(it) < screenDist2(sign) }) {
+                        val id = sign.getStringProperty(RoadIncidentMapLayer.ID_PROP)
+                        RoadIncidentsShown.list.value.firstOrNull { it.id == id }
+                            ?.let { RoadIncidentsShown.opened.value = it; return@handleTap true }
+                    }
                     // A bike-share station competes the same way, with the businesses and the stop.
                     val bikeHit = feats.filter { it.hasProperty(BikeShareMapLayer.KEY_PROP) }.minByOrNull(::screenDist2)
                     if (bikeHit != null && (business == null || screenDist2(bikeHit) < screenDist2(business)) &&
