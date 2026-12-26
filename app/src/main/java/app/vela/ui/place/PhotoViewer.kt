@@ -382,7 +382,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
         ViewerChromeLayer(
             urls, dates, pager.currentPage, onDismiss, translate, { translate.toggle(pager.currentPage, pager.isScrollInProgress) },
             showList = translate.shown(pager.currentPage) != null && !listRows[pager.currentPage].isNullOrEmpty(),
-            onList = { listMark = null; listOn = true }, listHint = listHint[pager.currentPage] == true,
+            onList = { listMark = null; listOn = true }, listHint = listHint[pager.currentPage] == true && !textTap.cardOpen,
         ) { pager.currentPageOffsetFraction }
         if (listOn && translate.on) PhotoMenuListView(listRows[pager.currentPage].orEmpty(), listState, { listOn = false }) { listMark = it; listOn = false }
         BackHandler(enabled = listMark != null) { listMark = null; listOn = true }

@@ -56,7 +56,10 @@ private val ZOOM_STEPS = floatArrayOf(1f, 1.4f, 2f, 2.8f, 4f)
 private val MARK = Color(0xFFFDD663)
 
 /** What a tap on a photo does before the viewer turns the page: true when a translated text was under it. Set by the current page's overlay. */
-internal class PhotoTextTap { var handler: ((Offset) -> Boolean)? = null }
+internal class PhotoTextTap {
+    var handler: ((Offset) -> Boolean)? = null
+    var cardOpen by mutableStateOf(false) // a tapped text's card stands over the bottom of the screen
+}
 
 /**
  * Draws the translated texts over one photo and runs the sweep. The layout is made once per photo, size and zoom step on a background
@@ -211,6 +214,7 @@ internal fun PhotoTranslateOverlay(
         taps?.handler = mine
         onDispose { if (taps?.handler === mine) taps?.handler = null; card = null }
     }
+    if (taps != null) androidx.compose.runtime.SideEffect { taps.cardOpen = card != null }
     if (!active && result == null) return
     Box(
         Modifier.fillMaxSize().onSizeChanged { view = Size(it.width.toFloat(), it.height.toFloat()) }.graphicsLayer {

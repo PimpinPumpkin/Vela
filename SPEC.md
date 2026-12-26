@@ -1204,7 +1204,7 @@ the page fills it after load, and a small stub sits beside it.
     shown, and never opened by itself). The photo's rows in reading order, column by column: the whole translation at
     16 sp, the printed words under it, the price on the right, or the piece of the photo where a figure or the words
     could not be read for sure. A tap on a row marks its place on the photo, the next tap returns. When a sixth of the
-    names find no room, a pill says so.
+    names find no room, a pill says so; it steps aside while a tapped text's card is open.
   - The reader and the translator load on the first use and are freed after 60 s, or at once when the phone is short
     of memory. Log tag `VelaPhotoTranslate`.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
