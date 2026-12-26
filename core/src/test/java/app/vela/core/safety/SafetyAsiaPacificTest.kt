@@ -108,45 +108,6 @@ class SafetyAsiaPacificTest {
         assertTrue(SafetyProfiles.at(LatLng(34.6937, 135.5023))?.id != "tokyo")
     }
 
-    // ---- Israel ----
-
-    @Test fun `israel count reply parses and hebrew names match loosely`() {
-        val src = IsraelPoliceSource(SafetyFetcher(FakeHttp { null }))
-        assertEquals(62, src.countOf(str("il_count_ta702.json")))
-        assertNull(src.countOf("garbage"))
-        assertNull(src.countOf(null))
-        assertEquals("תלאביביפו", Nominatim.loose("תל־אביב–יפו"))
-        assertEquals(Nominatim.loose("תל אביב -יפו"), Nominatim.loose("תל־אביב–יפו"))
-        val addr = Nominatim.address(str("nominatim_telaviv_he.json"))!!
-        assertEquals("תל־אביב–יפו", addr.s("city"))
-    }
-
-    @Test fun `israel loads tel aviv counts with residents through fakes`() = runBlocking {
-        val nomin = str("nominatim_telaviv_he.json")
-        val count = str("il_count_ta702.json")
-        val census = """{"result":{"records":[{"LocalityCode":5000,"LocNameHeb":"תל אביב -יפו","Total_Population":"492,872"}]}}"""
-        val http = FakeHttp { url ->
-            when {
-                url.contains("nominatim") -> ok(nomin)
-                url.contains("38207cf8") -> ok(census)
-                url.contains("%22StatisticTypeKod%22%3A702") -> ok(count)
-                url.contains("datastore_search") -> ok("""{"result":{"total":0,"records":[]}}""")
-                else -> null
-            }
-        }
-        val src = IsraelPoliceSource(SafetyFetcher(http))
-        val d = src.load(req(32.0853, 34.7818)) as AreaData
-        assertEquals(492_872, d.residents)
-        assertEquals(62, d.counts.getValue(SafetyCategory.ROBBERY))
-        assertEquals("the Israeli national rate", d.referenceName)
-        assertTrue(d.referencePer1000.getValue(SafetyCategory.ROBBERY) > 0)
-    }
-
-    @Test fun `israel box holds tel aviv but not cairo`() {
-        assertEquals("israel", SafetyProfiles.at(LatLng(32.0853, 34.7818))!!.id)
-        assertTrue(SafetyProfiles.at(LatLng(30.0444, 31.2357))?.id != "israel")
-    }
-
     // ---- Hong Kong ----
 
     @Test fun `hk pif parses territory counts and derives residents`() {
@@ -172,7 +133,6 @@ class SafetyAsiaPacificTest {
         val sources = SafetySources.default(SafetyFetcher(FakeHttp { null }))
         assertNotNull(sources["nsw-bocsar"])
         assertNotNull(sources["tokyo-mpd"])
-        assertNotNull(sources["il-police"])
         assertNotNull(sources["hk-pif"])
     }
 }

@@ -128,8 +128,6 @@ object SafetyProfiles {
         SafetyProfile("pl-katowice", "the Śląskie region", 4_321_000, listOf(b(50.20, 18.90, 50.32, 19.15)), "pl-police", fixedBaseline = true),
         // Tokyo, ward level (MPD cho-chome file summed to wards; mainland plus Izu/Ogasawara).
         SafetyProfile("tokyo", "Tokyo", 14_078_000, listOf(b(34.0, 138.7, 35.95, 141.0), b(26.5, 140.5, 34.0, 142.2)), "tokyo-mpd", fixedBaseline = true),
-        // Israel, locality level (police case file by Yeshuv on data.gov.il).
-        SafetyProfile("israel", "Israel", 9_800_000, listOf(b(29.4, 34.2, 33.4, 35.95)), "il-police", fixedBaseline = true),
         // Hong Kong, territory level (Police in Figures annual JSON).
         SafetyProfile("hongkong", "Hong Kong", 7_526_000, listOf(b(22.15, 113.8, 22.6, 114.5)), "hk-pif", fixedBaseline = true),
         // US and Canadian point feeds (SafetyNorthAmerica): most specific first.
@@ -255,7 +253,6 @@ object SafetySources {
             BaselSource(fetcher),
             NswBocsSource(fetcher),
             TokyoMpdSource(fetcher),
-            IsraelPoliceSource(fetcher),
             HkPifSource(fetcher),
             ArcGisSource(
                 "edmonton", "City of Edmonton, Edmonton Police Service community safety data", fetcher,
