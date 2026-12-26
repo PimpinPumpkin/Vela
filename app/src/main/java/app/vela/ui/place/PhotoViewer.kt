@@ -178,7 +178,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                         }.blur(BACKDROP_BLUR),
                     ) {
                         AsyncImage(
-                            model = u.atWidth(1280),
+                            model = rememberStandInRequest(u, 1280),
                             contentDescription = null,
                             contentScale = BACKDROP_CROP,
                             colorFilter = BACKDROP_FILTER,
@@ -341,7 +341,7 @@ internal fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    model = urls[page].atWidth(1280),
+                    model = rememberStandInRequest(urls[page], 1280),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     onSuccess = { st -> st.painter.intrinsicSize.let { z -> if (z.isSpecified && z.width > 0f && z.height > 0f) imageSize = z } },
