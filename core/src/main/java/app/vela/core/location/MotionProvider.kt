@@ -82,7 +82,7 @@ class MotionProvider @Inject constructor(
     }
 
     /** Low-passed world-frame horizontal acceleration `[east, north]` (m/s²). Emits while
-     *  collected; unregisters on close. The emitted array is REUSED — read, don't retain. */
+     *  collected, 25 times a second at most; unregisters on close. Worked on a thread of its own. */
     fun worldAccel(): Flow<FloatArray> = callbackFlow {
         val sm = sensorManager
         val accel = accelSensor
@@ -90,7 +90,7 @@ class MotionProvider @Inject constructor(
         if (sm == null || accel == null || rotation == null) { close(); return@callbackFlow }
         val rot = FloatArray(9)
         var haveRot = false
-        val out = FloatArray(2)
+        var sentNs = 0L
         var east = 0f
         var north = 0f
         val listener = object : SensorEventListener {
@@ -112,17 +112,28 @@ class MotionProvider @Inject constructor(
                         // engine/road vibration is not.
                         east += (e0 - east) * 0.25f
                         north += (n0 - north) * 0.25f
-                        out[0] = east
-                        out[1] = north
-                        trySend(out)
+                        if (sentNs != 0L && e.timestamp - sentNs in 0 until EMIT_STEP_NS) return
+                        if (trySend(floatArrayOf(east, north)).isSuccess) sentNs = e.timestamp
                     }
                 }
             }
 
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
-        sm.registerListener(listener, rotation, SensorManager.SENSOR_DELAY_UI)
-        sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_UI)
-        awaitClose { sm.unregisterListener(listener) }
+        val thread = android.os.HandlerThread("vela-motion").apply { start() }
+        val handler = android.os.Handler(thread.looper)
+        val ok = runCatching {
+            sm.registerListener(listener, rotation, SensorManager.SENSOR_DELAY_UI, handler) &&
+                sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_UI, handler)
+        }.getOrDefault(false)
+        if (!ok) { sm.unregisterListener(listener); thread.quitSafely(); close(); return@callbackFlow }
+        awaitClose {
+            sm.unregisterListener(listener)
+            thread.quitSafely()
+        }
+    }
+
+    private companion object {
+        const val EMIT_STEP_NS = 40_000_000L
     }
 }
