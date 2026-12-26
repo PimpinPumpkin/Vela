@@ -7936,6 +7936,26 @@ prices under the Open Government Licence v3.0.
 
 ---
 
+### 5.14 Saved trips
+
+- "Save trip" on a place and on a transit trip's page (`SavedTripsControl`, `TripSaver`) keeps everything the way there needs
+  with no signal: the place with its reviews and up to 12 photos, up to three drives with their turns, up to two drives back, the
+  walk (up to 15 km), the departures of the rest of the day, Street View at the end and the last turns (up to four panoramas),
+  and the map along the roads. It starts from the user's position, or from the start the route picker shows.
+- A card lists the six parts while they save and stays until it is closed. A part says what it got ("3 routes, 2 way back"), that the
+  provider had nothing, or why it failed or was skipped; none claims more than is on the phone.
+- The map is a band 700 m either side of the routes at street zooms, 1.5 km around the place, and the whole trip at overview
+  zooms (`TripBundles.corridorBoxes`), at most 6,000 tiles. On a metered network a map over about 40 MB waits for Wi-Fi.
+- Transit is asked for now, every two hours until midnight at the place, and the last service: at most seven requests, one after
+  another. Offline the trips still ahead are listed, or the whole saved list with a note when all have left.
+- Offline, the ordinary screens read the copies: the place page and its street picture, the route picker (a trip to within 200 m of
+  the saved place, from within 2 km of its start, and the way back), Street View, and the map on and off a drive. The search page finds
+  a trip's destination by name. A line says when the trip was saved. Online nothing is read from it.
+- Settings > Offline maps > Saved trips lists them with their size, and opens, updates, opens the way back of or deletes one.
+  A trip is a folder under `files/tripbundles`, written to a new file and renamed; updating keeps the old one until the new one
+  is complete. All of them hold at most 400 MB, maps not counted. "Delete all offline data" deletes them.
+- A saved route (section 5.7) is a trip's ends and stops, planned again when it is opened. A saved trip is its data.
+
 ## 6. Map rendering
 
 The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain

@@ -624,7 +624,8 @@ again on the way. Its notification names the same two stations, with no "next st
 - Offline boards exist only for stops whose Transitous board you opened online, and their times
   are old. A timetable bake per region is an open roadmap item, estimated at tens of megabytes
   for a mid-size state, with no realtime.
-- Transit directions need a connection. There is no on-phone transit router.
+- Transit directions need a connection, or a trip saved before ("Save trip", [SPEC 5.14](../../SPEC.md#514-saved-trips)). There is
+  no on-phone transit router.
 - The planner's times are the timetable plus current lateness, without Google's traffic history.
 - The plain-request downgrade was measured before Google requests moved to Cronet. Nobody has
   tried the transit request over Cronet with the page's own headers

@@ -479,6 +479,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_clear_map_cache to SettingsSection.OFFLINE,
     R.string.settings_delete_offline_all to SettingsSection.OFFLINE,
     R.string.settings_offline_map_area to SettingsSection.OFFLINE,
+    R.string.settings_saved_trips to SettingsSection.OFFLINE,
     R.string.settings_offline_cached_places to SettingsSection.OFFLINE,
     R.string.settings_storage_title to SettingsSection.OFFLINE,
     R.string.settings_downloaded_title to SettingsSection.OFFLINE,

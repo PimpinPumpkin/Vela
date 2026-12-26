@@ -349,6 +349,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   delays.
 - Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
   or less walking.
+- "Save trip" keeps a place, the ways there and back, the day's departures, Street View and the map along the way on the phone. With no
+  signal the usual screens show them, and a saved drive navigates.
 - Open a trip for its own page: every walk, stop and ride on one timeline with the waits between them, alerts, the fare and,
   where the agency reports it, how full the vehicle is. Add the trip to the phone's calendar from the same page. The map draws it along its real track and names the stops where you
   change.

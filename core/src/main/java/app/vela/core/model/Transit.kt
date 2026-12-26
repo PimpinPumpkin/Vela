@@ -1,11 +1,14 @@
 package app.vela.core.model
 
+import kotlinx.serialization.Serializable
+
 /** Coarse vehicle class for a transit line, used to pick a glyph + default color.
  *  [BIKE_SHARE] is a ride on a docked bike-share bike, from one station to another. */
 enum class TransitMode { WALK, BUS, TRAM, SUBWAY, TRAIN, FERRY, GENERIC, BIKE_SHARE }
 
 /** The bike on a bike-share leg: the system it belongs to and what kind of bike it is.
  *  [providerId] and [groupId] are the open planner's, the same ids its station list uses. */
+@Serializable
 data class TransitRental(
     val providerId: String,
     val groupId: String,
@@ -15,6 +18,7 @@ data class TransitRental(
 
 /** One colored line you ride on a transit itinerary (Google draws these as
  *  color-filled pills, e.g. a blue "Amtrak Thruway" or a green "Route 42B"). */
+@Serializable
 data class TransitLine(
     val name: String,
     val mode: TransitMode = TransitMode.GENERIC,
@@ -26,6 +30,7 @@ data class TransitLine(
  *  agency stop code ("Stop ID"), and the time the vehicle calls there. When the
  *  live (real-time) time differs from the timetable, [scheduledText] carries the
  *  original so the UI can show "4:30 → 4:35 (5 min late)" like Google. */
+@Serializable
 data class TransitStopTime(
     val name: String,
     val code: String? = null,           // agency stop code, e.g. "A10V1752"
@@ -45,6 +50,7 @@ data class TransitStopTime(
  * (with codes + times), the ridden headsign ("towards …"), the number of stops,
  * the delay, and every intermediate stop — all from the same keyless payload.
  */
+@Serializable
 data class TransitStep(
     val mode: TransitMode,
     val durationText: String? = null, // "53 min" / "7 min"
@@ -83,10 +89,12 @@ data class TransitStep(
 enum class TransitCrowding { NOT_CROWDED, SOME, CROWDED }
 
 /** One service alert on a trip: its headline, the long text behind it and the agency's page about it. */
+@Serializable
 data class TransitAlert(val header: String, val body: String? = null, val url: String? = null)
 
 /** What a trip's page shows beyond its timeline, from the open planner and the agencies' live feeds. A missing source
  *  stays empty, nothing is guessed. */
+@Serializable
 data class TransitExtras(
     val fare: String? = null,                // "$2.00": one adult ride for the whole trip
     val farePayWith: String? = null,         // the ways to pay the fare lists besides cash
@@ -102,6 +110,7 @@ data class TransitExtras(
  * comes from one keyless WebView fetch — Google embeds both the summary and the
  * per-leg detail in the same `APP_INITIALIZATION_STATE` payload.
  */
+@Serializable
 data class TransitItinerary(
     val departureEpochSec: Long? = null,
     val arrivalEpochSec: Long? = null,
