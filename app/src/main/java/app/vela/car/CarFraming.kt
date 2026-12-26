@@ -96,13 +96,48 @@ internal object CarFraming {
     /** A box narrower than this share of the world (about 30 m) fits as if it were this wide. */
     private const val MIN_FRACTION = 7.5e-7
 
+    /** Screen placement for the car's road-ahead bar: [leftX] is the bar column's left edge,
+     *  [topY]..[botY] its vertical span, and [pillMinX] the left clamp for the span pill. */
+    data class RouteBarPlacement(
+        val leftX: Float,
+        val topY: Float,
+        val botY: Float,
+        val pillMinX: Float,
+    )
+
+    /** Top clearance along the left wall for the turn card (2-line road name, lanes, "Then"). */
+    const val TURN_CARD_CLEARANCE_DP = 248f
+    /** Bottom clearance along the left wall for the ETA / travel estimate card. */
+    const val ETA_CARD_CLEARANCE_DP = 144f
+
     /**
-     * Vertical top and bottom bounds `(topY, botY)` for the road-ahead bar on the car surface, or
-     * null when there is not enough room: centered in the corner area from [visTop] to
-     * [visBottom], the part of the map no host card covers. The open band between a turn card and
-     * an ETA card along the surface's left wall is not used: its height follows the cards (a turn
-     * card grows with lanes and its next step), and on an 800 by 480 screen the ETA card covered
-     * the bar's end there.
+     * Placement for the road-ahead bar on the car surface. When the host reserves a left card
+     * column ([visLeft] > 0) and the gap between the turn card and ETA card leaves at least 100 dp
+     * scaled by [k], places the bar along the left wall between those cards so it stays clear of
+     * long road names, lanes, and the arrival card. On short screens (such as 800 by 480) or when
+     * no left card column is present, falls back to [routeBarBounds] inside the corner area.
+     */
+    fun routeBarPlacement(visLeft: Float, visTop: Float, visBottom: Float, k: Float): RouteBarPlacement? {
+        if (visLeft > 0f) {
+            val topClear = visTop + TURN_CARD_CLEARANCE_DP * k
+            val botClear = visBottom - ETA_CARD_CLEARANCE_DP * k
+            val availH = botClear - topClear
+            val minH = 100f * k
+            if (availH >= minH) {
+                val barH = (availH * 0.85f).coerceIn(minH, 320f * k)
+                val topY = topClear + (availH - barH) * 0.5f
+                return RouteBarPlacement(leftX = 12f * k, topY = topY, botY = topY + barH, pillMinX = 4f * k)
+            }
+        }
+        val (topY, botY) = routeBarBounds(visTop, visBottom, k) ?: return null
+        return RouteBarPlacement(leftX = visLeft + 12f * k, topY = topY, botY = botY, pillMinX = visLeft + 4f * k)
+    }
+
+    /**
+     * Full-height fallback vertical top and bottom bounds `(topY, botY)` for the road-ahead bar
+     * inside the corner area from [visTop] to [visBottom], or null when there is not enough room.
+     * Used by [routeBarPlacement] when there is no left card column or the left-wall band between
+     * the turn and ETA cards is too short.
      */
     fun routeBarBounds(visTop: Float, visBottom: Float, k: Float): Pair<Float, Float>? {
         val topAvail = visTop + 14f * k
