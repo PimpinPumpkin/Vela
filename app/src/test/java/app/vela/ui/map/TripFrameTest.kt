@@ -34,6 +34,15 @@ class TripFrameTest {
         assertEquals("another trip", 273, at(273, trip = 2))
     }
 
+    @Test fun `the same trip is framed again after it left the map`() {
+        val f = SheetFrame()
+        // Beside a side panel nothing covers the bottom, so the second asking looks like the first.
+        assertEquals(0, f.insetFor(1, 0, 720, 0))
+        assertNull(f.insetFor(1, 0, 720, 2_000))
+        f.forget()
+        assertEquals(0, f.insetFor(1, 0, 720, 4_000))
+    }
+
     @Test fun `the measured sheet replaces the first guess as it is`() {
         val f = SheetFrame()
         assertEquals(930, f.insetFor(1, 930, 1604, 0))

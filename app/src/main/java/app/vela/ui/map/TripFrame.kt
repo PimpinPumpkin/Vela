@@ -31,6 +31,9 @@ internal class SheetFrame {
     private var inset = 0
     private var firstMs = 0L
 
+    /** The trip left the map: the next one is framed, also when it is the same trip over the same sheet. */
+    fun forget() { key = null }
+
     /** The bottom inset to frame trip [k] for with [now] px of the map covered, or null to leave the map. */
     fun insetFor(k: Int, now: Int, mapHeight: Int, nowMs: Long): Int? {
         val was = inset

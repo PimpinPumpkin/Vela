@@ -5605,6 +5605,8 @@ a drive, or after the arrival.
   map is the bar: the trip is framed for two fifths of the freed height. Coming up again it is
   framed for the whole sheet. In the first second a smaller sheet is the measured one in place of
   the guess and counts in full.
+- A trip that leaves the map is framed again when it is asked for again, also in landscape, where the
+  sheet covers nothing at the bottom and the same trip otherwise looks already framed.
 - The destination's pin stands above the end of the line: with the end in the northern fifth of the trip the frame gets 19 dp
   more under the card (`TripFrame.pinRoomPx`).
 - On a planned drive, walk or ride, rings run from the end of the route to the place, and from where one stands to the route's

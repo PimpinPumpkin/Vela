@@ -6061,6 +6061,9 @@ fun VelaMapView(
         // is open (holdMarkerFit): closing a result back to the list must not re-frame the whole
         // cluster under the user (the "zooms me out when I exit the POI" report, 2026-07-18).
         if (!frameMarkers && !holdMarkerFit) lastFittedMarkersKey = null
+        // A trip that left the map is framed again when it is asked for again. Beside a side panel nothing else in its key moves,
+        // so the same trip in landscape stayed where the map was.
+        if (routePolyline.size < 2) { lastFittedRouteKey = null; routeFrame.forget() }
         // A place opened from the results that closes back to them returns the camera to the view
         // they had, unless the map was moved by hand meanwhile (issue #1003).
         val resultsView = resultCam.pass(holdMarkerFit, markers) {
