@@ -11264,6 +11264,8 @@ or last chip scrolls the row all the way to that end.
   summary and list (4.9c). Tapping a step in the list drops
   the picker to the summary, so the map shows the step, and `startNav` clears the previewed
   step.
+  In landscape the title gives way to the tabs beside the round actions, each glyph over its time, so the four stand
+  whole in the side column.
 - Off: the classic `DirectionsPanel`, which lists every route. Transit always uses it.
 - The other modes' times on the tabs are fetched in the background when directions open
   (`MapViewModel.prefetchModeEtas`): drive from Google's reply alone (`MapDataSource.driveEta`:

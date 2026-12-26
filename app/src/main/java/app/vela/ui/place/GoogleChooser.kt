@@ -213,7 +213,7 @@ fun GoogleStyleDirectionsPanel(
                         modifier = Modifier.weight(1f).padding(start = if (compact) 12.dp else 0.dp),
                     )
                 } else if (compact) {
-                    ModeTabs(currentMode, modeEtas, ink, onModeSelected, Modifier.weight(1f), firstFocus = firstFocus)
+                    ModeTabs(currentMode, modeEtas, ink, onModeSelected, Modifier.weight(1f), firstFocus = firstFocus, stacked = true)
                 } else {
                     Text(
                         modeTitle(currentMode),
@@ -591,7 +591,8 @@ internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 
 
 /** Mode tabs: glyph + time, the selected one in the accent with an underline. In landscape they
- *  share the header row with the round actions, which is the only way the card fits the column. */
+ *  share the header row with the round actions, which is the only way the card fits the column,
+ *  and each glyph stands over its time ([stacked]): side by side the four were wider than the room. */
 @Composable
 internal fun ModeTabs(
     currentMode: TravelMode,
@@ -601,6 +602,7 @@ internal fun ModeTabs(
     modifier: Modifier = Modifier,
     /** D-pad: where focus lands when the panel opens (the Drive tab). */
     firstFocus: androidx.compose.ui.focus.FocusRequester? = null,
+    stacked: Boolean = false,
 ) {
     Row(modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp)) {
         listOf(
@@ -616,18 +618,25 @@ internal fun ModeTabs(
                     .clip(RoundedCornerShape(8.dp))
                     .dpadHighlight(RoundedCornerShape(8.dp))
                     .clickable { onModeSelected(mode) }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = if (stacked) 6.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
+                val glyph = @Composable { Icon(icon, contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(20.dp)) }
+                val time = @Composable {
                     Text(
                         modeEtas[mode] ?: stringResource(label),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = if (stacked) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                         color = tint,
                     )
+                }
+                if (stacked) Column(Modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    glyph()
+                    time()
+                } else Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    glyph()
+                    Spacer(Modifier.width(6.dp))
+                    time()
                 }
                 Box(
                     Modifier
