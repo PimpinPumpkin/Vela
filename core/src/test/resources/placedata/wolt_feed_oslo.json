@@ -1,0 +1,70 @@
+{
+ "city": "oslo",
+ "sections": [
+  {
+   "name": "restaurants-delivering-venues",
+   "items": [
+    {
+     "venue": {
+      "id": "620662a754a3b879d6084c4a",
+      "name": "Egon Karl Johan",
+      "slug": "egon-karl-johan",
+      "address": "Karl Johans gate 37",
+      "location": [
+       10.7379084,
+       59.914197
+      ],
+      "currency": "NOK",
+      "country": "NOR",
+      "online": true
+     }
+    },
+    {
+     "venue": {
+      "id": "5fa065bd5045faebf8cc34c4",
+      "name": "Ricksha Pakistani Street Food",
+      "slug": "ricksha-pakistani-street-food",
+      "address": "Kjeld Stubs gate 3",
+      "location": [
+       10.735821,
+       59.912668
+      ],
+      "currency": "NOK",
+      "country": "NOR",
+      "online": true
+     }
+    },
+    {
+     "venue": {
+      "id": "605349768744a995a1e0702c",
+      "name": "Dinner Nationaltheatret",
+      "slug": "dinner",
+      "address": "Stortingsgata 22",
+      "location": [
+       10.734801,
+       59.913854
+      ],
+      "currency": "NOK",
+      "country": "NOR",
+      "online": true
+     }
+    },
+    {
+     "venue": {
+      "id": "5e6a5b8e65a9da6d7d368f07",
+      "name": "Honsan",
+      "slug": "honsan-oslo",
+      "address": "Stortingsgata 8",
+      "location": [
+       10.7374328,
+       59.9129731
+      ],
+      "currency": "NOK",
+      "country": "NOR",
+      "online": false
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -212,6 +212,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Google's "Order online" / "Reserve a table" page, full screen over the place it belongs to. -->
+        <activity
+            android:name=".ui.place.PartnerPageActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Vela" />
+
         <activity-alias
             android:name=".Launcher"
             android:targetActivity=".MainActivity"

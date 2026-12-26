@@ -36,6 +36,8 @@ data class Place(
     val website: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
+    /** Every button Google lists for the place (Reserve, Order, Book), in its order. */
+    val actions: List<PlaceAction> = emptyList(),
     val openNow: Boolean? = null,
     val statusText: String? = null, // Google's own status, e.g. "Open · Closes 9 PM"
     val permanentlyClosed: Boolean = false, // dead POI — still searchable, hidden from the map
@@ -69,6 +71,9 @@ data class Place(
     // category filter chips.
     val photoCategories: List<String?> = emptyList(),
     val featuredReview: String? = null, // Google's single highlighted review snippet
+    /** The listing's own text menu, and the dishes Google marks popular with a photo each. */
+    val menu: List<MenuSection> = emptyList(),
+    val menuHighlights: List<MenuHighlight> = emptyList(),
     // Google's OWN Street View pick for this place, straight from the search response's thumbnail
     // URL (`streetviewpixels-pa…/thumbnail?panoid=…&yaw=…`): the exact pano AND camera yaw the
     // Google app opens. When present, in-app Street View uses these verbatim instead of the
@@ -142,7 +147,33 @@ data class Photo(val url: String, val postedText: String? = null, val category: 
 
 /** Google's "popular times": a typical-busyness histogram per day of the week. */
 @Serializable
-data class PopularTimes(val days: List<DayBusyness>)
+data class PopularTimes(
+    val days: List<DayBusyness>,
+    /** The range of "People typically spend 30 min to 2.5 hr here" ("30 min to 2.5 hr"), when the page has it. */
+    val timeSpent: String? = null,
+    /** Google's live bar for the current hour, when the reply has one ([LiveBusyness.isFresh]). */
+    val live: LiveBusyness? = null,
+    /** What people say they pay per person ("$10-20", as written), how many said so, and how they split. */
+    val priceRange: String? = null,
+    val priceReports: Int? = null,
+    val priceBuckets: List<PriceBucket> = emptyList(),
+)
+
+/** One price range as Google writes it and the [percent] (0..100) of the reports in it. */
+@Serializable
+data class PriceBucket(val label: String, val percent: Float)
+
+/** How busy the place is right now: the [occupancy] percent of the current [hour] (0..23, the place's
+ *  own clock) and Google's [label] ("Not too busy", "Busier than usual"), read at [atMs] (epoch ms).
+ *  Drawn only while [isFresh]. */
+@Serializable
+data class LiveBusyness(val hour: Int, val occupancy: Int, val label: String, val atMs: Long) {
+    fun isFresh(nowMs: Long, maxAgeMs: Long = FRESH_MS): Boolean = nowMs - atMs in 0..maxAgeMs
+
+    companion object {
+        const val FRESH_MS = 15L * 60_000L
+    }
+}
 
 /** The rich fields the keyless/list search trims out, fetched lazily through the
  *  hidden WebView (see app `WebPopularTimesFetcher`): popular times plus the
@@ -182,13 +213,41 @@ data class PlaceDetails(
     /** An address's reply: the businesses Google lists "At this place" on it
      *  (`AddressBusinesses.fromReply`). Empty for a business. */
     val atThisPlace: List<Place> = emptyList(),
+    val menu: List<MenuSection> = emptyList(),
+    val menuHighlights: List<MenuHighlight> = emptyList(),
+    val actions: List<PlaceAction> = emptyList(),
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
         website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
-        category == null && !temporarilyClosed && atThisPlace.isEmpty()
+        category == null && !temporarilyClosed && atThisPlace.isEmpty() && actions.isEmpty() && menu.isEmpty() && menuHighlights.isEmpty()
 }
+
+/** One item of a menu: its name, the listing's description and the price as written. */
+@Serializable
+data class MenuItem(val name: String, val description: String? = null, val price: String? = null)
+
+/** A section of a menu ("Food Menu", "Tea"). */
+@Serializable
+data class MenuSection(val title: String, val items: List<MenuItem>)
+
+/** A dish Google marks popular, with one photo of it. */
+@Serializable
+data class MenuHighlight(val name: String, val photoUrl: String? = null)
+
+/** One of Google's buttons for a place: [kind] is Google's type (1 reserve a table, 4 order online),
+ *  [label] its text, [shortLabel] the short form ("Reserve"), [url] the link behind it. */
+@Serializable
+data class PlaceAction(
+    val kind: Int,
+    val label: String,
+    val shortLabel: String? = null,
+    val url: String,
+    /** The partner by name ("OpenTable") and its own page, when Google names one. */
+    val provider: String? = null,
+    val directUrl: String? = null,
+)
 
 /** One business post: its text, when it was posted, an optional link and photo. */
 @Serializable

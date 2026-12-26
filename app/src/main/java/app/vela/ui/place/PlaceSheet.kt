@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -533,10 +535,12 @@ fun PlaceSheet(
     // scroll handler watches the body — when it's at the top, a downward drag first
     // collapses an expanded sheet, then dismisses it. Upward / mid-list drags scroll.
     val bodyScroll = rememberScrollState()
+    LaunchedEffect(bodyScroll) { PlaceDescriptions.scrolling = { bodyScroll.isScrollInProgress } } // a translation waits for the finger
     // The open tab, and where its in-flow tab row sits, for the pinned copy.
     var placeTab by remember(place.id, initialTab) { mutableStateOf(initialTab) }
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
     var tabRowY by remember(place.id) { mutableStateOf(Float.MAX_VALUE) }
+    val sectionPin = remember(place.id, placeTab) { SectionPin() }
     var bodyY by remember { mutableStateOf(0f) }
     val tabScope = rememberCoroutineScope()
     // Landing minimized rescrolls the body to its top. The fold clamps most of a scrolled
@@ -784,16 +788,27 @@ fun PlaceSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(shown, key = { it }) { i ->
-                        PlacePhoto(
-                            url = place.photoUrls[i].atWidth(stripPx),
-                            contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            modifier = Modifier
-                                .size(width = 152.dp, height = 110.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(dim.copy(alpha = 0.2f))
-                                .dpadHighlight(RoundedCornerShape(12.dp))
-                                .clickable { galleryStart = i },
-                        )
+                        Box {
+                            PlacePhoto(
+                                url = place.photoUrls[i].atWidth(stripPx),
+                                contentDescription = stringResource(R.string.place_photo_number, i + 1),
+                                modifier = Modifier
+                                    .size(width = 152.dp, height = 110.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(dim.copy(alpha = 0.2f))
+                                    .dpadHighlight(RoundedCornerShape(12.dp))
+                                    .clickable { galleryStart = i },
+                            )
+                            photoAgeLabel(place.photoDates.getOrNull(i), recentOnly = true)?.let { age ->
+                                Text(
+                                    age,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp))
+                                        .background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                     }
                     // First batch only (a place tap stops the gallery walk at a handful): the rest is
                     // one tap away, and costs Google contact only when someone wants it.
@@ -1016,10 +1031,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -1090,10 +1110,10 @@ fun PlaceSheet(
                 if (isParking) {
                     ActionPill(Sym.Delete, stringResource(R.string.place_clear_parking), onClick = onClearParking)
                 }
-                // Google's own action (Order online / Reserve a table / Book online) when parsed.
-                if (!place.actionLabel.isNullOrBlank() && place.actionUrl != null && !app.vela.ui.HideExternalLinks.on.value) {
-                    ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
+                // Google's own buttons (Reserve, Order, Book), one pill each, in its order.
+                if (!app.vela.ui.HideExternalLinks.on.value) {
+                    placeActionsOf(place).forEach { act ->
+                        ActionPill(actionIconFor(act.kind), act.shortLabel ?: act.label) { openPartnerAction(context, act, dark) }
                     }
                 }
                 place.phone?.let { ph ->
@@ -1155,6 +1175,7 @@ fun PlaceSheet(
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
             // places, so the unconditional position is safe.
+            androidx.compose.runtime.CompositionLocalProvider(LocalSectionPin provides sectionPin) {
             PlaceTabs(
                 place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim,
                 onNeedReviews = onNeedReviews, onPanelOverscroll = onPanelOverscroll, onPanelOverscrollEnd = onPanelOverscrollEnd,
@@ -1336,42 +1357,18 @@ fun PlaceSheet(
                 }
             }
 
-            // Action link (Book online / Reserve a table / Order online) — Google shows this
-            // as a prominent button. Rendered only when the parse found a real URL + label.
-            if (place.actionUrl != null && !place.actionLabel.isNullOrBlank() && !app.vela.ui.HideExternalLinks.on.value) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
-                        .dpadHighlight(RoundedCornerShape(12.dp))
-                        .clickable {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
-                        }
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        place.actionLabel!!,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        Sym.ArrowForward,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
+            // The same buttons in full (Reserve a table, Order online), side by side.
+            PlaceActionButtons(place, dark)
 
             // Popular times sit BELOW the action buttons (Google's order). Lazily
             // filled by the WebView detail fetch, so it pops in a beat after open.
             place.popularTimes?.let {
                 Spacer(Modifier.height(10.dp)) // clear air between the rows above and the chart
-                PopularTimesSection(it, ink, dim)
+                PopularTimesSection(
+                    it, ink, dim,
+                    live = it.live?.takeIf { l -> l.isFresh(System.currentTimeMillis()) }?.let { l -> LivePopular(l.hour, l.occupancy, l.label) },
+                    zone = app.vela.core.util.PlaceZones.knownZoneFor(place),
+                )
             }
             // While the (slow, ~10–20 s) detail fetch is in flight and popular times
             // haven't landed yet, show a subtle indicator so it reads as "loading", not
@@ -1403,28 +1400,38 @@ fun PlaceSheet(
             }
             }
             }
+            }
             // Pinned copy of the tab row once the in-flow one scrolls under the top edge.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabKeys.size > 1 && tabRowY < bodyY,
-                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
-                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
-            ) {
-                PlaceTabRow(
-                    tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
-                    onSelect = { k ->
-                        placeTab = k
-                        val delta = tabRowY - bodyY
-                        tabScope.launch { bodyScroll.scrollBy(delta) }
-                    },
-                    modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
-                )
+            Column {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabKeys.size > 1 && tabRowY < bodyY,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+                ) {
+                    PlaceTabRow(
+                        tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
+                        onSelect = { k ->
+                            placeTab = k
+                            val delta = tabRowY - bodyY
+                            tabScope.launch { bodyScroll.scrollBy(delta) }
+                        },
+                        modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
+                    )
+                }
+                // The open tab's own sections (the menu's) stay under it.
+                if (sectionPin.chips.isNotEmpty() && extrasComposed && !minimizedState.value && !reviewsEngaged.value && tabRowY < bodyY) {
+                    PinnedSectionChips(
+                        sectionPin, ink, Modifier.background(if (dark) SheetDark else SheetLight),
+                        onScroll = { by -> tabScope.launch { bodyScroll.animateScrollBy(by) } },
+                    )
+                }
             }
             }
         }
     }
 
     galleryStart?.let { start ->
-        PhotoGallery(place.photoUrls, place.photoDates.map { d -> d?.let { context.getString(R.string.place_photo_caption, it) } }, start) { galleryStart = null }
+        PhotoGallery(place.photoUrls, place.photoDates.map { d -> d?.let { context.getString(R.string.place_photo_caption, photoMonthYear(it)) } }, start) { galleryStart = null }
     }
 
     if (showListChooser) {
@@ -3654,184 +3661,14 @@ private fun PhotoGallery(urls: List<String>, dates: List<String?>, start: Int, o
     }
 }
 
-@Composable
-private fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start: Int, onDismiss: () -> Unit) {
-    if (urls.isEmpty()) return
-    app.vela.ui.map.CoversWholeMap() // the map draws nothing under the viewer
-    BackHandler(onBack = onDismiss)
-    // The viewer is always black, so force LIGHT status/nav icons while it's up (the map theme
-    // may have set them dark); MainActivity's theme effect restores them when this leaves.
-    val galleryView = LocalView.current
-    DisposableEffect(Unit) {
-        val ctx = galleryView.context
-        val win = (ctx as? android.app.Activity)?.window
-        val prevLight = win?.let { androidx.core.view.WindowCompat.getInsetsController(it, galleryView).isAppearanceLightStatusBars }
-        win?.let { androidx.core.view.WindowCompat.getInsetsController(it, galleryView).isAppearanceLightStatusBars = false }
-        onDispose {
-            if (win != null && prevLight != null) {
-                androidx.core.view.WindowCompat.getInsetsController(win, galleryView).isAppearanceLightStatusBars = prevLight
-            }
-        }
-    }
-        val pager = rememberPagerState(initialPage = start.coerceIn(0, urls.lastIndex)) { urls.size }
-        // D-pad (docs/dpad.md): the viewer grabs focus so LEFT/RIGHT page through the
-        // photos with no touch; BACK already dismisses (Dialog).
-        val galleryFocus = remember { FocusRequester() }
-        val keyScope = rememberCoroutineScope()
-        LaunchedEffect(Unit) { runCatching { galleryFocus.requestFocus() } }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .focusRequester(galleryFocus)
-                .onKeyEvent { ev ->
-                    val pageKey = ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight
-                    when {
-                        !pageKey -> false
-                        ev.type != KeyEventType.KeyUp -> true
-                        ev.key == Key.DirectionRight -> {
-                            keyScope.launch { pager.animateScrollToPage(pager.currentPage + 1) }; true
-                        }
-                        else -> {
-                            keyScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }; true
-                        }
-                    }
-                }
-                .focusable(),
-        ) {
-            // Google's diffuse backdrop: the current photo, blurred and dimmed, behind the pager
-            // (Android 12+; older devices keep plain black — Modifier.blur no-ops there and a
-            // sharp copy would read as a glitch, so it's gated).
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                AsyncImage(
-                    model = urls[pager.currentPage].atWidth(240),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(48.dp),
-                )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-            }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                // One gesture loop so pinch-zoom, pan-when-zoomed, swipe-down-to-
-                // dismiss, AND the pager's horizontal swipe between photos all work
-                // together: a pinch or a pan-while-zoomed consumes the pointers (so
-                // the pager stays put), a clearly-downward drag at 1× drives the
-                // dismiss, and a flat horizontal drag is left UNCONSUMED so the
-                // HorizontalPager pages. (Stacking two detectors stole both.)
-                var scale by remember { mutableStateOf(1f) }
-                var offset by remember { mutableStateOf(Offset.Zero) }
-                var dismissY by remember { mutableStateOf(0f) }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        // Double-tap zooms 2.5x at the tap point / back out (user 2026-07-11).
-                        // Coexists with the custom loop below: bare taps are never consumed
-                        // there, so this detector sees the full down-up-down-up.
-                        .pointerInput(Unit) {
-                            detectTapGestures(onDoubleTap = { pos ->
-                                if (scale > 1f) {
-                                    scale = 1f; offset = Offset.Zero
-                                } else {
-                                    scale = 2.5f
-                                    offset = (Offset(size.width / 2f, size.height / 2f) - pos) * (2.5f - 1f)
-                                }
-                            })
-                        }
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                var dx = 0f
-                                var dy = 0f
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val zoom = event.calculateZoom()
-                                    val pan = event.calculatePan()
-                                    dx += pan.x; dy += pan.y
-                                    when {
-                                        zoom != 1f || scale > 1f -> {
-                                            scale = (scale * zoom).coerceIn(1f, 5f)
-                                            offset = if (scale > 1f) offset + pan else Offset.Zero
-                                            dismissY = 0f
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        }
-                                        dy > 0f && dy > kotlin.math.abs(dx) -> {
-                                            dismissY = dy
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        }
-                                    }
-                                } while (event.changes.any { it.pressed })
-                                if (scale <= 1f) {
-                                    if (dismissY > 240f) onDismiss()
-                                    dismissY = 0f
-                                }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = urls[page].atWidth(1280),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(
-                                scaleX = scale,
-                                scaleY = scale,
-                                translationX = offset.x,
-                                translationY = offset.y + dismissY,
-                                alpha = (1f - dismissY / 1000f).coerceIn(0.4f, 1f),
-                            ),
-                    )
-                }
-            }
-            Box(Modifier.fillMaxSize()) {
-                // Gradient fade under the (visible) status bar, Google-style.
-                Box(
-                    Modifier.fillMaxWidth().height(140.dp).align(Alignment.TopCenter)
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent)),
-                )
-                Text(
-                    stringResource(R.string.place_gallery_counter, pager.currentPage + 1, urls.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(4.dp),
-                ) {
-                    Icon(Sym.Close, contentDescription = stringResource(R.string.place_close), tint = Color.White)
-                }
-                // Per-photo caption ("Ele Campbell · a year ago" for reviews). On Android 15/16 a Dialog's
-                // window insets read ZERO and the bottom ~nav-bar strip is CLIPPED (undrawable) — proven on a
-                // Pixel 9 — so a normal bottom caption vanished. A FIXED bottom clearance keeps it in the
-                // drawable area regardless (harmlessly a touch higher on phones with no such clip).
-                dates.getOrNull(pager.currentPage)?.let { caption ->
-                    // Bottom-LEFT in every orientation (Google's stamp position). With the system
-                    // bars hidden the window owns the full screen, so a modest fixed clearance
-                    // works in both orientations (the old proportional clearance floated it).
-                    Text(
-                        caption,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart)
-                            .navigationBarsPadding()
-                            .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
-                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
-}
-
 // Google's gallery-tab name for the menu, per app language (the categories arrive localized via
 // hl=). Lowercase contains-match, so "Menu", "Menú", "Speisekarte & Getränke" all hit.
 private val MENU_TAB_WORDS = listOf("menu", "menú", "menù", "speisekarte", "cardápio", "menukaart", "меню", "meny")
 
 /** Whether the place has menu-tagged photos (drives the results' Menu button). */
 internal fun hasMenuPhotos(place: Place): Boolean =
-    place.photoCategories.any { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
+    menuPlaceServesFood(place.category, place.placeType, PhotoTabs.entry(place.featureId).chips) &&
+        (place.photoCategories.any { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } } || PhotoTabs.extra(place) != null)
 
 /** Canonical share URL for a place: the cid deep link when it has a feature id, else a query. */
 internal fun sharePlaceUrl(place: Place): String {
@@ -3875,7 +3712,7 @@ internal fun sharePlace(context: Context, place: Place) = shareText(context, sha
  *  gallery scrape had one — a menu shot's age says whether the prices still hold
  *  (user 2026-07-11); the full-screen viewer shows the same date in its caption. */
 @Composable
-private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (Int) -> Unit) {
+private fun MenuPhotosGrid(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         menuIndices.chunked(2).forEach { rowIdx ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -3897,7 +3734,7 @@ private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (I
                         )
                         place.photoDates.getOrNull(i)?.let { date ->
                             Text(
-                                date,
+                                photoMonthYear(date),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
                                 maxLines = 1,
@@ -4116,15 +3953,25 @@ private fun PlaceTabs(
     }
     // Overview opens first; reviews load only once their tab is opened. Keyed by name, so a tab
     // that arrives late never swaps the open one.
+    // Menu: the listing's text menu, Google's menu photos and dishes ([PhotoTabs]: one request for the photo
+    // tabs, one page of menu photos), or a menu from outside Google. Only a place that serves food.
+    val menuEntry = PhotoTabs.entry(place.featureId)
+    val menuServes = menuPlaceServesFood(place.category, place.placeType, menuEntry.chips)
+    LaunchedEffect(place.id) { PhotoTabs.ensureExtra(place) }
+    val hasTextMenu = menuServes && (place.menu.isNotEmpty() || PhotoTabs.extra(place) != null)
+    val hasMenuPhotos = menuServes && app.vela.ui.LoadPhotos.on.value &&
+        (menuIndices.isNotEmpty() || (PhotoTabs.allowed() && menuTabHasContent(place, menuEntry)))
+    val menuComing = photosLoading || menuEntry.chipsLoading || menuEntry.menu.loading || PhotoTabs.extraPending(place)
+    androidx.compose.runtime.SideEffect { PhotoPlace.country = place.countryCode }
     val tabs = buildList {
         add("Overview")
+        if (!resolving && menuTabVisible(hasTextMenu, hasMenuPhotos, selectedKey == "Menu", menuComing)) add("Menu")
         if (!resolving && hasReviews) add("Reviews")
         // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
         // row never re-spaces itself when the photos land.
         val photoWorthy = place.photoUrls.isNotEmpty() || place.rating != null || place.reviewCount != null
         if (!resolving && !photosHeld && app.vela.ui.LoadPhotos.on.value && photoWorthy) add("Photos")
         if (!resolving && place.updates.size > 1) add("Updates")
-        if (!resolving && menuIndices.isNotEmpty() && app.vela.ui.LoadPhotos.on.value) add("Menu")
     }
     androidx.compose.runtime.SideEffect { onTabs(tabs) }
     val selected = tabs.indexOf(selectedKey).takeIf { it >= 0 } ?: 0
@@ -4141,6 +3988,7 @@ private fun PlaceTabs(
             when (tabs[selected]) {
                 "Overview" -> {
                     overview()
+                    OverviewMenu(place, ink, dim) { onSelect("Menu") }
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).
@@ -4149,7 +3997,7 @@ private fun PlaceTabs(
                     // The newest post only; the Updates tab has them all (Google's layout).
                     if (place.updates.isNotEmpty()) {
                         UpdatesSection(
-                            place.updates.take(1), ink, dim, title = true, total = place.updates.size,
+                            place.id, place.updates.take(1), ink, dim, title = true, total = place.updates.size,
                             onShowAll = if ("Updates" in tabs) { { onSelect("Updates") } } else null,
                         )
                     }
@@ -4159,7 +4007,7 @@ private fun PlaceTabs(
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink,
                             modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
                         )
-                        AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim)
+                        AboutTab(place.id, place.about, place.editorialSummary, place.ownerDescription, ink, dim)
                     }
                     overviewTail()
                 }
@@ -4207,24 +4055,24 @@ private fun PlaceTabs(
                     }
                 }
                 "Photos" -> {
-                    var photoStart by remember(place.id) { mutableStateOf<Int?>(null) }
-                    PhotosTab(place, dim, photosLoading, morePhotos, onMorePhotos, onPhotoCategories) { i -> photoStart = i }
-                    photoStart?.let { start ->
-                        PhotoGallery(
-                            place.photoUrls,
-                            place.photoDates.map { d -> d?.let { stringResource(R.string.place_photo_caption, it) } },
-                            start,
-                        ) { photoStart = null }
+                    var open by remember(place.id) { mutableStateOf<Triple<List<String>, List<String?>, Int>?>(null) }
+                    PhotosTab(place, ink, dim, photosLoading, morePhotos, onMorePhotos, onPhotoCategories) { urls, dates, i -> open = Triple(urls, dates, i) }
+                    open?.let { (urls, dates, start) ->
+                        PhotoGallery(urls, dates.map { d -> d?.let { stringResource(R.string.place_photo_caption, photoMonthYear(it)) } }, start) { open = null }
                     }
                 }
-                "Updates" -> UpdatesSection(place.updates, ink, dim, title = false)
-                "Menu" -> {
+                "Updates" -> UpdatesSection(place.id, place.updates, ink, dim, title = false)
+                "Menu" -> if (place.menu.isNotEmpty() || menuIndices.isEmpty() || menuTabHasContent(place, menuEntry)) {
+                    var open by remember(place.id) { mutableStateOf<Pair<List<String>, Int>?>(null) }
+                    MenuTab(place, ink, dim) { urls, i -> open = urls to i }
+                    open?.let { (urls, start) -> PhotoGallery(urls, urls.map { null }, start) { open = null } }
+                } else { // the page walk's menu photos, only when Google's photo tabs gave none
                     var menuStart by remember(place.id) { mutableStateOf<Int?>(null) }
-                    MenuTab(place, menuIndices, dim) { i -> menuStart = i }
+                    MenuPhotosGrid(place, menuIndices, dim) { i -> menuStart = i }
                     menuStart?.let { start ->
                         PhotoGallery(
                             place.photoUrls,
-                            place.photoDates.map { d -> d?.let { stringResource(R.string.place_photo_caption, it) } },
+                            place.photoDates.map { d -> d?.let { stringResource(R.string.place_photo_caption, photoMonthYear(it)) } },
                             start,
                         ) { menuStart = null }
                     }
@@ -4671,23 +4519,30 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
 
 @Composable
 private fun AboutTab(
+    placeId: String,
     sections: List<AboutSection>,
     editorialSummary: String?,
     ownerDescription: String?,
     ink: Color,
     dim: Color,
 ) {
+    val tt = rememberTextTranslation("about", remember(sections) { sections.flatMap { listOf(it.title) + it.items } })
     Column {
         // Google's editorial one-liner first, then the owner's "From the owner" blurb,
         // then the attribute sections — the description before the rest, per request.
         editorialSummary?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            val shown = rememberPlaceText(placeId, it)
+            Text(shown.text, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            PlaceTextLine(shown, dim)
         }
         ownerDescription?.let {
             Text(stringResource(R.string.place_from_the_owner), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = dim, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            val shown = rememberPlaceText(placeId, it)
+            Text(shown.text, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            PlaceTextLine(shown, dim)
         }
-        sections.forEach { sec ->
+        TextTranslateRow(tt, dim)
+        tt.about(sections).forEach { sec ->
             Text(
                 sec.title,
                 style = MaterialTheme.typography.labelLarge,
@@ -4799,91 +4654,6 @@ private fun SharePill(place: Place) {
             }
         }
     }
-}
-
-/** Google-style "popular times": day chips + an hourly busyness bar chart, today's
- *  current hour highlighted. */
-@Composable
-private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, ink: Color, dim: Color) {
-    val accent = MaterialTheme.colorScheme.primary
-    val today = remember { java.time.LocalDate.now().dayOfWeek.value } // 1=Mon..7=Sun
-    val currentHour = remember { java.time.LocalTime.now().hour }
-    // Keyed to pt so a different place's histogram resets the selected day (instead of
-    // carrying over the day tapped on the previous place). firstOrNull guards an empty
-    // days list — the `day` lookup below also returns early if nothing matches.
-    var selectedDow by remember(pt) {
-        mutableStateOf(
-            if (pt.days.any { it.dayOfWeek == today }) today
-            else pt.days.firstOrNull()?.dayOfWeek ?: today,
-        )
-    }
-    val day = pt.days.firstOrNull { it.dayOfWeek == selectedDow } ?: return
-    val isToday = selectedDow == today
-    val nowOcc = if (isToday) day.hours.firstOrNull { it.hour == currentHour }?.occupancy else null
-
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(stringResource(R.string.place_popular_times), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            pt.days.forEach { d ->
-                val sel = d.dayOfWeek == selectedDow
-                Text(
-                    java.time.DayOfWeek.of(d.dayOfWeek)
-                        .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (sel) accent else dim,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clip(CircleShape).dpadHighlight(CircleShape).clickable { selectedDow = d.dayOfWeek }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
-        if (nowOcc != null) {
-            Text(stringResource(R.string.place_busyness_right_now, busynessLabel(nowOcc)), style = MaterialTheme.typography.bodySmall, color = dim)
-        }
-        Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
-            val hrs = day.hours
-            if (hrs.isEmpty()) return@Canvas
-            val bw = size.width / hrs.size
-            hrs.forEachIndexed { i, h ->
-                val bh = (h.occupancy / 100f).coerceIn(0.03f, 1f) * size.height
-                val now = isToday && h.hour == currentHour
-                drawRect(
-                    color = if (now) accent else dim.copy(alpha = 0.3f),
-                    topLeft = Offset(i * bw + bw * 0.12f, size.height - bh),
-                    size = Size(bw * 0.76f, bh),
-                )
-            }
-        }
-        val hrs = day.hours
-        if (hrs.size >= 3) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(hrs.first(), hrs[hrs.size / 2], hrs.last()).forEach {
-                    Text(hourLabel(it.hour), style = MaterialTheme.typography.labelSmall, color = dim)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun busynessLabel(occ: Int): String = stringResource(
-    when {
-        occ < 20 -> R.string.place_busy_not
-        occ < 40 -> R.string.place_busy_not_too
-        occ < 60 -> R.string.place_busy_little
-        occ < 85 -> R.string.place_busy_usually
-        else -> R.string.place_busy_very
-    },
-)
-
-private fun hourLabel(h: Int): String = when {
-    h == 0 -> "12a"
-    h < 12 -> "${h}a"
-    h == 12 -> "12p"
-    else -> "${h - 12}p"
 }
 
 /** The handful of attribute items worth a line on the place card under the hours (the
@@ -5256,75 +5026,11 @@ private fun InfoDivider(dim: Color) {
     HorizontalDivider(Modifier.padding(start = 26.dp, top = 4.dp, bottom = 4.dp), thickness = 0.5.dp, color = dim.copy(alpha = 0.25f))
 }
 
-/** The gallery as a grid, filtered by Google's photo categories. With no categories yet, a food
- *  place offers a Menu chip that walks the gallery for them (one page load, on tap only). */
-@Composable
-private fun PhotosTab(
-    place: Place,
-    dim: Color,
-    loading: Boolean,
-    more: Boolean,
-    onMore: () -> Unit,
-    onCategories: (() -> Unit)?,
-    onOpen: (Int) -> Unit,
-) {
-    val cats = remember(place.photoCategories) { place.photoCategories.filterNotNull().distinct() }
-    var cat by remember(place.id) { mutableStateOf<String?>(null) }
-    val food = remember(place.category, place.placeType) { app.vela.ui.map.PoiIcons.groupFor(null, place.category, place.placeType) == "food" }
-    Column {
-        if (cats.isNotEmpty() || (food && onCategories != null && !loading)) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (cats.isNotEmpty()) {
-                    FilterChip(selected = cat == null, onClick = { cat = null }, label = { Text(stringResource(R.string.place_photos_all)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                    cats.forEach { c ->
-                        FilterChip(selected = cat == c, onClick = { cat = c }, label = { Text(c) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                    }
-                } else if (onCategories != null) {
-                    FilterChip(selected = false, onClick = onCategories, label = { Text(stringResource(R.string.place_tab_menu)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                }
-            }
-        }
-        val idx = place.photoUrls.indices.filter { cat == null || place.photoCategories.getOrNull(it) == cat }
-        if (idx.isEmpty() && !loading) {
-            Text(stringResource(R.string.place_no_photos), style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(vertical = 8.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            idx.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    row.forEach { i ->
-                        Box(
-                            Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(8.dp))
-                                .background(dim.copy(alpha = 0.2f)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpen(i) },
-                        ) {
-                            PlacePhoto(
-                                url = place.photoUrls.getOrNull(i)?.atWidth(360),
-                                contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                                modifier = Modifier.fillMaxSize(),
-                                deferOffScreen = true,
-                            )
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-        if (loading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-        } else if (more) {
-            TextButton(onClick = onMore, modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp))) {
-                Text(stringResource(R.string.place_more_photos))
-            }
-        }
-    }
-}
-
 /** The business's own posts, newest first. With [onShowAll] the heading ends in "Show all
  *  [total] updates". */
 @Composable
 private fun UpdatesSection(
+    placeId: String,
     updates: List<app.vela.core.model.PlaceUpdate>,
     ink: Color,
     dim: Color,
@@ -5358,6 +5064,7 @@ private fun UpdatesSection(
     }
     updates.forEach { u ->
         var open by remember(u) { mutableStateOf(false) }
+        val shown = rememberPlaceText(placeId, u.text)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 u.postedEpochSec?.let {
@@ -5367,16 +5074,17 @@ private fun UpdatesSection(
                     )
                 }
                 Text(
-                    remember(u.text) { u.text.replace(Regex("\\n\\s*\\n+"), "\n") }, style = MaterialTheme.typography.bodyMedium, color = ink,
+                    shown.text.let { t -> remember(t) { t.replace(Regex("\\n\\s*\\n+"), "\n") } }, style = MaterialTheme.typography.bodyMedium, color = ink,
                     maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.dpadHighlight(RoundedCornerShape(4.dp)).clickable { open = !open },
                 )
+                PlaceTextLine(shown, dim)
                 if (u.url != null && !app.vela.ui.HideExternalLinks.on.value) {
                     TextButton(
                         onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) } },
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
-                    ) { Text(u.linkLabel ?: stringResource(R.string.place_open)) }
+                    ) { Text(u.linkLabel?.let { rememberPlaceText(placeId, it).text } ?: stringResource(R.string.place_open)) }
                 }
             }
             if (u.imageUrl != null && app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value) {
@@ -5406,4 +5114,37 @@ private fun Modifier.bleed(start: androidx.compose.ui.unit.Dp, end: androidx.com
     val w = c.maxWidth + s + end.roundToPx()
     val p = m.measure(c.copy(minWidth = w, maxWidth = w))
     layout(c.maxWidth, p.height) { p.place(-s, 0) }
+}
+
+/** A stored photo date ("2026-09-12") as month and year in the app's language ("September 2026"); any other text as it is. */
+internal fun photoMonthYear(raw: String): String {
+    val (y, m, _) = app.vela.core.util.PhotoAge.parts(raw) ?: return raw
+    return java.time.YearMonth.of(y, m).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy", java.util.Locale.getDefault()))
+}
+
+/** A photo's age ("22 days ago", "3 months ago", "a year ago") in the app's language. Any other stored
+ *  text shows as it is. [recentOnly]: only a photo from the last month gets a label. */
+internal fun photoAgeLabel(raw: String?, recentOnly: Boolean = false): String? {
+    if (raw.isNullOrBlank()) return null
+    val age = app.vela.core.util.PhotoAge.of(raw, java.time.LocalDate.now()) ?: return if (recentOnly) null else raw
+    if (recentOnly && age.unit != app.vela.core.util.PhotoAge.Unit.DAYS && age.unit != app.vela.core.util.PhotoAge.Unit.TODAY) return null
+    val loc = java.util.Locale.getDefault()
+    val fmt = android.icu.text.RelativeDateTimeFormatter.getInstance(android.icu.util.ULocale.forLocale(loc))
+    val unit = when (age.unit) {
+        app.vela.core.util.PhotoAge.Unit.TODAY -> return fmt.format(
+            android.icu.text.RelativeDateTimeFormatter.Direction.THIS,
+            android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit.DAY,
+        )
+        app.vela.core.util.PhotoAge.Unit.DAYS -> android.icu.text.RelativeDateTimeFormatter.RelativeUnit.DAYS
+        app.vela.core.util.PhotoAge.Unit.MONTHS -> android.icu.text.RelativeDateTimeFormatter.RelativeUnit.MONTHS
+        app.vela.core.util.PhotoAge.Unit.YEARS -> android.icu.text.RelativeDateTimeFormatter.RelativeUnit.YEARS
+    }
+    if (age.count == 1 && loc.language == "en") {
+        return when (age.unit) {
+            app.vela.core.util.PhotoAge.Unit.DAYS -> "a day ago"
+            app.vela.core.util.PhotoAge.Unit.MONTHS -> "a month ago"
+            else -> "a year ago"
+        }
+    }
+    return fmt.format(age.count.toDouble(), android.icu.text.RelativeDateTimeFormatter.Direction.LAST, unit)
 }

@@ -59,6 +59,7 @@ object SearchParser {
         val focused = root.atPath(pathOf(paths, "results")).arr().isNullOrEmpty()
         // A business that hides its address has a stand-in point: it is set aside (unlocated).
         val (unlocated, places) = entries.mapNotNull { entry -> toPlace(entry, near, paths) }.partition { it.locationHidden }
+        runCatching { PlaceZoneParser.learn(root, entries, paths) } // each place's own time zone (PlaceZones)
         // "People also search for" is a sibling of a FOCUSED result (root [2][11][0]) — absent
         // from multi-result lists. When present, attach it to the primary (first) place so its
         // sheet can show the related-places row.
@@ -297,7 +298,10 @@ object SearchParser {
             website = website,
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a
             // shape change can never render a button that opens garbage.
+            menu = parseMenu(entry, paths),
+            menuHighlights = parseMenuHighlights(entry, paths),
             actionUrl = field("actionUrl").str()?.takeIf { it.startsWith("http", ignoreCase = true) },
+            actions = parseActions(entry, paths),
             actionLabel = field("actionLabel").str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 },
             phone = phone,
             // Open/closed comes from the STATUS TEXT, matched against the request language's
@@ -383,6 +387,51 @@ object SearchParser {
         }
         return text.count { it == '$' }.takeIf { it in 1..4 }
     }
+
+    /** The listing's text menu, every menu's sections in order (see the "menus" path). An item
+     *  with no name is skipped, and so is a section left empty. */
+    internal fun parseMenu(entry: JsonElement, paths: Map<String, List<Int>>): List<app.vela.core.model.MenuSection> =
+        entry.atPath(pathOf(paths, "menus")).arr()?.flatMap { menu ->
+            menu.at(1).arr()?.mapNotNull { s ->
+                val title = s.at(0, 0).str()?.trim()?.ifBlank { null } ?: return@mapNotNull null
+                val items = s.at(1, 0).arr()?.mapNotNull { it ->
+                    val name = it.at(0, 0).str()?.trim()?.ifBlank { null } ?: return@mapNotNull null
+                    app.vela.core.model.MenuItem(
+                        name = name,
+                        description = it.at(0, 1).str()?.trim()?.ifBlank { null },
+                        price = it.at(1, 0).str()?.trim()?.ifBlank { null },
+                    )
+                }.orEmpty()
+                if (items.isEmpty()) null else app.vela.core.model.MenuSection(title, items)
+            }.orEmpty()
+        }.orEmpty()
+
+    /** The dishes Google marks popular, each with its first photo. */
+    internal fun parseMenuHighlights(entry: JsonElement, paths: Map<String, List<Int>>): List<app.vela.core.model.MenuHighlight> =
+        entry.atPath(pathOf(paths, "menuHighlights")).arr()?.mapNotNull { d ->
+            val name = d.at(4).str()?.trim()?.ifBlank { null } ?: return@mapNotNull null
+            app.vela.core.model.MenuHighlight(name, d.at(6, 0, 6, 0).str()?.takeIf { it.contains("googleusercontent") })
+        }.orEmpty()
+    /** Every action button Google lists for the place (the "actions" path) with a label and a real
+     *  http(s) link. The same kind and short label counts once. */
+    internal fun parseActions(entry: JsonElement, paths: Map<String, List<Int>>): List<app.vela.core.model.PlaceAction> =
+        entry.atPath(pathOf(paths, "actions")).arr()?.mapNotNull { a ->
+            fun web(e: JsonElement?) = e.str()?.takeIf { it.startsWith("http", ignoreCase = true) }
+            val label = a.at(5, 0).str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 } ?: return@mapNotNull null
+            val url = web(a.at(5, 1, 2, 0)) ?: return@mapNotNull null
+            // The partners under the button, [2][k] = [[domain, _, [logo], name], [_, _, [url]]]: a named one
+            // ("OpenTable") before the venue's own site, which can be listed first without a name.
+            val rows = a.at(2).arr().orEmpty().filter { web(it.at(1, 2, 0)) != null }
+            val partner = rows.firstOrNull { !it.at(0, 3).str().isNullOrBlank() } ?: rows.firstOrNull()
+            app.vela.core.model.PlaceAction(
+                kind = a.at(0).int() ?: 0,
+                label = label,
+                shortLabel = a.at(5, 10).str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 20 },
+                url = url,
+                provider = partner?.at(0, 3).str()?.trim()?.ifBlank { null },
+                directUrl = web(partner?.at(1, 2, 0)),
+            )
+        }.orEmpty().distinctBy { it.kind to (it.shortLabel ?: it.label) }.take(3)
 
     /** Popular-times histogram: `popularTimes` (`[1][84]`) → `[0]` is 7 days, each
      *  `[d][0]`=day-of-week (1=Mon…7=Sun), `[d][1]`=hourly `[hour, occupancy%, …]`.

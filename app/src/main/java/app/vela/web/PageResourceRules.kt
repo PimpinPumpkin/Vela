@@ -41,14 +41,18 @@ internal object PageResourceRules {
     private val ADDRESS_TYPES = setOf("route", "street_address", "postal_code", "premise", "intersection")
     private val AREA_TYPES = setOf("locality", "country", "administrative_area_level_1", "administrative_area_level_2")
 
+    private val STATION_TYPES = setOf("transit_station", "train_station", "subway_station", "tramway_station", "bus_station")
+
     private fun normalizedType(place: app.vela.core.model.Place): String? =
         place.placeType?.lowercase()?.removePrefix("searchresult.type_")
 
     /** Whether a Search page navigation (after a JS-required shell) is worth its requests: not when
-     *  the place already has popular times, and not for an address, category-less area or dropped pin. */
-    fun navWanted(place: app.vela.core.model.Place): Boolean {
-        if (place.popularTimes != null) return false
+     *  the place already has popular times (unless [wantLive] asks how busy it is right now), and not
+     *  for a station, an address, a category-less area or a dropped pin. */
+    fun navWanted(place: app.vela.core.model.Place, wantLive: Boolean = false): Boolean {
+        if (!wantLive && place.popularTimes != null) return false
         val type = normalizedType(place)
+        if (type in STATION_TYPES) return false
         if (type in ADDRESS_TYPES) return false
         if (type in AREA_TYPES && place.category.isNullOrBlank()) return false
         return !(place.featureId.isNullOrBlank() && place.category.isNullOrBlank())

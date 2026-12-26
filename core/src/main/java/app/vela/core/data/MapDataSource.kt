@@ -139,6 +139,20 @@ interface MapDataSource {
 
     suspend fun placePhotoPage(featureId: String, pageToken: String = ""): app.vela.core.data.google.parse.PhotoPage? = null
 
+    /** One page (20 photos) of the tab [filter] of Google Search's photo browser and the cursor for the next, to the end of
+     *  the gallery; [pageToken] "" = the first. Null on failure or with the dial `searchPhotos` off. */
+    suspend fun searchPhotoPage(
+        featureId: String,
+        pageToken: String = "",
+        filter: String = app.vela.core.data.google.parse.SearchPhotosParser.FILTER_ALL,
+    ): app.vela.core.data.google.parse.PhotoPage? = null
+
+    /** The photo browser's tabs and dishes with a thumbnail each; null on failure, an empty list = none. */
+    suspend fun photoChips(featureId: String): List<app.vela.core.data.google.parse.PhotoChip>? = null
+
+    /** The place's menu as text; null on failure, an empty list = Google has none. */
+    suspend fun placeMenu(featureId: String): List<app.vela.core.model.MenuSection>? = null
+
     suspend fun directions(
         origin: LatLng,
         destination: LatLng,
