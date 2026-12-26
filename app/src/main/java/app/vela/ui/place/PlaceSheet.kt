@@ -1,5 +1,6 @@
 package app.vela.ui.place
 
+import app.vela.ui.icons.OwnIcons
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 
@@ -1078,7 +1079,7 @@ fun PlaceSheet(
                 // no Directions, Start or pin (`UnlocatedPlaces`). Saving it would star Google's
                 // stand-in point, so Save goes too.
                 val located = !app.vela.core.search.UnlocatedPlaces.has(place)
-                if (located) ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
+                if (located) ActionPill(OwnIcons.DirectionsPill, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
                 // START, right beside Directions (issue #272). Directions opens the picker, whose
                 // own Start sits BELOW the route list - with three routes on a large-font screen
                 // that is off the bottom of the sheet, so the common case (just take me there)
@@ -1092,7 +1093,7 @@ fun PlaceSheet(
                 }
                 // Google's own action (Order online / Reserve a table / Book online) when parsed.
                 if (!place.actionLabel.isNullOrBlank() && place.actionUrl != null && !app.vela.ui.HideExternalLinks.on.value) {
-                    ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
+                    ActionPill(Sym.Restaurant, place.actionLabel!!) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
                     }
                 }
@@ -1109,7 +1110,7 @@ fun PlaceSheet(
                 // VelaMenu (docs/dpad.md).
                 if (located) Box {
                     ActionPill(
-                        if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        if (marked) Sym.Bookmark else Sym.BookmarkBorder,
                         stringResource(if (marked) R.string.place_saved else R.string.place_save),
                     ) { saveMenu = true }
                     VelaMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
@@ -1130,7 +1131,7 @@ fun PlaceSheet(
                 SharePill(place)
                 if (!app.vela.ui.HideExternalLinks.on.value) {
                     place.website?.let { site ->
-                        ActionPill(Sym.Language, stringResource(R.string.place_website)) {
+                        ActionPill(Sym.Public, stringResource(R.string.place_website)) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
                         }
                     }
@@ -1254,7 +1255,7 @@ fun PlaceSheet(
                         .copyOnLongPress(addr, R.string.place_address_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Sym.Place, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
+                    Icon(SymOutlined.Place, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(addr, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
                     IconButton(onClick = { copyText(context, addr, R.string.place_address_copied) }) {
@@ -1323,7 +1324,7 @@ fun PlaceSheet(
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Sym.Language, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
+                    Icon(Sym.Public, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         runCatching { Uri.parse(site).host?.removePrefix("www.") }.getOrNull() ?: site,

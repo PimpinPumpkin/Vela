@@ -1,15 +1,19 @@
 package app.vela.ui
 
-import app.vela.ui.icons.Sym
+import app.vela.ui.icons.OwnIcons
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -86,10 +90,9 @@ fun StatusText(
 }
 
 /**
- * Five stars filled to match [rating] (0..5), rounded to the nearest half. Uses
- * the matching Star / StarHalf / StarBorder glyphs so a partial star renders
- * cleanly (the earlier clip-overlay approach drew a slightly-larger filled star
- * over the outline — the "star inside a star" artifact).
+ * Five stars filled to match [rating] (0..5), rounded to the nearest half: a solid gold star, a solid gray one, and for a
+ * half the gold star cut down the middle over the gray one. The same glyph twice, so the two halves line up (an outline
+ * under a filled star drew a "star inside a star"). [starSize] is the size of one star, margin included.
  */
 @Composable
 fun RatingStars(
@@ -98,19 +101,23 @@ fun RatingStars(
     starSize: Dp = 15.dp,
 ) {
     val halves = (rating * 2).roundToInt() // rating rounded to nearest 0.5, in half-units
+    val empty = if (app.vela.ui.theme.isAppInDarkTheme()) Color(0xFF5F6368) else Color(0xFFDADCE0)
     Row(modifier) {
         for (i in 1..5) {
-            val icon = when {
-                halves >= i * 2 -> Sym.Star
-                halves >= i * 2 - 1 -> Sym.StarHalf
-                else -> Sym.StarBorder
+            val fill = starFill(halves, i)
+            Box(Modifier.size(starSize)) {
+                if (fill < 1f) Icon(OwnIcons.RatingStar, contentDescription = null, tint = empty, modifier = Modifier.fillMaxSize())
+                if (fill > 0f) Icon(
+                    OwnIcons.RatingStar,
+                    contentDescription = null,
+                    tint = StarGold,
+                    modifier = Modifier.fillMaxSize()
+                        .drawWithContent { clipRect(right = size.width * fill) { this@drawWithContent.drawContent() } },
+                )
             }
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = StarGold,
-                modifier = Modifier.size(starSize),
-            )
         }
     }
 }
+
+/** The gold share (0, 0.5 or 1) of star [i] (1 to 5) for a rating of [halves] half stars. */
+internal fun starFill(halves: Int, i: Int): Float = (halves - (i - 1) * 2).coerceIn(0, 2) / 2f
