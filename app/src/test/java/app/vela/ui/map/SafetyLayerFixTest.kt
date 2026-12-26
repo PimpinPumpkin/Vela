@@ -70,4 +70,13 @@ class SafetyLayerFixTest {
         assertTrue(SafetyLayerLogic.tapHit(listOf(p), emptyList(), 0.0, -179.999, SafetyChip.ALL))
         assertFalse(SafetyLayerLogic.tapHit(listOf(p), emptyList(), 0.0, -179.999, SafetyChip.THEFT))
     }
+
+    @Test fun `a view that failed holds back itself only, never the next place`() {
+        // Davis has no feed; Sacramento, reached 9.6 s later, has one and was never asked.
+        val davis = SafetyLayerLogic.cacheKey(SafetyLayerLogic.roundBox(38.51, -121.77, 38.58, -121.71))
+        val sacramento = SafetyLayerLogic.cacheKey(SafetyLayerLogic.roundBox(38.52, -121.50, 38.60, -121.44))
+        assertTrue(SafetyLayerLogic.heldAfterFailure(davis, davis, 1_000L, 10_600L))
+        assertFalse(SafetyLayerLogic.heldAfterFailure(sacramento, davis, 1_000L, 10_600L))
+        assertFalse(SafetyLayerLogic.heldAfterFailure(davis, davis, 1_000L, 11_000L))
+    }
 }
