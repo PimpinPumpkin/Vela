@@ -186,6 +186,42 @@ object DetailsRetry {
     private const val KEY = "details_retry"
 }
 
+/** Settings > Privacy "Fill missing details from Bing" (SPEC 5.9, pref `bing_details`, on). On, a
+ *  place page with no hours, phone, website or address asks Bing Maps for them. */
+object BingDetailsPref {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "bing_details"
+}
+
+/** Settings > Privacy "Reviews from other sites" (SPEC 5.10, pref `bing_reviews`, on). On, opening a
+ *  place's reviews asks Bing Maps for the few it lists from Yelp or Tripadvisor. */
+object BingReviewsPref {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "bing_reviews"
+}
+
 /** Settings > Search "Find other locations automatically" (discussion #656), default ON (the
  *  owner's call: the other locations are what a name search is for). Off, a name search that
  *  lands on one place offers them on a tap instead of asking Google with every such search. Mirrored into `:core` [app.vela.core.data.OtherLocations]. */

@@ -907,6 +907,15 @@ fun PlaceSheet(
                     ),
                 )
             }
+            // Who filled what the place's own source left empty (Bing, SPEC 5.9).
+            place.detailsFrom?.takeIf { !resolving }?.let { from ->
+                Text(
+                    stringResource(R.string.place_details_from, from),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = dim.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             // The rating row is the other thing that lands late above the action pills, and it is
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here
@@ -4549,6 +4558,30 @@ private fun ReviewsTab(
                         }
                     }
                 }
+            }
+        }
+        SiteReviews(place, ink, dim)
+    }
+}
+
+/** Reviews of the place on other sites (SPEC 5.10), under Google's and never mixed into them: each
+ *  site under its own name, each review as cut off as it came, with the way to the whole one. */
+@Composable
+private fun SiteReviews(place: Place, ink: Color, dim: Color) {
+    val context = LocalContext.current
+    place.siteReviews.groupBy { it.site }.forEach { (site, list) ->
+        Text(
+            stringResource(R.string.place_site_reviews_from, site),
+            style = MaterialTheme.typography.titleMedium, color = ink,
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        )
+        list.forEach { r ->
+            ReviewRow(Review(r.author, null, r.stars, r.date, r.text), ink, dim)
+            if (!app.vela.ui.HideExternalLinks.on.value) {
+                TextButton(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url))) } },
+                    modifier = Modifier.dpadHighlight(CircleShape),
+                ) { Text(stringResource(R.string.place_site_review_open, site)) }
             }
         }
     }

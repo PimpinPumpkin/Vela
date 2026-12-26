@@ -34,6 +34,9 @@ data class Place(
     val countryCode: String? = null,
     val phone: String? = null,
     val website: String? = null,
+    /** Who filled the fields the place's own source left empty ("Bing", or "Bing, Yelp" with a
+     *  rating Bing has from Yelp), for the line on the place page. Null: nobody. */
+    val detailsFrom: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
     val openNow: Boolean? = null,
@@ -101,6 +104,9 @@ data class Place(
      *  Null for places from other sources. Never saved. */
     @kotlinx.serialization.Transient
     val osmKind: OsmKind? = null,
+    /** Reviews of this place on other sites (SPEC 5.10). Never saved. */
+    @kotlinx.serialization.Transient
+    val siteReviews: List<SiteReview> = emptyList(),
     /** Google lists the place with no address and no country, and a phone number or a website: a
      *  business that hides its address and serves an area. The point Google gives it is a stand-in
      *  (one sat 600 km out at sea), and Google's own page shows no pin and no Directions. Such a
@@ -250,6 +256,10 @@ data class Review(
     val text: String?,
     val photos: List<String> = emptyList(),
 )
+
+/** A review from another site than Google, as far as the source gives it: [text] may be cut off,
+ *  and [url] is the whole review on [site]. */
+data class SiteReview(val site: String, val author: String, val stars: Int, val date: String?, val text: String, val url: String)
 
 data class SearchResult(
     val query: String,
