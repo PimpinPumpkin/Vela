@@ -1240,7 +1240,9 @@ and the building shapes (6.5), and the places and names (6.6).
   `GTileRequest.learn` takes it from there. Numbers only grow. The dial `googleTileFormat` can move
   it for everyone, and the newest one is kept on the phone.
 - **Reply** (`GTileDecoder.split`). A protobuf of tiles. Each payload (field 3) is XORed with one
-  byte: 0x9b is tried first, then every other value.
+  byte: 0x9b is tried first, then every other value. A reply over 24 MB is not read (40 tiles in the
+  middle of a large city are 6 MB). One that is too long, or holds no tile, is asked again once with
+  its first 20 tiles.
 - **Geometry** (`GTileDecoder.decode`). A tile is 4096, 1024, 2048, 8192 or 16384 units wide
   (payload field 2.2, 1 to 5), y down, its shapes about one percent over the edge, its points as
   zigzag steps. An area has up to three groups of points: rings with their cuts (its triangles
