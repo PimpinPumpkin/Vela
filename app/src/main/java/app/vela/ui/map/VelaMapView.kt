@@ -438,7 +438,7 @@ private const val CAM_BRG_TAU_TURN = 0.35
 private const val OFF_ROUTE_HOLD_MS = 10_000L
 /** Whether a drive that left its line at [sinceMs] (0: it has not) still keeps the map's heading at [nowMs]. */
 internal fun holdsHeading(sinceMs: Long, nowMs: Long): Boolean = sinceMs > 0L && nowMs - sinceMs < OFF_ROUTE_HOLD_MS
-/** Whether the map turns north-up and flat for having no [navMode]: not while a drive is only drawn free ([freeDrawn]: paused, or off its route). */
+/** Whether the map turns north-up and flat for having no [navMode] (the level-out, and the planner's route fit): not while a drive is only drawn free ([freeDrawn]: paused, or off its route). */
 internal fun levelsMap(navMode: Boolean, freeDrawn: Boolean): Boolean = !navMode && !freeDrawn
 /** Error at which the damping is fully in "this is a real turn" mode. Well above the few degrees
  *  of geometry noise, well below a junction turn. */
@@ -6309,10 +6309,11 @@ fun VelaMapView(
             // Overview tap raced its own dedicated fit (two flights, loser canceled mid-air) -
             // the "intermittent" transition hitch. Matched-but-swallowed (not !navMode on the
             // condition) so the branches BELOW stay unreachable during nav, same pattern as the
-            // nav follow branch's own pre-engage swallow.
+            // nav follow branch's own pre-engage swallow. A drive drawn free has no navMode and is still a drive: the
+            // fit flew north-up over the whole route while the new one was fetched.
             routePolyline.size >= 2 &&
-                (navMode || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
-                if (!navMode) { // in-nav framing is owned by the follow ticker + navOverviewTick
+                (!levelsMap(navMode, navFreeDrawn) || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
+                if (levelsMap(navMode, navFreeDrawn)) { // in-nav framing is owned by the follow ticker + navOverviewTick
                     lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
                     val builder = MLLatLngBounds.Builder()
                     routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }

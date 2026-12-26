@@ -762,7 +762,7 @@ is thrown away when it lands.
 
 Until the new route is there the map does not turn: it keeps the heading of the road just left and
 only the arrow turns, for ten seconds at most. The arrow stays the drive's own, not the
-map's location dot. A wrong turn is often undone at once, and a map that
+map's location dot, and the map does not zoom out over the whole route. A wrong turn is often undone at once, and a map that
 swings out and back is harder to read than an arrow that points aside.
 
 A failed attempt, and a request the cooldown dropped, both set the off-route count back to zero
