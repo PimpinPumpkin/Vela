@@ -2,9 +2,7 @@ package app.vela.ui.settings
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +20,7 @@ import app.vela.ui.settings.sections.AppearanceSettingsScreen
 import app.vela.ui.settings.sections.BackupSettingsScreen
 import app.vela.ui.settings.sections.PrivacySettingsScreen
 import app.vela.ui.settings.sections.PerformanceSettingsScreen
+import app.vela.ui.motion.VelaMotion
 import app.vela.ui.settings.sections.DiagnosticsSettingsScreen
 import app.vela.ui.settings.sections.MapSettingsScreen
 import app.vela.ui.settings.sections.NavigationSettingsScreen
@@ -34,6 +33,12 @@ import app.vela.ui.settings.sections.VoiceSettingsScreen
 
 // A page preview must not steal keypad focus from the page the user is leaving.
 internal val LocalSettingsPageActive = androidx.compose.runtime.compositionLocalOf { true }
+
+/** Whether an opaque page stands behind the settings pages, on the way [from] a route [to] another or at rest on it. */
+internal fun pageBehind(from: String?, to: String?): Boolean {
+    fun page(r: String?) = r != null && r != MAP_ROUTE
+    return page(from) && page(to) && (from != to || to != SettingsSection.HUB.route)
+}
 
 @Composable
 fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostController) {
@@ -58,23 +63,40 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
     val animated = app.vela.ui.PageTransitions.enabled.value
     val direction = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
         androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    // Between two pages the old one has faded out before the new one fades in, so an even page stands behind them, or the map
+    // would show in between. Not behind the hub at rest: a back swipe there uncovers the map. Read during composition, so it is
+    // there in the first frame of the way back to the hub.
+    val route = currentEntry?.destination?.route
+    var settledRoute by androidx.compose.runtime.remember { mutableStateOf(route) }
+    androidx.compose.runtime.LaunchedEffect(route) {
+        kotlinx.coroutines.delay(VelaMotion.SHARED_AXIS_MS.toLong())
+        settledRoute = route
+    }
+    val behind = pageBehind(settledRoute, route)
     val close: () -> Unit = { navController.popBackStack(MAP_ROUTE, false) }
     val toHub: () -> Unit = { navController.popBackStack(SettingsSection.HUB.route, false) }
     androidx.navigation.compose.NavHost(
         navController = navController,
         startDestination = MAP_ROUTE,
-        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+        modifier = androidx.compose.ui.Modifier.fillMaxSize().then(
+            if (behind) androidx.compose.ui.Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.background) else androidx.compose.ui.Modifier,
+        ),
         enterTransition = {
-            if (animated) slideInHorizontally(tween(250)) { direction * it } else EnterTransition.None
+            if (!animated) EnterTransition.None
+            else if (initialState.destination.route == MAP_ROUTE) VelaMotion.pageEnter(density)
+            else VelaMotion.sharedAxisIn(direction, density)
         },
         exitTransition = {
-            if (animated) slideOutHorizontally(tween(250)) { -direction * it / 4 } else ExitTransition.None
+            if (!animated || initialState.destination.route == MAP_ROUTE) ExitTransition.None else VelaMotion.sharedAxisOut()
         },
         popEnterTransition = {
-            if (animated) slideInHorizontally(tween(250)) { -direction * it / 4 } else EnterTransition.None
+            if (!animated || targetState.destination.route == MAP_ROUTE) EnterTransition.None else VelaMotion.sharedAxisIn(-direction, density)
         },
         popExitTransition = {
-            if (animated) slideOutHorizontally(tween(250)) { direction * it } else ExitTransition.None
+            if (!animated) ExitTransition.None
+            else if (targetState.destination.route == MAP_ROUTE) VelaMotion.pageExit(density)
+            else VelaMotion.sharedAxisOut()
         },
     ) {
         composable(MAP_ROUTE) { /* The persistent map is underneath this transparent destination. */ }
