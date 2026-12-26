@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -1016,10 +1018,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -2008,10 +2015,11 @@ fun DirectionsPanel(
                     // low-camera pick leads the list and the true fastest can sit below it -
                     // tagging row 0 called a slower route "Fastest" (screenshot-caught 2026-07-14).
                     val fastestIdx = routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastestEta }
+                    val extras = rememberRouteListExtras(routes, currentMode)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         routes.forEachIndexed { i, r ->
                             val selected = r === activeRoute || (activeRoute == null && i == 0)
-                            RouteOption(r, selected, fastestEtaSeconds = fastestEta, isFastest = i == fastestIdx, dark = dark, ink = ink, dim = dim, flockCount = flockOnRoute.getOrElse(i) { 0 }) { onSelectRoute(i) }
+                            RouteOption(r, selected, fastestEtaSeconds = fastestEta, isFastest = i == fastestIdx, dark = dark, ink = ink, dim = dim, flockCount = flockOnRoute.getOrElse(i) { 0 }, extras = extras, index = i) { onSelectRoute(i) }
                         }
                     }
                     Spacer(Modifier.height(14.dp))
@@ -2336,7 +2344,7 @@ private fun PickerDialog(onConfirm: () -> Unit, onDismiss: () -> Unit, content: 
  *  via, highlighted when it's the active one. The fastest carries a "Fastest" tag; each slower
  *  alternate shows how much longer it is ("+5 min") so the choice is legible at a glance. */
 @Composable
-private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, isFastest: Boolean, dark: Boolean, ink: Color, dim: Color, flockCount: Int = 0, onClick: () -> Unit) {
+private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, isFastest: Boolean, dark: Boolean, ink: Color, dim: Color, flockCount: Int = 0, extras: RouteListExtras, index: Int, onClick: () -> Unit) {
     val etaSeconds = r.durationInTrafficSeconds ?: r.durationSeconds
     val eta = formatDuration(etaSeconds)
     val etaColor = trafficEtaColor(r) ?: ink
@@ -2360,6 +2368,8 @@ private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(eta, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = etaColor)
+                RouteLeaf(extras, index, dark, Modifier.padding(start = 4.dp))
+                RouteLightsCount(extras.info(index)?.lights, dim, MaterialTheme.typography.bodyMedium.fontSize, Modifier.padding(start = 8.dp))
                 Spacer(Modifier.width(8.dp))
                 if (isFastest) {
                     Text(
@@ -2397,12 +2407,15 @@ private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, 
             }
             val sub = listOfNotNull(
                 formatDistance(r.distanceMeters),
+                routeLabelText(extras.label(index)),
                 r.summary?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.place_via, it) },
                 routeTollText(r) ?: r.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) },
                 trafficWord,
+                routeStopsText(extras.info(index)),
             ).joinToString("  ·  ")
             r.savedName?.let { SavedRouteChip(it, Modifier.padding(vertical = 2.dp)) }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = dim)
+            if (selected) RouteDetailRows(extras, index, expanded = false, dark = dark, ink = ink, dim = dim)
             // Opt-in surveillance-camera warning: how many ALPR/Flock cameras this route passes.
             if (flockCount > 0) {
                 Spacer(Modifier.height(3.dp))
@@ -3498,7 +3511,7 @@ internal fun routeDetailHeader(title: String?, headsign: String?, pillName: Stri
  *  system to the bike-share teal. A color that would melt into the sheet (a white line on the
  *  light sheet) keeps its fill and gets a thin outline ([BadgeContrast]). */
 @Composable
-private fun LinePill(line: TransitLine) {
+internal fun LinePill(line: TransitLine) {
     val fallback = if (line.mode == TransitMode.BIKE_SHARE) bikeShareTeal() else MaterialTheme.colorScheme.primary
     val bg = parseHexColor(line.colorHex) ?: fallback
     val fg = parseHexColor(line.textColorHex) ?: if (bg.luminance() > 0.5f) Color(0xFF202124) else Color.White

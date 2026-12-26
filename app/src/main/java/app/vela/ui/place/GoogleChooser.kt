@@ -131,6 +131,11 @@ fun GoogleStyleDirectionsPanel(
     compact: Boolean = false,
     modifier: Modifier = Modifier,
     onShowTraffic: (() -> Unit)? = null,
+    /** The place the trip ends at and where the phone is, for the destination's picture and the
+     *  hours of the traffic chart. */
+    dest: app.vela.core.model.Place? = null,
+    me: app.vela.core.model.LatLng? = null,
+    onStreetView: (app.vela.core.model.Place) -> Unit = {},
 ) {
     val dark = isAppInDarkTheme()
     val ink = SheetPalette.ink(dark)
@@ -139,6 +144,7 @@ fun GoogleStyleDirectionsPanel(
     val firstFocus = app.vela.ui.rememberDpadAutoFocus() // D-pad: the panel opens on the Drive tab
     // Start asks first on a drive with tolls while "Warn before a route with tolls" is on (#909).
     val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTollsThisTrip, onStartNav)
+    val extras = rememberRouteListExtras(routes, currentMode)
     // A third, smaller state below the summary (issue #616): the time and Start on one line, so a
     // small screen can see the route. Handle tap: summary <-> minimized (list -> summary); swipe
     // down from the summary minimizes, swipe up restores; a map pan minimizes.
@@ -311,14 +317,18 @@ fun GoogleStyleDirectionsPanel(
                         val eta = route.durationInTrafficSeconds ?: route.durationSeconds
                         val fastest = routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds } ?: eta
                         route.savedName?.let { SavedRouteChip(it, Modifier.padding(bottom = 6.dp)) }
-                        Text(
-                            buildAnnotatedString {
-                                withStyle(SpanStyle(color = trafficEtaColor(route) ?: ink, fontWeight = FontWeight.Medium, fontSize = 22.sp)) {
-                                    append(formatDuration(eta))
-                                }
-                                withStyle(SpanStyle(color = dim, fontSize = 18.sp)) { append(" (${formatDistance(route.distanceMeters)})") }
-                            },
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                buildAnnotatedString {
+                                    withStyle(SpanStyle(color = trafficEtaColor(route) ?: ink, fontWeight = FontWeight.Medium, fontSize = 22.sp)) {
+                                        append(formatDuration(eta))
+                                    }
+                                    withStyle(SpanStyle(color = dim, fontSize = 18.sp)) { append(" (${formatDistance(route.distanceMeters)})") }
+                                },
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            RouteLightsCount(extras.info(routes.indexOf(route))?.lights, dim, 18.sp, Modifier.padding(start = 12.dp))
+                        }
                         Spacer(Modifier.height(2.dp))
                         // "Fastest" belongs to the fastest route only: a near-tie a few seconds slower
                         // rounds to the same minute and used to claim it too.
@@ -330,17 +340,20 @@ fun GoogleStyleDirectionsPanel(
                         val tolls = routeTollText(route) ?: route.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) }
                         // The same words the list of routes gives this route ([routeTimeWord]).
                         val word = if (routes.size > 1) routeTimeWord(isFastest, eta, fastest) else null
+                        val label = routeLabelText(extras.label(routes.indexOf(route)))
                         Text(
                             when (word) {
                                 RouteTimeWord.FASTEST -> listOfNotNull(stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
-                                RouteTimeWord.SLOWER -> listOfNotNull(stringResource(R.string.exp_chooser_slower, formatDuration(eta - fastest)), via, tolls).joinToString(" · ")
-                                RouteTimeWord.SAME -> listOfNotNull(stringResource(R.string.exp_chooser_alts_same), via, tolls).joinToString(" · ")
+                                RouteTimeWord.SLOWER -> listOfNotNull(stringResource(R.string.exp_chooser_slower, formatDuration(eta - fastest)), label, via, tolls).joinToString(" · ")
+                                RouteTimeWord.SAME -> listOfNotNull(stringResource(R.string.exp_chooser_alts_same), label, via, tolls).joinToString(" · ")
                                 null -> listOfNotNull(via, tolls).joinToString(" · ")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = dim,
                         )
                         val idx = routes.indexOf(route).coerceAtLeast(0)
+                        RouteDetailRows(extras, idx, expanded = !collapsed.value, dark = dark, ink = ink, dim = dim)
+                        if (collapsed.value) RouteNotices(route, extras.info(idx), expanded = false, ink = ink, dim = dim)
                         val cams = flockOnRoute.getOrElse(idx) { 0 }
                         if (cams > 0) {
                             Text(androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_on_route, cams, cams), style = MaterialTheme.typography.bodyMedium, color = SheetPalette.TrafficAmber)
@@ -380,6 +393,7 @@ fun GoogleStyleDirectionsPanel(
                         if (onShowTraffic != null && routes.isNotEmpty()) {
                             TrafficOnTapRow(onShowTraffic, ink, Modifier.padding(top = 2.dp))
                         }
+                        if (!compact && currentMode == TravelMode.DRIVE && legStarts.isEmpty()) AlsoConsiderCard(route, dark, ink, dim, onModeSelected, Modifier.padding(top = 8.dp, end = 4.dp))
                     }
                 }
                 // The alternates pane, over the body: every route with its time, how much longer it is,
@@ -431,6 +445,8 @@ fun GoogleStyleDirectionsPanel(
                                             color = trafficEtaColor(r) ?: ink,
                                             fontWeight = FontWeight.Medium,
                                         )
+                                        RouteLeaf(extras, i, dark, Modifier.padding(start = 4.dp))
+                                        RouteLightsCount(extras.info(i)?.lights, dim, MaterialTheme.typography.bodyMedium.fontSize, Modifier.padding(start = 8.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             when (routeTimeWord(i == fastestIdx, eta, fastestEta)) {
@@ -445,8 +461,10 @@ fun GoogleStyleDirectionsPanel(
                                     Text(
                                         listOfNotNull(
                                             formatDistance(r.distanceMeters),
+                                            routeLabelText(extras.label(i)),
                                             r.summary?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.exp_chooser_via, it) },
                                             routeTollText(r) ?: r.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) },
+                                            routeStopsText(extras.info(i)),
                                             if (cams > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_on_route, cams, cams) else null,
                                             if (i == fewestCamIdx) stringResource(R.string.exp_chooser_fewest_cams) else null,
                                         ).joinToString(" · "),
@@ -476,6 +494,10 @@ fun GoogleStyleDirectionsPanel(
                             },
                     ) {
                         Column(Modifier.nestedScroll(conn).verticalScroll(bodyScroll).padding(top = 12.dp)) {
+                            RouteNotices(
+                                route, extras.info(routes.indexOf(route)), expanded = true, ink = ink, dim = dim,
+                                modifier = Modifier.padding(start = 20.dp, end = 16.dp, bottom = 14.dp),
+                            )
                             Box(Modifier.padding(horizontal = 16.dp)) {
                                 DepartTimeChooser(route, dim, isTransit = false, onTimeSelected = onTimeSelected)
                             }
@@ -495,6 +517,13 @@ fun GoogleStyleDirectionsPanel(
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.place_avoid_not_honored), style = MaterialTheme.typography.bodyMedium, color = ink)
                                     }
+                                }
+                            }
+                            if (currentMode == TravelMode.DRIVE) {
+                                dest?.let { DestinationCard(it, dark, ink, onOpen = { onStreetView(it) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
+                                // Another trip than the plain one the chart asks about has none.
+                                if (legStarts.isEmpty() && !avoidTolls && !avoidHighways && !avoidFerries) {
+                                    DepartureChart(route, me, dark, ink, dim, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
                                 }
                             }
                             Text(
