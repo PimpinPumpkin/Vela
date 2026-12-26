@@ -7904,6 +7904,14 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.10 Safety notes and Safety map layer
+
+`core/safety/*`, `ui/place/SafetyUi.kt`, `ui/place/SafetyTape.kt`, `ui/map/SafetyLayer.kt`, `ui/map/SafetyPalette.kt`; setting Settings > Places "Safety notes" (`safety_notes`, default on), Layers panel tile "Safety" (`safety_layer`, default off); log tag `VelaSafety`. No Google request is ever made; nothing fetches while offline or when switched off. Every live address passes `SafetyFetcher`, so `openDataUrls` in the remote settings can move or stop it (11, Community services). See [docs/book/15-safety.md](docs/book/15-safety.md) for the full source list, scoring math, and bundled dataset catalog.
+
+- **Tiers (`SafetyTier`).** Finer data answers first: street-level `POINT` sources (UK `data.police.uk`, keyless US/Canadian/EU/APAC/LatAm open-data feeds) within 300 m (`SAFETY_RADIUS_M`) snapped to a 0.0025-degree grid cell (~275 m), then `NEIGHBOURHOOD` (37 bundled North American city neighborhood tables in `core/src/main/resources/app/vela/core/safety/hoods/*.json`, Tokyo cho-chome blocks, Sydney suburbs, Rio/Sao Paulo precincts, Buenos Aires barrios, South Africa precincts, etc.), then bundled national municipal/district/region tables (11 European national statistics offices, Scotland councils, New Zealand territorial authorities, Australia states/territories, Canada CMA/police/provinces, US FBI agencies/counties/states, Japan, Taiwan, South Korea, Singapore, Malaysia, India, Brazil, Mexico, Colombia, Peru, Chile, Costa Rica, Uruguay, Africa subnational tables, and Eurostat 31-country NUTS regions), then world city/country fallback (`cw_cities.json`, `cw_world.json`, `country_outlines.json`).
+- **Scoring & unified label (`SafetyScorer`, `SafetyClassifier`, `SafetyPageModels`).** Every covered place gets one label (`Low`, `Moderate`, `High`) on one shared scale combining country homicide factor, city factor, and local category mix, with per-category ratios and counts-only fallback when a unit has fewer than the minimum count or extreme daytime-population distortion (`UNIT_RATIO_CAP`). On area sheets (`SafetyArea`), city/region/country sheets report the whole area instead of a single pin inside it.
+- **Surfaces.** `SafetyPlaceRow` on `PlaceSheet` Overview; `SafetyRouteWarning` on `DirectionsPanel` and `GoogleStyleDirectionsPanel` before Start; full-screen `SafetyHost` breakdown page (category rows with expandable exact figures, busiest hours, elevated vehicle-crime parking note, recent incidents, source/period, and About dialog); opt-in `SafetyLayer` map overlay (country/city/municipality overview shading below zoom 11, street heat/cells or US local fallback from zoom 11 up, `SafetyLayerChips` filter bar + color-blind-safe `SafetyPalette` legend, and `SafetyLayerTap` to inspect a shaded spot). The shading sits over the roads and any imagery and under the route and every label, the names of the zoomed-out view under the location dot (`MapLayerOrder`, 6.3).
+
 ---
 
 ## 6. Map rendering
@@ -12643,7 +12651,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   (`https://github.com/SirioNero/MyCar`). The card names the first, the suggested one. A `note`
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
-  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below), and `openDataUrls`,
+  where a public open-data reader's address moved to (same place).
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12690,6 +12699,12 @@ a number is the compiled default.
   `transitLineCutM`, `transitLineTurnBack` and `transitLineTurnBackDeg`, `transitStopsMinZoom`,
   `stationNameMatch`, `osmStations`, `osmComplexM`, `departureTwins`, `bikeShareRefreshSec` and
   `bikeShareGroupsMin`.
+- Open-data readers. `openDataUrls` maps the start of a compiled address to its new start
+  (`{"https://old.example.org/api": "https://new.example.org/v2"}`), so a moved endpoint is a push.
+  An empty value stops that reader, which then answers as it does when its server fails. The
+  longest start that ends at a `/`, `?`, `&` or `#` wins. A key or value that is not an address as
+  above is dropped alone; at most 64 are kept. `OpenServiceDials.openDataUrl` applies it in the
+  reader's transport.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
   switched off it without an update, and asks for caching. It answers a point's address when
   the phone's earlier answers, Google (unless it is off) and the address packs have no mapped

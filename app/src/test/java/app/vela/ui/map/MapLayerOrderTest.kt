@@ -216,6 +216,12 @@ class MapLayerOrderTest {
                 place(L(id, type), shape)
                 if (shape is MapLayerOrder.Slot.Above) shape = MapLayerOrder.Slot.Above(id)
             }
+            shape = MapLayerOrder.shapes(stack)
+            for (id in MapLayerOrder.SAFETY_SHADING) {
+                place(L(id, if (id.endsWith("line")) "line" else if (id.endsWith("heat")) "heatmap" else "fill"), shape)
+                if (shape is MapLayerOrder.Slot.Above) shape = MapLayerOrder.Slot.Above(id)
+            }
+            for (id in MapLayerOrder.SAFETY_NAMES) place(L(id, if (id.endsWith("dot")) "circle" else "symbol"), MapLayerOrder.drawingLabels(stack))
             val labels = MapLayerOrder.drawingLabels(stack)
             place(L("vela-shapes-label", "symbol"), labels); place(L("vela-shapes-area-label", "symbol"), labels)
             place(L("vela-shapes-dots", "circle"), labels)
