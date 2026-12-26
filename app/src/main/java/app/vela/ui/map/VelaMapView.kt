@@ -849,6 +849,35 @@ private fun flightCb() = object : org.maplibre.android.maps.MapLibreMap.Cancelab
 private val paintedRoadsHttp by lazy { okhttp3.OkHttpClient() }
 
 /**
+ * The camera for a search whose whole cluster fit would zoom OUT. The view that was searched stays: its middle moves into the
+ * strip above the list, and it zooms out only until [need] hits stand in that strip. With too few hits in the view the nearest
+ * ones are fitted. False = fit the cluster ([need] MAX_VALUE: a whole set is wanted, a chain's branches or a list).
+ */
+private fun frameNearResults(map: MapLibreMap, pts: List<LatLng>, cluster: MLLatLngBounds, need: Int, fp: IntArray): Boolean {
+    if (need == Int.MAX_VALUE) return false
+    val cam = map.cameraPosition
+    val c = cam.target ?: return false
+    val fit = map.getCameraForLatLngBounds(cluster, fp) ?: return false
+    if (fit.zoom >= cam.zoom) return false
+    val o = map.projection.toScreenLocation(c)
+    val off = pts.map { p -> map.projection.toScreenLocation(MLLatLng(p.lat, p.lng)).let { kotlin.math.abs(it.x - o.x) to kotlin.math.abs(it.y - o.y) } }
+    val out = ResultFrame.zoomOut(
+        off, need, (map.width - fp[0] - fp[2]) / 2f, (map.height - fp[1] - fp[3]) / 2f, map.width / 2f, map.height / 2f, firstToo = need < HOLD_VIEW_HITS_KIND,
+    )
+    flightDepth[0]++
+    if (out != null) {
+        val lift = ResultFrame.lift(map.height, out)
+        val to = if (lift > 0f) map.projection.fromScreenLocation(android.graphics.PointF(o.x, o.y - lift)) else c
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(to, cam.zoom + out), ResultFrame.moveMs(), flightCb())
+    } else {
+        val b = MLLatLngBounds.Builder()
+        ResultFrame.near(pts, LatLng(c.latitude, c.longitude), maxOf(need, HOLD_VIEW_HITS_KIND)).forEach { b.include(MLLatLng(it.lat, it.lng)) }
+        map.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), fp[0], fp[1], fp[2], fp[3]), ResultFrame.moveMs(), flightCb())
+    }
+    return true
+}
+
+/**
  * MapLibre wrapped for Compose. Three camera behaviors:
  *  - [navMode]: heading-up, tilted, close follow (drives like a nav app);
  *  - a fresh route preview: fit the whole route to the screen once;
@@ -6418,8 +6447,11 @@ fun VelaMapView(
                     // Keep the cluster above the results sheet (peek covers the bottom half).
                     val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, 0, cameraBottomInsetPx, 160, mapButtonsPx)
                     runCatching {
-                        flightDepth[0]++
-                        map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 700, flightCb())
+                        val whole = builder.build()
+                        if (!frameNearResults(map, pts, whole, if (fitLeadCount == Int.MAX_VALUE) Int.MAX_VALUE else holdViewMinHits, fp)) {
+                            flightDepth[0]++
+                            map.animateCamera(CameraUpdateFactory.newLatLngBounds(whole, fp[0], fp[1], fp[2], fp[3]), ResultFrame.moveMs(), flightCb())
+                        }
                     }
                 }
                 }

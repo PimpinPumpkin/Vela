@@ -17,6 +17,12 @@ search itself only knew businesses. An address's card lists the businesses at it
 place", as Google's card does, and a tap opens one. Pan the map while results show and "Search
 this area" appears.
 
+The list opens with a spinner before the answer is there. Its first row holds the filters: sort, Open
+now, Cuisine, Price and more, each a chip, and all of them on one page behind the tune icon. The search
+reply carries one photo per place, so a card on the screen loads its place's first photo page for a
+strip of up to six; opening that place then costs nothing more. When nothing is found, the search page
+stays open on your words and offers voice or web search.
+
 Each result is a card: the name, one line of facts (rating, count, distance, price, kind), the
 open or closed line, up to three amenity ticks, up to three photos, and buttons that act without
 opening the place (Directions, Call, Website, Share, and Menu when there are menu photos). All
@@ -38,8 +44,11 @@ and "what's my ETA" are read as actions first. With no signal the box searches t
 downloaded. With Google turned off it searches open data. While a route is up, the chips and the
 search field search along it.
 
-With nothing typed, the search page shows Home and Work, the routes and places you pinned, then
-your recent searches and places, newest first. Picking a start, a stop or a destination puts
+With nothing typed, the search page shows Home, Work and Transit in one row, the routes and places
+you pinned, then your recent searches and places, newest first. Transit searches for the stations
+around the map and shows the transit lines while that search is open. A recent place you opened in
+the last three hours also says whether it is open, from the copy Vela kept, with no new request.
+In landscape the page is a panel beside the map. Picking a start, a stop or a destination puts
 Choose on map above them, and a start also Your location. The Your lists button stays in the bar
 while picking: a list opened there shows its places as results, and a tap adds one like any other
 pick. Rows for typed text show only while the box holds some. Pins are off by default. The bookmark button's sheet lists everything you saved,

@@ -117,8 +117,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Open now on by default" starts a search for a kind of place, like coffee or pizza, with Open now
   on. Names and addresses show every result.
 - "Include places opening soon" makes Open now also keep places that open in the next 30 minutes.
-- Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
-  distance.
+- Result cards with up to six photos each, a quoted review, and Directions, Menu, Call, Website and Share
+  on the card. A stop has Departures.
+- Filters for Open now, cuisine, price per person, rating, number of reviews and Wheelchair accessible,
+  as chips or all on one page. Sort by relevance, distance or rating.
+- A search answers at once with a loading sheet, and one that finds nothing offers voice and web search.
 - "Search this area" after a pan, and "More results" at the end of the list.
 - Closing a result returns the map to where the results were. Tapping a result's pin keeps your
   zoom and moves the map only if the pin would be hidden, as in Google Maps. "Zoom in on a tapped
@@ -489,6 +492,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.
 - Recent searches and places can be removed one by one or cleared together.
+- The empty search page has Home, Work and Transit (the stations near you) in one row, then what you
+  searched and opened lately. A place opened in the last three hours shows whether it is open.
+- With no history yet it offers ideas such as restaurants and gas stations near you. A text without a
+  suggestion still has a row that searches for it.
+- A search cut off by leaving the app is asked again when you come back.
 
 ## Privacy controls
 

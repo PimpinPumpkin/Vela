@@ -53,7 +53,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -63,6 +69,16 @@ import app.vela.R
  *  (`TopButtons`). */
 internal val SEARCH_BAR_HEIGHT = 52.dp
 
+/** The bar's fill on the search page. */
+private val SEARCH_PAGE_PILL_LIGHT = androidx.compose.ui.graphics.Color(0xFFF2F2F2)
+private val SEARCH_PAGE_PILL_DARK = androidx.compose.ui.graphics.Color(0xFF303030)
+
+/** How far the bar moves toward its ink color while it is pressed. */
+private const val PRESSED_TINT = 0.16f
+
+/** How long a tap's keyboard waits after the field takes focus: the search page's own fade. */
+private const val SEARCH_KEYBOARD_DELAY_MS = 330L
+
 @Composable
 fun SearchBar(
     query: String,
@@ -70,6 +86,8 @@ fun SearchBar(
     onQueryChange: (String) -> Unit,
     /** Bumped whenever [query] was set from outside the keyboard (fill-in arrow, voice): the cursor moves to the end. */
     fillTick: Int = 0,
+    /** A new value puts the cursor in the field: a search found nothing and its text wants changing. */
+    focusAsk: String? = null,
     onSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onClear: () -> Unit = {},
@@ -101,9 +119,18 @@ fun SearchBar(
     // the field first, as a D-pad OK does, and it cannot take focus until then.
     val armFirst = dpadMode || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P
     val fieldFocus = remember { FocusRequester() }
+    // A new ask while the bar is up; one that was there as it came up was answered before.
+    val asked = remember { arrayOf(focusAsk) }
+    LaunchedEffect(focusAsk) {
+        if (focusAsk != null && focusAsk != asked[0]) runCatching { fieldFocus.requestFocus() }
+        asked[0] = focusAsk
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val inputMode = LocalInputModeManager.current
+    // The search page is open: the bar is a flat pill on it, and the clear button and the mic are its only buttons
+    // besides Your lists. Settings is one step back, on the map's bar.
+    val onPage = onBack != null
     LaunchedEffect(fieldArmed) {
         if (fieldArmed) {
             runCatching { fieldFocus.requestFocus() }
@@ -112,7 +139,13 @@ fun SearchBar(
             // it hid the keyboard even when the user TAPPED the bar — they couldn't type by touch
             // (alltechdev tester report 2026-07-08). Keying off the live input mode shows the
             // keyboard for a touch tap and hides it for a D-pad OK, which is what each wants.
-            if (inputMode.inputMode == InputMode.Keyboard) keyboard?.hide() else keyboard?.show()
+            // The touch keyboard waits for the page's fade ([SEARCH_KEYBOARD_DELAY_MS]): the platform raises it in the
+            // middle of the fade, which drops frames there.
+            if (inputMode.inputMode == InputMode.Keyboard) keyboard?.hide()
+            else {
+                if (app.vela.ui.PageTransitions.enabled.value) { keyboard?.hide(); delay(SEARCH_KEYBOARD_DELAY_MS) }
+                keyboard?.show()
+            }
         }
     }
     // Match the darker tone of the category chips (elevated chips sit on
@@ -126,12 +159,25 @@ fun SearchBar(
     // tone as the map, so the bar dissolved into it (issue #351). Dark keeps the flat tone: a
     // shadow reads as a smear on a dark map.
     val dark = app.vela.ui.theme.isAppInDarkTheme()
+    // The field opens the page when the finger lifts. The bar answers when it lands, with a tint.
+    val fieldPress = remember { MutableInteractionSource() }
+    val pressed by fieldPress.collectIsPressedAsState()
+    // One size with the page open and closed, so the text does not jump. The offline marker needs the room.
+    val barText = MaterialTheme.typography.bodyLarge.let {
+        if (offline && query.isEmpty() && !onPage) it else it.copy(fontSize = 20.sp, lineHeight = 24.sp)
+    }
     Card(
         modifier.coversMap(withOthersOnly = true).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 0.dp else 6.dp),
-        border = if (dark) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                onPage -> if (dark) SEARCH_PAGE_PILL_DARK else SEARCH_PAGE_PILL_LIGHT
+                dark -> MaterialTheme.colorScheme.surfaceContainerLow
+                else -> MaterialTheme.colorScheme.surfaceContainerLowest
+            }.let { if (pressed && !onPage) lerp(it, MaterialTheme.colorScheme.onSurface, PRESSED_TINT) else it },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dark || onPage) 0.dp else 6.dp),
+        border = if (dark || onPage) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Row(
             Modifier.fillMaxWidth().height(SEARCH_BAR_HEIGHT).padding(horizontal = 6.dp),
@@ -188,8 +234,10 @@ fun SearchBar(
                 if (query.isEmpty()) {
                     Text(
                         stringResource(R.string.search_placeholder),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = barText,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 // The TEXT stays controlled by [query] (the shown value is always the caller's;
@@ -217,9 +265,10 @@ fun SearchBar(
                     // enabled flag flips), so arming focuses it cleanly with no remount race.
                     enabled = !armFirst || fieldArmed,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = barText.copy(color = MaterialTheme.colorScheme.onSurface),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    interactionSource = fieldPress,
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -270,7 +319,7 @@ fun SearchBar(
             if (query.isNotEmpty()) {
                 IconButton(onClick = onClear, modifier = Modifier.size(40.dp)) {
                     Icon(
-                        Sym.Close,
+                        if (onPage) SymOutlined.Cancel else Sym.Close,
                         contentDescription = stringResource(R.string.search_clear_cd),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -322,7 +371,7 @@ fun SearchBar(
             if (onMic != null && query.isEmpty()) {
                 IconButton(onClick = onMic, modifier = Modifier.size(40.dp)) {
                     Icon(
-                        SymOutlined.Mic,
+                        if (onPage) Sym.Mic else SymOutlined.Mic,
                         contentDescription = stringResource(R.string.search_voice_cd),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -336,7 +385,7 @@ fun SearchBar(
                 // as an ellipse and looked like it was spinning off-axis (user report).
                 CircularProgressIndicator(Modifier.padding(horizontal = 6.dp).size(20.dp), strokeWidth = 2.dp)
             }
-            IconButton(onClick = onOpenSettings) {
+            if (!onPage || searching) IconButton(onClick = onOpenSettings) {
                 // Explicit soft ink: this row is not a Surface, so an untinted Icon fell
                 // back to LocalContentColor's BLACK and the gear read darker than the mic
                 // beside it (user 2026-07-11). Glyphs wear onSurfaceVariant, text keeps ink.

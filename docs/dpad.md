@@ -125,7 +125,7 @@ the crosshair" (with the map keys in Settings > Navigation, on by default) turns
 select still taps the same point. During a drive it shows, and select works, only once the camera
 has left the car; a pan key detaches it. The point is the middle of the
 part of the map no panel covers (`MapCover`). A sheet or panel that covers the map reports its
-bounds with `Modifier.coversMap()` on its outermost element, and the search page reports the whole
+bounds with `Modifier.coversMap()` on its outermost element, and the search page in portrait reports the whole
 map with `CoversWholeMap()`. With nothing of the map visible the crosshair hides and select does
 nothing. New map chrome that covers the map reports, or the crosshair draws over it. While it shows it is
 the one crosshair: the D-pad target draws none of its own, and its "OK: move the map" pill sits
@@ -278,6 +278,7 @@ adb:
 | Bare map | The search bar when the last input was a key. After a touch, nothing, and the first arrow lands on the search bar | Back disengages an engaged map |
 | Search overlay | The armed field. Down reaches the rows | Back |
 | Results sheet | The search bar keeps focus. Down reaches the filter chips and rows | Back clears the search |
+| All filters (`ResultFilterHost`) | The X. Down walks the picks to Clear and Apply | Back closes it without the changes |
 | Place sheet | The drag handle | Back |
 | Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`), and so is each stop of an open stop list and each line of an open walk (`dpadReadable`) | Back |
 | Choose on map | The map target, engaged | OK confirms, Back cancels |

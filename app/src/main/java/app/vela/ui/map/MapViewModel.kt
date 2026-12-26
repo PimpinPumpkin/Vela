@@ -414,6 +414,12 @@ data class MapUiState(
     val styleName: String = MapStyle.DEFAULT.label,
     val selectedEngine: VoiceEngine? = null,
     val searching: Boolean = false,
+    /** The search under way opened the results sheet with a spinner in it ([resultsLoadingShown]). */
+    val resultsLoading: Boolean = false,
+    /** Counts the searches that open the list anew: its place in the list and its size are kept within one. */
+    val resultsEpoch: Int = 0,
+    /** The text whose search found nothing; the search page says so while the box still holds it. */
+    val noResultFor: String? = null,
     val resultsCollapsed: Boolean = false,
     val recents: List<RecentQuery> = emptyList(),
     val recentPlaces: List<RecentPlace> = emptyList(),
@@ -491,6 +497,8 @@ data class MapUiState(
 
     /** The lists whose pins and shapes draw on the map: those switched on, and the open one
      *  ([app.vela.core.model.ListsOnMap.shown]). [lists] itself while every list is on. */
+    val resultsLoadingShown: Boolean get() = resultsLoading && searching && results.isEmpty()
+
     val listsOnMap: List<app.vela.core.model.PlaceList> get() = app.vela.core.model.ListsOnMap.shown(lists, openListId)
 }
 
@@ -1065,6 +1073,27 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { app.vela.ui.TransitLayer.on.value }.collect {
                 viewport?.let { v -> refreshTransitLines(v[0], v[1], v[2], v[3], v[4]) }
+            }
+        }
+        // So does opening or closing the search page's Transit search.
+        viewModelScope.launch {
+            _state.map { app.vela.ui.TransitLayer.searchWants(it.query) }.distinctUntilChanged().collect {
+                viewport?.let { v -> refreshTransitLines(v[0], v[1], v[2], v[3], v[4]) }
+            }
+        }
+        // A search still running when the app returns from the background is asked again (SearchResume).
+        viewModelScope.launch {
+            var awayAt = 0L
+            app.vela.ui.AppVisibility.foreground.collect { shown ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!shown) { awayAt = now; return@collect }
+                val away = if (awayAt == 0L) 0L else now - awayAt
+                awayAt = 0L
+                val s = _state.value
+                if (SearchResume.shouldRestart(s, away)) {
+                    android.util.Log.i("VelaSearch", "a search still running after $away ms away is asked again")
+                    runSearch(s.query.trim(), plausibleBias(mapCenter) ?: plausibleBias(s.myLocation))
+                }
             }
         }
     }
@@ -1971,6 +2000,8 @@ class MapViewModel @Inject constructor(
      *  browse instead returns to the trip it belongs to (restore the destination + panel) —
      *  the user was hunting for a stop, not abandoning the drive. */
     fun clearSearch() {
+        app.vela.ui.TransitLayer.searchArmed.value = false // the Transit cell's lines go with its search
+        if (_state.value.resultsLoadingShown) searchJob?.cancel() // left while its spinner showed: the answer must not bring the list back
         openDirectionsOnResult = false
         linkMode = null
         suggestJob?.cancel()
@@ -1980,7 +2011,7 @@ class MapViewModel @Inject constructor(
                 it.copy(
                     query = "", results = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                     selected = backToTrip, alongRouteDest = null, directionsOpen = true,
-                    resultsCollapsed = false, showSearchThisArea = false,
+                    resultsCollapsed = false, showSearchThisArea = false, searching = it.searching && !it.resultsLoadingShown, noResultFor = null,
                 )
             }
             return
@@ -1989,8 +2020,16 @@ class MapViewModel @Inject constructor(
             it.copy(
                 query = "", results = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), selected = null,
                 resultsCollapsed = false, showSearchThisArea = false, openListId = null, pendingImport = null, openNowAuto = null,
+                searching = it.searching && !it.resultsLoadingShown, noResultFor = null,
             )
         }
+    }
+
+    /** A search opens its sheet before the answer, with a spinner, unless the answer is no list: a pick for a route or a
+     *  shortcut, "navigate to", a pasted link, a drive. */
+    private fun loadsInSheet(q: String): Boolean = _state.value.let {
+        !it.pickingOrigin && !it.pickingDest && !it.pickingStop && it.assigningShortcut == null && !it.navigating &&
+            !openDirectionsOnResult && !MapLinkParser.isShareLink(q) && !offlineNow()
     }
 
     /** Hide the results list (swipe-up / back) to browse the map; pins stay. */
@@ -3273,7 +3312,9 @@ class MapViewModel @Inject constructor(
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             // A fresh typed search leaves any along-route browse: picks open places normally again.
-            _state.update { it.copy(openListId = null, searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), showSearchThisArea = false, resultsCollapsed = if (expand) false else it.resultsCollapsed, alongRouteDest = null) }
+            _state.update { it.copy(openListId = null, searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), showSearchThisArea = false, resultsCollapsed = if (expand) false else it.resultsCollapsed, alongRouteDest = null,
+                noResultFor = null, resultsEpoch = if (expand) it.resultsEpoch + 1 else it.resultsEpoch, resultsLoading = expand && loadsInSheet(q)) }
+            ResultFrame.browseSearch = expand && !_state.value.navigating
             // A pasted Google Maps SHARE LINK: try the shared-list import (issue #1). The link
             // resolves keylessly to the list's places, each carrying the owner's note; they land
             // as results (title in the bar) and each is savable/openable like any search hit.
@@ -3576,6 +3617,9 @@ class MapViewModel @Inject constructor(
                     _state.update {
                         if (offline.isNotEmpty())
                             it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false)
+                        else if (!refused && expand && !it.pickingOrigin && !it.pickingDest && !it.pickingStop && it.assigningShortcut == null && !it.navigating && it.query.trim() == (plain ?: q))
+                            // The search page says so (NoResultPage), with the text at hand to change.
+                            it.copy(results = emptyList(), selected = null, searching = false, offline = false, status = null, noResultFor = plain ?: q)
                         else
                             it.copy(
                                 results = emptyList(), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, searching = false, offline = false,
@@ -5372,6 +5416,15 @@ class MapViewModel @Inject constructor(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PlaceCacheEntry<T>>?) = size > 80
     }
     private val photoCache = lru<app.vela.core.data.google.parse.PhotoPage>()
+
+    // A result card fetches its strip through the same cache: a card seen in the list makes a later tap on that place free.
+    init { ResultPhotos.fetch = ::resultCardPhotos }
+
+    private suspend fun resultCardPhotos(fid: String): List<String> {
+        val page = placeCacheGet(photoCache, fid, PlaceCacheDials.photosMs())
+            ?: runCatching { dataSource.placePhotoPage(fid) }.getOrNull()?.also { if (it.photos.isNotEmpty()) placeCachePut(photoCache, fid, it) }
+        return page?.photos.orEmpty().map { it.url }
+    }
     private val feedCache = lru<app.vela.core.data.google.parse.ReviewFeed>()
     private val detailsCache = lru<app.vela.core.model.PlaceDetails>()
     private fun <T> placeCacheGet(m: LinkedHashMap<String, PlaceCacheEntry<T>>, key: String, ttlMs: Long): T? = synchronized(m) {
@@ -11970,7 +12023,7 @@ class MapViewModel @Inject constructor(
     private var transitLinesJob: Job? = null
 
     private fun refreshTransitLines(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
-        val off = !app.vela.ui.TransitLayer.on.value || zoom < TRANSIT_LINES_MIN_ZOOM ||
+        val off = !app.vela.ui.TransitLayer.linesWanted(_state.value.query) || zoom < TRANSIT_LINES_MIN_ZOOM ||
             (_state.value.navigating && _state.value.travelMode == TravelMode.DRIVE)
         if (off) {
             transitLinesKey = null
