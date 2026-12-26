@@ -7,6 +7,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
+  and campuses have their own tint, and railways have cross ties. In a drive the ground is plainer and
+  the roads stand out more, by day and by night.
+- "Detailed map from Google" draws land, parks, water, airports, parking lots, borders, building shapes and, zoomed far out, forests, deserts, snow and the shading of the hills from
+  Google's map under Vela's own roads. Areas are kept for 30 days. Off, offline or without Google the
+  map is OpenStreetMap's alone.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
@@ -500,8 +506,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Use Vela without Google" stops every request to Google. Reviews, photos, live traffic and Street
   View go away.
 - "Open shared Google Maps links" still lets a short link resolve when Google is off.
-- With "Place icons on the map" on Vela data, panning sends nothing to Google where Vela has place
-  data.
+- With "Place icons on the map" on Vela data and "Detailed map from Google" off, panning sends nothing
+  to Google where Vela has place data.
 - "Look up tapped places on Google" off keeps taps to Vela's own data.
 - "Google session" starts a new anonymous session weekly, daily or at every launch.
 - A Google session that Google answers with HTTP 400 is replaced by a new one and the request is
