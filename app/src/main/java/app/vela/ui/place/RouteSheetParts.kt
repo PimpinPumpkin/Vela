@@ -66,10 +66,11 @@ internal fun tripSeconds(t: TransitItinerary): Double? {
 @Composable
 internal fun AlsoConsiderCard(route: Route, dark: Boolean, ink: Color, dim: Color, onMode: (TravelMode) -> Unit, modifier: Modifier = Modifier) {
     val from = route.polyline.firstOrNull() ?: return
-    val city = remember(route.polyline) { AlsoConsider.cityOf(from, route.polyline.last()) } ?: return
+    val city = remember(route.polyline) { AlsoConsider.cityOf(from, route.polyline.last()) }
+    val walks = remember(route.polyline) { AlsoConsider.walksAt(from) }
     val trip = ModeTimes.shown.value
     val driveS = route.durationInTrafficSeconds ?: route.durationSeconds
-    val pick = AlsoConsider.pick(city, driveS, trip.seconds[TravelMode.TRANSIT], trip.seconds[TravelMode.WALK]) ?: return
+    val pick = AlsoConsider.pick(city, driveS, trip.seconds[TravelMode.TRANSIT], trip.seconds[TravelMode.WALK], walks) ?: return
     val transit = pick == AlsoConsider.Mode.TRANSIT
     val mode = if (transit) TravelMode.TRANSIT else TravelMode.WALK
     val seconds = trip.seconds[mode] ?: return

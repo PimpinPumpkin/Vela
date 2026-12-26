@@ -165,7 +165,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   lights still ahead.
 - A drive's sheet shows how long the drive takes if you leave at other times, a picture of the
   destination, and remarks such as a ferry, a border, another time zone or railroad crossings.
-- "Also consider" suggests public transport or a short walk instead of a drive inside large cities,
+- "Also consider" suggests public transport instead of a drive in large cities, or a short walk,
   when it takes about as long.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.

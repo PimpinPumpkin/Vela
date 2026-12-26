@@ -5902,15 +5902,19 @@ time, the reasons for the route (4.9a), how many notices it has, the way to the 
 destination, the drive time by departure, places along the way and the steps.
 
 - **Also consider** (`AlsoConsider`, pure; `AlsoConsiderCard`): at most one other way, public
-  transport or a walk, with its time, its lines and one badge; a tap opens that tab. Only with both
-  ends in the same one of 70 cities, listed in the code by their center and a reach of 15 to 35 km,
-  and not for a trip with stops or in landscape. Public transport when it takes less than 1.5 times
-  the drive and less than the walk; next to a walk of 20 minutes or less only when it also beats the
-  car. Else a walk of 20 minutes or less. In six of the cities only the walk. A bike is never
+  transport or a walk, with its time, its lines and one badge; a tap opens that tab. Not for a trip
+  with stops or in landscape. Public transport only with both ends in the same one of 335 cities
+  (`ALSO_CONSIDER_CITIES`: center and a reach, 15 km unless a longer one is given), when it takes less
+  than 1.5 times the drive and less than the walk; next to a walk of 20 minutes or less only when it
+  also beats the car. Else a walk of 20 minutes or less, anywhere but within 35 km of the 27 places
+  where a measured sheet had such a walk and no card (`ALSO_CONSIDER_NO_WALK`). A bike is never
   suggested. The badge is "Faster" (no slower than the car), else "Short walk" (10 minutes or less)
   or "No transfers" (one ride). The times are the mode tabs' own (`ModeTimes`), so it asks nothing.
-  The limits were fitted to 210 observed car trips in 108 places. The city list is only what was
-  seen there, so a city that is missing may not have been tried; one is one entry to add.
+  The limits were fitted to 210 observed car trips in 108 places. The city list is the ones seen
+  there and every city over 300,000 people with a GTFS feed of its own (GeoNames cities15000,
+  CC BY 4.0; the Mobility Database's feed list, CC0), without nine where transit was quick enough and
+  not offered: Cairo, Florence, Istanbul, Kyoto, Osaka, Seattle, Singapore, Taipei, Tokyo, and what
+  lies within 35 km of them. One city is one entry to add.
 - **Notices** (`Route.notes`, `RouteNotices`): Google's remarks on the route as it words them, such
   as a ferry, a border or another time zone, without the toll one, which stands in the summary; and
   the railroad crossings on the way, from the road file (4.9a).

@@ -419,8 +419,8 @@ Pull the sheet up and everything about the drive is one list: remarks on the rou
 border, another time zone, railroad crossings), when to leave and what to avoid, a picture of the
 destination, how long the drive takes at other times, places along the way and the steps.
 
-"Also consider" stands under the summary when another way makes sense: inside 70 large cities, public
-transport that takes less than one and a half times the drive, or a walk of up to 20 minutes. One
+"Also consider" stands under the summary when another way makes sense: in 335 cities, public transport
+that takes less than one and a half times the drive, and in most places a walk of up to 20 minutes. One
 suggestion at most, with its time and lines; tap it to open it. The rule is in `AlsoConsider`.
 
 "Drive time by departure" shows six half hours, from the one before now to two hours ahead, each as
