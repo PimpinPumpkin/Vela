@@ -325,6 +325,10 @@ data class MapUiState(
     val routeDetail: TransitStep? = null,
     val routeDetailTitle: String? = null,
     val routeDetailLoading: Boolean = false,
+    // The tapped board line, whose next runs are the line page's tabs, and the run shown.
+    val routeDetailLine: app.vela.core.model.StopDepartureLine? = null,
+    val routeDetailTripId: String? = null,
+    val routeDetailEpochSec: Long? = null,
     // In-app Street View: the resolved pano (null until metadata lands), the stitched equirect
     // bitmap (null while tiles load), and a loading flag covering both fetches. The full-screen
     // sphere viewer shows while streetView != null || streetViewLoading.
@@ -1065,6 +1069,7 @@ class MapViewModel @Inject constructor(
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
         StopLinesLoader(viewModelScope, _state, http).bind() // the lines of an opened stop (SPEC 8)
+        viewModelScope.launch { _state.map { it.routeDetail }.distinctUntilChanged { a, b -> a === b }.collect { LinePageShown.run.value = it } }
         // Turning the transit lines on (or off) acts at once, not at the next pan.
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { app.vela.ui.TransitLayer.on.value }.collect {
@@ -4629,44 +4634,67 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** Tap a route on the departure board -> show its stop timeline with times (issue #71 follow-up).
-     *  Reuses the PROVEN transit-itinerary parser: a directions query from this stop toward the route's
-     *  destination returns a ride leg whose board/intermediate/alight stops already carry per-stop times.
-     *  No new keyless scraping. Needs the line's headsign (its destination) to aim the query. */
+    /** Tap a route on the departure board -> open the line's page on its next run. Needs the line's
+     *  headsign (its destination) to aim the fallback's query. */
     fun openRouteDetail(line: app.vela.core.model.StopDepartureLine) {
-        val origin = _state.value.selected?.location ?: return
+        val tapped = line.upcoming.firstOrNull { it.tripId != null } ?: line.upcoming.firstOrNull()
         val title = listOfNotNull(line.label, line.headsign?.takeIf { it.isNotBlank() }).joinToString(" · ")
-        _state.update { it.copy(routeDetailLoading = true, routeDetailTitle = title, routeDetail = null) }
+        _state.update { it.copy(routeDetail = null, routeDetailTitle = title, routeDetailLine = line) }
+        showRouteRun(line, tapped)
+    }
+
+    /** A time tab on the line page: that run's stops. The old timeline stays up while it loads. */
+    fun openRouteTrip(dep: app.vela.core.model.StopDeparture) {
+        val cur = _state.value
+        if (dep.tripId == cur.routeDetailTripId && dep.epochSec == cur.routeDetailEpochSec) return
+        showRouteRun(cur.routeDetailLine ?: return, dep)
+    }
+
+    /** PRIMARY: the GTFS trip itself. Transitous boards stamp each departure with its tripId, and /trip returns
+     *  that run's REAL stop sequence with per-stop realtime and CANCELED flags straight from the agency feed -
+     *  exact where the itinerary reuse in [itineraryStep] has to guess at a matching leg. Google-fallback boards
+     *  carry no tripId, and a failed trip fetch falls through to the itinerary path. */
+    private fun showRouteRun(line: app.vela.core.model.StopDepartureLine, run: app.vela.core.model.StopDeparture?) {
+        val origin = _state.value.selected?.location ?: return
+        _state.update { it.copy(routeDetailLoading = true, routeDetailTripId = run?.tripId, routeDetailEpochSec = run?.epochSec) }
         routeDetailJob?.cancel()
         routeDetailJob = viewModelScope.launch {
-            // PRIMARY: the GTFS trip itself. Transitous boards stamp each departure with its tripId,
-            // and /trip returns that run's REAL stop sequence with per-stop realtime and CANCELED
-            // flags straight from the agency feed - exact where the itinerary reuse below has to
-            // guess at a matching leg, and no headsign geocode at all. Google-fallback boards carry
-            // no tripId, and a failed trip fetch falls through to the itinerary path.
-            val tapped = line.upcoming.firstOrNull { it.tripId != null }
-            val tripId = tapped?.tripId
+            val tripId = run?.tripId
             val gtfs = tripId?.let {
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        app.vela.core.data.transit.Transitous.tripStops(http, it, origin.lat, origin.lng, tapped.epochSec)
+                        app.vela.core.data.transit.Transitous.tripStops(http, it, origin.lat, origin.lng, run.epochSec)
                     }.getOrNull()
                 }
             }
             android.util.Log.d("VelaRouteDetail", "gtfs=${gtfs != null} tripId=${tripId != null}")
-            val step = gtfs ?: itineraryStep(line, origin)
+            var step = gtfs ?: itineraryStep(line, origin, run?.epochSec.takeIf { tripId == null })
+            // Another run over the same stops keeps the way already laid.
+            val old = _state.value.routeDetail
+            if (step != null && step.path == null && old != null && TripSheetWay.stops(old) == TripSheetWay.stops(step)) step = step.copy(path = old.path)
             _state.update {
                 if (step == null) { flashStatus(appContext.getString(R.string.route_detail_unavailable)); it.copy(routeDetailLoading = false) }
                 else it.copy(routeDetail = step, routeDetailLoading = false)
             }
+            step?.let { layRunWay(it) }
         }
+    }
+
+    /** A run that holds no path is laid along the mapped track or streets ([TripSheetWay]), unless the page has moved on. */
+    private suspend fun layRunWay(step: TransitStep) {
+        if (app.vela.core.data.LowDataMode.enabled) return
+        val drawn = _state.value.transitLines.map { it.points }
+        val laid = withContext(Dispatchers.Default) {
+            TripSheetWay.along(step, drawn) { p, c -> app.vela.core.data.naming.RoadNameTiles.waysAlong(p, c) }
+        } ?: return
+        _state.update { if (it.routeDetail === step) it.copy(routeDetail = laid) else it }
     }
 
     /** The pre-GTFS fallback for the stop timeline: geocode the line's headsign near the stop and
      *  reuse a transit itinerary's ride leg of the same line (`BoardRide`). Used for Google-fallback
      *  boards (their departures carry no tripId) and when the trip fetch fails. Null when no leg is
      *  the tapped line: no stop list beats another line's. */
-    private suspend fun itineraryStep(line: app.vela.core.model.StopDepartureLine, origin: LatLng): TransitStep? {
+    private suspend fun itineraryStep(line: app.vela.core.model.StopDepartureLine, origin: LatLng, atEpochSec: Long? = null): TransitStep? {
         val dest = line.headsign?.takeIf { it.isNotBlank() } ?: return null
         // Aim at the route's destination (geocode the headsign near the stop), then ride transit there.
         // A bare headsign is often ambiguous ("Richmond" is a city district AND a far-off city), so
@@ -4674,13 +4702,24 @@ class MapViewModel @Inject constructor(
         // those, the one nearest the tapped stop - a sanity filter that rejects a same-named place
         // across the country. (The ride-leg match below is what pins the tapped line.)
         val cands = runCatching { dataSource.search(dest, origin).places }.getOrDefault(emptyList())
-        val transitish = cands.filter { it.category?.let { c ->
+        fun stationsOf(found: List<app.vela.core.model.Place>) = found.filter { it.category?.let { c ->
             listOf("station", "transit", "stop", "airport", "terminal", "bart", "metro", "rail")
                 .any { k -> c.contains(k, ignoreCase = true) }
         } == true }
-        val destLoc = (transitish.minByOrNull { it.location.distanceTo(origin) }
-            ?: cands.minByOrNull { it.location.distanceTo(origin) })?.location ?: return null
-        val trips = transitTrips(origin, destLoc)
+        // A rail line's headsign names its last station, often a district's name too. Asked as a station as well, and of
+        // the stations so named the farthest is the line's end: the nearest one cut the ride short of it.
+        val rail = when (line.mode) {
+            app.vela.core.model.TransitMode.TRAM -> "tram"
+            app.vela.core.model.TransitMode.SUBWAY -> "metro"
+            app.vela.core.model.TransitMode.TRAIN -> "train"
+            else -> null
+        }
+        val asStation = rail?.let { runCatching { dataSource.search("$dest $it station", origin).places }.getOrDefault(emptyList()) }.orEmpty()
+        val end = if (rail == null) null else TripSheetWay.terminus(dest, origin, (stationsOf(cands) + stationsOf(asStation)).map { it.name to it.location })
+        val destLoc = end?.second
+            ?: (stationsOf(cands).minByOrNull { it.location.distanceTo(origin) } ?: cands.minByOrNull { it.location.distanceTo(origin) })?.location ?: return null
+        // A tab's run: the directions as they stand a minute before it leaves.
+        val trips = transitTrips(origin, destLoc, if (atEpochSec != null) 1 else 0, atEpochSec?.minus(60))
         val rides = trips.flatMap { it.steps }.filter { it.line != null && it.intermediateStops.isNotEmpty() }
         val step = app.vela.core.data.transit.BoardRide.pick(line.label, origin, rides)
         android.util.Log.d("VelaRouteDetail", "rides=${rides.size} matched=${step != null} (${step?.intermediateStops?.size} stops)")
@@ -4692,7 +4731,9 @@ class MapViewModel @Inject constructor(
         // fetch complete and set routeDetail = step, springing the full-screen sheet back open over
         // whatever the user moved on to (or flashing "unavailable" after they already left).
         routeDetailJob?.cancel()
-        _state.update { it.copy(routeDetail = null, routeDetailLoading = false, routeDetailTitle = null) }
+        _state.update {
+            it.copy(routeDetail = null, routeDetailLoading = false, routeDetailTitle = null, routeDetailLine = null, routeDetailTripId = null, routeDetailEpochSec = null)
+        }
     }
 
     /** Tap a stop in the route timeline -> open THAT stop (its own departure board), so you can keep

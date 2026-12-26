@@ -2811,6 +2811,7 @@ fun VelaMapView(
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
     }
     StopLinesEffect(styleRef) // the lines that call at the open stop (SPEC 8)
+    LinePageEffect(mapRef, styleRef, darkTheme) // the run on an open line page (SPEC 8)
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
     LaunchedEffect(bikeStations, styleRef, darkTheme, amoled, poiIconScale, poiLabelScale) {
         val style = styleRef ?: return@LaunchedEffect

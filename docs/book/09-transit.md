@@ -397,8 +397,9 @@ the map itself where that is possible.
 
 ### The stop list of a run
 
-Each Transitous departure carries its run's id. Tapping Stops fetches that run (`/api/v1/trip`):
-every stop it calls at, with realtime and timetable times and canceled flags.
+Each Transitous departure carries its run's id. Tapping a line on the board opens the line's page and
+fetches that run (`/api/v1/trip`): every stop it calls at, with realtime and timetable times,
+platforms and canceled flags, and the run's path.
 `Transitous.buildTripStep` boards the timeline at the stop nearest the one you tapped and puts
 the stops already called at above it. A tap at the terminus boards at the origin, since no ride
 is left.
@@ -413,6 +414,13 @@ that boards nearest (`BoardRide.pick`). The label must equal the line's name or 
 so "1" does not match "10". With no ride on that line, or no label on the board, there is no list:
 another line's stops under the tapped line's name would be wrong. This list has no earlier stops
 and no canceled flags.
+
+The page is half a screen over the map, because what it lists is best read beside where it runs. The
+next runs are tabs, so a later one needs no trip back to the board. The run is drawn from the stop
+you came from; what it passed before is gray. Where the source names only the stops (Google, or a
+feed without shapes) the straight pieces between them would cross blocks and water, so they are laid
+on the track or street lines already in the basemap's z14 tiles. That costs no new server: the same
+tiles the map draws, asked for once.
 
 The list is a page that fills the screen. The map's own buttons and the Street View preview are
 drawn under it, and a map link opened while it is up closes it. While it covers the map, nothing

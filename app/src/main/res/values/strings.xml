@@ -1025,6 +1025,13 @@
     <string name="transit_trip_walk_then_wait">%1$s, then wait for up to %2$d min</string> <!-- format: the walk text, minutes -->
     <string name="place_transit_tickets">Tickets &amp; info</string>
     <string name="route_detail_unavailable">Route details unavailable</string>
+    <string name="route_detail_from">from %1$s</string> <!-- format: stop name -->
+    <string name="route_detail_show_previous">Show previous stops</string>
+    <string name="route_detail_hide_previous">Hide previous stops</string>
+    <string name="route_detail_departed">Departed</string>
+    <string name="route_detail_departed_late">Departed late</string>
+    <string name="route_detail_departed_early">Departed early</string>
+    <string name="route_detail_platform">Platform %1$s</string> <!-- format -->
     <string name="place_transit_now">Departing</string>
     <string name="place_transit_in_min">in %1$d min</string> <!-- format -->
     <string name="place_transit_in_duration">in %1$s</string> <!-- format -->

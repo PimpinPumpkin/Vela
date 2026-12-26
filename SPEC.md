@@ -9507,7 +9507,7 @@ The Transitous address, an off switch and the dials named below are in the remot
 | --- | --- |
 | Departure boards | Transitous: every route at a stop, realtime lateness, agency colors. Google's place page, which embeds as little as one route at a hub, is the fallback. A realtime time more than `Transitous.EARLY_DOUBT_S` (180 s) before its timetable time is replaced by the timetable time and loses its realtime mark (`trustLive`), on boards, trip stop lists and planned legs: a vehicle waiting to start its run is predicted as already on its way. |
 | Stop icons | Transitous positions from z15 (`transitStopsMinZoom`, 15 to 18); OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. The box is asked through `ViewFetch` (bike-share stations below), so a request that is out lands before the next view is asked. |
-| Route stop list | The run's own stops (`/trip` by the tapped run); the Google itinerary as fallback, its ride of the tapped line only (`BoardRide.pick`: the board label equals the line's name or its first token, nearest boarding wins). No ride of that line shows no list ("Route details unavailable"). |
+| A line's page | The run's own stops and path (`/trip` by the tapped run); the Google itinerary as fallback, its ride of the tapped line only (`BoardRide.pick`: the board label equals the line's name or its first token, nearest boarding wins). No ride of that line shows no list ("Route details unavailable"). See "A line's page" below. |
 | Directions | Google's page, for traffic-aware times; `Transitous.plan` when Google is off, answers nothing, or answers with walking only. After a walk-only answer the planner's itineraries that ride something are listed first and Google's walk last (`TransitOrder.ridesBeforeWalk`); Google's feed misses lines the open feeds carry (Niš's suburban lines). |
 | Bike-share stations | Transitous `/api/v1/rentals` from z15, behind the "Bike share" layer, off by default. A tapped station opens a sheet with its counts. |
 | Bike-share trips | Transitous `/api/v1/plan` with `RENTAL`, on the Bike tab above the bike routes, behind its "Bike share" chip, off by default. |
@@ -9590,6 +9590,27 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   equally, a pill at the middle of each part (`lineSlice`).
 - Settings (`TransitLayer`): lines metro / trains, stop icons bus / metro / train, all on by
   default. A stop's kinds come from its Transitous `modes`.
+
+#### A line's page
+
+A row of a departure board opens the line's page (`LinePage`), a sheet over the lower 55% of the map. A pull on its header or
+its list takes it up to the status bar; in landscape it takes the whole height. The place sheet under it waits off the screen
+and the locate button rides on the page.
+
+- Header: the mode, the line's badge in the feed's colors, the headsign, "from <stop>", and the board line's next runs as tabs
+  (up to 8). A tab, or a swipe across the list, fetches that run. A run without a trip id is asked of the directions as they
+  stand a minute before it leaves.
+- Rows: the stop, its status ("Scheduled" without a live time, else "On time", "N min late" or "N min early", "Departed..." for a
+  passed stop), the timetable time struck through when the live one moved, the platform where the source names it, and the
+  time. Stops the run already passed are folded behind "Show previous stops". The operator ends the list, linked where the
+  source gives its site.
+- Map (`LinePageEffect`): the run in the line's color, the part before your stop gray, its stops as dots (the ones in between
+  from zoom 12, names from zoom 13), framed from your stop to the end. Another stop's drawn lines are hidden meanwhile.
+- The line's way (`TripSheetWay`): a run whose source holds no path is laid along the mapped track (a bus: the streets) of the
+  z14 basemap tiles (`RoadNameTiles.waysAlong`, `TrackMatch`), with the transit layer's lines behind them for a train. Not
+  with "Use less data".
+- For a rail line without a trip id the headsign is also searched as a station, and of the stations so named the farthest is
+  taken as the line's end.
 
 #### Stops and boards
 

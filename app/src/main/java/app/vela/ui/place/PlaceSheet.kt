@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,7 +54,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -63,7 +61,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -72,7 +69,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.Surface
@@ -85,7 +81,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.MyLocation
@@ -193,7 +188,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -2977,209 +2971,6 @@ private fun DepartureLineRow(
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * The tap-through stop timeline for one route off the departure board. Reuses the proven
- * transit-itinerary parser: [MapViewModel.openRouteDetail] runs a keyless directions query
- * from the tapped stop toward the route's headsign, and the returned ride leg carries the
- * board / intermediate / alight stops with per-stop times. We render them as a vertical
- * timeline; tapping any stop opens that stop's own board (via [onStopTap]) so the user can
- * keep tapping down the line, mirroring Google's tap-through.
- */
-@Composable
-fun RouteDetailSheet(
-    step: TransitStep?,
-    title: String?,
-    loading: Boolean,
-    onClose: () -> Unit,
-    onStopTap: (TransitStopTime) -> Unit,
-) {
-    BackHandler(enabled = app.vela.ui.LocalSheetActive.current, onBack = onClose)
-    // D-pad: place focus on the back arrow when the sheet opens (same convention as the reviews page),
-    // so a D-pad-only user can immediately scroll the timeline / step onto a stop with no wake-up press.
-    val backFocus = rememberDpadAutoFocus()
-    val dark = isAppInDarkTheme()
-    val ink = if (dark) InkDark else InkLight
-    val dim = if (dark) DimDark else DimLight
-    val lineColor = parseHexColor(step?.line?.colorHex) ?: MaterialTheme.colorScheme.primary
-    // The full ordered call list: the stops the run ALREADY passed (grayed above, Google-style),
-    // then board, the in-betweens, and alight. Board/alight are often absent from
-    // intermediateStops, so stitch them on the ends and de-dupe by name.
-    val prior = step?.priorStops ?: emptyList()
-    val stops = remember(step) {
-        val mid = step?.intermediateStops ?: emptyList()
-        buildList {
-            addAll(prior)
-            step?.boardStop?.let { add(it) }
-            addAll(mid)
-            step?.alightStop?.let { a -> if (mid.none { it.name == a.name } && step.boardStop?.name != a.name) add(a) }
-        }
-    }
-    // The map draws nothing under the page. Not while it slides away: the map comes back under it.
-    app.vela.ui.map.CoversWholeMap(on = app.vela.ui.LocalSheetActive.current)
-    Surface(Modifier.fillMaxSize().coversMap(), color = if (dark) SheetDark else SheetLight) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // Header: back + the route pill + headsign.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                IconButton(onClick = onClose, modifier = Modifier.focusRequester(backFocus).dpadHighlight()) {
-                    Icon(Sym.ArrowBack, contentDescription = stringResource(R.string.place_close), tint = ink)
-                }
-                step?.line?.let { LinePill(it) }
-                Text(
-                    title ?: step?.headsign ?: step?.line?.name.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ink,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            step?.numStops?.let { n ->
-                Text(
-                    pluralStringResource(R.plurals.place_transit_stops, n, n),
-                    style = MaterialTheme.typography.labelMedium, color = dim,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
-                )
-            }
-            HorizontalDivider(color = SheetPalette.row(dark))
-            if (stops.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (loading || step == null) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    else Text(stringResource(R.string.route_detail_unavailable), style = MaterialTheme.typography.bodyMedium, color = dim)
-                }
-                return@Column
-            }
-            // Open ON the boarding stop; the already-passed stops are a scroll-up away.
-            val listState = rememberLazyListState(initialFirstVisibleItemIndex = prior.size)
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 4.dp), state = listState) {
-                itemsIndexed(stops) { i, stop ->
-                    val isBoard = i == prior.size
-                    val isLast = i == stops.lastIndex
-                    RouteStopRow(stop, lineColor, ink, dim, isBoard, isLast, dark, past = i < prior.size, isTop = i == 0, onClick = { onStopTap(stop) })
-                }
-            }
-        }
-    }
-}
-
-/** One stop in the [RouteDetailSheet] timeline: a colored connector rail with a node, the stop
- *  name (board/alight emphasized), its call time in normal ink (the boarding stop's - the next
- *  departure - a step bigger) and a small status word under the time: a green "Live" when the
- *  agency feed adjusted this stop's time, else "Scheduled" (Google's treatment). The whole row
- *  taps through; a hairline between rows (inset past the rail, so the line stays continuous)
- *  separates the stops. */
-@Composable
-private fun RouteStopRow(
-    stop: TransitStopTime,
-    lineColor: Color,
-    ink: Color,
-    dim: Color,
-    isFirst: Boolean,
-    isLast: Boolean,
-    dark: Boolean,
-    past: Boolean = false, // the run already called here - grayed, no status word (Google-style)
-    isTop: Boolean = isFirst, // first VISIBLE row (no rail above); differs from isFirst when priors show
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .dpadHighlight(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 6.dp, end = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Vertical rail + node, drawn so the line is continuous between rows. Board/alight get a
-            // bigger node; intermediate stops a smaller one - all solid in the line color so they read
-            // on any sheet background.
-            val big = isFirst || isLast
-            // Passed stops gray their node and the rail segments touching them, so the colored
-            // line visually STARTS at the boarding stop (Google's treatment).
-            val nodeColor = if (past) dim.copy(alpha = 0.45f) else lineColor
-            val topRail = if (past || isFirst) dim.copy(alpha = 0.45f) else lineColor
-            val bottomRail = if (past) dim.copy(alpha = 0.45f) else lineColor
-            Box(Modifier.width(24.dp).fillMaxHeight().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
-                if (!isTop) Box(Modifier.width(3.dp).fillMaxHeight(0.5f).align(Alignment.TopCenter).background(topRail))
-                if (!isLast) Box(Modifier.width(3.dp).fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(bottomRail))
-                Box(Modifier.size(if (big) 14.dp else 9.dp).clip(CircleShape).background(nodeColor))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(
-                stop.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isFirst || isLast) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (past) dim else ink,
-                maxLines = 2,
-                modifier = Modifier.weight(1f).padding(vertical = 14.dp),
-            )
-            stop.timeText?.let { time ->
-                // Realtime = the feed gave this stop an adjusted time distinct from the timetable.
-                val live = stop.scheduledText != null && stop.scheduledText != stop.timeText
-                Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Google's treatment for a moved time: the timetable time crossed out
-                        // beside the live one, green when on time or early, red when late.
-                        if (live && !past && !stop.canceled) {
-                            Text(
-                                stop.scheduledText!!,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = dim,
-                                textDecoration = TextDecoration.LineThrough,
-                                modifier = Modifier.padding(end = 6.dp),
-                            )
-                        }
-                        Text(
-                            time,
-                            style = if (isFirst) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isFirst) FontWeight.SemiBold else FontWeight.Normal,
-                            color = when {
-                                stop.canceled || past -> dim
-                                live && (stop.delayMin ?: 0) > 0 -> SheetPalette.TrafficRed
-                                live -> SheetPalette.TrafficGreen
-                                else -> ink
-                            },
-                            textDecoration = if (stop.canceled) TextDecoration.LineThrough else null,
-                        )
-                    }
-                    // Passed stops carry no status word - the gray says it already.
-                    if (!past) {
-                        Text(
-                            stringResource(
-                                when {
-                                    stop.canceled -> R.string.place_transit_cancelled
-                                    live -> R.string.place_transit_live
-                                    else -> R.string.place_transit_scheduled
-                                },
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when {
-                                stop.canceled -> SheetPalette.TrafficRed
-                                live -> SheetPalette.TrafficGreen
-                                else -> dim
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        // Separator between stops, drawn INSIDE the row's bottom edge and inset past the rail:
-        // an item-level divider would open a visible gap in the connector line.
-        if (!isLast) {
-            HorizontalDivider(
-                Modifier.align(Alignment.BottomCenter).padding(start = 40.dp),
-                // A step above the row-surface tint: SheetPalette.row was near-invisible on the
-                // dark sheet (user 2026-07-13).
-                color = dim.copy(alpha = 0.35f),
-            )
         }
     }
 }

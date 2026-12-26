@@ -2107,6 +2107,8 @@ fun MapScreen(
                 modifier = Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
                     .landscapeColumn(landscapeChrome, sidePanelWidthDp)
+                    // The line page takes this sheet's place: it waits off the screen, so the line above the page shows.
+                    .offset { androidx.compose.ui.unit.IntOffset(0, if (state.routeDetail != null || state.routeDetailLoading) screenHeightPx.toInt() else 0) }
                     // Live top edge for the layers button's overlap gate (see placeSheetTopPx).
                     .then(sheetEdge.report),
             )
@@ -2447,6 +2449,11 @@ fun MapScreen(
                 loading = snapshot.routeDetailLoading,
                 onClose = vm::closeRouteDetail,
                 onStopTap = vm::openRouteStop,
+                tabs = lineTabs(snapshot.routeDetailLine),
+                selectedTripId = snapshot.routeDetailTripId,
+                selectedEpochSec = snapshot.routeDetailEpochSec,
+                onTabTap = vm::openRouteTrip,
+                locate = { LinePageLocate(onRecenter, darkTheme, it) },
             )
         }
 
@@ -2771,6 +2778,21 @@ private val mapButtonShape: androidx.compose.ui.graphics.Shape get() = app.vela.
 
 /** The locate button's face: the glyph inside the ring (drawn here, since the button's own
  *  modifier chain ends in its position). */
+/** The locate button riding on the line page (`LinePage`), where the sheet under it has given way. */
+@Composable
+private fun LinePageLocate(onRecenter: () -> Unit, dark: Boolean, modifier: Modifier) {
+    FloatingActionButton(
+        onClick = onRecenter,
+        shape = mapButtonShape,
+        containerColor = mapButtonColor(dark), contentColor = mapButtonInk(dark),
+        modifier = modifier.dpadHighlight(mapButtonShape),
+    ) { LocateGlyph(dark) }
+}
+
+/** The board line's next runs as the line page's tabs: those the open planner can fetch, else all. */
+private fun lineTabs(line: app.vela.core.model.StopDepartureLine?): List<app.vela.core.model.StopDeparture> =
+    line?.upcoming.orEmpty().let { u -> u.filter { it.tripId != null }.ifEmpty { u }.take(8) }
+
 @Composable
 private fun LocateGlyph(dark: Boolean) {
     val ring = mapButtonRing(dark)

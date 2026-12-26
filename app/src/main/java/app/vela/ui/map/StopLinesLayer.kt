@@ -137,6 +137,8 @@ internal object StopLinesLayer {
 internal fun StopLinesEffect(style: Style?) {
     LaunchedEffect(style) {
         if (style == null) return@LaunchedEffect
-        snapshotFlow { StopLinesShown.lines.value }.collect { runCatching { StopLinesLayer.apply(style, it) } }
+        // A line page shows its own run alone.
+        snapshotFlow { if (LinePageShown.run.value == null) StopLinesShown.lines.value else emptyList() }
+            .collect { runCatching { StopLinesLayer.apply(style, it) } }
     }
 }

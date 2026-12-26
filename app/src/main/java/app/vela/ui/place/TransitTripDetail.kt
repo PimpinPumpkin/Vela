@@ -88,7 +88,7 @@ internal fun stopTopDp(kind: TripRowKind, prev: TripRowKind?): Float = when {
 }
 
 /** The page's colors and measures. */
-private object TripLook {
+internal object TripLook {
     fun chip(dark: Boolean) = if (dark) Color(0xFF303030) else Color(0xFFF2F2F2)
     /** Second lines: fare, agency, status. */
     fun fine(dark: Boolean) = if (dark) Color(0xFF9AA0A6) else Color(0xFF70757A)
@@ -109,7 +109,7 @@ private object TripLook {
     }
 }
 
-private object TripType {
+internal object TripType {
     val body: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, lineHeight = 22.9.sp, letterSpacing = 0.sp)
     val fine: TextStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp)
     val button: TextStyle @Composable get() = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)

@@ -320,6 +320,8 @@ object TransitParser {
             numStops = stops.at(2).long()?.toInt()?.takeIf { it in 1..500 },
             delayText = delayText(stops.at(0)),
             intermediateStops = stops.at(7).arr()?.mapNotNull { parseStopTime(it) }.orEmpty(),
+            agency = sum.at(6, 4, 0, 0).str().takeIf { line != null },
+            agencyUrl = sum.at(6, 4, 0, 7, 0).str()?.takeIf { line != null && it.startsWith("http") },
         )
     }
 
@@ -341,6 +343,7 @@ object TransitParser {
             scheduledText = scheduled?.takeIf { realtime != null && it != realtime },
             realtime = (n.at(2, 0).long() ?: n.at(3, 0).long()) != null && (n.at(7, 0).long() ?: n.at(8, 0).long()) != null,
             location = if (lat != null && lng != null) LatLng(lat, lng) else null,
+            platform = n.at(16).str()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 24 }, // "Platform 2"
         )
     }
 

@@ -96,6 +96,12 @@ class RoadNameTilesTest {
         }
     }
 
+    @Test fun theTracksComeOnTheirOwnAndNeverAmongTheRoads() {
+        val tracks = RoadNameTiles.decodeRoads(fixture(), 14, 2651, 6288, setOf("rail"))
+        assertTrue(tracks.isNotEmpty() && tracks.all { it.cls == "rail" })
+        assertTrue(RoadNameTiles.decodeRoads(fixture(), 14, 2651, 6288).none { it.cls == "rail" })
+    }
+
     @Test fun aLineCrossingATileEdgeAsksForBothTiles() {
         // West to east across the x = 2651/2652 boundary at z14 (lng -121.7285).
         val tiles = RoadNameTiles.tilesAlong(listOf(LatLng(38.5449, -121.7320), LatLng(38.5449, -121.7250)))

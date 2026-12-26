@@ -35,6 +35,7 @@ data class TransitStopTime(
     val canceled: Boolean = false,     // this call is canceled (GTFS-Realtime; Google data never sets it)
     val delayMin: Int? = null,          // realtime minus timetable, minutes; negative = running early
     val realtime: Boolean = false,      // the feed has a live time for this call, so "on time" is known
+    val platform: String? = null,       // as the source names it: Google's "Platform 2", a feed's bare "2"
 )
 
 /**
@@ -73,6 +74,9 @@ data class TransitStep(
     val rental: TransitRental? = null,
     // A ride's trip id at the open planner, the key that finds its vehicle in the agency's live feed.
     val tripId: String? = null,
+    // Who runs the line, and its site where the reply has one (the line's page ends in this).
+    val agency: String? = null,
+    val agencyUrl: String? = null,
 )
 
 /** How full a vehicle is, in Google's three words. */
