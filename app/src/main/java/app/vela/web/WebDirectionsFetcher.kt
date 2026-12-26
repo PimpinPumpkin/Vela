@@ -49,7 +49,12 @@ class WebDirectionsFetcher @Inject constructor(
         // 3 less walking. Measured on Google's own request: 3 cut every itinerary's walk to
         // 4-10 min, 2 moved the one-transfer trips ahead of the two-transfer ones.
         routePref: Int = 0,
-    ): List<TransitItinerary> = session { transitLocked(origin, destination, timeMode, timeEpochSec, prefer, routePref) }
+    ): List<TransitItinerary> = transitOrNull(origin, destination, timeMode, timeEpochSec, prefer, routePref).orEmpty()
+
+    /** [transit], with null for a page that did not answer: a saved trip tells "no service" from "failed". */
+    suspend fun transitOrNull(
+        origin: LatLng, destination: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, prefer: Set<Int> = emptySet(), routePref: Int = 0,
+    ): List<TransitItinerary>? = session { transitLocked(origin, destination, timeMode, timeEpochSec, prefer, routePref) }
 
     private suspend fun transitLocked(
         origin: LatLng,
@@ -58,7 +63,7 @@ class WebDirectionsFetcher @Inject constructor(
         timeEpochSec: Long?,
         prefer: Set<Int> = emptySet(),
         routePref: Int = 0,
-    ): List<TransitItinerary> {
+    ): List<TransitItinerary>? {
         // Google's transit data param. Now = the plain `!4m2!4m1!3e3`. For a scheduled time we insert
         // Google's time block `!2m3!6e{0=depart,1=arrive,2=last}!7e2!8j<unix-seconds>` before `!3e3`.
         // The `!4m` wrappers are DESCENDANT counts, so the inner group grows 4m1 → 4m5 (2m3+6e+7e+8j+3e3)
@@ -93,8 +98,8 @@ class WebDirectionsFetcher @Inject constructor(
             raw.replace('\n', ' ').chunked(1000).forEachIndexed { i, c -> android.util.Log.d("VelaCapture", "T $id $i $c") }
             android.util.Log.d("VelaCapture", "TEND $id")
         }
-        return if (raw.isNullOrEmpty()) emptyList()
-        else runCatching { TransitParser.parse(raw, origin, destination) }.getOrDefault(emptyList())
+        return if (raw.isNullOrEmpty()) null
+        else runCatching { TransitParser.parse(raw, origin, destination) }.getOrNull()
     }
 
     override fun onPageFinished(view: WebView, url: String?, requestId: String) {
