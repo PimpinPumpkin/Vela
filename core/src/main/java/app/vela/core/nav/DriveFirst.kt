@@ -55,7 +55,11 @@ object DriveFirst {
             val every = (driven.polyline.size / 200).coerceAtLeast(1)
             if ((every until driven.polyline.size - every step every).any { theirs.along(driven.polyline[it], SAME_ROAD_M) == null }) return null
         }
+        // The plan's step times are another router's: brought to the driven time, or the minutes left would move as they land.
+        val sum = ms.sumOf { it.durationSeconds }
+        val by = if (sum > 0.0 && driven.durationSeconds > 0.0) driven.durationSeconds / sum else 1.0
         return full.copy(
+            legs = full.legs.map { l -> l.copy(maneuvers = l.maneuvers.map { it.copy(durationSeconds = it.durationSeconds * by) }) },
             polyline = driven.polyline,
             drawPolyline = full.drawPolyline ?: full.polyline.takeIf { !same } ?: driven.drawPolyline,
             distanceMeters = driven.distanceMeters,

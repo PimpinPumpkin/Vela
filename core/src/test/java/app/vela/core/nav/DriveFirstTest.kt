@@ -89,6 +89,7 @@ class DriveFirstTest {
         assertEquals(4, laid.maneuvers.size)
         assertEquals(420.0, laid.durationInTrafficSeconds!!, 0.0)
         assertEquals(300.0, laid.durationSeconds, 0.0)
+        assertEquals("the steps add up to the driven time", 300.0, laid.maneuvers.sumOf { it.durationSeconds }, 0.01)
         assertEquals(61, laid.drawPolyline!!.size)
         assertNull(DriveFirst.laidOver(first, full(eastM = 400.0)))
         assertNull(DriveFirst.laidOver(first, full().copy(abbreviatedSteps = true)))
