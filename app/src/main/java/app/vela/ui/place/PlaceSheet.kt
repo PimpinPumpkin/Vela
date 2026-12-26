@@ -1100,6 +1100,7 @@ fun PlaceSheet(
                     ActionPill(Sym.Call, stringResource(R.string.place_call)) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                     }
                 }
                 // Save and Share are pills here and nowhere else, Google's layout (issue #830,
@@ -1307,6 +1308,7 @@ fun PlaceSheet(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_CALLED)
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -4162,6 +4164,7 @@ private fun PlaceTabs(
                         AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim)
                     }
                     overviewTail()
+                    YourVisitsRow(place, ink, dim)
                 }
                 "Reviews" -> {
                     // Inline = the NATIVE scraped list (smooth, no nested WebView, no scroll seam).
@@ -4738,6 +4741,7 @@ private fun SharePill(place: Place) {
 
     fun share(text: String) {
         shareText(context, text)
+        PlaceActivityLog.record?.invoke(place, app.vela.core.data.PlaceActivityStore.KIND_SHARED)
         open = false
     }
 
