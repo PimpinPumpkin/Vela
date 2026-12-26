@@ -4968,7 +4968,8 @@ class MapViewModel @Inject constructor(
      *  browser engine isn't — see [WebPopularTimesFetcher]). Best-effort, applied
      *  only to fields we don't already have and only if it's still selected. */
     private fun fetchPlaceDetails(p: Place) {
-        if (p.name.isBlank() || googleOff()) return
+        if (p.name.isBlank()) return
+        if (googleOff()) { fillFromBing(p.id); return }
         // Fetch unless the place already looks complete. Beyond the three rich fields, a
         // missing review count / full weekly hours / address means this is a sparse summary
         // node (a suite/multi-tenant address snap) worth enriching from the focused re-fetch.
@@ -4976,7 +4977,7 @@ class MapViewModel @Inject constructor(
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
         val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
-        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
+        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); fillFromBing(p.id); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
         viewModelScope.launch {
             // The details page is a search for "name address" run inside a warmed Google page. Sent
@@ -5043,6 +5044,33 @@ class MapViewModel @Inject constructor(
             if (d != null && p.isListing() && !(searchWeek && !pageWanted)) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
             _state.update { st -> if (st.selected?.id != p.id) st else st.copy(loadingDetails = false) }
             thumbPano(p)
+            fillFromBing(p.id)
+        }
+    }
+
+    private val bingAnswers = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, app.vela.core.data.BingDetails>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, app.vela.core.data.BingDetails>?) = size > 40
+    })
+
+    /**
+     * The open place [id]'s empty hours, phone, website, address and rating from Bing Maps (SPEC
+     * 5.9), with the switch on. Asked once the place's own source has finished, so nothing is asked
+     * for a place that came complete and no later answer has to replace what this filled. Only for
+     * a business: never a pin, a bare address or a transit stop.
+     */
+    private fun fillFromBing(id: String) {
+        val p = _state.value.selected?.takeIf { it.id == id } ?: return
+        if (!app.vela.ui.BingDetailsPref.on.value || _state.value.navigating || _state.value.lowData || offlineNow()) return
+        if (!p.isListing() || p.category?.let { isTransitCategory(it) } == true) return
+        if (!app.vela.core.data.BingPlaces.wanted(p)) return
+        viewModelScope.launch {
+            val b = bingAnswers[id] ?: app.vela.core.data.BingPlaces.fetch(http, p)?.also { bingAnswers[id] = it }
+            android.util.Log.i("VelaPlaceLoad", "bing: ${if (b == null) "no match" else "matched"}") // never a name
+            if (b == null) return@launch
+            _state.update { st ->
+                val sel = st.selected
+                if (sel?.id != id) st else st.copy(selected = app.vela.core.data.BingPlaces.fill(sel, b))
+            }
         }
     }
 
@@ -6117,6 +6145,7 @@ class MapViewModel @Inject constructor(
         if (seed != null && !app.vela.ui.MapPoiPrefs.lookupTappedPlaces.value) {
             rememberRecentPlace(SavedPlace.of(placeholder))
             fetchStopDepartures(placeholder) // Transitous is not Google
+            fillFromBing(placeholder.id) // nor is Bing, which has its own switch
             return
         }
         // Offline, or Google off: no search, no reviews, no photos. An open place shows its tile
@@ -6132,6 +6161,7 @@ class MapViewModel @Inject constructor(
             // hint already read, so the hint stands in for the category here.
             (_state.value.selected ?: placeholder).let { p ->
                 fetchStopDepartures(if (p.category == null && transitHint != null) p.copy(category = transitHint) else p)
+                fillFromBing(p.id)
             }
             return
         }

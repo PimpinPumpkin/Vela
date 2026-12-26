@@ -1141,6 +1141,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Load reviews only when I tap | `ReviewsOnTap`, `reviews_on_tap`, off | a Show reviews button replaces the scroll trigger (`reviewsAwaitingTapFor`, `loadReviewsNow`); the rating card's Show reviews on the overview counts as that tap and opens the tab loading (issue #845); overrides `FullPlaceLoad` for reviews |
 | Places > Load photos only when I tap | `PhotosOnTap`, `photos_on_tap`, off | the photo request waits for a Show photos button (`photosAwaitingTapFor`, `loadPhotosNow`) |
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
+| Privacy > Fill missing details from Bing | `BingDetailsPref`, `bing_details`, on | hours, phone, website, address and rating the place has none of come from Bing Maps (5.9) |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
 | Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the zoom gestures and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
@@ -7904,6 +7905,35 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.9 Missing details from Bing
+
+With Settings > Privacy > "Fill missing details from Bing" on (`BingDetailsPref`, pref
+`bing_details`, on by default), a place page that has fewer than two hours lines, or no phone,
+website or address, asks Bing Maps for them (`MapViewModel.fillFromBing`, `core/data/BingPlaces`).
+
+- When. After the place's own details have finished (3.7), so a place that came complete asks
+  nothing and no later answer has to replace a filled field. With "Use Vela without Google" on, or
+  "Look up tapped places on Google" off, at once. Never offline, in low data mode or during a
+  drive, and never for a dropped pin, a bare address, a transit stop or a place marked permanently
+  closed (`BingPlaces.wanted`).
+- The request. One GET of `bingPlacePath` on `www.bing.com` with the place's name, address and point, a box of 0.007
+  by 0.014 degrees to each side, and the browser's User-Agent. It sends no key and no cookie, and
+  keeps none it is given. The reply, 20 to 400 KB, is cut off at 4 MB (`MAX_BYTES`) and the call at
+  8 s. The last 40 answers are kept in memory.
+- The match (`BingPlaces.best`). A candidate is the place when `PlaceNames.same` says the names are
+  the same business and it is within 75 m (`NEAR_M`), or within 1,000 m (`SAME_ADDRESS_M`) at the
+  same house number and street (`sameHouse`). Bing answers some places with a neighbor: Davis's
+  station with the bike parking beside it.
+- What is taken (`BingPlaces.fill`). Address, phone, website, the week's hours, and a rating with
+  its count, each only where the place has none. A week that does not name all seven days is not
+  used. Bing's own open or closed text is not used: the status line is worked out from the hours.
+  Bing's photos, reviews and closure flags are not read.
+- The credit. `Place.detailsFrom` holds "Bing", or "Bing, Yelp" when the rating was filled and Yelp
+  is the site Bing names for it. The page shows it as "Some details from ...". It is kept with the
+  offline copy of the place.
+- A refusal (HTTP 403, 429 or 5xx) stops the requests for `bingPlacesPauseMin` minutes (30, 5 to
+  1440). A network error or another status does not. `bingPlacesOff` stops them for everyone.
+
 ---
 
 ## 6. Map rendering
@@ -12644,6 +12674,10 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
+- `bingPlacePath`: the path and query of the Bing Maps page that lists one place (5.9), with
+  `{QUERY}`, `{LAT}` and `{LNG}`, and `{N}`, `{S}`, `{E}`, `{W}` where it has a box. The host is
+  compiled in. One that misses the first three, does not start with `/`, or is longer than 1,000
+  characters is dropped and the compiled path stands.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -12849,6 +12883,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `bingPlacesOff` | 0 | switch | remote+adb | `BingPlaces.kt` | no request to Bing for missing place details (5.9) |
+| `bingPlacesPauseMin` | 30 | 5 to 1440 | remote+adb | `BingPlaces.kt` | minutes without a request to Bing after it refused one |
 | `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
 | `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
 | `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |

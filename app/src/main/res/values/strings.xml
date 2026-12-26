@@ -564,6 +564,8 @@
     <string name="place_source_overture">Overture</string>
     <string name="place_source_atp">AllThePlaces (%1$s)</string>
     <string name="place_source_osm">OpenStreetMap</string>
+    <!-- %1$s: company names, "Bing" or "Bing, Yelp" -->
+    <string name="place_details_from">Some details from %1$s</string>
     <string name="place_origin_checking">From %1$s · checking Google</string>
     <string name="place_origin_unlinked">From %1$s · not matched on Google</string>
     <string name="place_origin_plain">From %1$s</string>
@@ -1103,6 +1105,8 @@
     <string name="settings_speech_preload_hint">Loads the voice search model when Vela opens, so the mic listens at once. It uses about 300 MB until two quiet minutes pass. Off, it loads when you tap into the search box. On by default on phones with about 8 GB of memory or more.</string>
     <string name="settings_google_uses">What Google is used for</string>
     <string name="settings_google_uses_hint">Turn one off and Vela stops asking Google for it. Each switch is also on its own page.</string>
+    <string name="settings_bing_details">Fill missing details from Bing</string>
+    <string name="settings_bing_details_hint">When a place page has no hours, phone number, website or address, Vela asks Bing Maps for them. Microsoft then sees your IP address and which place you opened.</string>
     <string name="settings_google_uses_traffic">Traffic and routes</string>
     <string name="settings_google_free_links">Open shared Google Maps links</string>
     <string name="settings_maps_links">Google Maps links</string>

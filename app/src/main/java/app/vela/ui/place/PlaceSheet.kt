@@ -907,6 +907,15 @@ fun PlaceSheet(
                     ),
                 )
             }
+            // Who filled what the place's own source left empty (Bing, SPEC 5.9).
+            place.detailsFrom?.takeIf { !resolving }?.let { from ->
+                Text(
+                    stringResource(R.string.place_details_from, from),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = dim.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             // The rating row is the other thing that lands late above the action pills, and it is
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here
