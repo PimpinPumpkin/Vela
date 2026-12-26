@@ -31,6 +31,7 @@ object MapLayerOrder {
     const val AMBIENT_DOTS = "vela-ambient-dots"
     const val MARKERS = "vela-markers"
     const val CONTROLS = "vela-controls"
+    const val BUSINESS_BUILDINGS = "vela-business-buildings"
     const val CONTROLS_CLAIM = "vela-controls-claim"
     const val FLOCK = "vela-flock"
     const val TRANSIT_STOPS = "vela-transit-stops"
@@ -110,7 +111,7 @@ object MapLayerOrder {
         Group("aeroways", 10, prefixes = listOf("aeroway"), highest = 30),
         // Liberty draws its footprints above the bridges, the others under the tunnels. Overlay
         // footprints (vela-ovl-<i>) go directly under `building`.
-        Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 58),
+        Group("flat buildings", 10, setOf("building", "building-top", BUSINESS_BUILDINGS), listOf("vela-ovl-"), highest = 58),
         // Above the land and water, under the roads. Its anchor is the first `road` layer, which
         // comes after the tunnels (and on some looks the airport and building fills).
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),

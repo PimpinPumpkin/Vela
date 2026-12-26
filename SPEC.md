@@ -8250,6 +8250,16 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
 - The flat `building` fill draws from z16. `building-3d` draws from z17 at 30 percent of its
   height, growing to full height by z19 (`applyBuilding3dGeometry`). With extrusions at z16,
   dense-city towers lean over the roads.
+- **A building with a business in it has its own color** (`BusinessBuildings`, layer
+  `vela-business-buildings` above `building`, from z16): by day `#fdf9ef`, the commercial blocks'
+  cream, by night `#313e6e` (Contrast `#55598a`). The basemap does not say what a building is for;
+  the same z14 tile's `poi` points do. A building that holds one is a business building, unless the
+  point is parking, a school, a place of worship, a public office or street furniture. Up to four
+  tiles under the screen are read 350 ms after the map comes to rest, off the main thread, from a
+  downloaded region or the tile host, and the last eight are kept. A building cut by a tile's edge
+  stays plain. The block tint (`vela-commercial`) fades out from z15.6 to z16, where its buildings
+  take over. Not in a drive, on imagery, in picture-in-picture, in AMOLED or Classic, or on a look
+  Vela does not paint. `BusinessBuildingsTest`.
 - Overlay footprints (`vela-ovl-<i>`, minzoom 16) draw beneath `building`, so OSM wins wherever it
   has data. Their colors are in 6.2, their visibility in 6.4.
 
