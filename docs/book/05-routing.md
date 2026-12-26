@@ -739,7 +739,8 @@ A walk or a ride that crosses water on a ferry has a "Take the ferry" step where
 open routers include passenger ferries, which run on their own timetable.
 
 Each step of a walk or a ride shows a small Street View picture looking the way the step goes, so you
-know the corner when you get there (`StepPicture`). A picture is asked for when its row has been on
+know the corner when you get there (`StepPicture`). A tap on the picture opens Street View there, looking
+the same way. A picture is asked for when its row has been on
 screen for a moment, and never with photos off or on tap, without Google, in Low data mode or offline.
 This sends the step's point to Google, which otherwise does not learn a walk planned by the open foot
 router ([PRIVACY.md](../../PRIVACY.md)).

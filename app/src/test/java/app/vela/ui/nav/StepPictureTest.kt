@@ -44,6 +44,24 @@ class StepPictureTest {
         } finally { StepPictures.lookUp = null }
     }
 
+    @Test fun aTapOpensThePanoramaOfThePictureFacingTheSameWay() = runBlocking {
+        val at = LatLng(38.5533, -121.7402)
+        val opened = ArrayList<Triple<String, LatLng, Double>>()
+        try {
+            StepPictures.open = { pano, p, facing -> opened += Triple(pano, p, facing) }
+            StepPictures.tap(at, 92.0) // no picture yet: nothing to open
+            StepPictures.lookUp = { StreetViewPano(panoId = "CORNER", lat = it.lat, lng = it.lng, headingDeg = 0.0) }
+            StepPictures.url(at, 92.0)
+            StepPictures.tap(at, 92.0)
+            assertEquals(listOf(Triple("CORNER", at, 90.0)), opened)
+            val none = LatLng(38.5541, -121.7402)
+            StepPictures.lookUp = { null }
+            StepPictures.url(none, 0.0)
+            StepPictures.tap(none, 0.0)
+            assertEquals(1, opened.size)
+        } finally { StepPictures.lookUp = null; StepPictures.open = null }
+    }
+
     @Test fun northIsOneWayFromBothSides() =
         assertEquals(StepPictures.key(LatLng(1.0, 2.0), 358.0), StepPictures.key(LatLng(1.0, 2.0), 2.0))
 }
