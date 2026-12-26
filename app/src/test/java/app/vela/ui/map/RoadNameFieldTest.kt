@@ -53,6 +53,14 @@ class RoadNameFieldTest {
         ).forEach { (from, to) -> assertEquals(to, short(from)) }
     }
 
+    @Test fun freewaysAndTrailsAreShortenedToo() {
+        mapOf(
+            "East Camelback Road" to "E Camelback Rd", "Capital City Freeway" to "Capital City Fwy",
+            "Dan Ryan Expressway" to "Dan Ryan Expy", "Sacramento River Trail" to "Sacramento River Trl",
+            "North Trail" to "North Trail", "Trailside Drive" to "Trailside Dr",
+        ).forEach { (from, to) -> assertEquals(to, short(from)) }
+    }
+
     /** Every `var` runs its bound expression again, so the size must stay flat. */
     @Test fun theExpressionStaysSmall() {
         val json = shortRoadNameJson(NAME)

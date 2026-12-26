@@ -4,7 +4,7 @@ package app.vela.ui.map
 private val ROAD_TYPE_SHORT = listOf(
     "Street" to "St", "Avenue" to "Ave", "Road" to "Rd", "Drive" to "Dr", "Boulevard" to "Blvd",
     "Lane" to "Ln", "Court" to "Ct", "Place" to "Pl", "Crescent" to "Cres", "Parkway" to "Pkwy",
-    "Highway" to "Hwy", "Circle" to "Cir",
+    "Highway" to "Hwy", "Circle" to "Cir", "Freeway" to "Fwy", "Expressway" to "Expy", "Trail" to "Trl",
 )
 
 private val ROAD_DIR_SHORT = listOf("North" to "N", "South" to "S", "East" to "E", "West" to "W",

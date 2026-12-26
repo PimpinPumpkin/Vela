@@ -8442,7 +8442,7 @@ with the same two faces. Zooms here are Vela's.
   keeps its place over the city's name.
 - With "Names on the map" on an English setting, a city, town or neighborhood has its name in the local script
   on a second line where that is another script, and a street's type and direction are short for a reader in
-  English ("W Covell Blvd", `shortRoadNameJson`). The other two settings show what they say.
+  English ("W Covell Blvd", "Capital City Fwy"; freeway, expressway and trail are shortened too, `shortRoadNameJson`). The other two settings show what they say.
 
 #### Street names
 
