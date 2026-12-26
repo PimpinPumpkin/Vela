@@ -6996,6 +6996,12 @@ when the feature ids match. Two requests at most.
 - A search from a close zoom holds its view: no fit under `HOLD_VIEW_SPAN_M` (2.5 km) with at
   least `HOLD_VIEW_HITS_NAME` (1, a name: `SearchKind.isName`) or `HOLD_VIEW_HITS_KIND` (3)
   results in the visible strip.
+- A wider search keeps its view too, where fitting its cluster would zoom out (`frameNearResults`,
+  `ResultFrame`): the view's middle moves into the strip above the list, 3 % of the map's height higher
+  for the pins' heads, and the zoom gives way only until that many results stand in the strip. With too
+  few in the view, or a name whose first result is outside it, the three nearest and all within twice
+  their distance are fitted. The move takes 240 ms; "Search this area" and a search in a drive keep the
+  old middle and 700 ms.
 - Opening a place flies to it at `browseZoom` (15.5, a dial) or the current zoom, whichever is
   closer; it never zooms out. A link's own zoom (`geo:...?z=`, `/@...,15z`) wins. An area result
   frames by its kind, opened or leading a results list (`Place.areaZoom`, carried on
@@ -7020,15 +7026,47 @@ when the feature ids match. Two requests at most.
   or the zoom buttons: `ResultCamera.movedByHand`), or when the results changed meanwhile (the
   same `markerFitKey` test the results fit uses). The results fit is held while a place is open
   (`holdMarkerFit`), so closing never frames the whole cluster again.
+- A result's pin carries the sign Google's map draws for it, read from the reply (`ResultMark`: the type in `[1][88]`,
+  and pin number 188 for the plain dot): a doctor's practice a case with a cross, a clinic a dot, a museum, a castle, a
+  venue or a tree among the sights. Without a sign the category decides, and the practices and clinics Google has none
+  for are dots, not hospitals (`PoiIcons.resultIconKey`).
+- A result's name stands right of its pin, left of it, below or above, on the first side that is free
+  (`ResultPinLabel.slots`; pins, rating bubbles and fuel price bubbles each have a layer for their width). Under a plain
+  pin's name stands a note, when there is one: the review words Google's reply picks for this search, the searched word
+  bolder (`[1][142]`); for a hotel its rating, count and class; else "Closed" or "Opens soon" for a place that is not
+  open. A quote over 48 letters is cut at a word, inside its quotation marks.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
-- Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three
-  photos from the search reply, and buttons that act without opening the place (Directions,
-  Call, Website, Share, Menu). Share sends the name, the address and the link, one to a line
-  (`sharePlaceText`). The name and address are the text the sheet's Share > Address sends
-  (`shareAddressText`), and the link is the sheet's Copy link (`sharePlaceUrl`). The address shows
-  only when the name repeats, the place is unrated, or there is no photo strip. No extra request
-  is made per result. A closed place reads in plain red on dark surfaces (`themedStatusColor`).
+- The results sheet (`ui/map/ResultsList.kt`) opens with its top a quarter down the screen, goes up to
+  the status bar, and down to its title and chips. The header is the search's text (a category's own name
+  for its chip) or the list's name, and an X that leaves the search. The rows run under the navigation
+  bar. The list keeps its place while a place opened from it is up (`ResultsScroll`), and every new
+  search opens it at the first size again (`MapUiState.resultsEpoch`).
+- A search shows the sheet at once, lower, with a spinner (`resultsLoadingShown`), so the tap has an
+  answer on the screen. Not while picking an end or a stop, Home or Work, during a drive, for "navigate
+  to" or a pasted link, or offline. Leaving it cancels the search.
+- The filters (`ResultFilters`) are a row of chips, first in the list so it scrolls away: sort, Open
+  now, Cuisine (a food search with two or more kinds, taken from the results' categories), Price (not
+  for parks and gas), Top rated (4.0), 200+ reviews and Wheelchair accessible. The tune icon opens all
+  of them as a full sheet that waits for Apply; sort, Cuisine and Price have a panel of their own
+  (`ResultFilterHost`, mounted in `VelaRoot`). The price is a range per person in the results' own
+  currency (`PriceFilter`): the slider's steps grow by tens for yen or pesos, and a row with only $
+  signs counts as 1 to 10, 10 to 25, 25 to 50 or more. Filters stay while a place is open and reset
+  with a new search. A custom map shows its layers chip alone.
+- A result card shows the name, "4.5 star (606) · $10-20 · Cafe", the open-or-closed line with the
+  distance and the detour, up to six photos that scroll sideways, a quoted review (else the service
+  ticks), and buttons that act without opening the place (Departures for a stop, Directions, Menu, Call,
+  Website, Share). Share sends the name, the address and the link, one to a line (`sharePlaceText`). The
+  name and address are the text the sheet's Share > Address sends (`shareAddressText`), and the link is
+  the sheet's Copy link (`sharePlaceUrl`). The street shows only when the name repeats, there is no
+  photo strip, or it is a gas station. A closed place reads in plain red on dark surfaces
+  (`themedStatusColor`). Results from the phone alone are plain rows with a cloud mark.
+- The search reply has one photo per result. A card that comes on the screen asks for its place's first
+  photo page, the request the place's own page makes, through the same cache (`ResultPhotos`): two at a
+  time, not for cards out of sight, not with photos off or on tap, in low data mode or without Google.
+  The dial `resultPhotoStrip` at 0 keeps the one photo.
+- A search that found nothing opens the search page on its text and says so there (`NoResultPage`,
+  `noResultFor`), with voice search and a web search. "Search this area" keeps the short notice.
 - A result card and the place sheet show the distance from the user while the fix is live
   (`ShownDistance`, `!myLocationStale`), however far the view is from the user. Every result list
   a search publishes (online, offline, Google off, "More results", other branches, the "Open now"
@@ -7094,11 +7132,31 @@ when the feature ids match. Two requests at most.
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.
 - Every row except a contact has a fill-in arrow.
 - The search page lists these rows only while the box holds text (`SearchGates.typedRows`).
-  With the box empty it is the entry page: Home and Work, the pinned routes and places, then the
-  recent searches and places, newest first. Picking a start, an end or a stop puts Choose on map
+  With the box empty it is the entry page: Home, Work and Transit, the pinned routes and places,
+  then the recent searches and places, newest first. Picking a start, an end or a stop puts Choose on map
   above them, and a start also Your location. Starting a drive, picking a stop and opening the
   parked car empty the box without clearing the lists, and the gate keeps those rows off an
   empty box.
+- Home, Work and Transit are one row of cells that scrolls sideways (`SearchShortcutsRow`,
+  `ui/map/SearchHomeUi.kt`; sizes in `SearchHome`). A set Home or Work shows its address and opens
+  its place, with Change and Remove on a long press, or on a small button while keys drive the app.
+  An unset one reads "Set location" and starts the pick. Transit searches "Transit stations" around
+  the map's view and shows the transit lines while that search is open (`TransitLayer.searchArmed`,
+  `linesWanted`), without writing the Transit layer's own setting. It is left out while the page
+  picks Home, Work, a start, an end or a stop.
+- With no recent search or place to list, the page offers five ideas instead ("Top restaurants near
+  me", hotels, gas, a doctor, activities: `SearchExplore`); a tap searches for the words. A typed text
+  that has had no suggestion for 0.6 s (`nothingSuggested`) gets one row, "Search for" and the text.
+  Neither shows while the page picks a start, a stop, a destination, Home or Work.
+- A recent place shows a pin (a plane when its name or category is an airport), its name and its
+  address. When a kept copy of it is under 3 hours old (`RecentLine.STATUS_FRESH_MS`, the
+  `placecache` folder of "Keep viewed places for offline"), its open or closed line comes third. The copy is
+  matched by id, else by name within 60 m. No request is sent for it. A recent search shows a clock.
+- The first 7 recent rows compose with the page and the rest 0.9 s later (`SEARCH_FIRST_ROWS`,
+  `SEARCH_REST_DELAY_MS`): the whole list in one frame takes about 50 ms on a slow phone.
+- A search that has no answer when the app goes to the background for 1.5 s or longer is asked again
+  when it comes back (`SearchResume`). Some phones block a background app's network, and the request
+  that went out before made no progress. A search with results or an open place is left alone.
 - The bar's Your lists button shows on the bare map and while picking a start, an end or a stop
   (`listsButtonShown`). A list opened while picking lists its places as results, without its
   saved routes, and keeps the trip selected, so a tap on a row is a pick like a search result.
@@ -7509,10 +7567,11 @@ the shared 12 s timeout cuts it off.
   the platform flags as the long press (`KeyEvent.isLongPress`), or the click on a release before
   it.
 - On the search page a recent query or place row is a `SwipeActionRow` that removes it from
-  history, painted in the theme's `background` like the page itself (the `surface` default is
-  gray on the AMOLED theme and white on the light one, and the rows read as cards); Clear recents
-  is a `FilledTonalButton` beside the Recent heading. A place row's
-  start to end swipe opens its menu. A query row has no edit, cannot be dragged that way, and
+  history, painted in the page's own color (the `surface` default is
+  gray on the AMOLED theme and white on the light one, and the rows read as cards). An X on the row
+  does the same. Clear recents is in the box behind the info button beside the Recent heading, which
+  also says that recents stay on the phone and links to Settings. A place row's start to end swipe
+  opens the sheet that saves it to a list, and a long press opens the row's menu. A query row has no edit, cannot be dragged that way, and
   draws no edit background: the box reports the direction for a moment as it settles.
 
 #### Drawing
@@ -10999,6 +11058,16 @@ reuses it.
 - Landscape browse chrome is one line. The condition (`landscapeOneLine`) does not include
   `!searchOpen`: focusing the bar flips `searchOpen`, and moving the bar to another subtree would
   remount and blur it, which flips `searchOpen` back.
+- The search page fades (`SearchPageFade`): its color covers the map in 95 ms, then its list fades
+  in over 145 ms, and the keyboard is asked for 330 ms after the field takes focus. Closing takes
+  the list away in 25 ms and the page in 110 ms, and the typed rows stay as they were through it
+  (`TypedRowsHold`). A long frame moves a fade by one 60 Hz frame at most. "Page transitions" off
+  skips all of it. On the page the bar is a flat pill without the settings button, whose place on
+  the map's bar is one step back; while a search is loading it stays.
+- In landscape the page is a panel at the start, as wide as the place panel (`sidePanelWidth`), and
+  the map beside it is dimmed to 45%. A tap there leaves the search like Back. The panel ends above
+  the keyboard. The map keeps drawing, so the panel reports itself with `coversMap` and
+  `CoversWholeMap` is for portrait only.
 - The search page's full-size background (`SheetPalette.bg`) is drawn while `searchOpen`, except
   under `SearchGates.pickingResults`: a search submitted while picking a stop or an endpoint
   shows its results sheet over the map, and the background drawn there read as a black map
@@ -13047,6 +13116,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `renameSlightQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | the map matcher's slight bend onto a road of another name, with no road going on ahead, is a silent rename (4.2); 0 says "Turn slight left onto" |
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
 | `rerouteKeepsLead` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | a reroute's answer leads with the route picked for going on, not the soonest in the time sort (4.6); 0 lets the sort decide |
+| `resultPhotoStrip` | 1 | switch | remote+adb | `ResultPhotos.kt` | a result card on the screen loads its place's first photo page for its strip (5.6); 0 shows the search reply's one photo |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
 | `roadHeading` | 0 | switch | remote+adb | `RoadHeadingDials.kt` | with no route, the direction of the road the fix snaps onto turns the view and the arrow on the phone and the car screen in place of the GPS course (4.7, Free-drive follow, Road heading; 10.6) |

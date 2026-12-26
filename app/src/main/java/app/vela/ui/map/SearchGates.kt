@@ -55,13 +55,13 @@ internal data class SearchGates(
             // (re-tapping a focused field fires no focus change, so the flag alone could strand it).
             val searchOpen = searchExpanded || searchFocused || picking
             val pickingResults = picking && s.results.isNotEmpty() && !searchFocused && s.query.isNotBlank()
-            val resultsOwn = s.results.isNotEmpty() && (s.selected == null || pickingResults) && (!searchOpen || pickingResults)
+            val resultsOwn = (s.results.isNotEmpty() || s.resultsLoadingShown) && (s.selected == null || pickingResults) && (!searchOpen || pickingResults)
             val streetViewUp = s.streetView != null || s.streetViewLoading
             val bottomFree = !s.navigating && !searchOpen && s.resumeNavLabel == null && !s.areaPicking && s.drawing == null &&
                 !s.directionsOpen && !s.showSteps && s.transitNav == null && !streetViewUp
             // The mode's chrome wants the whole bottom edge, so a place, a list, a pick and a replay
             // all put it away; it is back the moment they close.
-            val drivingChrome = driving && bottomFree && s.selected == null && s.results.isEmpty() && s.pickOnMap == null &&
+            val drivingChrome = driving && bottomFree && s.selected == null && s.results.isEmpty() && !s.resultsLoadingShown && s.pickOnMap == null &&
                 !s.replaying && !s.arrived && s.pendingImport == null
             drivingChromeLive.value = drivingChrome
             return SearchGates(
@@ -71,7 +71,7 @@ internal data class SearchGates(
                 resultsMinimized = resultsOwn && s.resultsCollapsed,
                 mapTargetHidden = s.pickOnMap == null && (
                     searchOpen || s.selected != null || s.directionsOpen || s.showSteps || s.arrived ||
-                        (s.results.isNotEmpty() && !s.resultsCollapsed && s.selected == null)
+                        ((s.results.isNotEmpty() || s.resultsLoadingShown) && !s.resultsCollapsed && s.selected == null)
                     ),
                 fabChromeOk = bottomFree && !drivingChrome,
                 bareMap = s.selected == null && !searchOpen,
