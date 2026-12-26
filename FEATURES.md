@@ -160,6 +160,16 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
 - Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- Each drive shows how many traffic lights and stop signs it goes through, which one is shortest or
+  has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
+  least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the
+  lights still ahead.
+- The route sheet has three heights and follows your finger between them: one line with the time and
+  Start, the route's summary, the turn list.
+- A drive's sheet shows how long the drive takes if you leave at other times, a picture of the
+  destination, and remarks such as a ferry, a border, another time zone or railroad crossings.
+- "Also consider" suggests public transport or a short walk instead of a drive inside large cities,
+  when it takes about as long.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the
