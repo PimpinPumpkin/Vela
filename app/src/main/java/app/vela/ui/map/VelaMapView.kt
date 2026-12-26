@@ -1955,6 +1955,9 @@ fun VelaMapView(
             kotlinx.coroutines.delay(NAV_OVL_TICK_MS)
         }
     }
+    EdgePinOverlay(mapRef, mapView, if (navMode) null else OpenPlaceEdge.place.value, darkTheme, cameraLeftInsetPx, { flightDepth[0] > 0 }) { p ->
+        mapRef?.let { it.easeCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(p.lat, p.lng), maxOf(it.cameraPosition.zoom, EDGE_PIN_BACK_ZOOM)), 500) }
+    }
     LaunchedEffect(driveLive && navDriveMode) {
         if (!(driveLive && navDriveMode)) return@LaunchedEffect
         placesNavHold = true
