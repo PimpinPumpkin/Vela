@@ -205,6 +205,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   drivers do ("I two eighty", "US one oh one").
 - Short turn text where there is little room: Android Auto's turn card and next-step strip and the
   phone's "Then" tab say "Exit 72B toward CA 113 N". English for now.
+- The turn card follows your finger: swipe to see the steps ahead, tap to see the coming turn on the
+  map and tap again to go back. Before you set off it says which way to go ("toward 4th St").
+- The microphone on the turn card finds a stop along the route by voice or says your arrival time.
 - "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
   distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
   every turn.

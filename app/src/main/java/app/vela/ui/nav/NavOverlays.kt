@@ -27,7 +27,6 @@ import app.vela.ui.icons.SymOutlined
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import app.vela.ui.map.coversMap
 import kotlin.math.roundToInt
@@ -111,12 +110,6 @@ import app.vela.ui.theme.isAppInDarkTheme
 import app.vela.ui.theme.isAppInAmoled
 import androidx.compose.foundation.BorderStroke
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadFieldEscape
 import app.vela.ui.dpadAutoFocus
 import app.vela.ui.dpadHighlight
@@ -173,12 +166,24 @@ fun ManeuverBanner(
     showInstructionText: Boolean = true,
     onPreviewNext: () -> Unit = {},
     onPreviewPrev: () -> Unit = {},
-    onExitPreview: () -> Unit = {},
+    // The shown step's index, and whether there is one on each side to swipe to.
+    stepKey: Int = 0,
+    hasPrev: Boolean = true,
+    hasNext: Boolean = true,
+    // The camera is at the shown turn, the coming one included, whose card stays green: the lanes show from any distance.
+    peeking: Boolean = false,
+    // Off a preview: show the coming turn. On one: back to the car.
+    onTap: () -> Unit = {},
+    // Voice search from the card; null hides the button.
+    onMic: (() -> Unit)? = null,
+    // The card before the car has moved: which way to set off (FirstCard).
+    first: app.vela.core.nav.FirstCard.Face? = null,
     modifier: Modifier = Modifier,
 ) {
     // Swiping the banner left/right walks the upcoming steps (Google-style): the
     // card grays out, shows that step, and the map's preview marker + camera move
-    // there (driven by previewStepIndex). Tapping it resumes live guidance.
+    // there (driven by previewStepIndex). Tapping it resumes live guidance; tapping the
+    // live card shows the coming turn.
     // Google's banner is a DARK FREEWAY GREEN (#00654F, pixel-sampled off the
     // app): white ink, Roboto (the app font - no brand font on the banner).
     // Vela's own theme draws Google's card: the day green, the night teal while the map is dark,
@@ -203,10 +208,10 @@ fun ManeuverBanner(
         else -> NavThenGreen
     }
     val previewSaid = stringResource(R.string.nav_preview_tap_resume)
-    // The card tracks your finger as you drag (translationX = offsetX); on release
-    // past a threshold it slides the rest of the way out, swaps to the next/prev
-    // step, then the new card slides in from the opposite edge — like flicking a
-    // pager. Below threshold it springs back.
+    // The card tracks the finger and changes steps as it lifts (CardSwipe).
+    val swipe = rememberCardSwipe(stepKey, hasPrev, hasNext, onPreviewNext, onPreviewPrev)
+    // The glyph and the words fade in with a new maneuver; the distance counts down in place.
+    val swap = Modifier.fadeOnChange(listOf(type, text, ref, road, previewing, offRoute, backToRoute != null, first)) { swipe.sliding }
     // The "Then" tab hangs off the card's lower left: the card's corner is square where they meet.
     // Off the route the old route's next step and lanes are stale: neither shows while it asks
     // for a new one, nor with no signal to ask with.
@@ -218,14 +223,6 @@ fun ManeuverBanner(
     var cardW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var tabW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val tabSpans = thenShown && tabW > 0 && tabW >= cardW - 2
-    val offsetX = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    // `pointerInput(Unit)` builds the gesture detector ONCE, capturing these lambdas
-    // as they were at first composition — which closed over the *first* step index.
-    // Without this, every swipe re-ran previewStep(liveStep+1) → the same card forever.
-    // rememberUpdatedState keeps the captured refs pointing at the latest lambdas.
-    val latestNext by rememberUpdatedState(onPreviewNext)
-    val latestPrev by rememberUpdatedState(onPreviewPrev)
     // COMPACT mode on very short screens (ported from alltechdev/vela-dpad, credit ars18):
     // the 54dp glyph + full paddings buried the map on sub-500dp-tall displays, so the banner
     // shrinks its chrome there. Ordinary phones and tall head units never trip the gate.
@@ -261,54 +258,19 @@ fun ManeuverBanner(
         Modifier
             .fillMaxWidth()
             .onSizeChanged { cardW = it.width }
-            .graphicsLayer { translationX = offsetX.value }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onHorizontalDrag = { change, dx ->
-                        change.consume()
-                        scope.launch { offsetX.snapTo(offsetX.value + dx) }
-                    },
-                    onDragEnd = {
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        scope.launch {
-                            when {
-                                offsetX.value <= -110f -> {
-                                    offsetX.animateTo(-w); latestNext(); offsetX.snapTo(w); offsetX.animateTo(0f)
-                                }
-                                offsetX.value >= 110f -> {
-                                    offsetX.animateTo(w); latestPrev(); offsetX.snapTo(-w); offsetX.animateTo(0f)
-                                }
-                                else -> offsetX.animateTo(0f)
-                            }
-                        }
-                    },
-                )
-            }
-            // D-pad step preview (docs/dpad.md): focus the banner, then LEFT/RIGHT walk the
-            // upcoming steps (the key mirror of the swipe above); OK resumes live guidance
-            // (via the clickable below while previewing). Placed BEFORE the clickable so key
-            // events bubbling up from its focus target reach this handler; the extra
-            // focusable() only exists when the clickable isn't there (one focus stop always).
+            .then(swipe.modifier)
+            // One focus stop: the tap below, and LEFT and RIGHT for the steps (in CardSwipe).
             .dpadHighlight(RoundedCornerShape(12.dp))
-            .onKeyEvent { ev ->
-                val previewKey = ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight
-                when {
-                    !previewKey -> false
-                    ev.type != KeyEventType.KeyUp -> true // consume the DOWN so focus doesn't move
-                    ev.key == Key.DirectionRight -> { latestNext(); true }
-                    else -> { latestPrev(); true }
-                }
-            }
-            .then(
-                // The gray says it is a preview, as on Google's card; a screen reader hears it.
-                if (previewing) Modifier.semantics { stateDescription = previewSaid }.clickable(onClick = onExitPreview) else Modifier.focusable(),
-            ),
+            // The gray says it is a preview, as on Google's card; a screen reader hears it.
+            .then(if (previewing) Modifier.semantics { stateDescription = previewSaid } else Modifier)
+            .clickable(onClick = onTap),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = if (tabSpans) 0.dp else 24.dp, bottomStart = if (thenShown) 0.dp else 24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         val noSignal = backToRoute != null && !previewing
         val rerouting = (offRoute || noSignal) && !previewing
+        val firstLine = first.takeIf { showInstructionText && !rerouting }
         val full = text.ifEmpty { stringResource(R.string.nav_maneuver_continue) }
         val strings = app.vela.core.i18n.NavStringsRegistry.current()
         // Sentence layout: headline = the SPOKEN form of the instruction (primary sign destination
@@ -339,7 +301,7 @@ fun ManeuverBanner(
         // Only show lane guidance when you're actually APPROACHING the maneuver (Google-style):
         // otherwise the arrows sit there for miles telling you to pick a lane for an exit way
         // ahead. In step preview (swiping ahead) always, since you're inspecting a step.
-        val laneOn = app.vela.core.nav.TurnCard.lanesShown(distanceMeters, laneShowM, previewing, offLine, lanes, laneHint)
+        val laneOn = app.vela.core.nav.TurnCard.lanesShown(distanceMeters, laneShowM, previewing || peeking, offLine, lanes, laneHint)
         // At a glance the arrow is as large as Google's and sits nearer the card's edge, so the
         // text starts where Google's does.
         val padStart = when {
@@ -357,7 +319,7 @@ fun ManeuverBanner(
             ),
         ) {
             Row(verticalAlignment = if (glance) Alignment.Top else Alignment.CenterVertically) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(swap, horizontalAlignment = Alignment.CenterHorizontally) {
                     // The refresh glyph SPINS while rerouting (user 2026-07-16: nothing moved, so a
                     // slow fetch read as frozen). The angle is read in graphicsLayer - a draw-phase
                     // read, so the infinite transition never recomposes the banner; it only exists
@@ -395,8 +357,9 @@ fun ManeuverBanner(
                     )
                 }
                 Spacer(Modifier.width(if (compact) 10.dp else if (glance) 6.dp else 16.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).then(swap)) {
+                    // The first card has no distance: nothing is counted yet.
+                    if (firstLine == null) Row(verticalAlignment = Alignment.CenterVertically) {
                         // One line that shrinks to fit beside the shield: wrapped at large text it
                         // took two headline lines. Reset only when its length changes, not on
                         // every distance tick.
@@ -453,7 +416,8 @@ fun ManeuverBanner(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (parts != null && showInstructionText) Column(Modifier.clearAndSetSemantics { }) {
+                    if (firstLine != null) FirstCardLine(firstLine, compact)
+                    else if (parts != null && showInstructionText) Column(Modifier.clearAndSetSemantics { }) {
                         if (isRoundabout(type) && parts.lead.isNotEmpty()) Text(
                             parts.lead,
                             style = MaterialTheme.typography.bodyLarge,
@@ -480,7 +444,7 @@ fun ManeuverBanner(
                                     }
                                     Text(roadNames(shown), style = mainStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
-                            } else Text(roadNames(parts.main), style = mainStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            } else RoadHeadline(roadNames(parts.main), mainStyle, compact)
                         }
                         if (parts.sub.isNotEmpty()) Text(
                             parts.sub,
@@ -489,6 +453,8 @@ fun ManeuverBanner(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    } else if (!rerouting && showInstructionText && type == ManeuverType.ARRIVE && destinationLines(destName, destAddress) != null) {
+                        DestinationLines(destinationLines(destName, destAddress)!!, compact)
                     } else if (!rerouting && showInstructionText) {
                         Text(
                             headline,
@@ -506,31 +472,14 @@ fun ManeuverBanner(
                         )
                     }
                     if (mayBeBanned && !rerouting) TurnBanWarning(content)
-                    // The arrive step names WHERE you're arriving (Google-style): the business or
-                    // label, and its address when that adds anything. Skip a line that would just
-                    // repeat the instruction text.
-                    if (showInstructionText && type == ManeuverType.ARRIVE) {
-                        val name = destName?.trim().orEmpty()
-                        val addr = destAddress?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) }
-                        if (name.isNotEmpty() && !text.contains(name, ignoreCase = true)) {
-                            Text(
-                                name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                        addr?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.85f))
-                        }
-                    }
                 }
+                if (onMic != null && !previewing) MicButton(onMic, compact)
             }
         }
         // Lanes on a darker strip across the card's foot, centered, as on Google's card: the real
         // per-lane diagram from OSRM (a cell per lane, the arrows for THIS turn lit) when we have
         // it, else the count-based hint from Google's markup.
-        if (laneOn) {
+        GrowIn((lanes to laneHint).takeIf { laneOn }) { (lanes, laneHint) ->
             Box(
                 // The per-lane diagram brings its own margins, Google's: the strip is 56 dp.
                 Modifier.fillMaxWidth().background(if (previewing && !material) NavPreviewStrip else Color.Black.copy(alpha = 0.22f))
@@ -549,7 +498,7 @@ fun ManeuverBanner(
         // Detached Google-style "then" strip: its own smaller, darker tab under the main
         // card - just "then <arrow> <full instruction>", no shield chip, no distance.
         // Same compound + approach gates as the old inline row.
-        if (thenShown && nextText != null && nextType != null) {
+        GrowIn(if (thenShown && nextText != null && nextType != null) Triple(nextText, nextType, nextRoundabout) else null) { (nextText, nextType, nextRoundabout) ->
             // Google's "Then" tab: hangs off the card's lower left, a shade darker than the card.
             Card(
                 // As wide as its text needs, up to the whole card.
@@ -647,6 +596,57 @@ private fun roadNames(text: String): androidx.compose.ui.text.AnnotatedString =
             }
         }
     }
+
+/** The first card's line: "toward" in the street word's size, then the road ([app.vela.core.nav.FirstCard]). */
+@Composable
+private fun FirstCardLine(first: app.vela.core.nav.FirstCard.Face, compact: Boolean) {
+    val style = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)).copy(fontWeight = FontWeight.Medium)
+    val toward = stringResource(R.string.nav_first_toward)
+    RoadHeadline(
+        androidx.compose.ui.text.buildAnnotatedString {
+            if (first.toward) {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 0.6.em)); append(toward); append('\u00A0'); pop()
+            }
+            append(roadNames(first.road))
+        },
+        style, compact,
+    )
+}
+
+/** A road in large type on two lines. A longer one goes down to the short screen's size, then takes a third line: a name is not cut. */
+@Composable
+private fun RoadHeadline(name: androidx.compose.ui.text.AnnotatedString, style: androidx.compose.ui.text.TextStyle, compact: Boolean) {
+    var stage by remember(name.text, compact) { androidx.compose.runtime.mutableIntStateOf(0) }
+    Text(
+        name,
+        style = if (stage > 0) style.copy(fontSize = 24.sp, lineHeight = 28.sp) else style,
+        maxLines = if (stage > 1) 3 else 2,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (it.hasVisualOverflow && !compact && stage < 2) stage++ },
+    )
+}
+
+/** The arrival step: the place's name in the road's size, its street under it. */
+@Composable
+private fun DestinationLines(lines: Pair<String, String?>, compact: Boolean) {
+    val big = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)).copy(fontWeight = FontWeight.Medium)
+    Text(if (lines.second == null) roadNames(app.vela.core.util.RoadNameShort.shorten(lines.first)) else androidx.compose.ui.text.AnnotatedString(lines.first), style = big, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    lines.second?.let {
+        Text(roadNames(app.vela.core.util.RoadNameShort.shorten(it)), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Voice search on the card: the search bar's own, which takes a stop or a question during a drive too. */
+@Composable
+private fun MicButton(onMic: () -> Unit, compact: Boolean) {
+    Spacer(Modifier.width(12.dp))
+    androidx.compose.material3.Surface(
+        onClick = onMic, shape = CircleShape, color = Color.White, contentColor = NavBannerGreen,
+        modifier = Modifier.size(if (compact) 40.dp else 48.dp).dpadHighlight(CircleShape),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(Sym.Mic, contentDescription = stringResource(R.string.search_voice_cd), modifier = Modifier.size(if (compact) 22.dp else 26.dp)) }
+    }
+}
 
 /** True when the exit leaves on the left, so its tab's arrow points that way. */
 internal fun exitOnLeft(type: ManeuverType): Boolean = when (type) {

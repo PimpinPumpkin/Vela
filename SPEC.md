@@ -11099,6 +11099,28 @@ or last chip scrolls the row all the way to that end.
 - The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and
   names the next step in its short form (`NavStrings.cue`, 9.1), in up to two lines. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
   the tab is as wide as the card. Both widths are measured.
+- The turn card under the finger (`CardSwipe`): it follows a sideways drag, and past `SWIPE_PX` (110 px)
+  the step changes as the finger lifts, so the camera leaves at once. The new card slides in beside
+  the leaving one over 250 ms, the leaving one drawn from its last picture, and a second swipe can
+  start while it does. A shorter drag, and one past the last step or back past the live one, springs
+  back. A tap on the live card shows the coming turn (`previewStep` of the live step): the card stays
+  green and counts on, with its lanes from any distance (`peeking`); a second tap goes back to the
+  car. A shown step the car has passed gives way to the live card.
+- With a new maneuver the glyph and the words fade in (200 ms, `fadeOnChange`), never for the distance.
+  The lane strip and the "Then" tab grow in and shrink away (`GrowIn`). A road name that does not fit
+  on two lines goes from 28 to 24 sp, then takes a third line (`RoadHeadline`).
+- First card (`core/nav/FirstCard`): until `HOLD_M` (26 m) of the route is driven the card says which way
+  to set off, with no distance and the first turn as its "Then". It reads "toward" and the next cross
+  street when Google's first step heads for one ("Head toward 4th St", `Route.stepHeads`, put on the
+  departure step as `Maneuver.departToward` when both routes leave the start the same way); else the
+  road the route starts on when the first turn is over `CLOSE_TURN_M` (300 m) away; else "toward" and
+  the road the first turn enters. None when the departure and the first turn name no road.
+- The arrival step shows the place's name in the road's size over its street (`destinationLines`), or the
+  street alone when the place has no name of its own. An arrival at a stop on the way keeps the sentence.
+- The card's microphone is voice search (hidden with it off, and on a swiped-ahead step). During a
+  drive what is said goes to `MapViewModel.voiceInDrive`: "what is my ETA" is answered, a place is
+  looked for along the route ahead (`searchAlongRoute`), and a trip somewhere else gets "End this
+  drive first".
 - In portrait the turn card and its "Then" tab stay within `BANNER_MAX_FRACTION` (a third) of the
   screen height. Past it the card's font scale steps down, by `BANNER_FIT_STEP` (0.9) or down to
   `BANNER_FIT_MIN_STEP` (0.7) for a card far over, never below the default text size, and tries
