@@ -12872,6 +12872,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carVoiceHandoff` | 1 | switch | remote+adb | `CarVoiceHandoff.kt` | the spoken lines and chimes go to a car app that takes them (Gearslip's map voice service) for the car's directions channel, and that app's own spoken turns stay quiet (10.6, Voice through the car app); 0 leaves the car app to speak the turns |
 | `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |
 | `cookieLog` | 0 | switch | adb-only | `CronetTransport.kt` | logs (`VelaCookies`) each Google request's Cookie header by count and bytes, each cookie's name and value length, the reply's status and the cookies it set; never a value (3.6, Sessions) |
+| `cores` | 1 | switch | adb-only | `MapCores.kt` | gives the map's drawing thread the fast cores while it moves (13); read when a map is made |
 | `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |
 | `crawlMinPaceMps` | 12 (`CRAWL_MIN_PACE_MPS`) | 5 to 30 | remote+adb | `RecheckDials.kt` | a step timed slower than this, in m/s, never counts as a crawl |
 | `crawlRecheckSec` | 45 (`CRAWL_RECHECK_INTERVAL_MS`) | 20 to 120, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while the car crawls |
@@ -13228,6 +13229,13 @@ Regressing one of these blocks a release.
 ---
 
 ## 13. Performance model
+
+**The fast cores while the map moves** (`ui/map/MapCores`). On a phone with at least six cores of two kinds, every step of the
+camera keeps MapLibre's drawing thread to the cores that are no slow ones, and keeps its tile workers, the shared coroutine pools
+and the collector off the two fastest; 350 ms after the last step every thread is free again. The affinity call is
+`cpp/velacores.c`, which `scripts/build-map-cores.sh` builds into `jniLibs` (no built library is committed, and the APK build does
+not run the script); without the library nothing changes. Where the kernel refuses, the workers get background priority for the
+move. Dial `debug.vela.tune.cores 0`.
 
 MapLibre's render thread serializes symbol placement, every `setGeoJson` and `setProperties`,
 and drawing. The main thread hosts the camera tickers, all JNI style calls and Compose

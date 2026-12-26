@@ -55,6 +55,10 @@ debug keystore, so `adb install` still works. Do not hand out a local build with
 `-PappVersionCode` above the release line: the next real release then looks like a downgrade.
 `-PappId=app.vela.dev` builds a copy that installs beside the real app.
 
+`bash scripts/build-map-cores.sh` (needs the Android NDK) builds the small library with which the
+map keeps its drawing thread on the fast cores. It is not committed; a build without it works and
+changes nothing there.
+
 ## What CI does
 
 Every push to `main` or `canary` builds and tests. A push to `canary` replaces the rolling
