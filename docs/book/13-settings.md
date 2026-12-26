@@ -159,6 +159,10 @@ The view the map was left on is saved when Vela leaves the screen. It is kept wi
 known position, outside Android backup. The choice and the picked view are in `vela_settings`.
 [SPEC 4.7](../../SPEC.md#where-the-map-opens) has the rules.
 
+A start on your own location shows a picture of how that view looked last time until the live
+map has drawn it, so the map does not build up piece by piece. A touch removes it. The picture
+stays on the phone ([SPEC 6.1](../../SPEC.md#the-start-picture)).
+
 ### Language
 
 Settings > Appearance > Language follows the phone, or picks one of 22 languages for Vela alone.

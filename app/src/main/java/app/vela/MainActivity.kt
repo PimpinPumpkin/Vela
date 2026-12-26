@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         handleIntent(intent)
+        // A plain start: the picture the map opens with is read while the rest gets ready.
+        if (savedInstanceState == null && intent?.data == null) app.vela.ui.map.StartPicture.load(this)
         app.vela.diag.DevCommands.attach(this, vm) // the adb developer commands act on this map
         // After the intent, before the map exists: a link keeps the camera, anything else opens
         // on the view chosen in Settings > Map.

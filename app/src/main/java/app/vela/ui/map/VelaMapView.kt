@@ -1367,12 +1367,19 @@ fun VelaMapView(
         // Open where the app already thinks it is (last known fix or the simulated point), at
         // street zoom: from MapLibre's world default the first follow flew in through every zoom.
         // A start view (Settings > Map, "Where the map opens") comes with its own zoom.
+        var opens: Pair<LatLng, Double>? = null // a plain start: the user, at the opening zoom
         (cameraTarget ?: myLocation)?.let { p ->
             val zoom = openZoom?.takeIf { cameraTarget != null } ?: 15.5
             opts.camera(org.maplibre.android.camera.CameraPosition.Builder().target(MLLatLng(p.lat, p.lng)).zoom(zoom).build())
+            if (cameraTargetZoom == null && p == myLocation && !navMode && !satelliteOn && !trafficOn && !transitOn && !topographyOn &&
+                markers.isEmpty() && routePolyline.isEmpty()
+            ) {
+                opens = p to zoom
+            }
         }
         MapView(context, opts).apply {
             onCreate(null)
+            opens?.let { (at, zoom) -> StartPicture.open(this, StartPicture.keyOf(context, darkTheme, amoled), at, zoom) }
             isFocusable = false
             isFocusableInTouchMode = false
             descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -4615,6 +4622,13 @@ fun VelaMapView(
         }
     }
 
+    // The next start's picture is only taken of the plain map, and the one up goes when the view becomes another.
+    androidx.compose.runtime.SideEffect {
+        val plain = !navMode && !satelliteOn && !trafficOn && !transitOn && !topographyOn && markers.isEmpty() &&
+            routePolyline.isEmpty() && previewTarget == null && svPose == null
+        StartPicture.pass(plain, StartPicture.keyOf(context, darkTheme, amoled))
+    }
+
     androidx.compose.foundation.layout.Box(modifier) {
     AndroidView(factory = { mapView }, modifier = Modifier.matchParentSize().onSizeChanged { if (mapHeightPx.intValue != it.height) mapHeightPx.intValue = it.height }) { mv ->
         // Re-assert non-focusability each pass — MapLibre re-enables it on surface
@@ -5234,6 +5248,7 @@ fun VelaMapView(
                     idleWork[0]?.invoke()
                 }
                 map.addOnCameraIdleListener { onCameraRest() }
+                StartPicture.watch(mv, map)
                 dpadHolder.value?.onMoveEnd = { onCameraRest() }
                 idleWork[0] = {
                     idleWorkAt[0] = android.os.SystemClock.elapsedRealtime()

@@ -7973,6 +7973,21 @@ The bundled asset pins a dated tile snapshot, so it is used only where the tile 
 replaced. It is one minified line: edit it with a script that re-dumps with
 `separators=(',',':')`.
 
+#### The start picture
+
+A plain start opens with a picture of the last one (`ui/map/StartPicture`), so the map is whole in the first frame.
+
+- Once the opening view has stood for 3 s after the map's first rest, the surface is copied without the location dot, at most
+  once a process and not when the kept copy is younger than 30 minutes. A still copy of the screen covers the map for the few
+  frames the dot is off. Not with `texture_render`, which has no surface to copy.
+- The next plain start lays the copy over the map view before its first frame, shifted to where its ground lies now. Only for the
+  same app install, theme, map look, colors, language, screen, font size, place and house number settings, the same zoom, a place
+  within 7% of the screen's width, and a copy at most a day old. No link, search, place, route, drive, satellite, traffic,
+  transit or relief.
+- It goes in a 250 ms fade 0.4 s after the map's first rest, at once when a finger comes down or the view becomes another, and
+  after 5 s at the latest.
+- The files are `cache/start_view/`: "Clear recents", "Clear history" and Android's Clear cache delete them.
+
 ### 6.2 Palettes
 
 `applyMapTheme(style, dark, amoled)` runs one palette function, then the passes every palette

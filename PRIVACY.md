@@ -189,6 +189,10 @@ Stored locally and never transmitted:
 
 - Saved places, Home and Work, your lists, saved routes, recently viewed places, recent
   searches, parking history
+- **The opening view**: one picture of the map as it opens at your location, without your dot,
+  so the next start shows a whole map at once. It is in the app's cache, is replaced by a later
+  start (at most every half hour), is not used after a day, and is deleted by "Clear recents",
+  Settings > Privacy > "Clear history" and Android's Clear cache
 - Settings
 - Downloaded regions and areas
 - Places you opened while online, kept so they open offline ("Keep viewed places for offline")
