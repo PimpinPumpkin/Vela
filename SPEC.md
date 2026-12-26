@@ -10043,6 +10043,40 @@ OpenStreetMap's own station objects decide.
 - `OsmStationsTest.replies` groups saved `map/stops` replies both ways for comparison
   (`-DvelaStations`, `-DvelaStopReplies`, `-DvelaStationsOut`).
 
+#### Service alerts
+
+- With "Transit service alerts" on (Settings > Places, `StopAlertsPref`, key `stop_service_alerts_on`, on by
+  default), a stop page shows its transit agencies' alerts above the departures (`ui/place/StopAlertCards`):
+  three, then "N more alerts", each opening to the longer text and the agency's own page. An opened run shows its
+  line's alerts, at whichever stop (`StopAlerts.line`). A planned trip shows the ones on its lines at the stops where
+  they are boarded and left, judged at the trip's own times, the first of them as one line on the closed card; one
+  that Google's reply lists already is not repeated.
+- While the transit lines are shown, from zoom 12 and not in a drive, the map has an amber sign on each stop an alert
+  names and on each drawn line one names (`TransitAlertSigns`, `StopAlerts.onMap`, at most 300 signs and three
+  feeds a view). An alert for a whole agency has no sign. A tap opens the alerts. 
+- Nothing is asked with "Use less data" (`LowDataMode`), and a stop page asks nothing before its board is in,
+  since the board names the lines.
+- `alert_feeds.json` lists 386 GTFS-Realtime alert feeds that need no key, from the Mobility Database
+  (Apache 2.0) and Transitous' feed list (CC0), each with the box its schedule covers. `AlertFeeds.at` takes
+  the ones whose box holds the stop, the smallest first, at most three. `scripts/check-alert-feeds.py` asks
+  every feed and with `--write` drops the dead ones.
+- `StopAlerts` (`core/data/transit`) asks a feed at most every 3 minutes (`TTL_MS`). For a feed with an alert
+  in force it reads `routes.txt`, `stops.txt` and `agency.txt` of that feed's schedule, once a day: the alerts
+  use the schedule's ids and the page has names. `GtfsZipTables` reads the zip's directory and those three
+  tables by byte ranges, or at most 8 MB from the start when the server takes no ranges. A failed feed or
+  schedule is left alone for 10 minutes. A feed whose schedule has no stop within 40 m of the page (150 m
+  under the same name) gives nothing, so agencies whose areas overlap never lend each other alerts.
+- `AlertMatcher`: one selector must match in full, so a route and a stop together mean "this line at this
+  stop". A route id the schedule lacks is tried as a short name, an agency as its name. An agency id the schedule
+  knows neither way (the New York subway's alerts say `MTASBWY`, its schedule `MTA NYCT`) is passed over when the
+  selector also names a route or a stop, which still have to match. Alerts that name the stop come first, then its
+  lines, then the whole agency. An alert about one trip is left out.
+- The text is the agency's own, in the app's language where the feed has it, else English, else as written.
+  Words tagged as any other language (`Alert.foreign`) stay behind "Show original", under a title made of the
+  alert's effect and cause, such as "Detour (construction)". Untagged words are shown as they are.
+- 151 of the schedules are the Mobility Database's copies on Google's storage. "Use Vela without Google"
+  leaves those feeds out. `transitAlertFeeds` in the remote settings (section 11) moves or drops a feed.
+
 #### Bike-share stations
 
 - `BikeShareLayer` (key `bike_share_layer_on`, off by default) is the "Bike share" switch in
@@ -12615,6 +12649,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - `transitLineColors`: colors for transit lines whose feed has none, by agency and line (section
   8, Stops and boards). An agency in the bundle replaces that agency's compiled lines; the other
   agencies keep theirs. A value that is not a color is skipped.
+- `transitAlertFeeds`: addresses of the transit alert feeds (section 8, Service alerts) by feed id. An empty
+  address leaves the feed out; one that is not https is dropped.
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.

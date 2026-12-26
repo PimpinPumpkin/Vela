@@ -46,6 +46,7 @@ station where the bike is taken. Tap one to draw it on the map, and Start guides
 | Path of a walk on the map | the open router's foot route | a straight line |
 | Colored rail lines | Transitous | the basemap's plain rail highlight |
 | Bike-share stations | Transitous, from the operators' GBFS feeds | none |
+| Service alerts | the agencies' own GTFS-Realtime feeds | none |
 | Bike-share trips | the Transitous planner, on the same feeds | none |
 
 Transitous (`api.transitous.org`) is a community-run service with no key or account. It serves
@@ -162,6 +163,16 @@ from zoom 15.
 The icons hide during a drive and a route preview. Settings has a "Transit stops" switch with three under it, for bus
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
 stop or the business beside it, whichever is nearer on screen.
+
+### Service alerts
+
+A stop page asks up to three transit agencies whose area holds the
+stop for their service alerts, and shows the ones about this stop, the lines on its board, or the whole
+agency, in that order. An alert names routes and stops by the ids of the agency's own schedule, so Vela reads
+three small tables out of that schedule once a day to know which they are. If the schedule does not know the
+stop, the agency's alerts stay off the page. The words are the agency's, in your language where the feed has
+it. The same feeds say which stops and lines get a sign on the map while the transit lines are shown, and warn about
+a trip before you start it. [SPEC 8, Service alerts](../../SPEC.md#service-alerts) has the limits.
 
 ### Bike-share stations
 

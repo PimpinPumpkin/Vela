@@ -189,6 +189,39 @@
     <string name="settings_show_reviews_hint">Off = place pages show no reviews, and Vela never fetches them.</string>
     <string name="settings_load_photos">Load photos</string>
     <string name="settings_load_photos_hint">Off = place pages show no photos, and nothing gets downloaded for them. Saves data.</string>
+    <string name="settings_stop_alerts">Transit service alerts</string>
+    <string name="settings_stop_alerts_hint">Shows what the transit agencies say about closures, detours and delays: on stops, lines and trips, and as signs on the map while the transit lines are shown. Opening one of these asks the agencies of the area, where they publish a feed.</string>
+    <string name="transit_alert_off">Turn service alerts off</string>
+    <string name="transit_alert_line">Line %1$s</string>
+    <string name="stop_alert_cd">Service alert</string>
+    <string name="stop_alert_no_service">No service</string>
+    <string name="stop_alert_reduced">Reduced service</string>
+    <string name="stop_alert_delays">Significant delays</string>
+    <string name="stop_alert_detour">Detour</string>
+    <string name="stop_alert_additional">Additional service</string>
+    <string name="stop_alert_modified">Modified service</string>
+    <string name="stop_alert_change">Service change</string>
+    <string name="stop_alert_stop_moved">Stop moved</string>
+    <string name="stop_alert_notice">Notice</string>
+    <string name="stop_alert_accessibility">Accessibility issue</string>
+    <string name="stop_alert_technical">technical problem</string>
+    <string name="stop_alert_strike">strike</string>
+    <string name="stop_alert_demonstration">demonstration</string>
+    <string name="stop_alert_accident">accident</string>
+    <string name="stop_alert_holiday">holiday</string>
+    <string name="stop_alert_weather">weather</string>
+    <string name="stop_alert_maintenance">maintenance</string>
+    <string name="stop_alert_construction">construction</string>
+    <string name="stop_alert_police">police activity</string>
+    <string name="stop_alert_medical">medical emergency</string>
+    <string name="stop_alert_effect_cause">%1$s (%2$s)</string>
+    <string name="stop_alert_show_original">Show original</string>
+    <string name="stop_alert_hide_original">Hide original</string>
+    <string name="stop_alert_page">Agency page</string>
+    <plurals name="stop_alerts_more">
+        <item quantity="one">%d more alert</item>
+        <item quantity="other">%d more alerts</item>
+    </plurals>
     <string name="settings_hide_adult">Hide adult categories</string>
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>
