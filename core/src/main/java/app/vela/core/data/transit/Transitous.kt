@@ -1511,6 +1511,7 @@ object Transitous {
             // Signed minutes off the timetable (negative = early) so the row can color a late
             // call differently from an early one - the feed carries both (verified live).
             delayMin = if (moved) (((shownEpoch!! - schedEpoch!!) / 60).toInt()) else null,
+            platform = st.track?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 
