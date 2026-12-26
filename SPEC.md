@@ -1111,6 +1111,9 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- An address picked as Home or Work from a suggestion is searched for once, right after the pick, because a
+  suggestion's point is 100 to 200 m off for a house number. The shortcut moves to a result of the same name 3 m to
+  1 km away (`ShortcutPoint`); a listing, "Use Vela without Google" and no connection skip it.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
