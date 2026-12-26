@@ -18,7 +18,9 @@ class PhotoMenuPagesTest {
     /** Every row that has a price: its printed words (none for a price standing alone) and its prices. */
     private fun priced(rows: List<MenuRow>) = rows.filter { it.prices.isNotEmpty() }.map { r -> r.original.ifEmpty { r.text } + " = " + r.prices.joinToString(" ") { it.printed.ifEmpty { "(photo)" } } }.sorted()
 
-    private fun page(name: String, w: Int, h: Int): List<String> {
+    private fun page(name: String, w: Int, h: Int) = priced(all(name, w, h))
+
+    private fun all(name: String, w: Int, h: Int): List<MenuRow> {
         val lines = javaClass.getResourceAsStream("/phototext/menu_$name.tsv")!!.bufferedReader().readLines().filterNot { it.startsWith("#") }.map {
             val f = it.split('\t')
             line(f[0].toFloat(), f[1].toFloat(), f[2].toFloat(), f[3].toFloat(), f[7], f[8], f[4].toFloat(), f[5].toInt(), f[6] == "1")
@@ -26,7 +28,7 @@ class PhotoMenuPagesTest {
         val read = PhotoText(lines, "fr", "en")
         val frame = MenuFrame.of(read, w, h)
         val pix = MenuPixels(IntArray(frame.frameW * frame.frameH) { -1 }, frame.frameW, frame.frameH)
-        return priced(PhotoMenuLayout(pix, 2.4f, { s, _, _ -> s.length * 0.5f }).plan(frame.level(read)).rows)
+        return PhotoMenuLayout(pix, 2.4f, { s, _, _ -> s.length * 0.5f }).plan(frame.level(read)).rows
     }
 
     @Test fun onAFoldedPageNoPriceMovesToAnotherDish() = assertEquals(
@@ -83,6 +85,14 @@ class PhotoMenuPagesTest {
         )).sorted(),
         page("flat", 1280, 1700),
     )
+
+    @Test fun columnHeadsReadAsTheirPricesDoAndALonePriceStaysInItsColumn() {
+        val flat = all("flat", 1280, 1700).map { it.text }
+        assertEquals(listOf("100cl", "50cl"), flat.filter { it == "100cl" || it == "50cl" })
+        val folded = all("tilted", 1280, 1707)
+        val lone = folded.indexOfFirst { r -> r.text.isEmpty() && r.prices.any { it.printed.startsWith("16,00") } }
+        assertEquals("Pierre Gruber", folded[lone - 1].let { it.original.ifEmpty { it.text } })
+    }
 
     /** The list of an upright menu of 1000 x 1000: names at the left, each a text of its own, and figures at [x]. */
     private fun menu(names: List<Pair<String, Int>>, prices: List<Pair<String, Int>>, x: List<Int> = listOf(600), more: List<PhotoLine> = emptyList()): List<String> {
