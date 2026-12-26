@@ -435,6 +435,8 @@ class MapLayerOrderTest {
         // The route's second copies, the turn arrow shafts, the drawn lines.
         "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        // Google's roads far out.
+        "GoogleRoads.kt: LineLayer(id" to listOf("bridge_vela-r-case", "bridge_vela-r-fill"),
         // The groups of Google's ground.
         "GoogleAreas.kt: LineLayer(id" to listOf("vela-garea-far-stream", "vela-garea-close-stream", "vela-garea-close-edge"),
         "GoogleAreas.kt: FillLayer(id" to listOf("vela-garea-far-base", "vela-garea-close-base", "vela-garea-close-house"),

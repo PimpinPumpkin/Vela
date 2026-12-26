@@ -8812,6 +8812,14 @@ comes 0.08 zoom early, and up to tile zoom 12 the two coarser levels are fetched
 also carry hill shading (sunny and shaded sides) and reservations: thin veils over the land, cut at the
 tile's border so two tiles never show one twice, on the browse map only (`AreaInk.veil`). The hill shading goes on through tile zoom 13; Google's tiles of 14 hold none.
 
+**Roads far out** (`GoogleRoads`, dial `googleRoadsFar`, on). From map zoom 9 to 15.5 the same tiles
+carry the roads as lines, classed by their type chain (`GRoad`: freeway, three ranks of highway, major,
+main, lesser, local, private, tunnel). They are drawn in two layers, all outlines and then all surfaces,
+with Google's widths from its style table and Vela's colors for the same classes. At rest, when the far
+level fills the screen and is the one the zoom asks for, the basemap's road lines end just past the
+whole zoom in use (`maxzoom`); they come back on the camera step that leaves it. Paths, rails and
+one-way arrows stay the basemap's. Not in a drive, not on the black or the classic palette.
+
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
 brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
 It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
@@ -13174,6 +13182,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin, and the departure's street, record Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
 | `googleReqLog` | 0 | switch | adb-only | `VelaApp.kt` | logs every Google request's kind and host/path under `VelaGoogleReq` (without query parameters); read at launch |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
+| `googleRoadsFar` | 1 | switch | remote+adb | `GoogleRoads.kt` | Google's own roads from zoom 9 to 15.5 out of its tiles (6.5); 0 keeps the basemap's |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `googleTileFormat` | 807 (`GTileRequest.BUILT_IN`) | only a higher one counts | remote+adb | `GTileSource.kt` | the format number Google's vector tiles are asked with until the Maps page names a newer one (3.9) |
 | `googleTilePlaces` | 1 | switch | remote+adb | `GooglePlaces.kt` | places and names off Google's tiles (6.6); 0 leaves the place icons to "Place icons on the map" |

@@ -67,7 +67,7 @@ enum class GAreaKind {
 
 /**
  * A tile's areas as GeoJSON features, the form MapLibre takes. Every feature has one property `c`: a [GAreaKind] name, [BASE] (the tile's square, painted
- * in the land color, so whatever lies under a delivered tile is covered and nothing shows double), [STREAM] (a line), one of [BORDERS] (lines) or [EDGE] and
+ * in the land color, so whatever lies under a delivered tile is covered and nothing shows double), [STREAM] (a line), one of [BORDERS] or a [GRoad] key (lines) or [EDGE] and
  * the kind (a building's outline as lines, without the cuts at the tile border, which would draw across a house that lies on it).
  */
 object GAreaJson {
@@ -120,6 +120,7 @@ object GAreaJson {
         for (kind in listOf(GAreaKind.HOME, GAreaKind.SHOP))
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
         for (l in t.lines) if (557 in l.type) w.lines(STREAM, l.paths) else border(l.type)?.let { w.lines(it, l.paths) }
+        if (t.z in GRoad.TILES) for (l in t.lines) GRoad.of(l.type)?.let { k -> w.lines(k.key, l.paths.flatMap { GRoad.clip(it, e) }) }
         return Pack(w.sb.toString(), w.kinds)
     }
 
