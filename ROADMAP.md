@@ -161,9 +161,9 @@ To do, in order:
    record alone. If not, the signing certificate counts too. Needs a real car and a stock
    phone signed in to Play.
 2. Settle on the pinned issue (#179) which install record the car reads.
-3. Run the instrument-cluster session (`ClusterSession`) in a car with a cluster display. No
-   car has run it. The Desktop Head Unit's cluster option forwards turn data only, and that
-   works.
+3. Run the instrument-cluster session (`ClusterSession`) and its map in a car with a cluster
+   display through Android Auto. One car has shown it, through another host (rustauto). The Desktop
+   Head Unit's cluster option forwards turn data only, and that works.
 4. Check the car map gestures (pan, pinch, fling) on a real head unit's touch screen. On the
    Desktop Head Unit they work when injected on Android Auto's display on the phone (book
    chapter 10).
@@ -1037,6 +1037,13 @@ Each says what a check would look at. Take one off the list when it has been see
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the
   left. Not seen with Gearslip's cards along the bottom, on Android Auto, or on a real head unit.
+- The instrument cluster's own map (SPEC 10.6, The map; dials `carClusterMap`, `carClusterFps`): unit
+  tests for the shared cache hold and the turn label. Seen in one car through another host (rustauto),
+  for a few minutes: the map fills the driver display. Not seen with Android Auto as the host. A check
+  would look at whether the label sits beside its turn, moves with the map and stays off the arrow,
+  whether the map follows the car on a drive, with and without a route, and whether it leaves the main
+  screen's frame rate and the phone's heat alone with both maps drawing. A cluster surface left
+  stuck by a dead Vela process is not rebuilt as the main screen's is.
 - The car map's frame cap dial (`carFrameCap`, SPEC 11.5), unset by default: whether 30 makes a
   drive through Gearslip over Wi-Fi smooth on a real head unit, and whether a cap in step with
   the encoder needs more than the cap. Checked on an emulator only: the log's cap and the frame

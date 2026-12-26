@@ -1,5 +1,8 @@
 package app.vela.ui.map
 
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -8,7 +11,7 @@ import org.maplibre.android.maps.MapView
 /**
  * The map's frame cap while the phone is hot (issue #795): from Android's thermal status `SEVERE`
  * up, a drive draws the map at [HOT_NAV_MAX_FPS] instead of the display's rate, so the phone has
- * room to render the voice and cool. [hot] is set by the thermal listener in `MapViewModel`.
+ * room to render the voice and cool. [hot] is set by [watch].
  *
  * MapLibre sleeps out the rest of a capped frame on its render thread after drawing it, and a
  * call that waits on that thread waits with it: a feature query, and the map's surface changing
@@ -18,6 +21,17 @@ import org.maplibre.android.maps.MapView
  */
 object HeatCap {
     val hot = mutableStateOf(false)
+
+    /** Follows the thermal status for the life of the process: a drive the car starts has no phone screen. */
+    fun watch(context: Context) {
+        if (Build.VERSION.SDK_INT < 29) return
+        runCatching {
+            context.getSystemService(PowerManager::class.java).addThermalStatusListener { st ->
+                app.vela.diag.TripNote.add("heat: " + listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(st) { "$st" })
+                hot.value = st >= PowerManager.THERMAL_STATUS_SEVERE
+            }
+        }
+    }
 
     const val HOT_NAV_MAX_FPS = 30
     // MapLibre ignores a cap of 0 or less; this one makes its frame budget well under a nanosecond.

@@ -82,6 +82,22 @@ internal object CarLiveMath {
         else credit[1] - gap
 
     /**
+     * The left and top of a [w] by [h] label for a turn at [x], [y]: [gap] above it and to its
+     * right, or to its left where the right has no room, inside [area] and above the arrow's box
+     * [puck]. Null when the turn is outside [area] or the label has no room. Boxes are left, top,
+     * right, bottom.
+     */
+    fun turnLabelAt(x: Float, y: Float, w: Float, h: Float, gap: Float, area: FloatArray, puck: FloatArray?): FloatArray? {
+        if (x < area[0] || x > area[2] || y < area[1] || y > area[3] || w > area[2] - area[0]) return null
+        val right = x + gap
+        val left = (if (right + w <= area[2]) right else x - gap - w).coerceIn(area[0], area[2] - w)
+        val over = maxOf(y - gap - h, area[1])
+        val clear = puck == null || left >= puck[2] + gap || left + w <= puck[0] - gap || over >= puck[3] + gap || over + h <= puck[1] - gap
+        val top = if (puck == null || clear) over else puck[1] - gap - h
+        return floatArrayOf(left, top).takeIf { top >= area[1] && top + h <= area[3] }
+    }
+
+    /**
      * The arrow's row, in surface pixels, in a heading-up view of the visible area [visTop] to
      * [visBottom]: [CarMapRenderer.PUCK_DOWN] of the way down, raised to leave [room] px under it
      * to [areaBottom], the corner area's bottom, where the road pill goes. It rises no higher than
@@ -185,6 +201,9 @@ internal object CarLiveMath {
         if (tuned.isNaN() || tuned <= 0.0) return display
         return minOf(display, Math.round(tuned).toInt().coerceIn(FRAME_CAP_MIN, 60))
     }
+
+    /** The cluster map's frame cap (dial `carClusterFps`). */
+    const val CLUSTER_FPS = 30.0
 
     /** The least frame cap the dial can set. */
     const val FRAME_CAP_MIN = 15

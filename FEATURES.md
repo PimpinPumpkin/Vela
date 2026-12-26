@@ -608,7 +608,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   AARE needs. During a drive it is the drive's notification. With location allowed only while
   in use, it and the car screen offer location all the time, which a car that connects with the
   phone locked needs.
-- A car with an instrument-cluster display gets the turns there.
+- A car with an instrument-cluster display gets the turns there, and a second map that follows the
+  car and shows the route, with a label at the coming turn.
 - A car that runs Android itself can show Vela in its map panel.
 
 ## Phones without a touchscreen

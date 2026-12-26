@@ -684,7 +684,7 @@ signed file the app fetches at launch (SPEC 11).
   DEBUG; `VelaSpeak` prints every spoken line and every line prepared ahead (`prepare:`), names
   included, so only on a test phone), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
   `VelaUpdate`, `VelaWeb`, `VelaSession`,
-  `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
+  `VelaFps`, `VelaCar`, `VelaCluster`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
   `VelaCookies` (`setprop debug.vela.tune.cookieLog 1`: each Google request's cookies by count,
   bytes and name, never a value),
   `VelaNavTrace` (`setprop debug.vela.tune.navTraceLog 1`: the arrow's progress and headings per
