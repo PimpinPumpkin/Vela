@@ -1,0 +1,30 @@
+{
+ "primary_language": "cs",
+ "categories": [
+  {
+   "id": "47d488c4a1ea464bef18f40d",
+   "name": "🍴 MENŠÍ JÍDLA",
+   "item_ids": [
+    "609d10834d32ab2ab8f7fcf7",
+    "633b101944afb83fec72e745"
+   ],
+   "subcategories": []
+  }
+ ],
+ "items": [
+  {
+   "id": "609d10834d32ab2ab8f7fcf7",
+   "name": "KANČÍ VÝPEČKY A KŘUPAVÁ KŮŽE",
+   "description": "výpečky z krkovice z plemene DUROC, opečená bramborová šiška, zadělávané kysané zelí a chipsy z vepřové kůže",
+   "price": 19900,
+   "disabled_info": null
+  },
+  {
+   "id": "633b101944afb83fec72e745",
+   "name": "HOVĚZÍ ROZBÍF",
+   "description": "dorůžova pečený rostbíf, majonéza z medvědího česneku, marinovaná červená cibule, smažené kapary a domácí hranolky",
+   "price": 29500,
+   "disabled_info": null
+  }
+ ]
+}

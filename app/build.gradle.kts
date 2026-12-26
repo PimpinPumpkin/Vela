@@ -232,7 +232,10 @@ android {
         // for all 4 ABIs; Vela targets arm64 phones, so drop the other ABIs' copies — they'd add
         // ~65 MB for no device we support. MapLibre and other libs stay multi-ABI (untouched).
         jniLibs {
+            // ONNX Runtime's Java API brings its own copy of the 1.24.3 library the sherpa-onnx AAR ships: one is kept.
+            pickFirsts += "**/libonnxruntime.so"
             excludes += listOf(
+                "**/armeabi-v7a/libonnxruntime4j_jni.so", "**/x86/libonnxruntime4j_jni.so", "**/x86_64/libonnxruntime4j_jni.so",
                 "**/armeabi-v7a/libonnxruntime.so", "**/armeabi-v7a/libsherpa-onnx*.so",
                 "**/x86/libonnxruntime.so", "**/x86/libsherpa-onnx*.so",
                 "**/x86_64/libonnxruntime.so", "**/x86_64/libsherpa-onnx*.so",
@@ -268,6 +271,9 @@ dependencies {
     // library module can't consume a local .aar — KokoroSynth sits in :app and bridges into :core's
     // VoiceGuide via an interface. Native .so are arm64-only in the package (see packaging{}).
     implementation(files("libs/sherpa-onnx-1.13.3.aar"))
+    // ONNX Runtime's Java API, for the text reader of photo translation (the models are a download). The same version as
+    // the native library in the sherpa-onnx AAR, so it adds about 0.23 MB (pickFirsts above).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
     // Extracts the Kokoro model's .tar.bz2 at download time (Android has no built-in bzip2/tar).
     implementation("org.apache.commons:commons-compress:1.28.0")
 

@@ -1,5 +1,6 @@
 package app.vela.core.placedata
 
+import app.vela.core.model.LiveBusyness
 import app.vela.core.model.PopularTimes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -58,9 +59,11 @@ class PopularTimesCache(
         runCatching { dir.listFiles()?.forEach { it.delete() } }
     }
 
+    // A week that carries a live bar is a miss once that value is stale, so the page is asked for a new one.
     private fun fresh(s: Stored): Boolean {
         val age = now() - s.at
-        if (age < 0L) return true
+        if (age < 0L) return s.times?.live == null
+        if (s.times?.live != null && age >= LiveBusyness.FRESH_MS) return false
         return age < (if (s.times != null) ttlMs else noneTtlMs)
     }
 
