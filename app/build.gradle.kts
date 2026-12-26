@@ -296,6 +296,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
+    // Reads a photo of a parking sign on the phone (parking/SignReader). Tesseract and this wrapper are Apache 2.0.
+    implementation(libs.tesseract4android)
 
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)

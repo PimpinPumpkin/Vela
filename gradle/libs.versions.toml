@@ -1,4 +1,5 @@
 [versions]
+tesseract4android = "4.9.0"
 agp = "9.4.1"
 # Baseline-profile toolchain: the macrobenchmark generator module + the runtime installer that
 # makes ART AOT-compile the recorded hot paths at INSTALL time (sideloads get no Play cloud
@@ -39,6 +40,7 @@ rhino = "1.7.15.1"
 carApp = "1.8.0-rc01"
 
 [libraries]
+tesseract4android = { group = "cz.adaptech.tesseract4android", name = "tesseract4android", version.ref = "tesseract4android" }
 androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "carApp" }
 androidx-car-app-projected = { group = "androidx.car.app", name = "app-projected", version.ref = "carApp" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

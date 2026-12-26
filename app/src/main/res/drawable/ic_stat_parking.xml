@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A plain P: a post and an open bowl. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M7,4h6a5,5 0 0 1 0,10h-3v6h-3z M10,7v4h3a2,2 0 0 0 0,-4z" />
+</vector>

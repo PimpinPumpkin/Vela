@@ -8,6 +8,8 @@
     <cache-path name="diag" path="diag/" />
     <!-- Exported saved-places JSON (cacheDir/export/) shared via the system sheet. -->
     <cache-path name="export" path="export/" />
+    <!-- The photo of a parking sign the camera app writes for the parking timer; deleted once read. -->
+    <cache-path name="parking" path="parking/" />
     <!-- Persisted crash reports (filesDir/diag/crash/) shared via the system sheet. -->
     <files-path name="crash" path="diag/crash/" />
 </paths>

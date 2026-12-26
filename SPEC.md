@@ -7631,6 +7631,31 @@ the shared 12 s timeout cuts it off.
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
+- A saved spot can carry a timer ("Parking timer" in the parking button's menu, `ParkingTimerSheet`):
+  30 minutes, 1, 2 or 4 hours, or any number of minutes up to a day, with a note. `ParkingNote`
+  reads the level, the zone and the stall out of the note and shows them large. The time left stands
+  beside the button (`ParkingTimerPill`) and a tap on it opens the sheet, which has "Add 15 min"
+  (from the end, or from now once that has passed) and "End timer". Clearing the spot ends it too.
+  `ParkingTimers` keeps it in `ParkingStore` (`parking_timer`) and sets the alarm. At the end
+  `ParkingAlarmReceiver` posts "Parking time is up" (channel `parking`, high importance, id 41),
+  once, with Vela closed too. `ParkingAlarm` asks for an exact alarm while Android grants one
+  (`SCHEDULE_EXACT_ALARM`, which Android 14 leaves off until the user allows it), else for one the
+  system may hold back for minutes, and the sheet then says so and opens the setting. After a restart
+  of the phone (`RECEIVE_BOOT_COMPLETED`) a running timer is set again and one that ended meanwhile
+  is told at once. A settings backup leaves the timer out. Starting a timer asks for notifications on Android 13 and later when they are off.
+- "Read a sign" in the running timer's sheet takes a photo of a parking sign with the phone's camera
+  app and reads it on the phone (`SignReader`, Tesseract through `tesseract4android`, Apache 2.0).
+  The photo is one file in the cache, deleted once it is read. The English model, `eng.traineddata`
+  of `tessdata_fast` 4.1.0 (4 MB), is not in the app: it is downloaded from GitHub with the first
+  photo, checked by its SHA-256 and kept in `files/ocr`. The reader tries the frame and a box around
+  the sign (`SignPreprocess`), straightened, at two sizes, in black and white three ways and both
+  polarities, for a text block and for scattered text, then the text blocks in the frame. It keeps
+  the best by confidence plus sign words, stops at a confidence of 80, and says "Couldn't read the
+  sign" under 50 (35 with two sign words).
+  `SignParser` reads the time limit (1 to 12 hours, 1 to 720 minutes), no parking, permit and pay
+  parking, the hours (only with AM or PM, an "h" or minutes, so a zone or phone number is no hour)
+  and the days. "Use 2 hr" makes the limit the timer's, counted from its start, and the sign's lines
+  can be tapped into the note. Nothing starts or changes by itself.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix

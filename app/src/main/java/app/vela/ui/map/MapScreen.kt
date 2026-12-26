@@ -6532,7 +6532,7 @@ private fun PlaceIconDialog(
 
 /**
  * The parking button, above the locate button. A tap with no spot saves one here. A tap with a
- * spot set opens a small menu (Find my car, Move parking here, Earlier spots, Clear). A long
+ * spot set opens a small menu (Find my car, Parking timer, Move parking here, Earlier spots, Clear). A long
  * press opens the history. A Surface, not a FAB: the FAB's own clickable takes the press and a
  * long press never fires, so the inner Box owns both gestures.
  *
@@ -6551,6 +6551,7 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
     val hasHistory = state.parkingHistory.isNotEmpty()
     var showParkingHistory by remember { mutableStateOf(false) }
     var showParkingMenu by remember { mutableStateOf(false) }
+    var showParkingTimer by remember { mutableStateOf(false) }
     val save = {
         val msg = if (vm.saveParkingSpot()) parkingSavedMsg else parkingNoFixMsg
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -6601,6 +6602,9 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
                         item(stringResource(R.string.map_parking_find), Sym.DirectionsCar) {
                             showParkingMenu = false; vm.showParkedCar(parkedCarLabel)
                         }
+                        item(stringResource(R.string.parking_timer_title), Sym.Schedule) {
+                            showParkingMenu = false; showParkingTimer = true
+                        }
                         // "Move parking here" overwrites the spot with your live fix. The old one
                         // is kept: saveParkingSpot moves it to the history. Hidden with no fix.
                         if (state.myLocation != null) {
@@ -6633,6 +6637,8 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
             }
         }
     }
+    ParkingTimerPill(vm.parkingTimers, chromeLift) { showParkingTimer = true }
+    if (showParkingTimer) ParkingTimerSheet(vm.parkingTimers) { showParkingTimer = false }
     if (showParkingHistory) {
         ParkingHistorySheet(
             history = state.parkingHistory,
