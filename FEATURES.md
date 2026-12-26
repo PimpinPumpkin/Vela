@@ -629,6 +629,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The update card lists each skipped release's changes. "Show what's new after updates" shows them
   afterward.
 - About shows the version and which app installed Vela.
+- The app is compiled while it installs, so it runs smoothly from the first start.
 - On a phone with Google's verifier, a notice says once that Android will start blocking updates
   of apps like Vela in 2027 unless a setting is on, and links a guide. Settings > About > "Keep
   Vela updating" opens the guide and Developer options. An update that did not install is

@@ -164,6 +164,13 @@ With the repository variable `ABI_SPLITS` set to `true`, a release carries one A
 - On v0.5.3222 an arm64 phone downloads 68.8 MB. The all-in-one APK is 118.3 MB, because it
   keeps Cronet's x86 libraries.
 
+### Compiled while it installs
+
+The release APK carries its startup profile where Android reads it during the install, so an app
+installed by hand (from the APK or a store that does not compile for it) starts and moves smoothly
+from the first time, not only after a night on the charger. The install takes a few seconds longer
+([SPEC 13](../../SPEC.md#13-performance-model)).
+
 ### Release notes
 
 Notes are the commit subjects since the previous release, one line each, from

@@ -1,4 +1,10 @@
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Callable
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.Inflater
 
 plugins {
     alias(libs.plugins.android.application)
@@ -204,6 +210,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // The embedded profile (EmbedArtProfileTask) stays stored: ART reads it straight out of the APK.
+    androidResources { noCompress += "prof" }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -331,5 +339,80 @@ androidComponents {
             val base = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
             output.versionCode.set(base + digit)
         }
+    }
+}
+
+/**
+ * A second copy of the baseline profile, in ART's own format at the path ART reads while it INSTALLS an APK
+ * (`assets/art-profile/baseline.prof`, artd kEmbeddedProfileEntry): the hot code is compiled before the first start, with no store,
+ * computer or idle night. The androidx copy (assets/dexopt, format 010) only reaches ART after the first start and is compiled the next
+ * time the phone idles on its charger, so an app installed by hand ran its animations interpreted until then.
+ * The conversion is profileinstaller's own (ProfileTranscoder, 010 P + metadata 002 to 015 S), done here because the installer cannot.
+ */
+abstract class EmbedArtProfileTask : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val compiled: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    private class Dex(val key: String, val crc: Int, val methods: Int, val hot: ByteArray, val flags: ByteArray) { var types = 0; var typeIds = ByteArray(0); var typeCount = 0 }
+
+    private fun le(b: ByteArray) = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+    private fun ByteBuffer.u2() = short.toInt() and 0xffff
+    private fun ByteBuffer.raw(n: Int) = ByteArray(n).also { get(it) }
+    private fun ByteArrayOutputStream.u(n: Int, v: Int) { for (i in 0 until n) write((v ushr (8 * i)) and 0xff) }
+    private fun inflate(z: ByteArray, size: Int) = ByteArray(size).also { val i = Inflater(); i.setInput(z); check(i.inflate(it) == size) { "short profile body" }; i.end() }
+
+    @TaskAction
+    fun embed() {
+        val files = compiled.asFileTree.files.map { it.readBytes() }
+        val prof = le(files.first { String(it, 0, 8, Charsets.ISO_8859_1) == "pro\u0000010\u0000" }).apply { position(8) }
+        val meta = le(files.first { String(it, 0, 8, Charsets.ISO_8859_1) == "prm\u0000002\u0000" }).apply { position(8) }
+        val n = prof.get().toInt() and 0xff
+        val body = prof.int.let { size -> le(inflate(prof.raw(prof.int), size)) }
+        val heads = List(n) { intArrayOf(body.u2(), body.u2(), body.int, body.int, body.int).let { h -> h to String(body.raw(h[0])) } }
+        val dexes = heads.map { (h, key) ->
+            val hot = body.raw(h[2])
+            body.raw(2 * h[1]) // class ids of the old format; ART 12+ wants the type ids of the metadata
+            Dex(key, h[3], h[4], hot, body.raw((h[4] * 2 + 7) / 8))
+        }
+        check(meta.u2() == n) { "profile and metadata disagree" }
+        val types = meta.int.let { size -> le(inflate(meta.raw(meta.int), size)) }
+        for (d in dexes) {
+            types.u2()
+            check(String(types.raw(types.u2())) == d.key) { "profile and metadata disagree on ${d.key}" }
+            d.types = types.int
+            d.typeCount = types.u2()
+            d.typeIds = types.raw(2 * d.typeCount)
+        }
+        val dexSec = ByteArrayOutputStream().apply {
+            u(2, n)
+            for (d in dexes) {
+                val name = d.key.substringAfterLast('!')
+                val key = (if (name == "classes.dex" || name.endsWith(".apk")) "base.apk" else "base.apk!$name").toByteArray()
+                u(4, d.crc); u(4, d.types); u(4, d.methods); u(2, key.size); write(key)
+            }
+        }
+        val classSec = ByteArrayOutputStream().apply { dexes.forEachIndexed { i, d -> u(2, i); u(2, d.typeCount); write(d.typeIds) } }
+        // Flags 7 = hot, startup, post startup; the two bitmaps follow in the old format's order.
+        val methodSec = ByteArrayOutputStream().apply { dexes.forEachIndexed { i, d -> u(2, i); u(4, 2 + d.flags.size + d.hot.size); u(2, 7); write(d.flags); write(d.hot) } }
+        val head = ByteArrayOutputStream().apply { write("pro\u0000015\u0000".toByteArray(Charsets.ISO_8859_1)); u(4, 3) }
+        val data = ByteArrayOutputStream()
+        for ((type, sec) in listOf(0 to dexSec, 2 to classSec, 3 to methodSec)) {
+            val z = ByteArrayOutputStream().also { o -> DeflaterOutputStream(o).use { it.write(sec.toByteArray()) } }.toByteArray()
+            head.u(4, type); head.u(4, 12 + 3 * 16 + data.size()); head.u(4, z.size); head.u(4, sec.size())
+            data.write(z)
+        }
+        val f = out.get().asFile.resolve("art-profile/baseline.prof")
+        f.parentFile.mkdirs()
+        f.writeBytes(head.toByteArray() + data.toByteArray())
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val embed = tasks.register<EmbedArtProfileTask>("embed${name}ArtProfile") {
+            compiled.from(Callable { tasks.named("compile${name}ArtProfile") })
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(embed, EmbedArtProfileTask::out)
     }
 }
