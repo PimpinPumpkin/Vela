@@ -91,6 +91,23 @@ internal object RoadShields {
     /** The Interstate number's drop under its band, in ems. */
     const val INTERSTATE_TEXT_DROP = 0.22f
 
+    /** The layers [install] repoints. */
+    private val LAYERS = listOf("highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us")
+
+    /**
+     * The style text without its own badge pictures, which [install] replaces under other names: a tile laid out with the style's
+     * own would still be asking for one the sprite lacks when it is laid out again, and never be finished ([StuckTiles]).
+     */
+    internal fun bare(json: String): String = runCatching {
+        val root = org.json.JSONObject(json)
+        val layers = root.getJSONArray("layers")
+        for (i in 0 until layers.length()) {
+            val layer = layers.getJSONObject(i)
+            if (layer.optString("id") in LAYERS) layer.optJSONObject("layout")?.remove("icon-image")
+        }
+        root.toString()
+    }.getOrDefault(json)
+
     fun install(style: Style, d: Float, basemapSource: String?) {
         for ((name, bmp) in images(d)) style.addImage(name, bmp)
         val common = arrayOf(
