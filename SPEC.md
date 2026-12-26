@@ -5918,7 +5918,7 @@ the search bar.
 - Data is Open-Meteo's, no key: `api.open-meteo.com/v1/forecast` and `air-quality-api.open-meteo.com/v1/air-quality`, for the map's
   center rounded to two decimals (about 1 km), never the phone's position. Asked when the map settles, at most every 20 minutes for
   one area and at once 8 km away from it, and every 20 minutes while the map is in the foreground. Not offline and not with "Use less
-  data" on. A failure waits 30 seconds, doubled up to 10 minutes; past 8 km the old area's numbers go.
+  data" on. Switched back on, it asks for the place on screen at once, without a move of the map. A failure waits 30 seconds, doubled up to 10 minutes; past 8 km the old area's numbers go.
   Only the newest place asked for counts (`WeatherFollow`): a queued, retried or late request for a place left behind neither
   changes the card nor takes it down, and the retry asks for where the map is then. The card fades in and out.
 - `WeatherPolicy.modelForLocation` picks the forecast model by region, and Open-Meteo's own pick answers where that model has no

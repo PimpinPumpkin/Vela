@@ -102,17 +102,26 @@ object MapWeather {
     }
 
     fun set(context: Context, value: Boolean) {
+        val ask = switched(value)
+        prefs(context).edit().putBoolean(KEY, value).apply()
+        // The map has not moved, so no settle of the camera would ask.
+        ask?.let { pollScope.launch { refresh(it) } }
+    }
+
+    /** The switch itself, and the place to ask for at once: the one the map last settled on, when switched on. */
+    internal fun switched(value: Boolean): LatLng? {
         on.value = value
         if (!value) now.value = null
-        prefs(context).edit().putBoolean(KEY, value).apply()
+        return follow.wanted.takeIf { value }
     }
 
     /** Refresh for the map at [center]: at most every [TTL_MS] for the same area, at once after a
      *  move of more than [MOVE_M] (another town has other weather). Failures keep the last value
      *  and gate the next attempt behind an exponential backoff. */
     suspend fun refresh(center: LatLng) {
-        if (!on.value || app.vela.core.data.LowDataMode.enabled) return
+        // Remembered also while off, for the switch ([switched]); nothing is sent then.
         follow.want(center)
+        if (!on.value || app.vela.core.data.LowDataMode.enabled) return
         mutex.withLock {
             // Queued behind a slow fetch while the map moved on: the newer request answers.
             if (follow.superseded(center)) return

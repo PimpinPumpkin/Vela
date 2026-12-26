@@ -10345,7 +10345,7 @@ class MapViewModel @Inject constructor(
         refreshFlock(south, west, north, east, zoom) // + ALPR/Flock cameras when the layer is on
         refreshSpeedCams(south, west, north, east, zoom) // + fixed radar cameras when that layer is on
         // The weather card follows the map, from every settle, so it also fills in after launch. It spaces its own requests.
-        if (app.vela.data.MapWeather.on.value && !offlineNow()) viewModelScope.launch { app.vela.data.MapWeather.refresh(center) }
+        if (!offlineNow()) viewModelScope.launch { app.vela.data.MapWeather.refresh(center) }
         app.vela.data.HazardFeed.onViewport(south, west, north, east, zoom, offlineNow()) // + weather warnings, when they are on
         refreshTransitStops(south, west, north, east, zoom) // + canonical GTFS stop icons at street zoom
         refreshTransitLines(south, west, north, east, zoom) // + rail lines in their own colors, when that layer is on
