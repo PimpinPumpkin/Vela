@@ -751,7 +751,6 @@
     <string name="settings_places_source_open">Vela-data</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Båda</string>
-    <string name="settings_places_source_open_hint">Ikonerna kommer från Velas egna data. Panorering frågar aldrig Google, och det fungerar offline.</string>
     <string name="settings_places_source_google_hint">Ikonerna kommer från Google. Varje panorering skickar din kartposition till Google, och inget ritas offline.</string>
     <string name="settings_places_source_both_hint">Velas ikoner, plus det Google har utöver dem när du slutat panorera.</string>
     <string name="settings_places_source_more">Läs mer</string>
@@ -759,7 +758,6 @@
     <string name="settings_places_lookup">Slå upp platser du trycker på hos Google</string>
     <string name="settings_places_lookup_hint">Att trycka på en plats hämtar dess öppettider, recensioner och foton från Google, och Vela kommer ihåg matchningen så att nästa tryck går direkt. Av = en plats du trycker på visar bara det som finns i Velas data (namn, typ, adress, telefon, webbplats) och inget om trycket når Google. Sökning och vägbeskrivningar använder fortfarande Google.</string>
     <string name="settings_places_source_more_title">Varifrån Velas platsdata kommer</string>
-    <string name="settings_places_source_more_body">Velas platsdata är Overture Maps, ett öppet dataset över företag som underhålls av Meta, Microsoft och andra. Vela levererar det från sitt eget GitHub-arkiv, så inget om var du tittar går till Meta eller Google.\n\nDet strömmas in medan du bläddrar och hämtas med en region för offlinebruk. Där Vela ännu inte har data för ett område faller kartan tillbaka på Google.\n\nSökning, platsdetaljer, öppettider, recensioner och foton kommer alltid från Google, oavsett vilket alternativ du väljer.</string>
     <string name="settings_show_civic">Parker, skolor och samhällsplatser</string>
     <string name="settings_show_civic_hint">Nivån med platsikoner som inte är företag. Av visar bara företag.</string>
     <string name="settings_show_transit_stops">Hållplatser</string>

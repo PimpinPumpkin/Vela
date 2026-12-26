@@ -52,6 +52,18 @@ internal object RoadWidths {
         "secondary_tertiary" to 9.0, "trunk_primary" to 10.0, "motorway" to 12.0,
     )
 
+    /** The map's road lines under the pavement drawn up close ([PavementLayer]), two-way and one-way, meters: no wider than the narrowest pavement
+     *  of the class with its sidewalks, so nothing of the line shows beside it. */
+    val UNDER_PAVEMENT_M: Map<String, Pair<Double, Double>> = mapOf(
+        "minor" to (8.0 to 8.0), "secondary_tertiary" to (12.0 to 7.0), "trunk_primary" to (10.5 to 8.5),
+    )
+
+    /** [meters] of a road of class [cls] under the pavement: from z16.5 to 17 it goes down to [UNDER_PAVEMENT_M]. */
+    fun underPavement(cls: String, oneway: Boolean, meters: Double, z: Double): Double {
+        val to = UNDER_PAVEMENT_M[cls]?.let { if (oneway) it.second else it.first } ?: return meters
+        return meters + (minOf(to, meters) - meters) * ((z - 16.5) / 0.5).coerceIn(0.0, 1.0)
+    }
+
     /** Past z18 the widths stop at these, dp, in the same order as the classes. */
     val CAP_DP: Map<String, Double> = mapOf(
         "minor" to 64.0, "service_track" to 20.0, "link" to 40.0, "motorway_link" to 40.0,

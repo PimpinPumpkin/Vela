@@ -126,6 +126,8 @@
     <string name="settings_transit_stops_bus">Bus stops</string>
     <string name="settings_transit_stops_metro">Subway and tram stops</string>
     <string name="settings_transit_stops_train">Train stations</string>
+    <string name="settings_google_map_detail">Detailed map from Google</string>
+    <string name="settings_google_map_detail_hint">Draws parks, water, airports, building shapes, places and their names from Google\'s map around Vela\'s own roads. One request to Google for each new area you look at, with no account and no cookie. Areas are kept on the phone for 30 days. Off, offline or without Google, the ground is OpenStreetMap\'s and the places come from the source chosen under Places.</string>
     <string name="settings_topography">Terrain shading</string>
     <string name="settings_topography_hint">Shades hills and mountains on the map. Off by default.</string>
     <string name="settings_flock">Surveillance cameras</string>
@@ -167,6 +169,8 @@
 
     <string name="settings_read_all_reviews">“Read all reviews” button</string>
     <string name="settings_read_all_reviews_hint">Adds a “Read all reviews” button that opens Google\'s full reviews page inside the app, with every review. Off = Vela\'s own review list only.</string>
+    <string name="settings_street_paint">Street paint</string>
+    <string name="settings_street_paint_hint">Draws crosswalks, lane lines, center lines and turn arrows on the streets up close, from OpenStreetMap. The streets you look at are fetched once and kept on the phone. Turn off for a plainer map.</string>
     <string name="settings_buildings_3d">3D buildings</string>
     <string name="settings_buildings_3d_hint">Raised buildings at close zoom when the map is tilted. Turning this off can make panning smoother on older phones.</string>
     <string name="settings_building_overlay">Fill missing buildings</string>
@@ -356,7 +360,7 @@
     <string name="settings_places_source_open">Vela data</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Both</string>
-    <string name="settings_places_source_open_hint">Icons come from Vela\'s own data. Panning never contacts Google, and it works offline.</string>
+    <string name="settings_places_source_open_hint">Where Google\'s map tiles draw no places, the icons come from Vela\'s own data, also offline.</string>
     <string name="settings_places_source_google_hint">Icons come from Google. Every pan sends your map position to Google, and nothing draws offline.</string>
     <string name="settings_places_source_both_hint">Vela\'s icons, plus anything extra Google has once you stop panning.</string>
     <string name="settings_places_source_no_google">Google is off, so the map uses Vela data. Your choice comes back when Google is on.</string>
@@ -368,7 +372,7 @@
     <string name="settings_pin_lookup_hint">A dropped pin or a tapped house number takes the address Google Maps shows. Off = the address comes from OpenStreetMap and the point never reaches Google.</string>
     <string name="settings_places_lookup_hint">Tapping a place fetches its hours, reviews and photos from Google, and Vela remembers the match so the next tap is instant. Off = a tapped place shows only what Vela\'s data has (name, type, address, phone, website) and nothing about the tap reaches Google. Search and directions still use Google.</string>
     <string name="settings_places_source_more_title">Where Vela\'s place data comes from</string>
-    <string name="settings_places_source_more_body">Vela\'s place data is Overture Maps, an open dataset of businesses maintained by Meta, Microsoft and others, plus AllThePlaces, which collects chains from their own store locators, with OpenStreetMap correcting where each shop actually sits. Vela bakes the three into map tiles and serves them from its own GitHub repository, so nothing about where you look goes to Meta or Google.\n\nIt streams in as you browse and downloads with a region for offline use. Where Vela has no data for an area yet, the map falls back to Google.\n\nSearch, place details, hours, reviews and photos always come from Google, whichever option you pick.</string>
+    <string name="settings_places_source_more_body">Vela\'s place data is Overture Maps, an open dataset of businesses maintained by Meta, Microsoft and others, plus AllThePlaces, which collects chains from their own store locators, with OpenStreetMap correcting where each shop actually sits. Vela bakes the three into map tiles and serves them from its own GitHub repository, so reading it tells Meta and Google nothing about where you look.\n\nIt streams in as you browse and downloads with a region for offline use. Where Vela has no data for an area yet, the map falls back to Google.\n\nSearch, place details, hours, reviews and photos always come from Google, whichever option you pick.</string>
     <string name="settings_show_civic">Parks, schools and civic places</string>
     <string name="settings_show_civic_hint">The non-business tier of place icons. Off shows businesses only.</string>
     <string name="settings_show_transit_stops">Transit stops</string>
@@ -416,6 +420,7 @@
     <string name="google_usage_kind_pins">Addresses of dropped pins</string>
     <string name="google_usage_kind_session">Session start</string>
     <string name="google_usage_kind_lists">Shared lists</string>
+    <string name="google_usage_kind_map_detail">Map detail (land, buildings, places)</string>
     <string name="google_usage_kind_page">Google pages (%1$s)</string>
     <string name="google_usage_kind_other">Other</string>
     <string name="settings_block_google_telemetry_hint">Vela never lets Google\'s pages send their logging pings or ad requests. Turn this on to also answer the account bar\'s background calls on the phone.</string>
@@ -840,7 +845,7 @@
     <string name="welcome_google_intro">You can change this later in Settings, or turn off just parts of it.</string>
     <string name="welcome_google_on_title">Use Google</string>
     <string name="welcome_google_on_gives">Reviews, photos, live traffic and Street View.</string>
-    <string name="welcome_google_on_sends">Searches and routes go to Google, with no account.</string>
+    <string name="welcome_google_on_sends">Searches, routes and the areas of the map you look at go to Google, with no account.</string>
     <string name="welcome_google_off_title">No Google</string>
     <string name="welcome_google_off_gives">Open data only. No reviews, photos or live traffic.</string>
     <string name="welcome_google_off_sends">Nothing is sent to Google.</string>

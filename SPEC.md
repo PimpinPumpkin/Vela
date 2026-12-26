@@ -58,7 +58,9 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Capability | Source | Reaches Google | Works offline |
 | --- | --- | --- | --- |
 | Basemap | OpenFreeMap Liberty vector tiles, or a downloaded PMTiles region | No | With a downloaded region |
-| Place icons while browsing | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
+| Land, water and building shapes under Vela's roads | Google's vector tiles (3.9, 6.5), on by default | Yes, one request for each new area | Areas seen in the last 30 days, else the basemap's own |
+| Place icons while browsing, "Detailed map from Google" on | The places and names of Google's vector tiles (6.6) | Yes, in the ground's own request | No, Vela data draws |
+| Place icons while browsing, "Detailed map from Google" off | Vela data by default (Overture, AllThePlaces and OpenStreetMap, baked in this repo); Google's ambient places or both by setting (section 5.1) | Only in Google or Both mode | Vela data, with a downloaded region |
 | Opening a place | Google listing, correlated to the tapped feature | Yes, unless the lookup toggle is off | Tile data, or a saved copy |
 | Search | Google autocomplete per typing pause (`suggest`), Google `search?tbm=map` on submit, Photon beside them for house-number text; offline, the place packs and the downloaded places archives (`PlacesArchiveSearch`, ranked with the packs in `OfflineRank`) | Yes | Region packs, places archives |
 | Reviews, photos, popular times, About | Photos: one `hspqX` request. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
@@ -115,6 +117,7 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   Google alternates, no abbreviated fallback. Transit directions come from Transitous' planner.
 - A point's address (a dropped pin, a tapped house number or building) comes from the phone's
   earlier answers, the downloaded address packs or Nominatim (3.1, Reverse geocoding).
+- No vector tile is asked for and kept ones are not drawn (3.9, 6.5).
 - In `:app`, `HiddenWebView.request` returns null, the traffic raster is not added, the
   satellite Google fallback draws no deep layer, the tap lookup is skipped, and the Street View
   pill and the full-screen reviews page are hidden.
@@ -150,6 +153,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
       PolylineCodec, StreetViewParser
       parse/                Search, Directions, Transit, Photos, Reviews, EntityList,
                             PopularTimes, Reveal (a point's address) parsers
+  gtiles/             GTileRequest, GTileDecoder, GTileSource (asks and keeps), GTileStore,
+                      GTileGate   Google's vector tiles (3.9)
     naming/               HybridRoute, LineNamer, RoadNameTiles
     RouteGeometry         OSRM steps, lanes, via snapping
     RouteEngine           on-phone routing interface
@@ -187,6 +192,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
   ui/map/         MapScreen, VelaMapView, MapViewModel, NavController, SearchGates, HouseNumberPin,
                   PoiIcons, AmbientStability, FollowEstimator, RoadShields, MapFonts,
                   StyleLayers, MapDpadController
+  ui/map/         GoogleAreas, GoogleAreasPlan, AreaInk   Google's ground under Vela's roads (6.5)
+                  GooglePlaces, GooglePlaceLayers, StationBadges, PoiGlyphs   its places and names (6.6)
   ui/place/       PlaceSheet (DirectionsPanel), GoogleChooser, RouteTopCard, StopsEditor,
                   PlaceOrigin, StreetViewScreen
   ui/nav/         NavOverlays (ManeuverBanner, NavControls), StepsSheet, RouteBarStrip,
@@ -281,6 +288,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Driving line, traffic, alternates | `GET /maps/preview/directions?authuser=0&hl=en&gl=us&pb=<DirectionsPb>` (4.1) |
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
+| A place off the map's tiles | `GET /maps/preview/place?authuser=0&hl=en&gl=us&pb=<placeByIdPb>` (`placeByIdUrl`): the place by its id (`PlaceById`), its record at `[6]` read by the search parser (6.6) |
 | Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
 | Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews`, on in the published bundle, and the `qv9Egd` feed behind `nativeReviewFeed`, off (3.7) |
 | Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, on for canary builds (`tuningCanary`) and off for the others (3.7); the details page as last resort |
@@ -289,6 +297,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
 | Street View metadata | `POST` to `streetViewSearchUrl`; by pano id `photometa/v1` (`streetViewPanoUrl`) (10.7) |
 | Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` (`streetViewTileUrl`) |
+| Map detail | `GET /maps/vt/proto?bpb=<request>&authuser=0` (`mapTilesUrl`): many vector tiles in one reply (3.9) |
 | Reverse geocoding | `GET /maps/preview/reveal?authuser=0&hl=en&gl=us&pb=<revealPb>` (`revealEndpoint`, the request Google Maps' dropped-pin card makes; Reverse geocoding, below), when the phone has no earlier answer. Nominatim `/reverse` through `NominatimGate`, which the remote settings can space a second or more apart, comes after it and the address packs |
 
 The OSRM, Valhalla, Transitous and Overpass addresses are bundle fields, and each open service
@@ -806,6 +815,8 @@ the review retry. OSRM's retry backoff uses it too.
   `CronetTransport` sends them with the WebView's cookies (`WebViewCookieJar`; dial
   `agedSession`, default 1). Google gives a new session a limited view: five reviews, and
   popular times missing on busy places. Without Cronet the request keeps the app's session.
+- The map detail requests (3.9) carry the `NoSession` tag: no cookie of either session goes with
+  them and none they set is kept, with Cronet and without.
 - `web/SessionRotation` (Settings > Privacy, pref `google_session_rotate`) discards the saved
   session every week (default), every day, or at every process start, and on "Start a new
   session now". A rotation clears the WebView's cookies and site storage, Cronet's disk cache
@@ -1212,6 +1223,50 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
    `calibration.json.sig` in the same commit.
 6. Bring `Calibration.DEFAULT` in step at the next release. `DEFAULT.version` stays 1 so that
    any remote bundle is newer.
+
+### 3.9 Google's vector tiles
+
+`core/gtiles` reads the plain vector tiles Google's own web map draws from: ground, water,
+buildings, streets and their painted arrows, places and names. The map draws the ground, the water
+and the building shapes (6.5), and the places and names (6.6).
+
+- **Request** (`GTileRequest`, `mapTilesUrl`). One GET names any number of tiles of any zooms, a
+  language and a country, in a base64 protobuf. 100 tiles came back in one reply and 196 were
+  refused as too long an address, so at most 96 are asked for (`googleTilesPerAsk`). It carries the
+  browser headers of a data call (3.6) and no cookie (`NoSession`), key or account.
+- **Format number.** Field 28 of the request is a number Google retires every two or three weeks:
+  805 answered on December 2, 2026 and got HTTP 410 on December 22, when 806 and 807 answered. The
+  page `GoogleSession` opens at every start names today's as `["/maps/vt"],807,`, and
+  `GTileRequest.learn` takes it from there. Numbers only grow. The dial `googleTileFormat` can move
+  it for everyone, and the newest one is kept on the phone.
+- **Reply** (`GTileDecoder.split`). A protobuf of tiles. Each payload (field 3) is XORed with one
+  byte: 0x9b is tried first, then every other value. A reply over 24 MB is not read (40 tiles in the
+  middle of a large city are 6 MB). One that is too long, or holds no tile, is asked again once with
+  its first 20 tiles.
+- **Geometry** (`GTileDecoder.decode`). A tile is 4096, 1024, 2048, 8192 or 16384 units wide
+  (payload field 2.2, 1 to 5), y down, its shapes about one percent over the edge, its points as
+  zigzag steps. An area has up to three groups of points: rings with their cuts (its triangles
+  cover the same ground and are not read), fans and strips; or a flag that it fills the tile. Rings
+  that turn against the largest one are holes. A damaged shape is left out, a damaged tile is null,
+  and nothing throws.
+- **Types.** Every shape and name carries a chain of type numbers from the general to the exact
+  (`0/581/903` is built-up ground, business streets). They are Google's own values.
+- **Names** (`GName`): text lines, icon numbers, a position or a path, a rank, Google's feature id,
+  and the name of a place whose text the tile leaves out.
+- **Keeping** (`GTileStore`). One file a tile and language in `cacheDir/gtiles`, 30 days, 48 MB at
+  most, each with a checksum; the oldest go first.
+- **Asking** (`GTileSource`). `mayAsk` is false under "Use Vela without Google" and Low data, with
+  the dial `googleTiles` at 0, and while the gate is closed. While the map follows a car at most
+  one request goes out in 20 seconds. A tile the answer leaves out is not asked for again while the
+  app runs. Counted as "map detail" (3.6, Request counter).
+- **When Google does not answer** (`GTileGate`). 403, 429, the "sorry" page or a consent wall stop
+  asking for an hour, and nothing is tried another way. 410 reads the Maps page once for the new
+  number; without one asking stops for 6 hours. A lost or unreadable answer waits 15 seconds, then
+  30, then half an hour. The times outlive a restart.
+- **The switch** is "Detailed map from Google" (`ui/GoogleMapDetail`, pref `google_map_detail`, on by
+  default), in Settings > Map and in the list of what Google is used for under Settings > Privacy.
+
+The tests write their own tiles (`TileWriter`). No tile of Google's is in the repository.
 
 ---
 
@@ -6558,18 +6613,30 @@ Density is decided by rank, not by collision. The named numbers are dials (11.5)
 | 18.5 | `frank` <= `openIconCapClose` (16), or prominence >= 5.0 |
 | 19.5 | `frank` <= `openIconCapMax` (40), or prominence >= 4.5 |
 
-- From z13 to z17.5 a landmark always passes.
+- From z13 to z17.5 a landmark always passes, under z17 unless it is a minor kind held back (below).
 - A tile with no `frank` falls back to `rank` <= 4 times the cap.
 - A tenant other than fuel gets no icon from z17.5 to z18.5, so the store owns the block.
 - Default-group and health-group places need the top `openGenericBlockTop` (3) of their block or
-  `openGenericMinProminence` (4.0), else they stay dots until `GENERIC_ICON_ZOOM` (20.3).
-- In a packed area such a place past `rank` `openGenericHideRank` (`GENERIC_HIDE_RANK`, 120)
-  draws no dot either, from z17 to `GENERIC_REVEAL_ZOOM` (19.5). The rule applies only where
-  `mark` exists and is 0 and `landmark` is 0, so it never hides a named building.
+  `openGenericMinProminence` (4.0), else they are not drawn until `GENERIC_ICON_ZOOM` (20.3).
+  From `EVERY_ICON_ZOOM` (21) every place in the tile has its pin.
+- Under z17 a minor kind (`PlacePins.MINOR_CLASSES`: banks, chain coffee and fast food, drugstores,
+  clinics, gyms, salons, offices, and a "Hospital" that OpenStreetMap does not map) has a pin only as the
+  best of its 400 m cell or among the first eight (`crank`) of its 1.6 km cell (`heldBack`). The tiles
+  score these high for their brand, website and hours, so a drugstore took the place of the
+  landmark beside it. A small town's cell holds few, and keeps them.
+- Pins are placed in three steps (`PlacePins.bandKey`): landmarks and hotels of prominence 6.0 or
+  more, then 4.5 or more, then the rest with the minor kinds. Every distinct sort key is a draw call
+  of its own for icons, names and halos in every tile, so there are three and not one per score.
 - Labels use the icon steps. From z17.5 only `rank` <= `openLabelCap` (20), prominence >= 3.0
   or a landmark gets a name: a label is glyph layout plus a collision pass over four anchors.
-- Everything below the cut draws as a category-colored dot. Dots thin by opacity steps, because
-  a filter cannot read zoom: none below z15, `rank` <= 6 at z15, <= 15 at z16, all from z17.
+- A place below the cut is a dot in its pin's color, if its kind leaves one (`Look.dot`): food, shops,
+  lodging, fuel, parks, culture, sport, parking, banks, chargers. Offices, schools, clinics, churches and
+  stations leave none; they come with their pins and in search. Dots thin by rank in the 400 m
+  cell: none below z15, 15 at z15, 18 at z16, 50 at z17, all from `DOTS_ALL_ZOOM` (19.5).
+- A dot is an icon placed after every pin and name, 7 dp across with 3 dp of air. It gives way to them, to
+  its own pin too, and two dots never touch. A tap finds it in the 48 dp box round the finger.
+- While one place is open its own icon is out (`noteOpenPlace`: the same name within 150 m of the red
+  pin), so one door has one pin.
 - Settings > Places > "Place names" (`MapPoiPrefs.namesSooner`, pref `map_poi_names_sooner`:
   Default 0, More 1, Most 2) moves every icon and label step in this table, and the ambient
   label steps (5.4), out by that many zooms. The dot steps and the overlap zooms stay. The tiles
@@ -7976,7 +8043,7 @@ replaced. It is one minified line: edit it with a script that re-dumps with
 ### 6.2 Palettes
 
 `applyMapTheme(style, dark, amoled)` runs one palette function, then the passes every palette
-shares (`widenStreets`, the road edges, label colors, the hide list, borders).
+shares (`widenStreets`, `MapGround`, label colors, the hide list, borders).
 
 | Map state | Function |
 | --- | --- |
@@ -8040,30 +8107,30 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 
 | Element | Modern light | Modern dark | AMOLED | Classic light | Classic dark | Contrast dark |
 | --- | --- | --- | --- | --- | --- | --- |
-| Land (`background`) | `#f8f7f7` | `#162640` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
-| Water (`water`, `waterway_river`) | `#90daee` | `#000d2a` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
-| Park (`park`) | `#d3f8e1` | `#0d3847` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
-| Grass (`landcover_grass`) | `#d3f8e1` | `#0d3847` at 0.9 | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
-| Wood (`landcover_wood`) | `#d3f8e1` | `#0d3847` at 0.95 | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
-| Wetland (`vela-wetland`) | `#d3f8e1` | `#0d3847` at 0.9 | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
-| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#0d4956` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
-| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#2a3546` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
-| Commercial and retail (`vela-commercial`) | `#fdf9ef` | `#1c2638` | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
-| Campuses (`landuse_school`) | `#f0eded` | other landuse | other landuse | land | other landuse | other landuse |
-| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#2a3546` at 0.5 | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
-| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#1c3b69` | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
-| Building outline | `#d6d9e6` | `#2e3d6d` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
-| Overlay footprints (`vela-ovl-*`), fill / outline | `#e2e3e9` / `#c4c9d1` | `#1c3b69` / `#2e3d6d` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
-| Minor, secondary, tertiary and link roads | `#aab9c9` | `#3d5a77` | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
-| Trunk and primary | `#aab9c9` | `#476789` | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
-| Motorway and its links | `#8aa4c0` | `#476789` | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
-| Service and track | `#9bacbc` | `#2a4056` | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
-| Casings | land, then road edges | land, then road edges | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
+| Land (`background`) | `#f8f7f7` | `#1c2a40` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
+| Water (`water`, `waterway_river`) | `#90daee` | `#00102e` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
+| Park (`park`) | `#c3f1d5` | `#144a57` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
+| Grass (`landcover_grass`) | `#c3f1d5`, open country `#d3f8e1` | `#144a57`, open country by zoom | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
+| Wood (`landcover_wood`) | `#d3f8e1` | `#133949` | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
+| Wetland (`vela-wetland`) | `#d3f8e1` | `#133949` | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
+| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#155361` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
+| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#1f2e47` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
+| Commercial and retail (`vela-commercial`) | `#f8f0de` to z16, then land | `#23314f` to z16, then land | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
+| Campuses (`landuse_school`) | `#f0eded` | `#21344d` | other landuse | land | other landuse | other landuse |
+| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#21344d`, housing land, sand `#2f364a`, cemeteries `#155361` | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
+| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#213d69`, from `#202c4c` at z16 | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
+| Building outline | `#d6d9e6` | `#1d273a` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
+| Overlay footprints (`vela-ovl-*`), fill / outline | as `building` | as `building` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
+| Minor, secondary, tertiary and link roads | by zoom, below | by zoom, below | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
+| Trunk and primary | by zoom, below | by zoom, below | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
+| Motorway and its links | by zoom, below | by zoom, below | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
+| Service and track | by zoom, below | by zoom, below | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
+| Casings | edges, below | edges, below | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
 | Trails (`vela-trails`) | `#7fcdb0` | `#167055` | `#1A3A28` | `#7fcdb0` | `#167055` | `#4a9a70` |
 | Bike paths (`vela-bikeroutes`) | `#007b8b` | `#1f8f9c` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
 | Airport area (`aeroway_fill`) | Liberty's | `#1c2638` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
 | Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2a4056` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
-| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
+| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1c2a40` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
 | Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
 - A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
@@ -8084,15 +8151,50 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
   `#B4B8BC` by day and `#6F7887` at night. County and city limits are not drawn. Never put the
   boundary layer ids back in the hide list.
 
-**Road edges** (`applyRoadEdges`, Modern light and dark only). Google's navigation map draws them.
-By day each casing is a darker shade of its own fill, at night every casing is near-black. This
-also splits the two halves of a divided road.
+**Modern by zoom** (`MapGround`, after the palette function; also Contrast by day). A color is a
+ramp over MapLibre zooms, linear between two stops. A wide view keeps streets close to the land and
+main roads clear of it; the closer the map, the more every street stands out.
 
-| Casings | Fill | Day | Night |
-| --- | --- | --- | --- |
-| Minor, secondary, tertiary, trunk, primary, link | `#aab9c9` | `#94a1af` | `#07090e` |
-| Motorway and its links | `#8aa4c0` | `#5e75a0` | `#07090e` |
-| Service and track | `#9bacbc` | `#8593a2` | `#07090e` |
+| Roads | Light | Dark |
+| --- | --- | --- |
+| Motorways | z8 `#96a7c8`, z10 `#abbcd6`, z12 `#9bb0cb`, z14 `#8ba5c1` | z4 `#46566f`, z7 `#6383a4`, z10 `#47688a` |
+| Trunk roads and numbered highways (`RoadKind.highway`) | as motorways to z15.75, then as streets | z7 `#4c6681`, z10 `#47688a` |
+| Other primary roads | z8 `#96a7c8`, z12 `#d8e0e7`, then as streets | z7 `#4c6681`, z10 `#3e5a77` |
+| Secondary and tertiary | z10 `#a9b8c7`, z12 `#d3dbe3`, z13 `#d8e0e7`, then as streets | z10 `#2d3b4e`, z12 `#2a3c4f`, z13 `#3e5a77`; numbered ones `#3e5a77` |
+| Streets | z12 `#e1e6ea`, z14 `#d8e0e7`, z16 `#cbd9e6`, z17 `#bbc9d8`, z18 `#aab9c9` | z12 `#202d43`, z13 `#313f50`, z14 `#3e5a77` |
+| Service roads | z13 `#e6eaee`, z15 `#cfd9e3`, z16 `#dbe0e8`; alleys and plain back lanes as streets from z16 | z13 `#2d3c51`, z14 `#3a5470`, z15 `#3e5a77` |
+
+- Edges (casings) are a hairline in the browse map: `#bdc8cf` (highways `#5b7da5`) by day, `#06080c`
+  (`#131b27`) by night. Motorways have one from z8 to z12, numbered and secondary roads from about
+  z12, streets from z13.5, service roads none. Before that a casing is clear. Dial `roadEdge` 0
+  draws casings in the land color.
+- Rails: `#e3e4e6` by day, a blue-gray (`#394a67` to `#3a4766`) by night, 1 to 1.75 dp, with cross ties
+  from z14. A tunnel more than one level down draws none.
+- Tunnel roads: `#dce0e7` with a `#768ab3` edge by day, `#435a70` with `#223142` by night. No
+  palette named them before, so they were cream and white on the dark map.
+- Ground Vela adds (`MapGround.addLayers`): `vela-farmland` (fields, `#d3f8e1`; by night `#1c4854` at
+  z7 to `#133949` at z10), `vela-farmland-gap` (a band round each field that closes the unmapped
+  ground between two, to z14), `vela-town` (land color over that band) and `vela-campus`
+  (`#f0eded`, `#21344d`). Heritage districts, which the tiles file under `park`, are not green.
+- Far out by night (`vela-far-ground`, under z9) the style's Natural Earth picture is laid thinly over a
+  blue base, darkened and turned, so forests are teal and deserts purple-gray. As the style has it,
+  it was a light gray relief over navy land. Classic, Contrast and AMOLED nights draw none.
+
+**In a drive** (`DriveColors`, `DriveGroundEffect`, keyed on `driveLive && navDriveMode`; not on Classic,
+AMOLED or Contrast by night) the ground has one tint and the roads stand farther from it:
+
+| Element | Day | Night |
+| --- | --- | --- |
+| Land, shops, schools, plazas | `#f6f6f2` | `#1f3c5a` from z16.5, `#19324c` to z15 |
+| Woods and parks / grass and fields | `#c6f0c2` / `#d3f3d0` | `#005e72` (far parks `#005266`) / `#004d66` |
+| Water | `#a6dff6` | `#002258`, far `#001a3c` |
+| Motorways | `#7d8ba8` | `#688ac8`, far `#7797c4` |
+| Other roads / service roads | `#abb5c5` / `#9bacbc` | `#657aac`, far `#566b8a` / `#4f6390` |
+| Edges: motorways / others / service roads | `#54638b` / `#969fb0` / `#8593a2` | `#324462` from z16; far `#131b27` / `#06080c` / the far land |
+| Buildings, outline | `#f0eceb`, `#dad7d4` | `#2f4c72`, `#40567b` |
+
+The change is a repaint of the loaded style, no reload. Walks and rides keep the browse colors, and
+so does the car map.
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).
@@ -8144,7 +8246,8 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   water names under the roads, and the one-way arrows among them (Liberty's under its bridges,
   Bright's above its boundaries, Black's amid its road lines). The route line goes there, above
   every road, bridge and building. The place dots and the drawings go under the route's lowest
-  layer, and the transit lines and painted roads above the top road or bridge layer.
+  layer, and the transit lines above the top road or bridge layer, and the street paint above the roads and
+  under the bridges, a bridge's own above those.
 - The imagery and the traffic raster go above the top road, bridge or building layer, whichever
   the look draws last: Liberty draws its buildings above its roads, the other looks under them.
   Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are
@@ -8221,6 +8324,9 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 | `vela-plaza` | `transportation` polygons | any |
 | `vela-pitch` | `landuse`, class pitch, playground, track or stadium | 13 |
 | `vela-commercial` | `landuse`, class commercial or retail | 12 |
+| `vela-farmland` | `landcover`, class farmland | 7 |
+| `vela-campus` | `landuse`, class university or college | 7 |
+| `vela-farmland-gap`, `vela-town` | a band round the farmland; the built-up `landuse` classes | 8 to 14 |
 | `vela-trails` | `transportation` lines, class path, subclass path or bridleway | 14 |
 | `vela-bikeroutes` | `transportation` lines, class path, subclass cycleway | 14 |
 
@@ -8315,12 +8421,25 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   cover a name: on the basemap's motorway, trunk, primary and secondary lines, one icon every 30 dp,
   they took a simulated San Francisco drive on a Pixel 4a from 27 fps to 14, because a z14 tile
   carries over 2 km of them and each is placed again every frame. Dial `waterNamesClear`.
-- In a packed area a low-ranked generic open place is not drawn, dot included. The rule applies to
-  a row whose tile carries `mark` 0 and no `landmark`, in group default or health, with prominence
-  under `openGenericMinProminence` (4.0) and rank in its ~400 m cell past `openGenericHideRank`
-  (`GENERIC_HIDE_RANK`, 120). Dots return at `GENERIC_REVEAL_ZOOM` (19.5), pins and names at
-  `GENERIC_ICON_ZOOM` (20.3). It is for clutter and has no frame-rate effect. Midtown Sacramento
-  draws the same with the rule on and off.
+- A generic open place (group default or health) leaves no dot, so a packed area has no gray carpet
+  of one dot per office. Its pin and name wait for the block budget and `GENERIC_ICON_ZOOM` (5.3).
+
+#### Place pins
+
+- One look per kind (`PlacePins.LOOKS`), images `vela-poi-<look>` and `vela-dot-<look>`. A look is finer
+  than the group the place logic uses (`PoiIcons.groupFor`): cafe and bar are food there, bank and
+  church civic, cinema, museum, gallery and theater culture, pharmacy and doctor health, charger
+  fuel. The red H is a hospital's alone. An open place takes its look from the tile's `class`, else
+  the baked `icon`; a Google place from its category, then its type (`PlacePins.lookFor`), which
+  works in every language; a basemap point from its class.
+- The pin: a disc in the look's color in a white ring that runs into a short tail, 25 dp across, the tail's tip
+  on the place (`icon-anchor` bottom). By night the disc is pastel with a dark glyph and a slate ring;
+  over satellite imagery the day look stays. One size for every place and zoom, times the icon
+  size setting, and drawn at the screen's density. Names take the look's ink (`PlacePins.ink`).
+- Glyphs are Material Icons from the bundled font; the H, the two crosses and the disc of a place of no
+  special kind are drawn in code.
+- Airports (`airport`): a blue plane pin and a blue name from z9, only with a three letter IATA code or
+  an international class. Hospital helipads and farm strips have none.
 
 #### Road widths
 
@@ -8377,20 +8496,83 @@ take effect past z18.
   Repeated runs of one build on that phone vary by 5 to 7 fps of median, so a smaller gap is
   noise.
 
-#### Painted roads (developer test, not shipped)
+#### Street paint
 
-`core/data/PaintedRoads`, `ui/map/PaintedRoadsLayer`, dial `debug.vela.tune.paintedRoads` (1 =
-the California bake, 2 = built on the phone). Road markings from OpenStreetMap tags, drawn at
-real scale from z16.5 above the roads and below the route line: medians, road surface (3.3 m a
-lane; bike lanes 1.2 m, set 0.9 m outside), center and lane lines, crosswalks, stop lines
-(`STOP_BACK_M` 8.5 m back at a junction) and one turn arrow per lane (`ARROW_BACK_M` 18 m
-before the junction, `ARROW_M` 8, set by eye). Lines stop `JUNCTION_TRIM_M` (8 m) short of
-intersections. The crosswalk dash is 0.4 of its width, since at 0.22 MapLibre's dash texture
-draws nothing, and arrows are bitmaps, since as SDF icons the strokes thinned to nothing.
+`core/data/PaintedRoads`, `ui/map/PaintedRoadsLayer`, `ui/map/StreetPaintEffect`; Settings > Map > Street
+paint (`ui/StreetPaint`, pref `street_paint`), on by default. Crosswalks, lane lines, center lines, a
+freeway's edge lines, turn arrows and medians, made on the phone from OpenStreetMap's tags and drawn at
+real scale. Crosswalks show from z15.9, the rest of the browse map's paint from z16.5, a drive's from
+z14.2. The sizes and which road has which line were measured on the street paint Google Maps draws.
 
-The dial is polled from an effect that restarts at every style load, for every user. Mode 2
-fetches through one HTTP client per process (`paintedRoadsHttp`), built on the first fetch: a
-client built in that effect would set up TLS on the main thread at each style load.
+- **The generator** (`PaintedRoads.build`). A mapped crossing (`footway=crossing` ways, marked
+  crossing nodes where no such way passes) becomes one straight walk: square to its road, cut to the
+  road's drawn edges, one walk per carriageway of a divided road, two that touch pulled apart. Bars are
+  `ZEBRA_BAR_M` 0.86 m wide every `ZEBRA_STEP_M` 1.50 m, `bandDepth` 3.6 to 5.2 m deep. A crossing
+  tagged unmarked has none. Lane and center lines stop before a crosswalk, else 8 to 22 m short of an
+  intersection by the width of the road that crosses.
+  intersection by the width of the road that crosses. A line left under 5 m is not drawn, arrows stand
+  behind a second crosswalk where one lies at their place, and a median strip lies half way between the
+  two curbs, as wide as the gap at its narrowest, never over a road or a lane in between.
+- **Which road has which line** (`PaintedRoadRules`, `PaintConvention`). Lane lines need a lane count or
+  turn lanes in the tags. A center line is yellow in the Americas and white elsewhere, and outside the US
+  and Canada a street under secondary class has one only when it is tagged. Plazas, pavers, covered and
+  unpaved roads have no paint. The browse map draws left and right arrows only. A one-way freeway has
+  edge lines 0.84 m inside the deck, the one at the median cream in the US, Canada and the UK.
+- **The map's own road widths,** in a drive and further out. `PaintedRoads.basemapWidth40M` is the table of `RoadWidths` above
+  (`StreetPaintTest` holds them together). A crosswalk runs from edge to edge of the drawn road, a
+  median fills the gap the two drawn halves leave, and a road gets a surface of its own only where its
+  lanes need more room than the map gives it.
+- **The data** (`PaintSquares`, `PaintSquareStore`, `PaintSupply`). Streets, crossings, signals, stop
+  signs and curb points are read from Overpass by fixed squares (web map zoom 16, about 480 m) and kept
+  gzipped, one file each (3 to 9 KB in a city), in `no_backup/street-paint`. A square is used unasked
+  for 30 days; an older one is shown while a new one is read and stays when that fails. Over 80 MB the
+  least recently used go, those of an area saved with "Download an area" last (250 km2 of it at most).
+  One request brings all missing squares of the view, those ahead of a pan (up to 1.5 views) and along
+  the route (4 km); no square is in two requests; nothing is read ahead under Low data.
+- **The servers** (`OverpassEndpoints.first`). `overpassMirrors`, `overpassOff` and the cooldown hold as
+  for every Overpass request. The next mirror is asked at once when one fails, and as well when none has
+  begun to answer for 3 s; `Retry-After` is kept; the last mirror that answered is remembered across a
+  start. After a failure the next try waits 1.5, 4, 10, then 20 s and asks for half as much. An answer
+  with a `remark` of an error is a failure; one without a single street counts only when a second
+  mirror says the same.
+- **When it is drawn** (`StreetPaintFeed`). The browse map's paint is one box of 7 by 3 squares (3.3 by
+  1.4 km at 38 degrees), long the way the map goes; only squares the phone holds are drawn in it, and only
+  the 3 by 3 around the view are asked for. A place with no paint gets a box of 3 by 3 at once. The box
+  gives way when its edge comes nearer than 100 m plus the way made in 0.35 s, else only when the map has
+  been still for 300 ms, so a finger going back and forth changes nothing. The next box is made, with
+  the squares held, when the edge is 1.5 s away (at most 900 m) and lies ahead, at background priority
+  unless it is needed within a second: the screen stands in its rear part. With the edge near and nothing
+  ready the box is at most 5 squares long. A start makes the small box of the last place first. Crossings
+  are read against the roads near them (`RoadIndex`, cells of 0.001 degree), so a long box costs little
+  more than its squares. New squares of the same box go up when the camera is under 120 dp/s, after 0.8 s at the
+  latest (`MapPace`), and the lines and the crosswalks on different frames. The features are made off the
+  main thread and the last three sets are kept (`PaintedRoadsLayer.prepare`). The paint that stood last is
+  made again while the map opens. After a start, a new style or a jump (`StreetVeil`) the browse map's paint is
+  laid out at opacity 0.001 and shows, in one step, once the basemap has a street at 70 percent of up to eight
+  streets of the paint on the screen, asked on the map's own frames (at most every 30 ms) and every 0.1 s for
+  5 s, then every 0.8 s, or once every frame has been fully drawn for 60 ms. A move by hand never hides it. While a drive's route is looked at the first square of the drive is
+  made; on the way the next is made while the road 700 m ahead is still in the last (`DrivePaint`).
+- **On the map.** Ground paint lies above the roads and under the bridges, the paint of a bridge
+  (OpenStreetMap's `layer` 1 and up) above them, its crosswalks too, all of it under the route line and every label. In a
+  drive it is brighter, and the lanes are fitted to the width the drive's road has.
+- **The pavement** (`core/roadsurface/RoadSurface`, `ui/map/PavementLayer`). On the browse map from z16.5
+  the streets are pavement: one outline with corners rounded at 4.5 m, a 2 m sidewalk beside it (dotted from
+  z18.5) and, by night, a hairline curb. It is made from the ways the paint holds, for one window of the map 40
+  percent larger than the screen (at least 30 m), on a distance field with cells of 0.35 m or more, 300,000 of
+  them at most. A closing of the shape rounds the corners; what it adds is kept near junctions, so the gap
+  between the halves of a divided road stays open, and a hole under 10 m2 is filled. No library and no download.
+  - `PavementWidths`: a `width` tag up to 1.15 times the rule, else 2.25 m a lane and a constant by class and
+    direction, else the median of the class. One rule for the world, fitted on the outlines Google Maps draws at
+    103 junctions; at 65 others it is 1.75 m off at the median. Service roads have 5 m; parking aisles, driveways,
+    tunnels and bridges none (a bridge keeps the map's own line and the paint's surface above it).
+  - The browse map's marks reach its curbs (`PaintedRoads.build`, `pavement`); a drive's keep the map's widths.
+  - While it is drawn the map's own road lines on the ground get narrower from z16.5 to 17
+    (`RoadWidths.UNDER_PAVEMENT_M`), or they would show beside a narrow street's sidewalk, and the paint's own
+    surface line is hidden. Where the streets are not on the phone yet the map is as without it. It is made
+    again when the map has moved 60 percent of the margin or half a zoom, and waits for the basemap with the paint. It goes with the Street paint setting;
+    a drive and the other OpenFreeMap looks do not have it. logcat `VelaPavement`.
+- `debug.vela.tune.paintedRoads` 1 draws the California bake instead, 2 the paint of the phone in a
+  drive too, 0 nothing; `debug.vela.paintUrl` reads a saved Overpass reply. logcat `VelaPaint`.
 
 Bake: `scripts/bake-painted-roads.sh <pbf> <name> --upload` (osmium, `PaintedRoadsBakeTest` with
 `-DvelaPaintIn/-DvelaPaintOut`, tippecanoe z15 layer `paint`) onto the `painted-roads` release.
@@ -8636,6 +8818,198 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
    held the main thread 171 to 183 ms a second before these rules and 11 to 13 ms after.
 
 Gate state is composable-scoped, because `getMapAsync` can register listeners twice.
+
+### 6.5 Google's ground under Vela's roads
+
+`ui/map/GoogleAreas` ("Detailed map from Google", 3.9) draws the areas of Google's vector tiles
+under Vela's own roads from zoom 2, and Google's borders: far out the land covers (forest, grass, shrub,
+steppe, sand, bare rock, snow), from zoom 11 in woods and fields, dry ground, built-up ground, shop streets,
+campus, hospital, airport ground and runways, parks, sports ground, parking lots, paved squares,
+water and brooks, and from zoom 16 the building outlines, shops apart from homes. Roads, rails and
+street names stay OpenStreetMap's. Levels of a station (type 3429) are left out, because a quarter of
+their ground lies across streets; type 3427 alone stays, since it is most houses of a Japanese city
+center. Only the Vela look has it, and not under satellite imagery.
+
+**Borders** come from the same tiles (type 1782): countries (1807, dashed where 1808 says the line is
+not settled), provinces (1792, long dashes with 1798) and city wards (1811), in Google's widths, dashes
+and inks, under all streets. The basemap's own boundary layers are moved below the ground, so they are
+seen only where no tile lies.
+
+**Shapes.** A ring that touches the tile's border reaches a little past it, or the ground of the land
+showed as a line between two tiles. Where a hole ends at the border, the ring ran out and back along it
+with nothing between, which the smoothing drew as a line across a meadow; those threads are taken out
+and the rest joined up. The green in the middle of a junction (type 40) lies over its dry ground, and
+in a nature park (3067, 3081) the dry and wooded ground lies over the park's green while a smaller park
+lies over both. The coarser level is drawn with hard edges, as Google's: smoothing let the edge of a
+wood shine through the meadow over it.
+
+**It covers, it never hides.** Every delivered tile brings its own square in the land color, painted
+under its areas, so the basemap's ground shows exactly where no tile lies and nothing is drawn
+twice. A tile counts as understood only when it holds Google's own ground type (all 636 tiles
+looked at do); any other is thrown away, so a renumbering of the types cannot lay bare land over the
+map. An unknown type is left out. Close in (tile zoom 17 up) a tile that is all town without one
+building brings no square of its own, so the houses the map has there stay seen and the coarse level under it gives the
+ground. From tile zoom 18 a tile that is not all town brings its square without a building too, so a
+meadow does not end at the next tile's border. A level is drawn when every tile of the view is there. A newer view does not wait more than
+1.5 s for an older one's pass, and the older one then draws nothing. Zoomed out
+past the point where it fills the screen it fades over 0.2 zoom levels, so its border is not seen.
+
+**Made tiles** (`ui/map/MadeTiles`, `core/gtiles/GMapTile`). A level is a source whose map tiles are made on the phone, one as
+the engine asks for it, out of the shapes of Google's tiles (a Mapbox Vector Tile, one layer, the kind as the property `c`, rings
+wound outer against holes, cut 16 dp past the tile's edge). Ground, far roads, streets, water names and street names all go this way:
+a name's words, its size, a street shape's level and order and an arrow's direction are further properties; a point stands in one tile,
+and so does the path a name is written along, uncut, in the tile that holds its middle. The basemap's layers that Google's stand in for
+go only once the made tiles under the screen are laid out. New shapes remake only the tiles they change. As one GeoJSON text the
+same shapes were read and cut anew with every upload and freed on the drawing thread, which stopped drags. The engine's source for
+made tiles is used (`CustomVectorSource`), with every whole zoom having tiles of its own (maxzoom 25), a new source name for every
+style, and a check at rest for tiles the engine has lost (a tile thrown away takes a newer wish for the same place with it), which
+are then asked for again.
+
+**Layers.** Two such sources, `vela-garea-far-src` (from Google's tiles to zoom 16) and
+`vela-garea-close-src` (from 17 to 19, with the buildings; each name gets a number after it, one a style), each with one layer a group, made
+when the group first has data: `base`, `wild`, `town`, `block`, `green`, `field`, `stream`, `wet` and
+the five border groups
+under the first tunnel or road, `house` and `edge` over the tunnels and under the first road
+(`MapLayerOrder.googleGround`). One polygon is one feature, because MapLibre fills a feature even-odd.
+The basemap draws its flat footprints over the roads; 1.2 s after a close level is up they move under
+it, where they go on answering taps and show wherever no Google tile lies. The raised 3D buildings
+are not touched.
+
+**Colors** (`AreaInk`) are the map's own (`LightGround`, `DarkGround`, `DriveColors`), so a tile and the
+ground beside it agree. The kinds the map has no layer for were read off Google's map under the same
+shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, dry ground `#f5f0e5` and
+`#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
+`#313e6e`. Classic, Black and Contrast by night use their own four colors.
+
+**Far out** (tile zoom under 12) Google gives each land cover a type of its own, painted in its own
+green or sand; under zoom 9 a level reaches a third of a screen past the view (closer half a screen),
+comes 0.08 zoom early, and up to tile zoom 12 the two coarser levels are fetched with it. There the tiles
+also carry hill shading (sunny and shaded sides) and reservations: thin veils over the land, cut at the
+tile's border so two tiles never show one twice, on the browse map only (`AreaInk.veil`). The hill shading goes on through tile zoom 13; Google's tiles of 14 hold none.
+
+**Roads far out** (`GoogleRoads`, dial `googleRoadsFar`, on). From map zoom 9 to 15.5 the same tiles
+carry the roads as lines, classed by their type chain (`GRoad`: freeway, three ranks of highway, major,
+main, lesser, local, private, tunnel). They are drawn in two layers, all outlines and then all surfaces,
+with Google's widths from its style table and Vela's colors for the same classes. At rest, when the far
+level fills the screen and is the one the zoom asks for, the basemap's road lines end just past the
+whole zoom in use (`maxzoom`); they come back on the camera step that leaves it. Paths, rails and
+one-way arrows stay the basemap's. Not in a drive, not on the black or the classic palette.
+
+**Traffic lights** (`GLights`, `GoogleLights`). The tiles of zoom 18 and 19 mark a light as a symbol
+without words or type in one letter style (17164). Where the phone holds such a tile, the browse map's
+lights stand at Google's points instead of at the middle of OpenStreetMap's nodes, which at a junction
+of three streets can be the grass inside it; elsewhere, and in a drive, the mapped ones stay. No request
+of its own.
+
+**Names of waters, and lines that are no roads** (`GoogleWays`). The tiles under zoom 17 carry the
+names of waters as words along a path (no type, a water's letter style). They are written along the
+water in the face, ink and halo of the basemap's own water names, which go off while the far level fills
+the screen (`maxzoom` just past the whole zoom). Japan's railways, which its tiles number on their own
+(1028 with 1029: private and city lines, JR with 1031, Shinkansen with 1032), are drawn in Google's look
+and the basemap's rails go where they came. Other railways, ferries and footpaths are read but stay the
+basemap's: Google's screen leaves some out that its tiles hold, and the tiles lack some it shows. Dials
+`googleWaterNames` (on), `googleRailJp` (on), `googleWays` (off).
+
+**Street names** (`GStreetNames`, `GoogleNames`, dial `googleStreetNames`, on). From tile zoom 13 the
+tiles mark each place a street's name may stand as a word on a short path. The names are written there
+(a path too short for its letters is run on at both ends, a name is not written again within 200 dp of
+itself in a tile), each in the face, size, ink and halo of the basemap's own name of that class. The
+basemap's street name layers end while the level in use fills the screen. Not in a drive. Road numbers
+stay the basemap's.
+
+**Streets up close** (`GStreets`, `GoogleStreets`, dial `googleStreets`, on). The tiles of zoom 17 and
+up hold the street as shapes: pavement and sidewalks, one shape a crosswalk bar, lane and center lines,
+arrows, bike, bus and parking lanes, painted islands (most of the paint only in the United States),
+tracks, footpaths, and the arrows of one-way streets, each with its bridge level (field 4; under
+the ground is left out). From map zoom 16 they are drawn over the basemap's roads and Vela's street
+paint, by level, with Google's colors by day and night; the house outlines lie over the streets on the
+ground and under raised ones. At rest, when the close level fills the screen and no tile of it has
+streets as mere lines, the basemap's road layers and Vela's paint and pavement end just past the whole
+zoom in use (`maxzoom`), and come back on the camera step that leaves it. Not in a drive, not on the
+black or the classic palette. No request of its own.
+
+**Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
+brings the tiles the view lacks, half a screen more on each side, the other level and the next zoom.
+It is sent only when the view itself lacks a tile. In a drive, or once the camera has followed
+something for 5 s, only tiles of zoom 15 or less are asked for, one screen further each way, at most
+one request in 20 s (3.9).
+
+**What nobody can see is not drawn.** At rest from zoom 15, flat and not in a drive, the layers under a
+level that fills the screen are switched off by `minzoom`, which lays out no tile again. They come back
+on the camera step before the level's border or another whole zoom reaches the screen. Buildings
+and water stay on, because taps ask for them. Dial `googleGroundCover` 0 draws everything. On a Moto g
+2025 a flat pan ran at 120 frames a second with it and 114 without at zoom 17, 118 and 113 at zoom
+18 (3 takes each, hardly more than their spread).
+
+### 6.6 Google's places and names
+
+`ui/map/GooglePlaces` (the switch of 6.5, and the dial `googleTilePlaces`) takes the places and names out
+of the tiles 6.5 fetches and keeps. The tile level of the view decides which place shows, the tile's rank
+the placement order, the tile's lines the label: the app's language, then the place's own script at
+0.9 of the size.
+
+- **Cost.** None of its own. `maybeLoadAmbientPois` hands the view to the tiles first and runs the
+  nearby searches or the open places only when they cannot help. `GoogleAreas` says so (`report(null)`) offline, after
+  a refusal, over satellite imagery, on another look than Vela's, and for a tile that is missing or not understood.
+  Low data, "Use Vela without Google", "Show places" off and "Look up tapped places on Google" off
+  never wait for tiles. It goes over the pick in "Place icons on the map", which draws again wherever
+  no tile lies.
+- **Kinds** (`GPlaces.lookOf`). The style sheet of Google's web map names an icon for each of 102 type
+  numbers. The table was checked against the names of 180 type chains in 1,676 tiles of 63 places on
+  all continents. An unknown number wears its family's plain pin and is logged once (`VelaAreas`).
+- **Pins** (`PlacePins`, `PoiGlyphs`). The signs are vector paths drawn for Vela after the look of the pins
+  on Google's map, one color a family by day and by night. No picture or font of Google's is used. The
+  open data's places wear the same signs; fire stations, police, post offices, cash machines,
+  cemeteries, libraries, stadiums, event venues, aquariums, zoos, airports and ferry terminals got a
+  look of their own. A pin of the rarer kinds is drawn when a map first needs it.
+- **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the type of the
+  basemap's own names; parks and plazas; stations, piers, cable cars and airport terminals with a badge
+  (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. A station shows the marks
+  of its operators and the plain square in one row, in the tile's order (`GPlaces.stationLook`, by the
+  letter style of the pictures before its name): National Rail, London Underground, Overground and
+  Elizabeth line, New York's MTA and PATH, Amtrak, JR, Tokyo Metro and Toei. The marks are vector paths
+  in the code, the rows grow at zoom 13, 14 and 15, and the name keeps clear of the row. Those style
+  numbers can move with the format too; a row that lacks the station's own type is not believed, and the
+  station wears the one mark of its type. Water and island names
+  carry only a letter style number, which can move with the format; then the basemap's stay. Bus stops,
+  countries, states, rivers, street names and house numbers stay Vela's.
+- **Which places.** The first 260 by tile rank, stations counted apart (200): they rank over every museum,
+  hospital and hotel, and in Paris at tile zoom 14 they were 330 of 484 names. The tiles one zoom finer,
+  asked for anyway, add the places whose own start zoom is at or under the view's (`GPlaces.finer`: by id,
+  and not under a name already standing within its width, 60 at most). Up to tile zoom 13 a place the
+  view's tiles mark as stepped back (field 12 = 4) is left out (`GPlaces.standing`).
+- **Order.** Pins are placed by the zoom from which Google shows each (`31 - style / 512`), not by tile
+  rank, so a pin seen further out keeps its room when one zooms in. MapLibre places the later of two
+  features with one sort key first, so the upload goes in reverse order (`GooglePlaceLayers.uploadOrder`).
+- **Name side.** Where the tile names a side (the second text block's field 4: 2 right, 3 left) the name has
+  that one place, in a layer of its own (`vela-ambient-side`), because MapLibre takes an anchor from the
+  data only without variable anchors. The other names keep the four places.
+- **Landmarks and station signs** (`GPictures`, `GooglePictures`, dial `googlePictures`, on). A record's type
+  chain names Google's own picture: a drawing for a landmark (four layers, one color each) or a system's
+  sign for a station (a container and its mark). `gtiles/pictures.tsv` holds 1,087 type codes with the
+  layer names and colors, read out of Google's style sheet. The pictures are fetched from Google's icon
+  address the first time one is on the map and kept in the app's files; none is in the app. A landmark
+  stands in the areas' layer with its name under it; a sign takes the place of Vela's plain station
+  badge (the marks Vela draws itself stay). Vela's own stop badge still wins beside a mapped rail stop.
+- **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
+  basemap's points, stations and parking lots are filtered out with `within`; their sources hold
+  nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by
+  `minzoom` (`OFF_ZOOM`), which lays nothing out; transparent names would keep their room. The rectangle
+  stays while it holds the screen. Outside it, and while a tile is missing, everything stays. A
+  station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures. In
+  a drive, on a route and with a result list up there is no rectangle.
+- **Dots** (`GPlaces.dots`). In Google's app the small dots are mostly the places its next zoom adds. So the
+  finer tiles under the view (tile zoom 17 to 19) give, per tile of the view, the places with a dot
+  look and a score from 280, the best known first, `28 / their number` of them. They come with the
+  view's request; when only they are missing (more than a third) one more request follows after the
+  pins stand.
+- **Tap** (`openTilePlace`). The page opens by the tile's id: `placeDetails` asks `placeByIdUrl` once and falls
+  back to the name only without an answer. The title becomes the name in the app's language, and
+  the name in the place's own script stands on a line under it (`Place.nativeName`, any place that
+  has one). Waters and islands have no id and open like any map label.
+- **Drawing.** A place's sort key has three steps, and the points lie in tiles of zoom 15, because every key
+  and every tile is a draw call of its own. The upload goes out in two pieces between frames.
+- While the map follows a moving car the places read last stay; past their rectangle Vela's own show.
 
 ---
 
@@ -12216,9 +12590,8 @@ The map:
   does: the live map in `CarLiveLayers.install`, the snapshot path with `MapSnapshotter.addImage`
   once the snapshotter is built (a JSON style has loaded by then) and again when a style from a
   URL finishes loading. `PoiIcons.mapMarkers` draws them at the car's density (`mapDpi`, the
-  host's surface dpi) at the size the phone's map gives them in dp: the phone's marker is 100 by
-  92 px at the phone's own density, so beside a 420 dpi phone a 160 dpi head unit gets 39 by 36
-  px, shown at the layers' `icon-size` 0.8. They are gray backed, never the satellite white.
+  host's surface dpi) at the phone's size in dp (32 by 33 with the shadow). They are the day look in both
+  themes: the car repaints its loaded style at dusk and keeps its images.
 - The snapshotter cannot add a layer or a source, so the layers the phone's `ensureLayers` adds
   to Liberty at runtime are written into the patched style's JSON before it loads (`CarStyle.inject`):
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
@@ -12597,8 +12970,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Other Google addresses: `reviewFeedEndpoint`, `searchReviewsUrl` (`{HL} {REQPLD}`),
   `searchReviewsPayload` (`{FID} {TOKEN}`), `searchPopularTimesUrl` (`{QUERY} {HL} {GL}`),
   `streetViewSearchUrl`, `streetViewPanoUrl` (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`),
-  `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
-  MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
+  `streetViewThumbUrl` (`{PANOID} {YAW}`), `mapTilesUrl` (`{BPB}`, 3.9), `placeByIdUrl` with `placeByIdPb`
+  (`{FID} {SPAN} {LNG} {LAT}`, 6.6), `trafficTileUrl` and
+  `satelliteTileUrl` (`{z} {x} {y}`, filled by MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
   `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
@@ -12918,6 +13292,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |
+| `googleGroundCover` | 1 | switch | remote+adb | `GoogleAreas.kt` | at rest the layers under Google's ground are switched off while it fills the screen (6.5); 0 draws them all |
 | `googleKeepFill` | 1 | switch | remote+adb | `NamingDials.kt` | such a keep that the built hybrid route still has no step for goes in as a keep step at Google's point, with the open router's lanes at that junction (4.2, Stretches); 0 sends the route out as it was stitched |
 | `googleKeepFillAheadM` | 150 (`GoogleKeepFill.AHEAD_M`) | 0 to 400 | remote+adb | `NamingDials.kt` | meters past Google's point that a name change is the keep's road, and a straight-on step is moved back to the point to become the keep |
 | `googleKeepFillLaneM` | 200 (`GoogleKeepFill.LANE_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters along the line from Google's point that the open router's junction may be for its lanes to be the keep's |
@@ -12926,9 +13301,20 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer); also the end of the departure's stretch left out for the same reason |
 | `googleLatinDepartM` | 100 (`GoogleLatinNames.DEPART_M`) | 30 to 1000 | remote+adb | `NamingDials.kt` | meters of line the departure's street must share with a street Google names, by its departure or a step, to take that street's Latin name (4.2, LineNamer) |
 | `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin, and the departure's street, record Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
+| `googlePictures` | 1 | switch | remote+adb | `GooglePictures.kt` | Google's pictures for landmarks and station signs (6.6); 0 shows pins and plain badges |
+| `googleRailJp` | 1 | switch | remote+adb | `GoogleWays.kt` | Japan's railways as Google's tiles number them (6.5); 0 leaves them to the basemap |
 | `googleReqLog` | 0 | switch | adb-only | `VelaApp.kt` | logs every Google request's kind and host/path under `VelaGoogleReq` (without query parameters); read at launch |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
+| `googleRoadsFar` | 1 | switch | remote+adb | `GoogleRoads.kt` | Google's own roads from zoom 9 to 15.5 out of its tiles (6.5); 0 keeps the basemap's |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
+| `googleStreetNames` | 1 | switch | remote+adb | `GoogleNames.kt` | street names written where Google's tiles put them (6.5); 0 keeps the basemap's |
+| `googleStreets` | 1 | switch | remote+adb | `GoogleStreets.kt` | Google's streets up close out of its tiles (6.5); 0 keeps the basemap's roads and Vela's paint |
+| `googleTileFormat` | 807 (`GTileRequest.BUILT_IN`) | only a higher one counts | remote+adb | `GTileSource.kt` | the format number Google's vector tiles are asked with until the Maps page names a newer one (3.9) |
+| `googleTilePlaces` | 1 | switch | remote+adb | `GooglePlaces.kt` | places and names off Google's tiles (6.6); 0 leaves the place icons to "Place icons on the map" |
+| `googleTiles` | 1 | switch | remote+adb | `GTileSource.kt` | asks Google for vector tiles; 0 asks for none, and kept ones go on being drawn (3.9) |
+| `googleTilesPerAsk` | 96 (`GTileRequest.MAX_TILES`) | 1 to 96 | remote+adb | `GTileSource.kt` | tiles in one request at most (3.9) |
+| `googleWaterNames` | 1 | switch | remote+adb | `GoogleWays.kt` | names of waters along their course out of Google's tiles (6.5); 0 leaves them to the basemap |
+| `googleWays` | 0 | switch | remote+adb | `GoogleWays.kt` | 1 draws the railways, ferries and footpaths of Google's tiles in place of the basemap's (6.5) |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
@@ -12986,8 +13372,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openFarNameAlone` | 1 | switch | remote+adb | `OpenFarName.kt` | without Google, close in, Photon's first hit opens on its own when it is named as typed, is a settlement or an area, and is far from the view, and an area opened on its own, close in or over a wide view, is framed whole by its box or its kind (5.6, Without Google); 0 lists it, and a wide view's area opens as any place |
 | `openFarNameKm` | 40 (`OpenFarName.MIN_KM`) | 0 to 2000 | remote+adb | `OpenFarName.kt` | the least distance from the view's center at which `openFarNameAlone` opens a hit, and within which one of Vela's own places named as typed keeps the list; the view's height counts when it is more (5.6) |
 | `openGenericBlockTop` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | a generic place (default, health) keeps its icon only in its block's top this many (5.3) |
-| `openGenericHideRank` | 120 (`GENERIC_HIDE_RANK`) | 10 to 1000 | remote+adb | `VelaMapView.kt` | a generic place ranked past this in its 400 m cell is not drawn |
-| `openGenericMinProminence` | 4 | 0 to 15 | remote+adb | `VelaMapView.kt` | a generic place this prominent is exempt from both generic rules |
+| `openGenericMinProminence` | 4 | 0 to 15 | remote+adb | `VelaMapView.kt` | a generic place this prominent is exempt from the generic rule |
 | `openIconCapClose` | 16 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z18.5 |
 | `openIconCapMax` | 40 | 1 to 200 | remote+adb | `VelaMapView.kt` | icons per block from z19.5 |
 | `openIconCapNear` | 8 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z17.5 |
@@ -13013,7 +13398,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
 | `overpassOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Overpass request; every caller gets null, as when every mirror failed |
-| `paintedRoads` | 0 | 1 or 2, else off | adb-only | `VelaMapView.kt` | the painted-roads test layers: 1 the baked file, 2 built on the phone |
+| `paintedRoads` | unset | 0, 1 or 2 | adb-only | `StreetPaintEffect.kt` | the street paint's source instead of its setting: 0 none, 1 the baked file, 2 made on the phone |
 | `parkBtMovingSec` | 5 (`ParkWatch.MOVING_FRESH_S`) | 1 to 120 | remote+adb | `AutoParking.kt` | a moving fix of Vela's this fresh when the car's Bluetooth drops is a glitch mid-drive and saves nothing; an older one leaves it to a new fix |
 | `parkBtTest` | 0 | switch | adb-only | `CarBluetoothReceiver.kt` | lets a test broadcast run the parking save path |
 | `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |

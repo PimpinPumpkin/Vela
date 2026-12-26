@@ -855,6 +855,7 @@ class MapViewModel @Inject constructor(
             androidx.compose.runtime.snapshotFlow { app.vela.ui.MapPoiPrefs.placesSource.value to app.vela.ui.GoogleFree.on.value }
                 .drop(1).collect { onPoiPrefsChanged() }
         }
+        viewModelScope.launch { GooglePlaces.found.collect { onTilePlaces(it) } }
         viewModelScope.launch {
             _state.map { it.navStarved }.distinctUntilChanged().collect { app.vela.diag.TripNote.add(if (it) "gps: no usable fix" else "gps: fixes back") }
         }
@@ -3498,6 +3499,7 @@ class MapViewModel @Inject constructor(
                         if (qn.length < 3) emptyList()
                         else _state.value.ambientPois
                             .filter { p ->
+                                if (p.mapLabel != null) return@filter false // a name off the map's tiles has no rating or address to make a row of
                                 val cat = p.category?.lowercase() ?: ""
                                 (cat.isNotEmpty() && (cat.contains(qn) || (cat.length >= 4 && qn.contains(cat)))) ||
                                     p.name.lowercase().contains(qn)
@@ -4995,14 +4997,15 @@ class MapViewModel @Inject constructor(
             // A reply can carry the count and still lack popular times the place has (seen on the 4a).
             // With `searchPopularTimes` off that retries whenever popular times are missing; on, the
             // Search page fills them in, so only a stripped reply (no count) is retried.
-            fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null)
+            // Asked by its id (a place off the map's tiles) the first answer is this place's own and final: a town has no count to wait for.
+            fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null || (p.mapLabel != null && f.name != null))
             val fidKey = p.featureId
             val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, PlaceCacheDials.detailsMs()) }
             // Each reply is shown as it lands; only popular times wait on the retries.
             var focused = if (cachedDetails == null && tuneOn("nativeDetails")) focusedSearch()?.also { mergeDetails(p, it) } else null
             // Popular times come from the Search page below, so a reply with its count and no week is
             // final for the retries: they exist for a stripped reply, and each is a request plus a wait.
-            fun retryFor(f: app.vela.core.model.PlaceDetails?) = f?.popularTimes == null && (!searchWeekOn() || !complete(f))
+            fun retryFor(f: app.vela.core.model.PlaceDetails?) = f?.popularTimes == null && !(p.mapLabel != null && complete(f)) && (!searchWeekOn() || !complete(f))
             if (placeTries() >= 2 && cachedDetails == null && tuneOn("nativeDetails") && retryFor(focused)) {
                 delay(placeRetryWait(1))
                 if (_state.value.selected?.id != p.id) return@launch
@@ -5074,6 +5077,10 @@ class MapViewModel @Inject constructor(
             val sel = st.selected
             if (sel?.id != p.id) st else st.copy(
                 selected = sel.copy(
+                    // A place off the map's tiles opens with the map's words, which can be in its own language: the page takes the name in the app's.
+                    name = (if (sel.mapLabel != null) d.name?.trim()?.ifEmpty { null } else null) ?: sel.name,
+                    nativeName = sel.nativeName ?: d.nativeName,
+                    placeType = sel.placeType ?: d.placeType,
                     popularTimes = sel.popularTimes ?: d.popularTimes,
                     editorialSummary = sel.editorialSummary ?: d.editorialSummary,
                     ownerDescription = sel.ownerDescription ?: d.ownerDescription,
@@ -10542,7 +10549,7 @@ class MapViewModel @Inject constructor(
      * bare map only (no results / open place / nav / replay), debounced, re-queried on a real pan
      * OR zoom change.
      */
-    private fun maybeLoadAmbientPois(center: LatLng, zoom: Double, viewRadiusMeters: Double = 0.0, settled: Boolean = false) {
+    private fun maybeLoadAmbientPois(center: LatLng, zoom: Double, viewRadiusMeters: Double = 0.0, settled: Boolean = false, tiles: Boolean = true) {
         // Nothing of the map can be seen (the search page, Settings): no fan-out starts and nothing
         // paints under the page. The view is asked for once the map shows (AmbientHold).
         val owedBefore = ambientHold.owed
@@ -10552,6 +10559,15 @@ class MapViewModel @Inject constructor(
             if (!owedBefore) android.util.Log.d("VelaAmbient", "map hidden: fan-out held until the map shows")
             return
         }
+        // Google's own tiles come first (GooglePlaces, SPEC 6.6): the map fetches them for its ground anyway, so the places of a new area cost no request of
+        // their own. This pass runs when they say they cannot help (onTilePlaces), when they are switched off, and offline.
+        if (tiles && GooglePlaces.wanted(zoom)) {
+            tileView = Triple(center, zoom, viewRadiusMeters); tilesAsked = true; tilesFailed = false
+            val ready = GooglePlaces.latest?.takeIf { it.holds(center, zoom) }
+            if (ready != null) paintTilePlaces(ready) else GoogleAreas.refresh()
+            return
+        }
+        tilesAsked = false
         val s = _state.value
         // "Both" places setting with the open layer covering the view: Google is a top-up, not the
         // paint, so nothing (not even the cache) goes on the map until the view has properly
@@ -10561,7 +10577,7 @@ class MapViewModel @Inject constructor(
             ambientJob?.cancel()
             ambientJob = viewModelScope.launch {
                 delay(AmbientDials.bothSettleMs())
-                maybeLoadAmbientPois(center, zoom, viewRadiusMeters, settled = true)
+                maybeLoadAmbientPois(center, zoom, viewRadiusMeters, settled = true, tiles = tiles)
             }
             return
         }
@@ -10733,6 +10749,44 @@ class MapViewModel @Inject constructor(
             // over paints instantly (unmetered connections only - it's ~4 extra fan-outs).
             prefetchAmbientNeighbors(center, span, zoom)
         }
+    }
+
+    /** The last view the tiles were asked about, whether their answer is still out, and whether the pass above has taken over since. */
+    private var tileView: Triple<LatLng, Double, Double>? = null
+    private var tilesAsked = false
+    private var tilesFailed = false
+
+    /** Google's tiles answered for the view at rest: their places, or null when they cannot help and the pass above takes the view. */
+    private fun onTilePlaces(found: GooglePlaces.Shown?) {
+        if (found != null) { paintTilePlaces(found); return }
+        if (!tilesAsked && (tilesFailed || _state.value.ambientPois.none { it.mapLabel != null })) return // the pass above has the view already
+        val (center, zoom, radius) = tileView ?: return
+        tilesFailed = true
+        maybeLoadAmbientPois(center, zoom, radius, tiles = false)
+    }
+
+    private fun paintTilePlaces(found: GooglePlaces.Shown) {
+        val s = _state.value
+        if (s.navigating || s.replaying || s.streetView != null || s.streetViewLoading || s.results.isNotEmpty()) return
+        tilesAsked = false; tilesFailed = false
+        ambientJob?.cancel()
+        prefetchJob?.cancel()
+        lastAmbientCenter = null
+        val civic = app.vela.ui.MapPoiPrefs.showCivic.value; val stations = app.vela.ui.MapPoiPrefs.showTransit.value
+        val shown = found.places.filter { p ->
+            val l = p.mapLabel ?: return@filter true
+            if (l.kind == "STATION") stations else civic || (l.kind != "PLACE" && l.kind != "AREA" && l.kind != GooglePlaces.DOT) || PlacePins.kindOf(l.look) !in CIVIC_GROUPS
+        }
+        GooglePlaces.painted = found
+        // No "covers the view" here: the basemap's points leave by the tiles' own rectangle (GooglePlaceLayers), so the rest of the screen keeps them.
+        _state.update { it.copy(ambientPois = withRecentlyViewed(shown), ambientClosed = emptyList(), ambientCoversView = false) }
+    }
+
+    /** A tap on a place off Google's tiles: its page opens by its id at once, whatever its name is. A water or an island has none and is looked up by name. */
+    fun openTilePlace(p: Place) {
+        val kind = p.mapLabel?.kind
+        if (p.featureId == null) { onPoiTap(p.name, p.location, if (kind == "WATER") "lake" else if (kind == "ISLAND") "island" else null); return }
+        selectPlace(p)
     }
 
     /** The place the user just had OPEN (sheet since dismissed), pinned into ambient paints for a couple of minutes so
@@ -11154,6 +11208,8 @@ class MapViewModel @Inject constructor(
                 ),
             )
         }
+        // The streets' paint of the area, kept on the phone beside its tiles.
+        if (app.vela.ui.StreetPaint.on.value) viewModelScope.launch(Dispatchers.IO) { StreetPaintFeed.supply(appContext).saveArea(doubleArrayOf(s, w, n, e)) }
         // The region part: routing, places, the region's map and building outlines only come
         // whole, so it is the user's choice on the picker's card, not a silent extra.
         if (withRegion) {
@@ -11773,8 +11829,19 @@ class MapViewModel @Inject constructor(
             // Fetch/merge visibility: like flock's diag line, "controls don't show" reports are
             // only diagnosable when the pipeline says what it actually produced.
             android.util.Log.i("VelaControls", "fetched=${res.size} merged=${merged.size} kept=${kept.size}")
-            if (navRoute != null) app.vela.diag.TripNote.add("signs: view fallback, ${kept.size} on the route of ${res.size} in view")
-            _state.update { it.copy(trafficControls = kept) }
+            if (navRoute != null) {
+                app.vela.diag.TripNote.add("signs: view fallback, ${kept.size} on the route of ${res.size} in view")
+                _state.update { it.copy(trafficControls = kept) }
+                return@launch
+            }
+            // The lights stand where Google's do once its tiles are here; until the box is left, each new tile may bring more.
+            var shown: List<app.vela.core.data.TrafficControl>? = null
+            app.vela.ui.map.GoogleAreas.tilesCame.collect {
+                if (_state.value.navigating && nav.corridorControlsActive) return@collect
+                val settled = withContext(Dispatchers.Default) { GoogleLights.settle(kept, s, w, n, e) }
+                if (settled != shown) { shown = settled; _state.update { it.copy(trafficControls = settled) } }
+                delay(GoogleLights.SETTLE_MS) // several tiles come at a time
+            }
         }
     }
 
