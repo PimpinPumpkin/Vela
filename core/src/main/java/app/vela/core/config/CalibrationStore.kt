@@ -276,6 +276,9 @@ class CalibrationStore @Inject constructor(
                 tuningCanary = (o["tuningCanary"] as? JsonObject)?.mapNotNull { (k, v) ->
                     (v as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { k to it }
                 }?.toMap() ?: d.tuningCanary,
+                sources = (o["sources"] as? JsonObject)?.mapNotNull { (id, v) ->
+                    (v as? JsonObject)?.mapNotNull { (key, x) -> (x as? JsonPrimitive)?.content?.let { key to it } }?.toMap()?.let { id to it }
+                }?.toMap() ?: d.sources,
                 statusClosedWords = wordMap("statusClosedWords"),
                 statusOpenWords = wordMap("statusOpenWords"),
                 transitCategoryWords = wordList("transitCategoryWords"),

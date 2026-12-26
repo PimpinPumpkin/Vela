@@ -84,6 +84,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
+- Open and closed are judged on the place's own clock, so hours read right for a place in another
+  time zone.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
@@ -140,6 +142,17 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
   way" under half a minute), least detour first.
+- A theme park shows the wait at its rides, from ThemeParks.wiki and Queue-Times.
+- "Parking nearby" shows how many spaces are free in many car parks in Germany, Hong Kong and Singapore.
+- Gas stations in Portugal show the prices they report to the state.
+- Gas stations in Italy, France, Austria, Croatia, Slovenia, Denmark, Chile, Mexico, Australia and New
+  Zealand show the prices of the lists there, with who published them.
+- "Parking nearby" shows what a booked stay costs in the US and Canada, the price of an hour in Paris, and
+  the free spaces in Ghent, Basel, Bologna, Nantes and Strasbourg.
+- Gyms of a few chains and many libraries and museums in Europe show how full they are right now.
+- What a place page lacks (a rating, hours, photos, a phone number) can come from other
+  sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
+  Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a
@@ -231,7 +244,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   gets them during the drive, usually within 20 seconds.
 - "How much the voice says": Everything, Brief (each turn once, no street name), or Highway exits
   only (quiet in town; speaks for exits, forks and turns taken at speed).
-- A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
+- A bottom bar with time left, distance and arrival time, read in the destination's own time zone
+  with its name when that differs from the phone's ("12:44 AM PST"). Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
 - Drive options at the top of the step list, one row that opens on a tap and names what is set:
@@ -349,8 +363,13 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Start a trip for a leg-by-leg guide that speaks each leg and moves on at its end. It keeps going
   in a pocket, with the leg and the stops left in a notification and a heads-up at the stop before
   yours.
-- Tap a stop on the map for its departure board, with a countdown, a Live mark and each run's stop
-  list.
+- Tap a stop on the map for its departure board: all lines in one list by time, with minutes, delays,
+  platforms and each run's stop list. Filter it by line, or look back at what has left.
+- Live times straight from the operator in Vienna, Stockholm, Switzerland, Singapore, Hong Kong and London,
+  for trains in Belgium and for Amtrak. A lettered stop, such as "Euston Station (Stop E)", lists its own
+  buses only.
+- The board comes from open transit data at once, and Google fills what that lacks: missing lines, live
+  times, crowding and line colors.
 - A station served by several transit feeds, or listed one platform per direction, is one icon
   whose board has every line, and a train two feeds both list shows once. A bus or tram stop in
   the street beside it keeps its own icon and its own departures.
@@ -485,6 +504,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   is and when you parked. "Parking history" keeps past spots. When a drive ends, the arrival card
   offers to save the spot too. "Parking button" off hides the button while no spot is saved, and
   the arrival card stops offering it.
+- "Parking nearby", in the parking button's menu, lists the public garages and lots around the
+  middle of the map, with the walk to each and, where OpenStreetMap knows, the number of spaces and
+  whether it costs money. With no spot saved, hold the button for the menu. A car park's page has
+  the same list around it.
 - "Save where I park" (off by default) saves the spot by itself after a drive: when you walk
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.

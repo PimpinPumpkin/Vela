@@ -111,6 +111,11 @@ interface MapDataSource {
      *  Best-effort — returns empty if unavailable. */
     suspend fun reviews(featureId: String): List<Review> = emptyList()
 
+    /** A transit stop's departure board as Google's own page for it lists it, from two plain requests:
+     *  the page, and the place data it names. Null when either answer is not what a browser gets (the
+     *  hidden page can still try); an empty board when Google has none for the stop. */
+    suspend fun stopBoard(featureId: String): app.vela.core.model.StopDepartures? = null
+
     /** The first page of the place's review feed in ONE request (the RPC the Reviews tab of Google's
      *  own place page makes), in [hl]'s language. Null on failure; `limited` when Google is serving
      *  its limited view. */
