@@ -403,7 +403,8 @@ fun StreetViewScreen(
     }
 
     val ctx = LocalContext.current
-    val link = pano?.let { streetViewShareLink(it.panoId, it.lat, it.lng) }
+    val shared = place.takeIf { atPlace }
+    val link = pano?.let { streetViewShareLink(it.panoId, it.lat, it.lng, shared?.name, shared?.at) }
     val sendLink: () -> Unit = {
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, link)
         if (link != null) runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null)) }

@@ -20,4 +20,12 @@ class StreetViewSheetTest {
     @Test fun `share sends Google's link to the panorama`() {
         assertEquals("https://www.google.com/maps/@?api=1&map_action=pano&pano=abc&viewpoint=38.5,-121.7", streetViewShareLink("abc", 38.5, -121.7))
     }
+
+    @Test fun `another provider's picture shares coordinates, not a Google link`() {
+        assertEquals("geo:38.5,-121.7?q=38.5,-121.7", streetViewShareLink("bing:123", 38.5, -121.7))
+        assertEquals(
+            "geo:38.6,-121.8?q=38.6,-121.8%28Some%20Cafe%29",
+            streetViewShareLink("bing:123", 38.5, -121.7, "Some Cafe", app.vela.core.model.LatLng(38.6, -121.8)),
+        )
+    }
 }

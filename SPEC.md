@@ -12392,8 +12392,8 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   and opens looking 10.4 degrees down. Top left says who took it and when; top right a menu (share,
   copy link) and close; the split button stands above the sheet. Back closes the dates, then the
   split, then the viewer.
-- **The sheet** (`StreetViewSheet`) names the spot, shares Google's link to the panorama, and says how
-  old the capture is beside "See more dates". Opened from a place, the place's own sheet (name,
+- **The sheet** (`StreetViewSheet`) names the spot, shares Google's link to the panorama (another provider's picture: the
+  place's `geo:` link), and says how old the capture is beside "See more dates". Opened from a place, the place's own sheet (name,
   address, save, Directions, Start, Share, its photo) stays until the first step, and its name stands
   in the picture over a pin while the spot is within 150 m (`PlaceBubble`). The place comes from the
   view model (`StreetViewFrom`), not through the map screen.

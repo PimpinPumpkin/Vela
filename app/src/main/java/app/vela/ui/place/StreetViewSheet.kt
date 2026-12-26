@@ -108,9 +108,11 @@ internal fun captureAge(year: Int?, month: Int?, nowYear: Int, nowMonth: Int): P
     }
 }
 
-/** What share sends: Google's own link to the panorama. */
-internal fun streetViewShareLink(panoId: String, lat: Double, lng: Double): String =
-    "https://www.google.com/maps/@?api=1&map_action=pano&pano=$panoId&viewpoint=$lat,$lng"
+/** What share sends: Google's own link to the panorama. Another provider's picture has its name in front of the id
+ *  ("bing:"; Google's ids hold no colon) and Google cannot open it: the place's coordinates link goes out, or the spot's. */
+internal fun streetViewShareLink(panoId: String, lat: Double, lng: Double, place: String? = null, at: LatLng? = null): String =
+    if (':' !in panoId) "https://www.google.com/maps/@?api=1&map_action=pano&pano=$panoId&viewpoint=$lat,$lng"
+    else app.vela.core.data.MapLinkParser.geoShareLink(at?.lat ?: lat, at?.lng ?: lng, place)
 
 /** A touch on a sheet stays on it: the picture under it must not turn. */
 private fun Modifier.keepTouches(): Modifier = pointerInput(Unit) {
