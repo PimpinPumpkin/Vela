@@ -15,7 +15,7 @@ import javax.inject.Singleton
  * one, so a biker or walker can navigate by feel — no need to look at the screen
  * or hear the TTS (handy with wind, traffic noise, or no earbuds). Fired by
  * [app.vela.core.nav.NavEngine] via `NavEvent.Haptic`. Honors the "Vibrate on
- * turns" setting (default on).
+ * turns" setting (default off).
  */
 @Singleton
 class Haptics @Inject constructor(
@@ -23,8 +23,7 @@ class Haptics @Inject constructor(
 ) {
     private val vibrator: Vibrator? = context.getSystemService()
 
-    /** Per-travel-mode toggle. Default = [defaultFor] (on everywhere except driving), unless the user
-     *  had explicitly turned the legacy global switch OFF — then it stays off until they set per-mode. */
+    /** Per-travel-mode toggle. Default = [defaultFor] (off), and a mode the user set keeps that choice. */
     private fun enabled(mode: TravelMode): Boolean {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val default = if (!p.getBoolean(KEY, true)) false else defaultFor(mode)
@@ -71,9 +70,10 @@ class Haptics @Inject constructor(
         /** Per-mode SharedPreferences key, e.g. "haptics_drive" / "haptics_bicycle". */
         fun keyFor(mode: TravelMode) = "haptics_${mode.name.lowercase()}"
 
-        /** Default per mode: on for walk/bike/transit (helpful hands-free by feel), OFF for driving —
-         *  in a car you already have the screen + spoken directions, so a buzz on every turn is noise. */
-        fun defaultFor(mode: TravelMode) = mode != TravelMode.DRIVE
+        /** Default per mode: off everywhere. Vibration on turns is opt-in (Settings > Navigation), and a
+         *  phone that buzzes on its own reads as a bug. A mode the user switched on keeps its choice. */
+        @Suppress("UNUSED_PARAMETER")
+        fun defaultFor(mode: TravelMode) = false
         val LEFTS = setOf(
             ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT,
             ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.UTURN,

@@ -308,7 +308,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   "Keep north up" holds every drive north-up.
 - "Navigation icon" is an arrow, a car, a UFO, a pirate ship or a rubber duck, with "Arrow size" and
   "Arrow colors". Tapping the arrow while navigating changes it on the spot.
-- "Vibrate on turns", "Keep screen on while navigating" and "Ask before ending navigation".
+- "Vibrate on turns" (one switch per travel mode, off by default), "Keep screen on while navigating" and "Ask before ending navigation".
 - A running drive shows over the lock screen, so the power button wakes the phone to the route.
   "Show the drive on the lock screen" turns that off.
 - "Wake the screen before each turn" (on by default) lights a dark screen as each turn comes near
