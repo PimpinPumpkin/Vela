@@ -834,8 +834,8 @@ decides when it draws and puts the browse buttons away while it does.
   neither the bake nor the Overpass parse carries it.
 - Offline, lights and signs need the region's road-features file, which only comes down while
   online ([chapter 8](08-offline.md#limits)).
-- The road-ahead bar has no incidents, because no keyless incident source works. It shows only
-  what OpenStreetMap maps, and lights are mapped more consistently than stop signs.
+- The road-ahead bar has no incidents. The next one ahead shows on a card under the turn card, where a
+  road agency publishes them ([chapter 5](05-routing.md)). The bar shows only what OpenStreetMap maps, and lights are mapped more consistently than stop signs.
 - The tap-to-stop figure compares the drive's calibrated remaining time with a fresh fetch, so
   the minutes are an estimate.
 - Walking and cycling lines are dashed, and a dashed MapLibre line takes no gradient, so they
