@@ -31,6 +31,16 @@ class StartPictureTest {
         assertFalse("another zoom", fits(shot(zoom = 15.0)))
     }
 
+    @Test fun `what keeps a view from being copied is named`() {
+        fun why(plain: Boolean = true, zoomOff: Double = 0.0, bearing: Double = 0.0) = StartPicture.whyNot(plain, true, false, zoomOff, 0.0, bearing)
+        assertEquals(null, why())
+        assertEquals("a hair off north is north", null, why(bearing = 359.999999))
+        assertEquals("turned", why(bearing = 4.0))
+        assertEquals("not the plain map", why(plain = false))
+        assertEquals("not at the opening zoom", why(zoomOff = -1.0))
+        assertEquals("the start did not open on the user", why(zoomOff = Double.NaN))
+    }
+
     /** A switch whose holder a worker makes while the screen composes cannot be read in that composition's snapshot. */
     @Test fun `a switch made meanwhile on another thread can be read for the picture`() {
         val screen = androidx.compose.runtime.snapshots.Snapshot.takeMutableSnapshot()

@@ -58,6 +58,11 @@ internal object StartPicture {
     /** The copy for the next start is taken this long after the map's first rest, so that late pins are in it. */
     private const val KEEP_MS = 3_000L
     private const val FADE_MS = 250L
+    /** A camera this close (degrees) has not moved, and a tilt or bearing this small is none. */
+    private const val SAME_DEG = 1e-7
+    private const val NO_TURN = 0.01
+    /** So many copies that fail after the view passed, then no more in this process. */
+    private const val MOST_TRIES = 3
 
     /** [at] lay at [x], [y] of the map's surface, at [zoom], north up. */
     class Shot(val key: String, val at: LatLng, val zoom: Double, val x: Float, val y: Float, val takenAt: Long, val map: Bitmap?)
@@ -68,6 +73,9 @@ internal object StartPicture {
     private var view: ImageView? = null
     /** No copy is taken (any more) in this process. */
     private var done = false
+    private var tries = 0
+    /** Why no copy was taken, as last logged. */
+    private var said = ""
     /** The zoom this start opened at; none for a start that did not open at the user. */
     private var opening = Double.NaN
     private var liftDue = false
@@ -208,28 +216,44 @@ internal object StartPicture {
         v.animate().alpha(0f).setDuration(FADE_MS).withEndAction { (v.parent as? ViewGroup)?.removeView(v); v.setImageDrawable(null) }.start()
     }
 
+    /** What keeps the view on the screen from being copied, or null. [zoomOff]: from the zoom the start opened at (NaN: it did not open on the user). */
+    internal fun whyNot(plain: Boolean, keyKnown: Boolean, covered: Boolean, zoomOff: Double, tilt: Double, bearing: Double): String? = when {
+        !plain -> "not the plain map"
+        !keyKnown -> "no look yet"
+        covered -> "a picture is still up"
+        zoomOff.isNaN() -> "the start did not open on the user"
+        abs(zoomOff) >= ZOOM_OFF -> "not at the opening zoom"
+        tilt > NO_TURN -> "tilted"
+        abs((bearing + 180) % 360 - 180) > NO_TURN -> "turned"
+        else -> null
+    }
+
+    private fun skipped(why: String) {
+        if (why != said) Log.i(TAG, "start picture not taken: $why")
+        said = why
+    }
+
     /**
      * The opening view stands: it is copied for the next start, once a process. The user's dot is off the map for the few frames
      * that takes, under a picture of the map with it, so nothing is seen of it. Only the usual surface view can be copied.
      */
     private fun take(mv: MapView, map: MapLibreMap) {
-        val style = map.style?.takeIf { it.isFullyLoaded } ?: return
-        val from = mv.renderView as? SurfaceView ?: return
+        if (done) return
+        val style = map.style?.takeIf { it.isFullyLoaded } ?: return skipped("the style is not loaded")
+        val from = mv.renderView as? SurfaceView ?: return skipped("no surface view")
         val cam = map.cameraPosition
-        val at = cam.target ?: return
-        if (done || !plain || key.isEmpty() || view != null || from.width <= 0 || !(abs(cam.zoom - opening) < ZOOM_OFF) ||
-            cam.tilt > 0.0 || cam.bearing != 0.0 || !from.holder.surface.isValid
-        ) {
-            return
-        }
-        done = true
+        val at = cam.target ?: return skipped("no camera target")
+        whyNot(plain, key.isNotEmpty(), view != null, cam.zoom - opening, cam.tilt, cam.bearing)?.let { return skipped(it) }
+        if (from.width <= 0 || !from.holder.surface.isValid) return skipped("the surface is not up")
+        if (++tries >= MOST_TRIES) done = true
         val where = LatLng(at.latitude, at.longitude)
         val spot = map.projection.toScreenLocation(at)
         val name = key
         runCatching {
             val first = Bitmap.createBitmap(from.width, from.height, Bitmap.Config.ARGB_8888)
             PixelCopy.request(from, first, { code ->
-                if (code != PixelCopy.SUCCESS || !style.isFullyLoaded || mv.isDestroyed) return@request
+                if (code != PixelCopy.SUCCESS) return@request skipped("screen copy failed ($code)")
+                if (!style.isFullyLoaded || mv.isDestroyed) return@request skipped("the map went away")
                 val dots = style.layers.filter { it.id.startsWith(DOT) && it.visibility.value != Property.NONE }
                 val blank = ImageView(mv.context)
                 blank.setImageBitmap(first)
@@ -242,16 +266,21 @@ internal object StartPicture {
                 frames(FRAMES + 2) {
                     val b = Bitmap.createBitmap(from.width, from.height, Bitmap.Config.ARGB_8888)
                     val c = map.cameraPosition
-                    if (!from.holder.surface.isValid || c.target?.latitude != at.latitude || c.target?.longitude != at.longitude || c.zoom != cam.zoom) {
+                    val now = c.target
+                    if (!from.holder.surface.isValid || now == null || abs(now.latitude - at.latitude) > SAME_DEG ||
+                        abs(now.longitude - at.longitude) > SAME_DEG || abs(c.zoom - cam.zoom) > SAME_DEG
+                    ) {
                         over()
-                        return@frames
+                        return@frames skipped("the view moved while it was copied")
                     }
                     runCatching {
-                        PixelCopy.request(from, b, { done ->
+                        PixelCopy.request(from, b, { result ->
                             over()
-                            if (done == PixelCopy.SUCCESS) keep(mv.context.applicationContext, Shot(name, where, cam.zoom, spot.x, spot.y, System.currentTimeMillis(), b))
+                            if (result != PixelCopy.SUCCESS) return@request skipped("screen copy failed ($result)")
+                            done = true
+                            keep(mv.context.applicationContext, Shot(name, where, cam.zoom, spot.x, spot.y, System.currentTimeMillis(), b))
                         }, main)
-                    }.onFailure { over() } // the surface went away in between
+                    }.onFailure { over(); skipped("screen copy failed ($it)") } // the surface went away in between
                 }
             }, main)
         }.onFailure { Log.w(TAG, "no start picture: $it") }

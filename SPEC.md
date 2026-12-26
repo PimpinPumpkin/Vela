@@ -7979,7 +7979,8 @@ A plain start opens with a picture of the last one (`ui/map/StartPicture`), so t
 
 - Once the opening view has stood for 3 s after the map's first rest, the surface is copied without the location dot, at most
   once a process and not when the kept copy is younger than 30 minutes. A still copy of the screen covers the map for the few
-  frames the dot is off. Not with `texture_render`, which has no surface to copy.
+  frames the dot is off. Not with `texture_render`, which has no surface to copy. A copy that fails or finds the view moved
+  is tried again at a later rest, three tries at most, and logcat (`VelaStart`) names what stopped it.
 - The next plain start lays the copy over the map view before its first frame, shifted to where its ground lies now. Only for the
   same app install, theme, map look, colors, language, screen, font size, place and house number settings, the same zoom, a place
   within 7% of the screen's width, and a copy at most a day old. No link, search, place, route, drive, satellite, traffic,
