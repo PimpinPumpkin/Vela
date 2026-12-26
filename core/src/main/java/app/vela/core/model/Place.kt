@@ -200,7 +200,13 @@ data class PlaceDetails(
 
 /** How Google's map draws a place (`core.gtiles.GPlaces`): its icon ([look]), its text as broken into lines ([text]; [local] the same in the place's script), its
  *  [rank] (higher is placed first), and for a town its importance ([size]). [kind] is a `GNameKind` name, or DOT for a small dot. */
-data class MapLabel(val kind: String, val look: String, val text: String, val local: String, val rank: Int, val size: Int)
+data class MapLabel(
+    val kind: String, val look: String, val text: String, val local: String, val rank: Int, val size: Int,
+    /** Where the tile writes the name: 2 right of the pin, 3 left, 0 wherever it fits. */
+    val side: Int = 0,
+    /** Google's zoom from which the place has its pin, 0 when unknown. */
+    val from: Float = 0f,
+)
 
 /** One business post: its text, when it was posted, an optional link and photo. */
 @Serializable

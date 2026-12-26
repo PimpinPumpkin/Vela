@@ -259,7 +259,7 @@ internal object GoogleAreas {
 
     private suspend fun work(style: Style, plan: GoogleAreasPlan.Plan, ask: Boolean, lang: String, country: String, names: Boolean, me: Int) {
         fun lacks(k: GTileKey) = tiles.lacks(lang, k)
-        fun places() { val found = GooglePlaces.read(tiles, plan.must, plan.dots, lang); main.post { if (me == pass) GooglePlaces.report(found) } }
+        fun places() { val found = GooglePlaces.read(tiles, plan.must, plan.dots, lang, plan.next); main.post { if (me == pass) GooglePlaces.report(found) } }
         var late = false // the view is there, the finer tiles with its dots are not: the pins do not wait for them
         val tid = android.os.Process.myTid()
         val prio = android.os.Process.getThreadPriority(tid)

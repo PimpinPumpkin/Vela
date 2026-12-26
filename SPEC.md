@@ -8827,6 +8827,17 @@ the placement order, the tile's lines the label: the app's language, then the pl
   (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. Water and island names
   carry only a letter style number, which can move with the format; then the basemap's stay. Bus stops,
   countries, states, rivers, street names and house numbers stay Vela's.
+- **Which places.** The first 260 by tile rank, stations counted apart (200): they rank over every museum,
+  hospital and hotel, and in Paris at tile zoom 14 they were 330 of 484 names. The tiles one zoom finer,
+  asked for anyway, add the places whose own start zoom is at or under the view's (`GPlaces.finer`: by id,
+  and not under a name already standing within its width, 60 at most). Up to tile zoom 13 a place the
+  view's tiles mark as stepped back (field 12 = 4) is left out (`GPlaces.standing`).
+- **Order.** Pins are placed by the zoom from which Google shows each (`31 - style / 512`), not by tile
+  rank, so a pin seen further out keeps its room when one zooms in. MapLibre places the later of two
+  features with one sort key first, so the upload goes in reverse order (`GooglePlaceLayers.uploadOrder`).
+- **Name side.** Where the tile names a side (the second text block's field 4: 2 right, 3 left) the name has
+  that one place, in a layer of its own (`vela-ambient-side`), because MapLibre takes an anchor from the
+  data only without variable anchors. The other names keep the four places.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
   basemap's points, stations and parking lots are filtered out with `within`; their sources hold
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by

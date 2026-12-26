@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 internal object GooglePlaces {
     private const val TAG = "VelaAreas"
     private const val MAX_PLACES = 260
+    private const val MAX_STATIONS = 200
     private const val MAX_DOTS = 120
     /** [MapLabel.kind] of a place that is only a small dot. */
     const val DOT = "DOT"
@@ -73,8 +74,9 @@ internal object GooglePlaces {
         found.tryEmit(s)
     }
 
-    /** Worker: the places of a level and the dots of the finer tiles [next], or null when a tile of the view is missing or not understood. */
-    fun read(tiles: GTileSource, level: GoogleAreasPlan.Level, next: List<GTileKey>, lang: String): Shown? {
+    /** Worker: the places of a level and the dots of the finer tiles [next], or null when a tile of the view is missing or not understood. [below]: the tiles one
+     *  zoom finer that are asked for anyway; the places Google already writes at this zoom out of them join ([GPlaces.finer]). */
+    fun read(tiles: GTileSource, level: GoogleAreasPlan.Level, next: List<GTileKey>, lang: String, below: List<GTileKey> = emptyList()): Shown? {
         if (lang != namesLang) { names.evictAll(); namesLang = lang }
         fun of(k: GTileKey): List<GPlace>? = names.get(k) ?: tiles.tile(lang, k)?.let(GTileDecoder::decode)?.let(GPlaces::of)?.also { names.put(k, it) }
         val view = level.view.map { of(it) ?: return null }
@@ -82,17 +84,30 @@ internal object GooglePlaces {
         val ring = level.wide.filter { it !in level.view }.map(::of)
         val whole = null !in ring
         val covered = if (whole) (level.view + level.wide).toSet() else level.view.toSet()
-        val all = GPlaces.merge(if (whole) view + ring.filterNotNull() else view)
+        val own = GPlaces.merge(if (whole) view + ring.filterNotNull() else view)
+        val more = GPlaces.finer(own, below.mapNotNull(::of).flatten(), level.z)
+        val all = if (more.isEmpty()) own else (own + more).sortedWith(compareBy({ -it.rank }, { -it.score }))
         val fine = next.mapNotNull { k -> of(k)?.let { k to it } }.toMap()
         val dots = GPlaces.dots(all, fine) { PlacePins.tileDot(it).isNotEmpty() }.take(MAX_DOTS)
-        return Shown(level.z, GoogleAreasPlan.boxOf(covered), covered, all.take(MAX_PLACES).map { placeOf(it) } + dots.map { placeOf(it, DOT) }, next.toSet(), GoogleAreasPlan.boxOf(level.view.toSet()))
-            .also { Log.i(TAG, "places: ${all.size} in ${covered.size} tiles z${level.z}, ${dots.size} dots in ${fine.size} of ${next.size} finer tiles") }
+        val standing = capped(GPlaces.standing(own, all, level.z))
+        return Shown(level.z, GoogleAreasPlan.boxOf(covered), covered, standing.map { placeOf(it) } + dots.map { placeOf(it, DOT) }, next.toSet(), GoogleAreasPlan.boxOf(level.view.toSet()))
+            .also { Log.i(TAG, "places: ${all.size} in ${covered.size} tiles z${level.z}, ${more.size} of them finer, ${dots.size} dots in ${fine.size} of ${next.size} finer tiles") }
+    }
+
+    /**
+     * The first [MAX_PLACES] of [all], which stands in the order of the tiles' ranks, stations counted apart. They rank over every museum, hospital and hotel,
+     * and a city has hundreds of their records: Paris at Google's zoom 14 has 330 stations of 484 names, and 28 of its 83 places went up.
+     */
+    internal fun capped(all: List<GPlace>): List<GPlace> {
+        var stations = 0
+        var others = 0
+        return all.filter { if (it.kind == GNameKind.STATION) stations++ < MAX_STATIONS else others++ < MAX_PLACES }
     }
 
     internal fun placeOf(g: GPlace, kind: String = g.kind.name) = Place(
         id = "gt:" + (g.id ?: "${g.title}@${(g.lat * 1e4).toInt()},${(g.lng * 1e4).toInt()}"),
         name = g.title, location = LatLng(g.lat, g.lng), featureId = g.id,
-        mapLabel = MapLabel(kind, g.look, (if (g.kind == GNameKind.PLACE && g.lines.isEmpty() && g.local.isEmpty()) GPlaces.broken(g.title) else g.lines).joinToString("\n"), g.local.joinToString("\n"), g.rank, g.size),
+        mapLabel = MapLabel(kind, g.look, (if (g.kind == GNameKind.PLACE && g.lines.isEmpty() && g.local.isEmpty()) GPlaces.broken(g.title) else g.lines).joinToString("\n"), g.local.joinToString("\n"), g.rank, g.size, g.side, g.from),
     )
 
     fun markerOf(p: Place): MapMarker? = p.mapLabel?.let { MapMarker(p.name, p.location, prominence = it.rank / 1000.0, google = it) }

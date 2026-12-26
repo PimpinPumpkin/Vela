@@ -193,17 +193,19 @@ object GTileDecoder {
         var style = -1; var rank = 0
         var main = emptyList<GText>(); var second = emptyList<GText>()
         var at: IntArray? = null; var path: IntArray? = null; var id: String? = null; var hidden: String? = null; var plain: String? = null
+        var side = 0; var back = false
         while (f.next()) when {
             f.isInt(11) -> style = f.v.toInt()
             f.isInt(5) -> rank = f.v.toInt()
+            f.isInt(12) -> back = f.v.toInt() == 4
             f.isMsg(1) -> main = texts(f.sub())
-            f.isMsg(2) -> second = texts(f.sub())
+            f.isMsg(2) -> { second = texts(f.sub()); val m = f.sub(); while (m.next()) if (m.isInt(4)) side = m.v.toInt() }
             f.isMsg(3) -> dig(f.sub(), 1, 1)?.let { p -> at = p.points().takeIf { it.size >= 2 }?.copyOf(2) }
             f.isMsg(4) -> dig(f.sub(), 1)?.let { p -> path = p.points().takeIf { it.size >= 4 } }
             f.isMsg(PLAIN_FIELD) -> plain = dig(f.sub(), 1, 2)?.text()
             f.isMsg(PLACE_FIELD) -> { id = dig(f.sub(), 20, 1, 1)?.text(); hidden = dig(f.sub(), 5)?.text() }
         }
-        return if (at == null && path == null) null else GName(type, style, rank, main, second, at, path, id, hidden, plain)
+        return if (at == null && path == null) null else GName(type, style, rank, main, second, at, path, id, hidden, plain, side, back)
     }
 
     private fun texts(m: Pb): List<GText> {

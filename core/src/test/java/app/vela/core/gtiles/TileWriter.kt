@@ -47,11 +47,12 @@ internal class TileWriter(val z: Int, val x: Int, val y: Int, val extent: Int = 
     fun name(
         vararg type: Int, at: IntArray? = null, path: IntArray? = null, first: List<Pair<String, Int>> = emptyList(), second: List<Pair<String, Int>> = emptyList(),
         rank: Int = 0, style: Int = 0, id: String? = null, hidden: String? = null, plain: String? = null,
+        side: Int = 0, back: Boolean = false,
     ) = apply {
         names += type to {
-            int(11, style); int(5, rank)
-            fun block(field: Int, l: List<Pair<String, Int>>) { if (l.isNotEmpty()) msg(field) { l.forEach { (t, s) -> msg(1) { text(1, t); int(4, s) } } } }
-            block(1, first); block(2, second)
+            int(11, style); int(5, rank); if (back) int(12, 4)
+            fun block(field: Int, l: List<Pair<String, Int>>, mark: Int = 0) { if (l.isNotEmpty()) msg(field) { l.forEach { (t, s) -> msg(1) { text(1, t); int(4, s) } }; if (mark > 0) int(4, mark) } }
+            block(1, first); block(2, second, side)
             at?.let { p -> msg(3) { msg(1) { points(1, p) } } }
             path?.let { p -> msg(4) { points(1, p) } }
             plain?.let { p -> msg(30096869) { msg(1) { text(2, p) } } }

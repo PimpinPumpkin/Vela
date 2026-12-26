@@ -28,6 +28,8 @@ object MapLayerOrder {
     const val ROUTE = "vela-route"
     const val ALT_ROUTE = "vela-alt-route"
     const val AMBIENT = "vela-ambient"
+    /** The ambient places whose name has the one side Google's tile names. */
+    const val AMBIENT_SIDE = "vela-ambient-side"
     const val AMBIENT_DOTS = "vela-ambient-dots"
     const val MARKERS = "vela-markers"
     const val CONTROLS = "vela-controls"
@@ -177,7 +179,7 @@ object MapLayerOrder {
         Group("traffic control claim", 145, setOf(CONTROLS_CLAIM)),
         Group("cameras", 150, CAMERA_BADGES + setOf("vela-flock-dir")),
         Group("transit line labels", 155, setOf("vela-transit-labels")),
-        Group("ambient places", 160, setOf(AMBIENT)),
+        Group("ambient places", 160, setOf(AMBIENT, AMBIENT_SIDE)),
         // Towns, waters, stations and car parks off Google's tiles, on and beside its pins.
         Group("Google's names", 160, prefixes = listOf("vela-gname-")),
         Group("open places", 165, prefixes = listOf("vela-places-")),
@@ -364,7 +366,7 @@ object MapLayerOrder {
         return GoogleGround(ids[ground], streets)
     }
 
-    fun openPlaces(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Above(it) } ?: Slot.Top
+    fun openPlaces(stack: LayerStack): Slot = stack.firstOf(AMBIENT_SIDE, AMBIENT)?.let { Slot.Above(it) } ?: Slot.Top
 
     fun openPlaceDots(stack: LayerStack, places: String): Slot = Slot.Below(routeFloor(stack) ?: firstLabel(stack) ?: places)
 

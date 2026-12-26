@@ -57,11 +57,24 @@ class GooglePlacesTest {
         assertTrue(s.holds(at, 11.4)); assertFalse("the next level", s.holds(at, 12.0)); assertFalse(s.holds(LatLng(at.lat, at.lng + 1), 11.4))
     }
 
+    @Test fun `the place shown from further out is placed first, and goes up last`() {
+        fun m(title: String, from: Float) = checkNotNull(GooglePlaces.markerOf(GooglePlaces.placeOf(GPlace(GNameKind.PLACE, "food", title, listOf(title), emptyList(), 10.0, 20.0, title, 9000, from = from))))
+        val order = GooglePlaceLayers.uploadOrder(listOf(m("near", 16f), m("far", 12f), m("mid", 14f)))
+        assertEquals(listOf(0, 2, 1), order.map { it.index })
+        assertTrue(GooglePlaceLayers.pinBand(12f, 9.0) < GooglePlaceLayers.pinBand(16f, 9.0))
+    }
+
     @Test fun `places are drawn in three steps, never against their rank`() {
         val ranks = listOf(23392, 19846, 18692, 14655, 13186, 12409, 12136, 10859, 7051, 6998, 6510, 6197, 4050) // the common ones
         val keys = ranks.map { GooglePlaceLayers.sortBand(it / 1000.0) }
         assertEquals(keys.sorted(), keys)
         assertEquals(listOf(0.0, 1.0, 2.0), keys.distinct())
+    }
+
+    @Test fun `stations counted apart do not crowd the museums off the map`() {
+        val all = (1..330).map { g("Station $it", "0x1:0x$it", GNameKind.STATION, "subway") } + (1..80).map { g("Museum $it", "0x2:0x$it", look = "museum") }
+        val kept = GooglePlaces.capped(all)
+        assertEquals(200, kept.count { it.kind == GNameKind.STATION }); assertEquals(80, kept.count { it.kind == GNameKind.PLACE })
     }
 
     @Test fun `the room for Google's places stays while it holds the screen`() {

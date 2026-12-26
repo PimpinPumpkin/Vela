@@ -30,6 +30,10 @@ class GText(val text: String, val style: Int)
 class GName(
     val type: IntArray, val style: Int, val rank: Int, val main: List<GText>, val second: List<GText>,
     val at: IntArray?, val path: IntArray?, val placeId: String?, val hidden: String?, val plain: String? = null,
+    /** Field 4 of the second text block: the side of its mark Google writes a place's name on, 2 right and 3 left; 0 when the tile says none. */
+    val side: Int = 0,
+    /** Field 12 is 4: Google steps the name back in this tile. It is set per zoom: a landmark may have it at tile 12 and not at 13, where Google draws it. */
+    val back: Boolean = false,
 ) {
     /** The words, line by line, without the icons. */
     val lines: List<String> get() = (main + second).map { it.text }.filter { it.isNotBlank() }

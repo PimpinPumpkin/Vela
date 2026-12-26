@@ -321,6 +321,7 @@ private fun basemapSrc(style: Style): String? = basemapSrc(StyleHost(style))
 
 private val localBasemapLayerIds = HashSet<String>() // the JSON layers re-pointed at it, re-attached after load
 private const val AMBIENT_LAYER = MapLayerOrder.AMBIENT
+private const val AMBIENT_SIDE_LAYER = MapLayerOrder.AMBIENT_SIDE
 private const val AMBIENT_DOT_LAYER = MapLayerOrder.AMBIENT_DOTS
 // Fraction of viewport grid-sample points that must sit on an OSM building for the (redundant) MS
 // footprint overlay to be HIDDEN. We measure AREA coverage, not feature COUNT: OSM building tiles are
@@ -631,7 +632,7 @@ private fun hideOpenTwins(map: MapLibreMap, style: Style, pois: List<MapMarker>,
     if (iconLayers.isEmpty()) return
     val screen = RectF(0f, 0f, map.width, map.height)
     val rendered = runCatching { map.queryRenderedFeatures(screen, *iconLayers.toTypedArray()) }.getOrNull() ?: return
-    val shown = runCatching { map.queryRenderedFeatures(screen, AMBIENT_LAYER, AMBIENT_DOT_LAYER) }.getOrNull().orEmpty().mapNotNull { f ->
+    val shown = runCatching { map.queryRenderedFeatures(screen, AMBIENT_LAYER, AMBIENT_SIDE_LAYER, AMBIENT_DOT_LAYER) }.getOrNull().orEmpty().mapNotNull { f ->
         val n = f.getStringProperty("name") ?: return@mapNotNull null
         val pt = f.geometry() as? Point ?: return@mapNotNull null
         // The icon is a look (a cafe, a bank); the open layer's `group` is the kind behind it.
@@ -2991,14 +2992,14 @@ fun VelaMapView(
     // The ambient layer is made once per style with the setting it had then; a change re-sets its names.
     LaunchedEffect(styleRef, namesSooner) {
         val st = styleRef ?: return@LaunchedEffect
-        runCatching { st.getLayer(AMBIENT_LAYER)?.setProperties(PropertyFactory.textField(ambientLabelField(namesSooner))) }
+        runCatching { for (id in listOf(AMBIENT_LAYER, AMBIENT_SIDE_LAYER)) st.getLayer(id)?.setProperties(PropertyFactory.textField(ambientLabelField(namesSooner))) }
     }
     LaunchedEffect(styleRef, poiIconScale, poiLabelScale) {
         val st = styleRef ?: return@LaunchedEffect
         val sc = poiIconScale
         val lc = poiLabelScale
         runCatching {
-            st.getLayer(AMBIENT_LAYER)?.setProperties(
+            for (id in listOf(AMBIENT_LAYER, AMBIENT_SIDE_LAYER)) st.getLayer(id)?.setProperties(
                 PropertyFactory.iconSize(sc),
                 PropertyFactory.textSize(
                     Expression.interpolate(
@@ -4744,7 +4745,7 @@ fun VelaMapView(
                     // actually DRAWN there, icons only; when something is, nothing else can win.
                     val tapStyle = map.style
                     val bizIconLayers = if (tapStyle == null) emptyList() else (
-                        listOf(AMBIENT_LAYER, OSM_STATIONS_LAYER) +
+                        listOf(AMBIENT_LAYER, AMBIENT_SIDE_LAYER, OSM_STATIONS_LAYER) +
                             tapStyle.layers.map { l -> l.id }.filter { id -> id.startsWith("vela-places-") && !id.startsWith("vela-places-dots-") } +
                             OSM_POI_LAYERS
                         ).filter { id -> tapStyle.getLayer(id) != null }
@@ -7008,62 +7009,19 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // The places off Google's tiles reach half a screen past the view and no further: coarser tiles are fewer draw calls for them.
         style.addSource(GeoJsonSource(AMBIENT_SRC, GeoJsonOptions().withMaxZoom(if (app.vela.ui.GoogleMapDetail.active) GooglePlaceLayers.POINT_TILES else 18)))
         style.addLayerBelow(
-            SymbolLayer(AMBIENT_LAYER, AMBIENT_SRC).withProperties(
-                PropertyFactory.iconImage(Expression.get("icon")),
-                PropertyFactory.iconSize(1f), // one size for every place (PlacePins)
-                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tail's tip stands on the place
-                // DECLUTTER like Google: let the dots collide (hide when they'd overlap) instead of
-                // stacking. allowOverlap+ignorePlacement were TRUE, so every ambient POI drew on top
-                // of its neighbors — a pile at tight zooms. Collision + padding spaces them; more
-                // appear as you zoom in. (Sorted by rank so the prominent ones win the slot.)
-                // Collide below z17; from z17 (a strip of shops fills the screen) every Google pin
-                // draws. In Both mode the open layers sit above this one and claim placement
-                // first, so Google's extras for the shops the open layer thinned were losing the
-                // collision to the open icons and labels beside them and never appeared (device,
-                // 2026-09-15). Google's own map shows every pin at these zooms.
-                // Google's places off its tiles always collide (GooglePlaceLayers).
-                PropertyFactory.iconAllowOverlap(GooglePlaceLayers.PIN_OVERLAP),
-                PropertyFactory.iconIgnorePlacement(false),
-                PropertyFactory.iconPadding(1.5f),
-                PropertyFactory.symbolSortKey(Expression.get("sort")),
-                // LABEL DENSITY copies Google (user 2026-07-14): at browse zooms Google names only
-                // the prominent places and lets the rest be bare icons/dots, with more named as you
-                // close in - and even at z17 a chunk stays icon-only (A/B'd against the gmaps app on
-                // the same downtown frame: ~7 named at z15, ~13 + bare dots at z17). Tiered by
-                // zoom x prominence; thresholds map through ambientProminence (ln(reviews+1) x rating
-                // factor): 6.0 ~ 400+ reviews, 5.0 ~ 120+, 3.0 ~ 20+. (7.0 was tried and named ZERO
-                // downtown - the anchors mostly sit 6-7.) This is ALSO a frame win in
-                // dense areas - every label is collision work with four candidate anchors, and an
-                // EMPTY textField skips label placement entirely (a textOpacity of 0 would still
-                // place and collide it, paying the cost invisibly).
-                PropertyFactory.textField(ambientLabelField(app.vela.ui.MapPoiPrefs.namesSooner.intValue)),
-                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                PropertyFactory.textSize(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.get("prominence"),
-                        Expression.stop(0.0, 11f), Expression.stop(8.0, 14f),
-                    ),
-                ),
-                // Google-style label placement. PREFER just to the LEFT of the icon; when that would
-                // collide with a neighbor, FALL BACK to sitting UNDER the icon — text-variable-anchor
-                // picks the first anchor (right = text left of point, top = text below point) that fits,
-                // and hides the label (textOptional) only if neither does. justify=auto so the left form
-                // right-justifies and the under form centers.
-                // Four anchor slots (left of the icon, right of it, below, above) instead of the
-                // old two — with only left/below to try, a crowded block DROPPED labels (or let
-                // one sit on a neighbor's dot) when both slots were taken; a third/fourth side
-                // usually still fits. Icons still collide by design; this only helps the labels
-                // of the icons that DO render find a clear side (user 2026-07-10).
-                PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS),
-                PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
-                PropertyFactory.textMaxWidth(Expression.switchCase(Expression.has("label"), Expression.literal(12f), Expression.literal(7f))),
-                PropertyFactory.textOptional(true),
-                PropertyFactory.textAllowOverlap(false),
-                PropertyFactory.textColor("#3C4043"),
-                PropertyFactory.textHaloColor("#FFFFFF"),
-                PropertyFactory.textHaloWidth(0.9f),
-            ),
+            ambientPins(
+                AMBIENT_LAYER, GooglePlaceLayers.PIN_OVERLAP,
+                PropertyFactory.textVariableAnchorOffset(PlacePins.LABEL_SLOTS), PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
+            ).apply { setFilter(Expression.not(Expression.has("side"))) },
             MARKERS_LAYER,
+        )
+        // Google's tiles name the side of a place's name, one place and no other. MapLibre takes a side out of the data only without variable anchors.
+        style.addLayerAbove(
+            ambientPins(
+                AMBIENT_SIDE_LAYER, Expression.literal(false), PropertyFactory.textAnchor(Expression.raw(GooglePlaceLayers.SIDE_ANCHOR)),
+                PropertyFactory.textOffset(Expression.raw(GooglePlaceLayers.SIDE_OFFSET)), PropertyFactory.textJustify(Expression.raw(GooglePlaceLayers.SIDE_ANCHOR)),
+            ).apply { setFilter(Expression.has("side")) },
+            AMBIENT_LAYER,
         )
         // The DOT TIER: a place whose pin lost the collision is a small dot in its color, if its kind has one, and zooming in
         // turns dots to pins as room frees up. An icon under the route line and every label, so it is placed last: it
@@ -7079,7 +7037,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             ),
             MapLayerOrder.ambientDots(StyleStack(style)),
         )
-        GooglePlaceLayers.add(style, AMBIENT_LAYER)
+        GooglePlaceLayers.add(style, AMBIENT_SIDE_LAYER)
     }
     // Traffic controls (OSM `highway=traffic_signals`/`stop`): non-interactive icons drawn at high zoom
     // BENEATH the POI dots + pins. Two images keyed by the feature "icon" prop; collision (allowOverlap
@@ -9758,6 +9716,63 @@ private const val EVERY_ICON_ZOOM = 21f
 private const val DOTS_ALL_ZOOM = 19.5f
 private const val ROAD_NAME_SPACING_CLOSE_PX = 300.0
 
+/** The ambient places' pins with their names: one look, two layers. [place] says where a name goes. */
+private fun ambientPins(id: String, overlap: Expression, vararg place: org.maplibre.android.style.layers.PropertyValue<*>): SymbolLayer =
+    SymbolLayer(id, AMBIENT_SRC).withProperties(
+        PropertyFactory.iconImage(Expression.get("icon")),
+        PropertyFactory.iconSize(1f), // one size for every place (PlacePins)
+        PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tail's tip stands on the place
+        // DECLUTTER like Google: let the dots collide (hide when they'd overlap) instead of
+        // stacking. allowOverlap+ignorePlacement were TRUE, so every ambient POI drew on top
+        // of its neighbors — a pile at tight zooms. Collision + padding spaces them; more
+        // appear as you zoom in. (Sorted by rank so the prominent ones win the slot.)
+        // Collide below z17; from z17 (a strip of shops fills the screen) every Google pin
+        // draws. In Both mode the open layers sit above this one and claim placement
+        // first, so Google's extras for the shops the open layer thinned were losing the
+        // collision to the open icons and labels beside them and never appeared (device,
+        // 2026-09-15). Google's own map shows every pin at these zooms.
+        // Google's places off its tiles always collide (GooglePlaceLayers).
+        PropertyFactory.iconAllowOverlap(overlap),
+        PropertyFactory.iconIgnorePlacement(false),
+        PropertyFactory.iconPadding(1.5f),
+        PropertyFactory.symbolSortKey(Expression.get("sort")),
+        // LABEL DENSITY copies Google (user 2026-07-14): at browse zooms Google names only
+        // the prominent places and lets the rest be bare icons/dots, with more named as you
+        // close in - and even at z17 a chunk stays icon-only (A/B'd against the gmaps app on
+        // the same downtown frame: ~7 named at z15, ~13 + bare dots at z17). Tiered by
+        // zoom x prominence; thresholds map through ambientProminence (ln(reviews+1) x rating
+        // factor): 6.0 ~ 400+ reviews, 5.0 ~ 120+, 3.0 ~ 20+. (7.0 was tried and named ZERO
+        // downtown - the anchors mostly sit 6-7.) This is ALSO a frame win in
+        // dense areas - every label is collision work with four candidate anchors, and an
+        // EMPTY textField skips label placement entirely (a textOpacity of 0 would still
+        // place and collide it, paying the cost invisibly).
+        PropertyFactory.textField(ambientLabelField(app.vela.ui.MapPoiPrefs.namesSooner.intValue)),
+        PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+        PropertyFactory.textSize(
+            Expression.interpolate(
+                Expression.linear(), Expression.get("prominence"),
+                Expression.stop(0.0, 11f), Expression.stop(8.0, 14f),
+            ),
+        ),
+        // Google-style label placement. PREFER just to the LEFT of the icon; when that would
+        // collide with a neighbor, FALL BACK to sitting UNDER the icon — text-variable-anchor
+        // picks the first anchor (right = text left of point, top = text below point) that fits,
+        // and hides the label (textOptional) only if neither does. justify=auto so the left form
+        // right-justifies and the under form centers.
+        // Four anchor slots (left of the icon, right of it, below, above) instead of the
+        // old two — with only left/below to try, a crowded block DROPPED labels (or let
+        // one sit on a neighbor's dot) when both slots were taken; a third/fourth side
+        // usually still fits. Icons still collide by design; this only helps the labels
+        // of the icons that DO render find a clear side (user 2026-07-10).
+        *place,
+        PropertyFactory.textMaxWidth(Expression.switchCase(Expression.has("label"), Expression.literal(12f), Expression.literal(7f))),
+        PropertyFactory.textOptional(true),
+        PropertyFactory.textAllowOverlap(false),
+        PropertyFactory.textColor("#3C4043"),
+        PropertyFactory.textHaloColor("#FFFFFF"),
+        PropertyFactory.textHaloWidth(0.9f),
+    )
+
 /** The Google ambient layer's names by zoom x prominence, every step moved out by [sooner] zooms
  *  (Settings > Places > Place names). */
 private fun ambientLabelField(sooner: Int): Expression {
@@ -10000,7 +10015,7 @@ private fun DriveGroundEffect(styleRef: Style?, dark: Boolean, amoled: Boolean, 
 private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Boolean) {
     // Ambient Google-POI labels match the ICON's category color, Google-style: saturated in light,
     // pastel tints in dark (see PoiIcons.labelColor). Search-result pins stay plain (Google does too).
-    (style.getLayer(AMBIENT_LAYER) as? SymbolLayer)?.setProperties(
+    for (id in listOf(AMBIENT_LAYER, AMBIENT_SIDE_LAYER)) (style.getLayer(id) as? SymbolLayer)?.setProperties(
         PropertyFactory.textColor(PoiIcons.ambientLabelColor(dark || amoled)),
         PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
     )
@@ -11688,10 +11703,10 @@ private fun applyData(
             // downtown Davis, 2026-09-16). The index property stays the list index, so a tap
             // still opens the right place.
             val ambientFc = FeatureCollection.fromFeatures(
-                ambientPois.mapIndexedNotNull { i, m ->
+                (if (ambientPois.any { it.google != null }) GooglePlaceLayers.uploadOrder(ambientPois) else ambientPois.withIndex().toList()).mapNotNull { (i, m) ->
                     val g = m.google
                     val dotOnly = g?.kind == GooglePlaces.DOT // no pin and no text: only the dot layer finds something in it
-                    if (g != null && !dotOnly && !GooglePlaceLayers.isPin(g)) return@mapIndexedNotNull null // a town, a station: GooglePlaceLayers draws it
+                    if (g != null && !dotOnly && !GooglePlaceLayers.isPin(g)) return@mapNotNull null // a town, a station: GooglePlaceLayers draws it
                     Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
                         addStringProperty("name", m.name)
                         addStringProperty("icon", if (dotOnly) "" else if (g != null) PoiIcons.tilePin(context, style, g.look, dark) else "vela-poi-" + PoiIcons.lookFor(m.name, m.category, m.placeType))
@@ -11700,6 +11715,7 @@ private fun applyData(
                             if (g.local.isNotEmpty() && !dotOnly) addStringProperty("loc", (if (g.text.isEmpty()) "" else "\n") + g.local)
                             addStringProperty("gink", PlacePins.ink(g.look, dark))
                             addStringProperty("gdot", PlacePins.tileDot(g.look))
+                            if (g.side != 0 && !dotOnly) addNumberProperty("side", g.side) // [AMBIENT_SIDE_LAYER] takes it
                         }
                         m.houseNumber?.let { addStringProperty("hn", it) } // the fuel-lot rule's tie-break
                         addNumberProperty(AMBIENT_INDEX_PROP, i)
@@ -11710,7 +11726,7 @@ private fun applyData(
                         // load (user 2026-07-14). Prominence is a property of the PLACE (identical in
                         // every upload), so priorities hold still while the set grows; the index only
                         // breaks ties between equally prominent places. Lower sort key places first.
-                        addNumberProperty("sort", if (g != null) GooglePlaceLayers.sortBand(m.prominence) else (10.0 - m.prominence) * 1000.0 + i)
+                        addNumberProperty("sort", if (g != null) GooglePlaceLayers.pinBand(g.from, m.prominence) else (10.0 - m.prominence) * 1000.0 + i)
                         // Prominence drives data-driven icon/text size on the layer (anchors read bigger).
                         // Google wrote the name of a tile place at this zoom already: no rule on prominence holds it back.
                         addNumberProperty("prominence", if (g != null) TILE_NAME_PROMINENCE else m.prominence)
