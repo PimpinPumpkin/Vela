@@ -71,6 +71,7 @@ import app.vela.ui.MapPoiPrefs
 import app.vela.ui.SatelliteLayer
 import app.vela.ui.Topography
 import app.vela.ui.Traffic
+import app.vela.ui.TrafficCamerasLayer
 import app.vela.ui.TransitLayer
 import app.vela.ui.VelaMenu
 import app.vela.ui.dpadClickable
@@ -96,7 +97,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     var open by remember { mutableStateOf(false) }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
-    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || TrafficCamerasLayer.on.value || Topography.on.value
     val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
@@ -286,6 +287,9 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
         TileRows(
             listOf(
                 trafficTile(),
+                Tile(stringResource(R.string.map_layers_cameras), TrafficCamerasLayer.on.value, { TrafficCamerasLayer.set(ctx, !TrafficCamerasLayer.on.value) }) {
+                    GlyphDisc(Sym.Videocam, it)
+                },
                 Tile(stringResource(R.string.map_layers_transit), TransitLayer.on.value, { TransitLayer.set(ctx, !TransitLayer.on.value) }) {
                     GlyphDisc(Sym.Train, it)
                 },
@@ -300,6 +304,7 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 },
             ),
         )
+        if (TrafficCamerasLayer.on.value) ActionRow(stringResource(R.string.camera_browse_title), CameraChipIcons.Street) { onClose(); app.vela.ui.camera.CameraBrowse.openSheet() }
         // Where the map's places come from, and the Google-free switch, one tap from the map
         // (issue #626): the same holders Settings > Places and Privacy flip. The places choice only
         // changes the map's pins; search still asks Google unless Google-free is on, which is why

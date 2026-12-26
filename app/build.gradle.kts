@@ -302,6 +302,8 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.coil.compose)
+    implementation(libs.media3.exoplayer) // traffic cameras' live video (SPEC 4.9c)
+    implementation(libs.media3.exoplayer.hls)
 
     // MapLibre Native — the renderer. Only the app module touches it; :core
     // stays UI-agnostic.

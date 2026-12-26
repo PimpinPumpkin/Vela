@@ -26,6 +26,8 @@ okhttp = "5.5.0"
 # MapLibre Native Android. The plain android-sdk artifact is Vulkan since 13.0.0;
 # Vela stays on OpenGL ES through android-sdk-opengl. Bump deliberately.
 maplibre = "13.6.1"
+# Live video of traffic cameras (SPEC 4.9c): reads the streams Android's own player cannot.
+media3 = "1.8.0"
 junit = "4.13.2"
 espresso = "3.7.0"
 androidxJunit = "1.3.0"
@@ -75,6 +77,9 @@ coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coi
 
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 rhino-runtime = { group = "org.mozilla", name = "rhino-runtime", version.ref = "rhino" }
+
+media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 
 maplibre-android = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "maplibre" }
 

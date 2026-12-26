@@ -5943,6 +5943,63 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
 
+### 4.9c Traffic cameras
+
+- With "Traffic cameras" on (Layers, or Settings > Map; `TrafficCamerasLayer`, key
+  `traffic_cameras_layer_on`, off by default), the map shows public road cameras from z11: blue with live
+  video, orange with a still picture, gray when its video failed in this session. Views that are no road
+  (cities, beaches and nature, airports, railways) are square pins with their own glyph from z8. Below z13
+  one road camera is drawn per 44 px, live video first (`CameraThinning`); from z14 every pin is. The pins
+  sit over the places and leave the map for a drive. These are not the plate readers of 4.9.
+- The list ships with the app: `assets/cameras/traffic_cameras.bin`, a 1.2 MB gzip of about 55,700 cameras,
+  8,900 with live video, built by `tools/cameras` ([tools/cameras/README.md](tools/cameras/README.md) names
+  every source). `TrafficCameraDataset` (`core/data/camera`) keeps the text as one byte array and decodes a
+  name only for a camera in view. It is read once, when the layer first comes on, and let go when it goes off.
+- Drawing the pins asks nobody. A tap opens `CameraViewer`, a sheet over the map that asks the operator's
+  own server. The map moves the pin into the strip above the sheet.
+  - A still camera shows its newest picture at its own shape, with its time, and asks again only on Refresh.
+    `CameraPicture` finds a picture inside JSON (Texas), behind a listing whose addresses change (Singapore)
+    or at the head of an endless stream of pictures. Requests carry `VELA_UA`; the few servers that refuse
+    it get a browser's name (`CameraPicture.browserHosts`). A reply that is no JPEG, PNG, GIF or WebP counts
+    as none. A picture three cameras of one operator send byte for byte is that operator's "no picture"
+    card, and the sheet says so (`CameraPlaceholders`).
+  - Live video is HLS, muted, in ExoPlayer (`androidx.media3`, with a small buffer), and in Android's own
+    player when ExoPlayer cannot read a stream the network delivered; that server then starts there for the
+    rest of the session (`CameraPlayers`). A decoder that refuses gets one try in software. Both read
+    through `CameraStreamProxy`, a server on 127.0.0.1 with a random token that serves only the stream it
+    was opened for. It is what lets the sheet name the reason of a failure, and it blanks a broken index box
+    in Colorado's segments that ExoPlayer stops at. 20 s without a picture, or 15 s of buffering, gives up.
+  - A short clip an agency keeps replacing plays in a loop and is asked for again on its refresh interval.
+    London's cameras have both: the picture, and "Play clip".
+  - A view on a web page (worldwatcher.live) names a YouTube broadcast. `CameraEmbedResolver` asks YouTube's
+    public player request for its HLS address, with no key and no account, and plays it in the same player;
+    when there is none, YouTube's embedded player, or the page, shows in the box. `youtubeClientVersion` in
+    the remote settings (section 11) replaces the client version YouTube expects. With "Use Vela without
+    Google" on nothing is asked of YouTube. The request counts as `camera: youtube live`.
+- "Pin camera" keeps a camera (`PinnedCameras`, at most 24, stored whole on the phone). While the layer is on
+  and Vela is on screen, `CameraCollector` gets each new picture of a pinned still camera, and the sheet
+  plays them as a time-lapse with a slider and the real time span. `CameraSchedule` learns when the agency
+  publishes: it asks every 10 to 45 s until three gaps agree, then from 8 s before the next picture is due,
+  every 4 to 15 s until it is there, with `If-None-Match`. California's servers keep twelve earlier pictures,
+  which come at once. At most 60 pictures or 25 MB a camera and 100 MB in all, in the cache folder; unpinning,
+  or turning the layer off, deletes them. An unpinned camera's picture goes when its sheet closes.
+- "Browse cameras" (the round camera button over the parking button while the layer is on, and a row in Layers)
+  opens a list over the map, which narrows the pins to the kind picked (`CameraBrowse`). It goes from
+  countries to regions to cities with their counts (`assets/cameras/camera_places.bin`, 980 places, built by
+  `tools/cameras/build_places.py`); a city's cameras are those within 30 km. Chips pick live video, one kind of
+  view worldwide, nearest first, or the pinned ones. The search takes every word of the name, source,
+  country and kind, blind to case and accents, and gives the 100 nearest (`CameraSearch`). Distances run from
+  the user, or from the middle of the map with no position. "Surprise me" opens a live camera in a random city.
+- With two or more cameras pinned, "Show all at once" puts them on one black screen, as a grid or as one large
+  camera over a strip (`CameraMonitor`, `CameraMonitorLayout`). Every video on screen plays; one scrolled away
+  lets its player go. A tile that fails tries again after 10 s, 30 s, then every minute. A tap makes a tile
+  large, a second one opens its sheet, a long press asks to unpin it. The screen stays on.
+- A server listed in `region-hosts.tsv` answers only inside its country. When it times out while other hosts
+  answer, its cameras say so and are not asked again in that session (`CameraRegion`). Vela never looks at
+  where the phone is for this.
+- With low data mode on no picture is asked for. `trafficCameraSkip` in the remote settings hides a source.
+- Four operators have no https; `network_security_config.xml` allows plain http to those four names only.
+
 ### 4.10 Trips, replay and demo mode
 
 - The trip format is `core/replay/TripLog`: a `META` header, then route blocks and
@@ -12609,7 +12666,7 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Word tables: `statusClosedWords`, `statusOpenWords`, `transitCategoryWords`,
   `transitExcludeWords`, `transitNotStationWords` (the categories of a bus, coach or ferry stop,
   whose board is never a station's, section 8), `bikeShareSkip` (bike-share operators never drawn as stations, section
-  8), `nameFilterFoodWords` (the dishes and drinks a search along a route
+  8), `trafficCameraSkip` (agencies whose traffic cameras are not drawn, 4.9c) and `youtubeClientVersion` beside it, `nameFilterFoodWords` (the dishes and drinks a search along a route
   takes as describing words, SPEC 5.6), `reviewWords`, and the review scrape's CSS
   `reviewSelectors`.
 - `transitLineColors`: colors for transit lines whose feed has none, by agency and line (section
