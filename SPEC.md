@@ -9949,7 +9949,11 @@ OpenStreetMap's own station objects decide.
 - **Names.** A live feed gives only a trip id. `VehicleSchedule` gets the agency's schedule once a week and
   keeps its lines, colors and shapes in small files (`files/live_vehicles`). At most 50 MB; of a larger one only
   `routes.txt` and `trips.txt`, by range request or, on an unmetered link, read out of the whole (up to 300 MB). On a metered link with low data mode, 5 MB. Until it is there
-  vehicles move without a name.
+  vehicles move without a name. When under half of the live trip ids are in it
+  (`scheduleStale`; route ids outlive a timetable period and do not count, a feed without trip ids is judged by them), it is
+  fetched again, from the agency's own address first where the catalog has one (under 98 percent sends the catalog's copy there
+  once). At most once a day, once a week where the agency's own file does not fit either, and after a failed download in 30
+  minutes; `<feed>.retry` holds the time and keeps the agency's address first.
 - **Motion** (`VehicleMotion`, `VehicleTrack`). On a known shape a vehicle drives at the speed of its last fixes,
   at most 90 s ahead of the last one; the difference a new fix brings melts away over seconds. Without a shape
   it glides to the new fix, a tram or train along the mapped track. A fix that needs more than 130 km/h on the

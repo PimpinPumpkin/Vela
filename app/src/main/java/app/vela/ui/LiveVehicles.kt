@@ -25,17 +25,20 @@ import app.vela.ui.VehicleFeedReader.parseTransitSegments
 import app.vela.ui.VehicleFeedReader.parseVehicles
 import app.vela.ui.VehicleFeedReader.retryAfterMs
 import app.vela.ui.VehicleSchedule.INDEX_FAIL_RETRY_MS
-import app.vela.ui.VehicleSchedule.INDEX_RETRY_MS
 import app.vela.ui.VehicleSchedule.STATIC_ZIP_MAX_BYTES
-import app.vela.ui.VehicleSchedule.indexFile
+import app.vela.ui.VehicleSchedule.builtFrom
 import app.vela.ui.VehicleSchedule.loadIndex
 import app.vela.ui.VehicleSchedule.loadRoutes
 import app.vela.ui.VehicleSchedule.loadShapes
 import app.vela.ui.VehicleSchedule.meteredTooBig
 import app.vela.ui.VehicleSchedule.preferDirect
+import app.vela.ui.VehicleSchedule.refreshMark
+import app.vela.ui.VehicleSchedule.refreshWaitMs
 import app.vela.ui.VehicleSchedule.replaceFile
 import app.vela.ui.VehicleSchedule.routesFile
+import app.vela.ui.VehicleSchedule.scheduleStale
 import app.vela.ui.VehicleSchedule.shapesFile
+import app.vela.ui.VehicleSchedule.staticUrls
 import app.vela.ui.VehicleSchedule.zipCapBytes
 import app.vela.ui.VehicleTrack.CORRECTION_DECAY_S
 import app.vela.ui.VehicleTrack.MAX_SPEED_MPS
@@ -1841,35 +1844,36 @@ object LiveVehicles {
         followLat = newLat; followLng = newLng
     }
 
-    private val lastIndexRetry = HashMap<String, Long>()
+    private val nextIndexRetry = HashMap<String, Long>()
 
-    /** A new schedule period renumbers every trip: when most live trips no longer match the index,
-     *  fetch it again (at most once a day). */
+    /** A new schedule period renumbers every trip: when most live trips no longer match the index ([VehicleSchedule.scheduleStale]),
+     *  fetch it again, from the agency's own address where the catalog has one. [VehicleSchedule.refreshWaitMs] limits how often. */
     private suspend fun maybeRefreshIndex(context: Context, feed: Feed, fixes: List<Fix>) {
         val index = indexes[feed.id].orEmpty()
-        val routeIdx = routeIndexes[feed.id]
-        val withTrip = fixes.filter { it.tripId != null || it.routeId != null }
-        if (withTrip.size < 5) return
-        val matched = withTrip.count { (it.tripId != null && index.containsKey(it.tripId)) || (it.routeId != null && routeIdx?.containsKey(it.routeId) == true) }
-        // Under half matched: the schedule is a period behind. Under 98 percent of the vehicles that carry an id and still on the catalog's mirror: the agency's own file is tried once.
-        val mirrorLags = matched * 100 < withTrip.size * 98 && feed.staticDirectUrl.isNotEmpty() && feed.id !in preferDirect
-        if (matched * 2 >= withTrip.size && !mirrorLags) return
+        val onMirror = feed.staticDirectUrl.isNotEmpty() && feed.id !in preferDirect
+        if (!scheduleStale(fixes, index, routeIndexes[feed.id], onMirror)) return
         if (feed.staticDirectUrl.isNotEmpty()) preferDirect += feed.id
         val cap = zipCapFor(context, feed)
         if (cap <= 0L) return
         val now = System.currentTimeMillis()
-        if (now - (lastIndexRetry[feed.id] ?: 0L) < INDEX_RETRY_MS) return
-        lastIndexRetry[feed.id] = now
-        val before = indexFile(context, feed).lastModified()
+        val mark = refreshMark(context, feed)
+        if (now < nextIndexRetry.getOrPut(feed.id) { runCatching { mark.readText().toLong() }.getOrDefault(0L) }) return
+        fun waitFor(ms: Long) {
+            nextIndexRetry[feed.id] = now + ms
+            runCatching { mark.parentFile?.mkdirs(); mark.writeText((now + ms).toString()) }
+        }
+        waitFor(INDEX_FAIL_RETRY_MS) // an app closed in the middle of the download asks again in half an hour
+        builtFrom.remove(feed.id)
         val fresh = withContext(Dispatchers.IO) { runCatching { loadIndex(context, feed, force = true, maxZipBytes = cap, unmetered = !metered(context)) }.getOrDefault(index) }
-        // loadIndex falls back to the old file when the download fails; that is no attempt spent for a day.
-        if (indexFile(context, feed).lastModified() == before) lastIndexRetry[feed.id] = now - (INDEX_RETRY_MS - INDEX_FAIL_RETRY_MS)
         if (fresh.isNotEmpty()) indexes[feed.id] = fresh
         val freshShapes = withContext(Dispatchers.IO) { runCatching { loadShapes(context, feed) }.getOrDefault(emptyMap()) }
         if (freshShapes.isNotEmpty()) shapeIndexes[feed.id] = freshShapes
         val freshRoutes = withContext(Dispatchers.IO) { runCatching { loadRoutes(routesFile(context, feed)) }.getOrDefault(emptyMap()) }
         if (freshRoutes.isNotEmpty()) routeIndexes[feed.id] = freshRoutes
         indexGen++
+        // loadIndex keeps the old file when the download fails; that is not a day's attempt spent.
+        val from = builtFrom[feed.id]
+        waitFor(refreshWaitMs(from != null, from == staticUrls(feed, feed.id in preferDirect).firstOrNull(), scheduleStale(fixes, fresh, routeIndexes[feed.id], onMirror = false)))
     }
 
     /** A phone with a network at all. isActiveNetworkMetered answers false with none, which must not

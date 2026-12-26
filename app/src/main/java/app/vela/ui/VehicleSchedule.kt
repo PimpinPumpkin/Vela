@@ -49,6 +49,37 @@ internal object VehicleSchedule {
         else -> STATIC_ZIP_MAX_BYTES
     }
 
+    // ---- When a copy is behind, and how soon it may be fetched again ----
+
+    /**
+     * Whether the index no longer fits what the live feed says. Only trip ids count: a new schedule period renumbers the trips and keeps the
+     * route ids, so a route match says nothing about the copy's age. A feed that names no trips is judged by its routes. Under half matched,
+     * or with [onMirror] (the catalog's copy, with the agency's own address at hand) under 98 percent. Fewer than 5 such vehicles decide nothing.
+     */
+    internal fun scheduleStale(fixes: List<LiveVehicles.Fix>, index: Map<String, TripInfo>, routes: Map<String, RouteInfo>?, onMirror: Boolean): Boolean {
+        val byTrip = fixes.filter { !it.tripId.isNullOrEmpty() }
+        val judged = byTrip.ifEmpty { fixes.filter { !it.routeId.isNullOrEmpty() } }
+        if (judged.size < 5) return false
+        val matched = judged.count { if (byTrip.isEmpty()) routes?.containsKey(it.routeId) == true else index.containsKey(it.tripId) }
+        return matched * 2 < judged.size || (onMirror && matched * 100 < judged.size * 98)
+    }
+
+    /**
+     * The wait after a fetch out of turn: half an hour when nothing was [built]; a week when the address asked first answered with a copy that
+     * still does not fit (the feed numbers its trips differently, so the same download again would not help); else a day.
+     */
+    internal fun refreshWaitMs(built: Boolean, fromFirstAddress: Boolean, stillStale: Boolean): Long = when {
+        !built -> INDEX_FAIL_RETRY_MS
+        fromFirstAddress && stillStale -> INDEX_MAX_AGE_MS
+        else -> INDEX_RETRY_MS
+    }
+
+    /** Holds the earliest time of the next fetch out of turn, so the wait outlives the app. Its being there also says the mirror was found behind. */
+    internal fun refreshMark(context: Context, feed: Feed) = File(File(context.filesDir, "live_vehicles"), "${feed.id}.retry")
+
+    /** The address each feed's index was last built from in this run. */
+    internal val builtFrom = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     // ---- Static trip index ----
 
     internal fun indexFile(context: Context, feed: Feed) = File(File(context.filesDir, "live_vehicles"), "${feed.id}.tsv")
@@ -62,7 +93,9 @@ internal object VehicleSchedule {
         val nowMs = System.currentTimeMillis()
         // A download that just failed is not repeated on every poll: a feed with a dead schedule link would pull up to the cap each time.
         val coolingDown = nowMs - (buildFailedMs[feed.id] ?: 0L) < INDEX_FAIL_RETRY_MS
-        if ((force || !fresh || auxMissing) && maxZipBytes > 0L && !coolingDown) runCatching { buildIndexFromAny(feed, f, maxZipBytes, unmetered) }
+        // An earlier run found this feed's mirror behind: the weekly fetch asks the agency first too, not the old copy.
+        if (refreshMark(context, feed).exists()) preferDirect += feed.id
+        if ((force || !fresh || auxMissing) && maxZipBytes > 0L && !coolingDown) runCatching { builtFrom[feed.id] = buildIndexFromAny(feed, f, maxZipBytes, unmetered) }
             .onFailure {
                 buildFailedMs[feed.id] = nowMs
                 if (it is ZipTooBig) meteredTooBig += feed.id
@@ -176,23 +209,24 @@ internal object VehicleSchedule {
         return if (preferDirect) urls.reversed() else urls
     }
 
-    internal fun buildIndexFromAny(feed: Feed, out: File, maxZipBytes: Long, unmetered: Boolean) {
+    /** Builds the index from the first address that gives one, and returns that address. */
+    internal fun buildIndexFromAny(feed: Feed, out: File, maxZipBytes: Long, unmetered: Boolean): String {
         var last: Throwable? = null
         var tooBig: ZipTooBig? = null
         var overCapUrl: String? = null
         for (u in staticUrls(feed, feed.id in preferDirect)) {
-            try { buildIndex(feed, out, maxZipBytes, u); return } catch (e: ZipTooBig) {
+            try { buildIndex(feed, out, maxZipBytes, u); return u } catch (e: ZipTooBig) {
                 // A schedule over the cap: only routes.txt and trips.txt are fetched, by range request, where the server allows it.
                 tooBig = e
-                try { buildIndexRanged(feed, out, maxZipBytes, u); return } catch (r: ZipTooBig) { tooBig = r } catch (r: Exception) { last = r }
+                try { buildIndexRanged(feed, out, maxZipBytes, u); return u } catch (r: ZipTooBig) { tooBig = r } catch (r: Exception) { last = r }
             } catch (e: OverCap) {
                 last = e
                 if (overCapUrl == null) overCapUrl = u
-                try { buildIndexRanged(feed, out, maxZipBytes, u); return } catch (r: Exception) { last = r }
+                try { buildIndexRanged(feed, out, maxZipBytes, u); return u } catch (r: Exception) { last = r }
             } catch (e: Exception) { last = e }
         }
         // No address answers ranges: read the first over-cap archive forward and keep only routes and trips. Up to [STREAM_MAX_BYTES], so never on a metered link.
-        overCapUrl?.takeIf { unmetered }?.let { try { buildIndexStreamed(feed, out, it); return } catch (r: Exception) { last = r } }
+        overCapUrl?.takeIf { unmetered }?.let { try { buildIndexStreamed(feed, out, it); return it } catch (r: Exception) { last = r } }
         throw tooBig ?: last ?: IllegalStateException("no schedule address")
     }
 
@@ -331,7 +365,7 @@ internal object VehicleSchedule {
     }
 
     /** Feeds whose catalog mirror matched too few live trips: their schedule comes from the agency's own file. */
-    internal val preferDirect = HashSet<String>()
+    internal val preferDirect: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     internal fun buildIndex(feed: Feed, out: File, maxZipBytes: Long, url: String = feed.staticGtfsUrl) {
         out.parentFile?.mkdirs()
