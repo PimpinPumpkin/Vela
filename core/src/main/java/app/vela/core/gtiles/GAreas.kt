@@ -1,9 +1,5 @@
 package app.vela.core.gtiles
 
-import kotlin.math.PI
-import kotlin.math.atan
-import kotlin.math.roundToLong
-import kotlin.math.sinh
 
 /** What an area of a [GTile] is on Vela's map, in the order they are painted. Road surfaces, curbs, station levels and hill shading are none of them. */
 enum class GAreaKind {
@@ -61,8 +57,8 @@ object GAreaJson {
     const val WARD = "L_WARD"
     val BORDERS = listOf(WARD, PROVINCE, PROVINCE_LONG, BORDER_OPEN, BORDER)
 
-    /** [json]: features joined by commas, empty when there is nothing to draw. [kinds]: the `c` values in it. */
-    class Pack(val json: String, val kinds: Set<String>) {
+    /** [shapes]: what there is to draw, possibly nothing. [kinds]: the `c` values in it. */
+    class Pack(val shapes: GShapes, val kinds: Set<String>) {
         /** It brings its own ground and covers whatever lies under it. */
         val solid: Boolean get() = BASE in kinds
     }
@@ -78,7 +74,7 @@ object GAreaJson {
     fun pack(t: GTile): Pack? {
         val kinds = t.areas.map { GAreaKind.of(it.type) }
         if (GAreaKind.LAND !in kinds) return null
-        val w = Out(t)
+        val w = Out()
         val e = t.extent
         // Close in, a tile that is all town without one building brings no ground: Google may have no houses in that country, and it would cover the map's own.
         // A smaller one ([YARD_TILES] up), where a yard without a house is nothing odd, does when it is not all town: the coarse level under it calls the whole place
@@ -96,11 +92,8 @@ object GAreaJson {
         for (kind in listOf(GAreaKind.HOME, GAreaKind.SHOP))
             w.lines(EDGE + kind.name, byKind.filter { it.first == kind }.flatMap { (_, a) -> a.polygons.flatMap { p -> p.flatMap { edges(it, e) } } })
         for (l in t.lines) if (557 in l.type) w.lines(STREAM, l.paths) else border(l.type)?.let { w.lines(it, l.paths) }
-        return Pack(w.sb.toString(), w.kinds)
+        return Pack(GShapes(t.z, t.x, t.y, t.extent, w.list), w.kinds)
     }
-
-    fun collection(packs: List<Pack>): String =
-        packs.filter { it.json.isNotEmpty() }.joinToString(",", "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { it.json }
 
     /**
      * Google paints a nature park first, on it what grows or lies bare there, then the smaller parks: without this the dry ground of a mountain park went
@@ -185,57 +178,20 @@ object GAreaJson {
         return out
     }
 
-    private class Out(val t: GTile) {
-        val sb = StringBuilder(8 * 1024)
+    private class Out {
+        val list = ArrayList<GShapes.Shape>()
         val kinds = HashSet<String>()
-        private val n = (1L shl t.z).toDouble()
-        /** Decimals of a degree: 11 cm is a third of a unit at zoom 17, closer in it takes the centimeter. */
-        private val decimals = if (t.z <= 17) 6 else 7
-        private val scale = if (t.z <= 17) 1_000_000L else 10_000_000L
 
-        private fun open(kind: String, form: String) {
-            if (sb.isNotEmpty()) sb.append(',')
-            kinds += kind
-            sb.append("{\"type\":\"Feature\",\"properties\":{\"c\":\"").append(kind).append("\"},\"geometry\":{\"type\":\"").append(form).append("\",\"coordinates\":[")
-        }
-
-        /** One polygon is one feature: MapLibre fills a feature even-odd, so two overlapping polygons in one would cut each other out. */
+        /** One polygon is one shape: MapLibre fills a feature by its rings, so two overlapping polygons in one would cut each other out. */
         fun polygon(kind: String, rings: List<IntArray>) {
-            open(kind, "Polygon")
-            rings.forEachIndexed { i, r -> if (i > 0) sb.append(','); path(r, close = true) }
-            sb.append("]}}")
+            kinds += kind
+            list += GShapes.Shape(kind, 3, rings)
         }
 
         fun lines(kind: String, paths: List<IntArray>) {
             if (paths.isEmpty()) return
-            open(kind, "MultiLineString")
-            paths.forEachIndexed { i, r -> if (i > 0) sb.append(','); path(r, close = false) }
-            sb.append("]}}")
-        }
-
-        private fun path(r: IntArray, close: Boolean) {
-            sb.append('[')
-            for (i in r.indices step 2) { if (i > 0) sb.append(','); point(r[i], r[i + 1]) }
-            if (close) { sb.append(','); point(r[0], r[1]) }
-            sb.append(']')
-        }
-
-        private fun point(px: Int, py: Int) {
-            sb.append('[')
-            number((t.x + px / t.extent.toDouble()) / n * 360 - 180)
-            sb.append(',')
-            number(Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + py / t.extent.toDouble()) / n)))))
-            sb.append(']')
-        }
-
-        /** Written by hand: a double's own text is slow and long. */
-        private fun number(v: Double) {
-            var k = (v * scale).roundToLong()
-            if (k < 0) { sb.append('-'); k = -k }
-            sb.append(k / scale).append('.')
-            val f = (k % scale).toString()
-            repeat(decimals - f.length) { sb.append('0') }
-            sb.append(f)
+            kinds += kind
+            list += GShapes.Shape(kind, 2, paths)
         }
     }
 }

@@ -12,6 +12,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import app.vela.core.gtiles.GAreaJson
+import app.vela.core.gtiles.GMapTile
+import app.vela.core.gtiles.GShapes
 import app.vela.core.gtiles.GTileDecoder
 import app.vela.core.gtiles.GTileKey
 import app.vela.core.net.NetHealth
@@ -40,9 +42,6 @@ import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.android.style.sources.GeoJsonOptions
-import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.FeatureCollection
 
 /**
  * Connects [GoogleAreas] to the map: a loaded style, the camera at rest and in motion, the colors of a drive, the switches. A composable of its own, so the map
@@ -76,7 +75,8 @@ internal fun GoogleAreasEffect(map: MapLibreMap?, style: Style?, dark: Boolean, 
  * they move under it, so they still show where no tile lies.
  *
  * Work: none per frame. After the camera rests one request brings what the view lacks and what the next pan needs; shapes are built off the main thread and
- * uploaded only when the view leaves what is drawn, never under a finger. A level is drawn when it is complete for the view.
+ * handed to the level only when the view leaves what is drawn, never under a finger. Its map tiles are made from them as the engine asks ([MadeTiles]), and
+ * only those on which something changed are made again. A level is drawn when it is complete for the view.
  */
 internal object GoogleAreas {
     private const val TAG = "VelaAreas"
@@ -89,9 +89,11 @@ internal object GoogleAreas {
     private const val FOLLOW_MS = 5_000L
     /** An older view's pass holds a new view up no longer than this. */
     private const val STALE_MS = 1_500L
-    /** One upload's text: about 4,000 outlines. */
+    /** One level's shapes, counted as their GeoJSON text would be ([GShapes.size]): about 4,000 outlines. */
     private const val MAX_CHARS = 1_600_000
     private const val PACKS_CHARS = 4_000_000
+    /** When, after new shapes, the map is looked at again: tiles stand within the first of these on a fast phone. */
+    private val LOOKS_MS = longArrayOf(400L, 1_000L, 2_050L)
 
     /** The layers of a level, bottom first: kinds in one layer never overlap, or lie in the right order in the tile. */
     private enum class Group(val kinds: List<String>) {
@@ -105,7 +107,7 @@ internal object GoogleAreas {
 
     /** One level on the map. Main thread, but [tiles] is also read by the worker. */
     private class Side(val name: String) {
-        val src = "$PFX$name-src"
+        val made = MadeTiles("$PFX$name-src")
         @Volatile var z = 0
         @Volatile var tiles: Set<GTileKey> = emptySet()
         var drawnAt = 0L
@@ -125,7 +127,7 @@ internal object GoogleAreas {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val packs = object : LruCache<GTileKey, GAreaJson.Pack>(PACKS_CHARS) {
-        override fun sizeOf(key: GTileKey, value: GAreaJson.Pack) = value.json.length
+        override fun sizeOf(key: GTileKey, value: GAreaJson.Pack) = value.shapes.size
     }
 
     private var ctx: Context? = null
@@ -209,7 +211,7 @@ internal object GoogleAreas {
         if (style.getLayer(MapLayerOrder.SATELLITE) != null || finger) return // a finger's move ends in an idle of its own
         val cam = map.cameraPosition
         val now = System.currentTimeMillis()
-        if (cam == seen) { movingSince = 0L; cover() }
+        if (cam == seen) { movingSince = 0L; heal(); cover() }
         else {
             if (movingSince == 0L) movingSince = now
             if (!drive && now - movingSince < FOLLOW_MS) { soon(); return }
@@ -267,22 +269,22 @@ internal object GoogleAreas {
     }
 
     /** [solid]: the tiles that bring their own ground; under the others the level below is still seen. */
-    private class Up(val side: Side, val level: GoogleAreasPlan.Level, val tiles: Set<GTileKey>, val solid: Set<GTileKey>, val kinds: Set<String>, val json: String)
+    private class Up(val side: Side, val level: GoogleAreasPlan.Level, val tiles: Set<GTileKey>, val solid: Set<GTileKey>, val kinds: Set<String>, val shapes: List<GShapes>)
 
     /** The upload for one level, or null when it is already drawn or a tile of the view is missing. */
     private fun build(side: Side, level: GoogleAreasPlan.Level, lang: String): Up? {
         if (side.holds(level)) return null
         val got = LinkedHashMap<GTileKey, GAreaJson.Pack>()
         for (k in level.view) got[k] = pack(k, lang) ?: return null
-        var chars = got.values.sumOf { it.json.length }
+        var chars = got.values.sumOf { it.shapes.size }
         for (k in level.wide) {
             if (k in got) continue
             val p = pack(k, lang) ?: continue
-            chars += p.json.length
+            chars += p.shapes.size
             if (chars > MAX_CHARS) break
             got[k] = p
         }
-        return Up(side, level, got.keys.toSet(), got.filterValues { it.solid }.keys.toSet(), got.values.flatMapTo(HashSet()) { it.kinds }, GAreaJson.collection(got.values.toList()))
+        return Up(side, level, got.keys.toSet(), got.filterValues { it.solid }.keys.toSet(), got.values.flatMapTo(HashSet()) { it.kinds }, got.values.map { it.shapes })
     }
 
     private fun pack(k: GTileKey, lang: String): GAreaJson.Pack? {
@@ -298,19 +300,16 @@ internal object GoogleAreas {
         while (finger) delay(150)
         if (styleRef?.get() !== style || !style.isFullyLoaded || !GoogleMapDetail.active) return
         val side = up.side
-        if (style.getSource(side.src) == null)
-            // Each tile on the screen costs two draws a layer: `close` stops at 16, where a tile at zoom 17 is as large as the screen and a unit still half a dp at 19.
-            // `far` stops at 14: it is seen to zoom 15.5, where a unit is a fifth of a dp, and a tilted screen holds a third of the tiles.
-            style.addSource(GeoJsonSource(side.src, GeoJsonOptions().withMaxZoom(if (side === far) 14 else 16).withTolerance(0.1f)))
+        side.made.on(style)
         if (!install(style, up)) return
-        val t0 = System.nanoTime()
         uncover(side, further = false) // until the new tiles are drawn
-        style.getSourceAs<GeoJsonSource>(side.src)?.setGeoJson(up.json)
+        side.made.show(up.shapes)
         side.z = up.level.z; side.tiles = up.tiles
         side.box = GoogleAreasPlan.solid(up.solid) ?: GoogleAreasPlan.solid(up.level.view.toSet()).takeIf { up.solid.containsAll(up.level.view) }; side.full = GoogleAreasPlan.fade(up.level).second
-        side.drawnAt = SystemClock.uptimeMillis() + 2000 // by then its tiles are cut and drawn
-        main.postDelayed({ cover() }, 2050)
-        Log.i(TAG, "${side.name}: ${up.tiles.size} tiles z${up.level.z}, ${up.json.length / 1024} KB, ${(System.nanoTime() - t0) / 1_000_000} ms on main")
+        side.drawnAt = SystemClock.uptimeMillis() + MadeTiles.LAID_MS
+        // Its map tiles are made as the engine asks for them: looked at until they stand.
+        for (ms in LOOKS_MS) main.postDelayed({ heal(); cover() }, ms)
+        Log.i(TAG, "${side.name}: ${up.tiles.size} tiles z${up.level.z}, ${up.shapes.sumOf { it.size } / 1024} KB")
         if (side === close) main.postDelayed({ lowerBuildings(style) }, 1200) // by then the outlines stand
     }
 
@@ -341,7 +340,8 @@ internal object GoogleAreas {
             var layer = style.getLayer(id)
             if (layer == null) {
                 if (g.kinds.none { it in up.kinds }) continue
-                layer = if (g == Group.STREAM || g == Group.EDGE || g in Group.WARD..Group.BORDER) LineLayer(id, up.side.src) else FillLayer(id, up.side.src)
+                layer = if (g == Group.STREAM || g == Group.EDGE || g in Group.WARD..Group.BORDER) LineLayer(id, up.side.made.id).apply { sourceLayer = GMapTile.LAYER }
+                    else FillLayer(id, up.side.made.id).apply { sourceLayer = GMapTile.LAYER }
                 val c = Expression.get("c")
                 val filter = Expression.any(*g.kinds.map { Expression.eq(c, Expression.literal(it)) }.toTypedArray())
                 if (layer is FillLayer) layer.setFilter(filter) else (layer as LineLayer).setFilter(filter)
@@ -431,6 +431,16 @@ internal object GoogleAreas {
     private fun hides(s: Side, zoom: Double, screen: GoogleAreasPlan.Box?) =
         screen != null && floor(zoom).toInt() == s.zoom && zoom >= s.full && s.box?.contains(screen) == true
 
+    /** The map lies still: tiles of a level the engine has lost are asked for again ([MadeTiles.heal]). */
+    private fun heal() {
+        val map = mapRef?.get() ?: return
+        val style = map.style?.takeIf { it.isFullyLoaded && it === styleRef?.get() } ?: return
+        val cam = map.cameraPosition
+        if (finger) return
+        val screen = view(map, cam) ?: return
+        for (s in listOf(far, close)) if (s.tiles.isNotEmpty() && cam.zoom >= s.full) s.made.heal(map, style, screen)
+    }
+
     /**
      * The map at rest: the far level lies over the basemap's own ground, the close one over the far one, each opaque to the last pixel, and every layer below
      * still cost its draw calls in every frame. Switched off by zoom, which lays out nothing: just past the end of the whole zoom in use, so tiles made
@@ -447,7 +457,7 @@ internal object GoogleAreas {
         for (s in listOf(far, close)) {
             if (s.under.isNotEmpty() || now < s.drawnAt || s.box == null || style.getLayer(s.id(Group.BASE)) == null) continue
             s.zoom = floor(cam.zoom).toInt()
-            if (!hides(s, cam.zoom, screen)) continue
+            if (!hides(s, cam.zoom, screen) || !s.made.whole(screen.grown(-0.05), cam.zoom)) continue
             for (l in layers) {
                 if (s === far && l.id == far.id(Group.BASE)) break
                 if (s === close && !l.id.startsWith(PFX + far.name)) continue
@@ -482,6 +492,6 @@ internal object GoogleAreas {
                 layers.filterIndexed { i, l -> i < roads && house(l.id) }.forEach { style.removeLayer(it); style.addLayerBelow(it, "building-3d") }
             layers.filter { it.id.startsWith(PFX) }.forEach { style.removeLayer(it) }
         }.onFailure { Log.w(TAG, "drop: $it") }
-        for (side in listOf(far, close)) style.getSourceAs<GeoJsonSource>(side.src)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        for (side in listOf(far, close)) side.made.show(emptyList())
     }
 }
