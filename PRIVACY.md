@@ -192,6 +192,8 @@ Stored locally and never transmitted:
 - Settings
 - Downloaded regions and areas
 - Places you opened while online, kept so they open offline ("Keep viewed places for offline")
+- Recent activity: the places you looked at, got directions to, called, shared or saved, with the time (300 at most).
+  It stays on the phone; a cross takes one line away and Settings > Privacy > "Clear history" empties it.
 - The addresses of spots you dropped a pin on or tapped in the last 30 days (2,000 at most), so
   the same spot is not looked up twice. They are in the app's cache: Android's Clear cache
   deletes them, and so do Settings > Privacy > "Clear history" and Settings > Offline maps >

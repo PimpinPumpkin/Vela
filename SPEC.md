@@ -9603,6 +9603,13 @@ shown at Google's offset, and at the zone's rules only when the tuple has no off
 that changed its daylight time showed every time an hour off. Transitous gives a time in UTC and
 the stop's zone name, so its boards follow the phone's rules for that zone.
 
+#### Recent activity
+
+`PlaceActivityStore` (prefs `vela_place_activity`) keeps what was done with places, newest first: looked
+at (where recent places are remembered), directions, called, shared, saved. The same place and kind
+within 30 minutes is one line; 300 are kept. The Saved sheet shows 60 under their days
+(`RecentActivity.kt`), a tap opens the place, the cross removes the line, "Clear history" empties it.
+
 #### Lines on the map
 
 "Highlight transit lines" draws a plain highlight from the basemap's `transportation` layer

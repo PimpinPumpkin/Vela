@@ -1827,4 +1827,13 @@
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
+    <string name="you_recent">Recent activity</string>
+    <string name="you_today">Today</string>
+    <string name="you_yesterday">Yesterday</string>
+    <string name="you_act_viewed">Looked at</string>
+    <string name="you_act_directions">Got directions</string>
+    <string name="you_act_called">Called</string>
+    <string name="you_act_shared">Shared</string>
+    <string name="you_act_saved">Saved</string>
+    <string name="you_remove">Remove from activity</string>
 </resources>
