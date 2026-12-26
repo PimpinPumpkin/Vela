@@ -3832,8 +3832,9 @@ private fun MapSurface(
         routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
-        doorTo = chooserDest?.location?.takeIf {
-            chooserUp && (state.travelMode == app.vela.core.model.TravelMode.WALK || state.travelMode == app.vela.core.model.TravelMode.BICYCLE)
+        doorTo = chooserDest?.location?.takeIf { chooserUp && state.travelMode != app.vela.core.model.TravelMode.TRANSIT },
+        doorFrom = (if (state.directionsReversed) state.selected?.location else state.directionsOrigin?.location ?: state.myLocation).takeIf {
+            chooserUp && state.travelMode != app.vela.core.model.TravelMode.TRANSIT
         },
         // Paused: one color end to end, no traffic colors over the lavender.
         routeTrafficSpans = if (state.navPaused) emptyList() else routeTrafficSpans(state.activeRoute),

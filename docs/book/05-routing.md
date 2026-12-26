@@ -426,7 +426,8 @@ it is plain which route a time belongs to.
 The map frames the whole trip, the other routes with it, however long it is. Both ends stand a
 finger's width from the card, the sheet or the sides. Pulling the sheet up to the turn list leaves
 the map alone; pulling it down to its bar brings the trip closer (`TripFrame`, `SheetFrame`, SPEC
-4.8c). A walk or a ride that ends on the street has small rings from there to the door.
+4.8c). A route that ends on the street has small rings from there to the door, and from where you stand to its
+start. A drive short enough to walk also shows the walk, as gray dots.
 
 ### Lights, stop signs, surface and fuel
 

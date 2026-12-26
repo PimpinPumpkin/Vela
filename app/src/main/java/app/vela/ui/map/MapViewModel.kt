@@ -681,8 +681,16 @@ class MapViewModel @Inject constructor(
      *  tiles' aliases in [MapUiState.roadNameLatin], and go at the drive's end. Above init: its
      *  collector below adds to it. */
     private var routeLatin: Map<String, String> = emptyMap()
+    /** The short walk of a trip, by the mode times' key: kept from the request for the Walk tab's time. */
+    private val modeWalks = HashMap<String, List<LatLng>>()
 
     init {
+        // A drive short enough to walk shows the walk under the car's line (RouteDoor): the one the Walk tab's time was made of.
+        viewModelScope.launch {
+            _state.map { s ->
+                modeEtaKey.takeIf { s.directionsOpen && !s.navigating && s.travelMode == TravelMode.DRIVE && s.activeRoute != null && s.modeEtas[TravelMode.WALK] != null }
+            }.distinctUntilChanged().collect { key -> RouteDoor.walk.value = key?.let { modeWalks[it] }.orEmpty() }
+        }
         // The route on screen brings its Latin names, in the preview as on the drive, so the step
         // list, the card and the prepared opener show and say them from the start.
         viewModelScope.launch {
@@ -8678,7 +8686,7 @@ class MapViewModel @Inject constructor(
 
     /** A new trip is being routed: publish whatever the cache already knows for it. */
     private fun beginModeEtas(key: String) {
-        if (modeEtaCache.size > 16) modeEtaCache.clear()
+        if (modeEtaCache.size > 16) { modeEtaCache.clear(); modeWalks.clear() }
         modeEtaKey = key
         _state.update { it.copy(modeEtas = modeEtaCache[key].orEmpty().toMap()) }
     }
@@ -8710,7 +8718,11 @@ class MapViewModel @Inject constructor(
                         TravelMode.TRANSIT -> transitTrips(origin, dest, timeMode, timeEpochSec).firstOrNull()?.durationText?.let(::transitChipText)
                         // One number: not the whole route build (the matcher, the tiles, the turn-ban probes).
                         TravelMode.DRIVE -> dataSource.driveEta(origin, dest, stops, avoidTolls, avoidHighways, avoidFerries)?.let { formatDuration(it) }
-                        else -> shownDuration(dataSource.directions(origin, dest, m, stops, avoidTolls, avoidHighways, avoidFerries))?.let { formatDuration(it) }
+                        else -> {
+                            val routes = dataSource.directions(origin, dest, m, stops, avoidTolls, avoidHighways, avoidFerries)
+                            if (m == TravelMode.WALK && stops.isEmpty()) routes.firstOrNull()?.takeIf { it.durationSeconds <= RouteDoor.WALK_MAX_S }?.let { modeWalks[key] = it.polyline }
+                            shownDuration(routes)?.let { formatDuration(it) }
+                        }
                     }
                 }.getOrNull() ?: continue
                 publishModeEta(key, m, eta)

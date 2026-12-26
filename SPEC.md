@@ -5605,8 +5605,13 @@ a drive, or after the arrival.
   map is the bar: the trip is framed for two fifths of the freed height. Coming up again it is
   framed for the whole sheet. In the first second a smaller sheet is the measured one in place of
   the guess and counts in full.
-- On a planned walk or ride, rings run from the end of the route to the place when they are 6 to
-  400 m apart (`RouteDoor`, layer `vela-route-door`).
+- The destination's pin stands above the end of the line: with the end in the northern fifth of the trip the frame gets 19 dp
+  more under the card (`TripFrame.pinRoomPx`).
+- On a planned drive, walk or ride, rings run from the end of the route to the place, and from where one stands to the route's
+  start, when they are 6 to 400 m apart (`RouteDoor`, layer `vela-route-door`).
+- A drive that can be walked in 20 minutes shows the walk as gray dots under the car's line (`RouteDoor.walk`, layer
+  `vela-route-short-walk`). It is the route the Walk tab's time was asked for, so nothing more is requested; where that
+  mode's time is switched off, no walk shows.
 - `TripFrameTest`.
 
 ### 4.9 Road furniture, cameras and alerts

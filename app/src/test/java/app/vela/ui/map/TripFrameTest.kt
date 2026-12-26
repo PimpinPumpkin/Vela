@@ -49,4 +49,10 @@ class TripFrameTest {
         assertEquals(emptyList<LatLng>(), RouteDoor.way(route, LatLng(38.5560, -121.7405)))
         assertEquals(emptyList<LatLng>(), RouteDoor.way(route.take(1), door))
     }
+
+    @Test fun aDestinationAtTheTopOfTheTripGetsRoomForItsPin() {
+        assertEquals(38, TripFrame.pinRoomPx(38.55, 38.55, 38.54, 2f))
+        assertEquals(38, TripFrame.pinRoomPx(38.5485, 38.55, 38.54, 2f))
+        assertEquals("the end is at the bottom", 0, TripFrame.pinRoomPx(38.54, 38.55, 38.54, 2f))
+    }
 }

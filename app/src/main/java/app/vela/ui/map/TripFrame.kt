@@ -8,6 +8,16 @@ internal object TripFrame {
     private const val UNDER_CARD_DP = 8.5f
 
     fun marginPx(density: Float): Int = (MARGIN_DP * density).toInt()
+
+    /** The destination pin above its tip, with 2 dp of air. */
+    private const val PIN_UP_DP = 39f
+
+    /**
+     * More room under the card when the trip's end, at [endLat], is in the northern fifth of the trip: the box fitted is that of the
+     * lines, and the pin stands above its tip, so on a short trip it went under the card.
+     */
+    fun pinRoomPx(endLat: Double, northLat: Double, southLat: Double, density: Float): Int =
+        if (endLat < northLat - (northLat - southLat) * 0.2) 0 else ((PIN_UP_DP - MARGIN_DP) * density).toInt()
     fun topPx(cardBottomPx: Int, density: Float): Int = if (cardBottomPx > 0) cardBottomPx + (UNDER_CARD_DP * density).toInt() else 0
 }
 
