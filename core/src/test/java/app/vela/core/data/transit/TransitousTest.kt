@@ -250,7 +250,7 @@ class TransitousTest {
             Transitous.MapStop(name = name, stopId = id, parentId = parent, lat = lat, lon = lng)
         val merged = Transitous.stopIcons(
             listOf(
-                // a directional pair ~25 m apart, same name -> one icon at the midpoint
+                // a directional pair ~25 m apart, same name -> one icon, at one of the two, never between them
                 stop("a1", "Main St & 1st Ave", 37.0000, -122.0000),
                 stop("a2", "Main St & 1st Ave", 37.0002, -122.0001),
                 // same name across town -> stays its own stop
@@ -263,9 +263,32 @@ class TransitousTest {
         assertEquals(4, merged.size)
         val pair = merged.first { it.stopId == "a1" }
         assertEquals(listOf("a2"), pair.siblingIds)
-        assertEquals(37.0001, pair.lat, 1e-9)
+        assertEquals(37.0000, pair.lat, 1e-9)
+        assertEquals(listOf("a1", "a2"), pair.curbs.map { it.stopId })
         assertTrue(merged.any { it.stopId == "b1" && it.siblingIds.isEmpty() })
         assertTrue(merged.any { it.stopId == "c1" } && merged.any { it.stopId == "c2" })
+    }
+
+    @Test fun `four stops round a junction keep their curbs`() {
+        fun stop(id: String, lat: Double, lng: Double) =
+            Transitous.MapStop(name = "Covell Blvd & F St", stopId = id, lat = lat, lon = lng, modes = listOf("BUS"))
+        val one = Transitous.stopIcons(
+            listOf(stop("n", 38.5604, -121.7400), stop("s", 38.5600, -121.7401), stop("e", 38.5602, -121.7398), stop("w", 38.5602, -121.7403)),
+        ).single()
+        assertEquals(4, one.curbs.size)
+        assertTrue(one.curbs.any { it.lat == one.lat && it.lon == one.lon }) // at a real stop, not in the crossing
+        val tapped = Transitous.curbOf(one, 2)
+        assertEquals(one.curbs[2].stopId, tapped.stopId)
+        assertEquals(4, Transitous.boardIds(tapped).size)
+        assertEquals(tapped.stopId, Transitous.boardIds(tapped).first())
+        assertEquals(3, Transitous.without(one, "gtfs:e")!!.curbs.size)
+    }
+
+    @Test fun `a station is not parted into curbs`() {
+        fun stop(id: String, lat: Double) =
+            Transitous.MapStop(name = "Davis", stopId = id, lat = lat, lon = -121.7376, modes = listOf("REGIONAL_RAIL"))
+        val one = Transitous.stopIcons(listOf(stop("p1", 38.5437), stop("p2", 38.5439))).single()
+        assertTrue(one.curbs.isEmpty())
     }
 
     // One corner published by several feeds (the MTA's per-borough bus feeds at the same point, NY

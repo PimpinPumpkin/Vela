@@ -9695,6 +9695,11 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   theirs in case the feed drops them. A Central or Circle line of another agency keeps the theme
   color. The same rule colors a run's stop list (`/trip`) and the planner's legs. The colored
   lines on the map are not covered: `map/routes` names no agency.
+- **A stop icon stands at a real stop**, never at a point averaged from several (the middle of four curbs is the middle
+  of the crossing). Bus stops that one rule below makes one (one name, one board) are drawn each at its own curb
+  (`MapStop.curbs`, `curbsOf`; copies within 3 m are one); a tap opens the board with the tapped side's lines first
+  (`curbOf`). A station stays one mark: at its OSM point where a station table has it, else at its real stop nearest the
+  middle (`oneOf`).
 - One rule makes the map's icons, and every board path uses it (`Transitous.stopIcons`). Two
   stops of a `map/stops` reply are one icon when any of these holds, and groups chain:
   - they are children of one parent station (a multi-bay center);

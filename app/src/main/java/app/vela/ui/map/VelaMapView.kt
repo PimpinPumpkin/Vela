@@ -4811,8 +4811,10 @@ fun VelaMapView(
                             ?.let { st -> bikeStationTap.value(st); return@handleTap true }
                     }
                     if (gtfsStop != null && (business == null || screenDist2(gtfsStop) < screenDist2(business))) {
-                        transitStopsNow.value.getOrNull(gtfsStop.getNumberProperty(TRANSIT_STOP_INDEX_PROP).toInt())
-                            ?.let { st -> transitStopTap.value(st); return@handleTap true }
+                        transitStopsNow.value.getOrNull(gtfsStop.getNumberProperty(TRANSIT_STOP_INDEX_PROP).toInt())?.let { st ->
+                            transitStopTap.value(app.vela.core.data.transit.Transitous.curbOf(st, gtfsStop.getNumberProperty("curb")?.toInt() ?: -1))
+                            return@handleTap true
+                        }
                     }
                     // The BUSINESS pick: ambient vs basemap POI by distance to the finger (see above).
                     if (amb != null && (hit == null || screenDist2(amb) <= screenDist2(hit))) {
@@ -11949,11 +11951,15 @@ private fun applyData(
     // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler.
     if (transitStops != lastAppliedTransitStops) {
         val stopsFc = FeatureCollection.fromFeatures(
-            transitStops.mapIndexed { i, st ->
-                Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat)).apply {
-                    addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
-                    addStringProperty("name", st.name)
-                    addStringProperty("kind", stopKind(st.modes))
+            // Bus stops behind one icon are drawn each at its own curb, never at a point between them.
+            transitStops.flatMapIndexed { i, st ->
+                st.curbs.ifEmpty { listOf(st) }.mapIndexed { n, at ->
+                    Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)).apply {
+                        addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
+                        addNumberProperty("curb", if (st.curbs.isEmpty()) -1 else n)
+                        addStringProperty("name", st.name)
+                        addStringProperty("kind", stopKind(st.modes))
+                    }
                 }
             },
         )
