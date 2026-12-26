@@ -10043,6 +10043,19 @@ OpenStreetMap's own station objects decide.
 - `OsmStationsTest.replies` groups saved `map/stops` replies both ways for comparison
   (`-DvelaStations`, `-DvelaStopReplies`, `-DvelaStationsOut`).
 
+#### Lines of a stop
+
+- With "Draw a stop's lines" on (Settings > Map, `StopLinesPref`, key `stop_lines_on`, on by default),
+  opening a transit stop draws the lines that call there, each in its own color with a white casing
+  (`ui/map/StopLinesLayer.kt`). `StopLines.runs` takes the next run of each line and direction from the board,
+  the soonest first, at most 8. `Transitous.tripPath` reads each run's path (`/api/v1/trip`, `legGeometry`), 3
+  at a time. A Capitol Corridor train's reply was 8 KB on 2026-12-22.
+- A path is kept for the session (64 of them) and the board's 30 s refresh asks for nothing more. The other
+  direction of a line that runs within 60 m of the first is not drawn again.
+- The lines leave the map when the stop closes, directions open or a drive starts. Nothing is asked with "Use
+  less data" or offline. They sit over the roads and the transit highlight and under the place dots, the route
+  and every label (`MapLayerOrder.stopLines`).
+
 #### Bike-share stations
 
 - `BikeShareLayer` (key `bike_share_layer_on`, off by default) is the "Bike share" switch in
