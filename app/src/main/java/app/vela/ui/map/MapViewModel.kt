@@ -10356,6 +10356,9 @@ class MapViewModel @Inject constructor(
         refreshTransitStops(south, west, north, east, zoom) // + canonical GTFS stop icons at street zoom
         refreshTransitLines(south, west, north, east, zoom) // + rail lines in their own colors, when that layer is on
         bikeShare.onViewport(south, west, north, east, zoom) // + bike-share stations, when that layer is on
+        val off = offlineNow()
+        app.vela.ui.place.SafetyNotes.offline.value = off
+        SafetyLayerFeed.onViewport(south, west, north, east, zoom, off, _state.value.navigating)
         refreshImageryYear(south, west, north, east) // + the capture year for the satellite attribution
         refreshSatDeep(south, west, north, east, zoom) // + deep-zoom imagery availability (issue #244)
         // Half-diagonal of the visible box — used to hand the map only the POIs near the view (the

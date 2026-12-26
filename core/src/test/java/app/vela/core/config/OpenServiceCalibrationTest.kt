@@ -47,6 +47,17 @@ class OpenServiceCalibrationTest {
         assertEquals("https://motis.example.org", c.transitousBaseUrl)
     }
 
+    @Test fun openDataAddressesMoveOrStopAndABadEntryIsDroppedAlone() {
+        val c = parse(
+            """"openDataUrls": {"https://old.example.org/api/": "https://new.example.org/v2/",
+                "https://gone.example.org": "", "http://plain.example.org": "https://x.example.org",
+                "https://bad.example.org": "http://plain.example.org", "https://n.example.org": 7}""",
+        )
+        assertEquals(mapOf("https://old.example.org/api" to "https://new.example.org/v2", "https://gone.example.org" to ""), c.openDataUrls)
+        assertEquals(emptyMap<String, String>(), parse(""""openDataUrls": ["https://a.example.org"]""").openDataUrls)
+        assertEquals(emptyMap<String, String>(), Calibration.DEFAULT.openDataUrls)
+    }
+
     @Test fun overpassMirrorsKeepTheGoodOnesInOrderAtMostEight() {
         val c = parse(
             """"overpassMirrors": [

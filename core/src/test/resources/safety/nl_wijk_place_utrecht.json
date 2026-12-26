@@ -1,0 +1,13 @@
+{
+  "response" : {
+    "numFound" : 1,
+    "start" : 0,
+    "maxScore" : 6.961216,
+    "numFoundExact" : true,
+    "docs" : [ {
+      "wijknaam" : "Wijk 06 Binnenstad",
+      "wijkcode" : "WK034406",
+      "gemeentenaam" : "Utrecht"
+    } ]
+  }
+}

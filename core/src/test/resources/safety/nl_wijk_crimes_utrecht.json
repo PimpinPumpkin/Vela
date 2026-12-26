@@ -1,0 +1,565 @@
+{
+  "odata.metadata":"https://dataderden.cbs.nl/ODataApi/OData/47022NED/$metadata#Cbs.OData.WebAPI.TypedDataSet&$select=WijkenEnBuurten,SoortMisdrijf,Perioden,GeregistreerdeMisdrijven_1","value":[
+    {
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":3871
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":4135
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":3798
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":3489
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":3268
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":3249
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":3568
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":3661
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":3480
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":3373
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":3260
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":3431
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":3837
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":3648
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":58
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":103
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":88
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":74
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":94
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":53
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":47
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":41
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":39
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":27
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":35
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":65
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":61
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.1 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":24
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":762
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":667
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":654
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":583
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":579
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":726
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":671
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":805
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":722
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":654
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":687
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":677
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":708
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":716
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.2 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":9111
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":8184
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":6968
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":5717
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":6585
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":8346
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":8390
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":8520
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":8945
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":9665
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":9268
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":8848
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":8801
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":7767
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":142
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":139
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":102
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":117
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":103
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":143
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":124
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":165
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":161
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":168
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":139
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":124
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":106
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.3 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":116
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":666
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":593
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":679
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":480
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":593
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":541
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":620
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":585
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":501
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":519
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":510
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":382
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":542
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":485
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":48
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":54
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":49
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":53
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":38
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":34
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":32
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":20
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":36
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":19
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":15
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":15
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":27
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.2.4 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":24
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":198
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":259
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":214
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":220
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":178
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":273
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":268
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":273
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":295
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":300
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":300
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":251
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":238
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":195
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":4
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.2 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":384
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":374
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":342
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":448
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":336
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":421
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":479
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":524
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":432
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":424
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":357
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":411
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":365
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":328
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":6
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":9
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":5
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":6
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":4
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":5
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.3 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":3491
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":3377
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":3308
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":3341
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":3255
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":3767
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":4059
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":4153
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":4117
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":4197
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":3885
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":3790
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":3651
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":3369
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":17
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":32
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":27
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":24
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":23
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":22
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":32
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":30
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":35
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":22
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":18
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":33
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":20
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.5 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":24
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":252
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":246
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":208
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":213
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":194
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":226
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":226
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":229
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":257
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":240
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":230
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":241
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":258
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":193
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.6 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":46
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":52
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":28
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":47
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":56
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":37
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":35
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":44
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":34
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":41
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":36
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":30
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":38
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":50
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"1.4.7 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":726
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":674
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":704
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":661
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":614
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":694
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":681
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":674
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":653
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":712
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":652
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":567
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":611
+    },{
+      "WijkenEnBuurten":"NL00      ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":604
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2025MM10","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2025MM11","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2025MM12","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM01","GeregistreerdeMisdrijven_1":6
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM02","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM03","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM04","GeregistreerdeMisdrijven_1":3
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM05","GeregistreerdeMisdrijven_1":4
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM06","GeregistreerdeMisdrijven_1":2
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM07","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM08","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM09","GeregistreerdeMisdrijven_1":1
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM10","GeregistreerdeMisdrijven_1":0
+    },{
+      "WijkenEnBuurten":"WK034406  ","SoortMisdrijf":"3.1.3 ","Perioden":"2026MM11","GeregistreerdeMisdrijven_1":2
+    }
+  ]
+}
