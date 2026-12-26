@@ -564,6 +564,11 @@
     <string name="place_source_overture">Overture</string>
     <string name="place_source_atp">AllThePlaces (%1$s)</string>
     <string name="place_source_osm">OpenStreetMap</string>
+    <!-- %1$s: company names, "Bing" or "Bing, Yelp" -->
+    <string name="place_details_from">Some details from %1$s</string>
+    <!-- %1$s: the site a review is from, "Yelp" or "Tripadvisor" -->
+    <string name="place_review_on_site">on %1$s</string> <!-- format: the site a review was written on, e.g. Yelp -->
+    <string name="place_site_review_open">Read on %1$s</string>
     <string name="place_origin_checking">From %1$s · checking Google</string>
     <string name="place_origin_unlinked">From %1$s · not matched on Google</string>
     <string name="place_origin_plain">From %1$s</string>
@@ -640,6 +645,26 @@
     <string name="place_reviews_load_failed">Couldn\'t load reviews. Tap to retry.</string>
     <string name="place_no_reviews">No reviews available.</string>
     <string name="place_review_more">More</string>
+    <string name="place_review_translated">Translated by Google</string>
+    <string name="place_review_see_original">See original</string>
+    <string name="place_review_see_original_in">See original (%1$s)</string> <!-- format: the review\'s own language, as Google names it -->
+    <string name="place_review_see_translation">See translation</string>
+    <string name="place_review_owner_response">Response from the owner</string>
+    <string name="place_review_owner_name">%1$s (Owner)</string> <!-- format: the business -->
+    <string name="place_review_local_guide">Local Guide</string>
+    <string name="place_review_options">More options for this review</string>
+    <string name="place_review_copy">Copy text</string>
+    <string name="place_review_summary">Review summary</string>
+    <string name="place_rate_and_review">Rate and review</string>
+    <plurals name="place_rate_stars"> <!-- format -->
+        <item quantity="one">Rate %1$d star</item>
+        <item quantity="other">Rate %1$d stars</item>
+    </plurals>
+    <string name="place_reviews_all_ratings">All ratings</string>
+    <plurals name="place_reviews_stars"> <!-- format -->
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
     <string name="place_review_less">Less</string>
     <string name="place_clear_review_search">Clear review search</string>
     <string name="place_no_reviews_mention">No reviews mention “%1$s” (searching the %2$d loaded).</string> <!-- format -->
@@ -1103,6 +1128,10 @@
     <string name="settings_speech_preload_hint">Loads the voice search model when Vela opens, so the mic listens at once. It uses about 300 MB until two quiet minutes pass. Off, it loads when you tap into the search box. On by default on phones with about 8 GB of memory or more.</string>
     <string name="settings_google_uses">What Google is used for</string>
     <string name="settings_google_uses_hint">Turn one off and Vela stops asking Google for it. Each switch is also on its own page.</string>
+    <string name="settings_bing_details">Fill missing details from Bing</string>
+    <string name="settings_bing_details_hint">When a place page has no hours, phone number, website or address, Vela asks Bing Maps for them. Microsoft then sees your IP address and which place you opened.</string>
+    <string name="settings_bing_reviews">Reviews from other sites</string>
+    <string name="settings_bing_reviews_hint">When you open a place\'s reviews, Vela asks Bing Maps for the newest ones from Yelp, Tripadvisor and hotel sites and lists them with Google\'s. Microsoft then sees your IP address and which place it is.</string>
     <string name="settings_google_uses_traffic">Traffic and routes</string>
     <string name="settings_google_free_links">Open shared Google Maps links</string>
     <string name="settings_maps_links">Google Maps links</string>
