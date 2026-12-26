@@ -1,0 +1,17 @@
+# Vela's own rules, beside the ones generated from a run (app/src/release/generated/baselineProfiles).
+# A generated rule names a function with all its parameters, so one that changed since the last run
+# is left out of the profile and runs interpreted after an install. These two cover them all.
+HPLapp/vela/ui/**->**(**)**
+HPLapp/vela/core/nav/**->**(**)**
+# The rest of the app, the map engine and the parts of Compose and the JSON reader a first use runs through. About 7 MB of
+# rules compile to some tens of KB; without them a sample of what ran hot after an install was missing from the profile.
+HPLapp/vela/**->**(**)**
+HPLorg/maplibre/android/**->**(**)**
+HPLandroidx/compose/ui/window/**->**(**)**
+HPLandroidx/compose/ui/viewinterop/**->**(**)**
+HPLandroidx/compose/ui/draw/**->**(**)**
+HPLandroidx/compose/ui/text/**->**(**)**
+HPLandroidx/compose/foundation/pager/**->**(**)**
+HPLandroidx/compose/foundation/text/**->**(**)**
+HPLandroidx/compose/material3/**->**(**)**
+HPLkotlinx/serialization/json/**->**(**)**

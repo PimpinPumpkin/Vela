@@ -13277,6 +13277,16 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   hand went stale. The job fetches canary again and retries when canary moved under it. A push
   with the job's own token starts no workflow, so the canary build takes the profile with the
   next push there. From any other branch the artifact is the result.
+- `app/src/main/baseline-prof.txt` adds two rules by hand: everything in `app.vela.ui` and in
+  `app.vela.core.nav`. A generated rule names a function with all its parameters, so a function that
+  gained one since the last run drops out and runs interpreted after each install until the phone
+  compiles the app again. The build expands the wildcards and merges both files.
+- The release APK carries the profile a second time, converted to ART's own format at
+  `assets/art-profile/baseline.prof` (`EmbedArtProfileTask` in `app/build.gradle.kts`, stored
+  uncompressed). ART reads that path while it installs an APK, so an app installed by hand is
+  compiled before its first start. The androidx copy (`assets/dexopt`) only reaches ART after the
+  first start and is compiled at the next idle charge. The hand-written rules also cover the rest of
+  `app.vela`, MapLibre, parts of Compose and kotlinx JSON. An ART too old for the file ignores it.
 - The journey (`BaselineProfileGenerator`) grants the app's permissions, leaves the welcome
   pages on the first pass (each scrolled to its button, since the Google page's Continue is
   below the fold, and Continue tapped again while the page stays up), takes the "no" side of
