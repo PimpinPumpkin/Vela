@@ -2455,7 +2455,7 @@ class NavSession @Inject constructor(
                 // and the downloaded region each get a slice instead of the first eating it all.
                 budgetMs = budgetMs,
                 behind = trackTo(from, heading),
-                turnRound = verdict,
+                turnRound = verdict.also { it.speedMps = lastTrustedSpeedMps },
             )
         }
             .getOrNull()?.let { routes ->
