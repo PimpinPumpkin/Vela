@@ -712,7 +712,9 @@ side, where Google turns once at the end of the ramp; the far side is too far of
 
 Both routers' routes are tested, the open router's alternates included (`forwardPick`), with the
 same price limit, and ranked: going on first, then turning round further on (round a block, or
-back from the next exit), then turning round where the car is. A route that still turns a moving
+back from the next exit), then turning round where the car is. The routes are listed by time after
+that, and the one picked stays in front of a sooner one that turns the car round more
+(`leadFirst`). A route that still turns a moving
 car round where it is, when nothing better was offered at any price, is not shown: Vela asks
 again 3 s later, twice at most, and then takes what it has. When going on was offered and cost
 too much more, the turn-round is taken at once. A car stopped at a light keeps the course it had
