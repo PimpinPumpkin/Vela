@@ -10989,10 +10989,21 @@ reuses it.
   `LayersCorner` (the layers button and its panel), each of which decides for itself when to
   draw.
 
-- UI font: Settings > Appearance > Font offers Google Sans Flex (the default; SIL OFL 1.1, in
-  `res/font`, license in `assets/licenses`), the system font (pref `ui_font_system`), or a
-  user file (`filesDir/fonts/ui.ttf`), through `velaTypography(family)`. Scripts Flex lacks
-  fall through to the system font.
+- UI font: Settings > Appearance > Font (`AppFont`, `FontChoice`) offers Google Sans (the default,
+  stored as no pref), Google Sans Flex (`ui_font_flex`), Vazirmatn (`ui_font_vazirmatn`), the
+  system font (`ui_font_system`), or a user file (`ui_font_name`, `filesDir/fonts/ui.ttf`),
+  through `velaTypography(family, displayFamily, ownSpacing)`. The bundled ones are SIL OFL 1.1,
+  in `res/font` with the licenses in `assets/licenses`. Scripts a font lacks fall through to the
+  system font.
+- Google Sans is four static files cut by `scripts/build-ui-fonts.py` from the variable font in
+  `google/fonts` (`ofl/googlesans`, a pinned commit checked by hash): Regular and Medium at
+  optical size 17 (`google_sans_text_*`, body, label, small and medium title styles) and 18
+  (`google_sans_*`, display, headline and large title styles), 1,212 characters each (Latin with
+  Vietnamese, Greek, Cyrillic, punctuation). SemiBold and Bold requests draw the Medium file, with
+  no fake bold. It has its own spacing, so Material's letter spacing is 0 with it; the other fonts
+  keep Material's.
+- The choice is one `AppFontState` swapped whole. An import of a user's file that finishes after
+  another choice was made changes nothing (`shouldCommitFontImport`).
 
 #### Browse map
 

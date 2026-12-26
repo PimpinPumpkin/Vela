@@ -271,29 +271,25 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             }
         }
         SettingsGroup(title = stringResource(R.string.settings_font)) {
-            // The font's own name, not translated; open-licensed (OFL), so it ships in the app.
-            // First because it is the default.
-            SelectableRow(
-                label = "Google Sans Flex",
-                selected = app.vela.ui.AppFont.builtin.value,
-                onClick = { app.vela.ui.AppFont.setBuiltin(context) },
-            )
-            GroupDivider()
-            SelectableRow(
-                label = "Vazirmatn",
-                selected = app.vela.ui.AppFont.vazirmatn.value,
-                onClick = { app.vela.ui.AppFont.setVazirmatn(context) },
-            )
-            GroupDivider()
-            SelectableRow(
-                label = stringResource(R.string.settings_font_system),
-                selected = app.vela.ui.AppFont.customName.value == null && !app.vela.ui.AppFont.builtin.value && !app.vela.ui.AppFont.vazirmatn.value,
-                onClick = { app.vela.ui.AppFont.clear(context) },
-            )
-            GroupDivider()
+            // The fonts' own names, not translated; all open-licensed (OFL), so they ship in the app.
+            // Google Sans is first because it is the default.
+            val font = app.vela.ui.AppFont.choice.value
+            listOf(
+                "Google Sans" to app.vela.ui.FontChoice.GOOGLE_SANS,
+                "Google Sans Flex" to app.vela.ui.FontChoice.FLEX,
+                "Vazirmatn" to app.vela.ui.FontChoice.VAZIRMATN,
+                stringResource(R.string.settings_font_system) to app.vela.ui.FontChoice.SYSTEM,
+            ).forEach { (label, pick) ->
+                SelectableRow(
+                    label = label,
+                    selected = font == pick,
+                    onClick = { app.vela.ui.AppFont.set(context, pick) },
+                )
+                GroupDivider()
+            }
             SelectableRow(
                 label = app.vela.ui.AppFont.customName.value ?: stringResource(R.string.settings_font_choose),
-                selected = app.vela.ui.AppFont.customName.value != null,
+                selected = font == app.vela.ui.FontChoice.CUSTOM,
                 // Picking the row re-opens the chooser, so swapping fonts is one tap either way -
                 // whether a custom font is already set or not.
                 onClick = {
@@ -305,6 +301,7 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 },
             )
         }
+        Hint(stringResource(R.string.settings_font_google_sans_hint))
         Hint(stringResource(R.string.settings_font_flex_hint))
         Hint(stringResource(R.string.settings_font_vazirmatn_hint))
 
