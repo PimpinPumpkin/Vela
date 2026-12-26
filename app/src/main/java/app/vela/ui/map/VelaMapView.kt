@@ -9529,7 +9529,8 @@ private fun RoadSignEffect(styleRef: Style?, shields: List<app.vela.core.nav.Rou
     LaunchedEffect(driven, styleRef, drive, route) { styleRef?.let { st -> runCatching { RoadShields.look(st, drive, route, driven) } } }
     // A handful of points per route, uploaded once.
     LaunchedEffect(shields, styleRef) {
-        val style = styleRef ?: return@LaunchedEffect
+        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
+        val style = styleRef?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         if (shields.isEmpty() && style.getSource(NAV_SHIELD_SRC) == null) return@LaunchedEffect
         val basemapSigns = RoadShields.hasLayers(style)
         val own = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
