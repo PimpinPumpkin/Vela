@@ -350,6 +350,10 @@ Highway 407 ETR's toll rates come from its published rate chart, the A-25 and A-
 their operators' published rate grids, and the roads' lines from OpenStreetMap. Satellite imagery
 is Esri World Imagery, with Google imagery where Esri has none at close zoom.
 
+The words that mend translated menus (`menu-glossary.tsv`) come from [Open Food Facts](https://world.openfoodfacts.org)
+(Open Database License), [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the Electronic Dictionary Research and
+Development Group and [CC-CEDICT](https://cc-cedict.org) (both CC BY-SA 4.0), and a hand-made list.
+
 ## License
 
 [![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
