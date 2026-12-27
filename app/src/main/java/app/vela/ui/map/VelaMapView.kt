@@ -4717,7 +4717,7 @@ fun VelaMapView(
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
                     val altHit = map.queryRenderedFeatures(
-                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), RouteBubblesLayer.LAYER, ALT_ROUTE_LAYER,
+                        RectF(p.x - r, p.y - r, p.x + r, p.y + r), RouteBubblesLayer.LAYER, ALT_ROUTE_LAYER, RouteDoor.WALK_LAYER,
                     ).firstOrNull { it.hasProperty(ALT_INDEX_PROP) }
                     if (altHit != null) {
                         selectAlt.value(altHit.getNumberProperty(ALT_INDEX_PROP).toInt())

@@ -1,6 +1,7 @@
 package app.vela.ui.map
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -106,5 +107,11 @@ class RouteBubbleFitTest {
         val f = fitRouteBubbles(listOf(ask(down(500f), 4, TailCorner.TOP_LEFT), ask(down(500f), 4, TailCorner.TOP_LEFT)), tiny, emptyList(), 0, 6f)
         assertEquals(2, f.size)
         assertEquals(0, fitRouteBubbles(emptyList(), visible, emptyList(), -1, 6f).size)
+    }
+
+    @Test fun `a walk along the drive has no stretch of its own, one round a corner has`() {
+        val road = listOf(Px(0f, 100f), Px(100f, 100f), Px(200f, 100f))
+        assertFalse(runsApart(listOf(Px(0f, 105f), Px(100f, 105f), Px(200f, 105f)), listOf(road), 40f))
+        assertTrue(runsApart(listOf(Px(0f, 100f), Px(100f, 300f), Px(200f, 100f)), listOf(road), 40f))
     }
 }

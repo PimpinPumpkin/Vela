@@ -238,3 +238,6 @@ internal fun lengthInside(pts: List<Px>, r: PxBox): Float {
 }
 
 private const val EPS = 1e-6f
+
+/** Whether [line] has a stretch at least [apart] px from every one of [others]. */
+internal fun runsApart(line: List<Px>, others: List<List<Px>>, apart: Float): Boolean = ownStretch(listOf(line) + others, 0, apart) != null

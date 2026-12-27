@@ -60,7 +60,8 @@ internal fun rememberRouteBubbles(routes: List<Route>, active: Route?, mode: Tra
     val fuel = rememberRouteListExtras(routes, mode).fuel?.index
     val tolls = stringResource(R.string.route_may_have_tolls)
     val noTolls = stringResource(R.string.route_no_tolls)
-    return remember(routes, active, mode, detailed, fuel, tolls) {
+    val walk = RouteDoor.walk.value?.takeIf { mode == TravelMode.DRIVE && it.line.size >= 2 }
+    return remember(routes, active, mode, detailed, fuel, tolls, walk) {
         val picked = routes.indexOf(active).coerceAtLeast(0)
         val points = RouteBubblePoints.of(routes.map { it.polyline }, picked)
         val fastest = routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds } ?: 0.0
@@ -83,7 +84,10 @@ internal fun rememberRouteBubbles(routes: List<Route>, active: Route?, mode: Tra
                 leaf = i == fuel,
                 walk = mode == TravelMode.WALK,
             )
-        }
+        } + listOfNotNull(
+            // The short walk beside the drive wears its time too, where it leaves the roads driven ([RouteBubblesLayer.apply]).
+            walk?.let { RouteBubble(index = RouteDoor.WALK_INDEX, at = it.line[it.line.size / 2], label = formatDuration(it.seconds), selected = false, walk = true) },
+        )
     }
 }
 
@@ -162,8 +166,12 @@ internal object RouteBubblesLayer {
         picked: List<LatLng>, others: List<Pair<Int, List<LatLng>>>, dark: Boolean, insets: BubbleInsets,
     ) {
         val d = context.resources.displayMetrics.density
-        val drawn = bubbles.map { it to Face(it, d) }
-        val placed = place(map, drawn, picked, others, insets, d)
+        // The walk's line stands with the other routes'; a walk that only runs along them gets no bubble.
+        val walk = RouteDoor.walk.value?.line.orEmpty()
+        val lines = others + (RouteDoor.WALK_INDEX to walk)
+        val drawn = bubbles.filter { it.index != RouteDoor.WALK_INDEX || leaves(map, walk, listOf(picked) + others.map { o -> o.second }, d) }
+            .map { it to Face(it, d) }
+        val placed = place(map, drawn, picked, lines, insets, d)
         if (imagesOn !== style) { imagesOn = style; images.clear() }
         val used = LinkedHashSet<String>()
         val features = drawn.mapIndexed { i, (b, face) ->
@@ -187,6 +195,18 @@ internal object RouteBubblesLayer {
         // Old ones go late: the map may still be drawing the last set.
         val old = images.filter { it !in used }
         old.take((images.size - IMAGES_KEPT).coerceAtLeast(0)).forEach { images -= it; runCatching { style.removeImage(it) } }
+    }
+
+    /** Whether [line] runs apart from all of [roads] somewhere on the screen as it is now. */
+    private fun leaves(map: MapLibreMap?, line: List<LatLng>, roads: List<List<LatLng>>, d: Float): Boolean {
+        if (map == null || map.width <= 0f || line.size < 2) return false
+        val projection = map.projection
+        fun px(l: List<LatLng>): List<Px> {
+            val stride = ((l.size + LINE_POINTS - 1) / LINE_POINTS).coerceAtLeast(1)
+            return l.filterIndexed { k, _ -> k % stride == 0 || k == l.lastIndex }
+                .map { p -> projection.toScreenLocation(org.maplibre.android.geometry.LatLng(p.lat, p.lng)).let { Px(it.x, it.y) } }
+        }
+        return runsApart(px(line), roads.map(::px), APART_DP * d)
     }
 
     private fun layer() = SymbolLayer(LAYER, SRC).withProperties(

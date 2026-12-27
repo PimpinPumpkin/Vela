@@ -5613,7 +5613,9 @@ a drive, or after the arrival.
   start, when they are 6 to 400 m apart (`RouteDoor`, layer `vela-route-door`).
 - A drive that can be walked in 20 minutes shows the walk as gray dots under the car's line (`RouteDoor.walk`, layer
   `vela-route-short-walk`). It is the route the Walk tab's time was asked for, so nothing more is requested; where that
-  mode's time is switched off, no walk shows.
+  mode's time is switched off, no walk shows. Its time stands in a bubble with a walking person where the walk runs at
+  least 16 dp from the driven roads on the screen; a walk along the drive's own streets has none. A tap on the bubble
+  or on the dots switches to walking.
 - `TripFrameTest`.
 
 ### 4.9 Road furniture, cameras and alerts

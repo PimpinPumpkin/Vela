@@ -427,7 +427,8 @@ The map frames the whole trip, the other routes with it, however long it is. Bot
 finger's width from the card, the sheet or the sides. Pulling the sheet up to the turn list leaves
 the map alone; pulling it down to its bar brings the trip closer (`TripFrame`, `SheetFrame`, SPEC
 4.8c). A route that ends on the street has small rings from there to the door, and from where you stand to its
-start. A drive short enough to walk also shows the walk, as gray dots.
+start. A drive short enough to walk also shows the walk, as gray dots. Where it takes other streets than the drive its
+time stands beside it, and a tap on it switches to walking.
 
 ### Lights, stop signs, surface and fuel
 

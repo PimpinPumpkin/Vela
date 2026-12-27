@@ -21,11 +21,17 @@ import org.maplibre.geojson.Point
 
 /**
  * What a planned trip shows beside its line (SPEC 4.8c): small rings from where it ends on the street to the place itself, by car too, and
- * from where one stands to the line's start; and under a drive that can be walked in [WALK_MAX_S], the walk as gray dots.
+ * from where one stands to the line's start; and under a drive that can be walked in [WALK_MAX_S], the walk as gray dots, its time in a bubble
+ * of its own ([rememberRouteBubbles]). A tap on either asks for the walk.
  */
 internal object RouteDoor {
-    /** The walk beside the planned drive, empty when there is none to show. The view model writes it. */
-    val walk = mutableStateOf<List<LatLng>>(emptyList())
+    /** A walk short enough to stand beside a drive: its line and the seconds it takes. */
+    class ShortWalk(val line: List<LatLng>, val seconds: Double)
+
+    /** The walk beside the planned drive, null when there is none to show. The view model writes it. */
+    val walk = mutableStateOf<ShortWalk?>(null)
+    /** The walk's place in the list of routes: a tap on its bubble or dots asks for the walk. */
+    const val WALK_INDEX = -2
     const val WALK_LAYER = MapLayerOrder.ROUTE_SHORT_WALK
     const val WALK_MAX_S = 20 * 60.0
 
@@ -66,7 +72,7 @@ internal object RouteDoor {
 
     /** The gray dots of the walk beside a drive, under the car's line. */
     fun showWalk(style: Style, walk: List<LatLng>, density: Float) {
-        val data = lines(listOf(walk))
+        val data = FeatureCollection.fromFeatures(lines(listOf(walk)).features().orEmpty().onEach { it.addNumberProperty(ALT_INDEX_PROP, WALK_INDEX) })
         val src = style.getSource(WALK_LAYER) as? GeoJsonSource
         if (src != null) { src.setGeoJson(data); return }
         if (walk.size < 2 || style.getLayer(MapLayerOrder.ROUTE) == null) return
@@ -94,7 +100,7 @@ internal object RouteDoor {
 @Composable
 internal fun RouteDoorEffect(style: Style?, route: List<LatLng>, place: LatLng?, from: LatLng?) {
     val density = LocalContext.current.resources.displayMetrics.density
-    val walk = if (place != null) RouteDoor.walk.value else emptyList()
+    val walk = if (place != null) RouteDoor.walk.value?.line.orEmpty() else emptyList()
     LaunchedEffect(style, route, place, from) { style?.let { runCatching { RouteDoor.show(it, listOf(RouteDoor.way(route, place), RouteDoor.way(route.asReversed(), from)), density) } } }
     LaunchedEffect(style, walk) { style?.let { runCatching { RouteDoor.showWalk(it, walk, density) } } }
 }
