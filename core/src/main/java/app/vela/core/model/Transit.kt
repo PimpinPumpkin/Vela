@@ -93,4 +93,6 @@ data class TransitItinerary(
     val frequencyText: String? = null, // "10 min": the trip's service runs this often (Google's trip[13])
     val lines: List<TransitLine> = emptyList(),
     val steps: List<TransitStep> = emptyList(),
+    /** One of the open planner's trips listed under Google's ([app.vela.core.data.transit.TransitMerge]). */
+    val fromPlanner: Boolean = false,
 )
