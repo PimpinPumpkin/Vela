@@ -8001,10 +8001,14 @@ prices under the Open Government Licence v3.0.
 
 ## 6. Map rendering
 
-Vela uses MapLibre Native Android 13.8.1 (`android-sdk-opengl`). The plain `android-sdk` uses
-Vulkan since 13.0.0. With the per-frame symbol checks off (`MLN_SYMBOL_GUARDS`), a pinch in
-San Francisco took 52% less engine time per frame at z17 and 33% less at z14 than on 13.6.1
-(Android 16 emulator, one run each, graphics driver excluded).
+The engine is MapLibre Native Android 13.8.1, artifact `android-sdk-opengl`. The plain `android-sdk`
+artifact is Vulkan since 13.0.0. From 13.8.0 it no longer checks every label of every loaded tile
+for damage each time it draws (`MLN_SYMBOL_GUARDS`). That was over half of its own time at z17: per
+picture of a pinch in San Francisco, on an emulator and with the graphics driver left out, the
+engine took 52% less at z17 and 33% less at z14 than 13.6.1. On a warm Pixel 8 Pro, pinched there
+between z13 and z17.7 with Traffic on, a build with it drew 28 and 29 pictures a second against 23
+and 24, two runs each. It also no longer rebuilds the fills'
+vertex data for each picture, and frees a tile's copy of what the graphics memory holds.
 
 ### 6.1 Basemap and fonts
 
@@ -8075,17 +8079,15 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
 
 | Map state | Function |
 | --- | --- |
-| AMOLED | `applyAmoled`, which runs `applyDark` and then overrides colors |
+| AMOLED | `applyPalette` with `AMOLED` |
 | Dark, Classic | `applyClassicDark` |
-| Dark, Modern | `applyDark` with `MODERN_DARK` |
-| Dark, Contrast | `applyDark` with `CONTRAST_DARK` |
+| Dark, Modern | `applyPalette` with `MODERN_DARK` |
+| Dark, Contrast | `applyPalette` with `CONTRAST_DARK` |
 | Light, Classic | `applyClassicLight` |
-| Light, Modern or Contrast | `applyLight` |
+| Light, Modern or Contrast | `applyPalette` with `MODERN_LIGHT` |
 
 - `MapColors` picks Modern, Classic or Contrast: pref `map_palette`, and with no pick
-  calibration's `defaultMapPalette` (`modern`). AMOLED ignores the pick. The two Modern-shaped
-  night palettes are `DarkPalette` values (`MODERN_DARK`, `CONTRAST_DARK`) that `applyDark`
-  paints; Contrast by day draws as Modern.
+  calibration's `defaultMapPalette` (`modern`). AMOLED ignores the pick. Contrast by day draws as Modern.
 - The map's light or dark is its own setting: `AppTheme.mapMode` (`MapThemeMode` FOLLOW / LIGHT /
   DARK / AUTO / AMOLED, pref `theme_map_mode`, Settings > Appearance > Map). `isMapDark()` resolves the nav
   day/night override first, then the map mode, then the app theme (`mapDarkOwn`). AUTO ("Day and
@@ -8123,7 +8125,7 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
   reloads the style. The navigation icon is not in it: its image is replaced on the loaded style.
 - Every layer is colored in every palette. An unstyled runtime `LineLayer` renders black, and
   a Liberty layer no dark function names keeps its light colors at night.
-- `applyAmoled` sets colors only. Zoom gates and extrusion geometry come from `applyDark`.
+- AMOLED shares the night palettes’ zoom limits and building geometry. One pass sets its colors.
 - The functions take a `StyleLayers`, so the Android Auto snapshotter (`SnapshotterHost`) gets the
   phone's theme (`StyleHost`).
 
@@ -8135,43 +8137,51 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 
 | Element | Modern light | Modern dark | AMOLED | Classic light | Classic dark | Contrast dark |
 | --- | --- | --- | --- | --- | --- | --- |
-| Land (`background`) | `#f8f7f7` | `#162640` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
-| Water (`water`, `waterway_river`) | `#90daee` | `#000d2a` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
-| Park (`park`) | `#d3f8e1` | `#0d3847` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
-| Grass (`landcover_grass`) | `#d3f8e1` | `#0d3847` at 0.9 | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
-| Wood (`landcover_wood`) | `#d3f8e1` | `#0d3847` at 0.95 | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
-| Wetland (`vela-wetland`) | `#d3f8e1` | `#0d3847` at 0.9 | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
-| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#0d4956` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
-| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#2a3546` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
-| Commercial and retail (`vela-commercial`) | `#fdf9ef` | `#1c2638` | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
+| Land (`background`) | `#f5f3f3` | `#19283e` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
+| Water (`water`, `waterway_river`, `waterway_other`, `waterway_tunnel`) | `#90daee` | `#030e2d` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
+| Park (`park`, fill and outline) | `#c3f1d5` | `#124854` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
+| Grass (`landcover_grass`) | `#c3f1d5` | `#124854` at 0.9 | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
+| Wood (`landcover_wood`) | `#c3f1d5` | `#124854` at 0.95 | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
+| Wetland (`vela-wetland`) | `#c3f1d5` | `#124854` at 0.9 | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
+| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a8e5c1` | `#155460` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
+| Plaza and parking (`vela-plaza`) | `#eceef0` | `#1f2e46` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
+| Commercial and retail (`vela-commercial`) | `#f8f0de` | `#1d2b41` | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
 | Campuses (`landuse_school`) | `#f0eded` | other landuse | other landuse | land | other landuse | other landuse |
-| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#2a3546` at 0.5 | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
-| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#1c3b69` | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
-| Building outline | `#d6d9e6` | `#2e3d6d` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
-| Overlay footprints (`vela-ovl-*`), fill / outline | `#e2e3e9` / `#c4c9d1` | `#1c3b69` / `#2e3d6d` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
-| Minor, secondary, tertiary and link roads | `#aab9c9` | `#3d5a77` | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
-| Trunk and primary | `#aab9c9` | `#476789` | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
-| Motorway and its links | `#8aa4c0` | `#476789` | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
-| Service and track | `#9bacbc` | `#2a4056` | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
-| Casings | land, then road edges | land, then road edges | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
-| Trails (`vela-trails`) | `#7fcdb0` | `#167055` | `#1A3A28` | `#7fcdb0` | `#167055` | `#4a9a70` |
-| Bike paths (`vela-bikeroutes`) | `#007b8b` | `#1f8f9c` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
-| Airport area (`aeroway_fill`) | Liberty's | `#1c2638` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
-| Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2a4056` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
-| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
-| Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
+| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#1e2d44` at 0.5 | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
+| Buildings (`building`, `building-3d`) | `#f0eded` | `#21314d` | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
+| Building outline | `#e0e2e5` | `#2e3f60` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
+| Overlay footprints (`vela-ovl-*`), fill / outline | `#f0eded` / `#e0e2e5` | `#21314d` / `#2e3f60` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
+| Minor, secondary, tertiary and link roads (tunnels `#e2e8ee` by day) | `#d8e0e7` | `#3c465e` | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
+| Trunk and primary (tunnel `#becce0` by day) | `#abbcd6` | `#485773` | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
+| Motorway and its links (tunnel `#b4c5dc` by day) | `#9eb4d2` | `#536685` | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
+| Service and track | `#cfd9e3` | `#2c384e` | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
+| Base rail tracks (`*_major_rail`, `*_transit_rail`) | `#c7d0d7` | `#283750` | `#14181E` | Liberty's | `#283750` | `#283750` |
+| Casings (including tunnels) | land, then road edges | land, then road edges | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
+| Trails (`vela-trails`) | `#8cd5b7` | `#186b66` | `#1A3A28` | `#7fcdb0` | `#167055` | `#4a9a70` |
+| Bike paths (`vela-bikeroutes`) | `#007b8b` | `#22919e` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
+| Airport area (`aeroway_fill`) | Liberty's | `#1d2b41` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
+| Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2c384e` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
+| Label text / halo, every symbol layer | `#3c4043` / `#ffffff` | `#d2d8e0` / `#142033` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
+| Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.42, `#0b1424` / `#354764` / `#0b1424` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
 - A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
-  and letters 0.08 em apart (`applyWaterLabels`, after the palette function): white by day, the
-  palette's halo by night. The stream line (`waterway_other`, 1.2 to 2.4 px at z15 to z17)
-  breaks under the name; with Liberty's halo (white at 0.7, 1.5 px) and spacing (0.2 em) it ran
-  through the letters and showed between them.
-- Road names (`highway-name-path`, `highway-name-minor`, `highway-name-major`) use the
-  `Noto Sans Bold` stack and a 1.9 halo in every palette, white in the light ones, so a name stays
-  legible over the route line. Other labels in the dark palettes get a 1.1 halo.
+  and letters 0.08 em apart (`applyWaterLabels`, after the palette function): `#1967d2` on a white
+  halo by day, `#8ab4f8` on the palette's halo by night (matching `water_name_*`). The stream line
+  (`waterway_other`, 1.2 to 2.4 px at z15 to z17) breaks under the name; with Liberty's halo (white
+  at 0.7, 1.5 px) and spacing (0.2 em) it ran through the letters and showed between them.
+- Road names (`highway-name-path`, `highway-name-minor`, `highway-name-major`) use the upright
+  `Noto Sans Regular` stack with a 1.8 halo in Modern light (`#3c4043` on `#ffffff`) and dark
+  (`#d2d8e0` on `#142033`), so street names match Google Maps and stay legible over route lines.
+  District labels (`label_other`) use upright uppercase `Noto Sans Regular` scaled `9.5` to `13 sp`
+  across z8 to z14 with 0.08 em letter spacing (`#5f6368` by day, `#9aa0a6` at night). Other labels
+  in dark palettes get a 1.2 halo.
 - Vela's own label layers (`vela-ambient`, `vela-places-*`, `vela-transit-stops`, `vela-markers`)
-  take halo `#FFFFFF` by day, `#11161C` at night and `#000000` in AMOLED. Result labels are
-  `#3C4043` by day and `#E8EAED` at night. Dot rings take the Modern land color.
+  take halo `#FFFFFF` by day, `#142033` at night and `#000000` in AMOLED. Result labels are
+  `#3C4043` by day and `#E8EAED` at night. Dot rings take the Modern land color (`#f5f3f3` /
+  `#19283e`). POI teardrop pins (`PoiIcons`) wear a crisp `#FFFFFF` backing rim across both vector
+  maps and satellite imagery, bus stop badges (`transitStopBitmap`) use a compact slate-blue
+  `#4A6276` disc with a white rim, and rail/subway station badges (`PoiIcons.stopBadge`) use
+  `#1967D2` rounded squares.
 - Bike paths are OSM `highway=cycleway`, split out of the trails layer, which keeps foot paths.
   On-street painted lanes are not in the tile schema and are not drawn.
 - Borders: `boundary_2` (countries) is solid, `#9AA0A6` by day and `#8C95A3` at night.
@@ -8179,15 +8189,16 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
   `#B4B8BC` by day and `#6F7887` at night. County and city limits are not drawn. Never put the
   boundary layer ids back in the hide list.
 
-**Road edges** (`applyRoadEdges`, Modern light and dark only). Google's navigation map draws them.
-By day each casing is a darker shade of its own fill, at night every casing is near-black. This
-also splits the two halves of a divided road.
+**Road edges** (`applyRoadEdges`, Modern light and dark only). By day each casing is a darker shade
+of its own fill (matching Google Maps' darker-gray-on-brighter-gray streets and blue-gray
+arterials); at night every casing is `#111c2d`. This also splits the two halves of a divided road.
 
 | Casings | Fill | Day | Night |
 | --- | --- | --- | --- |
-| Minor, secondary, tertiary, trunk, primary, link | `#aab9c9` | `#94a1af` | `#07090e` |
-| Motorway and its links | `#8aa4c0` | `#5e75a0` | `#07090e` |
-| Service and track | `#9bacbc` | `#8593a2` | `#07090e` |
+| Minor, secondary, tertiary, link | `#d8e0e7` | `#c7d0d7` | `#111c2d` |
+| Trunk and primary | `#abbcd6` | `#93a6c1` | `#111c2d` |
+| Motorway and its links | `#9eb4d2` | `#839ab8` | `#111c2d` |
+| Service and track | `#cfd9e3` | `#c0cad4` | `#111c2d` |
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).

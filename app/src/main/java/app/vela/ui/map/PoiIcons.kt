@@ -69,7 +69,9 @@ object PoiIcons {
      *  through this flag; ensureResultIcon's on-demand pins pick it up live too. */
     @Volatile var satellite: Boolean = false
 
-    private fun backing(onImagery: Boolean = satellite): Int = Color.parseColor(if (onImagery) "#FFFFFF" else "#9AA0A6")
+    /** Teardrop backing rim: pure white on both vector maps and satellite imagery, matching Google
+     *  Maps' clean white-rimmed POI pins across light and dark themes. */
+    private fun backing(@Suppress("UNUSED_PARAMETER") onImagery: Boolean = satellite): Int = Color.WHITE
 
     /**
      * The `vela-poi-<group>` markers for a map drawn at [densityDpi] that is not the phone's (the
