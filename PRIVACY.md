@@ -174,10 +174,12 @@ that way are kept on the phone for 7 days (1 day for a place with none) and dele
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but
 like any browser visit to Google it can set cookies or fingerprint the browser. The page's
-logging pings and ad and analytics requests are answered on the phone and never reach Google.
-The account bar's background calls go out by default; **Settings > Privacy > "Block Google's
-page telemetry"** answers those on the phone too. Nothing Vela shows depends on any of them. If you never open a Google place, transit
-directions, or a board outside Transitous's coverage, no hidden page loads.
+pictures, map tiles and fonts are not loaded (the details and photo pages excepted), which
+leaves about a quarter of its requests to Google. Its logging pings and ad and analytics
+requests are answered on the phone and never reach Google. The account bar's background calls
+go out by default; **Settings > Privacy > "Block Google's page telemetry"** answers those on
+the phone too. Nothing Vela shows depends on any of them. If you never open a Google place,
+transit directions, or a board outside Transitous's coverage, no hidden page loads.
 
 **You can see the numbers.** Settings > Privacy > "Requests to Google" counts every request
 Vela sends to Google, today and over the last week, by purpose, including what the hidden pages

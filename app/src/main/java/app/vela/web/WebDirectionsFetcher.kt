@@ -1,6 +1,7 @@
 package app.vela.web
 
 import android.content.Context
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import app.vela.core.data.google.parse.TransitParser
 import app.vela.core.model.LatLng
@@ -32,6 +33,17 @@ import javax.inject.Singleton
 class WebDirectionsFetcher @Inject constructor(
     @ApplicationContext context: Context,
 ) : HiddenWebView(context, "directions") {
+    private val injected = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    override fun configure(view: WebView) {
+        view.settings.loadsImagesAutomatically = false
+        view.settings.blockNetworkImage = true
+    }
+
+    override fun skipResource(request: WebResourceRequest): Boolean {
+        val u = request.url ?: return false
+        return WebDirectionsResourceFilter.shouldBlock(u.host, u.path, request.isForMainFrame)
+    }
 
     /** The transit results board for [origin]→[destination], or empty on any
      *  failure/timeout (the caller then offers drive/walk/bike instead).
@@ -82,7 +94,18 @@ class WebDirectionsFetcher @Inject constructor(
         val url = app.vela.core.config.CalibrationStore.latest.transitPage(
             "${origin.lat},${origin.lng}", "${destination.lat},${destination.lng}", data, pageLanguage(),
         )
-        val raw = request(TOTAL_TIMEOUT_MS) { id -> load(url, id) }
+        var reqId = ""
+        val raw = try {
+            request(TOTAL_TIMEOUT_MS) { id ->
+                reqId = id
+                // Clear any previous trip's state so early extraction on onPageCommitVisible
+                // can never return stale itineraries from the prior page.
+                evaluate("try{window.APP_INITIALIZATION_STATE=null;}catch(e){}")
+                load(url, id)
+            }
+        } finally {
+            injected.remove(reqId)
+        }
         // CAPTURE for the parser's fixtures: the raw payload to logcat in pieces, only when a
         // developer asks (adb shell setprop log.tag.VelaCapture DEBUG). Never a URL: Google's
         // page address carries a position taken from the session.
@@ -97,8 +120,17 @@ class WebDirectionsFetcher @Inject constructor(
         else runCatching { TransitParser.parse(raw, origin, destination) }.getOrDefault(emptyList())
     }
 
+    override fun onPageCommitVisible(view: WebView, url: String?, requestId: String) {
+        injectOnce(view, requestId)
+    }
+
     override fun onPageFinished(view: WebView, url: String?, requestId: String) {
-        main.postDelayed({ view.evaluateJavascript(JsNames.of(extract(requestId)), null) }, SETTLE_MS)
+        injectOnce(view, requestId)
+    }
+
+    private fun injectOnce(view: WebView, requestId: String) {
+        if (!isPending(requestId) || !injected.add(requestId)) return
+        view.evaluateJavascript(JsNames.of(extract(requestId)), null)
     }
 
     /** The page's language: the app's (issue #674: names came back romanized for a Japanese
@@ -112,14 +144,14 @@ class WebDirectionsFetcher @Inject constructor(
 
     private companion object {
         const val TOTAL_TIMEOUT_MS = 20_000L
-        const val SETTLE_MS = 1_800L
 
-        /** Pull the directions response string out of APP_INITIALIZATION_STATE —
+        /** Pull the directions response string out of APP_INITIALIZATION_STATE -
          *  the `)]}'`-guarded array Google embeds under slot [3] (minified key).
          *  Two such strings live there: a ~1.7 KB stub and the real ~165 KB
          *  itinerary payload, so we take the LONGEST and require it to be
-         *  substantial (the stub appears first). The SPA fills it a beat after
-         *  page-finish, so we poll for up to ~7 s. */
+         *  substantial (the stub appears first). We start as soon as the page
+         *  commits and poll quickly (~7.5 s max) instead of sleeping after
+         *  onPageFinished. */
         fun extract(id: String) = """
             (function(){
               var tries = 0;
@@ -136,7 +168,7 @@ class WebDirectionsFetcher @Inject constructor(
               function attempt(){
                 var best = findBest();
                 if (best && best.length > 5000){ VelaBridge.onResult('$id', best.slice(0, 6000000)); return; }
-                if (tries++ < 12) setTimeout(attempt, 600);
+                if (tries++ < 50) setTimeout(attempt, 150);
                 else VelaBridge.onResult('$id', best ? best.slice(0, 6000000) : "");
               }
               attempt();

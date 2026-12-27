@@ -4,8 +4,15 @@ import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebView
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.math.BigInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** The low half of a Maps feature ID (0xHIGH:0xLOW), written as unsigned decimal. */
+internal fun cidOf(featureId: String): String? {
+    val low = featureId.substringAfter(":", "").removePrefix("0x").ifBlank { return null }
+    return runCatching { BigInteger(low, 16).toString() }.getOrNull()
+}
 
 /**
  * The place a `?cid=` link names (issue #1020), such as Vela's own shared place links. The bare
@@ -34,9 +41,13 @@ class WebCidResolver @Inject constructor(
         cm.setCookie("https://www.google.com", "CONSENT=YES+; path=/; domain=.google.com")
     }
 
-    override fun onPageFinished(view: WebView, url: String?, requestId: String) {
-        if (!isPending(requestId)) return
-        view.evaluateJavascript(JsNames.of(poll(requestId)), null)
+    /** Watched from the start: the address is rewritten long before the page is all in. */
+    override fun onPageStarted(view: WebView, url: String?, requestId: String) = watch(view, requestId)
+
+    override fun onPageFinished(view: WebView, url: String?, requestId: String) = watch(view, requestId)
+
+    private fun watch(view: WebView, requestId: String) {
+        if (isPending(requestId)) view.evaluateJavascript(JsNames.of(poll(requestId)), null)
     }
 
     /** Watches the page's address until it is a place's, then reports it (empty when it never is). */

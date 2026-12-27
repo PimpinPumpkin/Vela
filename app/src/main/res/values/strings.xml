@@ -621,7 +621,15 @@
     <string name="place_search_reviews">Search reviews</string>
     <string name="place_sort_reviews">Sort reviews</string>
     <string name="place_tab_reviews">Reviews</string>
+    <string name="place_menu_highlights">Highlights</string>
+    <string name="place_dish_popular">Popular</string>
+    <string name="place_menu_link">Menu link</string>
     <string name="place_tab_menu">Menu</string>
+    <string name="place_view_menu">View menu</string>
+    <string name="place_menu_show_all">Show all (%1$d)</string>
+    <string name="place_menu_show_less">Show less</string>
+    <string name="place_loading_menu">Loading menu…</string>
+    <string name="place_no_menu">No menu available.</string>
     <string name="place_tab_about">About</string>
     <string name="place_sort_relevant">Most relevant</string>
     <string name="place_sort_newest">Newest</string>

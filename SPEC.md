@@ -72,7 +72,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
 | Bridge openings (Netherlands) | NDW open data, `planningsfeed_brugopeningen` | No | No |
 | Transit boards and stop icons | Transitous (open GTFS + GTFS-Realtime); a Google-listed stop Transitous does not cover falls back to the stop's Google page | Only as the fallback | Last board seen, cached areas |
-| Transit directions | Google's transit page; Transitous' planner (`/api/v1/plan`) when Google is off, answers nothing, or answers with walking only | Yes, unless Google is off | No |
+| Transit directions | Transitous' planner (`/api/v1/plan`) first (direct HTTP JSON with realtime delays and ride paths); Google's hidden transit page first for "last available" and as fallback where Transitous has no coverage | Last available or fallback | No |
 | Bike-share stations | Transitous (`/api/v1/rentals`, the operators' GBFS feeds), behind a layer that is off by default (section 8) | No | No |
 | Bike-share trips | Transitous' planner (`/api/v1/plan` with `RENTAL`), behind the Bike tab's "Bike share" chip, off by default (section 8) | No | No |
 | Street View | Google keyless pano metadata and tiles, rendered in-app | Yes | Viewed panoramas |
@@ -953,7 +953,14 @@ rows; the data row is `["wrb.fr","<id>","<payload JSON string>",...]`.
 | Payload | `[0]` photos, `[5]` next cursor. `[1]` is not the photo total and is not read | `[1]` next-page token, `[2]` reviews, `[5]` true at the end of the list |
 | Entry | URL `[6][0]` (`googleusercontent` only, resized to `=w1024-h768`), date `[21][6][8]` = `[year, month, day, hour]` | under `[i][0]`: author `[1][4][5][0]`, avatar `[1][4][5][1]`, relative time `[1][6]`, stars `[2][0][0]`, text `[2][15][0][0]`, photos `[2][2][k][1][6][0]` |
 
-The photo RPC tags no category, so the Menu tab comes only from the page walk.
+Opening Menu starts two requests alongside `WebMenuFetcher`. ListEntityPhotos must echo Menu
+(`CgIYIQ`) or Food & drink (`CgIYIA`) from `[15][0][0]` at `[13][0]`. Keep all Menu photos and only
+visitor uploads (`[21][6][0]` = 2) for Highlights. The fetcher matches the desktop Search panel
+(`?ludocid=<cid>&hl=en`) to the place by `[data-fid]` or CID. It resolves explicit `Menu:` links
+through Google's `/goto`, excludes generic websites and reads the overlay's provider, scans, named
+and Popular dishes, section titles and subtitles, item names, descriptions, prices and thumbnails.
+Search and matching place previews can also supply explicit menu links and named dishes (type 1
+group at `[120][4]`, Popular tag type 1 at `[23]`).
 
 The `qv9Egd` feed stays off (`nativeReviewFeed` 0). Google limits a new anonymous session to five
 reviews with no paging. A full session answers a native request with an empty list and `[6] =
@@ -989,6 +996,7 @@ and its parser.
 | `WebPhotoFetcher` (`photos`) | `/maps?hl=en` to warm, then `/maps?cid=<cid>&hl=en&gl=us`, 1200x3200 px | 55 s |
 | `WebPopularTimesFetcher` (`popular`) | `google.com/?hl=en&gl=us`, then `sessionWarmUrl`, then a same-origin `fetch` of the details search URL. With `searchPopularTimes` on: a blank `google.com` document (or `homeWarmUrl`), then a same-origin `fetch` of `searchPopularTimesUrl`, with one navigation to it after a script-required shell (`popularNav`) | 22 s, navigation 24 s |
 | `WebDirectionsFetcher` (`directions`) | `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3?hl=<lang>&gl=us` | 20 s |
+| `WebMenuFetcher` (`menu`) | `google.com/search?q=<name>+<locality>+menu&ludocid=<cid>&hl=en`, 1280x2400 px | 18 s |
 | `WebStopDeparturesFetcher` (`stops`) | `/maps?cid=<cid>&hl=en&gl=us` | 20 s |
 | `WebCidResolver` | a `?cid=` link's page (`cidPageUrl`), read for the place it opens | see `WebCidResolver` |
 
@@ -1008,6 +1016,8 @@ The base class owns:
 - Blocking non-http(s) schemes. A fetcher can refuse hosts through `allowNavigation` (the photo
   walk stays on google.com) and drop unneeded subresources through `skipResource` before
   `WebProxy.intercept`.
+- With `leanPages` on, text scrapes skip images, tiles and fonts. Lists that load on scroll keep
+  stylesheets. Popular times and the photo walk need the full page.
 - Console errors logged under `VelaWeb`.
 
 Rules for a fetcher:
@@ -1029,9 +1039,12 @@ Rules for a fetcher:
   whose list is still loading is never clicked again, because that restarts its render.
 - Every text test on a tab or button runs through `STRIP_PLACE_NAME_JS` first. Google puts the
   place name in those labels, and a name can contain a review word in some language.
-- The script ticks every 250 ms. It ends at the cap, or when cards are on screen and the list
-  is idle: 13 ticks at the bottom and 18 without growth once the full list is open, 9 and 9
-  before that. "Cards on screen" is tested per tick and never latched, because the overview's
+- Inject once per page at startup, including after redirects. Poll for tabs every 100 ms for up to
+  `MAX_LOAD_MS` (7 s) before starting the count.
+- Tick every 250 ms. Stop two ticks past the cap to let text load, or when cards are visible for
+  the check and the list is idle. Require 13 ticks at bottom and 18 without growth for the full
+  list, 9 and 9 before. Count only new scroll maxima as motion so rebounds do not restart the wait.
+  Check card visibility afresh every tick because the overview's
   preview cards render just before the tab click blanks the panel. It stops at 130 ticks
   regardless.
 - The star histogram comes from the same page (`onHistogram`, rows parsed by
@@ -1136,6 +1149,10 @@ the page fills it after load, and a small stub sits beside it.
   an empty block through a 10 to 20 second fetch that brings no chart.
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
+- Menu follows Overview for food and drink places with menu content, a link or categories available
+  on tap (`MenuPhotos`). Tapping runs `loadPhotoCategories` and cancels any uncategorized RPC batch.
+  The horizontal photo strip and two-column visitor Highlights each open their own full-screen viewer. The
+  explicit menu link sits between them, separate from the website, booking and ordering links.
 - Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers
   a Menu chip (`loadPhotoCategories`, the full walk, once per place).
 - Business posts from `paths.updates` land in `Place.updates` with no extra request. Overview
@@ -9830,7 +9847,7 @@ The Transitous address, an off switch and the dials named below are in the remot
 | Departure boards | Transitous: every route at a stop, realtime lateness, agency colors. Google's place page, which embeds as little as one route at a hub, is the fallback. A realtime time more than `Transitous.EARLY_DOUBT_S` (180 s) before its timetable time is replaced by the timetable time and loses its realtime mark (`trustLive`), on boards, trip stop lists and planned legs: a vehicle waiting to start its run is predicted as already on its way. |
 | Stop icons | Transitous positions from z15 (`transitStopsMinZoom`, 15 to 18); OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. The box is asked through `ViewFetch` (bike-share stations below), so a request that is out lands before the next view is asked. |
 | Route stop list | The run's own stops (`/trip` by the tapped run); the Google itinerary as fallback, its ride of the tapped line only (`BoardRide.pick`: the board label equals the line's name or its first token, nearest boarding wins). No ride of that line shows no list ("Route details unavailable"). |
-| Directions | Google's page, for traffic-aware times; `Transitous.plan` when Google is off, answers nothing, or answers with walking only. After a walk-only answer the planner's itineraries that ride something are listed first and Google's walk last (`TransitOrder.ridesBeforeWalk`); Google's feed misses lines the open feeds carry (Niš's suburban lines). |
+| Directions | `Transitous.plan` first (`TransitOrder.preferPlannerFirst`), for single-request HTTP speed, realtime delays and full ride geometry; Google's hidden page first for "last available" and as fallback where the planner has no coverage. After a Google walk-only answer the planner's itineraries that ride something are listed first and Google's walk last (`TransitOrder.ridesBeforeWalk`). |
 | Bike-share stations | Transitous `/api/v1/rentals` from z15, behind the "Bike share" layer, off by default. A tapped station opens a sheet with its counts. |
 | Bike-share trips | Transitous `/api/v1/plan` with `RENTAL`, on the Bike tab above the bike routes, behind its "Bike share" chip, off by default. |
 
@@ -9852,7 +9869,8 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   run pattern. Each route's `segments` name a polyline and its two stops (`from`, `to`: indexes
   into `stops`). The phone drops buses, coaches and boats, applies the three rules below, cuts
   each piece at every gap over `CHORD_SPLIT_M` (4 km; a subway bridge is one hop of 2 to 2.5 km)
-  and thins what it keeps to 4 m. An unreadable reply is "no lines".
+  and clips runs to the cell plus a quarter of its width and height (at least 0.015 degrees).
+  It thins them to 6 m, or 12 m for regional and long-distance rail. An unreadable reply is "no lines".
 - Detour limit (`transitLineDetour`): a piece longer than `DETOUR_X` (2) times the straight line
   between its ends plus `DETOUR_M` (500 m) runs on to the end of the line and jumps back, or out
   to a stray point. It is cut down to the shortest stretch from a pass within `CUT_M` (50 m, at
@@ -10377,7 +10395,10 @@ OpenStreetMap's own station objects decide.
 
 - `WebDirectionsFetcher` loads Google's `maps/dir` page in a hidden WebView, in the app's
   language (the reviews page's rule). Dial `transitAppLanguage` 0 returns every install to
-  English.
+  English. Visual subresources (`WebDirectionsResourceFilter`: map tiles, photos, fonts,
+  stylesheets, media) are blocked, `window.APP_INITIALIZATION_STATE` is cleared before load, and
+  extraction starts on `onPageCommitVisible` (polling every 150 ms) instead of waiting past
+  `onPageFinished`.
 - Its `data` is `!4m2!4m1!3e3`, or with n option entries `!4m{n+3}!4m{n+2}!2m{n}!<entries>!3e3`:
   the `!4m` wrappers are descendant counts. Entries in order: route preference `!4e{v}` (2 fewer
   transfers, 3 less walking, nothing for best), preferred vehicles `!5e{k}`, the time block.
@@ -13278,6 +13299,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test, and Settings > About's row as on a phone that checks (15, Keep Vela updating) |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
+| `leanPages` | 1 | switch | remote+adb | `HiddenWebView.kt` | hidden Google pages load without pictures, map tiles and fonts, and the reviews reader starts as its page does (3.7); 0 loads them whole and waits for the page's end |
 | `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |
 | `lightInBubble` | 1 | switch | remote+adb | `TurnCallout.kt` | the turn's light or stop sign in its blue street callout (4.9, Street callouts); 0 leaves the callout plain, stepping off the corner's sign, and the sign on the map. Read when the turn changes |
 | `lineNamedFallback` | 1 | switch | remote+adb | `DirectionsDials.kt` | with the open router silent, Google's top route has its turns named from the map tiles, marked short of names (4.1); 0 sends Google's abbreviated steps |

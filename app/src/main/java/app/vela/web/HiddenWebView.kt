@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View.MeasureSpec
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -21,6 +22,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+
+internal fun Uri.isGoogleCom(): Boolean {
+    val host = host.orEmpty().lowercase()
+    return host == "google.com" || host.endsWith(".google.com")
+}
+
+/** Virtualized lists need a real viewport even though the view is never attached. */
+internal fun WebView.setViewport(width: Int, height: Int) {
+    measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+    layout(0, 0, width, height)
+}
 
 /**
  * One hidden Chromium page for scraping a Google Maps surface the keyless HTTP path cannot get
@@ -50,6 +62,9 @@ abstract class HiddenWebView(
     @Volatile private var currentId: String = ""
     @Volatile protected var webView: WebView? = null
     private var reap: Runnable? = null
+    // What the page of the running request asked for, and how much of it was answered here.
+    private val asks = java.util.concurrent.atomic.AtomicInteger()
+    private val keptOut = java.util.concurrent.atomic.AtomicInteger()
 
     init {
         // Under real memory pressure the idle timer is far too slow: the OS wants memory now and a
@@ -76,16 +91,29 @@ abstract class HiddenWebView(
      *  must stay on one host refuses the rest, so an action link cannot walk it off the page. */
     protected open fun allowNavigation(url: Uri): Boolean = true
 
-    /** Whether a subresource request can be answered empty locally without touching the network
-     *  (e.g. images, fonts and media on a data-only page that draws nothing). */
-    protected open fun skipResource(request: WebResourceRequest): Boolean = false
-
     /** The view was destroyed (idle reap or memory pressure): drop anything tied to it, such as a
      *  warmed session, so the next fetch rebuilds it. */
     protected open fun onReaped() {}
 
     /** Run [js] in the current page on the main thread (no-op when there is no view). */
     protected suspend fun evaluate(js: String) = withContext(Dispatchers.Main) { webView?.evaluateJavascript(JsNames.of(js), null) }
+
+    /** What the page goes without beyond [BlockedHosts]: map tiles, pictures and fonts, which nobody
+     *  sees and which were most of a page's requests to Google. The addresses of reviewers' pictures
+     *  are still in the page to read. Stylesheets stay, for the lists that load by being scrolled. */
+    protected open fun skipResource(request: WebResourceRequest): Boolean {
+        val u = request.url ?: return false
+        return leanPages() && WebDirectionsResourceFilter.shouldBlock(u.host, u.path, request.isForMainFrame, keepStyles = true)
+    }
+
+    /** Dial `leanPages`: 0 loads the hidden pages whole. */
+    protected fun leanPages(): Boolean = app.vela.ui.AppTune.on("leanPages", true)
+
+    /** The page for [requestId] has started: a script run now is in it before it draws. */
+    protected open fun onPageStarted(view: WebView, url: String?, requestId: String) {}
+
+    /** Called as soon as the new page commits visually, before subresources finish loading. */
+    protected open fun onPageCommitVisible(view: WebView, url: String?, requestId: String) {}
 
     /** A page finished loading for the request [requestId]: evaluate the extractor for it. */
     protected abstract fun onPageFinished(view: WebView, url: String?, requestId: String)
@@ -113,6 +141,8 @@ abstract class HiddenWebView(
         val deferred = CompletableDeferred<String>()
         pending[id] = deferred
         val asked = android.os.SystemClock.elapsedRealtime()
+        asks.set(0)
+        keptOut.set(0)
         Log.d("VelaWeb", "$tag: page asked")
         return try {
             withTimeoutOrNull(timeoutMs) {
@@ -121,11 +151,50 @@ abstract class HiddenWebView(
             }
         } finally {
             pending.remove(id)
-            Log.d("VelaWeb", "$tag: ${if (deferred.isCompleted) "answered" else "given up"} after ${android.os.SystemClock.elapsedRealtime() - asked} ms")
+            Log.d("VelaWeb", "$tag: ${if (deferred.isCompleted) "answered" else "given up"} after ${android.os.SystemClock.elapsedRealtime() - asked} ms, ${asks.get()} requests, ${keptOut.get()} kept out")
             // Given up on (cancelled, or timed out): stop the page. Left alone it kept loading and
             // running its scripts to the end, which for a page asked for from the route chooser was
             // the first seconds of the drive.
             if (!deferred.isCompleted) withContext(NonCancellable + Dispatchers.Main) { runCatching { webView?.stopLoading() } }
+        }
+    }
+
+    /**
+     * The photos, menu and reviews pages run inside [session], so each view has one active
+     * request. Publish its callbacks together to the JavaScript bridge thread. Both timers
+     * run on Main and must still match the request when they fire.
+     */
+    protected inner class Scraper<T : Any>(
+        private val timeoutMs: Long,
+        private val loadMs: Long,
+        private val settleMs: Long,
+        private val repeatOnRedirect: Boolean = false,
+        private val script: (String, T) -> String,
+    ) {
+        @Volatile private var active: Pair<String, T>? = null
+        private var injected: String? = null
+
+        operator fun get(id: String): T? = active?.takeIf { it.first == id }?.second
+
+        suspend fun fetch(target: T, url: () -> String): String? = try {
+            request(timeoutMs) { id ->
+                active = id to target
+                // The load cap may fire before navigation commits. Never scrape the previous place.
+                evaluate("try{document.documentElement.innerHTML=''}catch(e){}")
+                load(url(), id)
+                main.postDelayed({ inject(id) }, loadMs)
+            }
+        } finally {
+            active = null
+        }
+
+        fun settled(id: String) { main.postDelayed({ inject(id) }, settleMs) }
+
+        fun inject(id: String) {
+            val target = get(id) ?: return
+            if (!isPending(id) || (!repeatOnRedirect && injected == id)) return
+            injected = id
+            webView?.evaluateJavascript(JsNames.of(script(id, target)), null)
         }
     }
 
@@ -165,8 +234,11 @@ abstract class HiddenWebView(
                 // Ads and third-party telemetry the page embeds get an empty answer here as in the
                 // reviews panel (issue #751: a tracker blocker counted googlesyndication every
                 // minute); the scrape never reads them.
-                if (request != null && BlockedHosts.blocked(request)) return BlockedHosts.empty()
-                if (request != null && skipResource(request)) return BlockedHosts.empty()
+                asks.incrementAndGet()
+                if (request != null && (BlockedHosts.blocked(request) || skipResource(request))) {
+                    keptOut.incrementAndGet()
+                    return BlockedHosts.empty()
+                }
                 return WebProxy.intercept(request)
             }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -174,6 +246,12 @@ abstract class HiddenWebView(
                 val scheme = u.scheme
                 if (scheme != "https" && scheme != "http") return true
                 return !allowNavigation(u)
+            }
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (view != null && url != "about:blank") this@HiddenWebView.onPageStarted(view, url, currentId)
+            }
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                if (view != null && url != "about:blank") this@HiddenWebView.onPageCommitVisible(view, url, currentId)
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 // Bake THIS page's request id in, so a late poller can only complete its own request.

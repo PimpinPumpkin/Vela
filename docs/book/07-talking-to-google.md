@@ -336,6 +336,11 @@ The six hidden ones share `HiddenWebView`:
   which measured as about 27% of the app's CPU during a map pan.
 - A view idle for 120 s (`reapIdleMs`) is destroyed, and under severe memory pressure it is
   destroyed at once. The next fetch builds a new one.
+- A page loads without its pictures, map tiles and fonts. Nobody sees them, and their addresses are
+  still in the page to read. For a landmark's reviews page that is 13 to 31 requests to Google
+  instead of 79 to 120. Two load whole: the details page, which is there to give the session what a
+  browser's visit gives it, and the photo page, where Google's script removes a photo that does not
+  load. Dial `leanPages`.
 - No Google page is loaded ahead of need. A few seconds after the map first settles, one empty
   WebView is built and destroyed so that Chromium's own start does not land under the first
   place tap. Not on a low-RAM phone, and not with Google off.
@@ -453,8 +458,8 @@ the rules.
 ### A place tap: photos, reviews and details
 
 A tap asks Google for each part of the sheet with one plain request where it can, and loads a
-page only as a fallback. A hidden reviews page costs about 137 requests to Google per load,
-counted on a Pixel 9, and most taps never scroll to the reviews. Photos and details start about
+page only as a fallback. A hidden reviews page still costs 13 to 31 requests to Google per load,
+and most taps never scroll to the reviews. Photos and details start about
 700 ms after the tap resolves, jittered. An address or a dropped pin (no category, rating,
 review count or featured review) asks for no reviews and shows no popular-times placeholder.
 
@@ -467,7 +472,8 @@ sends one gallery request to date its photos (`photoDatesRpc`).
 
 The first reviews load when the Reviews tab scrolls into view. By default they are read from
 the place page, up to `FIRST_REVIEWS = 10`, and read again up to twice when fewer came back than 4
-or the place's review count, whichever is smaller. The list is kept for 6 hours, so a reopened
+or the place's review count, whichever is smaller. The reader starts as the page loads
+and stops at five in the limited view. The list is kept for 6 hours, so a reopened
 place shows it without the page. The rest are on the All reviews page.
 
 There are two one-request feeds. Maps' feed (`qv9Egd`, `nativeReviewFeed`) gives a new

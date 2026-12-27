@@ -2017,10 +2017,15 @@ fun MapScreen(
                 onMoreReviews = if (state.reviewsNextToken != null) vm::loadMoreReviews else null,
                 reviewsMoreLoading = state.reviewsMoreLoading,
                 photosLoading = state.photosLoading,
+                menuLoading = state.menuLoadingFor != null && state.menuLoadingFor == state.selected?.featureId,
                 morePhotos = state.morePhotosFor != null && state.morePhotosFor == state.selected?.featureId,
                 onMorePhotos = vm::loadAllPhotos,
                 onShowPhotos = if (state.photosAwaitingTapFor != null && state.photosAwaitingTapFor == state.selected?.featureId) vm::loadPhotosNow else null,
-                onPhotoCategories = if (state.selected?.photoCategories?.any { it != null } == true || state.photoWalkedFor == state.selected?.featureId) null else vm::loadPhotoCategories,
+                onPhotoCategories = if (
+                    app.vela.ui.GoogleFree.on.value ||
+                    state.lowData ||
+                    state.selected?.featureId?.contains(":") != true
+                ) null else vm::loadPhotoCategories,
                 detailsLoading = state.loadingDetails,
                 placesHere = state.placesHere,
                 // Ownership-gated: a board renders ONLY on the place it was fetched for. Writers

@@ -5,7 +5,6 @@ import android.webkit.WebView
 import app.vela.core.data.google.parse.StopDeparturesParser
 import app.vela.core.model.StopDepartures
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.math.BigInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,12 +48,6 @@ class WebStopDeparturesFetcher @Inject constructor(
 
     override fun onPageFinished(view: WebView, url: String?, requestId: String) {
         main.postDelayed({ view.evaluateJavascript(JsNames.of(extract(requestId)), null) }, SETTLE_MS)
-    }
-
-    /** cid = LOW half of the `0xHIGH:0xLOW` feature id as unsigned decimal (the `?cid=` deep-link). */
-    private fun cidOf(featureId: String): String? {
-        val low = featureId.substringAfter(":", "").removePrefix("0x").ifBlank { return null }
-        return runCatching { BigInteger(low, 16).toString() }.getOrNull()
     }
 
     private companion object {
