@@ -12730,7 +12730,7 @@ Four sites have street pictures where Google and Bing have none, or old ones (`c
 | Naver Map (`naver`) | South Korea | six cube faces of 1,024 px, first a small strip of all six | 2, then 1 and 24 tiles |
 | KakaoMap (`kakao`) | South Korea | one picture 1,280 px wide | 1 and 1 |
 | Yandex Maps (`yandex`) | Turkey, Russia to Central Asia, Belarus | 21 tiles of a level 1,792 px wide | 1 and 21 |
-| Panoramax (`panoramax`) | France | one picture 2,048 px wide, by the person who took it | 1 and 1 |
+| Panoramax (`panoramax`) | Worldwide (federated meta-catalog) | one picture 2,048 px wide, by the person who took it | 1 and 1 |
 
 - They come after Google and Bing: only where neither has a picture for the spot.
 - **Newest first.** When Street View opens, not on a walk, and Google's picture is over two years old, the

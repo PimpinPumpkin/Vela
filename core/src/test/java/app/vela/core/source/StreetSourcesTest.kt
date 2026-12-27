@@ -63,4 +63,26 @@ class StreetSourcesTest {
         }
         assertNull(street(mapOf("panoramas/1.x" to "{\"status\":\"error\",\"code\":404}"), 41.0369, 28.9850))
     }
+
+    @Test fun `Panoramax serves federated panoramas outside France`() {
+        val zurichReply = """
+            {"type":"FeatureCollection","features":[
+              {"id":"2fd5c73d-450b-4f90-b7a7-b7052bf531e5","type":"Feature","geometry":{"type":"Point","coordinates":[8.54172,47.37691]},
+               "assets":{"sd":{"href":"https://images.panoramax.basi.re/derivates/2f/d5/c7/3d/450b-4f90-b7a7-b7052bf531e5/sd.jpg"}},
+               "properties":{"datetime":"2026-06-14T10:20:00+00:00","view:azimuth":280,"geovisio:producer":"OneOSMUser",
+               "pers:interior_orientation":{"field_of_view":360}}},
+              {"id":"3ab1c73d-450b-4f90-b7a7-b7052bf531e6","type":"Feature","geometry":{"type":"Point","coordinates":[8.54185,47.37695]},
+               "assets":{"sd":{"href":"https://images.panoramax.basi.re/derivates/3a/b1/c7/3d/450b-4f90-b7a7-b7052bf531e6/sd.jpg"}},
+               "properties":{"datetime":"2026-06-14T10:20:05+00:00","view:azimuth":280,"geovisio:producer":"OneOSMUser",
+               "pers:interior_orientation":{"field_of_view":360}}}
+            ]}
+        """.trimIndent()
+        val shot = checkNotNull(street(mapOf("api/search" to zurichReply), 47.3769, 8.5417))
+        assertEquals("Panoramax, OneOSMUser", shot.pano.copyright)
+        assertEquals(280L, Math.round(shot.pano.headingDeg))
+        assertEquals(2026, shot.pano.captureYear)
+        assertEquals(6, shot.pano.captureMonth)
+        assertEquals("https://images.panoramax.basi.re/derivates/2f/d5/c7/3d/450b-4f90-b7a7-b7052bf531e5/sd.jpg", shot.tiles.single().url)
+        assertTrue(shot.pano.neighbors.isNotEmpty())
+    }
 }

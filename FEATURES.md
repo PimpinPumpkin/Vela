@@ -93,7 +93,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   with arrows to the pictures around you. The pictures ahead are loaded before you step,
   and the edges of their six faces are evened out.
 - Where Google and Bing have no street picture, or Google's is much older, Naver Map, KakaoMap, Yandex Maps
-  and Panoramax (France) can show theirs, and the dates row switches between them and Google's.
+  and Panoramax (worldwide) can show theirs, and the dates row switches between them and Google's.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos

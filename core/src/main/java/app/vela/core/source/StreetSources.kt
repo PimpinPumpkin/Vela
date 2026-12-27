@@ -19,8 +19,8 @@ import java.time.ZoneOffset
 import kotlin.math.roundToInt
 
 /**
- * Street pictures of sites that cover a country Google and Bing leave out or show old (Naver and KakaoMap in South Korea, Yandex from Istanbul to
- * Almaty, Panoramax in France). Same form as [LiveDefaults].
+ * Street pictures of sites that cover areas Google and Bing leave out or show old (Naver and KakaoMap in South Korea, Yandex from Istanbul to
+ * Almaty, Panoramax worldwide). Same form as [LiveDefaults].
  */
 internal object StreetDefaults {
     val ALL = mapOf(
@@ -39,7 +39,7 @@ internal object StreetDefaults {
             "id" to "panoramaId", "lng" to "Point.coordinates.0", "lat" to "Point.coordinates.1", "date" to "timestamp", "north" to "EquirectangularProjection.Origin.0", "turn" to "180",
             "middle" to "EquirectangularProjection.Origin.1", "zooms" to "Images.Zooms", "image" to "Images.imageId", "tile" to "https://pano.maps.yandex.net/{ID}/{Z}.{X}.{Y}",
             "links" to "data.Annotation.Graph.Nodes", "linkId" to "panoid", "linkLat" to "lat", "linkLng" to "lon", "width" to "1792"),
-        "streetpanoramax" to mapOf("breaker" to "PANORAMAX", "switch" to "panoramax", "label" to "Panoramax", "hosts" to "api.panoramax.xyz", "boxes" to "41.3,-5.2,51.2,9.7", "digits" to "5",
+        "streetpanoramax" to mapOf("breaker" to "PANORAMAX", "switch" to "panoramax", "label" to "Panoramax", "hosts" to "api.panoramax.xyz", "digits" to "5",
             "url" to "https://api.panoramax.xyz/api/search?place_position={LNG},{LAT}&place_distance=0-60&limit=30", "mark" to "\"features\"", "rows" to "features", "ok" to "properties.pers:interior_orientation.field_of_view=360",
             "id" to "id", "lng" to "geometry.coordinates.0", "lat" to "geometry.coordinates.1", "date" to "properties.datetime", "north" to "properties.view:azimuth", "by" to "properties.geovisio:producer",
             "picture" to "assets.sd.href", "width" to "2048"),
