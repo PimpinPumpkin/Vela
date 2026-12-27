@@ -144,11 +144,11 @@ internal fun turnCardBitmap(
     val tileLeft = turnTileLeft(side, rtl)
     val pillX = if (tileLeft) frame.left + tileW else frame.left + edge
     val pill = RectF(pillX, frame.top + edge, pillX + pillW, frame.bottom - edge)
-    // The panel's corners are round at the box's end and square beside the sign, as Google's.
+    // The panel's corners are round but one, the bottom one beside the sign (over the tail), as Google's.
     val r = (TURN_CARD_RADIUS_DP - TURN_CARD_EDGE_DP) * k
-    val l = if (tileLeft) 0f else r
-    val t = r - l
-    val panel = Path().apply { addRoundRect(pill, floatArrayOf(l, l, t, t, t, t, l, l), Path.Direction.CW) }
+    val bl = if (tileLeft) 0f else r
+    val br = r - bl
+    val panel = Path().apply { addRoundRect(pill, floatArrayOf(r, r, r, r, br, br, bl, bl), Path.Direction.CW) }
     c.drawPath(panel, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = turnBubbleFill(dark) })
     c.save()
     c.translate(pill.centerX() - text.width / 2f, pill.centerY() - text.height / 2f)

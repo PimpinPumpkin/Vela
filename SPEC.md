@@ -5804,7 +5804,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   the plain one, the map keeps the sign, and the bubble moves off it as off any other furniture.
 - That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`), measured on its drive on a moto g (720 px
   wide, 1.75 px a dp): a box 37 dp high with 15 dp corners, whose lower corner on the turn's side grows into a slanted
-  tail (out 5.5 dp and down 4.9 dp to the tip), the blue panel with the name (square beside the sign) inset 2 dp, 12.2 dp from the box's edge,
+  tail (out 5.5 dp and down 4.9 dp to the tip), the blue panel with the name (its bottom corner beside the sign square) inset 2 dp, 12.2 dp from the box's edge,
   and past it a 36 dp tile with the sign, over the corner it marks. A bubble reaching right has its tail and tile on
   the left, one reaching left on the right (`turnTileLeft`), whatever the language. The sign is the map's own artwork
   (`drawTrafficLight`, `drawStopSign`) with Google's rings, which the map's icons do not have:
