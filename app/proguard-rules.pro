@@ -13,6 +13,10 @@
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -dontwarn com.k2fsa.sherpa.onnx.**
 
+# ONNX Runtime's Java API (photo translation): its native side looks classes and fields up by name.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+
 # Cronet from 159 refers to a platform class newer than compileSdk 37, which it only uses on a
 # device that has it. scripts/build-cronet-aar.sh puts the same rule in AARs it packs; the ones
 # already on the cronet-runtime release lack it.
