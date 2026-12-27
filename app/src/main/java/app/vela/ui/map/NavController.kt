@@ -417,6 +417,7 @@ internal class NavController(
         // while start was slow): ignore Start while a start is already in flight or nav is running.
         if (navStartJob?.isActive == true || _state.value.navigating) return
         host.cancelChooserPrefetch()
+        app.vela.ui.nav.DriveCards.clear() // a demo drive ends without endNav and may have left one
         // The pre-nav search's results are stale junk once driving - and the nav bottom slot
         // yields to a NON-EMPTY results list (the in-nav along-route flow), so leftovers from
         // planning made the chooser's Start bar render over a live drive (device 2026-07-14).
