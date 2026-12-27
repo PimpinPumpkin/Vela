@@ -5570,9 +5570,14 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 ### 4.8a Route elevation profile
 
 `ElevationProfile` (`core/data`) is the height of a walk or bike route along its line. The route panel shows
-the climb and descent under the time (`FootClimbLine`, "↑12 m ↓87 m", feet with imperial units; nothing on a flat
-route) and, once the panel is pulled up, a small chart with the highest and lowest point (`FootElevationChart`). Both
+the climb and descent under the time (`FootClimbLine`, "↑22 m ↓87 m", feet with imperial units; "Mostly flat"
+when both are under 15 m) and, once the panel is pulled up, a small chart with the highest and lowest point (`FootElevationChart`). Both
 ask only while they are on screen, and leave no gap without a profile. A drive shows neither.
+
+The pulled-up panel of a walk or ride opens with a caution notice (`FootCautionBanner`). A walk that takes the way
+of a Google walk whose step says "Take the stairs" (`Route.stairs`, an English reply only) shows "Stairs" under the
+time (`StairsRemark`). In its step list a walk prints each step's distance under the step beside the rule, a ride
+prints the stretch up to a turn over that turn (`StepRow`'s `distanceUnder` and `distanceAbove`).
 
 - Heights come from the open terrarium tiles (`s3.amazonaws.com/elevation-tiles-prod`, AWS Open Data), read at one
   zoom (12, pixels about 30 m wide at 38 degrees north), so a route needs a handful of tiles. A pixel's height is

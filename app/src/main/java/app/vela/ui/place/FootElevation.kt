@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,9 +38,9 @@ import app.vela.ui.Units
 import app.vela.ui.theme.isAppInDarkTheme
 
 /**
- * The climb and descent ("↑12 m ↓87 m") under a walk or ride's time, from the same profile as
- * [FootElevationChart]. Nothing is drawn, and no gap left, with no profile (offline, low data mode, a
- * failed tile, a trip of 500 km or more) or a flat route.
+ * The climb and descent ("↑22 m ↓87 m") under a walk or ride's time, from the same profile as
+ * [FootElevationChart], or "Mostly flat" when both are small. Nothing is drawn, and no gap left, with
+ * no profile (offline, low data mode, a failed tile, a trip of 500 km or more).
  */
 @Composable
 internal fun FootClimbLine(line: List<LatLng>, modifier: Modifier = Modifier) {
@@ -50,13 +51,20 @@ internal fun FootClimbLine(line: List<LatLng>, modifier: Modifier = Modifier) {
     }
     val p = profile ?: return
     val imperial = Units.imperial.value
-    val text = Terrarium.climbLine(p.climbM, p.descentM, imperial) ?: return
-    val desc = context.getString(R.string.foot_climb_desc, Terrarium.format(p.climbM, imperial), Terrarium.format(p.descentM, imperial))
+    val climb = if (mostlyFlat(p.climbM, p.descentM)) null else Terrarium.climbLine(p.climbM, p.descentM, imperial)
+    val text = climb ?: stringResource(R.string.foot_mostly_flat)
+    val desc = if (climb == null) text
+    else context.getString(R.string.foot_climb_desc, Terrarium.format(p.climbM, imperial), Terrarium.format(p.descentM, imperial))
     Text(
         text, style = MaterialTheme.typography.bodyMedium, color = SheetPalette.dim(isAppInDarkTheme()),
         modifier = modifier.semantics { contentDescription = desc },
     )
 }
+
+/** Google calls 3 m up and 14 m down over a kilometer "Mostly flat". */
+private const val FLAT_BELOW_M = 15.0
+
+internal fun mostlyFlat(climbM: Double, descentM: Double): Boolean = climbM < FLAT_BELOW_M && descentM < FLAT_BELOW_M
 
 /** The line of the chart; its fill is the same color, faint. */
 private val ChartLine = Color(0xFF4F9A97)

@@ -144,6 +144,10 @@
     <string name="exp_chooser_fastest">Fastest route now</string>
     <string name="exp_chooser_slower">%1$s slower than the fastest route</string>
     <string name="foot_climb_desc">Climb %1$s, descent %2$s</string>
+    <string name="foot_mostly_flat">Mostly flat</string>
+    <string name="foot_stairs">Stairs</string>
+    <string name="foot_caution_walk">Use caution–walking directions may not always reflect real-world conditions.</string>
+    <string name="foot_caution_bike">Use caution–bicycling directions may not always reflect real-world conditions.</string>
     <string name="foot_elevation_desc">Elevation, lowest %1$s, highest %2$s</string>
     <string name="exp_chooser_via">via %1$s</string>
     <string name="exp_chooser_options">Route options</string>

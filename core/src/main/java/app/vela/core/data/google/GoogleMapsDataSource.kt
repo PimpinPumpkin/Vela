@@ -2322,7 +2322,10 @@ class GoogleMapsDataSource @Inject constructor(
         } else null
         // The open walk named from the tiles, and each crossing between two sidewalks one movement.
         val tidied = openTop?.let { tidyWalk(it, urgent) }
-        val openOut = if (tidied != null && tidied !== openTop) listOf(tidied) + open.drop(1) else open
+        // A walk that takes Google's way has its stairs.
+        val openOut = (if (tidied != null && tidied !== openTop) listOf(tidied) + open.drop(1) else open).map { r ->
+            if (gTop?.stairs == true && app.vela.core.nav.SavedRoutes.sameWay(r.polyline, gTop.polyline)) r.copy(stairs = true) else r
+        }
         val line = "walk: open ${openTop?.distanceMeters?.toInt()} m, google ${gTop?.distanceMeters?.toInt()} m" +
             (if (shorter) (if (named != null) ", google named (${named.maneuvers.size} steps)" else ", google shorter but not named") else "") +
             (if (shorter) " tiles ${tilesMs} ms ($tileLines lines), named share ${"%.2f".format(app.vela.core.data.naming.LineNamer.lastNamedShare)}, total ${System.currentTimeMillis() - t0} ms" else "") +

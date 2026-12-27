@@ -179,8 +179,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   with a toll price asks first. "Avoid tolls this trip" plans the trip again without them and
   leaves the saved Avoid tolls choice alone; Continue starts the drive. A drive started from
   Android Auto does not ask.
-- A walk or bike route shows how much it climbs and descends, and a small chart of its height with
-  the highest and lowest point.
+- A walk or bike route shows how much it climbs and descends (or "Mostly flat"), and a small chart of its
+  height with the highest and lowest point.
+- A walk or bike route says to use caution, a walk with stairs on the way says "Stairs", and the steps
+  print their distances the way Google's do.
 - The steps of a walk or ride show Street View pictures looking the way you go. A tap opens Street View
   there. They follow the photo settings.
 - Walking uses the open foot router, its sidewalks named after their streets from the map, and a

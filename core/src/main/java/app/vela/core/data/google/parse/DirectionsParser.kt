@@ -124,7 +124,15 @@ object DirectionsParser {
             stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
             googleLegSides = runCatching { legSides(route, P) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
+            stairs = runCatching { hasStairs(route) }.getOrDefault(false),
         )
+    }
+
+    /** Whether a step of [route] carries the note "Take the stairs" (an English reply only). */
+    internal fun hasStairs(route: JsonElement): Boolean = when (route) {
+        is JsonArray -> route.any { hasStairs(it) }
+        is JsonPrimitive -> route.isString && route.content.trim() == "Take the stairs"
+        else -> false
     }
 
     /**
