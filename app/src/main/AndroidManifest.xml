@@ -297,6 +297,19 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- The media strip on the drive screen (Settings > Navigation, off by default). Android
+             lists other apps' media sessions only to an app with notification access; this
+             listener is what the user grants it to, and it reads no notification. -->
+        <service
+            android:name=".media.MediaListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Android Auto (projection). The desc XML marks Vela as a templated car
              app; the service is what the car launcher starts. Works sideloaded once
              AA developer settings enable "Unknown sources". -->
