@@ -98,10 +98,11 @@ internal object GooglePlaceLayers {
             setProperties(*also)
         }
         val big = Expression.lte(Expression.get("rank"), Expression.literal(5))
-        val cities = layer(CITY, GNameKind.CITY.name).like("label_city").apply { setFilter(Expression.all(checkNotNull(filter), big)) }
+        val cities = layer(CITY, GNameKind.CITY.name).like("label_city", PropertyFactory.textSize(GoogleNameSizes.city())).apply { setFilter(Expression.all(checkNotNull(filter), big)) }
         val towns = layer(TOWN, GNameKind.CITY.name).like("label_town", PropertyFactory.textSize(GoogleNameSizes.town())).apply { setFilter(Expression.all(checkNotNull(filter), Expression.not(big))) }
         val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other", PropertyFactory.textSize(GoogleNameSizes.hood()))
         val waters = layer(WATER, GNameKind.WATER.name, GNameKind.ISLAND.name).like(BASE_WATER[0])
+        for (l in listOf(cities, towns)) l.maxZoom = GoogleNameSizes.UP_TO
         fun badge(id: String, kind: String, font: String, sp: Float, left: Boolean, rise: Float = 0f) = layer(id, kind).withProperties(
             PropertyFactory.iconImage(Expression.get("icon")), PropertyFactory.iconSize(1f),
             PropertyFactory.textFont(arrayOf(font)), PropertyFactory.textSize(sp), PropertyFactory.textOptional(true),
