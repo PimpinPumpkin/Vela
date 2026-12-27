@@ -1,0 +1,96 @@
+{
+ "assortment_id": "5e6a65379c7d266eb6cafc4a",
+ "primary_language": "nb",
+ "categories": [
+  {
+   "id": "6daf271c409aa75542277928",
+   "name": "Dim Sum & Forretter",
+   "item_ids": [
+    "5e6a65c5286ae5dd1f62d5bc",
+    "5e6a665f020a5e244a6dedae",
+    "5e6a6630d5f7468a554d37ac",
+    "x1"
+   ],
+   "subcategories": []
+  },
+  {
+   "id": "639847d0217e8c6f56d713cd",
+   "name": "Husets anbefalinger",
+   "item_ids": [
+    "5e6a6f1ff01121b470f464e4",
+    "5e6a722f9cea6ab81434ea6f",
+    "5e6a726f0dcdd6b900850464"
+   ],
+   "subcategories": []
+  },
+  {
+   "id": "empty",
+   "name": "Empty",
+   "item_ids": [],
+   "subcategories": []
+  },
+  {
+   "id": "sub",
+   "name": "Drinks",
+   "item_ids": [],
+   "subcategories": [
+    {
+     "name": "Wine",
+     "item_ids": [
+      "5e6a65c5286ae5dd1f62d5bc"
+     ]
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "5e6a65c5286ae5dd1f62d5bc",
+   "name": "D3. Siu Mai",
+   "description": "3 stk. Dampet dumpling med svin, reke og sweet chili saus",
+   "price": 11500,
+   "disabled_info": null
+  },
+  {
+   "id": "5e6a6630d5f7468a554d37ac",
+   "name": "D5. Har Gow",
+   "description": "3 stk. Dampet dumpling med rekefarse, 24 karat gullflak og sweet chilisaus",
+   "price": 11500,
+   "disabled_info": null
+  },
+  {
+   "id": "5e6a665f020a5e244a6dedae",
+   "name": "D4. Wonton",
+   "description": "4 stk. Sprø dumpling med svin og sweet chilisaus",
+   "price": 11500,
+   "disabled_info": null
+  },
+  {
+   "id": "5e6a6f1ff01121b470f464e4",
+   "name": "8. Supreme Dim Sum Platter",
+   "description": "9 stk. av kjøkkensjefens utvalg av dim sum",
+   "price": 24900,
+   "disabled_info": null
+  },
+  {
+   "id": "5e6a722f9cea6ab81434ea6f",
+   "name": "12.  Sjømat i X.O saus",
+   "description": "Innbakt hummer, kamskjell og scampi woket i X.O saus",
+   "price": 38500,
+   "disabled_info": null
+  },
+  {
+   "id": "5e6a726f0dcdd6b900850464",
+   "name": "22. Oksefilet",
+   "description": "Oksefilet med teriyaki & sataysaus",
+   "price": 29500,
+   "disabled_info": null
+  },
+  {
+   "id": "x1",
+   "name": " ",
+   "description": "",
+   "price": 100
+  }
+ ]
+}

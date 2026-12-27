@@ -3571,9 +3571,8 @@ private fun ResultPlaceCard(
                 iconOnly = true, // four labeled pills ran off the card
                 onClick = { onActionShare() },
             )
-            // Menu opens the sheet straight onto its Menu tab (Google's
-            // row-level Menu button). Only when menu photos exist.
-            if (app.vela.ui.place.hasMenuPhotos(place)) {
+            // Menu opens the sheet straight onto its Menu tab (Google's row-level Menu button).
+            if (app.vela.ui.place.menuButtonShown(place)) {
                 ResultActionButton(
                     icon = Sym.List,
                     label = stringResource(R.string.place_tab_menu),
@@ -3640,7 +3639,7 @@ private fun ResultsSheet(
                 onActionMenu = { p ->
                     focusManager.clearFocus()
                     onMenuAsk(p.id)
-                    vm.selectPlace(p)
+                    vm.openMenu(p)
                 },
                 modifier = modifier,
               )
