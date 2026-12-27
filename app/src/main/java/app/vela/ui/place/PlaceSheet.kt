@@ -188,6 +188,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -2972,15 +2973,25 @@ private fun DepartureLineRow(
             }
         }
         if (line.upcoming.isNotEmpty()) {
+            // The times form a column as wide as the widest of them, in digits of one width, so every
+            // "in 5 min" starts on the same line (#1383).
+            val nextStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+            val restStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val clockWidth = with(LocalDensity.current) {
+                remember(line.upcoming, nextStyle, restStyle, density, fontScale) {
+                    line.upcoming.withIndex().maxOf { (i, d) -> measurer.measure(d.clockText.orEmpty(), if (i == 0) nextStyle else restStyle).size.width }
+                }.toDp()
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val next = line.upcoming.first()
                 val live = next.realtime
                 val countdown = departsInLabel(next.epochSec, nowSec)
                 Text(
                     next.clockText.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = nextStyle,
                     color = if (live) SheetPalette.TrafficGreen else ink,
+                    modifier = Modifier.widthIn(min = clockWidth),
                 )
                 countdown?.let {
                     Text(
@@ -3004,8 +3015,8 @@ private fun DepartureLineRow(
                 val shown = if (showAll) rest else rest.take(5)
                 Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     shown.forEach { dep ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(dep.clockText.orEmpty(), style = MaterialTheme.typography.bodySmall, color = dim)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(dep.clockText.orEmpty(), style = restStyle, color = dim, modifier = Modifier.widthIn(min = clockWidth))
                             departsInLabel(dep.epochSec, nowSec)?.let {
                                 Text("· $it", style = MaterialTheme.typography.bodySmall, color = dim)
                             }
@@ -3155,9 +3166,11 @@ private fun RouteStopRow(
             val big = isFirst || isLast
             // Passed stops gray their node and the rail segments touching them, so the colored
             // line visually STARTS at the boarding stop (Google's treatment).
-            val nodeColor = if (past) dim.copy(alpha = 0.45f) else lineColor
-            val topRail = if (past || isFirst) dim.copy(alpha = 0.45f) else lineColor
-            val bottomRail = if (past) dim.copy(alpha = 0.45f) else lineColor
+            // A solid gray: a see-through one showed the rail through the node (#1216).
+            val gone = dim.copy(alpha = 0.45f).compositeOver(SheetPalette.bg(dark))
+            val nodeColor = if (past) gone else lineColor
+            val topRail = if (past || isFirst) gone else lineColor
+            val bottomRail = if (past) gone else lineColor
             Box(Modifier.width(24.dp).fillMaxHeight().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
                 if (!isTop) Box(Modifier.width(3.dp).fillMaxHeight(0.5f).align(Alignment.TopCenter).background(topRail))
                 if (!isLast) Box(Modifier.width(3.dp).fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(bottomRail))
