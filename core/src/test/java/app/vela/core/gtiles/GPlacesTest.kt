@@ -48,6 +48,17 @@ class GPlacesTest {
         assertEquals("the numbers have moved", "mark-underground", look(1953, 5341, 2218))
     }
 
+    @Test fun `far out the better known town is placed first, whatever its rank`() {
+        fun tile(z: Int) = GPlaces.of(
+            TileWriter(z, 10, 24, extent = 4096)
+                .name(0, 581, 1805, 1811, 1817, at = intArrayOf(100, 100), first = listOf("Small" to 5), rank = 19001, style = 512 * 24, id = "0x3:0x1")
+                .name(0, 581, 1805, 1811, 1815, at = intArrayOf(900, 900), first = listOf("Large" to 5), rank = 19000, style = 512 * 27, id = "0x3:0x2")
+                .tile(),
+        )
+        assertEquals(listOf("Large" to 3, "Small" to 5), tile(6).map { it.title to it.size })
+        assertEquals("near, the rank and the second size stand", listOf("Small" to 4, "Large" to 3), tile(12).map { it.title to it.size })
+    }
+
     @Test fun `a place without text is its icon, and keeps its name for the tap`() {
         val school = places.single { it.look == "edu" }
         assertEquals("School of Law", school.title); assertTrue(school.lines.isEmpty())
