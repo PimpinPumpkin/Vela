@@ -19,16 +19,18 @@ package app.vela.ui.map
  * 0.72 of a secondary or tertiary road from z16. `RoadWidthsTest` holds the order and that ratio.
  */
 internal object RoadWidths {
-    /** Base curves (exponential 1.2), fill then casing, dp. Liberty's own, except minor.
+    /** Base curves (exponential 1.2), fill then casing, dp. Liberty's own, except minor, and except
+     *  that the casings of the small classes start at 0 too: a curve holds its first value below it,
+     *  so a casing that started wider drew those roads as a bare dark outline under their zoom.
      *  "minor" is "street" on bridges. */
     val BASE: Map<String, Pair<FloatArray, FloatArray>> = mapOf(
-        "minor" to (floatArrayOf(12.5f, 0f, 13f, 0.8f, 14f, 2.4f, 15f, 3.6f, 16f, 4.2f, 20f, 12f) to floatArrayOf(12f, 0.5f, 13f, 1.4f, 14f, 3.4f, 15f, 4.7f, 16f, 5.2f, 20f, 13.5f)),
-        "service_track" to (floatArrayOf(15.5f, 0f, 16f, 2f, 20f, 7.5f) to floatArrayOf(15f, 1f, 16f, 4f, 20f, 11f)),
-        "link" to (floatArrayOf(12.5f, 0f, 13f, 1.5f, 14f, 2.5f, 20f, 11.5f) to floatArrayOf(12f, 1f, 13f, 3f, 14f, 4f, 20f, 15f)),
-        "motorway_link" to (floatArrayOf(12.5f, 0f, 13f, 1.5f, 14f, 2.5f, 20f, 11.5f) to floatArrayOf(12f, 1f, 13f, 3f, 14f, 4f, 20f, 15f)),
-        "secondary_tertiary" to (floatArrayOf(6.5f, 0f, 8f, 0.5f, 20f, 13f) to floatArrayOf(8f, 1.5f, 20f, 17f)),
-        "trunk_primary" to (floatArrayOf(5f, 0f, 7f, 1f, 20f, 18f) to floatArrayOf(5f, 0.4f, 6f, 0.7f, 7f, 1.75f, 20f, 22f)),
-        "motorway" to (floatArrayOf(5f, 0f, 7f, 1f, 20f, 18f) to floatArrayOf(5f, 0.4f, 6f, 0.7f, 7f, 1.75f, 20f, 22f)),
+        "minor" to (floatArrayOf(12.5f, 0f, 13f, 0.8f, 14f, 2.4f, 15f, 3.6f, 16f, 4.2f, 20f, 12f) to floatArrayOf(12f, 0f, 13f, 1.4f, 14f, 3.4f, 15f, 4.7f, 16f, 5.2f, 20f, 13.5f)),
+        "service_track" to (floatArrayOf(15.5f, 0f, 16f, 2f, 20f, 7.5f) to floatArrayOf(15f, 0f, 16f, 4f, 20f, 11f)),
+        "link" to (floatArrayOf(12.5f, 0f, 13f, 1.5f, 14f, 2.5f, 20f, 11.5f) to floatArrayOf(12f, 0f, 13f, 3f, 14f, 4f, 20f, 15f)),
+        "motorway_link" to (floatArrayOf(12.5f, 0f, 13f, 1.5f, 14f, 2.5f, 20f, 11.5f) to floatArrayOf(12f, 0f, 13f, 3f, 14f, 4f, 20f, 15f)),
+        "secondary_tertiary" to (floatArrayOf(6.5f, 0f, 8f, 0.4f, 11f, 1.0f, 13.5f, 2.4f, 15f, 4.2f, 20f, 13f) to floatArrayOf(8f, 1.0f, 11f, 1.8f, 13.5f, 3.6f, 15f, 6.0f, 20f, 17f)),
+        "trunk_primary" to (floatArrayOf(5f, 0f, 7f, 0.7f, 10f, 1.4f, 12.5f, 2.8f, 20f, 18f) to floatArrayOf(5f, 0.3f, 6f, 0.5f, 7f, 1.2f, 10f, 2.1f, 12.5f, 4.0f, 20f, 22f)),
+        "motorway" to (floatArrayOf(5f, 0f, 7f, 0.8f, 10f, 1.6f, 12.5f, 3.1f, 20f, 18f) to floatArrayOf(5f, 0.3f, 6f, 0.55f, 7f, 1.3f, 10f, 2.3f, 12.5f, 4.4f, 20f, 22f)),
     )
 
     /** Typical carriageway width per class, meters, as Google draws it from z16. */

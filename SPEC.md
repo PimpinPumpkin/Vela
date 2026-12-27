@@ -6618,6 +6618,10 @@ Density is decided by rank, not by collision. The named numbers are dials (11.5)
   Default 0, More 1, Most 2) moves every icon and label step in this table, and the ambient
   label steps (5.4), out by that many zooms. The dot steps and the overlap zooms stay. The tiles
   cap what can draw: a z15 tile holds only places baked for z15 (5.2, Ranks and minzoom).
+- `SymbolSort` (`sortKeyStep`) rounds collision keys to half prominence points and basemap `rank` to
+  tens starting at 10. MapLibre batches equal keys. In downtown San Francisco, release draw calls
+  fell from 706 to 280 at z15.3 and 283 to 160 at z16.3 with identical places.
+- Each dot group fades in from its integer zoom, mostly in the first third (`zoomFades`).
 - Icon overlap is allowed from z18 on the open layer and z17 on the ambient layer. Below those,
   Google's extras lose collision to the open icons.
 - Route preview: the basemap tiers, the open layer, transit icons, stop badges and saved pins
@@ -6640,7 +6644,8 @@ sinks.
   z17.5.
 - Labels (`ambientLabelField`): prominence >= 6.0 below z15.5, >= 5.0 from z15.5, >= 3.0 from
   z16.5, every place from z17.5. "Place names" moves these steps out (5.3).
-- The collision sort key is `(10 - prominence) * 1000 + i`, never the list index: the streamed
+- The collision sort key is `10 - prominence` in steps (`SymbolSort`, 5.3), never the list index, and
+  the features are uploaded most prominent first, which settles the order inside a step: the streamed
   pool re-ranks as terms land, and an index key reshuffles placement on every partial upload.
 - Sticky ranking (`AmbientStability`): a settled view is painted several times with different
   review counts. `remember` freezes each place's prominence at its first rich paint; an all-zero
@@ -6659,11 +6664,12 @@ sinks.
   `FanoutDials.KEEP_ORDER`, with school and park right after "places" because nothing else draws
   them while the ambient layer hides the basemap's icons, so a cap of 3 or more keeps them and a
   cap of 8 is the lean set. The terms kept are asked in the set's own order.
-- `maybeLoadAmbientPois` asks from `ambientMinZoom` (14, 13 to 17; below it the dots clear),
-  after a pan of `ambientMoveM` (180 m, 50 to 2,000) or a zoom change of `ambientZoomDelta`
-  (0.8, 0.3 to 3), `ambientSettleMs` (300 ms, 100 to 3,000) after the view settles, or
-  `ambientBothSettleMs` (1,500 ms, 300 to 5,000) in Both mode. Each is a dial in `AmbientDials`,
-  read through `AppTune`. Dial `ambientPrefetch` 0 turns off the neighbor prefetch (3.7).
+- `maybeLoadAmbientPois` starts at `ambientMinZoom` (14, range 13–17). Below it, cancel the fetch
+  but keep cached dots hidden by minzoom to avoid flipping basemap POIs or retiling `openmaptiles`.
+  Trigger after `ambientMoveM` (180 m, 50–2,000) or `ambientZoomDelta` (0.8, 0.3–3), waiting
+  `ambientSettleMs` (300 ms, 100–3,000) after settling or `ambientBothSettleMs` (1,500 ms, 300–5,000)
+  in Both mode. Build `AMBIENT_SRC` GeoJSON off-main and defer `setGeoJson` through gestures and
+  flights. `AmbientDials` reads `AppTune`. `ambientPrefetch` 0 disables neighbor prefetch (3.7).
 - While nothing of the map can be seen (`MapHidden`, 4.7b, A hidden map), `AmbientHold` keeps the
   fan-out from starting, and the page that hides the map stops one under way, its settle wait
   included, and the neighbor prefetch. A request still out when its fan-out stops skips its parse.
@@ -8249,6 +8255,18 @@ paints over a bridge or an elevated road that runs above the building.
 
 #### MapLibre behavior
 
+- MapLibre switches whole layers at minzoom. `ZoomFades` (`zoomFades`) runs last in `applyMapTheme`
+  to ramp opacity from zero over `SPAN` (0.4 zoom, 0.6 for detail fills). Zoom-only paint avoids
+  placement work. This covers street and town names, road and exit shields, places, one-way arrows,
+  footprints, trails, bike paths, local/link/bridge/tunnel roads, rails, waterways, runways, sports
+  fields, wetland, shopping blocks, pitches, tracks, cemeteries, hospitals, schools, plazas and
+  icons for ambient POIs, traffic controls, speed cameras, Flock and OSM stations.
+- Ramp `landcover_grass` and `landcover_wood` to full saturation over z10–12.4. Fade
+  `landuse_residential` out over z11.4–12.4 and `vela-hillshade` exaggeration over z15–16. Cap
+  `Terrarium` DEM at z13 to avoid fetching closer elevation PNGs.
+- Enable `MapLibreMapOptions.asyncRendererCleanup` and 300 ms placement fades. Give `poi_r1`/`r7`/`r20`,
+  `poi_transit` and `vela-ambient` two `textVariableAnchor` slots like `vela-places`. Ignore stationary
+  browse compass jitter under 1.5° to prevent `ME_SRC` retiling every second.
 - A layer's `maxzoom` is exclusive. Liberty's `building` fill is minzoom 13, maxzoom 14, so the
   palette functions set min 16 and max 24. Min alone leaves an empty range.
 - Draw order and placement order are the same thing. The topmost symbol layer places first.
@@ -8444,8 +8462,11 @@ being wider: a residential street is 0.70 to 0.74 of a tertiary or secondary roa
 take effect past z18.
 
 - The base curve is Liberty's own, except minor roads. Fill: 0 at z12.5, 0.8 at z13, 2.4 at z14,
-  3.6 at z15, 4.2 at z16, 12 at z20. Casing: 0.5 at z12, 1.4 at z13, 3.4 at z14, 4.7 at z15, 5.2
+  3.6 at z15, 4.2 at z16, 12 at z20. Casing: 0 at z12, 1.4 at z13, 3.4 at z14, 4.7 at z15, 5.2
   at z16, 13.5 at z20.
+- The casings of minor, link and service roads start at 0 (z12, z12 and z15). A curve holds its
+  first value under its first stop, so a casing that started wider drew those roads as a bare dark
+  outline below their zoom.
 - From z16 a minor street's casing is at most 0.76 of a secondary or tertiary road's, and within
   10 percent of Google's at z16 to z18. The classes keep their order at every zoom: service and
   track, minor, secondary and tertiary, trunk and primary, motorway. `RoadWidthsTest` checks all
@@ -8690,11 +8711,13 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
 1. Probing is bounded by time (`OverlayGate`). `queryRenderedFeatures` is a synchronous round
    trip from the main thread to the render thread, and idle events can fire per frame. Events
    only ask: camera idle, render idle, the drive's timer and the gate's own retry. The gate probes
-   at z16 and above, only when the view's cell or integer zoom changed or tiles landed since the
+   at z16 and above, only when the view's cell changed (browse keys omit integer zoom because OSM
+   coverage comes from the same z14 basemap tiles across z16 to z18) or tiles landed since the
    last verdict (a render-idle event after a frame drawn while tiles were still loading), and a
-   run starts at least `MIN_GAP_MS` (1.2 s) after the last one ended. A redraw alone (the puck
-   redraws a still map every frame) asks nothing new. Probing straight from an idle event froze a
-   Pixel 4a to about 1 fps.
+   run waits `MIN_GAP_MS` (1.2 s) after the last ends. Browsing also requires 600 ms since camera
+   motion, no gesture or flight and a settled frame (`ovlRenderSettled`). Abort browse probes on
+   gesture, flight or zoom below z16. Redraws alone never trigger probes. Probing directly on idle cut a Pixel 4a
+   to about 1 fps.
 2. Coverage is measured by area, never by feature count: tile generalization merges a dense
    downtown block into two or three giant polygons. Twelve screen points (a 3 by 4 grid) are
    tested against `building` and `building-3d`. A hit fraction of `OSM_COVER_FRAC` (0.18) or more
@@ -8706,12 +8729,10 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
    a hidden overlay is set invisible once faded, so its tiles stop loading. A call blocked by the
    time floor schedules one deferred retry, or an uncommitted verdict sticks forever on an idle
    map.
-4. One probe per animation frame. Run back to back, the 12 probes stalled the main thread for 45
-   to 193 ms on a Pixel 4a. Spread over 12 frames the verdict lands about 200 ms later, which
-   nothing waits for. A gate call while a run is in flight returns. The time floor applies while
-   navigating too, and during a drive the gate probes only while the camera follows the car. A
-   detached camera is the user's pan, and the drive's timer (4.7a) probes again once the camera is
-   back on the car.
+4. Space the 12 probes one per animation frame in navigation or 32 ms apart in browse. This adds
+   a few hundred ms without blocking callers and avoids a 45–193 ms main-thread stall on a Pixel
+   4a. Ignore concurrent gate calls. Navigation keeps the time floor. During drives probe only
+   while following the car, resuming via the drive timer (4.7a) on recenter.
 5. During a drive the gate probes once per cell (about 550 m) the car enters: the camera never
    rests. On the bare map, while the camera has moved within `STILL_MS` (1 s), tiles that landed
    ask about the same cell again at most `MOVING_GAP_MS` (4 s) after the last run began; once the
@@ -13188,6 +13209,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `session400Sim` | 0 | 0 to 5 | adb-only | `Session400Sim.kt` | answers the next n searches typed after it is set with HTTP 400 on the phone and sends nothing; 0, then n again, arms it again (3.6, Sessions) |
 | `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
+| `sortKeyStep` | 0.5 (`SymbolSort.STEP`) | 0 (exact keys) to 5 | remote+adb | `SymbolSort.kt` | the step, in prominence points, a place's collision sort key is rounded to, so the places of one step share draw calls (5.3). Read when a map style loads |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `startJoin` | 1 | switch | remote+adb | `StartJoin.kt` | a drive started off its route's line (a parking lot) is not rerouted until it has reached the line or gone another way (4.6, Rerouting); 0 counts off-route fixes from the first |
 | `startJoinAccM` | 20 (`StartJoin.FIRST_ACC_M`) | 5 to 50 | remote+adb | `StartJoin.kt` | a first fix wider than this does not say whether the drive starts on its line; the first one this good does |
@@ -13288,6 +13310,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
 | `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |
 | `xlabelFixed` | 0 | switch | adb-only | `VelaMapView.kt` | cross-street bubbles at fixed meters at every zoom, for A/B |
+| `zoomFades` | 1 | switch | remote+adb | `ZoomFades.kt` | street names, shields, place dots, trails, sports fields and footprints come in over part of a zoom level; 0 for the hard edges (6.3). Read when a map style loads |
 
 ## 12. Degoogled constraints
 
@@ -13383,7 +13406,9 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   percent (28 ms) in release.
 - `dumpsys gfxinfo` counts the Compose chrome and cannot see the map, which draws on its own GL
   thread. `VelaMapView` logs the map's frames once a second under `VelaFps` when the system
-  property `debug.vela.fps` is set (read at map creation, so restart). `scripts/map-fps.sh` runs
+  property `debug.vela.fps` is set (read at map creation, so restart). `draws=` on that line is the
+  mean of MapLibre's own draw call count per frame, which compares two builds on any machine where
+  a frame rate does not. `scripts/map-fps.sh` runs
   the loop and prints min, p10, median and max. A Pixel 4a holds 40 to 55 fps panning at browse
   zoom.
 - A phone throttles after a few minutes. Check `dumpsys thermalservice` and alternate A and B

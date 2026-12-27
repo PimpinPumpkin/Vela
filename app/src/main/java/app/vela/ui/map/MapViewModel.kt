@@ -10630,24 +10630,22 @@ class MapViewModel @Inject constructor(
         if (s.navigating || s.replaying || s.results.isNotEmpty() || s.selected != null ||
             s.streetView != null || s.streetViewLoading
         ) return
-        // Zoomed out past neighborhood level → drop the dots (and let the OSM POIs come back).
-        // `ambientMinZoom` (dial, default 14).
+        // Zoomed out past neighborhood level: keep the cached ambient dots and coverage flag in
+        // place so MapLibre fades and hides the ambient layers purely on the GPU (no GeoJSON clear,
+        // no basemap poi_r1/r7/r20 visibility flip that would invalidate the basemap tile cache).
         if (zoom < AmbientDials.minZoom()) {
             ambientJob?.cancel()
-            lastAmbientCenter = null
-            app.vela.ui.map.AmbientStability.reset()
-            if (s.ambientPois.isNotEmpty() || s.ambientCoversView) {
-                _state.update { it.copy(ambientPois = emptyList(), ambientCoversView = false) }
-            }
             return
         }
         // Coverage check EVERY settle (cheap): the OSM basemap POIs hide only while the view is
         // truly inside the fetched ambient area — outside it they stay, so the map is never
-        // iconless past the fetch's ~3.5-9 km span. Fresh fetches below re-tighten this.
+        // iconless past the fetch's ~3.5-9 km span. Below z15 (where poi_r1/r7/r20 do not render),
+        // avoid flapping ambientCoversView from true to false on wide zoom-out radius alone so
+        // zooming out across z14-15 never invalidates basemap tiles.
         run {
-            val covers = s.ambientPois.isNotEmpty() &&
-                (lastAmbientCenter?.let { it.distanceTo(center) < lastAmbientSpan * 0.35 } == true) &&
-                viewRadiusMeters <= lastAmbientSpan * 0.55
+            val nearCenter = lastAmbientCenter?.let { it.distanceTo(center) < lastAmbientSpan * 0.35 } == true
+            val covers = s.ambientPois.isNotEmpty() && nearCenter &&
+                (viewRadiusMeters <= lastAmbientSpan * 0.55 || (s.ambientCoversView && zoom < 15.0))
             if (covers != s.ambientCoversView) _state.update { it.copy(ambientCoversView = covers) }
         }
         // Re-query only on a real pan or a real zoom change (not every settle). Dials
@@ -11381,39 +11379,36 @@ class MapViewModel @Inject constructor(
      * just shows no tiles, and any downloaded local overlay still renders). De-duped so panning within one
      * region doesn't churn the map sources.
      */
+    private var lastBuildingOverlayCenter: LatLng? = null
+    private var lastAddressOverlayCenter: LatLng? = null
+
     private fun refreshBuildingOverlays(center: LatLng? = mapCenter ?: _state.value.myLocation) {
         // Hard off switch (Settings → Advanced → Fill missing buildings). When off, clear any layers
         // already streamed and skip the whole thing - OSM buildings are untouched.
         if (!app.vela.ui.BuildingOverlay.on.value) {
+            lastBuildingOverlayCenter = null
             if (_state.value.buildingOverlays.isNotEmpty()) _state.update { it.copy(buildingOverlays = emptyList()) }
             return
         }
+        val prev = lastBuildingOverlayCenter
+        if (center != null && prev != null && _state.value.buildingOverlays.isNotEmpty() && center.distanceTo(prev) < 2_000.0) return
+        lastBuildingOverlayCenter = center
         viewModelScope.launch {
-            val installed = overlayStore.installed() // id -> local .pmtiles File
-            val uris = installed.values.map { "pmtiles://file://${it.absolutePath}" }.toMutableList()
-            center?.let { c ->
-                runCatching {
-                    val man = overlayManifestCache
-                        ?: overlayStore.manifest(app.vela.core.config.VelaLinks.overlayManifest()).also { overlayManifestCache = it }
-                    // Stream the UNION of covering regions (smallest-first, capped), not just the single
-                    // smallest: a neighbor's rectangular bbox can spill across an irregular border AND be
-                    // smaller — Kansas's box crosses the Missouri River, covers all of NW Missouri (St Joseph)
-                    // and beats Missouri's box, but kansas.pmtiles is EMPTY east of the river → no footprints
-                    // (probed: the doll-museum tile has 413 features in missouri.pmtiles, 36 river-bank scraps
-                    // in kansas's). With both streamed, whichever archive has the data paints; the empty one's
-                    // range requests cost ~nothing. Cap 3 bounds pathological corner overlaps.
-                    // With a DOWNLOADED overlay among them, the others are not streamed: a country's
-                    // box reaches far over its neighbor's border, and its archive, empty there, was
-                    // still asked for every tile (thousands of requests a minute while panning a
-                    // downloaded state, Pixel 9 log 2026-10-05). The spill case above then needs the
-                    // right region downloaded, which is what the download offers.
-                    val covering = man.filter { it.covers(c.lat, c.lng) }.sortedBy { it.boxArea() }.take(3)
-                    if (covering.none { it.id in installed.keys }) {
-                        covering.forEach { uris.add("pmtiles://${it.url}") } // stream over HTTP range requests
+            val distinct = withContext(Dispatchers.IO) {
+                val installed = overlayStore.installed() // id -> local .pmtiles File
+                val uris = installed.values.map { "pmtiles://file://${it.absolutePath}" }.toMutableList()
+                center?.let { c ->
+                    runCatching {
+                        val man = overlayManifestCache
+                            ?: overlayStore.manifest(app.vela.core.config.VelaLinks.overlayManifest()).also { overlayManifestCache = it }
+                        val covering = man.filter { it.covers(c.lat, c.lng) }.sortedBy { it.boxArea() }.take(3)
+                        if (covering.none { it.id in installed.keys }) {
+                            covering.forEach { uris.add("pmtiles://${it.url}") } // stream over HTTP range requests
+                        }
                     }
                 }
+                uris.distinct()
             }
-            val distinct = uris.distinct()
             if (distinct != _state.value.buildingOverlays) _state.update { it.copy(buildingOverlays = distinct) }
         }
     }
@@ -11696,19 +11691,21 @@ class MapViewModel @Inject constructor(
         // hidden anyway (the declutter effect), so skip the per-viewport manifest/source churn too
         // (battery). Walking/biking keeps them - you navigate TO house numbers on foot.
         if (_state.value.navigating && _state.value.travelMode == TravelMode.DRIVE) return
+        val prev = lastAddressOverlayCenter
+        if (prev != null && _state.value.addressOverlays.isNotEmpty() && c.distanceTo(prev) < 2_000.0) return
+        lastAddressOverlayCenter = c
         viewModelScope.launch {
-            runCatching {
-                val man = addressManifestCache
-                    ?: overlayStore.manifest(app.vela.core.config.VelaLinks.addressManifest()).also { addressManifestCache = it }
-                // UNION of covering regions, same rule (and reason) as refreshBuildingOverlays: a spilled
-                // rectangular bbox from a neighbor state (Kansas over NW Missouri) can be the smallest cover
-                // while its archive is empty there — stream up to the 3 smallest covers so the one with data wins.
-                val list = man.filter { it.covers(c.lat, c.lng) }
-                    .sortedBy { it.boxArea() }
-                    .take(3)
-                    .map { "pmtiles://${it.url}" }
-                if (list != _state.value.addressOverlays) _state.update { it.copy(addressOverlays = list) }
-            }
+            val list = withContext(Dispatchers.IO) {
+                runCatching {
+                    val man = addressManifestCache
+                        ?: overlayStore.manifest(app.vela.core.config.VelaLinks.addressManifest()).also { addressManifestCache = it }
+                    man.filter { it.covers(c.lat, c.lng) }
+                        .sortedBy { it.boxArea() }
+                        .take(3)
+                        .map { "pmtiles://${it.url}" }
+                }.getOrNull()
+            } ?: return@launch
+            if (list != _state.value.addressOverlays) _state.update { it.copy(addressOverlays = list) }
         }
     }
 
@@ -11743,9 +11740,10 @@ class MapViewModel @Inject constructor(
         // fetch leaves the key unset and this path keeps running as the fallback.
         if (_state.value.navigating && nav.corridorControlsActive) return
         if (zoom < CONTROLS_MIN_ZOOM) {
-            controlsBox = null
+            // Keep cached controls loaded while zoomed out past the layer's minZoom (MapLibre
+            // already fades and hides them on the GPU) so zooming out and back in never clears
+            // and re-tessellates CONTROLS_SRC.
             controlsJob?.cancel()
-            if (_state.value.trafficControls.isNotEmpty()) _state.update { it.copy(trafficControls = emptyList()) }
             return
         }
         val cLat = (south + north) / 2; val cLng = (west + east) / 2
@@ -11849,10 +11847,14 @@ class MapViewModel @Inject constructor(
      *  minus the bundled dataset: opt-in, sparse-landmark zoom floor, padded area cache, 350 ms
      *  settle, failure never cached so the next viewport retries. */
     private fun refreshSpeedCams(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
-        if (!app.vela.ui.SpeedCams.on.value || zoom < FLOCK_MIN_ZOOM) {
+        if (!app.vela.ui.SpeedCams.on.value) {
             speedCamBox = null
             speedCamJob?.cancel()
             if (_state.value.speedCameras.isNotEmpty()) _state.update { it.copy(speedCameras = emptyList()) }
+            return
+        }
+        if (zoom < FLOCK_MIN_ZOOM) {
+            speedCamJob?.cancel()
             return
         }
         val cLat = (south + north) / 2; val cLng = (west + east) / 2
@@ -12225,11 +12227,15 @@ class MapViewModel @Inject constructor(
         // ALPR cameras are SPARSE landmarks people want from a neighborhood view (the way
         // maps.deflock.org shows them), not dense street furniture like stop signs - fetch from a wider
         // zoom than the traffic controls. The tag is rare, so the wider Overpass box stays light.
-        if (!app.vela.ui.Flock.on.value || zoom < FLOCK_MIN_ZOOM) {
+        if (!app.vela.ui.Flock.on.value) {
             flockBox = null
             flockJob?.cancel()
             if (flockOnRoute == null) flockOnRouteJobKey = 0 // a cancelled route pass has to be asked for again
             if (_state.value.flockCameras.isNotEmpty()) _state.update { it.copy(flockCameras = emptyList()) }
+            return
+        }
+        if (zoom < FLOCK_MIN_ZOOM) {
+            flockJob?.cancel()
             return
         }
         val cLat = (south + north) / 2; val cLng = (west + east) / 2

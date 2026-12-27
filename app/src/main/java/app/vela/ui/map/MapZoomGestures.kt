@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.Scroller
 import app.vela.ui.AppTune
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapLibreMap
 import kotlin.math.abs
@@ -106,6 +107,7 @@ internal class MapZoomGestures(
     private var flingPanY = 0f
     private var flingZoom = 0.0
     private var zoomActive = false // onZoomBegin was told and onZoomEnd is owed
+    private var interruptedSettle = false // a touch stopped a running fling; settle on lift if no new fling runs
     private var pinchFling = 0.0 // levels a second, taken when the pinch's first finger lifts
 
     // What this touch did, for the pan fling at the last lift.
@@ -141,7 +143,7 @@ internal class MapZoomGestures(
         velocity.addMovement(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (mode == Mode.SETTLE) end() // a touch stops the fling
+                if (mode == Mode.SETTLE) cancelSettle() // a new touch stops the fling without firing a settle jump
                 // A zoom set these aside until its fingers lifted.
                 gestures.shoveGestureDetector.isEnabled = true
                 gestures.multiFingerTapGestureDetector.isEnabled = true
@@ -164,7 +166,7 @@ internal class MapZoomGestures(
                     return true
                 }
                 liftMs = 0L
-                if (mode == Mode.SETTLE) end()
+                if (mode == Mode.SETTLE) cancelSettle()
                 if (mode == Mode.PINCH) lastSpan = span(ev, -1) // the span jumps with a new finger
                 else rebase(span(ev, -1))
                 return false
@@ -213,7 +215,8 @@ internal class MapZoomGestures(
                     if (hasSnap && ev.eventTime <= liftMs + LIFT_SNAPSHOT_MS) snapVx to snapVy else averageVelocity(ev)
                 } else 0f to 0f
                 if (mode == Mode.QUICK || mode == Mode.PINCH) lift()
-                fling(panVx, panVy, zoomSpeed)
+                val didFling = fling(panVx, panVy, zoomSpeed)
+                if (!didFling && interruptedSettle) end()
                 pinchFling = 0.0
                 // A single tap arms the one-finger zoom for the next touch. The second tap of a
                 // double tap does not, or a third tap would arm it again.
@@ -354,7 +357,7 @@ internal class MapZoomGestures(
         Scroller(view.context, null, false).run { fling(0, 0, v, 0, min, max, 0, 0); finalX }
 
     /** One fling for the pan ([panVx], [panVy], the fingers' px a second) and the zoom ([zoomSpeed] levels a second). */
-    private fun fling(panVx: Float, panVy: Float, zoomSpeed: Double) {
+    private fun fling(panVx: Float, panVy: Float, zoomSpeed: Double): Boolean {
         var vx = panVx
         var vy = panVy
         var vz = zoomSpeed
@@ -364,7 +367,8 @@ internal class MapZoomGestures(
         }
         val panSpeed = hypot(vx, vy).roundToInt()
         val zoomPx = (vz * flingPxPerLevel).roundToInt()
-        if (panSpeed == 0 && zoomPx == 0) return
+        if (panSpeed == 0 && zoomPx == 0) return false
+        interruptedSettle = false
         val zoomMax = (FLING_MAX_LEVELS * flingPxPerLevel).toInt()
         val panTravel = if (panSpeed == 0) 0 else flingDistance(panSpeed, Int.MIN_VALUE, Int.MAX_VALUE)
         flingPanX = if (panSpeed == 0) 0f else panTravel * vx / panSpeed
@@ -382,6 +386,7 @@ internal class MapZoomGestures(
         lastFraction = 0f
         flinging = true
         postFrame()
+        return true
     }
 
     private fun postFrame() {
@@ -427,13 +432,39 @@ internal class MapZoomGestures(
         }
     }
 
-    private fun end() {
+    /** Stops a running fling/settle when a new touch starts, without firing moveCamera/idle. */
+    private fun cancelSettle() {
         stopFrames()
         mode = Mode.IDLE
+        interruptedSettle = true
         gestures.rotateGestureDetector.isEnabled = true
         if (zoomActive) { zoomActive = false; listener.onZoomEnd() }
+    }
+
+    private fun end() {
+        cancelSettle()
+        interruptedSettle = false
         listener.onSettle()
-        runCatching { map.moveCamera(CameraUpdateFactory.zoomBy(SETTLE_ZOOM)) }
+        // scrollBy and setZoom move the native camera directly without refreshing MapLibre's
+        // cached Transform.cameraPosition. CameraUpdateFactory.zoomBy() reads that stale cache and
+        // would jump the map back to where the fling or pinch started. Read the live native target
+        // (via projection) and live native zoom instead; leaving bearing/tilt unset (-1) preserves
+        // the native camera's current attitude.
+        runCatching {
+            val liveZoom = map.zoom
+            val settle = settleZoom(liveZoom, map.minZoomLevel, map.maxZoomLevel)
+            if (view.width > 0 && view.height > 0) {
+                val (cx, cy) = opticalCenter(view.width, view.height, map.padding)
+                val liveTarget = map.projection.fromScreenLocation(PointF(cx, cy))
+                map.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder().target(liveTarget).zoom(settle).build(),
+                    ),
+                )
+            } else {
+                map.moveCamera(CameraUpdateFactory.zoomTo(settle))
+            }
+        }
     }
 
     /** Twice the fingers' mean distance from their center, leaving out pointer [skip]; sets [focal]. */
@@ -451,35 +482,51 @@ internal class MapZoomGestures(
         return 2f * d / n
     }
 
-    private companion object {
-        val LN2 = ln(2.0)
+    internal companion object {
+        private val LN2 = ln(2.0)
         /** Span change before a pinch zooms, in inches of the screen. Dial `pinchStartInch`. */
-        const val PINCH_START_INCH = 0.1f
+        private const val PINCH_START_INCH = 0.1f
         /** A pinch step whose span ratio lies between these is skipped, so a still pinch does not jitter. */
-        const val PINCH_SKIP_LOW = 0.999f
-        const val PINCH_SKIP_HIGH = 1.001001f
+        private const val PINCH_SKIP_LOW = 0.999f
+        private const val PINCH_SKIP_HIGH = 1.001001f
         /** One-finger zoom levels per map height of drag. Google Maps measures the same on a 1,080 x
          *  2,340 px phone at 480 dpi (0.168 to 0.170 levels per 100 px while the finger moves, Davis
          *  at z15), at any drag speed from 0.25 to 2.5 s per 800 px and from z11 to z15. Dial
          *  `quickZoomPerHeight`. */
-        const val QUICK_LEVELS_PER_HEIGHT = 4.0
+        private const val QUICK_LEVELS_PER_HEIGHT = 4.0
         /** Drag before the one-finger zoom starts. Google Maps on the same phone ignores the first
          *  65 px. Dial `quickZoomDeadDp`. */
-        const val QUICK_DEAD_DP = 20f
+        private const val QUICK_DEAD_DP = 20f
         /** The share of the pending zoom `a` a frame takes: `min(|a|, DRAIN_GAIN a^2)`. */
-        const val DRAIN_GAIN = 10.0
+        private const val DRAIN_GAIN = 10.0
         /** A pending zoom this small is taken whole; at 10 a^2 a frame its tail would crawl. */
-        const val SNAP_LEVELS = 0.002
-        const val SETTLED_LEVELS = 0.0005
+        private const val SNAP_LEVELS = 0.002
+        private const val SETTLED_LEVELS = 0.0005
         /** The fling counts this share of the screen height as one zoom level. */
-        const val FLING_LEVEL_OF_SCREEN = 0.125f
-        const val FLING_MAX_LEVELS_PER_S = 15.0
-        const val FLING_MAX_LEVELS = 4
+        private const val FLING_LEVEL_OF_SCREEN = 0.125f
+        private const val FLING_MAX_LEVELS_PER_S = 15.0
+        private const val FLING_MAX_LEVELS = 4
         /** A several-finger release takes the velocity from the first lift when the last follows within this. */
-        const val LIFT_SNAPSHOT_MS = 100L
+        private const val LIFT_SNAPSHOT_MS = 100L
         /** Span change over the fingers' vertical travel below which a two-finger move is a tilt. */
-        const val TILT_GUARD = 0.5f
+        private const val TILT_GUARD = 0.5f
         /** Small enough not to show, large enough that MapLibre does not drop it as no change. */
-        const val SETTLE_ZOOM = 1e-6
+        internal const val SETTLE_ZOOM = 1e-6
+
+        /** Optical center pixel of a padded MapView (matches MapLibre's camera target projection). */
+        internal fun opticalCenter(width: Int, height: Int, padding: IntArray?): Pair<Float, Float> {
+            val l = padding?.getOrNull(0) ?: 0
+            val t = padding?.getOrNull(1) ?: 0
+            val r = padding?.getOrNull(2) ?: 0
+            val b = padding?.getOrNull(3) ?: 0
+            val cx = l + (width - l - r) / 2f
+            val cy = t + (height - t - b) / 2f
+            return cx.coerceIn(0f, width.toFloat()) to cy.coerceIn(0f, height.toFloat())
+        }
+
+        /** Nudge [liveZoom] by [SETTLE_ZOOM] inside [minZoom]..[maxZoom] so MapLibre always fires idle. */
+        internal fun settleZoom(liveZoom: Double, minZoom: Double, maxZoom: Double): Double =
+            if (liveZoom + SETTLE_ZOOM <= maxZoom) liveZoom + SETTLE_ZOOM
+            else (liveZoom - SETTLE_ZOOM).coerceAtLeast(minZoom)
     }
 }
