@@ -247,6 +247,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.ReviewsOnTap.init(this)
         app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
+        app.vela.ui.PlaceSourcePrefs.init(this) // missing place details from Apple Maps, Bing and DuckDuckGo, on by default
         app.vela.ui.OtherLocationsAuto.init(this)
         app.vela.ui.OpenNowDefault.init(this) // kinds of places start with Open now on, off by default (issue #1027)
         app.vela.ui.ResultTapZoom.init(this) // a tapped result pin zooms in, on by default (issue #1003)
@@ -255,6 +256,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.HideAdult.init(this)
         app.vela.ui.HideExternalLinks.init(this)
         app.vela.ui.GoogleFree.init(this) // "Use Vela without Google": mirrors into the :core NoGoogle flag
+        app.vela.ui.BingDrivingTimes.init(this) // Settings > Privacy > "Driving times from Bing"
         app.vela.ui.Buildings3d.init(this)
         app.vela.ui.RouteTrail.init(this)
         app.vela.ui.RouteLineWidth.init(this) // route line thickness, Normal by default (issue #1125)

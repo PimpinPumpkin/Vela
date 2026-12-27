@@ -88,6 +88,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
   UK station's last report is.
+- "Fill missing place details from" (Settings > Privacy) names Apple Maps, Bing Maps and DuckDuckGo,
+  each with its own switch, all on by default. A place page takes from them what Google leaves empty:
+  hours, an emergency room's own hours, phone, website, address, menu link, rating, price range,
+  description, and what the place offers. Each part says where it came from. With Google off they also
+  give photos, Reserve and Order buttons, and the ratings, hours and photos of search results.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos
@@ -105,7 +110,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   postal code or an address shows alone, as on Google's site.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
-- Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
+- Suggestions as you type, your own recent and saved places first, each with its distance. A row's arrow fills the box.
+  Apple Maps' suggestions join them, each with its kind of business (the Apple Maps switch in Settings > Privacy).
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before
   the far ones Google adds from around your internet address (a VPN, a far carrier gateway).
@@ -195,6 +201,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
 - A warning when the destination or a stop closes around your arrival.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.
+- With "Use Vela without Google" on, a direct planned drive asks Apple Maps once for its live
+  driving time (the Apple Maps switch in Settings > Privacy), or Bing Maps when Apple gives none
+  ("Driving times from Bing", on by default), and scales the open router's route list so live
+  traffic times and colors still show.
 
 ## Navigation
 

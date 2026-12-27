@@ -6,6 +6,7 @@ import android.content.Context
 import app.vela.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
 import app.vela.core.config.CalibrationStore
 import app.vela.core.config.Notice
 import app.vela.core.data.CalibrationNeededException
@@ -198,6 +199,8 @@ data class MapUiState(
     val suggestions: List<Place> = emptyList(),
     /** Bare query rows from the provider's autocomplete ("Starbucks" + "See locations"): run as a search. */
     val querySuggestions: List<String> = emptyList(),
+    /** A suggestion's kind of business by place id, where Apple Maps named one (SPEC 5.9). */
+    val suggestKinds: Map<String, String> = emptyMap(),
     /** Counts the times [query] was set from outside the keyboard (fill-in arrow, voice); the search field moves its cursor to the end on each. */
     val queryEdits: Int = 0,
     // Matches from the user's OWN recents + lists (issue #180), shown above the network suggestions
@@ -1565,6 +1568,21 @@ class MapViewModel @Inject constructor(
     }
 
     private var suggestJob: Job? = null
+    private val appleSuggest = app.vela.core.placedata.AppleSuggest.shared
+
+    /** Apple's rows for [term], asked beside Google: null with the Apple Maps switch off, offline, on low data or with no point to search near. */
+    private fun kotlinx.coroutines.CoroutineScope.askApple(term: String, near: LatLng?): kotlinx.coroutines.Deferred<app.vela.core.placedata.AppleSuggest.Answer?>? {
+        if (near == null || offlineNow() || app.vela.core.data.LowDataMode.enabled) return null
+        if (!app.vela.core.placedata.PlaceSources.on(app.vela.core.placedata.PlaceDataSource.APPLE)) return null
+        if (app.vela.core.config.CalibrationStore.latest.tune("appleSuggest", 1.0) <= 0.0) return null
+        return async(Dispatchers.IO) { runCatching { appleSuggest.suggest(term, near, app.vela.ui.AppLocale.effective().toLanguageTag()) }.getOrNull() }
+    }
+
+    /** [apple] without the places the user's own rows above already show. */
+    private fun unlisted(apple: app.vela.core.placedata.AppleSuggest.Answer): app.vela.core.placedata.AppleSuggest.Answer {
+        val mine = _state.value.localSuggestions.mapNotNull { it.place }.map { nameLocKey(it) }.toHashSet()
+        return app.vela.core.placedata.AppleSuggest.Answer(apple.places.filterNot { nameLocKey(it) in mine }, apple.kinds, apple.queries)
+    }
     // Single-flight the search so a slow earlier query can't land AFTER (and overwrite) a newer query's
     // results. Shared by runSearch + searchAlongRoute so a plain and an along-route search cancel each
     // other (audit 2026-07-06). Both cancel it and rethrow CancellationException before their generic catch,
@@ -1663,6 +1681,7 @@ class MapViewModel @Inject constructor(
             val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) // suggestions near the viewport, like search
             val vp0 = viewport
             val spanM0 = vp0?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
+            val appleDeferred = askApple(term, near)
             // ADDRESS queries ("123 main st") get a parallel Photon (OSM) lookup: it honors the
             // location bias properly, which is where Google's keyless suggest falls down. The two
             // fetches race concurrently; Photon's nearby addresses lead, Google's places follow.
@@ -1746,7 +1765,13 @@ class MapViewModel @Inject constructor(
                     val deduped = (addrLead + searched + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } }).filterNot {
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
-                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3)) }
+                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3), suggestKinds = emptyMap()) }
+                    // Google's rows stay where they are; Apple's that are not among them come after.
+                    val apple = appleDeferred?.await()
+                    if (apple != null && _state.value.query.trim() == term) {
+                        val (rows, kinds) = app.vela.core.placedata.AppleSuggest.merge(deduped.take(8), unlisted(apple))
+                        _state.update { it.copy(suggestions = rows, suggestKinds = kinds) }
+                    }
                 }
                 return@launch
             }
@@ -1810,7 +1835,18 @@ class MapViewModel @Inject constructor(
                 val deduped = (addrLead + ranked).filterNot {
                     nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                 }
-                _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = emptyList()) }
+                val apple = appleDeferred?.let { a -> kotlinx.coroutines.withTimeoutOrNull(APPLE_WAIT_MS) { a.await() } }?.let(::unlisted)
+                if (_state.value.query.trim() != term) return@launch
+                if (apple == null) {
+                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = emptyList(), suggestKinds = emptyMap()) }
+                } else {
+                    // Without Google's suggestions Apple's lead the open search's; a Google that only failed keeps its place first.
+                    val noGoogle = googleOff() || autoAsked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException
+                    val head = if (noGoogle) addrLead else deduped
+                    val (first, kinds) = app.vela.core.placedata.AppleSuggest.merge(head, apple)
+                    val rest = deduped.filterNot { r -> r in head || first.any { app.vela.core.placedata.AppleSuggest.samePlace(it, r, kinds[it.id]) } }
+                    _state.update { it.copy(suggestions = (first + rest).take(8), querySuggestions = if (noGoogle) apple.queries.take(3) else emptyList(), suggestKinds = kinds) }
+                }
             }
         }
     }
@@ -2457,6 +2493,9 @@ class MapViewModel @Inject constructor(
                 // (It searches by name, so not under a name of your own.)
                 if (enriched.name == full.name) fetchPlaceDetails(enriched)
                 fetchStopDepartures(enriched) // a saved/recent transit stop shows its board too
+            } else {
+                // No listing found for it (Google may be off): the other sources still know a business.
+                _state.value.selected?.takeIf { it.id == sp.id }?.let { fallbackForUnlinked(it, null, transit = false) }
             }
         }
     }
@@ -3420,7 +3459,9 @@ class MapViewModel @Inject constructor(
                 val plain = if (refused) openNowBase?.takeIf { it != q } else null
                 if (plain != null || (refused && soonFor != null)) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
                 if (refused) android.util.Log.i("VelaSearch", "google refused: the open search answers")
-                val asked = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress) { landmarkTop = it }
+                val otherList = askOtherList(q, near, spanM, isAddress)
+                val asked = (google ?: openSearch(plain ?: q, near, viewSpanM, isAddress) { landmarkTop = it })
+                    .let { r -> otherList?.let { ask -> r.copy(places = withOtherList(q, r.places, ask, near)) } ?: r }
                 // Google's open now answer reaches a few kilometers from the window's middle. When
                 // too few of its places pass the filter, the same words are asked around the view.
                 val res = if (openKind && google != null && openSpreadWanted(asked.places)) {
@@ -3542,6 +3583,7 @@ class MapViewModel @Inject constructor(
                         )
                     }
                     if (refused) showStatus(appContext.getString(R.string.mapvm_google_refused_open))
+                    enrichRows(q, _state.value.results, near, spanM, isAddress, otherList)
                     moreSearch = Triple(q, near, spanM); moreFromPage = 3; branchFocus = res.focus; branchStripped = res.strippedFocus
                     // "Navigate to X": the top hit is the destination, straight into the chooser.
                     if (openDirectionsOnResult) {
@@ -4284,7 +4326,9 @@ class MapViewModel @Inject constructor(
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
                 // A business that hides its address leaves the map where it is: its point is a stand-in.
-                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale)))
+                    // The row's rating stays: the page and the row then show one figure from one source (SPEC 5.9).
+                    .let { s -> if (it.results.any { r -> r.id == p.id }) app.vela.core.placedata.PlaceFallbackMerge.holdRowRating(s) else s }, center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                 placesHere = placesAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
@@ -4968,6 +5012,7 @@ class MapViewModel @Inject constructor(
      *  browser engine isn't — see [WebPopularTimesFetcher]). Best-effort, applied
      *  only to fields we don't already have and only if it's still selected. */
     private fun fetchPlaceDetails(p: Place) {
+        requestFallbackDetails(p) // beside Google, and with Google off too: that is what the other sources are for
         if (p.name.isBlank() || googleOff()) return
         // Fetch unless the place already looks complete. Beyond the three rich fields, a
         // missing review count / full weekly hours / address means this is a sparse summary
@@ -5068,10 +5113,150 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    // ---- Other sources: Apple Maps, Bing, DuckDuckGo (SPEC 5.9) --------------------------------
+
+    private class FallbackKept(val value: app.vela.core.placedata.FallbackDetails, val at: Long, val pos: LatLng)
+    private val fallbackCache = object : LinkedHashMap<String, FallbackKept>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FallbackKept>?) = size > 80
+    }
+    private val fallbackInFlight = HashSet<String>()
+
+    /** An answer already in hand for [key], unless it is too old ([FallbackCacheTtl]) or was asked for another spot. */
+    private fun fallbackGet(key: String, near: LatLng): app.vela.core.placedata.FallbackDetails? = synchronized(fallbackCache) {
+        fallbackCache[key]?.takeIf { System.currentTimeMillis() - it.at < FallbackCacheTtl.ttlMs(it.value) && app.vela.core.placedata.RowReach.holds(it.pos, near) }?.value
+    }
+
+    private fun fallbackAllowed(p: Place): Boolean = app.vela.core.placedata.PlaceSources.now().isNotEmpty() &&
+        app.vela.core.placedata.FallbackGate.allowed(offlineNow(), _state.value.lowData, p)
+
+    /**
+     * The open place's details from the other sources, asked beside Google and never ahead of it on the screen: once per
+     * place, kept 15 minutes, and applied by `PlaceFallbackMerge`, which only fills what Google left empty.
+     */
+    private fun requestFallbackDetails(p: Place) {
+        if (!fallbackAllowed(p)) return
+        val key = app.vela.core.data.PlaceCache.keyOf(p)
+        fallbackGet(key, p.location)?.let { applyFallback(p.id, it); return }
+        // A search row's own lookup is a head start: its fields show at once and the full answer below adds the rest.
+        app.vela.core.placedata.AppleListEnrich.cachedRow(key, row = p.location)?.details?.let { applyFallback(p.id, it) }
+        if (!fallbackInFlight.add(key)) return
+        viewModelScope.launch {
+            try {
+                val fb = runCatching { app.vela.core.placedata.fetchFallbackDetails(p) }.getOrNull() ?: return@launch
+                synchronized(fallbackCache) { fallbackCache[key] = FallbackKept(fb, System.currentTimeMillis(), p.location) }
+                android.util.Log.i("VelaPlaceLoad", "other sources: ${fb.confidence.keys.joinToString { it.label }.ifEmpty { "no match" }}")
+                // The place may have been opened again from another list meanwhile (the same key, another id).
+                val now = _state.value.selected
+                applyFallback(if (now != null && now.id != p.id && app.vela.core.data.PlaceCache.keyOf(now) == key) now.id else p.id, fb)
+            } finally {
+                fallbackInFlight.remove(key)
+            }
+        }
+    }
+
+    /** A place that stays on Vela's own data (Google off, the tapped-place lookup off, or no Google match). */
+    private fun fallbackForUnlinked(shown: Place, kind: String?, transit: Boolean) {
+        app.vela.core.placedata.FallbackEntry.subject(shown, kind, transit)?.let { requestFallbackDetails(it) }
+    }
+
+    private fun applyFallback(placeId: String, fb: app.vela.core.placedata.FallbackDetails) {
+        _state.update { st ->
+            val sel = st.selected
+            if (sel?.id != placeId) st else {
+                // No Google gallery and no Google buttons will come: the other sources' photos and buttons stand in.
+                val alone = app.vela.core.placedata.FallbackEntry.standsIn(googleOff(), sel)
+                val photos = alone && app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value
+                val merged = app.vela.core.placedata.PlaceFallbackMerge.apply(sel, fb, System.currentTimeMillis() / 1000, withMedia = photos, withPills = alone)
+                if (merged === sel) st else st.copy(selected = merged)
+            }
+        }
+    }
+
+    private var rowEnrichJob: Job? = null
+    private val rowLookupGate = kotlinx.coroutines.sync.Semaphore(4)
+
+    init {
+        ResultRowLookup.fetch = { p -> lookupResultRow(p) }
+        ResultRowLookup.drop = { ids -> _state.update { st -> if (st.results.none { it.id in ids }) st else st.copy(results = st.results.filterNot { it.id in ids }) } }
+    }
+
+    /** Google off: the other sources' list for [q] over the view, asked beside Vela's own search. Null when not asked. */
+    private fun kotlinx.coroutines.CoroutineScope.askOtherList(q: String, near: LatLng?, spanM: Double?, isAddress: Boolean): kotlinx.coroutines.Deferred<List<app.vela.core.placedata.ParsedPlace>>? {
+        val enrich = app.vela.core.placedata.AppleListEnrich
+        if (!app.vela.ui.GoogleFree.on.value || isAddress || app.vela.core.placedata.PlaceSources.now().isEmpty()) return null
+        if (!enrich.allowed(offlineNow(), _state.value.lowData, app.vela.ui.MemoryPressure.lowRam, q)) return null
+        val at = near ?: _state.value.center ?: return null
+        return async { runCatching { enrich.candidates(enrich.listHttp, q, at, spanM) }.getOrDefault(emptyList()) }
+    }
+
+    /**
+     * The first page with Google off: Vela's rows with the fields [ask] knows, and for a kind of place ("restaurants") the
+     * places Vela's data lacks added, those with a rating and a photo first. Built before the page shows, so nothing moves
+     * under the finger later. Waits at most 3 s.
+     */
+    private suspend fun withOtherList(q: String, rows: List<Place>, ask: kotlinx.coroutines.Deferred<List<app.vela.core.placedata.ParsedPlace>>, near: LatLng?): List<Place> {
+        val found = withTimeoutOrNull(3000) { ask.await() }.orEmpty()
+        if (found.isEmpty()) return rows
+        val enrich = app.vela.core.placedata.AppleListEnrich
+        val photos = app.vela.ui.LoadPhotos.on.value
+        return if (app.vela.core.data.OfflineRank.isCategoryQuery(q) || rows.isEmpty() || (rows.size > 2 && found.size >= 2)) enrich.firstPage(rows, found, photos, near)
+        else enrich.dropClosed(enrich.merge(rows, found, photos), found)
+    }
+
+    /** The same fields for rows already on screen, when [ask] answered after the page was shown. */
+    private fun enrichRows(q: String, rows: List<Place>, near: LatLng?, spanM: Double?, isAddress: Boolean, ask: kotlinx.coroutines.Deferred<List<app.vela.core.placedata.ParsedPlace>>?) {
+        rowEnrichJob?.cancel()
+        if (ask == null || rows.isEmpty() || isAddress) return
+        val enrich = app.vela.core.placedata.AppleListEnrich
+        val ids = rows.map { it.id }
+        rowEnrichJob = viewModelScope.launch {
+            val found = runCatching { ask.await() }.getOrNull().orEmpty()
+            if (found.isEmpty()) return@launch
+            _state.update { st ->
+                if (st.results.map { it.id } != ids) st else {
+                    val merged = enrich.merge(st.results, found, app.vela.ui.LoadPhotos.on.value)
+                    if (merged === st.results) st else st.copy(results = merged)
+                }
+            }
+        }
+    }
+
+    /**
+     * Google off: a row that came on screen without a rating or photo is asked for by name and street, at most four at a
+     * time, and the answer is kept 24 hours. Its page starts with it ([requestFallbackDetails]).
+     */
+    private suspend fun lookupResultRow(p: Place) {
+        val enrich = app.vela.core.placedata.AppleListEnrich
+        rowEnrichJob?.join()
+        val photos = app.vela.ui.LoadPhotos.on.value
+        val cur = _state.value.results.firstOrNull { it.id == p.id } ?: return
+        if (!app.vela.ui.GoogleFree.on.value || !enrich.needsRowLookup(cur, photos) || !fallbackAllowed(cur)) return
+        val key = app.vela.core.data.PlaceCache.keyOf(cur)
+        fun kept() = fallbackGet(key, cur.location)?.let { app.vela.core.placedata.AppleListEnrich.RowAnswer(it, 0L) } ?: enrich.cachedRow(key, row = cur.location)
+        val details = (kept() ?: rowLookupGate.withPermit {
+            // Another row may have asked about this place while this one waited.
+            kept() ?: enrich.lookupRowChecked(cur).let { r ->
+                enrich.rememberRow(key, r.details, failed = r.failed, row = cur.location)
+                app.vela.core.placedata.AppleListEnrich.RowAnswer(r.details, 0L)
+            }
+        }).details ?: return
+        // Closed for good: the row leaves once the list is still ([ClosedRowExit]).
+        if (details.permanentlyClosedBy != null) { ResultRowLookup.markClosed(cur.id); return }
+        _state.update { st ->
+            val i = st.results.indexOfFirst { it.id == cur.id }
+            if (i < 0) st else {
+                val before = st.results[i]
+                val after = app.vela.core.placedata.PlaceFallbackMerge.apply(before, details, System.currentTimeMillis() / 1000, withMedia = photos, withPills = false)
+                if (after === before) st else st.copy(results = st.results.toMutableList().also { it[i] = after })
+            }
+        }
+    }
+
     /** Fill what the selected place is missing from [d]; the fuller hours list wins. */
     private fun mergeDetails(p: Place, d: app.vela.core.model.PlaceDetails) {
         _state.update { st ->
-            val sel = st.selected
+            // Google's own value takes the place of one another source filled in.
+            val sel = st.selected?.let { app.vela.core.placedata.PlaceFallbackMerge.reclaim(it, d) }
             if (sel?.id != p.id) st else st.copy(
                 selected = sel.copy(
                     popularTimes = sel.popularTimes ?: d.popularTimes,
@@ -5103,7 +5288,11 @@ class MapViewModel @Inject constructor(
                     // A map label opens on a summary that may lack both (issue #930).
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
-                ),
+                ).let { m ->
+                    // The other sources again, for whatever Google still leaves empty.
+                    fallbackGet(app.vela.core.data.PlaceCache.keyOf(m), m.location)
+                        ?.let { app.vela.core.placedata.PlaceFallbackMerge.apply(m, it, System.currentTimeMillis() / 1000) } ?: m
+                },
                 // An address's own reply lists the businesses at it ("At this place"), ahead of
                 // the search rows already shown there.
                 placesHere = if (d.atThisPlace.isNotEmpty() && !sel.isListing()) app.vela.core.search.AddressBusinesses.merge(d.atThisPlace, st.placesHere) else st.placesHere,
@@ -6117,6 +6306,7 @@ class MapViewModel @Inject constructor(
         if (seed != null && !app.vela.ui.MapPoiPrefs.lookupTappedPlaces.value) {
             rememberRecentPlace(SavedPlace.of(placeholder))
             fetchStopDepartures(placeholder) // Transitous is not Google
+            fallbackForUnlinked(_state.value.selected?.takeIf { isPlaceholder(it, placeholder) } ?: placeholder, poiKind, transitHint != null)
             return
         }
         // Offline, or Google off: no search, no reviews, no photos. An open place shows its tile
@@ -6132,6 +6322,7 @@ class MapViewModel @Inject constructor(
             // hint already read, so the hint stands in for the category here.
             (_state.value.selected ?: placeholder).let { p ->
                 fetchStopDepartures(if (p.category == null && transitHint != null) p.copy(category = transitHint) else p)
+                fallbackForUnlinked(p, poiKind, transitHint != null)
             }
             return
         }
@@ -6412,7 +6603,10 @@ class MapViewModel @Inject constructor(
                 _state.update {
                     if (isPlaceholder(it.selected, placeholder)) it.copy(tapUnlinkedFor = placeholder.id) else it
                 }
-                if (isPlaceholder(_state.value.selected, placeholder)) fillUnlinkedAddress(_state.value.selected ?: placeholder, placeholder)
+                if (isPlaceholder(_state.value.selected, placeholder)) {
+                    fillUnlinkedAddress(_state.value.selected ?: placeholder, placeholder)
+                    fallbackForUnlinked(_state.value.selected ?: placeholder, poiKind, transitHint != null)
+                }
             }
           }
         }
@@ -7996,8 +8190,16 @@ class MapViewModel @Inject constructor(
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
         routeJob = viewModelScope.launch {
             try {
-                val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                // Under "Use Vela without Google", ask Bing once beside the open router for live
+                // driving traffic, laid over every alternative as a ratio (SPEC 4.2).
+                val trafficAsk = if (RouteListTraffic.wanted(mode, app.vela.ui.GoogleFree.on.value, stops.isNotEmpty(), offlineNow())) {
+                    async { RouteListTraffic.ask(origin, dest) }
+                } else null
+                val rawRoutes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
+                val live = if (rawRoutes.isEmpty()) { trafficAsk?.cancel(); null }
+                    else trafficAsk?.let { ask -> kotlinx.coroutines.withTimeoutOrNull(RouteListTraffic.WAIT_MS) { ask.await() } }
+                val routes = RouteListTraffic.apply(rawRoutes, live)
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
                 _state.update {
@@ -13045,6 +13247,8 @@ class MapViewModel @Inject constructor(
         const val FLOCK_MIN_ZOOM = 11.0
         val CIVIC_GROUPS = setOf("park", "edu", "civic") // the "not really a business" ambient tier
         const val SUGGEST_NEAR_M = 80_000.0 // ~a metro radius: suggestions inside it rank first
+        /** How long the open search's rows wait for Apple's. */
+        const val APPLE_WAIT_MS = 2_500L
         /** The automatic region update pass: a minute after start, at most once in 20 hours. */
         const val AUTO_PATCH_DELAY_MS = 60_000L
         const val AUTO_PATCH_EVERY_MS = 20 * 60 * 60 * 1000L

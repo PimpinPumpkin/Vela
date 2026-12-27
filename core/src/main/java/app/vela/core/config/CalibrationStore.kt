@@ -303,6 +303,11 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                bingPlacePath = sourcePath(str("bingPlacePath", d.bingPlacePath), d.bingPlacePath, "{QUERY}", "{LAT}", "{LNG}"),
+                duckPlacePath = sourcePath(str("duckPlacePath", d.duckPlacePath), d.duckPlacePath, "{QUERY}"),
+                appleBootstrapPath = sourcePath(str("appleBootstrapPath", d.appleBootstrapPath), d.appleBootstrapPath),
+                appleSearchPath = sourcePath(str("appleSearchPath", d.appleSearchPath), d.appleSearchPath, "{QUERY}", "{LAT}", "{LNG}"),
+                applePlacePath = sourcePath(str("applePlacePath", d.applePlacePath), d.applePlacePath, "{ID}"),
             )
         }.getOrNull()
 
@@ -318,6 +323,11 @@ class CalibrationStore @Inject constructor(
             if ('?' in s || '#' in s) return null
             return s.takeIf { runCatching { !java.net.URI(it).host.isNullOrBlank() }.getOrDefault(false) }
         }
+
+        /** The path of one of the other place sources (SPEC 5.9) from a bundle: [compiled] stands unless
+         *  [raw] is a printable path from the root with every one of [parts]. */
+        private fun sourcePath(raw: String, compiled: String, vararg parts: String): String =
+            raw.takeIf { app.vela.core.placedata.PlaceSources.usablePath(it, parts.toList()) } ?: compiled
 
         /** The last applied bundle, readable WITHOUT an injected store - the view layer's
          *  tuning dials (zoom defaults, overlay threshold) live too deep in composables to
