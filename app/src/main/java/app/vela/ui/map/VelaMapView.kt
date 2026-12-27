@@ -7821,8 +7821,8 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
         color = when {
             // The exit callout wears the green of the signs on the road.
             green -> 0xFF14713C.toInt()
-            // The turn callout wears the route's blue.
-            blue -> 0xFF1A66D9.toInt()
+            // The turn callout: Google's deep blue by day, light cyan at night ([turnBubbleFill]).
+            blue -> turnBubbleFill(dark)
             dark -> 0xFF3D4B63.toInt()
             else -> 0xFFFFFFFF.toInt()
         }
@@ -7832,7 +7832,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
         strokeWidth = 1.1f * d
         color = when {
             green -> 0xFFE8F5EC.toInt()
-            blue -> 0xFFE8F0FE.toInt()
+            blue -> (if (dark) 0xFFD7F5F5 else 0xFFFFFFFF).toInt()
             dark -> 0xFF6B7C96.toInt()
             else -> 0xFFAEB7C2.toInt()
         }
@@ -8463,7 +8463,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                 PropertyFactory.textField(Expression.get("name")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
                 PropertyFactory.textSize(NAV_TURN_TEXT_DP),
-                PropertyFactory.textColor("#FFFFFF"),
+                PropertyFactory.textColor(turnBubbleInk(dark)),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),

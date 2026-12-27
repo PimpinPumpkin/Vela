@@ -269,7 +269,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A prompt that goes away by itself (a faster route, a tapped stop, a heads-up) shows the time
   left as Google Maps does: a shade runs across the button that acts when it runs out, Switch on
   a faster route that will be taken, otherwise Dismiss.
-- The route line is violet in a drive by day and cyan at night, as Google's. It is colored by congestion where
+- The route line is violet by day and cyan at night, the turn bubble deep blue or light cyan, and in a drive on the dark map the road name sits on a blue pill, as Google's. The line is colored by congestion where
   traffic is slow, and the colors ahead follow each traffic re-check during a drive. Near the car a jam stays until two re-checks in a row leave it out and eases a
   level at a time, so the line under you does not flicker. "Road behind you" keeps the driven
   part in gray.

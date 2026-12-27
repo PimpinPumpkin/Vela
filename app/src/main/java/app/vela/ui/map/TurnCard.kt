@@ -56,13 +56,19 @@ private const val TURN_CARD_SHADOW_ALPHA = 0x80
  *  image by it so the tail's tip still lands on the corner. */
 internal const val TURN_CARD_SHADOW_ROOM_DP = 7f
 
+/** The turn bubble's fill, as Google Maps': deep blue on a light map, light cyan on a dark one. */
+internal fun turnBubbleFill(dark: Boolean): Int = (if (dark) 0xFF70DCFF else 0xFF0420D2).toInt()
+
+/** The street name on it. */
+internal fun turnBubbleInk(dark: Boolean): Int = (if (dark) 0xFF003545 else 0xFFFFFFFF).toInt()
+
 /**
  * The whole bubble for a turn at [control] ([TurnCallout.LIGHT] or [TurnCallout.STOP]) onto
  * [label], reaching to [side] of its tail, as one image at density [d]. The sign is [glyphDp] dp
  * tall in a tile at the tail's end ([turnTileLeft]); the tail's tip is [tailDp] dp in from that end (the map anchors
- * it there), or under the middle for [TurnCallout.CENTER]. The name is the plain bubble's: white,
- * bold, [textDp] dp, centered, broken into balanced lines past [maxEm] em, in the app language's
- * direction ([rtl]). The frame is white on a light map and the pale blue of the bubbles' edge on a
+ * it there), or under the middle for [TurnCallout.CENTER]. The name is the plain bubble's
+ * ([turnBubbleFill], [turnBubbleInk]), bold, [textDp] dp, centered, broken into balanced lines past [maxEm] em, in the app language's
+ * direction ([rtl]). The frame is white on a light map and a pale blue on a
  * dark one ([dark]), with a soft dark shadow around it. The image keeps
  * [TURN_CARD_SHADOW_ROOM_DP] of clear room on every side for the shadow. Every size of the callout
  * itself (pill, name, sign, gaps, tail) is multiplied by [scale]; the room and the tip's place are
@@ -78,7 +84,7 @@ internal fun turnCardBitmap(
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.DEFAULT_BOLD
         textSize = textDp * s
-        color = 0xFFFFFFFF.toInt()
+        color = turnBubbleInk(dark)
     }
     val wrapW = ceil(minOf(paint.measureText(label), maxEm * textDp * s)).toInt().coerceAtLeast(1)
     val text = StaticLayout.Builder.obtain(label, 0, label.length, paint, wrapW)
@@ -129,7 +135,7 @@ internal fun turnCardBitmap(
     val tileLeft = turnTileLeft(side, rtl)
     val pillX = if (tileLeft) frame.left + tileW else frame.left + m
     val pill = RectF(pillX, frame.top + m, pillX + pillW, frame.top + m + pillH)
-    c.drawRoundRect(pill, minOf(r, pillH / 2), minOf(r, pillH / 2), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A66D9.toInt() })
+    c.drawRoundRect(pill, minOf(r, pillH / 2), minOf(r, pillH / 2), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = turnBubbleFill(dark) })
     c.save()
     c.translate(pill.left + TURN_CARD_PAD_DP * s + (textW - text.width) / 2f, pill.top + (pillH - text.height) / 2f)
     text.draw(c)

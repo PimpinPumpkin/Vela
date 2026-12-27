@@ -4,13 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RouteBaseColorTest {
-    @Test fun aDriveIsVioletByDayAndCyanAtNight() {
-        assertEquals("#3B0DD9", routeTrafficColor(dark = false, navigating = true))
-        assertEquals("#02CAE4", routeTrafficColor(dark = true, navigating = true))
+    @Test fun violetByDayAndCyanAtNight() {
+        assertEquals("#4710FB", routeTrafficColor(dark = false))
+        assertEquals("#01E8FF", routeTrafficColor(dark = true))
     }
 
-    @Test fun thePreviewHasItsOwnPair() {
-        assertEquals("#4710FB", routeTrafficColor(dark = false, navigating = false))
-        assertEquals("#01E8FF", routeTrafficColor(dark = true, navigating = false))
+    @Test fun theTurnBubbleIsDeepBlueByDayAndCyanAtNight() {
+        assertEquals(0xFF0420D2.toInt(), turnBubbleFill(dark = false))
+        assertEquals(0xFF70DCFF.toInt(), turnBubbleFill(dark = true))
+        assertEquals(0xFF003545.toInt(), turnBubbleInk(dark = true))
     }
 }
