@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import app.vela.core.gtiles.GAreaJson
+import app.vela.core.gtiles.GTile
 import app.vela.core.gtiles.GTileDecoder
 import app.vela.core.gtiles.GTileKey
 import app.vela.core.net.NetHealth
@@ -146,6 +147,21 @@ internal object GoogleAreas {
     @Volatile private var pass = 0
     @Volatile private var again = false
     private val tiles get() = GoogleMapDetail.source
+    /** The language of the tiles asked for last: kept tiles are looked up by it. */
+    @Volatile private var keptLang = ""
+
+    /** The tiles with building outlines already on the phone round [lat], [lng] (the point's tile and the eight by it), for the open place's
+     *  highlight. No request; empty with the setting off or none kept. Worker. */
+    fun buildingTiles(lat: Double, lng: Double): List<GTile> {
+        if (!GoogleMapDetail.active) return emptyList()
+        for (z in GoogleAreasPlan.CLOSE_TILES..GoogleAreasPlan.CLOSE_TILES + 2) {
+            val x = floor(GoogleAreasPlan.worldX(lng) * (1 shl z)).toInt()
+            val y = floor(GoogleAreasPlan.worldY(lat) * (1 shl z)).toInt()
+            if (!tiles.has(keptLang, GTileKey(z, x, y))) continue
+            return (-1..1).flatMap { dx -> (-1..1).mapNotNull { dy -> tiles.tile(keptLang, GTileKey(z, x + dx, y + dy))?.let(GTileDecoder::decode) } }
+        }
+        return emptyList()
+    }
 
     // ---- called by the map ------------------------------------------------------------------------------------------------------
 
@@ -224,6 +240,7 @@ internal object GoogleAreas {
         val locale = app.vela.ui.AppLocale.effective()
         val country = locale.country
         val lang = if (country.isNotEmpty() && locale.language in setOf("zh", "pt")) "${locale.language}-$country" else locale.language
+        keptLang = lang
         job = scope.launch {
             runCatching { work(style, plan, ask, lang, country.lowercase().ifEmpty { "us" }, me) }.onFailure { Log.w(TAG, "pass failed: $it") }
             withContext(Dispatchers.Main) {

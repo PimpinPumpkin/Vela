@@ -12,8 +12,9 @@ data class GTileKey(val z: Int, val x: Int, val y: Int)
 /**
  * A filled shape. [type] is Google's chain of type numbers from the general to the exact (`0/581/903` = built-up, business streets), empty when
  * the tile gives none. A polygon is its outer ring first, then its holes; a ring is x, y, x, y ... and not closed. [full]: it fills the whole tile.
+ * [id]: a building's own feature id (its low half), the same on every shape of one building; 0 when the tile gives none. Never the id of a place in it.
  */
-class GArea(val type: IntArray, val style: Int, val full: Boolean, val polygons: List<List<IntArray>>)
+class GArea(val type: IntArray, val style: Int, val full: Boolean, val polygons: List<List<IntArray>>, val id: Long = 0L)
 
 /** A line shape: a stream, a road, a rail, a border. Each path is x, y, x, y ... */
 class GLine(val type: IntArray, val style: Int, val paths: List<IntArray>)

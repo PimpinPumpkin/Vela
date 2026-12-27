@@ -8398,6 +8398,12 @@ imagery and under every label.
   only: Nominatim's boundary at that point, then the polygon in Who's On First that the town's
   Wikidata item links (dial `outlineWikidata`). A result counts only with the place's name and a type
   and level that fit, holding the point or near it. Any doubt is no outline.
+- **Google's own building.** Where the map already holds Google's area tiles round the place (6.5), a
+  building is filled in Google's shape instead (`GoogleBuilding`): every shape that carries the id of
+  the building under the point (type chain 0/581/3287, field 4 of the place record; one building is
+  often many shapes: wings, roof levels, the halves on two tiles) and none with another id, even one
+  sharing a wall. No request is made for it. The tiles are looked for three times while the camera
+  flies there; a building that runs into a tile the phone does not hold keeps the basemap's shape.
 - **Land only.** Borders in OpenStreetMap reach out over the sea. A country is drawn from the bundled
   Natural Earth coast when its border is 12 percent bigger than its land. A town, a region or a small
   country is cut with the basemap's own ocean polygons (`LandClip`, at most 24 tiles); a cut that

@@ -7,6 +7,7 @@ import app.vela.core.data.footprint.Footprint
 import app.vela.core.data.footprint.FootprintBounds
 import app.vela.core.data.footprint.FootprintRemote
 import app.vela.core.data.footprint.FootprintRules
+import app.vela.core.data.footprint.GoogleBuilding
 import app.vela.core.data.footprint.HighlightKind
 import app.vela.core.data.footprint.PlaceFootprint
 import app.vela.core.model.LatLng
@@ -114,12 +115,28 @@ internal class PlaceOutlineControl(
         val fp = out.footprint ?: return clear()
         PlaceOutline.shown.value = PlaceOutline.Shown(p.id, fp)
         if (FootprintRules.isAdminArea(p.category, p.areaType)) outlinedArea(p.id)
-        if (fp.kind == HighlightKind.BUILDING || pannedAtMs > openedAtMs) return
+        if (fp.kind == HighlightKind.BUILDING) return googlesBuilding(p)
+        if (pannedAtMs > openedAtMs) return
         val box = withContext(Dispatchers.Default) { outlineBox(fp, p.hint, p.at) } ?: return
         val own = p.viewport
         val wide = p.hint == AreaHint.COUNTRY || p.hint == AreaHint.REGION
         if (own != null && !(wide && AreaFitBounds.tighter(box, own))) return
         if (pannedAtMs <= openedAtMs) frame(p.id, box, p.at, outlineMinZoom(fp.kind, p.hint))
+    }
+
+    /** The open data says to tint a building; where Google's own tiles are on the phone, the building is theirs: the shapes of one id, which
+     *  is what Google fills (its wings are one building or several by its data, not by shared walls). The tiles may still be on their way
+     *  while the camera flies there, so they are looked for a few times; closing the place ends this. */
+    private suspend fun googlesBuilding(p: OutlinePlace) {
+        for (n in 1..TILE_TRIES) {
+            val own = withContext(Dispatchers.IO) { GoogleBuilding.at(GoogleAreas.buildingTiles(p.at.lat, p.at.lng), p.at) }
+            if (own != null) {
+                PlaceOutline.shown.value = PlaceOutline.Shown(p.id, own)
+                android.util.Log.d(TAG, "google building pieces=${own.fills.size} m2=${own.m2.toLong()}")
+                return
+            }
+            delay(TILE_RETRY_MS * n)
+        }
     }
 
     private companion object {

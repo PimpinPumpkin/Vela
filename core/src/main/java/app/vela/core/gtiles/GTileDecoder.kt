@@ -48,7 +48,7 @@ object GTileDecoder {
                     from = i; i += n.toInt(); to = i
                 }
                 5 -> skip(4)
-                1 -> skip(8)
+                1 -> { from = i; skip(8) }
                 else -> throw Bad("wire")
             }
             return true
@@ -139,7 +139,7 @@ object GTileDecoder {
         else GTile(key.z, key.x, key.y, extent, areas.map { if (it.full && it.polygons.isEmpty()) whole(it, extent) else it }, lines, names)
     } catch (e: RuntimeException) { null }
 
-    private fun whole(a: GArea, e: Int) = GArea(a.type, a.style, true, listOf(listOf(intArrayOf(0, 0, e, 0, e, e, 0, e))))
+    private fun whole(a: GArea, e: Int) = GArea(a.type, a.style, true, listOf(listOf(intArrayOf(0, 0, e, 0, e, e, 0, e))), a.id)
 
     /** One block of shapes: the type chains it shares ([chains] is their field) and each shape, which names its chain by number in field [ref]. */
     private inline fun block(top: Pb, chains: Int, ref: Int, each: (Pb, IntArray) -> Unit) {
@@ -161,11 +161,12 @@ object GTileDecoder {
     }
 
     private fun area(f: Pb, type: IntArray): GArea? {
-        var style = -1; var full = false
+        var style = -1; var full = false; var id = 0L
         val polygons = ArrayList<List<IntArray>>()
         while (f.next()) when {
             f.isInt(8) -> style = f.v.toInt()
             f.isInt(7) -> full = f.v != 0L
+            f.isMsg(PLACE_FIELD) -> id = fixed(f.sub(), 4)
             f.isMsg(1) -> {
                 // Three groups of points, any of them: rings (with triangles over them, not needed: they cover the same ground), fans and strips.
                 var rings = NONE; var cuts = NONE; var fans = NONE; var fanCuts = NONE; var strips = NONE; var stripCuts = NONE
@@ -179,7 +180,17 @@ object GTileDecoder {
                 for (r in pieces(fans, fanCuts, 3) + pieces(strips, stripCuts, 3).map { outline(it) }) if (ringArea(r) != 0L) polygons.add(listOf(r))
             }
         }
-        return if (polygons.isEmpty() && !full) null else GArea(type, style, full, polygons)
+        return if (polygons.isEmpty() && !full) null else GArea(type, style, full, polygons, id)
+    }
+
+    /** The 8 byte number in field [field] of [m], 0 when it has none. */
+    private fun fixed(m: Pb, field: Int): Long {
+        while (m.next()) if (m.num == field && m.wire == 1) {
+            var v = 0L
+            for (k in 7 downTo 0) v = (v shl 8) or (m.b[m.from + k].toLong() and 0xff)
+            return v
+        }
+        return 0L
     }
 
     private fun line(f: Pb, type: IntArray): GLine? {
