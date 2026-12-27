@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -345,17 +346,22 @@ fun ManeuverBanner(
                         // In the glance layout the arrow stands for the verb the card no longer
                         // writes, so a screen reader hears the whole instruction from it.
                         contentDescription = if (glance || !showInstructionText) full else null,
-                        // Google's arrow is centered 44 dp in from the card's corner both ways.
-                        modifier = (if (!compact && !isRoundabout(type)) Modifier.offset(x = 2.dp, y = (-4).dp) else Modifier).size(
-                            when {
-                                compact -> 36.dp
-                                fullArrow -> 72.dp
-                                else -> 54.dp
-                            },
-                        ),
+                        // Google's arrow is centered 44 dp in from the card's corner both ways. Its 72 dp box takes 64 dp of
+                        // the card's height, so a card with one line under the arrow is as high as Google's.
+                        modifier = if (!compact && !isRoundabout(type)) {
+                            Modifier.offset(x = 2.dp).size(width = 72.dp, height = 64.dp).requiredSize(72.dp)
+                        } else {
+                            Modifier.size(
+                                when {
+                                    compact -> 36.dp
+                                    fullArrow -> 72.dp
+                                    else -> 54.dp
+                                },
+                            )
+                        },
                     )
                 }
-                Spacer(Modifier.width(if (compact) 10.dp else if (fullArrow) 10.dp else 16.dp)) // the words 88 dp from the edge
+                Spacer(Modifier.width(if (compact) 10.dp else if (fullArrow) 8.dp else 14.dp)) // the words 86 dp from the edge
                 Column(Modifier.weight(1f).then(swap)) {
                     // The first card has no distance: nothing is counted yet.
                     if (firstLine == null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -513,7 +519,9 @@ fun ManeuverBanner(
                     Icon(
                         if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else cardArrow(nextType),
                         contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),
-                        modifier = Modifier.size(if (compact) 24.dp else if (isRoundabout(nextType)) 34.dp else 42.dp),
+                        // Google's arrow sits 3 px of a 720 px phone under the tab's middle.
+                        modifier = (if (compact || isRoundabout(nextType)) Modifier else Modifier.offset(y = 1.7.dp))
+                            .size(if (compact) 24.dp else if (isRoundabout(nextType)) 34.dp else 42.dp),
                     )
                 }
             }
