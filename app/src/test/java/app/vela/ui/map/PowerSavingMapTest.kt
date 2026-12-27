@@ -69,6 +69,31 @@ class PowerSavingMapTest {
         assertTrue(!NavFraming.throughTurn(100.0, Double.NaN, 11.0))
     }
 
+    @Test fun theBubbleTakesAnotherCornerWhenItsOwnLeavesTheScreenAndStaysThere() {
+        val own = PowerSavingBubble.Corner(right = true, below = false)
+        fun at(now: PowerSavingBubble.Corner, x: Float, y: Float) =
+            PowerSavingBubble.corner(now, own, x, y, 220f, 84f, 7f, 353f, 713f, 1219f, 7f)
+        assertEquals(own, at(own, 370f, 800f))
+        // Past the right edge: the other side of the turn, and no hop back once its own side fits again.
+        val left = own.copy(right = false)
+        assertEquals(left, at(own, 515f, 800f))
+        assertEquals(left, at(left, 370f, 800f))
+        // Under the turn card: below the tip.
+        assertEquals(own.copy(below = true), at(own, 370f, 400f))
+        assertEquals(PowerSavingBubble.Corner(right = false, below = true), at(own, 600f, 400f))
+        // The corner has come down the screen: back above the tip, on the side it has.
+        assertEquals(left, at(left.copy(below = true), 515f, 800f))
+        // Nowhere fits: it stays as it is.
+        assertEquals(left, at(left, 100f, 100f))
+    }
+
+    @Test fun theCarIsALittleSmallerWhileTheCameraLooksDown() {
+        assertEquals(1f, PowerSavingMap.carScale(55f), 1e-6f)
+        assertEquals(1f, PowerSavingMap.carScale(60f), 1e-6f)
+        assertEquals(PowerSavingMap.CAR_AT_TURN, PowerSavingMap.carScale(32f), 1e-6f)
+        assertEquals(0.9525f, PowerSavingMap.carScale(43.5f), 1e-4f)
+    }
+
     @Test fun onlyTheDriveStaysOnTheBlackMap() {
         for (id in listOf("background", "road_minor", "bridge_motorway", "vela-route-cut", "vela-route-ahead-ol", "vela-me-arrow", "vela-turn-arrows", "vela-ms-0", MapLayerOrder.NAV_TURN))
             assertTrue(id, PowerSavingMap.keeps(id))

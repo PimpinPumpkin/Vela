@@ -2269,6 +2269,8 @@ fun VelaMapView(
         )
     }
     // Light or dark matters only to a bubble that shows a light or stop sign (its drawn frame).
+    // The corner the power saving bubble took for a turn, kept while the line under it is redrawn.
+    val savingCorner = remember { arrayOfNulls<Pair<app.vela.core.model.LatLng, PowerSavingBubble.Corner>>(1) }
     LaunchedEffect(navTurnCallout, styleRef, navMode, navTurnCallout?.control?.let { darkTheme }, routePolyline) {
         val style = styleRef ?: return@LaunchedEffect
         // The source is made with the nav labels, which can land a moment after nav starts.
@@ -2296,7 +2298,8 @@ fun VelaMapView(
         fun card(side: String, name: String): String? {
             if (PowerSavingMap.style) {
                 val id = "$NAV_TURN_CARD_IMG-$side"
-                style.addImage(id, PowerSavingBubble.bitmap(context, name, side != TurnCallout.LEFT, c?.control != null, d))
+                val right = side.startsWith(TurnCallout.RIGHT)
+                style.addImage(id, PowerSavingBubble.bitmap(context, name, right, side.endsWith(PowerSavingBubble.BELOW), c?.control != null, d))
                 return id
             }
             val ctl = c?.control ?: return null
@@ -2323,7 +2326,7 @@ fun VelaMapView(
                 ),
             )
         }
-        upload(c?.side)
+        if (!PowerSavingMap.style || c == null) upload(c?.side) // the power saving bubble's corner is picked below, first
         // The map's own glyph for that light or stop sign steps aside while the bubble shows it,
         // so one corner never draws it twice. Re-sent only when the corner changes.
         val hidden = c?.controlAt
@@ -2353,17 +2356,30 @@ fun VelaMapView(
         // only when the side changes.
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
         if (PowerSavingMap.style) {
-            // Google keeps its bubble outside the bend and cuts a long name short, so there is no change of side here.
+            // Outside the bend where it fits; a bubble that would leave the free part of the map takes another corner of the
+            // turn and stays there (PowerSavingBubble.corner). A name longer than the widest bubble is cut short.
             val paint = PowerSavingBubble.paint(context, d)
-            var written = c.label
+            val label = PowerSavingMap.fitName(c.label, PowerSavingMap.BUBBLE_MAX_DP * d, paint::measureText)
+            val own = PowerSavingBubble.Corner(c.side != TurnCallout.LEFT, below = false)
+            val turnAt = navTurnCallout?.at ?: return@LaunchedEffect
+            var shown = savingCorner[0]?.takeIf { it.first == turnAt }?.second ?: own
+            var drawn: PowerSavingBubble.Corner? = null
             while (true) {
                 runCatching {
                     val map = mapRef ?: return@runCatching
                     val at = map.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(c.at.lat, c.at.lng))
-                    val beside = (2 * PowerSavingBubble.SIDE + PowerSavingBubble.TIP_OUT + PowerSavingMap.BUBBLE_GAP_DP) * d
-                    val room = (if (c.side == TurnCallout.LEFT) at.x else mapView.width - at.x) - beside
-                    val fitted = PowerSavingMap.fitName(c.label, minOf(room, PowerSavingMap.BUBBLE_MAX_DP * d), paint::measureText)
-                    if (fitted != written) { written = fitted; upload(c.side, fitted) }
+                    val w = paint.measureText(label) + (2 * PowerSavingBubble.SIDE + PowerSavingBubble.TIP_OUT) * d
+                    val h = (PowerSavingBubble.HEIGHT + PowerSavingBubble.TIP_DOWN) * d
+                    val gap = PowerSavingMap.BUBBLE_GAP_DP * d
+                    shown = PowerSavingBubble.corner(
+                        shown, own, at.x, at.y, w, h, gap, mapView.height * PowerSavingMap.BUBBLE_TOP,
+                        mapView.width - gap, mapView.height * PowerSavingMap.BUBBLE_BOTTOM, gap,
+                    )
+                    savingCorner[0] = turnAt to shown
+                    if (shown != drawn) {
+                        drawn = shown
+                        upload((if (shown.right) TurnCallout.RIGHT else TurnCallout.LEFT) + (if (shown.below) PowerSavingBubble.BELOW else ""), label)
+                    }
                 }
                 kotlinx.coroutines.delay(NAV_TURN_SIDE_TICK_MS)
                 MapHidden.awaitShown(mapLifecycle)
@@ -6588,7 +6604,10 @@ fun VelaMapView(
                 .graphicsLayer {
                     translationX = puckOverlayX.floatValue - sizePx / 2f
                     translationY = puckOverlayY.floatValue - sizePx / 2f
-                    scaleY = puckOverlaySquash.floatValue
+                    // On the power saving screen the car is a little smaller while the camera looks down, the same both ways.
+                    val k = if (powerSaving) PowerSavingMap.carScale(puckOverlayTilt.floatValue) else 1f
+                    scaleX = k
+                    scaleY = puckOverlaySquash.floatValue * k
                 }
                 // Inner layer: the heading, relative to the camera (the map rotates under it).
                 .graphicsLayer { rotationZ = puckOverlayRot.floatValue }
@@ -8607,6 +8626,8 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                     Expression.match(
                         Expression.get("side"), Expression.literal(Property.ICON_ANCHOR_BOTTOM),
                         Expression.stop(TurnCallout.RIGHT, Property.ICON_ANCHOR_BOTTOM_LEFT), Expression.stop(TurnCallout.LEFT, Property.ICON_ANCHOR_BOTTOM_RIGHT),
+                        Expression.stop(TurnCallout.RIGHT + PowerSavingBubble.BELOW, Property.ICON_ANCHOR_TOP_LEFT),
+                        Expression.stop(TurnCallout.LEFT + PowerSavingBubble.BELOW, Property.ICON_ANCHOR_TOP_RIGHT),
                     ),
                 ),
                 PropertyFactory.iconOffset(

@@ -43,9 +43,21 @@ internal object PowerSavingMap {
      *  reaches about 5 m past the asked length, so on the screen these measure about 16 m before the corner and 20 after it. */
     const val ARROW_BEFORE_M = 16.0
     const val ARROW_AFTER_M = 15.0
+    /** The tilt the drive asks for away from a turn, degrees. */
+    const val TILT = 55.0
+    /** Google's car and its disc are this much of their size while the camera looks down at a turn. */
+    const val CAR_AT_TURN = 0.905f
+
+    /** The size of the car and its disc at [tilt] degrees, both ways alike: full from [TILT], [CAR_AT_TURN] at the turn's tilt. */
+    fun carScale(tilt: Float): Float =
+        1f - (1f - CAR_AT_TURN) * ((TILT - tilt) / (TILT - NavFraming.TURN_TILT)).toFloat().coerceIn(0f, 1f)
+
     /** The widest name the bubble writes, dp, and the room it leaves to the screen's edge. */
     const val BUBBLE_MAX_DP = 180f
     const val BUBBLE_GAP_DP = 4f
+    /** The part of the map the bubble stays in, of its height: under the turn card and over the car and the figures. */
+    const val BUBBLE_TOP = 0.22f
+    const val BUBBLE_BOTTOM = 0.76f
     /** A name this short is written whole ("Russell Blvd"), even where the bubble then meets the screen's edge. */
     private const val WHOLE_NAME = 12
     /** Camera top padding as a fraction of the height, in portrait: the arrow sits 78 percent down, lower than on the map. */

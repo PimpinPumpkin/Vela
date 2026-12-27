@@ -18,6 +18,8 @@ import app.vela.ui.AppFont
  * the corner of the route. The picture's lower corner is that tip. All figures are dp.
  */
 internal object PowerSavingBubble {
+    /** Added to a side's name for a bubble that stands below its tip. */
+    const val BELOW = "-below"
     const val HEIGHT = 43f
     const val STROKE = 3.2f
     /** Google writes a turn at a light or a stop sign in a lower box with a thinner edge. */
@@ -91,9 +93,29 @@ internal object PowerSavingBubble {
         color = PowerSavingMap.BUBBLE_EDGE
     }
 
-    /** The bubble for [name]: [right] of its tip (the tail at its lower left) or left of it, [light] for a turn at a light. The
-     *  tip is the picture's lower left corner, or its lower right one. */
-    fun bitmap(context: Context, name: String, right: Boolean, light: Boolean, density: Float): Bitmap {
+    /** Which way the bubble stands from its tip: to the [right] or left of it, [below] or above. */
+    data class Corner(val right: Boolean, val below: Boolean)
+
+    /** The corner for a bubble [w] by [h] whose tip is at [x], [y] on a map whose free part is [left], [top], [edge], [bottom],
+     *  all px: the one it has [now] while it stays inside, else its [own] side of the turn, that side mirrored, and the two
+     *  below the tip, the first with [slack] to spare. It stays on the side it went to until that stops fitting; from below the
+     *  tip it goes back above once there is half its height to spare there (the corner only comes down the screen). */
+    fun corner(now: Corner, own: Corner, x: Float, y: Float, w: Float, h: Float, left: Float, top: Float, edge: Float, bottom: Float, slack: Float): Corner {
+        fun fits(c: Corner, spare: Float): Boolean {
+            val x0 = if (c.right) x else x - w
+            val y0 = if (c.below) y else y - h
+            return x0 >= left + spare && x0 + w <= edge - spare && y0 >= top + spare && y0 + h <= bottom - spare
+        }
+        val up = now.copy(below = false)
+        if (now.below && fits(up, h / 2)) return up
+        if (fits(now, 0f)) return now
+        val order = listOf(own, own.copy(right = !own.right), own.copy(below = !own.below), Corner(!own.right, !own.below))
+        return order.firstOrNull { fits(it, slack) } ?: order.firstOrNull { fits(it, 0f) } ?: now
+    }
+
+    /** The bubble for [name]: [right] of its tip (the tail at its left) or left of it, [below] the tip (the tail at its top) or
+     *  above it, [light] for a turn at a light. The tip is the picture's corner that faces it. */
+    fun bitmap(context: Context, name: String, right: Boolean, below: Boolean, light: Boolean, density: Float): Bitmap {
         val paint = paint(context, density)
         val height = if (light) LIGHT_HEIGHT else HEIGHT
         val margin = if (light) LIGHT_SIDE else SIDE
@@ -105,6 +127,7 @@ internal object PowerSavingBubble {
         val top = h - (height + TIP_DOWN) * density
         canvas.save()
         if (!right) canvas.scale(-1f, 1f, w / 2f, 0f)
+        if (below) canvas.scale(1f, -1f, 0f, h / 2f)
         canvas.translate(TIP_OUT * density, top)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PowerSavingMap.BUBBLE_EDGE }
         canvas.drawPath(outline(width, height, 0f, density), fill)
@@ -112,7 +135,8 @@ internal object PowerSavingBubble {
         canvas.drawPath(outline(width, height, if (light) LIGHT_STROKE else STROKE, density), fill)
         canvas.restore()
         val left = if (right) TIP_OUT * density else w - (TIP_OUT + width) * density
-        canvas.drawText(name, left + margin * density, top + (height / 2 + BASELINE) * density, paint)
+        val boxTop = if (below) h - top - height * density else top
+        canvas.drawText(name, left + margin * density, boxTop + (height / 2 + BASELINE) * density, paint)
         return bmp
     }
 }
