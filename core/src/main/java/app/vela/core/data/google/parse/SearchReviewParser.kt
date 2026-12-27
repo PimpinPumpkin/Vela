@@ -1,6 +1,7 @@
 package app.vela.core.data.google.parse
 
 import app.vela.core.config.Calibration
+import app.vela.core.data.google.at
 import app.vela.core.model.Review
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -73,17 +74,15 @@ object SearchReviewParser {
         return ReviewFeed(reviews, end = token == null, nextToken = token)
     }
 
-    /** `<br>` to a line break and the few entities Google leaves in review text. */
-    internal fun plain(html: String): String = html
-        .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("<[^>]+>"), "")
-        .replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-        .trim()
+    private val BREAK = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+    private val TAG = Regex("<[^>]+>")
 
-    private fun JsonElement?.at(vararg path: Int): JsonElement? {
-        var x: JsonElement? = this
-        for (i in path) x = (x as? JsonArray)?.getOrNull(i) ?: return null
-        return x
+    /** `<br>` to a line break and the few entities Google leaves in review text. */
+    internal fun plain(html: String): String {
+        if ('<' !in html && '&' !in html) return html.trim()
+        return html.replace(BREAK, "\n").replace(TAG, "")
+            .replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            .trim()
     }
 
     private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content

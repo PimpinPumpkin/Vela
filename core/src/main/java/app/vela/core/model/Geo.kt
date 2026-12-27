@@ -4,7 +4,6 @@ import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
@@ -44,8 +43,9 @@ fun LatLng.distanceTo(o: LatLng): Double {
     val r = 6_371_000.0
     val dLat = Math.toRadians(o.lat - lat)
     val dLng = Math.toRadians(o.lng - lng)
-    val a = sin(dLat / 2).pow(2) +
-        cos(Math.toRadians(lat)) * cos(Math.toRadians(o.lat)) * sin(dLng / 2).pow(2)
+    val sLat = sin(dLat / 2)
+    val sLng = sin(dLng / 2)
+    val a = sLat * sLat + cos(Math.toRadians(lat)) * cos(Math.toRadians(o.lat)) * (sLng * sLng)
     return 2 * r * asin(min(1.0, sqrt(a)))
 }
 

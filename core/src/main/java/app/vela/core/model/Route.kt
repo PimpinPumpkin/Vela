@@ -420,6 +420,10 @@ data class Route(
      *  (`GoogleKeepFill`). */
     val passLanes: List<PassLanes> = emptyList(),
 ) {
+    /** From the figures alone: equal routes have equal ones, and the line's thousands of points
+     *  are not read each time a screen that shows a route is looked up by it. */
+    override fun hashCode(): Int = (distanceMeters.hashCode() * 31 + durationSeconds.hashCode()) * 31 + polyline.size
+
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 
     /** The congestion stretches the car at [traveledM] along the line has not yet passed, the one

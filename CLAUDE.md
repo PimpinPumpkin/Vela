@@ -530,6 +530,9 @@ signed file the app fetches at launch (SPEC 11).
 - Read fast-moving values in the layout or draw phase. Give composition threshold booleans.
 - No blocking IPC or file IO in a composable body. Use `produceState` on `Dispatchers.IO`.
 - A new large or native allocation registers a releaser with `MemoryPressure`.
+- `AnimatedContent` hashes its target state some eight times for every change. A target that holds
+  `MapUiState` or a route is hashed through their own `hashCode`, which reads a few small fields:
+  keep it that way.
 - Do not unbound the nearby-places fan-out (four parses at a time). Unbounded, it filled the
   heap and stalled every allocation.
 

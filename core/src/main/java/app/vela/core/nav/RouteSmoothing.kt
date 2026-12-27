@@ -113,14 +113,17 @@ object RouteSmoothing {
      */
     fun roundBends(poly: List<LatLng>, passes: Int = 2): List<LatLng> {
         var cur = roundCorners(poly)
+        val flat = Flat()
         repeat(passes) {
             if (cur.size < 3) return cur
             val out = ArrayList<LatLng>(cur.size * 2)
             out += cur[0]
+            var lb = flat.meters(cur[0], cur[1])
             for (k in 1 until cur.size - 1) {
                 val a = cur[k - 1]; val v = cur[k]; val b = cur[k + 1]
-                val la = a.distanceTo(v); val lb = v.distanceTo(b)
-                if (la < 0.5 || lb < 0.5 || abs(turn(a, v, b)) >= ROUND_MAX_TURN_DEG) { out += v; continue }
+                val la = lb
+                lb = flat.meters(v, b)
+                if (la < 0.5 || lb < 0.5 || flat.dot(a, v, b) <= la * lb * ROUND_MAX_COS) { out += v; continue }
                 val cut = minOf(ROUND_MAX_CUT_M, 0.25 * minOf(la, lb))
                 out += lerp(v, a, cut / la)
                 out += lerp(v, b, cut / lb)
@@ -150,14 +153,18 @@ object RouteSmoothing {
         // The corner vertices, a run turning one way merged to its sharpest. A jog (one way, then
         // back) is two corners.
         val corners = ArrayList<Pair<Int, Double>>() // vertex, signed turn
+        val flat = Flat()
+        var ka = 1; var kc = 1 // the segments the two chords end on, which only move forward
         for (i in 1 until poly.size - 1) {
             val m = cum[i]
             if (m < CORNER_LEG_M || total - m < CORNER_LEG_M) continue
-            val a = RouteProjection.pointAt(poly, cum, m - CORNER_LEG_M)
-            val c = RouteProjection.pointAt(poly, cum, m + CORNER_LEG_M)
-            if (a.distanceTo(poly[i]) < 1.0 || poly[i].distanceTo(c) < 1.0) continue
-            val t = turn(a, poly[i], c)
-            if (abs(t) < ROUND_MAX_TURN_DEG) continue
+            while (cum[ka] < m - CORNER_LEG_M) ka++
+            while (kc < poly.size - 1 && cum[kc] < m + CORNER_LEG_M) kc++
+            val a = onSegment(poly, cum, ka, m - CORNER_LEG_M)
+            val c = onSegment(poly, cum, kc, m + CORNER_LEG_M)
+            val la = flat.meters(a, poly[i]); val lc = flat.meters(poly[i], c)
+            if (la < 1.0 || lc < 1.0 || flat.dot(a, poly[i], c) > la * lc * ROUND_MAX_COS) continue
+            val t = flat.turn(a, poly[i], c)
             val prev = corners.lastOrNull()
             if (prev != null && m - cum[prev.first] <= CORNER_MERGE_M && t * prev.second > 0) {
                 if (abs(t) > abs(prev.second)) corners[corners.size - 1] = i to t
@@ -196,19 +203,20 @@ object RouteSmoothing {
     fun removeZigzags(poly: List<LatLng>): List<LatLng> {
         if (poly.size < 4) return poly
         var cur = poly
+        val flat = Flat()
         repeat(4) {
             val keep = BooleanArray(cur.size) { true }
             var dropped = false
             var k = 1
             while (k < cur.size - 1) {
                 val prev = cur[k - 1]; val here = cur[k]; val next = cur[k + 1]
-                val a = prev.distanceTo(here); val b = here.distanceTo(next)
-                if (a <= ZIG_SEG_M && b <= ZIG_SEG_M && a > 0.0 && b > 0.0) {
-                    val t = turn(prev, here, next)
-                    val tPrev = if (k >= 2) turn(cur[k - 2], prev, here) else 0.0
-                    val tNext = if (k + 2 < cur.size) turn(here, next, cur[k + 2]) else 0.0
+                val a = flat.meters(prev, here); val b = if (a <= ZIG_SEG_M && a > 0.0) flat.meters(here, next) else 0.0
+                val t = if (b > 0.0 && b <= ZIG_SEG_M && flat.dot(prev, here, next) <= a * b * ZIG_COS) flat.turn(prev, here, next) else 0.0
+                if (t != 0.0) {
+                    val tPrev = if (k >= 2) flat.turn(cur[k - 2], prev, here) else 0.0
+                    val tNext = if (k + 2 < cur.size) flat.turn(here, next, cur[k + 2]) else 0.0
                     val back = (tPrev * t < 0 && abs(tPrev) >= ZIG_TURN_DEG) || (tNext * t < 0 && abs(tNext) >= ZIG_TURN_DEG)
-                    if (abs(t) >= ZIG_TURN_DEG && back && offset(here, prev, next) <= ZIG_DEV_M) {
+                    if (back && offset(here, prev, next) <= ZIG_DEV_M) {
                         keep[k] = false; dropped = true
                         k += 2 // never drop two neighbors in one pass
                         continue
@@ -222,9 +230,47 @@ object RouteSmoothing {
         return cur
     }
 
-    /** Signed turn at b going a -> b -> c, degrees (positive = right). */
-    private fun turn(a: LatLng, b: LatLng, c: LatLng): Double =
-        ((b.bearingTo(c) - a.bearingTo(b) + 540.0) % 360.0) - 180.0
+    private val ROUND_MAX_COS = cos(Math.toRadians(ROUND_MAX_TURN_DEG))
+    private val ZIG_COS = cos(Math.toRadians(ZIG_TURN_DEG))
+
+    /** Lengths and turns between neighbors of a line on a flat plane: a line across a city has
+     *  thousands of vertices and asks for several of each, and on a sphere every one costs five
+     *  sines. The scale east to west is taken again every 0.002 degrees north, 2 parts in 10,000
+     *  off at 80 degrees. */
+    private class Flat {
+        private var at = 1_000.0
+        private var kx = 0.0
+        private fun east(lat: Double): Double {
+            if (abs(lat - at) > 0.002) { at = lat; kx = M_PER_DEG * cos(Math.toRadians(lat)) }
+            return kx
+        }
+
+        fun meters(a: LatLng, b: LatLng): Double {
+            val x = (b.lng - a.lng) * east(a.lat); val y = (b.lat - a.lat) * M_PER_DEG
+            return sqrt(x * x + y * y)
+        }
+
+        /** The dot product of a -> b and b -> c, square meters: their lengths times the turn's cosine. */
+        fun dot(a: LatLng, b: LatLng, c: LatLng): Double {
+            val k = east(b.lat)
+            return (b.lng - a.lng) * k * ((c.lng - b.lng) * k) + (b.lat - a.lat) * M_PER_DEG * ((c.lat - b.lat) * M_PER_DEG)
+        }
+
+        /** Signed turn at b going a -> b -> c, degrees (positive = right). */
+        fun turn(a: LatLng, b: LatLng, c: LatLng): Double {
+            val k = east(b.lat)
+            val x1 = (b.lng - a.lng) * k; val y1 = (b.lat - a.lat) * M_PER_DEG
+            val x2 = (c.lng - b.lng) * k; val y2 = (c.lat - b.lat) * M_PER_DEG
+            return Math.toDegrees(kotlin.math.atan2(y1 * x2 - x1 * y2, x1 * x2 + y1 * y2))
+        }
+    }
+    private const val M_PER_DEG = 111_194.93 // the sphere distanceTo measures on
+
+    /** The point [m] along the line, on the segment that ends at vertex [k]. */
+    private fun onSegment(p: List<LatLng>, cum: DoubleArray, k: Int, m: Double): LatLng {
+        val seg = cum[k] - cum[k - 1]
+        return if (seg <= 0.0) p[k] else lerp(p[k - 1], p[k], ((m - cum[k - 1]) / seg).coerceIn(0.0, 1.0))
+    }
 
     private fun offset(p: LatLng, a: LatLng, b: LatLng): Double {
         val kx = 111_320.0 * cos(Math.toRadians(a.lat)); val ky = 110_540.0
@@ -247,22 +293,53 @@ object RouteSmoothing {
     fun straightenMedianJogs(poly: List<LatLng>, maxSpanM: Double = MAX_SPAN_M, maxJogM: Double = MAX_JOG_M): List<LatLng> {
         if (poly.size < 4) return poly
         val n = poly.size
-        val cum = DoubleArray(n)
-        for (k in 1 until n) cum[k] = cum[k - 1] + poly[k - 1].distanceTo(poly[k])
+        val cum = RouteProjection.cumulative(poly)
         val out = ArrayList<LatLng>(n)
         out += poly[0]
         var i = 0
         while (i < n - 1) {
-            var best = -1
-            var j = i + 2
-            while (j < n && cum[j] - cum[i] <= maxSpanM) {
-                if (isJog(poly, cum, i, j, maxJogM)) best = j
-                j++
-            }
+            val best = jogEnd(poly, cum, i, maxSpanM, maxJogM)
             if (best > 0) { out += poly[best]; i = best } else { out += poly[i + 1]; i++ }
         }
         return out
     }
+
+    /**
+     * The farthest vertex a jog from vertex [i] ends at, or -1. [isJog] looks at every vertex of a
+     * stretch, and asking it of every pair in a window of 140 m took half a second for a drawn line
+     * across San Francisco, whose rounded bends have a vertex every meter or two. So each pair is
+     * first held to what [isJog] implies, from sums carried along: how far each vertex sits beside
+     * the line coming in to [i]. An end more than [REJOIN_M] beside it is no jog's. With an end that
+     * close, a vertex farther beside it than [REJOIN_M] and the jog together strays too far from
+     * any chord, and vertices that all hug it stray too little.
+     */
+    private fun jogEnd(p: List<LatLng>, cum: DoubleArray, i: Int, maxSpanM: Double, maxJogM: Double): Int {
+        val n = p.size
+        val total = cum[n - 1]
+        if (i + 2 >= n || cum[i + 2] - cum[i] > maxSpanM || cum[i] < HEADING_PROBE_M || total - cum[i + 2] < HEADING_PROBE_M) return -1
+        val a = p[i]
+        val kx = 111_320.0 * cos(Math.toRadians(a.lat)); val ky = 110_540.0
+        val back = pointAt(p, cum, cum[i] - HEADING_PROBE_M)
+        val ix = (a.lng - back.lng) * kx; val iy = (a.lat - back.lat) * ky
+        val il = sqrt(ix * ix + iy * iy)
+        if (il <= 0.5) return -1
+        var best = -1
+        var beside = 0.0 // the farthest a vertex between i and j sits beside the incoming line
+        var j = i + 1
+        while (j < n && cum[j] - cum[i] <= maxSpanM && total - cum[j] >= HEADING_PROBE_M) {
+            val bx = (p[j].lng - a.lng) * kx; val by = (p[j].lat - a.lat) * ky
+            val off = abs(bx * iy - by * ix) / il
+            if (off <= REJOIN_M + EPS_M && j >= i + 2) {
+                val flat = off * off <= 0.1 * (bx * bx + by * by) && (beside + off) * 1.06 < MIN_JOG_M
+                if (!flat && isJog(p, cum, i, j, maxJogM)) best = j
+            }
+            if (off > beside) beside = off
+            if (beside > REJOIN_M + maxJogM + EPS_M) break
+            j++
+        }
+        return best
+    }
+    private const val EPS_M = 1e-6
 
     private fun isJog(p: List<LatLng>, cum: DoubleArray, i: Int, j: Int, maxJogM: Double = MAX_JOG_M): Boolean {
         if (cum[i] < HEADING_PROBE_M || cum[cum.size - 1] - cum[j] < HEADING_PROBE_M) return false

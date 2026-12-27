@@ -1,5 +1,6 @@
 package app.vela.core.data.google.parse
 
+import app.vela.core.data.google.at
 import app.vela.core.model.Review
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -29,9 +30,9 @@ object ReviewFeedParser {
 
     fun parse(rawBody: String): ReviewFeed? {
         val line = rawBody.lineSequence().firstOrNull { it.startsWith("[[\"wrb.fr\"") } ?: return null
-        val row = runCatching { json.parseToJsonElement(line) as JsonArray }.getOrNull()?.getOrNull(0) as? JsonArray ?: return null
+        val row = runCatching { app.vela.core.util.PlainJson.parse(line, json) as JsonArray }.getOrNull()?.getOrNull(0) as? JsonArray ?: return null
         val payloadStr = (row.getOrNull(2) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
-        val payload = runCatching { json.parseToJsonElement(payloadStr) as JsonArray }.getOrNull() ?: return null
+        val payload = runCatching { app.vela.core.util.PlainJson.parse(payloadStr, json) as JsonArray }.getOrNull() ?: return null
         val end = (payload.getOrNull(5) as? JsonPrimitive)?.booleanOrNull == true
         // The page token. UNVERIFIED (2026-09-23): every capture so far was an end-of-list reply
         // with payload[1] null; a continuing reply is assumed to carry the next token there, the
@@ -57,12 +58,6 @@ object ReviewFeedParser {
             )
         }
         return ReviewFeed(reviews, end, token)
-    }
-
-    private fun JsonElement?.at(vararg path: Int): JsonElement? {
-        var x: JsonElement? = this
-        for (i in path) x = (x as? JsonArray)?.getOrNull(i) ?: return null
-        return x
     }
 
     private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content

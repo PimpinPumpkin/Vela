@@ -146,7 +146,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
       GoogleSession, GoogleMapsDataSource
       GoogleRefusal, SearchRefusal   Google refusing a client; search's hold after one (5.6)
       PbBuilder, SearchPb, DirectionsPb, RevealPb   request protobuf grammar
-      GoogleResponse        XSSI strip and positional-array navigator
+      GoogleResponse        XSSI strip and positional-array navigator, over util/PlainJson
       PolylineCodec, StreetViewParser
       parse/                Search, Directions, Transit, Photos, Reviews, EntityList,
                             PopularTimes, Reveal (a point's address) parsers
@@ -554,7 +554,10 @@ short, it has no arrival, and its step meters do not add up to the line.
 Each markup string sits at `[1]` of a step array whose `[7][2]` is the step's own point (the
 arrays `exitSigns` reads, below). `placeAtPoints` puts each step at its point on the line, in
 order: the pass of the line nearest the point from the step before it on, where a pass farther on
-must be nearer by 2 cm per meter to win (`STEP_POINT_ANCHOR`). It adds a start at the line's first
+must be nearer by 2 cm per meter to win (`STEP_POINT_ANCHOR`). The search ends where the meters
+alone cost more than the best pass so far. The line is measured once per route
+(`RouteProjection.cumulative`), and the reply's tree is walked once for its steps (`stepsOf`), which
+the signs, names, departures and points below all read. `placeAtPoints` adds a start at the line's first
 point and an arrival at its last, and each step's distance is the line from it to the next. A step
 with no point, or one more than `STEP_POINT_OFF_M` (60 m) from the line, goes by its share of the
 step meters, kept between its placed neighbors. Placed by their share of the meters, a freeway
@@ -2327,7 +2330,8 @@ through what the plan avoided. They apply to DRIVE.
   tolled route itself (`advisories`, 3.4) but names no way round, and its avoid flag changes the
   route only when the fastest one uses a toll road, so `TollCompare.plan` reads the answer. An
   avoiding route Google still marks as tolled could not avoid them and says nothing. The avoiding route running the same way as the fastest
-  (`SavedRoutes.sameWay`, both ways) says nothing. Otherwise the fastest row says "May have tolls"
+  (`SavedRoutes.sameWay`, both ways, each sample held first to the segments next to the last one's)
+  says nothing. Otherwise the fastest row says "May have tolls"
   (`Route.tolls`) and the avoiding row says "No tolls": an existing row when one runs the same way,
   else the avoiding route added at the END of the list, since other lists index into it, and the
   flock counts run again. A route set that changed while the request ran is left alone. An
@@ -5584,9 +5588,14 @@ Measured and not worth doing:
   bend in any 48 m. It runs once when the route is built, off the main thread (13 ms for that
   route on a desktop JVM), never per frame. `made` gains `nudged=<meters>`.
 - MapScreen draws `roundBends(removeZigzags(straightenCircles(line)))` (`core/nav/RouteSmoothing`).
-  Guidance keeps the router's line.
+  Guidance keeps the router's geometry. `DrawnLines` builds once off-main during routing, caching
+  12 lines by geometry identity for map, alternates and car. Drop duplicate Google points first
+  to prevent zero-length segments from producing false turns.
 - The arrow sits on the drawn line. Its heading, and so the camera's, comes from `puckLine`,
-  `straightenJogs` of the drawn line, so neither turns into a median jog and back out.
+  `straightenJogs` of the drawn line, computed only in drives to ignore median jogs. `jogEnd`
+  rejects candidates by distance and length before `isJog`. On 67 captured Google lines (desktop
+  JVM), this cut 6,595 ms to 784 ms. Planar `Flat` measurements cut zigzag removal and rounding
+  from 594 ms to 65 ms. Both preserve identical vertices.
   `RouteSmoothing.alongOriginal` and `mapAlong` map a distance on the drawn line to the same
   place on `puckLine`. On 39 captured routes the arrow is never more than 1.4 m from the line.
   Riding `puckLine` it was over 3 m off on 29 of them, up to 11.7 m.
@@ -13358,6 +13367,12 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   during and after native camera changes (`MapView.addOnCameraIsChangingListener` and
   `addOnCameraDidChangeListener`). Double-tap zoom sets the native zoom without animation on
   each frame. The compass heading reports past 2 degrees and at most every 200 ms.
+- `AnimatedContent` hashes state keys about eight times per change. `MapUiState.hashCode` and
+  `Route.hashCode` sample small fields because hashing every field took 59 of 128 ms recomposing
+  in the 4.5 s after a trip link (one emulator trace).
+- `util/PlainJson` skips the XSSI prefix by offset and reads Google arrays of strings, numbers,
+  booleans and nulls. Only the fallback for objects or unfamiliar syntax needs a stripped copy.
+  `long()` and `int()` parse digits directly. `ClockFormat.formatter` caches locale patterns.
 - A `queryRenderedFeatures` call in a dense view costs 37 to 55 ms even when it returns nothing.
   Debounce it, gate it on camera stillness, and never run it unthrottled from an idle event.
 - A dense GeoJSON source needs a high `maxzoom` (section 5.3). Ambient places, traffic controls

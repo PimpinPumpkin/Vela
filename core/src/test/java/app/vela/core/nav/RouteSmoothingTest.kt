@@ -229,4 +229,56 @@ class RouteSmoothingTest {
         val other = walk(0.0 to 200.0)
         assertEquals(null, RouteSmoothing.alongOriginal(poly, other.drop(1)))
     }
+
+    /** The rule asked of every pair of vertices in the window, as it is written. */
+    private fun everyPair(p: List<LatLng>, maxSpanM: Double, maxJogM: Double): List<LatLng> {
+        if (p.size < 4) return p
+        val cum = RouteProjection.cumulative(p)
+        val isJog = RouteSmoothing::class.java.declaredMethods.single { it.name == "isJog" }.apply { isAccessible = true }
+        val out = arrayListOf(p[0])
+        var i = 0
+        while (i < p.size - 1) {
+            var best = -1
+            var j = i + 2
+            while (j < p.size && cum[j] - cum[i] <= maxSpanM) {
+                if (isJog.invoke(RouteSmoothing, p, cum, i, j, maxJogM) as Boolean) best = j
+                j++
+            }
+            if (best > 0) { out += p[best]; i = best } else { out += p[i + 1]; i++ }
+        }
+        return out
+    }
+
+    @Test fun `a point given twice changes nothing`() {
+        val lines = java.io.File(javaClass.getResource("/google_lines")!!.toURI()).walk().filter { it.extension == "txt" }.toList()
+            .map { app.vela.core.data.google.PolylineCodec.decode(it.readText().trim()) }
+        var twice = 0
+        for (line in lines) {
+            val once = line.filterIndexed { i, p -> i == 0 || p != line[i - 1] }
+            if (once.size < line.size) twice++
+            assertEquals(DrawnLines.of(once), DrawnLines.of(line))
+        }
+        assertTrue("$twice lines have a point given twice", twice > 10)
+    }
+
+    @Test fun `the quick tests ahead of the jog rule change no line`() {
+        val lines = java.io.File(javaClass.getResource("/google_lines")!!.toURI()).walk().filter { it.extension == "txt" }.toList()
+            .map { app.vela.core.data.google.PolylineCodec.decode(it.readText().trim()) }.filter { it.size >= 4 }
+        assertTrue("${lines.size} lines", lines.size >= 20)
+        var changed = 0
+        var quickNs = 0L; var slowNs = 0L
+        // The router's line, and the drawn one with its rounded bends, which has far more vertices.
+        for (raw in lines) for (p in listOf(raw, RouteSmoothing.roundBends(raw).take(4000))) {
+            for ((span, jog) in listOf(RouteSmoothing.MAX_SPAN_M to RouteSmoothing.MAX_JOG_M, RouteSmoothing.CIRCLE_MAX_SPAN_M to RouteSmoothing.CIRCLE_MAX_JOG_M)) {
+                val t0 = System.nanoTime()
+                val got = RouteSmoothing.straightenMedianJogs(p, span, jog)
+                val t1 = System.nanoTime()
+                assertEquals(everyPair(p, span, jog), got)
+                quickNs += t1 - t0; slowNs += System.nanoTime() - t1
+                if (got.size != p.size) changed++
+            }
+        }
+        println("ROUTESMOOTH quick ${quickNs / 1_000_000} ms, every pair ${slowNs / 1_000_000} ms over ${lines.size} lines")
+        assertTrue("$changed changed", changed >= 10) // the rule fires on these lines, so the test means something
+    }
 }

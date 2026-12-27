@@ -139,9 +139,8 @@ object RouteGeometry {
         // Use the polyline's own length (not the summed step distances) as the
         // denominator so each turn lands at its true cumulative distance — see the
         // note in DirectionsParser.placeManeuvers.
-        val total = (0 until polyline.size - 1)
-            .sumOf { polyline[it].distanceTo(polyline[it + 1]) }
-            .coerceAtLeast(1.0)
+        val along = app.vela.core.nav.RouteProjection.cumulative(polyline)
+        val total = along.last().coerceAtLeast(1.0)
         // Place each maneuver at the START of its step (cum BEFORE adding the step's distance) —
         // a maneuver's distanceMeters is the travel AFTER it, the convention placeManeuvers/OSRM
         // use everywhere else. Adding first put every turn one full step LATE along the line
@@ -150,27 +149,11 @@ object RouteGeometry {
         val placed = route.maneuvers.mapIndexed { i, m ->
             val frac = if (i == route.maneuvers.lastIndex) 1.0 else (cum / total).coerceIn(0.0, 1.0)
             cum += m.distanceMeters
-            m.copy(location = pointAlong(polyline, frac))
+            m.copy(location = app.vela.core.nav.RouteProjection.pointAt(polyline, along, along.last() * frac))
         }
         val legs = route.legs.mapIndexed { i, leg -> if (i == 0) leg.copy(maneuvers = placed) else leg }
         // Limit spans are meters along the old line; the drive samples the new one instead.
         return route.copy(polyline = polyline, legs = legs, limitSpans = emptyList())
-    }
-
-    private fun pointAlong(poly: List<LatLng>, frac: Double): LatLng {
-        val seg = DoubleArray(poly.size - 1) { poly[it].distanceTo(poly[it + 1]) }
-        val target = seg.sum() * frac
-        var acc = 0.0
-        for (i in seg.indices) {
-            if (acc + seg[i] >= target) {
-                val f = if (seg[i] == 0.0) 0.0 else (target - acc) / seg[i]
-                val a = poly[i]
-                val b = poly[i + 1]
-                return LatLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f)
-            }
-            acc += seg[i]
-        }
-        return poly.last()
     }
 
     // --- full open-source routing (PRIMARY turn-by-turn) ----------------------

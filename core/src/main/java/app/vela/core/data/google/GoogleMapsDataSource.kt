@@ -566,7 +566,7 @@ class GoogleMapsDataSource @Inject constructor(
             "school", "park",
         )
         // LOW-RAM: the fan-out is the app's single largest allocation burst. Each term buffers a
-        // full response String, a stripped copy, and a JsonElement DOM (GoogleResponse.parse), and
+        // full response String, a scan buffer, and a JsonElement DOM (GoogleResponse.parse), and
         // 15 of those run 4-at-a-time per pan - the documented ~180 MB/12 s churn. Constrained
         // devices fetch an 8-term subset instead (ported from vela-dpad, 2026-07-23).
         //
@@ -888,7 +888,7 @@ class GoogleMapsDataSource @Inject constructor(
             // live reply, 2026-09-23). A template of another shape gets no paging rather than a
             // malformed request.
             inner = runCatching {
-                val root = kotlinx.serialization.json.Json.parseToJsonElement(inner).jsonArray
+                val root = app.vela.core.util.PlainJson.parse(inner).jsonArray
                 val paging = root[4].jsonArray[2].jsonArray
                 val newPaging = kotlinx.serialization.json.JsonArray(paging.toMutableList().also { it[2] = JsonPrimitive(pageToken) })
                 val new4 = kotlinx.serialization.json.JsonArray(root[4].jsonArray.toMutableList().also { it[2] = newPaging })
@@ -2515,7 +2515,8 @@ class GoogleMapsDataSource @Inject constructor(
         if (a.polyline.size < 2 || b.polyline.size < 2) return false
         return (1..4).all { k ->
             val p = b.polyline[(b.polyline.size * k / 5).coerceIn(0, b.polyline.size - 1)]
-            a.polyline.minOf { p.distanceTo(it) } < 150.0
+            // Farther off by latitude alone needs no distance.
+            a.polyline.any { kotlin.math.abs(it.lat - p.lat) < SAME_WAY_LAT_DEG && p.distanceTo(it) < 150.0 }
         }
     }
 
@@ -2690,7 +2691,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  else Google's abbreviated steps so nav still works. */
     override suspend fun nameRoute(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?, urgent: Boolean): Route {
         val named = nameRoutePlain(route, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg, urgent)
-        return if (mode == TravelMode.DRIVE) io { withLotTurn(onLine(named), urgent) } else named
+        return io { (if (mode == TravelMode.DRIVE) withLotTurn(onLine(named), urgent) else named).also { app.vela.core.nav.DrawnLines.of(it) } }
     }
 
     private suspend fun nameRoutePlain(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?, urgent: Boolean): Route = io {
@@ -3261,6 +3262,8 @@ class GoogleMapsDataSource @Inject constructor(
          *  open routes and road pieces, a few MB on a long trip; an older answer is asked again. */
         const val ALT_BASES_KEPT = 4
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
+        /** 150 m in degrees of latitude, a little over ([routesSimilar]). */
+        const val SAME_WAY_LAT_DEG = 0.00135
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings
         // cover the usual sidewalk+setback distance; each ring probes both perpendiculars.
         val STREET_PROBE_RADII_M = doubleArrayOf(24.0, 40.0)

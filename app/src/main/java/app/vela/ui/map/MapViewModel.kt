@@ -481,6 +481,19 @@ data class MapUiState(
     val poiPackRegions: List<app.vela.offline.RoutingRegion> = emptyList(), // the pack catalog (revs/deltas)
     val poiPackInstalledRevs: Map<String, Int> = emptyMap(),                // installed pack revision per region
 ) {
+    /** From a few small fields. `AnimatedContent` keeps the state it shows as the key of its maps
+     *  ([NavigationChromeTransition], [app.vela.ui.SheetTransition]), so every change of the state
+     *  is hashed some eight times on the main thread, and over all of the fields that read every
+     *  point of every route, stop and result. */
+    override fun hashCode(): Int {
+        var h = query.hashCode()
+        h = h * 31 + (selected?.id?.hashCode() ?: 0)
+        h = h * 31 + results.size
+        h = h * 31 + routes.size
+        h = h * 31 + (if (navigating) 1 else 0) + (if (directionsOpen) 2 else 0) + (if (searching) 4 else 0)
+        return h
+    }
+
     /** The drive bar's traffic grade, of the trip still ahead ([app.vela.core.nav.TripTraffic],
      *  the car's too): none (a white arrival time) when the traffic is stale. */
     val etaTraffic: app.vela.core.model.TrafficGrade? get() = tripTraffic().grade

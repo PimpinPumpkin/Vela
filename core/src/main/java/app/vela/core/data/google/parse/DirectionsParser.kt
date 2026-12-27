@@ -17,6 +17,7 @@ import app.vela.core.model.RouteLeg
 import app.vela.core.model.TollNote
 import app.vela.core.model.TrafficSpan
 import app.vela.core.model.distanceTo
+import app.vela.core.nav.RouteProjection
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -95,6 +96,7 @@ object DirectionsParser {
         // A reply with no step list still drives: a start and an arrival, so the drive tracks
         // progress and arrives (the nav engine does nothing on a route with no steps).
         val steps = collectSteps(route)
+        val googleSteps = stepsOf(route)
         val maneuvers = (if (app.vela.core.data.google.DirectionsDials.googleStepPoints()) placeAtPoints(steps, polyline) else null)
             ?: placeManeuvers(steps.map { it.first }, polyline).ifEmpty { bareSteps(polyline, distance, typicalDur) }
         // The legs of a trip asked through stops, each timed on its own. Kept only when they tile
@@ -118,10 +120,10 @@ object DirectionsParser {
             trafficSpans = parseTrafficSpans(route, P),
             typicalLowSeconds = typicalLow,
             typicalHighSeconds = typicalHigh,
-            exitSigns = runCatching { exitSigns(route) }.getOrDefault(emptyList()),
-            stepNames = runCatching { stepNames(route) }.getOrDefault(emptyList()),
-            stepHeads = runCatching { stepHeads(route) }.getOrDefault(emptyList()),
-            stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
+            exitSigns = runCatching { exitSigns(googleSteps) }.getOrDefault(emptyList()),
+            stepNames = runCatching { stepNames(googleSteps) }.getOrDefault(emptyList()),
+            stepHeads = runCatching { stepHeads(googleSteps) }.getOrDefault(emptyList()),
+            stepPoints = runCatching { stepPoints(googleSteps) }.getOrDefault(emptyList()),
             googleLegSides = runCatching { legSides(route, P) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
         )
@@ -202,7 +204,7 @@ object DirectionsParser {
 
     /**
      * The `<step>` markup steps of [route] in the reply's order, each with the point of the step it
-     * belongs to (`[7][2]`, the array that holds the markup at `[1]`; [forEachStep]), or null for
+     * belongs to (`[7][2]`, the array that holds the markup at `[1]`; [stepsOf]), or null for
      * markup found outside such an array. A step whose markup gives no side takes the side of its
      * ramp icon, as [exitSigns] does.
      */
@@ -254,7 +256,7 @@ object DirectionsParser {
      */
     internal fun placeAtPoints(steps: List<Pair<Maneuver, LatLng?>>, polyline: List<LatLng>): List<Maneuver>? {
         if (polyline.size < 2 || steps.none { it.second != null }) return null
-        val cum = DoubleArray(polyline.size).also { c -> for (i in 1 until polyline.size) c[i] = c[i - 1] + polyline[i - 1].distanceTo(polyline[i]) }
+        val cum = RouteProjection.cumulative(polyline)
         val total = cum.last()
         // Each pointed step's place, searched from the step before it on.
         val at = arrayOfNulls<Double>(steps.size)
@@ -289,7 +291,7 @@ object DirectionsParser {
                 k == steps.lastIndex && m.type == ManeuverType.ARRIVE -> total
                 else -> placed[k]
             }
-            out += a to m.copy(location = pointAlong(polyline, if (total > 0.0) a / total else 0.0))
+            out += a to m.copy(location = RouteProjection.pointAt(polyline, cum, a))
         }
         if (steps.last().first.type != ManeuverType.ARRIVE) {
             out += total to Maneuver(ManeuverType.ARRIVE, phrase("arrive", null, null, null, null, null), polyline.last(), 0.0, 0.0)
@@ -298,13 +300,16 @@ object DirectionsParser {
     }
 
     /** How far along [line] the pass nearest [p] at or past [fromM] is, or null when none is within
-     *  [STEP_POINT_OFF_M]. A pass farther on wins only by [STEP_POINT_ANCHOR] per meter. */
+     *  [STEP_POINT_OFF_M]. A pass farther on wins only by [STEP_POINT_ANCHOR] per meter, so the search
+     *  ends where the meters alone cost more than the best pass found: a step a short way on is found
+     *  without a look at the rest of the line. */
     private fun alongFrom(line: List<LatLng>, cum: DoubleArray, p: LatLng, fromM: Double): Double? {
         val k = kotlin.math.cos(Math.toRadians(p.lat))
         var best: Double? = null
         var bestScore = Double.MAX_VALUE
         for (i in 0 until line.size - 1) {
             if (cum[i + 1] < fromM) continue
+            if (STEP_POINT_ANCHOR * (cum[i] - fromM) >= bestScore) break
             val a = line[i]; val b = line[i + 1]
             val bx = (b.lng - a.lng) * k; val by = b.lat - a.lat
             val px = (p.lng - a.lng) * k; val py = p.lat - a.lat
@@ -402,6 +407,7 @@ object DirectionsParser {
         // PROPORTIONAL point along the geometry regardless of the absolute-length mismatch.
         val stepTotal = maneuvers.sumOf { it.distanceMeters }.coerceAtLeast(1.0)
         var cum = 0.0
+        val along = RouteProjection.cumulative(polyline)
         val lastIdx = maneuvers.lastIndex
         return maneuvers.mapIndexed { i, m ->
             // Each turn sits at the START of its step (cumulative distance of the steps BEFORE it),
@@ -409,7 +415,7 @@ object DirectionsParser {
             // end (1.0) so a few-percent step/geometry drift can't undershoot the destination.
             val frac = if (i == lastIdx) 1.0 else (cum / stepTotal).coerceIn(0.0, 1.0)
             cum += m.distanceMeters
-            m.copy(location = pointAlong(polyline, frac))
+            m.copy(location = RouteProjection.pointAt(polyline, along, along.last() * frac))
         }
     }
 
@@ -427,8 +433,8 @@ object DirectionsParser {
      * Denver and London trips. The reply is always English (`hl=en`), so the words around the
      * names say what each name is.
      */
-    internal fun exitSigns(route: JsonElement): List<app.vela.core.model.ExitSign> =
-        ArrayList<app.vela.core.model.ExitSign>().also { out -> forEachStep(route) { st, left -> stepExit(st, left)?.let { out += it } } }
+    internal fun exitSigns(route: JsonElement): List<app.vela.core.model.ExitSign> = exitSigns(stepsOf(route))
+    private fun exitSigns(steps: List<Step>) = steps.mapNotNull { stepExit(it.st, it.rampLeft) }
 
     /**
      * Every step of [route] that names the street it goes onto or the side it turns, at the
@@ -437,10 +443,9 @@ object DirectionsParser {
      * [left] and becomes [2nd St]"), the side a name that is "left" or "right". Same parts as
      * [exitSigns], calibrated on the same trips.
      */
-    internal fun stepNames(route: JsonElement): List<app.vela.core.model.StepName> =
-        ArrayList<app.vela.core.model.StepName>().also { out -> forEachStep(route) { st, _ -> stepName(st)?.let { out += it } } }
+    internal fun stepNames(route: JsonElement): List<app.vela.core.model.StepName> = stepNames(stepsOf(route))
+    private fun stepNames(steps: List<Step>) = steps.mapNotNull { stepName(it.st) }
 
-    /** The point of every step of [route] (`[7][2]`), in the reply's order. */
     /**
      * The side of the road Google gives for the end of each leg of [route], in order: "left" or
      * "right" from the code in the leg's end block (`[4][3][0][15]`, 1 left, 2 right, beside the
@@ -457,13 +462,9 @@ object DirectionsParser {
             }
         }.orEmpty()
 
-    internal fun stepPoints(route: JsonElement): List<LatLng> =
-        ArrayList<LatLng>().also { out ->
-            forEachStep(route) { st, _ ->
-                val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
-                if (lat != null && lng != null) out += LatLng(lat, lng)
-            }
-        }
+    /** The point of every step of [route] (`[7][2]`), in the reply's order. */
+    internal fun stepPoints(route: JsonElement): List<LatLng> = stepPoints(stepsOf(route))
+    private fun stepPoints(steps: List<Step>) = steps.mapNotNull { it.at() }
 
     /** One of Google's steps as it words it: its point, the whole instruction from its `[14]`
      *  parts with each name in braces ("At the roundabout, take the {2nd} exit onto {A40}"), and
@@ -473,13 +474,7 @@ object DirectionsParser {
     /** Every step of [route] as Google words it ([StepText]), in the reply's order. Kept beside the
      *  captured world lines (`WorldLinesTest`), where Vela's own steps are compared with them. */
     internal fun stepTexts(route: JsonElement): List<StepText> =
-        ArrayList<StepText>().also { out ->
-            forEachStep(route) { st, left ->
-                val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
-                val text = braced(st)
-                if (lat != null && lng != null && text.isNotEmpty()) out += StepText(LatLng(lat, lng), text, left)
-            }
-        }
+        stepsOf(route).mapNotNull { s -> s.at()?.let { p -> braced(s.st).takeIf { it.isNotEmpty() }?.let { StepText(p, it, s.rampLeft) } } }
 
     /** A step's whole instruction with each name in braces ([StepText.text]). */
     private fun braced(step: JsonArray): String =
@@ -487,13 +482,8 @@ object DirectionsParser {
 
     /** Every departure of [route] ("Head west on {M1}"), one per leg, that names a street
      *  ([headOf]). Same parts as [stepNames]. */
-    internal fun stepHeads(route: JsonElement): List<app.vela.core.model.StepHead> =
-        ArrayList<app.vela.core.model.StepHead>().also { out ->
-            forEachStep(route) { st, _ ->
-                val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
-                if (lat != null && lng != null) headOf(LatLng(lat, lng), braced(st))?.let { out += it }
-            }
-        }
+    internal fun stepHeads(route: JsonElement): List<app.vela.core.model.StepHead> = stepHeads(stepsOf(route))
+    private fun stepHeads(steps: List<Step>) = steps.mapNotNull { s -> s.at()?.let { headOf(it, braced(s.st)) } }
 
     /** A departure at [at] from its words with each name in braces ([StepText.text]): the street
      *  after " on " is the one it starts on and the one after "toward " where it heads ("Head
@@ -529,20 +519,32 @@ object DirectionsParser {
 
     /** The side of the ramp icon in the parts after the step [a] heads (null without one). */
     private fun rampSide(a: JsonArray): Boolean? =
-        a.drop(1).firstNotNullOfOrNull { p -> p.arr()?.firstNotNullOfOrNull { RAMP_ICON.find(it.str().orEmpty()) } }?.groupValues?.get(1)?.let { it == "left" }
+        a.drop(1).firstNotNullOfOrNull { p -> p.arr()?.firstNotNullOfOrNull { t -> t.str()?.takeIf { "dir-tt-ramp-" in it }?.let(RAMP_ICON::find) } }?.groupValues?.get(1)?.let { it == "left" }
 
-    /** Calls [f] with every step of [route] and the side its ramp icon shows (null without one). */
-    private fun forEachStep(route: JsonElement, f: (JsonArray, Boolean?) -> Unit) {
+    /** A step of a route and the side its ramp icon shows (null without one). */
+    private class Step(val st: JsonArray, val rampLeft: Boolean?) {
+        fun at(): LatLng? {
+            val lat = st.at(7, 2, 2).dbl() ?: return null
+            val lng = st.at(7, 2, 3).dbl() ?: return null
+            return LatLng(lat, lng)
+        }
+    }
+
+    /** Every step of [route], in the reply's order. The reply's whole tree is walked to find them, so
+     *  [parseRoute] asks once for the signs, the names, the departures and the points. */
+    private fun stepsOf(route: JsonElement): List<Step> {
+        val out = ArrayList<Step>()
         fun walk(n: JsonElement) {
             val a = n as? JsonArray ?: return
             if (a.isNotEmpty() && isStep(a[0])) {
-                f(a[0] as JsonArray, rampSide(a))
+                out += Step(a[0] as JsonArray, rampSide(a))
                 return
             }
-            if (isStep(a)) { f(a, null); return }
+            if (isStep(a)) { out += Step(a, null); return }
             a.forEach(::walk)
         }
         walk(route)
+        return out
     }
 
     /** A step's instruction parts, with names next to each other joined: "Int", "'", "l Airport"
@@ -651,20 +653,4 @@ object DirectionsParser {
         if (number == null && dest == null) return null
         return app.vela.core.model.ExitSign(LatLng(lat, lng), number, dest, left)
     }
-
-    private fun pointAlong(poly: List<LatLng>, frac: Double): LatLng {
-        val lengths = DoubleArray(poly.size - 1) { poly[it].distanceTo(poly[it + 1]) }
-        val target = lengths.sum() * frac
-        var acc = 0.0
-        for (i in lengths.indices) {
-            if (acc + lengths[i] >= target) {
-                val f = if (lengths[i] == 0.0) 0.0 else (target - acc) / lengths[i]
-                val a = poly[i]; val b = poly[i + 1]
-                return LatLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f)
-            }
-            acc += lengths[i]
-        }
-        return poly.last()
-    }
-
 }

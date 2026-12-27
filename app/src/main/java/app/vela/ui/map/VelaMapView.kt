@@ -1624,9 +1624,10 @@ fun VelaMapView(
     // arrow rode that copy too, which put it up to 12 m off the line wherever one was straightened:
     // the line stays on the carriageway, because straightened it sat on the median. `puckAt` maps
     // a distance on the drawn line to the same place on the copy.
-    val puckLine = remember(routePolyline) { app.vela.core.nav.RouteSmoothing.straightenJogs(routePolyline) }
-    val puckCum = remember(puckLine) { cumLengths(puckLine) }
-    val puckAt = remember(puckLine) { app.vela.core.nav.RouteSmoothing.alongOriginal(routePolyline, puckLine) }
+    // Only a drive has the arrow: a route on the chooser is not smoothed for it.
+    val puckLine = remember(routePolyline, navMode) { if (navMode) app.vela.core.nav.RouteSmoothing.straightenJogs(routePolyline) else routePolyline }
+    val puckCum = remember(puckLine) { if (puckLine === routePolyline) routeCum else cumLengths(puckLine) }
+    val puckAt = remember(puckLine, navMode) { if (navMode) app.vela.core.nav.RouteSmoothing.alongOriginal(routePolyline, puckLine) else null }
 
     // CROSS-STREET-ONLY nav labels (user 2026-07-16: "only show roads we are on or that we
     // directly cross"). Once per 400 m quantum of progress (the loop ticks every 2 s), take the loaded
