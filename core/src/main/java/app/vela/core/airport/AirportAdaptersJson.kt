@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlin.math.ceil
 import kotlin.math.round
 
 /**
@@ -25,8 +24,6 @@ internal class MultiGetAdapter(
     private val urlsFor: (String) -> List<String>?,
     private val parse: (List<String?>) -> List<Checkpoint>,
 ) : AirportAdapter {
-    override fun ready(iata: String): Boolean = urlsFor(iata.trim().uppercase()) != null
-
     override suspend fun fetch(iata: String): AirportWait? {
         val code = iata.trim().uppercase()
         val urls = urlsFor(code) ?: return null
@@ -202,7 +199,8 @@ internal object AtlParser {
 
 /**
  * Las Vegas (LAS): an init call listing the 4 journeys, then one update call per journey in [JOURNEY_IDS]
- * order. Each journey reports Standard and TSA PreCheck paths; floats are minutes and round up. A path with
+ * order. Each journey reports Standard and TSA PreCheck paths; floats are minutes, rounded as the airport's widget
+ * prints them (the nearest, never under 1). A path with
  * `open` false is CLOSED; a path whose `waitTime.timestamp` is older than [STALE_MS] is skipped as stale.
  * CLEAR and other lanes do not appear in this widget; Standard maps to SECURITY, PreCheck to
  * SECURITY_PRECHECK.
@@ -212,7 +210,6 @@ internal object LasParser {
     const val STALE_MS = 6 * 60 * 60 * 1000L
     private const val SLUG = "t1LQGTAPA"
     private const val DOMAIN = "LAS"
-    private val token get() = AirportKeys.of("LAS").orEmpty()
 
     private fun encode(value: String): String = buildString {
         for (c in value) when (c) {
@@ -226,17 +223,18 @@ internal object LasParser {
         }
     }
 
-    fun initUrl(): String {
+    fun initUrl(token: String = AirportKeys.of("LAS").orEmpty()): String {
         val input = """{"0": {"slug": "$SLUG", "domainSlug": "$DOMAIN", "token": "$token"}}"""
         return "https://embed.zensors.live/api/embeddable-widget/trpc/waitTimeExplorer.init?batch=1&input=" + encode(input)
     }
 
-    fun updateUrl(journey: String): String {
+    fun updateUrl(journey: String, token: String = AirportKeys.of("LAS").orEmpty()): String {
         val input = """{"0": {"journey": "$journey", "slug": "$SLUG", "domainSlug": "$DOMAIN", "token": "$token"}}"""
         return "https://embed.zensors.live/api/embeddable-widget/trpc/waitTimeExplorer.update?batch=1&input=" + encode(input)
     }
 
-    fun urls(): List<String> = listOf(initUrl()) + JOURNEY_IDS.map(::updateUrl)
+    fun urls(token: String = AirportKeys.of("LAS").orEmpty()): List<String> =
+        listOf(initUrl(token)) + JOURNEY_IDS.map { updateUrl(it, token) }
 
     private fun dataOf(body: String?): JsonObject? {
         val el = jsonOrNull(body) ?: return null
@@ -269,18 +267,20 @@ internal object LasParser {
             ?.takeIf { it.isFinite() && it >= 0 && it < 24 * 60 } ?: return null
         val stamp = (wait["timestamp"] as? JsonPrimitive)?.doubleOrNull?.toLong() ?: return null
         if (nowMs - stamp > STALE_MS || stamp - nowMs > 60 * 60 * 1000L) return null
-        return openCheckpoint(name, kind, ceil(value).toInt())
+        return openCheckpoint(name, kind, zensorsMinutes(value))
     }
 }
 
+/** The minutes the Zensors widget prints for [value]: the nearest whole one, and at least 1 for an open lane. */
+internal fun zensorsMinutes(value: Double): Int = maxOf(1, Math.round(value).toInt())
+
 /**
  * Charleston (CHS): single Zensors embeddable-widget init call returning Standard and TSA PreCheck paths under
- * `initialJourneyData.paths`, with the same staleness window and float-minute rounding as [LasParser].
+ * `initialJourneyData.paths`, with the same staleness window and rounding as [LasParser].
  */
 internal object ChsParser {
     private const val SLUG = "tM2TK1DL1"
     private const val DOMAIN = "CHS"
-    private val token get() = AirportKeys.of("CHS").orEmpty()
 
     private fun encode(value: String): String = buildString {
         for (c in value) when (c) {
@@ -294,7 +294,7 @@ internal object ChsParser {
         }
     }
 
-    fun initUrl(): String {
+    fun initUrl(token: String = AirportKeys.of("CHS").orEmpty()): String {
         val input = """{"0": {"slug": "$SLUG", "domainSlug": "$DOMAIN", "token": "$token"}}"""
         return "https://embed.zensors.live/api/embeddable-widget/trpc/waitTimeExplorer.init?batch=1&input=" + encode(input)
     }
@@ -319,7 +319,7 @@ internal object ChsParser {
             ?.takeIf { it.isFinite() && it >= 0 && it < 24 * 60 } ?: return null
         val stamp = (wait["timestamp"] as? JsonPrimitive)?.doubleOrNull?.toLong() ?: return null
         if (nowMs - stamp > LasParser.STALE_MS || stamp - nowMs > 60 * 60 * 1000L) return null
-        return openCheckpoint(name, kind, ceil(value).toInt())
+        return openCheckpoint(name, kind, zensorsMinutes(value))
     }
 }
 
@@ -328,6 +328,7 @@ internal fun registerJsonAirports(
     map: MutableMap<String, AirportAdapter>,
     fetcher: AirportFetcher,
     clock: () -> Long,
+    pages: PageReader = PageReader(),
 ) {
     map["ICN"] = MultiGetAdapter("airport.kr", fetcher, clock,
         { code -> if (code == "ICN") IcnParser.urls() else null },
@@ -341,10 +342,10 @@ internal fun registerJsonAirports(
     map["ATL"] = MultiGetAdapter("atl.com", fetcher, clock,
         { code -> if (code == "ATL") AtlParser.urls() else null },
         AtlParser::parse)
-    map["LAS"] = MultiGetAdapter("embed.zensors.live", fetcher, clock,
-        { code -> if (code == "LAS" && AirportKeys.of(code) != null) LasParser.urls() else null },
+    map["LAS"] = PageValueAdapter("embed.zensors.live", "LAS", PAGE_SOURCES.getValue("LAS"), pages, fetcher, clock,
+        { token -> LasParser.urls(token).map { KeyedRequest.Get(it) } },
         { bodies -> LasParser.parse(bodies, clock()) })
-    map["CHS"] = MultiGetAdapter("embed.zensors.live", fetcher, clock,
-        { code -> if (code == "CHS" && AirportKeys.of(code) != null) listOf(ChsParser.initUrl()) else null },
+    map["CHS"] = PageValueAdapter("embed.zensors.live", "CHS", PAGE_SOURCES.getValue("CHS"), pages, fetcher, clock,
+        { token -> listOf(KeyedRequest.Get(ChsParser.initUrl(token))) },
         { bodies -> ChsParser.parse(bodies.firstOrNull(), clock()) })
 }

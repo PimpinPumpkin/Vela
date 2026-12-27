@@ -7810,9 +7810,20 @@ prices under the Open Government Licence v3.0.
   Canadian ones at the screening authority, 40 or so in the United States, and airports in Europe, Asia, Australia and
   Colombia. The other 326 come from FlightQueue (`flightqueue.com`) and Lufthaven, which say for each whether a wait
   is live or an estimate; an estimate has an ESTIMATE badge, never LIVE.
-- Eleven of them want the key their own web page sends to every visitor (Dallas, Charlotte, Orlando, both Houston
-  airports, Denver, Cincinnati, Pittsburgh, Miami, Las Vegas, Charleston). No key is in the code. `airportWaitKeys` in the
-  remote settings (section 11) can carry them, and without its key an airport is not supported.
+- Eleven of them answer only with the value their own web page hands every visitor's browser (Dallas, Charlotte,
+  Orlando, both Houston airports, Denver, Cincinnati, Pittsburgh, Miami, Las Vegas, Charleston). No value is in the
+  code. It is read from that page (`PageValueAdapter`, `PAGE_SOURCES`) when the airport's page or the directions first
+  ask, kept in memory only and sent only to that airport's feed, and a request that carries it is not redirected.
+  - The value sits in the page's markup (Denver, Pittsburgh, Las Vegas, Charleston) or in one of the page's own script
+    files (the other seven; same host only). The file that carried it on 2026-12-26 is opened first, then other files of
+    the same kind, at most 24. A page or script may be 4 MB and has 10 s.
+  - After a 401 or 403 from the feed the page is read once more. Refused again, or a page that refuses or carries no
+    value (a human check, a changed page), and the airport rests for an hour. A failed connection starts no rest.
+  - The map line never reads a page: these airports get their line once their page or the directions have asked.
+  - `airportWaitKeys` in the remote settings (section 11) can carry a value, which is then used without reading the page.
+- A checkpoint row of the Dallas, Charlotte, Orlando, Houston and Cincinnati feeds that says open but was last updated
+  over 6 hours ago is left out. Las Vegas and Charleston minutes are rounded as their own widget prints them: the
+  nearest whole minute, at least 1.
 - A row is a checkpoint, who it is for, its wait in the traffic colors (green under 15 minutes, amber to 30, red over),
   its hours when the source gives them, "Closed" or "No data". The footer names the source and its age, with a link.
 - A listing is an airport when its category says so, its name holds the airport's name or code and it is within 10 km
@@ -12532,8 +12543,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
-- `airportWaitKeys`: `{"DEN": "..."}`, the key an airport's own page sends for its security waits (5.10), by airport
-  code. None is compiled in.
+- `airportWaitKeys`: `{"DEN": "..."}`, the value an airport's own page sends for its security waits (5.10), by airport
+  code, used instead of reading it from the page. None is compiled in.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`

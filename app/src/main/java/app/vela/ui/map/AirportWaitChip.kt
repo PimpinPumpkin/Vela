@@ -31,7 +31,8 @@ import app.vela.ui.place.AirportWaits
  * it reads which registry airports are drawn, asks [AirportWaits] for any without a recent answer (at most one
  * request per airport per [ASK_MS], and the repository's own cache sits under that), and draws a line for each
  * that has a fresh figure. Nothing is requested for an airport that is not on screen, and nothing offline, under
- * Low data or with the setting off.
+ * Low data or with the setting off. The map never reads an airport's web page: one whose feed needs a value from it
+ * gets its line after its page or the directions read it.
  */
 internal object AirportWaitChip {
     internal const val SRC = "vela-airport-wait-src"
@@ -116,6 +117,7 @@ internal object AirportWaitChip {
                                 shown = visibleAirports(map)
                             }
                             for (a in shown) {
+                                if (AirportWaits.repository.needsPage(a.iata)) continue
                                 val fresh = AirportWaits.fresh(a.iata, now)
                                 val stale = fresh == null || now - fresh.fetchedAtMs >= ASK_MS
                                 if (stale && now - (asked[a.iata] ?: 0L) >= ASK_MS) {

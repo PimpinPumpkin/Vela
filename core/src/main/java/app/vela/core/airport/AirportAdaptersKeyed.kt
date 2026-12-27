@@ -13,8 +13,9 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlin.math.ceil
 
 /**
- * Adapters for sources that need constant request headers or a POST body. Nine airports' services want the key their own web page sends to
- * every visitor. None is in the code: [AirportKeys] reads them from the remote settings, and without its key an airport is not asked.
+ * Adapters for sources that need constant request headers or a POST body. Nine airports' services want the value their own web page sends
+ * to every visitor. None is in the code: each is read from that page when needed ([PageValueAdapter]), and [AirportKeys] can carry one
+ * in the remote settings.
  */
 internal object AirportKeys {
     /** Replaced by a test. */
@@ -38,8 +39,6 @@ internal class KeyedUrlAdapter(
     private val requestFor: (String) -> KeyedRequest?,
     private val parse: (body: String) -> List<Checkpoint>,
 ) : AirportAdapter {
-    override fun ready(iata: String): Boolean = requestFor(iata.trim().uppercase()) != null
-
     override suspend fun fetch(iata: String): AirportWait? {
         val code = iata.trim().uppercase()
         val req = requestFor(code) ?: return null
@@ -85,10 +84,18 @@ private fun kCeilMin(seconds: Double?): Int? =
  * with no minutes; a row the source marks not displayable is a stale ghost and is skipped.
  */
 internal object MobiParser {
-    fun parse(body: String): List<Checkpoint> {
+    /** An open row whose figure is older than this is a dead sensor, not a wait. */
+    private const val STALE_MS = 6 * 60 * 60 * 1000L
+
+    fun parse(body: String, nowMs: Long = 0L): List<Checkpoint> {
         val data = kJson(body).kObj()?.get("data").kObj() ?: return emptyList()
         val rows = data["wait_times"].kArr() ?: data["checkpoints"].kArr() ?: return emptyList()
-        return rows.mapNotNull { el -> row(el.kObj() ?: return@mapNotNull null) }
+        return rows.mapNotNull { el ->
+            val o = el.kObj() ?: return@mapNotNull null
+            val atSeconds = o["lastUpdatedTimestamp"].kNum()
+            val stale = atSeconds != null && nowMs - atSeconds * 1000 > STALE_MS
+            if (stale && o["isOpen"].kBool() != false) null else row(o)
+        }
     }
 
     private fun row(o: JsonObject): Checkpoint? {
@@ -637,33 +644,43 @@ internal object HndVacanParser {
 }
 
 /** Registers every keyed/POST source into [map]. Called once from `AirportAdapters.default()`. */
-internal fun registerKeyedAirports(map: MutableMap<String, AirportAdapter>, fetcher: AirportFetcher, clock: () -> Long) {
+internal fun registerKeyedAirports(
+    map: MutableMap<String, AirportAdapter>,
+    fetcher: AirportFetcher,
+    clock: () -> Long,
+    pages: PageReader = PageReader(),
+) {
     fun get(iata: String, source: String, url: String, headers: Map<String, String>, parse: (String) -> List<Checkpoint>) {
         map[iata] = KeyedUrlAdapter(source, fetcher, clock, { KeyedRequest.Get(url, headers) }, parse)
     }
-    /** An airport whose service wants its key in the header [keyHeader]; asked only when the remote settings have one. */
+    /** An airport whose service wants the value from its own page in the header [keyHeader]. */
     fun keyed(iata: String, source: String, url: String, keyHeader: String, headers: Map<String, String>, parse: (String) -> List<Checkpoint>) {
-        map[iata] = KeyedUrlAdapter(source, fetcher, clock, { AirportKeys.of(iata)?.let { KeyedRequest.Get(url, headers + (keyHeader to it)) } }, parse)
+        map[iata] = PageValueAdapter(
+            source, iata, PAGE_SOURCES.getValue(iata), pages, fetcher, clock,
+            { listOf(KeyedRequest.Get(url, headers + (keyHeader to it))) },
+            { bodies -> bodies.firstOrNull()?.let(parse).orEmpty() },
+        )
     }
+    val mobi: (String) -> List<Checkpoint> = { body -> MobiParser.parse(body, clock()) }
     keyed(
         "DFW", "api.dfwairport.mobi", "https://api.dfwairport.mobi/wait-times/checkpoint/DFW",
-        "Api-Key", mapOf("Api-Version" to "180"), MobiParser::parse,
+        "Api-Key", mapOf("Api-Version" to "180"), mobi,
     )
     keyed(
         "CLT", "api.cltairport.mobi", "https://api.cltairport.mobi/wait-times/checkpoint/CLT",
-        "Api-Key", mapOf("Api-Version" to "130", "Referer" to "https://www.cltairport.com/"), MobiParser::parse,
+        "Api-Key", mapOf("Api-Version" to "130", "Referer" to "https://www.cltairport.com/"), mobi,
     )
     keyed(
         "MCO", "api.goaa.aero", "https://api.goaa.aero/wait-times/checkpoint/MCO",
-        "Api-Key", mapOf("Api-Version" to "140", "Referer" to "https://flymco.com/"), MobiParser::parse,
+        "Api-Key", mapOf("Api-Version" to "140", "Referer" to "https://flymco.com/"), mobi,
     )
     keyed(
         "IAH", "api.houstonairports.mobi", "https://api.houstonairports.mobi/wait-times/checkpoint/iah",
-        "Api-Key", mapOf("Api-Version" to "120", "Referer" to "https://www.fly2houston.com/iah/security/"), MobiParser::parse,
+        "Api-Key", mapOf("Api-Version" to "120", "Referer" to "https://www.fly2houston.com/iah/security/"), mobi,
     )
     keyed(
         "HOU", "api.houstonairports.mobi", "https://api.houstonairports.mobi/wait-times/checkpoint/hou",
-        "Api-Key", mapOf("Api-Version" to "120", "Referer" to "https://www.fly2houston.com/hou/security/"), MobiParser::parse,
+        "Api-Key", mapOf("Api-Version" to "120", "Referer" to "https://www.fly2houston.com/hou/security/"), mobi,
     )
     keyed(
         "DEN", "flydenver.com", "https://app.flyfruition.com/api/public/tsa",
@@ -671,7 +688,7 @@ internal fun registerKeyedAirports(map: MutableMap<String, AirportAdapter>, fetc
     )
     keyed(
         "CVG", "api.cvgairport.mobi", "https://api.cvgairport.mobi/checkpoints/CVG",
-        "Api-Key", mapOf("Api-Version" to "100"), MobiParser::parse,
+        "Api-Key", mapOf("Api-Version" to "100"), mobi,
     )
     keyed(
         "PIT", "acaa-dna-api-prod.azure-api.net", "https://acaa-dna-api-prod.azure-api.net/tsa/wait-times",

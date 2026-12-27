@@ -156,18 +156,18 @@ class AirportAdaptersJsonTest {
         return listOf(bundle["init"].toString()) + LasParser.JOURNEY_IDS.map { bundle[it].toString() }
     }
 
-    @Test fun `las rounds floats up per journey and lane`() {
+    @Test fun `las rounds floats as the widget prints them per journey and lane`() {
         val list = LasParser.parse(lasBodies(), lasNow)
         assertEquals(8, list.size)
         val byName = list.associateBy { it.name }
         assertEquals(4 to 4, byName.getValue("T1 - A/B Gates Standard").let { it.minMinutes to it.maxMinutes })
         assertEquals(4 to 4, byName.getValue("T1 - A/B Gates PreCheck").let { it.minMinutes to it.maxMinutes })
         assertEquals(CheckpointKind.SECURITY_PRECHECK, byName.getValue("T1 - A/B Gates PreCheck").kind)
-        assertEquals(3 to 3, byName.getValue("T1 - C Gates Standard").let { it.minMinutes to it.maxMinutes })
-        assertEquals(5 to 5, byName.getValue("T1 - C/D Gates Standard").let { it.minMinutes to it.maxMinutes })
+        assertEquals(2 to 2, byName.getValue("T1 - C Gates Standard").let { it.minMinutes to it.maxMinutes })
+        assertEquals(4 to 4, byName.getValue("T1 - C/D Gates Standard").let { it.minMinutes to it.maxMinutes })
         assertEquals(4 to 4, byName.getValue("T1 - C/D Gates PreCheck").let { it.minMinutes to it.maxMinutes })
-        assertEquals(8 to 8, byName.getValue("T3 - D/E Gates Standard").let { it.minMinutes to it.maxMinutes })
-        assertEquals(5 to 5, byName.getValue("T3 - D/E Gates PreCheck").let { it.minMinutes to it.maxMinutes })
+        assertEquals(7 to 7, byName.getValue("T3 - D/E Gates Standard").let { it.minMinutes to it.maxMinutes })
+        assertEquals(4 to 4, byName.getValue("T3 - D/E Gates PreCheck").let { it.minMinutes to it.maxMinutes })
         assertTrue(list.all { it.status == CheckpointStatus.OPEN })
     }
 

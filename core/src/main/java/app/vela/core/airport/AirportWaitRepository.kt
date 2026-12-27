@@ -22,7 +22,10 @@ class AirportWaitRepository(
 
     private fun key(iata: String) = iata.trim().uppercase()
 
-    fun isSupported(iata: String): Boolean = adapters[key(iata)]?.ready(key(iata)) == true
+    fun isSupported(iata: String): Boolean = key(iata) in adapters
+
+    /** True while asking would first read the airport's web page: only its page and the directions do that. */
+    fun needsPage(iata: String): Boolean = adapters[key(iata)]?.needsPage(key(iata)) == true
 
     /** The cached answer, without a request; null when absent, stale, or the last attempt failed. */
     fun cached(iata: String): AirportWait? = fresh(key(iata))?.wait

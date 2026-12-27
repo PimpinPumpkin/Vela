@@ -30,11 +30,16 @@ fun interface AirportHttp {
     suspend fun post(url: String, body: String, contentType: String, headers: Map<String, String>): AirportHttpReply? = null
 }
 
-/** OkHttp transport: no cookies; cancelling the coroutine cancels the call; a body over [maxBytes] is dropped. */
+/**
+ * OkHttp transport: no cookies; cancelling the coroutine cancels the call; a body over [maxBytes] is dropped. A request
+ * that carries an airport's own value is not redirected, so the value reaches that feed and nothing else.
+ */
 class OkHttpAirportHttp(
     private val client: OkHttpClient = defaultClient(),
     private val maxBytes: Long = 512L * 1024,
 ) : AirportHttp {
+    private val noRedirects by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+
     override suspend fun get(url: String): AirportHttpReply? = execute(url, emptyMap()) { it.get() }
 
     override suspend fun get(url: String, headers: Map<String, String>): AirportHttpReply? =
@@ -53,7 +58,8 @@ class OkHttpAirportHttp(
             cont.resume(null)
             return@suspendCancellableCoroutine
         }
-        val call = client.newCall(req)
+        val carriesValue = headers.keys.any { it.lowercase() in VALUE_HEADERS } || "token%22" in url
+        val call = (if (carriesValue) noRedirects else client).newCall(req)
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resume(null) }
@@ -76,6 +82,8 @@ class OkHttpAirportHttp(
     }
 
     companion object {
+        private val VALUE_HEADERS = setOf("api-key", "x-api-key", "x-apikey", "ocp-apim-subscription-key")
+
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(1500, TimeUnit.MILLISECONDS).readTimeout(2500, TimeUnit.MILLISECONDS)
             .callTimeout(3500, TimeUnit.MILLISECONDS).retryOnConnectionFailure(false).build()
@@ -85,7 +93,7 @@ class OkHttpAirportHttp(
 /**
  * Timeout and backoff around an [AirportHttp]. A 403, 429 or 503 from a host starts a backoff of [backoffBaseMs]
  * for that host, doubling up to an hour while it keeps failing; during it [get] answers null without touching the
- * network. [get] never throws except [CancellationException].
+ * network. [get] never throws except [CancellationException]. [reply] leaves a 403 to its caller.
  */
 class AirportFetcher(
     private val http: AirportHttp = OkHttpAirportHttp(),
@@ -101,16 +109,24 @@ class AirportFetcher(
     /** True while [url]'s host is in backoff. */
     @Synchronized fun backingOff(url: String): Boolean = (backoffs[host(url)]?.until ?: 0L) > clock()
 
-    suspend fun get(url: String): String? = request(url) { http.get(url) }
+    suspend fun get(url: String): String? = request(url) { http.get(url) }?.body
 
     /** GET with constant extra [headers]; same timeout and per-host backoff as [get]. */
-    suspend fun get(url: String, headers: Map<String, String>): String? = request(url) { http.get(url, headers) }
+    suspend fun get(url: String, headers: Map<String, String>): String? = request(url) { http.get(url, headers) }?.body
+
+    /** [get] with the status, for a caller that deals with a refused value itself: a 401 or 403 starts no backoff. */
+    suspend fun reply(url: String, headers: Map<String, String>): AirportHttpReply? =
+        request(url, setOf(429, 503)) { http.get(url, headers) }
 
     /** POST [body] as [contentType] with constant extra [headers]; same timeout and per-host backoff as [get]. */
     suspend fun post(url: String, body: String, contentType: String, headers: Map<String, String> = emptyMap()): String? =
-        request(url) { http.post(url, body, contentType, headers) }
+        request(url) { http.post(url, body, contentType, headers) }?.body
 
-    private suspend fun request(url: String, call: suspend () -> AirportHttpReply?): String? {
+    private suspend fun request(
+        url: String,
+        backOffOn: Set<Int> = setOf(403, 429, 503),
+        call: suspend () -> AirportHttpReply?,
+    ): AirportHttpReply? {
         if (backingOff(url)) return null
         val reply = try {
             withTimeoutOrNull(timeoutMs) { call() }
@@ -122,13 +138,13 @@ class AirportFetcher(
         val h = host(url)
         synchronized(this) {
             val b = backoffs.getOrPut(h) { Backoff() }
-            if (reply.status == 403 || reply.status == 429 || reply.status == 503) {
+            if (reply.status in backOffOn) {
                 b.until = clock() + min(backoffBaseMs shl min(b.runs, 4), 60 * 60_000L)
                 b.runs++
             } else if (reply.status in 200..299) {
                 b.runs = 0
             }
         }
-        return reply.body
+        return reply
     }
 }

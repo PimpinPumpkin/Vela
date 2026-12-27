@@ -98,7 +98,7 @@ class AirportAdaptersGlobalTest {
         val list = ChsParser.parse(fx("chs-zensors.json"), now)
         assertEquals(2, list.size)
         assertEquals("Standard", list[0].name)
-        assertEquals(6 to 6, list[0].minMinutes to list[0].maxMinutes)
+        assertEquals(5 to 5, list[0].minMinutes to list[0].maxMinutes)
         assertEquals(CheckpointKind.SECURITY, list[0].kind)
         assertEquals("TSA PreCheck", list[1].name)
         assertEquals(5 to 5, list[1].minMinutes to list[1].maxMinutes)

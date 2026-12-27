@@ -7,19 +7,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** An airport whose service wants a key is asked only while the remote settings have one. */
+/** The remote settings can carry the value of an airport whose service wants one. */
 class AirportKeysTest {
     private val before = AirportKeys.read
 
     @After fun reset() { AirportKeys.read = before }
 
-    @Test fun withoutItsKeyAnAirportIsNotSupported() {
+    @Test fun anAirportWithItsKeyNeedsNoPage() {
         AirportKeys.read = { emptyMap() }
         val r = AirportWaitRepository()
-        for (iata in listOf("DFW", "DEN", "LAS", "CHS")) assertFalse(iata, r.isSupported(iata))
-        for (iata in listOf("SFO", "LHR", "YVR")) assertTrue(iata, r.isSupported(iata))
+        assertTrue(r.needsPage("DEN"))
         AirportKeys.read = { mapOf("DEN" to "k") }
-        assertTrue(r.isSupported("DEN"))
+        assertFalse(r.needsPage("DEN"))
     }
 
     @Test fun theRemoteSettingsCarryTheKeys() {

@@ -19,8 +19,8 @@ interface AirportAdapter {
     /** The airport's wait, or null when the source failed, was blocked, or had nothing parseable. Never throws except [CancellationException]. */
     suspend fun fetch(iata: String): AirportWait?
 
-    /** Whether it can be asked at all: false while a key it needs is not in the remote settings. */
-    fun ready(iata: String): Boolean = true
+    /** True while asking would first read the airport's own web page (see [PageValueAdapter]). */
+    fun needsPage(iata: String): Boolean = false
 }
 
 /** A request, a parser, and the catch-all that keeps a malformed reply from escaping. */
@@ -278,8 +278,9 @@ object AirportAdapters {
         single("DTW", "metroairport.com", "https://proxy.metroairport.com/SkyFiiTSAProxy.ashx", DetroitParser::parse)
         single("PDX", "pdx.com", "https://www.pdx.com/TSAWaitTimesRefresh", PortlandParser::parse)
         single("CLE", "clevelandairport.com", "https://www.clevelandairport.com/tsa-wait-times-api", ClevelandParser::parse)
-        registerKeyedAirports(map, fetcher, clock)
-        registerJsonAirports(map, fetcher, clock)
+        val pages = PageReader()
+        registerKeyedAirports(map, fetcher, clock, pages)
+        registerJsonAirports(map, fetcher, clock, pages)
         registerGlobalAirports(map, fetcher, clock)
         registerHtmlAirports(map, fetcher, clock)
         registerSecondaryAirports(map, fetcher, clock)
