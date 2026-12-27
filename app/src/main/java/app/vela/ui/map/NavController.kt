@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
@@ -416,6 +417,24 @@ internal class NavController(
                     if (on) routeBridgeKey = null
                     refreshRouteBridges(r)
                 }
+        }
+        // Re-check Waze corridor / live police evasion when toggled from Android Auto settings mid-drive.
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow {
+                app.vela.ui.WazeAlertsPrefs.masterOn.value to app.vela.ui.WazeAlertsPrefs.evadePoliceOn.value
+            }.distinctUntilChanged().collect { (master, evade) ->
+                val r = navSession.state.value.route ?: return@collect
+                if (!navSession.state.value.navigating) return@collect
+                val vs = _state.value
+                if (vs.replaying && !vs.demoDriving) return@collect
+                if (!master) {
+                    refreshRouteWazePolice(r)
+                    app.vela.car.CarBridge.wazePolice.value = emptyList()
+                } else if (evade) {
+                    resetPoliceEvade()
+                    refreshRouteWazePolice(r)
+                }
+            }
         }
     }
 
@@ -1649,8 +1668,6 @@ internal class NavController(
         }
     }
 
-    /** When Evade police is active mid-drive and a new police alert appears ahead on [route],
-     *  look for an alternate or targeted side-street bypass within budget and offer it. */
     private fun maybeLaunchLivePoliceEvade(
         route: app.vela.core.model.Route,
         projected: List<Pair<Double, app.vela.core.data.WazePoliceAlert>>,
@@ -1663,14 +1680,14 @@ internal class NavController(
         val eta0 = ns.remainingDuration
         if (!eta0.isFinite() || eta0 <= 0.0) return
         val nowElapsed = android.os.SystemClock.elapsedRealtime()
-        if (nowElapsed - lastLivePoliceEvadeMs < LIVE_POLICE_EVADE_COOLDOWN_MS) return
+        if (nowElapsed - lastLivePoliceEvadeMs < app.vela.ui.PoliceRoutePlanner.LIVE_COOLDOWN_MS) return
 
         val traveled = ns.nav.traveledM
         val aheadPolice = projected.filter { (atM, a) ->
             a.category() == app.vela.core.data.WazeAlertCategory.POLICE &&
-                (atM - traveled) >= LIVE_POLICE_MIN_AHEAD_M &&
-                (atM - traveled) <= LIVE_POLICE_MAX_AHEAD_M &&
-                atM <= route.distanceMeters - LIVE_POLICE_END_MARGIN_M
+                (atM - traveled) >= app.vela.ui.PoliceRoutePlanner.LIVE_MIN_AHEAD_M &&
+                (atM - traveled) <= app.vela.ui.PoliceRoutePlanner.LIVE_MAX_AHEAD_M &&
+                atM <= route.distanceMeters - app.vela.ui.PoliceRoutePlanner.END_MARGIN_M
         }
         if (aheadPolice.isEmpty() || aheadPolice.none { (_, a) -> a.id !in checkedPoliceAlertIds }) return
         if (livePoliceEvadeJob?.isActive == true) return
@@ -1679,123 +1696,32 @@ internal class NavController(
         aheadPolice.forEach { (_, a) -> checkedPoliceAlertIds += a.id }
 
         livePoliceEvadeJob = scope.launch {
-            val share = app.vela.ui.AppTune.value("wazeEvadeShare", 0.25).coerceIn(0.0, 1.0)
-            val maxS = app.vela.ui.AppTune.value("wazeEvadeMaxS", 600.0).coerceIn(0.0, 3600.0)
-            val cap = minOf(eta0 * share, maxS)
-            val currentAheadCount = aheadPolice.size
-            val visibleStops = navSession.remainingStops().map { it.location }
             val prefs = app.vela.core.data.RoutingPrefs
             val basePolice = _state.value.wazePolice.filter {
                 !it.isExpired() && it.category() == app.vela.core.data.WazeAlertCategory.POLICE
             }
+            val bypass = app.vela.ui.PoliceRoutePlanner.findLiveBypass(
+                http = http,
+                dataSource = dataSource,
+                route = route,
+                aheadPoliceMeters = aheadPolice.map { it.first },
+                car = car,
+                dest = dest,
+                eta0 = eta0,
+                visibleStops = navSession.remainingStops().map { it.location },
+                heading = heading,
+                avoidTolls = prefs.avoidTollsNow,
+                avoidHighways = prefs.avoidHighwaysNow,
+                avoidFerries = prefs.avoidFerriesNow,
+                basePolice = basePolice,
+                stillValid = { navSession.state.value.route === route && navSession.bypassContext() != null },
+            ) ?: return@launch
 
-            fun isUsable(r: app.vela.core.model.Route): Boolean {
-                if (!r.drivable || !NavSession.reaches(r, dest)) return false
-                if (route.hasLiveTraffic && !r.hasLiveTraffic) return false
-                if (visibleStops.isNotEmpty() && app.vela.core.nav.NavEngine.stopMarks(r, visibleStops).any { it == null }) return false
-                if (app.vela.core.data.RouteGeometry.doublesBack(r.polyline, r.legs.firstOrNull()?.distanceMeters ?: 1500.0)) return false
-                val rEta = r.durationInTrafficSeconds ?: r.durationSeconds
-                return app.vela.core.nav.CameraDetour.withinBudget(rEta, eta0, cap)
-            }
-
-            var best: app.vela.core.model.Route? = null
-            var bestCount = currentAheadCount
-            var bestEta = Double.MAX_VALUE
-
-            // Stage 1: check direct alternates from current position
-            val directs = runCatching {
-                dataSource.directions(
-                    car, dest, TravelMode.DRIVE, visibleStops,
-                    prefs.avoidTollsNow, prefs.avoidHighwaysNow, prefs.avoidFerriesNow,
-                    departBearingDeg = heading,
-                )
-            }.getOrDefault(emptyList())
-            if (navSession.state.value.route !== route || navSession.bypassContext() == null) return@launch
-
-            for (r in directs) {
-                if (!isUsable(r)) continue
-                val n = withContext(Dispatchers.Default) {
-                    app.vela.core.data.WazePoliceAlerts.policeAlongMeters(basePolice, r.polyline, 45.0, LIVE_POLICE_END_MARGIN_M).size
-                }
-                val rEta = r.durationInTrafficSeconds ?: r.durationSeconds
-                if (n < bestCount || (n == bestCount && best != null && rEta < bestEta)) {
-                    best = r; bestCount = n; bestEta = rEta
-                }
-            }
-
-            // Stage 2: targeted side-street probe around nearest upcoming police cluster if no direct alternate improved
-            if (best == null) {
-                val poly = route.polyline
-                val cum = withContext(Dispatchers.Default) { app.vela.core.nav.RouteProjection.cumulative(poly) }
-                val cand = withContext(Dispatchers.Default) {
-                    app.vela.core.nav.CameraDetour.candidates(poly, aheadPolice.map { it.first }, maxClusters = 1).firstOrNull()
-                }
-                if (cand != null) {
-                    val stopAt = visibleStops.map { app.vela.core.nav.RouteProjection.alongMeters(poly, cum, it, 250.0) to it }
-                    val probes = ArrayList<LatLng>(4).apply {
-                        add(cand.left); add(cand.right)
-                        app.vela.core.nav.CameraDetour.widerPair(poly, cum, cand.atM)?.let { (wl, wr) -> add(wl); add(wr) }
-                    }
-                    var probesUsed = 0
-                    for (via in probes) {
-                        if (probesUsed >= LIVE_POLICE_MAX_PROBES) break
-                        if (navSession.state.value.route !== route || navSession.bypassContext() == null) return@launch
-                        val plan = app.vela.core.nav.CameraDetour.mergePlan(stopAt, listOf(cand.atM to via))
-                        probesUsed++
-                        val r = runCatching {
-                            dataSource.directions(
-                                car, dest, TravelMode.DRIVE, plan,
-                                prefs.avoidTollsNow, prefs.avoidHighwaysNow, prefs.avoidFerriesNow,
-                                departBearingDeg = heading,
-                            )
-                        }.getOrDefault(emptyList()).firstOrNull() ?: continue
-                        if (navSession.state.value.route !== route || navSession.bypassContext() == null) return@launch
-                        if (!isUsable(r)) continue
-                        val n = withContext(Dispatchers.Default) {
-                            app.vela.core.data.WazePoliceAlerts.policeAlongMeters(basePolice, r.polyline, 45.0, LIVE_POLICE_END_MARGIN_M).size
-                        }
-                        val rEta = r.durationInTrafficSeconds ?: r.durationSeconds
-                        if (n < bestCount || (n == bestCount && best != null && rEta < bestEta)) {
-                            best = r.copy(detourPlan = plan); bestCount = n; bestEta = rEta
-                            if (n == 0) break
-                        }
-                    }
-                }
-            }
-
-            val candidate = best ?: return@launch
-            // Verify candidate corridor against live Waze feed if it diverges onto another street
-            val verifiedCount = if (app.vela.core.data.RouteGeometry.divergent(route, candidate, 250.0)) {
-                val fresh = withContext(Dispatchers.IO) {
-                    runCatching {
-                        app.vela.core.data.WazePoliceAlerts.fetchAlongCorridor(http, candidate.polyline, 250.0)
-                            ?.filter { !it.isExpired() && it.category() == app.vela.core.data.WazeAlertCategory.POLICE }
-                    }.getOrNull()
-                }
-                if (fresh != null) {
-                    val merged = (fresh + basePolice).distinctBy { it.id }
-                    withContext(Dispatchers.Default) {
-                        app.vela.core.data.WazePoliceAlerts.policeAlongMeters(merged, candidate.polyline, 45.0, LIVE_POLICE_END_MARGIN_M).size
-                    }
-                } else bestCount
-            } else bestCount
-
-            if (verifiedCount >= currentAheadCount) return@launch
-            val avoided = currentAheadCount - verifiedCount
-            val deltaSeconds = eta0 - bestEta
-            val offerVoice = appContext.resources.getQuantityString(R.plurals.nav_police_bypass_voice_offer, avoided, avoided)
+            val offerVoice = appContext.resources.getQuantityString(R.plurals.nav_police_bypass_voice_offer, bypass.avoided, bypass.avoided)
             val acceptVoice = appContext.getString(R.string.nav_police_bypass_voice_accept)
-            val offered = navSession.offerPoliceBypass(route, candidate, avoided, deltaSeconds, car, offerVoice, acceptVoice)
-            android.util.Log.i("VelaWazePolice", "live evade: ahead=$currentAheadCount -> $verifiedCount offered=$offered delta=${deltaSeconds.toInt()}s")
+            val offered = navSession.offerPoliceBypass(route, bypass.candidate, bypass.avoided, bypass.deltaSeconds, car, offerVoice, acceptVoice)
+            android.util.Log.i("VelaWazePolice", "live evade: ahead=${aheadPolice.size} avoided=${bypass.avoided} offered=$offered delta=${bypass.deltaSeconds.toInt()}s")
         }
-    }
-
-    private companion object {
-        const val LIVE_POLICE_EVADE_COOLDOWN_MS = 120_000L
-        const val LIVE_POLICE_MIN_AHEAD_M = 600.0
-        const val LIVE_POLICE_MAX_AHEAD_M = 20_000.0
-        const val LIVE_POLICE_END_MARGIN_M = 200.0
-        const val LIVE_POLICE_MAX_PROBES = 3
     }
 
     // Plate (Flock / ALPR) camera groups on the CURRENT route, ascending along-route meters, and
@@ -2065,43 +1991,15 @@ internal class NavController(
 
     /** Announce a reported police presence, accident, or hazard coming up on the route, once each. */
     private fun maybeWarnPolice(ns: app.vela.core.nav.NavSession.State) {
-        if (routePoliceMeters.isEmpty()) return
-        if (!app.vela.ui.WazeAlertsPrefs.masterOn.value) return
+        if (routePoliceMeters.isEmpty() || !app.vela.ui.WazeAlertsPrefs.masterOn.value) return
         val i = app.vela.core.nav.CameraAlerts.due(
             routePoliceMeters, ns.nav.traveledM, (_state.value.mySpeed ?: 0f).toDouble(), spokenPolice,
-            leadMAt = { idx ->
-                val alert = routeWazeAlertsList.getOrNull(idx)
-                app.vela.ui.AlertDistancePrefs.wazeAlertLeadM(alert)
-            },
+            leadMAt = { idx -> app.vela.ui.AlertDistancePrefs.wazeAlertLeadM(routeWazeAlertsList.getOrNull(idx)) },
         ) ?: return
         spokenPolice = spokenPolice + i
         val alert = routeWazeAlertsList.getOrNull(i)
-        val cat = alert?.category() ?: app.vela.core.data.WazeAlertCategory.POLICE
-        val isCam = alert?.isCamera() == true || alert?.subtype?.uppercase(java.util.Locale.US)?.contains("SPEED") == true
-        val shouldWarn = when {
-            isCam -> app.vela.ui.SpeedCamWarn.on.value || app.vela.ui.WazeAlertsPrefs.policeWarnOn.value
-            cat == app.vela.core.data.WazeAlertCategory.POLICE -> app.vela.ui.WazeAlertsPrefs.policeWarnOn.value
-            cat == app.vela.core.data.WazeAlertCategory.ACCIDENT -> app.vela.ui.WazeAlertsPrefs.accidentsWarnOn.value
-            cat == app.vela.core.data.WazeAlertCategory.HAZARD -> app.vela.ui.WazeAlertsPrefs.hazardsWarnOn.value
-            cat == app.vela.core.data.WazeAlertCategory.ROAD_CLOSED -> app.vela.ui.WazeAlertsPrefs.closuresWarnOn.value
-            cat == app.vela.core.data.WazeAlertCategory.JAM -> app.vela.ui.WazeAlertsPrefs.jamsWarnOn.value
-            else -> false
-        }
-        if (!shouldWarn) return
-        val sub = alert?.subtype?.uppercase(java.util.Locale.US) ?: ""
-        val msg = when {
-            isCam -> appContext.getString(R.string.nav_speed_camera_ahead)
-            cat == app.vela.core.data.WazeAlertCategory.ACCIDENT -> appContext.getString(R.string.nav_accident_ahead)
-            cat == app.vela.core.data.WazeAlertCategory.HAZARD -> when {
-                alert?.isPothole() == true -> appContext.getString(R.string.nav_pothole_ahead)
-                "CONSTRUCTION" in sub || "WORKS" in sub -> appContext.getString(R.string.nav_construction_ahead)
-                else -> appContext.getString(R.string.nav_hazard_ahead)
-            }
-            cat == app.vela.core.data.WazeAlertCategory.ROAD_CLOSED -> appContext.getString(R.string.nav_closure_ahead)
-            cat == app.vela.core.data.WazeAlertCategory.JAM -> appContext.getString(R.string.nav_jam_ahead)
-            else -> appContext.getString(R.string.nav_police_ahead)
-        }
-        android.util.Log.i("VelaWazePolice", "warning $cat ${i + 1} of ${routePoliceMeters.size}")
+        val msg = app.vela.ui.PoliceRoutePlanner.wazeAlertWarning(appContext, alert) ?: return
+        android.util.Log.i("VelaWazePolice", "warning ${alert?.category()} ${i + 1} of ${routePoliceMeters.size}")
         host.flashStatus(msg, 6000L)
         alert(msg)
         app.vela.car.CarBridge.toast(msg)

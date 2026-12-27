@@ -21,10 +21,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One car projection session. Owns a location collector that feeds [app.vela.core.nav.NavSession]
@@ -40,6 +42,17 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var feedJob: Job? = null
+    private var lastFixSpeedMps = 0.0
+    private var carWazeKey: String? = null
+    private var carWazeJob: Job? = null
+    private var carWazeLastFetchMs = 0L
+    private var carWazeMeters: List<Double> = emptyList()
+    private var carWazeAlerts: List<app.vela.core.data.WazePoliceAlert> = emptyList()
+    private var carSpokenWaze: Set<Int> = emptySet()
+    private val carCheckedPoliceIds = HashSet<String>()
+    private var carLastEvadeMs = 0L
+    private var carLiveEvadeJob: Job? = null
+    private var lastBypassOfferRoute: app.vela.core.model.Route? = null
 
     init {
         lifecycle.addObserver(this)
@@ -77,6 +90,42 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
                 // Before the first line: the car app's own spoken turns stay quiet even while
                 // Vela is muted.
                 if (on) launch(Dispatchers.IO) { CarVoiceHandoff.claim() }
+                if (!on) clearCarWaze()
+            }
+        }
+        // Surface a toast when a live police bypass offer appears on the car strip.
+        scope.launch {
+            deps.navSession.state.collect { ns ->
+                val faster = ns.fasterRoute
+                if (faster != null && ns.fasterPoliceAvoided > 0 && faster !== lastBypassOfferRoute) {
+                    lastBypassOfferRoute = faster
+                    CarBridge.toast(carContext.appString(app.vela.R.string.car_police_bypass_toast))
+                } else if (faster == null) {
+                    lastBypassOfferRoute = null
+                }
+                if (ns.navigating && !ns.arrived && !ns.paused && !CarBridge.phoneNav) {
+                    ns.route?.let { ensureCarWazeCorridor(it) }
+                    maybeWarnCarWaze(ns)
+                }
+            }
+        }
+        // Re-check immediately if Evade police is toggled on from CarSettingsScreen mid-drive.
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow {
+                app.vela.ui.WazeAlertsPrefs.masterOn.value to app.vela.ui.WazeAlertsPrefs.evadePoliceOn.value
+            }.distinctUntilChanged().collect { (master, evade) ->
+                if (CarBridge.phoneNav) return@collect
+                if (!master) {
+                    clearCarWaze()
+                    CarBridge.wazePolice.value = emptyList()
+                } else {
+                    carCheckedPoliceIds.clear()
+                    carLastEvadeMs = 0L
+                    carWazeLastFetchMs = 0L
+                    carWazeKey = null
+                    val ns = deps.navSession.state.value
+                    if (ns.navigating && !ns.arrived && evade) ns.route?.let { ensureCarWazeCorridor(it) }
+                }
             }
         }
         // A map surface left stuck by a dead Vela process: a moment off the map gets a new one.
@@ -140,11 +189,153 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             still,
         )
         if (!take.fresh) return
+        lastFixSpeedMps = speed ?: 0.0
         deps.navSession.onLocation(
             take.out.position, app.vela.ui.Units.imperial.value, speed,
             accuracyM = acc, bearingDeg = course, fromFix = take.out.accepted,
         )
         app.vela.ui.DriveAlerts.onCarFix(take.out.position, tSec, speed, course)
+    }
+
+    private fun clearCarWaze() {
+        carWazeJob?.cancel()
+        carLiveEvadeJob?.cancel()
+        carWazeKey = null
+        carWazeLastFetchMs = 0L
+        carWazeMeters = emptyList()
+        carWazeAlerts = emptyList()
+        carSpokenWaze = emptySet()
+        carCheckedPoliceIds.clear()
+        carLastEvadeMs = 0L
+    }
+
+    private fun ensureCarWazeCorridor(route: app.vela.core.model.Route) {
+        if (!app.vela.ui.WazeAlertsPrefs.masterOn.value || !CarBridge.liveCorridorAllowed) {
+            clearCarWaze()
+            return
+        }
+        val poly = route.polyline
+        if (poly.size < 2) return
+        val f = poly.first(); val m = poly[poly.size / 2]; val l = poly.last()
+        val key = String.format(
+            java.util.Locale.US, "%.4f,%.4f|%.4f,%.4f|%.4f,%.4f|%d",
+            f.lat, f.lng, m.lat, m.lng, l.lat, l.lng, (route.distanceMeters / 500).toInt(),
+        )
+        if (key == carWazeKey) return
+        carWazeKey = key
+        carSpokenWaze = emptySet()
+        carWazeMeters = emptyList()
+        carWazeAlerts = emptyList()
+        carWazeLastFetchMs = 0L
+        carWazeJob?.cancel()
+        carWazeJob = scope.launch {
+            while (carWazeKey == key && !CarBridge.phoneNav) {
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - carWazeLastFetchMs >= 60_000L) {
+                    fetchCarWazeCorridor(key, route)
+                }
+                delay(60_000L)
+            }
+        }
+    }
+
+    private suspend fun fetchCarWazeCorridor(key: String, route: app.vela.core.model.Route) {
+        val poly = route.polyline
+        val allowed = app.vela.ui.WazeAlertsPrefs.enabledCategories()
+        if (app.vela.ui.GoogleFree.on.value || allowed.isEmpty()) {
+            carWazeMeters = emptyList()
+            carWazeAlerts = emptyList()
+            CarBridge.wazePolice.value = emptyList()
+            return
+        }
+        val alerts = withContext(Dispatchers.IO) {
+            val list = runCatching {
+                app.vela.core.data.WazePoliceAlerts.fetchAlongCorridor(deps.http, poly)?.filter { it.category() in allowed }
+            }.getOrNull()
+            withContext(Dispatchers.Main) { app.vela.ui.WazeAlertsPrefs.syncStatusFromClient() }
+            list
+        } ?: return
+        carWazeLastFetchMs = System.currentTimeMillis()
+        val projected = withContext(Dispatchers.Default) {
+            val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+            alerts.mapNotNull { a ->
+                app.vela.core.nav.RouteProjection.alongMeters(poly, cum, a.loc, app.vela.ui.PoliceRoutePlanner.CORRIDOR_M)?.let { m -> m to a }
+            }.sortedBy { it.first }
+        }
+        if (carWazeKey != key || CarBridge.phoneNav) return
+        val meters = projected.map { it.first }
+        val grouped = app.vela.core.nav.CameraAlerts.group(meters)
+        carWazeMeters = grouped.map { it.atM }
+        carWazeAlerts = grouped.mapNotNull { g -> projected.minByOrNull { kotlin.math.abs(it.first - g.atM) }?.second }
+        CarBridge.wazePolice.value = alerts
+        maybeLaunchCarPoliceEvade(route, projected, alerts)
+    }
+
+    private fun maybeWarnCarWaze(ns: app.vela.core.nav.NavSession.State) {
+        if (carWazeMeters.isEmpty() || !app.vela.ui.WazeAlertsPrefs.masterOn.value) return
+        val i = app.vela.core.nav.CameraAlerts.due(
+            carWazeMeters, ns.nav.traveledM, lastFixSpeedMps, carSpokenWaze,
+            leadMAt = { idx -> app.vela.ui.AlertDistancePrefs.wazeAlertLeadM(carWazeAlerts.getOrNull(idx)) },
+        ) ?: return
+        carSpokenWaze = carSpokenWaze + i
+        val msg = app.vela.ui.PoliceRoutePlanner.wazeAlertWarning(carContext.applicationContext, carWazeAlerts.getOrNull(i)) ?: return
+        if (deps.voiceGuide.muted) deps.voiceGuide.alertChime() else deps.voiceGuide.speak(msg)
+        CarBridge.toast(msg)
+    }
+
+    private fun maybeLaunchCarPoliceEvade(
+        route: app.vela.core.model.Route,
+        projected: List<Pair<Double, app.vela.core.data.WazePoliceAlert>>,
+        baseAlerts: List<app.vela.core.data.WazePoliceAlert>,
+    ) {
+        val evadeOn = app.vela.core.data.RoutingPrefs.tripEvadePolice ?: app.vela.ui.WazeAlertsPrefs.evadePoliceEffective()
+        if (!evadeOn || !app.vela.ui.AppTune.on("wazeEvadePolice", true)) return
+        val (car, dest, heading) = deps.navSession.bypassContext() ?: return
+        val ns = deps.navSession.state.value
+        if (ns.route !== route) return
+        val eta0 = ns.remainingDuration
+        if (!eta0.isFinite() || eta0 <= 0.0) return
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        if (nowElapsed - carLastEvadeMs < app.vela.ui.PoliceRoutePlanner.LIVE_COOLDOWN_MS) return
+
+        val traveled = ns.nav.traveledM
+        val aheadPolice = projected.filter { (atM, a) ->
+            a.category() == app.vela.core.data.WazeAlertCategory.POLICE &&
+                (atM - traveled) >= app.vela.ui.PoliceRoutePlanner.LIVE_MIN_AHEAD_M &&
+                (atM - traveled) <= app.vela.ui.PoliceRoutePlanner.LIVE_MAX_AHEAD_M &&
+                atM <= route.distanceMeters - app.vela.ui.PoliceRoutePlanner.END_MARGIN_M
+        }
+        if (aheadPolice.isEmpty() || aheadPolice.none { (_, a) -> a.id !in carCheckedPoliceIds }) return
+        if (carLiveEvadeJob?.isActive == true) return
+
+        carLastEvadeMs = nowElapsed
+        aheadPolice.forEach { (_, a) -> carCheckedPoliceIds += a.id }
+
+        carLiveEvadeJob = scope.launch {
+            val prefs = app.vela.core.data.RoutingPrefs
+            val basePolice = baseAlerts.filter { !it.isExpired() && it.category() == app.vela.core.data.WazeAlertCategory.POLICE }
+            val bypass = app.vela.ui.PoliceRoutePlanner.findLiveBypass(
+                http = deps.http,
+                dataSource = deps.mapDataSource,
+                route = route,
+                aheadPoliceMeters = aheadPolice.map { it.first },
+                car = car,
+                dest = dest,
+                eta0 = eta0,
+                visibleStops = deps.navSession.remainingStops().map { it.location },
+                heading = heading,
+                avoidTolls = prefs.avoidTollsNow,
+                avoidHighways = prefs.avoidHighwaysNow,
+                avoidFerries = prefs.avoidFerriesNow,
+                basePolice = basePolice,
+                stillValid = { !CarBridge.phoneNav && deps.navSession.state.value.route === route && deps.navSession.bypassContext() != null },
+            ) ?: return@launch
+
+            val offerVoice = carContext.appQuantityString(app.vela.R.plurals.nav_police_bypass_voice_offer, bypass.avoided, bypass.avoided)
+            val acceptVoice = carContext.appString(app.vela.R.string.nav_police_bypass_voice_accept)
+            val offered = deps.navSession.offerPoliceBypass(route, bypass.candidate, bypass.avoided, bypass.deltaSeconds, car, offerVoice, acceptVoice)
+            android.util.Log.i("VelaWazePolice", "car live evade: ahead=${aheadPolice.size} avoided=${bypass.avoided} offered=$offered")
+        }
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -153,6 +344,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         CarBridge.live = false
         CarVoiceHandoff.detach()
         app.vela.diag.TripNote.add("car: screen gone")
+        clearCarWaze()
         feedJob?.cancel()
         scope.cancel()
         deps.stopMapRenderer() // the shared map renderer lives for the session; stop its collector here

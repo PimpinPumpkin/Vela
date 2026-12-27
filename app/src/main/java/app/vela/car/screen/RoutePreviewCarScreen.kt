@@ -26,6 +26,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
+import app.vela.car.appQuantityString
 import app.vela.car.appString
 
 /** Route preview for a chosen destination: fetches routes via [app.vela.core.data.MapDataSource],
@@ -43,6 +44,7 @@ class RoutePreviewCarScreen(
 ) : Screen(carContext), DefaultLifecycleObserver {
 
     private var routes: List<Route> = emptyList()
+    private var wazeOnRoute: List<app.vela.core.data.WazeRouteAlertCounts> = emptyList()
     private var selected = 0
     private var loading = true
     private var fetched = false
@@ -52,6 +54,12 @@ class RoutePreviewCarScreen(
     private var originNoFix = false
 
     init { lifecycle.addObserver(this) }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        if (!deps.navSession.state.value.navigating) {
+            app.vela.car.CarBridge.wazePolice.value = emptyList()
+        }
+    }
 
     override fun onStart(owner: LifecycleOwner) {
         // Shared renderer, preview mode (frame the selected route). Never clear/stop on transitions.
@@ -92,8 +100,11 @@ class RoutePreviewCarScreen(
 
         // RoutePreviewNavigationTemplate caps its route list at 3 — more rows THROW at build.
         val shown = routes.take(3)
+        val fastestIdx = shown.indices.minByOrNull { i ->
+            shown[i].durationInTrafficSeconds ?: shown[i].durationSeconds
+        } ?: 0
         val list = ItemList.Builder()
-        shown.forEach { r -> list.addItem(routeRow(r)) }
+        shown.forEachIndexed { idx, r -> list.addItem(routeRow(idx, r, fastestIdx)) }
         list.setOnSelectedListener { idx -> selected = idx; showSelected(deps.mapRenderer(carContext)) }
         list.setSelectedIndex(selected.coerceIn(0, shown.lastIndex))
         builder.setItemList(list.build())
@@ -122,20 +133,33 @@ class RoutePreviewCarScreen(
             .setOnClickListener(onClick)
             .build()
 
-    private fun routeRow(r: Route): Row {
+    private fun routeRow(idx: Int, r: Route, fastestIdx: Int): Row {
         // Whole minutes, rounded as the phone and the map's time bubbles round them: the host
         // drops the seconds, and showed 28 min in the row beside a 29 min bubble.
         val secs = Math.round((r.durationInTrafficSeconds ?: r.durationSeconds) / 60.0) * 60L
         val title = r.summary?.takeIf { it.isNotBlank() } ?: destName
+        val counts = wazeOnRoute.getOrNull(idx)
+        val fastestPolice = wazeOnRoute.getOrNull(fastestIdx)?.police ?: 0
+        val routePolice = counts?.police ?: 0
+        val suffix = when {
+            idx != fastestIdx && app.vela.ui.WazeAlertsPrefs.evadePoliceEffective() && wazeOnRoute.size >= routes.size.coerceAtMost(3) && fastestPolice > routePolice -> {
+                val n = fastestPolice - routePolice
+                " · " + carContext.appQuantityString(app.vela.R.plurals.car_route_police_avoided, n, n)
+            }
+            routePolice > 0 ->
+                " · " + carContext.appQuantityString(app.vela.R.plurals.car_route_police_count, routePolice, routePolice)
+            else -> ""
+        }
         // The RoutePreviewNavigationTemplate REQUIRES every route row to carry a DurationSpan or
         // DistanceSpan on its title/texts (else "All rows must have either a distance or duration
         // span attached" — a hard crash). Attach both: a DurationSpan and a DistanceSpan, each
         // replacing a placeholder char, so the host renders the ETA + distance in its own format.
-        val text = SpannableString("  ·  ")
+        val base = "  ·  "
+        val text = SpannableString(base + suffix)
         text.setSpan(DurationSpan.create(secs), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
         text.setSpan(
             DistanceSpan.create(app.vela.car.ManeuverMapper.carDistance(r.distanceMeters, app.vela.ui.Units.imperial.value)),
-            text.length - 1, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+            base.length - 1, base.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE,
         )
         return Row.Builder()
             .setTitle(CarText.create(title))
@@ -167,7 +191,7 @@ class RoutePreviewCarScreen(
             originNoFix = noFix
             // Reroutes and rechecks to the same point ask for the place too.
             place?.let { p -> app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId) }
-            routes = if (from == null) emptyList()
+            val rawRoutes = if (from == null) emptyList()
             else runCatching {
                 // The avoid settings (car Settings or the phone's chooser); without them a car
                 // preview offered toll roads to a driver who had turned tolls off.
@@ -178,6 +202,43 @@ class RoutePreviewCarScreen(
                     avoidFerries = app.vela.core.data.RoutingPrefs.avoidFerries,
                 )
             }.getOrDefault(emptyList())
+            val allowed = app.vela.ui.WazeAlertsPrefs.enabledCategories()
+            val box = if (from != null && rawRoutes.isNotEmpty() && !app.vela.ui.GoogleFree.on.value && allowed.isNotEmpty()) {
+                app.vela.ui.PoliceRoutePlanner.routesBox(rawRoutes)
+            } else null
+            if (box != null && from != null) {
+                val alerts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val list = runCatching {
+                        app.vela.core.data.WazePoliceAlerts.fetchInBox(deps.http, box[0], box[1], box[2], box[3])
+                            ?.filter { !it.isExpired() && it.category() in allowed }
+                    }.getOrNull()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        app.vela.ui.WazeAlertsPrefs.syncStatusFromClient()
+                    }
+                    list
+                }.orEmpty()
+                app.vela.car.CarBridge.wazePolice.value = alerts
+                var budget = app.vela.core.nav.CameraDetour.MAX_REQUESTS
+                val res = app.vela.ui.PoliceRoutePlanner.evadePreviewRoutes(
+                    dataSource = deps.mapDataSource,
+                    routes = rawRoutes,
+                    alerts = alerts,
+                    origin = from,
+                    dest = dest,
+                    stops = emptyList(),
+                    avoidTolls = app.vela.core.data.RoutingPrefs.avoidTolls,
+                    avoidHighways = app.vela.core.data.RoutingPrefs.avoidHighways,
+                    avoidFerries = app.vela.core.data.RoutingPrefs.avoidFerries,
+                    keepSaved = false,
+                    takeDetourRequest = { if (budget > 0) { budget--; true } else false },
+                    stillValid = { lifecycle.currentState != androidx.lifecycle.Lifecycle.State.DESTROYED },
+                )
+                routes = res.routes
+                wazeOnRoute = res.counts
+            } else {
+                routes = rawRoutes
+                wazeOnRoute = emptyList()
+            }
             loading = false
             invalidate()
             showSelected(deps.mapRenderer(carContext)) // frame the route once fetched
@@ -209,8 +270,9 @@ class RoutePreviewCarScreen(
             val start = deps.locationProvider.startFix()
             // The name and the address the arrival card shows, as the phone's start makes them.
             val (label, addr) = app.vela.core.nav.NavSession.destinationDisplay(destName, address, dest)
+            val silentStops = picked.detourPlan.map { app.vela.core.nav.NavSession.NavStop(it, "", silent = true) }
             deps.navSession.start(
-                named, dest, label, engine, emptyList(), TravelMode.DRIVE,
+                named, dest, label, engine, silentStops, TravelMode.DRIVE,
                 destinationAddress = addr.orEmpty(), from = start?.at, fromCourseDeg = start?.courseDeg,
                 originAccuracyM = if (originNoFix) Double.POSITIVE_INFINITY else null,
             )

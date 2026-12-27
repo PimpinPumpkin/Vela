@@ -70,7 +70,7 @@ object MapLayerOrder {
 
     /** The car map's corridor marks and destination, bottom to top, over everything, where the
      *  snapshots draw them. */
-    val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-dest-ring", "vela-car-dest-dot")
+    val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-waze", "vela-car-dest-ring", "vela-car-dest-dot")
 
     /** Camera badges the street callouts yield to. */
     val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam", "vela-waze-police", "vela-waze-dots")

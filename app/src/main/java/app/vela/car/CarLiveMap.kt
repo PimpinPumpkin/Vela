@@ -688,6 +688,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val L_CORRIDOR_DOTS = "vela-car-corridor-dots"
         const val L_LIGHTS = "vela-car-lights"
         const val L_STOPS = "vela-car-stops"
+        const val L_WAZE = "vela-car-waze"
         const val L_DEST_RING = "vela-car-dest-ring"
         const val L_DEST_DOT = "vela-car-dest-dot"
         const val L_SHIELDS = "vela-car-shields"
@@ -750,6 +751,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         style.addImage(IMG_HEAD_EDGE, headBitmap(edge = true))
         style.addImage(IMG_LIGHT, atOneX(r.lightBitmap()))
         style.addImage(IMG_STOP, atOneX(r.stopBitmap()))
+        r.wazeBitmaps().forEach { (id, b) -> style.addImage(id, atOneX(b)) }
         // The basemap's place markers, which the palette points the place layers at
         // (PoiIcons.applyToLiberty): without them the places are names alone.
         r.poiMarkers().forEach { (id, b) -> style.addImage(id, b) }
@@ -783,6 +785,14 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             ).withFilter(Expression.eq(Expression.get("k"), CarMapRenderer.KIND_DOT)).also { it.minZoom = CarMapRenderer.CORRIDOR_MIN_ZOOM.toFloat() },
             L_STOPS to glyph(L_STOPS, CarMapRenderer.KIND_STOP, IMG_STOP, r.stopBitmap().height, 1f),
             L_LIGHTS to glyph(L_LIGHTS, CarMapRenderer.KIND_LIGHT, IMG_LIGHT, r.lightBitmap().height, CarMapRenderer.LIGHT_TALL),
+            L_WAZE to SymbolLayer(L_WAZE, SRC_CORRIDOR).withProperties(
+                PropertyFactory.iconImage(Expression.get("img")),
+                PropertyFactory.iconSize((0.6f * k).coerceIn(0.4f, 0.9f)),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+            ).withFilter(Expression.eq(Expression.get("k"), CarMapRenderer.KIND_WAZE)).also { it.minZoom = 10f },
             // The destination: a red dot with a white ring and a white center, the ring centered on its edge.
             L_DEST_RING to CircleLayer(L_DEST_RING, SRC_DEST).withProperties(
                 PropertyFactory.circleRadius(destR - destRing / 2f),
@@ -867,6 +877,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             mode = want
             // The corridor layer holds the drive's furniture, or with no route the plate cameras in view.
             show(CORRIDOR, want != 2)
+            show(listOf(L_WAZE), want != 0)
             show(PREVIEW, want == 2)
             show(DEST, want != 0)
             show(listOf(L_SHIELDS), want == 1)
@@ -1007,6 +1018,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             set(SRC_CORRIDOR, FeatureCollection.fromFeatures(r.corridor().map { m ->
                 pointFeature(m.at).apply {
                     addStringProperty("k", m.kind)
+                    if (m.img.isNotEmpty()) addStringProperty("img", m.img)
                     addStringProperty("c", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and m.dot))
                 }
             }))
@@ -1070,14 +1082,30 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
 
     private fun previewRoutes(sc: CarMapRenderer.LiveScene): Boolean {
         val p = sc.preview ?: return false
-        if (p === preview && sc.others === others) return false
-        preview = p
-        others = sc.others
-        val drawn = r.previewLine(p)
-        set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(drawn)))
-        set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.map { r.previewLine(it) }.filter { it.size >= 2 }.map { lineFeature(it) }))
-        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(drawn.last())))
-        return true
+        var changed = false
+        if (p !== preview || sc.others !== others) {
+            preview = p
+            others = sc.others
+            val drawn = r.previewLine(p)
+            set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(drawn)))
+            set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.map { r.previewLine(it) }.filter { it.size >= 2 }.map { lineFeature(it) }))
+            set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(drawn.last())))
+            changed = true
+        }
+        val waze = r.wazeMarks()
+        val wazeKey = listOf(waze)
+        if (corridorKey?.singleOrNull() !== waze) {
+            corridorKey = wazeKey
+            set(SRC_CORRIDOR, FeatureCollection.fromFeatures(r.corridor().map { m ->
+                pointFeature(m.at).apply {
+                    addStringProperty("k", m.kind)
+                    if (m.img.isNotEmpty()) addStringProperty("img", m.img)
+                    addStringProperty("c", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and m.dot))
+                }
+            }))
+            changed = true
+        }
+        return changed
     }
 
     // ---- Building blocks ----

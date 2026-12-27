@@ -560,9 +560,9 @@ redraws the screen on top in it ([SPEC 9.4](../../SPEC.md#94-interface-language)
 | `MainCarScreen` | `NavigationTemplate`, `PlaceListNavigationTemplate` | The landing: the map alone with Search, a list button, Saved and Settings. The list button swaps in the destinations card: up to `MAX_DESTINATIONS` (3) of Home, Work, recents and saved places, then nearby categories, then "More nearby", and a car button that puts it away. Beside the card on a map narrower than `NARROW_MAP_DP` (960 dp), Search is the icon alone: on an 800 by 480 unit the titled pill reached over the card. |
 | `NearbyCarScreen` | `PlaceListNavigationTemplate`, `ListTemplate` | The six nearest results for a category, each with a numbered pin on its row and the same pin on the map, which frames them with the car. Opened with no category, it lists the phone's quick categories. |
 | `SavedCarScreen` | `ListTemplate` | Home, Work and every saved place, up to the host's list limit. |
-| `CarSettingsScreen` | `ListTemplate` | Spoken directions, lane guidance, the three avoids and the Traffic layer, written to the preferences the phone uses. Six rows, the car library's default list limit. |
+| `CarSettingsScreen` | `ListTemplate` | Spoken directions, lane guidance, the three avoids, and "More settings" (`CarMoreSettingsScreen`: Traffic, Avoid cameras, Waze crowd alerts, Evade police), written to the preferences the phone uses. Six rows, the car library's default list limit. |
 | `SearchCarScreen` | `SearchTemplate` | Up to six rows. Contacts lead with up to two when contact search is on. |
-| `RoutePreviewCarScreen` | `RoutePreviewNavigationTemplate` | Up to three driving routes with live-traffic times, and Go. |
+| `RoutePreviewCarScreen` | `RoutePreviewNavigationTemplate` | Up to three driving routes with live-traffic times, Waze police counts/evasion (`PoliceRoutePlanner`, `detourPlan` silent stops), and Go. |
 | `ActiveNavCarScreen` | `NavigationTemplate` | The drive, then the arrival card: "You've arrived", the destination, Save parking and Done. |
 | `MapReloadCarScreen` | `ListTemplate` | "Loading the map" for a moment, when the map surface is stuck. |
 

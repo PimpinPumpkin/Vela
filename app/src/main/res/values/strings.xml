@@ -1211,6 +1211,15 @@
     <string name="car_unmute">Unmute</string>
     <string name="car_faster_route">Faster −%1$d min</string>
     <string name="car_police_bypass">Avoid police</string>
+    <string name="car_police_bypass_toast">Police ahead. Tap Avoid police for alternate route.</string>
+    <plurals name="car_route_police_count">
+        <item quantity="one">%1$d police</item>
+        <item quantity="other">%1$d police</item>
+    </plurals>
+    <plurals name="car_route_police_avoided">
+        <item quantity="one">Avoids %1$d police</item>
+        <item quantity="other">Avoids %1$d police</item>
+    </plurals>
     <string name="car_pause">Pause</string>
     <string name="car_resume">Resume</string>
     <string name="car_paused">Paused</string>
@@ -1234,6 +1243,10 @@
     <string name="car_setting_avoid_ferries">Avoid ferries</string>
     <string name="car_setting_traffic">Traffic</string>
     <string name="car_setting_lanes">Lane guidance</string>
+    <string name="car_setting_more">More settings</string>
+    <string name="car_setting_avoid_cameras">Avoid surveillance cameras</string>
+    <string name="car_setting_waze_alerts">Waze crowd alerts</string>
+    <string name="car_setting_evade_police">Evade police</string>
     <string name="car_location_title">Allow location</string>
     <string name="car_location_body">Vela needs it to show where you are and give directions</string>
     <string name="car_all_time_row_title">Location all the time</string>

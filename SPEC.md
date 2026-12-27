@@ -11816,10 +11816,17 @@ car does not gray Vela out while in gear.
   `RoutePreviewCarScreen` (`RoutePreviewNavigationTemplate`) to `ActiveNavCarScreen`
   (`NavigationTemplate`). The landing strip also opens `SavedCarScreen` (Home, Work and every
   saved place, capped at the host's list limit) and `CarSettingsScreen` (spoken directions, lane guidance, the tolls, highways and
-  ferries avoids, and the Traffic layer, written to the phone's `vela_settings` prefs,
-  `RoutingPrefs`, `CarLanes` and `Traffic`). That is six rows, the car library's default list
-  limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. The route preview passes
-  the `RoutingPrefs` avoids to `directions`.
+  ferries avoids, and "More settings" leading to `CarMoreSettingsScreen` for Traffic, Avoid cameras,
+  Waze crowd alerts, and Evade police). `CarSettingsScreen` stays at six rows, the car library's default list
+  limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. `RoutePreviewCarScreen` passes
+  the `RoutingPrefs` avoids to `directions`, fetches Waze route alerts via `PoliceRoutePlanner` (showing
+  route police counts, re-ranking and probing side-street bypasses when Evade police is on, and carrying
+  `detourPlan` silent stops into `NavSession.start`). `CarLiveLayers` (`vela-car-waze`) and
+  `CarMapRenderer` draw `CarBridge.wazePolice` badges on both route preview and active drive maps. When
+  no phone `NavController` is alive (`!CarBridge.phoneNav`), `VelaCarSession` polls Waze along the driven
+  corridor every 60 s, delivers spoken and `CarToast` Waze warnings, and runs live mid-drive
+  `PoliceRoutePlanner.findLiveBypass` offers via `NavSession.offerPoliceBypass` (with a `CarToast` and
+  an `Avoid police` action on `ActiveNavCarScreen`).
 - The route preview frames its routes on the map (`showSelected`) only while its screen is
   started. The host calls the route list's `OnSelectedListener` after the drive screen has
   replaced the preview; acting on it would hold the drive in the preview's framing, zoomed out
