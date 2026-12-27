@@ -81,21 +81,29 @@ internal object OfflinePhotoTranslate {
                 if (lines.isEmpty()) return@withContext PhotoTranslateResult.NoText
                 val script = OfflinePhotoPolicy.photoScript(lines.map { it.text })
                 val hint = LanguageHint(explicitLang, OfflineCountryLanguages.of(country), lines.map { it.text })
-                val pack = OfflinePhotoPolicy.packFor(script, target, OfflinePhotoAddon.installedTranslators(context), hint)
-                if (pack == null) {
+                val route = OfflinePhotoPolicy.route(script, target, OfflinePhotoAddon.installedTranslators(context), hint, OfflinePhotoAddon.manifest.translators)
+                if (route == null) {
                     notice.value = PhotoNotices.missing(OfflinePhotoAddon.manifest, installed, script, target, hint)
                     return@withContext PhotoTranslateResult.NeedsDownload
                 }
+                if (route.isEmpty()) {
+                    // The print is in the reader's own language already: nothing to translate.
+                    val same = PhotoText(lines.map { OfflineOcrMath.toPhotoLine(it, "", bmp.width, bmp.height) }, target, target)
+                    store(context).put(url, target, explicitLang.orEmpty(), same)
+                    return@withContext PhotoTranslateResult.SameLanguage(same)
+                }
                 // Small raised cents are read as plain digits: the photo's own pixels give them their point back.
-                val read = PhotoCents.fix(translateLines(context, pack, lines, bmp.width, bmp.height), PhotoMenuPaint.pixelsOf(bmp), bmp.width, bmp.height)
-                val out = PhotoBilingual.apply(read, target, bmp.width.toFloat() / bmp.height.coerceAtLeast(1), split = false)
+                val read = PhotoCents.fix(translateLines(context, route, lines, bmp.width, bmp.height), PhotoMenuPaint.pixelsOf(bmp), bmp.width, bmp.height)
+                // For a reader of another language English is what the print goes through, so English beside a line is read as English.
+                val beside = if (target == "en") target else "en"
+                val out = PhotoBilingual.apply(read, beside, bmp.width.toFloat() / bmp.height.coerceAtLeast(1), split = false)
                 android.util.Log.i(
                     PHOTO_TRANSLATE_TAG,
-                    "done ms=${android.os.SystemClock.elapsedRealtime() - t0} read_ms=${tRead - t0} lines=${lines.size} pack=${pack.id} " +
+                    "done ms=${android.os.SystemClock.elapsedRealtime() - t0} read_ms=${tRead - t0} lines=${lines.size} pack=${route.joinToString("+") { it.id }} " +
                         "translated=${out.translated} already_there=${out.skippedBilingual}",
                 )
                 val done = when {
-                    out.translated == 0 && out.skippedBilingual > 0 -> out.text.asSameLanguage()
+                    target == "en" && out.translated == 0 && out.skippedBilingual > 0 -> out.text.asSameLanguage()
                     out.text.lines.all { it.translated.isBlank() } -> return@withContext PhotoTranslateResult.NoText
                     else -> out.text
                 }
@@ -114,12 +122,19 @@ internal object OfflinePhotoTranslate {
 
     /** Paragraphs are translated whole, then dealt back onto their lines (see [OfflineParagraphs]). */
     private suspend fun translateLines(
-        context: Context, pack: app.vela.core.phototext.OfflineAddonPack, read: List<OfflineLine>, w: Int, h: Int,
+        context: Context, route: List<app.vela.core.phototext.OfflineAddonPack>, read: List<OfflineLine>, w: Int, h: Int,
     ): PhotoText {
-        val lines = if (pack.from == "fa") read.map { it.copy(text = OfflineScriptText.persian(it.text)) } else read
+        val lines = if (route.first().from == "fa") read.map { it.copy(text = OfflineScriptText.persian(it.text)) } else read
         val paras = OfflineParagraphs.group(lines)
         val inputs = paras.map { p -> OfflineParagraphs.joinText(p.map { lines[it].text }) }
-        val outs = OfflineTranslatorWeb.translate(context, pack, inputs)
+        var outs = inputs
+        route.forEachIndexed { step, pack ->
+            // English print on a photo in another script needs no first step.
+            val english = step == 0 && route.size > 1 && "latin" !in pack.scripts
+            val send = outs.indices.filterNot { english && outs[it].none { c -> c.isLetter() && c.code >= 0x370 } }
+            val got = OfflineTranslatorWeb.translate(context, pack, send.map { outs[it] })
+            outs = outs.toMutableList().also { all -> send.forEachIndexed { k, i -> all[i] = got.getOrElse(k) { "" } } }
+        }
         val translated = arrayOfNulls<String>(lines.size)
         paras.forEachIndexed { pi, p ->
             val parts = OfflineParagraphs.splitTranslation(outs.getOrElse(pi) { "" }, p.map { lines[it].text })
@@ -128,7 +143,7 @@ internal object OfflinePhotoTranslate {
         val paragraphOf = IntArray(lines.size) { -1 }
         paras.forEachIndexed { pi, p -> for (li in p) paragraphOf[li] = pi }
         val photoLines = lines.mapIndexed { i, l -> OfflineOcrMath.toPhotoLine(l, translated[i].orEmpty(), w, h).copy(paragraph = paragraphOf[i]) }
-        return PhotoText(photoLines, pack.from, pack.to)
+        return PhotoText(photoLines, route.first().from, route.last().to)
     }
 
     /** The viewer's own cached copy when there is one ; the photo is never uploaded. */

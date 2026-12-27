@@ -1204,6 +1204,14 @@ the page fills it after load, and a small stub sits beside it.
     made words of under 60% of the boxes that are no bare figure (`PhotoNotices.unreadScript`).
   - Not offered: Hebrew, Bengali, Gujarati and Malayalam (no PP-OCR reader), Vietnamese (no reader writes its
     accents), Urdu (15 of 40 dish names read whole on five rendered menus) and Kannada (0 of 40).
+  - An app in another language than English goes through English: the pack into English, then the pack from English
+    into the app's language, one after the other (`OfflinePhotoPolicy.route`). English print takes only the second, and
+    so do the Latin-letter lines of a photo in another script. Print already in the app's language is left alone. There
+    are 30 packs from English: Arabic, Chinese (simplified and traditional), Dutch, Estonian, Finnish, French, German,
+    Greek, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Norwegian, Persian, Polish, Portuguese,
+    Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian and Vietnamese. Settings lists the
+    one for the app's language first. In the drawing another language is set whole (the shorter wordings are rules about
+    English), Chinese, Japanese and Thai break where `BreakIterator` allows, and a unit after a price stays as printed.
   - Lines that wrap are translated as one (`OfflineParagraphs`). English beside a line leaves the line alone when it
     says the same thing, or when the photo prints most of its lines that way (`PhotoBilingual`).
   - **Drawing** (`PhotoMenuLayout`, `PhotoMenuPixels`, `PhotoMenuPaint`). The print is painted over with the colors of

@@ -61,6 +61,8 @@ internal object OfflineTranslatorWeb {
             try {
                 val arg = JSONObject().put("id", id).put("from", pack.from).put("to", pack.to)
                     .put("dir", pack.files.first { it.path.endsWith("model.bin") }.path.substringBeforeLast('/'))
+                    // One vocabulary for both sides, or the source's then the target's.
+                    .put("vocabs", JSONArray(pack.files.filter { it.path.endsWith(".spm") }.map { it.path.substringAfterLast('/') }))
                     .put("texts", JSONArray(texts)).toString()
                 withContext(Dispatchers.Main) { web?.evaluateJavascript("velaTranslate($arg)", null) ?: error("translator gone") }
                 return withTimeout(TRANSLATE_TIMEOUT_MS) { done.await() }
@@ -160,9 +162,9 @@ const models = new Map();
 class LocalBacking extends TranslatorBacking {
   async loadModelRegistery() { return []; }
   async loadTranslationModel({from, to}) {
-    const dir = models.get(from + to);
+    const {dir, vocabs} = models.get(from + to);
     const f = async (n) => { const r = await fetch('./addon/' + dir + '/' + n); if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); };
-    return {model: await f('model.bin'), shortlist: await f('lex.bin'), vocabs: [await f('vocab.spm')], config: {}};
+    return {model: await f('model.bin'), shortlist: await f('lex.bin'), vocabs: await Promise.all(vocabs.map(f)), config: {}};
   }
   async getModels({from, to}) { return [{from, to}]; }
 }
@@ -173,7 +175,7 @@ try {
 } catch (e) { VelaMt.loadFailed(String(e && e.stack || e)); }
 window.velaTranslate = async (req) => {
   try {
-    models.set(req.from + req.to, req.dir);
+    models.set(req.from + req.to, {dir: req.dir, vocabs: req.vocabs});
     const rs = await Promise.all(req.texts.map((t) => tr.translate({from: req.from, to: req.to, text: t, html: false})));
     VelaMt.done(req.id, JSON.stringify(rs.map((r) => r.target.text)));
   } catch (e) { VelaMt.failed(req.id, String(e && e.stack || e)); }

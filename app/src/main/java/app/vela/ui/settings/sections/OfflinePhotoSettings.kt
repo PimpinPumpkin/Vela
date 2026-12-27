@@ -28,6 +28,7 @@ import app.vela.R
 import app.vela.core.phototext.OfflineAddonPack
 import app.vela.core.phototext.OfflineCountryLanguages
 import app.vela.core.phototext.OfflinePackOrder
+import app.vela.core.phototext.OfflinePhotoPolicy
 import app.vela.ui.DpadFocusHandoff
 import app.vela.ui.dpadClickable
 import app.vela.ui.dpadFocusKept
@@ -64,8 +65,12 @@ internal fun OfflinePhotoGroup(vm: MapViewModel) {
     val manifest = OfflinePhotoAddon.manifest
     val readerIn = manifest.reader?.id in st.installed
     // The reader first; then installed languages, the phone's region languages and the rest A to Z, six rows and an expander.
-    val ordered = remember(st.installed) {
-        OfflinePackOrder.order(manifest.translators, st.installed, OfflineCountryLanguages.of(java.util.Locale.getDefault().country))
+    // The languages into English; before them, for an app in another language, the pack from English into it.
+    val into = OfflinePhotoPolicy.targetOf(java.util.Locale.getDefault().toLanguageTag())
+    val ordered = remember(st.installed, into) {
+        val out = manifest.translators.filter { it.from == "en" && it.to == into }
+        val rest = manifest.translators.filter { it !in out && (it.to == "en" || it.id in st.installed) }
+        out + OfflinePackOrder.order(rest, st.installed, OfflineCountryLanguages.of(java.util.Locale.getDefault().country))
     }
     val (first, more) = OfflinePackOrder.split(ordered)
     val target = LocalSettingsHighlight.current

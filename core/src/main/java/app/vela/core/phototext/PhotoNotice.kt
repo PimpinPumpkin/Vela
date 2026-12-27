@@ -13,8 +13,9 @@ object PhotoNotices {
      */
     fun unreadScript(manifest: OfflineAddonManifest, installedIds: Set<String>, countryLangs: List<String>, target: String): PhotoNotice? {
         val have = manifest.translators.filter { it.id in installedIds && it.readerFile != null }.flatMap { it.scripts }.toSet()
-        val t = target.trim().lowercase().substringBefore('-').substringBefore('_')
-        return countryLangs.mapNotNull { lang -> manifest.translators.firstOrNull { it.from == lang && it.to == t && it.readerFile != null } }
+        // The pack into English: a reader of another language is asked for the one from English on the next press.
+        return countryLangs.filter { it != OfflinePhotoPolicy.targetOf(target) }
+            .mapNotNull { lang -> manifest.translators.firstOrNull { it.from == lang && it.to == "en" && it.readerFile != null } }
             .firstOrNull { pack -> pack.scripts.none { it in have } }
             ?.let { PhotoNotice(it.id) }
     }
@@ -26,11 +27,13 @@ object PhotoNotices {
     fun missing(
         manifest: OfflineAddonManifest, installedIds: Set<String>, script: OfflineScript?, target: String, hint: LanguageHint = LanguageHint.NONE,
     ): PhotoNotice? {
-        val covers = manifest.translators.map { it.label }.distinct()
+        val covers = manifest.translators.filter { it.to == "en" }.map { it.label }.distinct()
         val reader = manifest.reader ?: return PhotoNotice(covers = covers)
         if (reader.id !in installedIds) return PhotoNotice(reader.id)
         if (script == null) return null
-        if (OfflinePhotoPolicy.packFor(script, target, manifest.translators.filter { it.id in installedIds }, hint) != null) return null
-        return OfflinePhotoPolicy.packFor(script, target, manifest.translators, hint)?.let { PhotoNotice(it.id) } ?: PhotoNotice(covers = covers)
+        val installed = manifest.translators.filter { it.id in installedIds }
+        if (OfflinePhotoPolicy.route(script, target, installed, hint, manifest.translators) != null) return null
+        val needed = OfflinePhotoPolicy.route(script, target, manifest.translators, hint).orEmpty()
+        return needed.firstOrNull { it.id !in installedIds }?.let { PhotoNotice(it.id) } ?: PhotoNotice(covers = covers)
     }
 }

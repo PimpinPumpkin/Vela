@@ -145,7 +145,7 @@ internal fun PhotoTranslateOverlay(
             return@LaunchedEffect
         }
         fade.snapTo(1f)
-        val target = app.vela.core.phototext.PhotoLanguages.of(Locale.getDefault().toLanguageTag())
+        val target = app.vela.core.phototext.OfflinePhotoPolicy.targetOf(Locale.getDefault().toLanguageTag())
         val firstSweep = kotlinx.coroutines.CompletableDeferred<Unit>()
         val bandJob = launch {
             if (reduced) { firstSweep.complete(Unit); return@launch }

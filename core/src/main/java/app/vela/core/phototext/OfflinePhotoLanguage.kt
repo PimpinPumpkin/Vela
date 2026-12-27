@@ -57,6 +57,8 @@ object OfflineLanguageScore {
     }
 
     private val profiles: Map<String, Profile> = mapOf(
+        // English is told from the rest only for a reader of another language: its print needs no first step.
+        "en" to Profile("", "", "the and with of or our served fresh fried grilled chicken beef pork fish soup salad rice tea coffee beer wine price open"),
         "lt" to Profile("ėįųū", "ąčęšž", "ir su iš nuo prie ar kaina sriuba mėsa žuvis kava arbata alus vynas salotos desertai gėrimai užkandžiai kepta pietūs"),
         "lv" to Profile("ģķļņāēī", "ūčšž", "un ar no uz zupa gaļa zivs kafija tēja alus vīns salāti deserti dzērieni cena karsts brokastis"),
         "et" to Profile("õ", "äöüšž", "ja ning koos supp liha kala kohv tee õlu vein salat magustoit joogid hind"),

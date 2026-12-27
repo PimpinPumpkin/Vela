@@ -81,7 +81,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   signal too, once the language is downloaded in Settings > Offline maps. A menu keeps its layout: prices stay as
   printed, names are shortened rather than cut off, and a tap on a text shows the original and the whole translation.
   Russian, Ukrainian, Bulgarian, Belarusian, Arabic, Persian, Hindi, Marathi, Tamil, Telugu, Thai, Greek and Korean
-  each bring a small reader for their script with the language download.
+  each bring a small reader for their script with the language download. With the app in another language, a second
+  download translates on from English into it.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
   The Order or Reserve page opens inside Vela, a partner on it in a browser tab, and closing it is back
   at the place. A page in another language can be translated where it stands.

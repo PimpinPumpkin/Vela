@@ -76,7 +76,7 @@ internal class MenuPlan(val w: Int, val h: Int, val items: List<MenuItem>, val k
 internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Float, private val measure: MenuMeasure) {
     /** One wording with its words measured in the four cuts. */
     private inner class Words(val level: Int, text: String) {
-        val words = text.split(' ').filter { it.isNotEmpty() }
+        val words = if (unspaced) breaks(text) else text.split(' ').filter { it.isNotEmpty() }
         private val widths = arrayOfNulls<FloatArray>(4)
         fun widths(bold: Boolean, narrow: Boolean): FloatArray {
             val k = (if (bold) 1 else 0) + (if (narrow) 2 else 0)
@@ -85,7 +85,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
     }
 
     private class Fit(val words: List<String>, val level: Int, val ends: IntArray, val widths: FloatArray, val split: Int) {
-        fun rows(): List<String> { var from = 0; return ends.map { e -> words.subList(from, e).joinToString(" ").also { from = e } } }
+        fun rows(glue: String): List<String> { var from = 0; return ends.map { e -> words.subList(from, e).joinToString(glue).trim().also { from = e } } }
     }
 
     /** A stretch of a printed line, 0..1 along it. */
@@ -99,7 +99,12 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
     private inner class Region(var boxes: List<MenuBox>, val strips: List<Strip>, val text: String, val original: String, val upright: Boolean, val align: Int, val per: Boolean) {
         val h: Float = boxes.map { if (upright) it.w else it.h }.sorted()[boxes.size / 2]
         val box: FloatArray = boxes.map { it.bounds() }.let { b -> floatArrayOf(b.minOf { it[0] }, b.minOf { it[1] }, b.maxOf { it[2] }, b.maxOf { it[3] }) }
-        val cuts: List<Words> = (if (per) PhotoMenuText.perWordings(text, original) else PhotoMenuText.wordings(text)).map { Words(it.level, it.text) }
+        // The shorter wordings are rules about English words: another language is set whole.
+        val cuts: List<Words> = when {
+            per -> PhotoMenuText.perWordings(text, original)
+            english -> PhotoMenuText.wordings(text)
+            else -> listOf(PhotoMenuText.Wording(0, PhotoMenuText.nice(text)))
+        }.map { Words(it.level, it.text) }
         /** The space from one of its printed lines to the next: tight lines leave less height than their boxes say. */
         val pitch: Float = (1 until boxes.size).mapNotNull { k ->
             if (upright) abs(boxes[k].cx - boxes[k - 1].cx).takeIf { it > 0.4f * h }
@@ -126,10 +131,23 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
 
     private val space = Array(4) { measure.width("n n", it and 1 == 1, it and 2 == 2) - measure.width("nn", it and 1 == 1, it and 2 == 2) }
 
+    /** Set from the text being planned: whether it is English, and whether its language writes without spaces. */
+    private var english = true
+    private var unspaced = false
+
+    /** The pieces a line may break between in a language written without spaces (Chinese, Japanese, Thai). */
+    private fun breaks(text: String): List<String> {
+        val at = java.text.BreakIterator.getLineInstance(java.util.Locale.forLanguageTag(language)).apply { setText(text) }
+        return generateSequence(at.first()) { at.next().takeIf { end -> end != java.text.BreakIterator.DONE } }
+            .zipWithNext { a, b -> text.substring(a, b) }.toList()
+    }
+
+    private var language = "en"
+
     /** Lays the words out over the first [lines] of its lines, each split into [split] rows; null when they do not all go in. */
     private fun wrap(w: Words, r: Region, size: Float, lines: Int, split: Int, bold: Boolean, narrow: Boolean): Fit? {
         if (w.words.isEmpty()) return null
-        val each = w.widths(bold, narrow); val gap = space[(if (bold) 1 else 0) + (if (narrow) 2 else 0)]
+        val each = w.widths(bold, narrow); val gap = if (unspaced) 0f else space[(if (bold) 1 else 0) + (if (narrow) 2 else 0)]
         val most = lines * split
         val ends = IntArray(most); val wide = FloatArray(most); var n = 0; var cur = 0f; var i = 0
         while (i < each.size) {
@@ -183,6 +201,9 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
     }
 
     fun plan(text: PhotoText): MenuPlan {
+        language = text.targetLanguage.substringBefore('_')
+        english = language.isEmpty() || language == "en"
+        unspaced = language == "zh" || language == "ja" || language == "th"
         val kept = ArrayList<MenuBox>(); val left = ArrayList<String>()
         val regions = regions(text, kept, left)
         // A line is wiped whole or not at all: a word of it the reader left untranslated goes with the rest, inside the text or a sign or two beside it.
@@ -437,6 +458,8 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
                 out += Region(boxes, strips, words, original, up, align, per)
             }
         }
+        // A unit after a price is told in English words: for another language it stays as printed.
+        if (!english) { out.filter { it.per }.forEach { kept += it.boxes }; out.removeAll { it.per } }
         return out
     }
 
@@ -527,7 +550,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
             val own = strongest[r.column]?.let { inks[it] }?.takeIf { plain(it) && plain(inks[i]) && MenuPixels.contrast(it, ground) > MenuPixels.contrast(inks[i], ground) } ?: inks[i]
             // Large type is read at a lower contrast: a gold heading on red stays gold.
             val ink = MenuPixels.readable(own, ground, if (r.size >= 14 * sp || (r.bold && r.size >= 11 * sp)) 3f else 4.5f)
-            f.rows().mapIndexed { k, row ->
+            f.rows(if (unspaced) "" else " ").mapIndexed { k, row ->
                 val (at, b) = seat(r, k)
                 MenuItem(
                     if (r.per) MenuKind.PER else MenuKind.TEXT, listOf(row), r.size, r.bold, r.narrow, if (r.upright) -1 else r.align, at, if (r.upright) 90f else b.turn, ink, ground,

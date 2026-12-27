@@ -92,6 +92,43 @@ object OfflinePhotoPolicy {
         for (l in hint.countryLangs) cands.firstOrNull { it.from == l }?.let { return it }
         return cands.first()
     }
+
+    /** The target for the app's language [tag]: its primary code, and "zh_hant" where Chinese is written in traditional characters. */
+    fun targetOf(tag: String): String {
+        val rest = tag.split('-', '_').drop(1)
+        val traditional = PhotoLanguages.of(tag) == "zh" && rest.any { it.equals("hant", ignoreCase = true) || it.uppercase() in TRADITIONAL }
+        return if (traditional) "zh_hant" else PhotoLanguages.of(tag)
+    }
+
+    private val TRADITIONAL = setOf("TW", "HK", "MO")
+
+    /**
+     * The packs a photo in [script] goes through to reach [target] among [packs], in the order they run: one into
+     * English, and for a reader of another language one from English. English print takes only the second. Empty when
+     * the print is already in [target]; null when [packs] lack one. [known] is every pack there is: it names the
+     * languages the print is told between.
+     */
+    fun route(
+        script: OfflineScript, target: String, packs: List<OfflineAddonPack>, hint: LanguageHint = LanguageHint.NONE, known: List<OfflineAddonPack> = packs,
+    ): List<OfflineAddonPack>? {
+        val t = targetOf(target)
+        if (t == "en") return packFor(script, t, packs, hint)?.let { listOf(it) }
+        val source = sourceOf(script, t, hint, known)
+        if (source == t.substringBefore('_')) return emptyList()
+        val out = packs.firstOrNull { it.isTranslator && it.from == "en" && it.to == t } ?: return null
+        if (source == "en") return listOf(out)
+        val into = packFor(script, "en", packs, hint.copy(explicit = hint.explicit ?: source)) ?: return null
+        return listOf(into, out)
+    }
+
+    /** The language the print is taken to be in, for a reader of [target]: chosen as [packFor] chooses, English included. */
+    private fun sourceOf(script: OfflineScript, target: String, hint: LanguageHint, known: List<OfflineAddonPack>): String {
+        hint.explicit?.let { return it }
+        val own = known.filter { it.isTranslator && it.to == "en" && script.id in it.scripts }.map { it.from }
+        val candidates = if (script == OfflineScript.LATIN) own + "en" else own
+        OfflineLanguageScore.clearWinner(hint.lines, candidates)?.let { return it }
+        return hint.countryLangs.firstOrNull { it in candidates } ?: candidates.firstOrNull { it == "en" } ?: candidates.firstOrNull().orEmpty()
+    }
 }
 
 /** One recognized line in photo pixels, the reader's output before translation. */

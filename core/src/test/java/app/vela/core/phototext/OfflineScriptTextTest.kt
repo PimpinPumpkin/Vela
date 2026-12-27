@@ -117,7 +117,8 @@ class OfflineScriptTextTest {
         assertEquals("mt-ta-en", offer("IN", base + "mt-hi-en"))
         assertNull(offer("FR", base))
         assertNull(offer("JP", base))
-        assertNull(offer("RU", base, target = "de"))
+        assertEquals("mt-ru-en", offer("RU", base, target = "de"))
+        assertNull(offer("RU", base, target = "ru"))
     }
 
     @Test fun packsOfOneScriptShareTheirReader() {

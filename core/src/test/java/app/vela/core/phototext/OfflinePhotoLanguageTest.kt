@@ -198,9 +198,11 @@ class OfflinePhotoLanguageTest {
         assertEquals(catalog.packs.size, catalog.packs.map { it.id }.toSet().size)
         assertEquals("reader-ppocrv6s", catalog.reader!!.id)
         assertNotNull(catalog.pack("mt-ja-en"))
-        assertEquals(46, all.size)
+        assertEquals(46, all.count { it.to == "en" })
+        assertEquals(30, all.count { it.from == "en" })
         assertTrue(catalog.packs.flatMap { it.files }.all { it.url.startsWith("https://") && it.sha256.length == 64 })
-        assertTrue(all.all { it.to == "en" && it.license == "MPL-2.0" && it.label == it.label.trim() && it.label.endsWith(" to English") })
+        assertTrue(all.all { it.license == "MPL-2.0" && it.label == it.label.trim() })
+        assertTrue(all.all { if (it.to == "en") it.label.endsWith(" to English") else it.from == "en" && it.label.startsWith("English to ") })
         for (l in listOf("lt", "lv", "et", "pl", "cs", "sk", "hu", "ro", "hr", "sr", "sl", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi", "is", "tr", "id", "ms", "ca", "zh")) {
             assertEquals(l, 1, all.count { it.from == l })
         }
@@ -221,7 +223,7 @@ class OfflinePhotoLanguageTest {
         )
         for (p in all) p.readerFile?.let { assertEquals("reader-${p.scripts.single()}/rec.onnx", it.path) }
         assertTrue(all.none { "other" in it.scripts })
-        assertTrue(all.none { it.id.contains("hant") })
+        assertTrue(all.none { it.from.contains("hant") })
     }
 
     @Test fun serbianAndCroatianShareTheirModelFiles() {

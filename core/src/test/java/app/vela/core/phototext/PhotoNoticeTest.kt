@@ -29,7 +29,7 @@ class PhotoNoticeTest {
     }
 
     @Test fun aLanguageWithoutAPackSaysWhichOnesThereAre() {
-        val n = missing(setOf(reader), OfflineScript.JAPANESE, target = "fr")!!
+        val n = missing(setOf(reader), OfflineScript.JAPANESE, target = "kmr")!!
         assertNull(n.packId)
         assertTrue(n.covers.isNotEmpty())
     }
