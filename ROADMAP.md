@@ -708,6 +708,17 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Trips with stops
 
+- The stop search over the map (SPEC 4.11): seen on a phone on a standing drive in Davis, with the
+  bubbles and their minutes readable over the route, and panning the map at 59 to 68 pictures a
+  second while they show. Check on a drive that it stays smooth in moving traffic, and that the
+  minutes hold up against the arrival after Add stop.
+- The arrow stays above the bar and the stop search before the car is on the route (SPEC 4.7, the
+  pre-engage camera): seen on a phone on a standing drive. Start a real one on a parking lot, open the
+  search, close it, drive off.
+- A drive's map that has left the car and stands still is drawn at the drive's pace (SPEC 4.7, Frame
+  rate, dial `driveRest`): seen on an emulator only. On a phone, compare the pictures a second
+  (`debug.vela.fps`) and the processor time with the dial at 0 and 1, with the places up and on a map
+  panned away, and check that a pan or a pinch from rest starts at once.
 - A drive resumed after its process died keeps its stops, its saved route's points and its place
   destination (SPEC 4.4, `ResumeStops`): start a trip with a stop, kill the process, resume.
 - A stop offered by a tap while driving goes when the drive ends (SPEC 4.11), and the offer
@@ -796,8 +807,22 @@ Each says what a check would look at. Take one off the list when it has been see
   on a phone and the car screen.
 - In a turn the turn arrows keep their heads, and on Fiord and Black the drive hides the
   basemap's road names (SPEC 4.7b, 6.3).
-- The zoom gestures and their fling during a drive (`MapZoomGestures`): checked on the browse map
-  only.
+- The zoom gestures and their fling during a drive (`MapZoomGestures`), and the map zooming about the
+  arrow while the camera follows (`pinchFollows`, dial `pinchFollow`): seen on an emulator. Check on a
+  phone that a pinch feels tied to the fingers.
+- The even rate of a pinch, a drag and a fling on the browsed map, and the clock speed asked for
+  them (`GesturePace`, dials `gestureFps`, `gestureShowMs`, `gestureBoostMs`): unit tests and an
+  emulator, and one warm Pixel 8 Pro with all of them at 0 and at their defaults. Check each dial by
+  itself, a cool phone (a heat limit held the clocks down in all runs but one), and that the map
+  does not lag the fingers.
+- The arrow drawn by the map (`DriveArrowLayer`, dial `arrowInMap`) and the camera's frame rate
+  (`DriveFramePacer`, `MapDrawGate`, dials `driveFps`, `driveFpsSlow`, `driveGate`, `driveShowMs`,
+  `driveScreenHz`, `pinchFps`): unit tests and simulated drives on an emulator and a Pixel 8 Pro. Check
+  on a drive that the change between 60 and 30 steps a second cannot be seen, that the screen's change
+  of rate does not show, and that the arrow keeps its look through a change of map look.
+- Map sources with nothing in them taken out of the frame (`IdleSources`, dial `idleSources`): seen
+  on an emulator. Check on a phone that search pins, saved places, drawings, transit lines, cameras
+  and the route all show when they should.
 - Zoom to the next turn heading-up (#1122): a far turn off to the side kept inside the screen's
   sides (`NavFraming.withSide`), checked in unit tests and a simulated drive on an emulator. Check
   on a drive with a far exit round a curve, and on the car screen. "Turn toward the next turn"

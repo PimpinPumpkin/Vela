@@ -95,6 +95,11 @@ internal class GesturePace(private val gate: MapDrawGate, private val view: View
         gate.holdHand(0L)
     }
 
+    fun release() {
+        end()
+        if (Build.VERSION.SDK_INT >= 31) boost?.close()
+    }
+
     // Keep the callback for a followed pinch too. The drive camera handles pacing in that case.
     private val report: (Long) -> Unit = { ns ->
         if (ns <= 200_000_000L) {
@@ -110,6 +115,11 @@ private class GestureBoost(private val context: Context) {
     private var tid = 0
     private var targetNs = 0L
 
+    fun close() {
+        runCatching { session?.close() }
+        session = null
+    }
+
     fun drew(ns: Long) {
         val want = (AppTune.value("gestureBoostMs", 10.0).coerceIn(0.0, 100.0) * 1e6).toLong()
         if (want == 0L) return
@@ -118,7 +128,7 @@ private class GestureBoost(private val context: Context) {
             if (me != tid) {
                 tid = me
                 targetNs = want
-                session?.close()
+                close()
                 // The main thread's id is the process's: it moves the camera.
                 session = context.getSystemService(PerformanceHintManager::class.java)?.createHintSession(intArrayOf(me, Process.myPid()), want)
             }

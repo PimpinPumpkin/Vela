@@ -27,6 +27,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Both keep zooming after a quick flick, and a touch stops them.
 - A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
   "Smooth zoom" off goes back to the older gestures.
+- The map moves at an even rate under your fingers, and the phone speeds up for it at once.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
@@ -46,7 +47,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "House numbers" sets how far out numbers show. "Fill missing buildings" draws buildings the map
   lacks.
 - A blue dot with a heading cone, or a wide circle when the fix is approximate.
-- When the phone runs hot during a drive, the map draws at 30 frames a second to leave room for
+- When the phone runs warm during a drive, the map draws at 30 frames a second to leave room for
   the voice.
 - Driving with no route, the map turns heading-up and shows your speed and the limit. "Turn the
   map as you drive" off keeps it north-up, and two-finger rotation still works. The dot sits on
@@ -213,6 +214,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
   distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
   every turn.
+- Pinching during a drive zooms the map about the arrow while it keeps following the car.
+- A drive's map is plain: roads, parks and water, without the shading for shops, schools and pitches.
+- The drive's map shows about a kilometer of road ahead in town and more on a fast road, and looks at
+  the junction from above as you near a turn.
 - With a large display size or large text the turn card stays within a third of the screen, the
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,

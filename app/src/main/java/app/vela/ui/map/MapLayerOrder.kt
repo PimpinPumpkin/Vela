@@ -39,6 +39,7 @@ object MapLayerOrder {
     const val NAV_TURN = "vela-nav-turn"
     const val NAV_TURN_CARD = "vela-nav-turn-card"
     const val NAV_SHIELDS = "vela-nav-shields"
+    const val DRIVE_ARROW = "vela-nav-arrow"
     const val TURN_ARROWS_CASING = "vela-turn-arrows-casing"
     const val ROAD_SHIELD_US = "road_shield_us"
     const val EXIT_SHIELD = "vela-exit-shield"
@@ -180,8 +181,10 @@ object MapLayerOrder {
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
         Group("location", 185, setOf("vela-me-accuracy", "vela-me-accuracy-edge", "vela-me-arrow", "vela-me")),
-        Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
+        Group("on top", 190, setOf("vela-transit-prev-names", "vela-transit-prev-names-e", "vela-transit-prev-badges", "vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
         Group("car map marks", 190, CAR_MARKS.toSet()),
+        // The drive's own arrow, over everything the map draws.
+        Group("drive arrow", 200, setOf(DRIVE_ARROW)),
     )
 
     private val byId: Map<String, Group> = GROUPS.flatMap { g -> g.ids.map { it to g } }.toMap()
@@ -305,6 +308,9 @@ object MapLayerOrder {
 
     fun hillshade(stack: LayerStack): Slot =
         stack.layers.firstOrNull { it.id.startsWith("road") }?.id?.let { Slot.Below(it) } ?: Slot.Top
+
+    /** The top of the map: under the drive's arrow once a drive has added it. */
+    fun top(stack: LayerStack): Slot = stack.firstOf(DRIVE_ARROW)?.let { Slot.Below(it) } ?: Slot.Top
 
     /** The route line and its pieces: under every label, above the roads, bridges and buildings. */
     fun route(stack: LayerStack): Slot = firstLabel(stack)?.let { Slot.Below(it) } ?: Slot.Top

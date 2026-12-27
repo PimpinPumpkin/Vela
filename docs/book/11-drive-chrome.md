@@ -401,7 +401,8 @@ cut piece     NAV_CUT_M = 400 m under the arrow, slid forward about every 300 m
 The edge between driven and ahead is paint: the cut piece's `line-gradient`, which MapLibre bakes
 into 256 texels, 1.6 m each over 400 m. Per frame only that gradient changes. The cut is a ramp
 a little over a texel wide, so the edge glides from frame to frame; a hard edge can only sit on a
-texel's edge and would move behind the arrow in 1.6 m jumps. Moving geometry for
+texel's edge and would move behind the arrow in 1.6 m jumps. The gradient is written again once the
+arrow has moved 4 dp, which it covers. Moving geometry for
 the cut, even every 150 ms, drops a map frame each time and the whole map vibrates. A gradient
 over the whole route smears the cut across `routeLength / 256` meters.
 
@@ -425,9 +426,10 @@ over the whole route smears the cut across `routeLength / 256` meters.
 
 ### The arrow
 
-The arrow is a Compose overlay placed at its point's screen position right after each camera
-move. As a map symbol it landed on time or a frame late at random, because a source update is
-asynchronous and the camera move is not. Its position is a filtered estimate of meters along the
+The arrow is a layer of the map itself (`DriveArrowLayer`, MapLibre's location indicator), so it and
+the road under it are always from the same frame, whatever the map is doing. As an ordinary map
+symbol it landed on time or a frame late at random, because a source update is asynchronous and the
+camera move is not. Its position is a filtered estimate of meters along the
 route, fed by the fused position guidance steers by ([chapter 4](04-navigation.md)), and it is
 drawn on the route line itself. Its heading comes from a copy of
 the line with short median jogs straightened, so the arrow and the camera hold their heading
@@ -489,13 +491,14 @@ and scales down with a narrower screen, never under 0.4 of that: on an 800 by 48
 
 "Navigation icon" (Settings > Navigation) swaps the arrow for a car, a UFO, a pirate ship or a
 rubber duck, which in a drive are 3D (`ui/map/Puck3D.kt`): low-poly meshes for the car, UFO and
-ship, and a smooth, glossy duck ray cast per pixel on a worker thread. They are drawn at the
+ship, and a smooth, glossy duck ray cast per pixel on a worker thread. The app draws these over the
+map, placed at their point's screen position right after each camera move. They are drawn at the
 heading rounded to a quarter degree, so on a straight they are not redrawn every frame, and the
 shadow is built once. A tap on the arrow
 while navigating opens the same choice over the map; a pick shows at once and Cancel puts back
 the old one. The new icon replaces the map symbol's image in place, so the map does not reload.
 
-During a pinch or a pan the arrow stays the overlay, projected again every frame. Handing it to
+During a pinch or a pan a 3D icon stays the overlay, projected again every frame. Handing it to
 the map's own flat symbol for the gesture was tried: the car vanished for several frames at each
 end of a pinch on a Pixel 4a, so that swap sits behind a test dial, off.
 
@@ -522,6 +525,23 @@ Zoomed about the fingers, the map would carry the arrow off the screen. A pinch 
 The zoom gestures are Vela's own (`MapZoomGestures`): the fingers add to a pending zoom the camera
 takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera). With
 "Smooth zoom" off in Settings > Map they are MapLibre's.
+A map you browse with your fingers steps and is drawn 60 times a second, evenly, as Google Maps is
+(`GesturePace`), and 40 times on a fast screen when the phone cannot keep that up: an even 40 looks
+smoother than 50 that come one refresh apart, then three. Android is also asked for the clock speed
+that takes, for as long as the fingers are down and the map is flung.
+The camera steps 60 times a second, and 30 while the picture hardly moves, the phone is warm or the map
+is a picture-in-picture window (`DriveFramePacer`). Every step draws the whole map, and a 120 Hz screen would have it draw twice as
+often for a road that moves a third of a pixel a frame. MapLibre asks itself for the frames in between
+all the same, so its render thread is held after each one until the camera steps again (`MapDrawGate`).
+Each picture carries the time it is to be shown, a step's time and 17 ms after its step, so the gaps
+between pictures are even although some take longer to draw than others. The map also asks a faster
+screen to run at 60 Hz meanwhile, which makes every step a whole refresh and saves power.
+A pinch steps 60 times a second whatever the phone's temperature.
+A map that has left the car and stands still (the places of the stop search, the overview, a map panned
+away) is held back the same way (`RestingView`). Only the arrow moves on it, a pixel a second far out,
+and it is written again only once that shows.
+A drive also leaves the land-use shading (shops, plazas, pitches, school grounds) off the map
+(`DriveGround`): a driver does not read it, and it was a tenth of a frame's work.
 Pinching out flattens the camera, fully by zoom 12.5, and zooming back in past 15 tilts it
 again: tilted at 55 degrees, a view of a whole city reaches the horizon and stalled the map for
 up to a second on a Pixel 4a.

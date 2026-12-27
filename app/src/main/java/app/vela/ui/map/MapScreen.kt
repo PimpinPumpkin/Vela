@@ -6926,10 +6926,7 @@ private fun UpcomingSpeedBadge(
     }
 }
 
-/** Reads scale-bar state from an isolated [MutableState] so per-frame scale changes
- *  recompose only the scale bar, not the entire [MapScreen]. Bottom-left, 30 dp up (the OSM
- *  credit owns the strip under it), and above the free-drive speed box while that is drawn
- *  ([speedBoxLift]). */
+/** Bottom-left, above the OSM credit and the free-drive speed box ([speedBoxLift]). */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.ScaleBarReader(
     state: MutableState<Double>,
@@ -6939,7 +6936,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ScaleBarReader(
     // Drawn on the map, so it follows the MAP's theme (Settings > Appearance > Map), read here
     // rather than in MapScreen, which has no bytecode to spare (see PipNavOverlay).
     ScaleBar(
-        metersPerPixel = state.value,
+        metersPerPixel = state,
         dark = app.vela.ui.theme.isMapDark(),
         modifier = Modifier
             .align(Alignment.BottomStart)

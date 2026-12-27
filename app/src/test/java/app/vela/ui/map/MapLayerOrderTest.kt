@@ -181,16 +181,20 @@ class MapLayerOrderTest {
             return this
         }
 
-        fun preview(): Model { top("vela-route-bubbles", "symbol"); return this }
+        private fun onTop(id: String) = place(L(id, "symbol"), MapLayerOrder.top(stack))
+
+        fun preview(): Model { onTop("vela-route-bubbles"); return this }
 
         fun drive(): Model {
+            // The arrow's layer is added by the ticker's first frame, before or after the callouts.
+            top(MapLayerOrder.DRIVE_ARROW, "location-indicator")
             // ensureNavRoadLabels: the exit and turn callouts, the street callouts, the fade.
-            top("vela-nav-exit", "symbol")
-            top(MapLayerOrder.NAV_TURN, "symbol")
-            top(MapLayerOrder.NAV_TURN_CARD, "symbol")
+            onTop("vela-nav-exit")
+            onTop(MapLayerOrder.NAV_TURN)
+            onTop(MapLayerOrder.NAV_TURN_CARD)
             place(L(MapLayerOrder.NAV_LABELS, "symbol"), MapLayerOrder.callouts(stack))
             place(L(MapLayerOrder.NAV_LABELS_MINOR, "symbol"), MapLayerOrder.callouts(stack))
-            top("vela-nav-roadlabels-fade", "symbol")
+            onTop("vela-nav-roadlabels-fade")
             // ensureTurnArrows: edges, head edges, shafts, heads, each above the last.
             assertTrue(MapLayerOrder.turnArrowsNeedSeat(stack))
             var slot = MapLayerOrder.turnArrows(stack)
@@ -440,9 +444,9 @@ class MapLayerOrderTest {
         "VelaMapView.kt: id + ROUTE_OUTLINE_SUFFIX" to MapLayerOrder.ROUTE_PIECES.map { "$it-ol" },
         "VelaMapView.kt: id + ONEWAY_TWIN" to listOf("road_motorway-1w", "bridge_motorway_casing-1w", "tunnel_link-1w"),
         // ensureNavRoadLabels' layer(): the street callouts.
-        "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
+        "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-route-dash", "vela-route-dash-past", "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
         // The route's second copies, the turn arrow shafts, the drawn lines.
-        "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
+        "VelaMapView.kt: LineLayer(id" to MapLayerOrder.ROUTE_PIECES + listOf("vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),

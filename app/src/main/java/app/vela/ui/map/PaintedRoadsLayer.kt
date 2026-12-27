@@ -86,9 +86,9 @@ internal object PaintedRoadsLayer {
         })
         if (key != lastKey || style.getSource(SRC) == null) {
             clear(style)
-            style.addSource(GeoJsonSource(SRC, fc, GeoJsonOptions().withMaxZoom(18)))
+            style.addFedSource(SRC, GeoJsonOptions().withMaxZoom(18), fc)
             addLayers(style, SRC, null, dark)
-        } else style.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(fc)
+        } else style.feed(SRC, fc)
         lastMarks = marks; lastKey = key
     }
 

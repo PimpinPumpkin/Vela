@@ -875,6 +875,7 @@ class MapViewModel @Inject constructor(
             (appContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).addThermalStatusListener { st ->
                 app.vela.diag.TripNote.add("heat: " + listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(st) { "$st" })
                 app.vela.ui.map.HeatCap.hot.value = st >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+                app.vela.ui.map.HeatCap.warm = st >= android.os.PowerManager.THERMAL_STATUS_MODERATE
             }
         }
         viewModelScope.launch {

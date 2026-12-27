@@ -49,7 +49,9 @@ internal class MapDrawGate {
 
     val underHand get() = handNs > 0L
 
-    @Volatile var drew: ((Long) -> Unit)? = null
+    // Drain any in-flight report before the UI closes its hint session.
+    var drew: ((Long) -> Unit)? = null
+        set(value) = lock.withLock { field = value }
 
     fun attach(mapView: MapView): Boolean = runCatching {
         surfaceView = mapView.renderView as? SurfaceView

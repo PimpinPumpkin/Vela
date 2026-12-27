@@ -652,6 +652,9 @@ Once listed as dead and since fixed. Do not trust older notes that say otherwise
   longer cover the dead space. MapLibre and the reference Go reader read it.
 - Python's `http.server` for testing a PMTiles URL. It ignores Range and returns the whole
   body, and MapLibre crashes with "incorrect header check".
+- Hiding the names of small streets in a drive to save frame time. It saves none: with every street
+  name hidden the map's render thread ran 9.08 million instructions a frame on a Pixel 8 Pro against
+  9.07 with them. The time goes to the number of sources and layers (SPEC 6.3, MapLibre behavior).
 - Font inheritance at runtime in MapLibre. Not possible. The glyph pack is built ahead.
 
 ### Interface and voice

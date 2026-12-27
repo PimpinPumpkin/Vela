@@ -522,8 +522,18 @@ signed file the app fetches at launch (SPEC 11).
   arm that always goes first looks worse. Compare total frames over identical gestures.
 - A `withFrameNanos` loop needs an idle exit, and every write in it is change-gated. A parked
   drive must draw nothing.
-- Anything that must sit still on screen while the map moves is a Compose overlay projected
-  from the camera, not a GeoJSON symbol updated per frame.
+- Anything that moves with the drive's camera is a location indicator layer (`DriveArrowLayer`): its
+  place is paint, and lands in the camera's own frame. A GeoJSON symbol updated per frame lands late
+  at random. A Compose overlay projected from the camera is on another surface and can be a frame
+  apart from the map; it is for what the map cannot draw.
+- A map source costs CPU on every frame and at every zoom level crossed, empty or not. Make a GeoJSON
+  source with `Style.addFedSource` and feed it with `Style.feed`, which take an empty one out of the
+  frame; fed any other way it stays out with its data in it. One that holds little gets
+  `SPARSE_MAX_ZOOM`. A new source needs a reason not to share one.
+- A map drawn less often than the screen refreshes needs `MapDrawGate`. While the camera moves MapLibre
+  asks itself for every display frame, however rarely the app moves it.
+- A layer painted on every drive step calls `Layer.paintAtOnce` when it is made. Without it each paint
+  stacks a 300 ms ease of all the layer's properties on the ones still running.
 - Route geometry is never moved per frame. The moving cut is a paint change on a short piece.
 - An `alpha` below 1 on a `graphicsLayer` renders offscreen. Use
   `CompositingStrategy.ModulateAlpha`.

@@ -78,7 +78,7 @@ internal object BikeShareMapLayer {
             val empty = "vela-bikeshare-empty-$theme"
             if (style.getImage(full) == null) style.addImage(full, badge(context, if (dark || amoled) FILL_DARK else FILL_LIGHT))
             if (style.getImage(empty) == null) style.addImage(empty, badge(context, if (dark || amoled) EMPTY_DARK else EMPTY_LIGHT))
-            style.addSource(GeoJsonSource(SRC, fc, GeoJsonOptions().withMaxZoom(18)))
+            style.addFedSource(SRC, GeoJsonOptions().withMaxZoom(18), fc)
             val isEmpty = Expression.eq(Expression.get(EMPTY_PROP), Expression.literal(true))
             val layer = SymbolLayer(LAYER, SRC).apply {
                 setMinZoom(BikeShareStations.MIN_ZOOM.toFloat())
@@ -113,7 +113,7 @@ internal object BikeShareMapLayer {
             }
             style.place(layer, MapLayerOrder.bikeShare(StyleStack(style), below))
         } else {
-            style.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(fc)
+            style.feed(SRC, fc)
         }
         last = stations
         lastKey = key
