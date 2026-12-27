@@ -506,6 +506,12 @@ signed file the app fetches at launch (SPEC 11).
   the GPS fix rate is main-thread work.
 - `dumpsys gfxinfo` cannot see the map, which draws on its own GL thread. Use
   `debug.vela.fps` (read at map creation) and `scripts/map-fps.sh`.
+- How long a wait is, app against app: `scripts/speed/race.py` (a cold start to a drawn map, a drive
+  opened from a link), read off a film of the screen.
+- How even a zoom is: `scripts/jitter/zoom_trace.sh out.pb [app id]` traces scripted pinches over a
+  fixture city, and `scripts/jitter/zoom_frames.py out.pb` prints the share of pictures that came on
+  the screen's next step, a step late or later, and the render thread's time for each. `scripts/jitter/phone_session.sh`
+  compares two test copies in turns with them and removes both after.
 - `debug.vela.hide "<prefix or type:symbol>"` hides layers for bisecting.
 - Check thread CPU first: `adb shell top -H -b -n 2 -d 5 -p <pid> -o TID,%CPU,CMD`.
   MapLibre's native threads inherit the name of the Java thread that started them.
