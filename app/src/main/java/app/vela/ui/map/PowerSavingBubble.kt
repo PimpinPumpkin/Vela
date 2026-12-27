@@ -1,11 +1,16 @@
 package app.vela.ui.map
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import app.vela.ui.AppFont
 
 /**
  * The turn bubble of the power saving screen, one picture drawn to the measures of Google's (on a 720 px wide phone at 1.75 px a
@@ -20,10 +25,9 @@ internal object PowerSavingBubble {
     const val LIGHT_STROKE = 2.3f
     private const val RADIUS = 15f
     /** From the box's edge to the name. */
-    const val SIDE = 12.2f
-    private const val LIGHT_SIDE = 11.9f
-    private const val TEXT = 16.8f
-    private const val SQUEEZE = 1.003f
+    const val SIDE = 12.5f
+    private const val LIGHT_SIDE = 11.5f
+    private const val TEXT = 16.2f
     /** The name's baseline under the box's middle. */
     private const val BASELINE = 5.7f
     // The tail's outer corners, from the box's lower corner: up the side, out and down to the tip, along the bottom.
@@ -74,19 +78,23 @@ internal object PowerSavingBubble {
         }
     }
 
+    /** The app's own font, medium: the bubble is a picture, so it is asked for as a typeface. */
+    private fun face(context: Context): Typeface = runCatching {
+        createFontFamilyResolver(context).resolve(AppFont.family.value ?: FontFamily.Default, FontWeight.Medium).value as Typeface
+    }.getOrDefault(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+
     /** The name's paint at [density]. */
-    // Linear and subpixel text: the letters' widths are the font's own, not rounded to whole pixels, which moved a name by 4%.
-    fun paint(density: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    // Linear and subpixel text: the letters' widths are the font's own, not rounded to whole pixels.
+    fun paint(context: Context, density: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = face(context)
         textSize = TEXT * density
-        textScaleX = SQUEEZE
         color = PowerSavingMap.BUBBLE_EDGE
     }
 
     /** The bubble for [name]: [right] of its tip (the tail at its lower left) or left of it, [light] for a turn at a light. The
      *  tip is the picture's lower left corner, or its lower right one. */
-    fun bitmap(name: String, right: Boolean, light: Boolean, density: Float): Bitmap {
-        val paint = paint(density)
+    fun bitmap(context: Context, name: String, right: Boolean, light: Boolean, density: Float): Bitmap {
+        val paint = paint(context, density)
         val height = if (light) LIGHT_HEIGHT else HEIGHT
         val margin = if (light) LIGHT_SIDE else SIDE
         val width = paint.measureText(name) / density + 2 * margin

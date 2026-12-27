@@ -59,11 +59,14 @@ class PowerSavingMapTest {
         assertTrue(inner.first > tip.first && inner.second < tip.second)
     }
 
-    @Test fun onlyASquareTurnGetsTheWiderArrowHead() {
-        assertTrue(PowerSavingMap.squareTurn(0.0, 90.0))
-        assertTrue(PowerSavingMap.squareTurn(350.0, 260.0))
-        assertFalse(PowerSavingMap.squareTurn(0.0, 45.0))
-        assertFalse(PowerSavingMap.squareTurn(10.0, 190.0))
+    @Test fun theScreenLooksDownAtATurnNearAndUntilTheCarIsPastIt() {
+        assertTrue(NavFraming.nearTurn(true, 120.0, 11.0))
+        assertTrue(!NavFraming.nearTurn(true, 140.0, 11.0))
+        assertTrue(!NavFraming.nearTurn(false, 60.0, 11.0))
+        assertTrue(!NavFraming.nearTurn(true, 100.0, 27.8))
+        assertTrue(NavFraming.throughTurn(370.0, 365.0, 11.0))
+        assertTrue(!NavFraming.throughTurn(380.0, 365.0, 11.0))
+        assertTrue(!NavFraming.throughTurn(100.0, Double.NaN, 11.0))
     }
 
     @Test fun onlyTheDriveStaysOnTheBlackMap() {

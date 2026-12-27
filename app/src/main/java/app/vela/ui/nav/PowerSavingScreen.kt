@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,7 +50,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -59,11 +60,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,12 +90,10 @@ import app.vela.ui.map.MapUiState
 import kotlin.math.roundToInt
 
 private val CardColor = Color(0xFF131314)
-// Google's letters are a little taller and narrower than the phone's own: each line is set in the size that gives its height and
-// squeezed to its width.
-private fun narrow(by: Float) = TextStyle(textGeometricTransform = TextGeometricTransform(scaleX = by))
-private const val STREET_SP = 29.3f
-private const val STREET_END_SP = 16f
-private const val STREET_SQUEEZE = 0.853f
+// The card's street name as Google sets it: its size, the smaller street word, and the letters a little closer together.
+private const val STREET_SP = 26.25f
+private const val STREET_END_SP = 14f
+private const val STREET_SPACING_SP = -0.55f
 private val LaneDim = Color(0xFF717172)
 private val SpeedEdge = Color(0xFF5F6368)
 private val SpeedUnit = Color(0xFFBDC1C6)
@@ -350,12 +348,10 @@ private fun StepGlyph(m: Maneuver, sizeDp: Int) = Icon(
 @Composable
 private fun TurnRow(m: Maneuver, text: String, toTurn: Double, currentRef: String?) {
     Row(Modifier.heightIn(min = 90.dp).padding(end = 16.dp, top = 11.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Google's turn arrow is a little wider and lower than the glyph.
-        val turn = m.type == ManeuverType.TURN_LEFT || m.type == ManeuverType.TURN_RIGHT
-        Box(Modifier.width(85.dp).padding(start = 5.dp).graphicsLayer { if (turn) { scaleX = 1.04f; scaleY = 0.915f } }) { StepGlyph(m, 72) }
+        Box(Modifier.width(85.dp).padding(start = 5.dp)) { StepGlyph(m, 72) }
         Column {
             // The start ("Head north") has no distance.
-            if (m.type != ManeuverType.DEPART && toTurn >= 1.0) Text(formatDistance(toTurn), fontSize = 25.sp, style = narrow(0.825f), maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
+            if (m.type != ManeuverType.DEPART && toTurn >= 1.0) Text(formatDistance(toTurn), fontSize = 24.sp, maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
             val signs = TurnCard.signs(text, m.shieldRef, m.type, currentRef, rerouting = false)
             val exit = signs.firstOrNull { it.isExit }
             val street = if (exit == null) savingStreetName(m.type, m.road, m.ref) else null
@@ -374,7 +370,7 @@ private fun TurnRow(m: Maneuver, text: String, toTurn: Double, currentRef: Strin
                 var wrapped by remember(road) { mutableStateOf(false) }
                 if (road == null) Text(RoadNameShort.inText(text, null), fontSize = 22.sp, lineHeight = 27.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 else Text(
-                    roadHeadline(road, STREET_SP, if (wrapped) STREET_SP else STREET_END_SP), lineHeight = 32.sp, style = narrow(STREET_SQUEEZE), maxLines = 2,
+                    roadHeadline(road, STREET_SP, if (wrapped) STREET_SP else STREET_END_SP), lineHeight = 32.sp, letterSpacing = STREET_SPACING_SP.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (it.lineCount > 1) wrapped = true },
                 )
@@ -431,8 +427,10 @@ private fun BoxScope.BottomPart(state: MapUiState) {
             modifier = Modifier.fillMaxWidth().padding(start = if (showSpeed) 158.dp else 16.dp, end = 16.dp),
         )
         val left = state.nav.remainingDuration
-        Text(formatDuration(left), color = Color.White, fontSize = 28.sp, style = narrow(0.95f), maxLines = 1)
-        Text(formatDistance(state.nav.remainingDistance) + "  \u2022  " + formatArrivalClock(left), color = Color.White, fontSize = 17.sp, style = narrow(0.95f), maxLines = 1)
+        // The time in the face the app has for titles, as on Google's screen.
+        val titles = LocalTextStyle.current.copy(fontFamily = MaterialTheme.typography.titleLarge.fontFamily)
+        Text(formatDuration(left), color = Color.White, fontSize = 27.6.sp, style = titles, maxLines = 1)
+        Text(formatDistance(state.nav.remainingDistance) + "  \u2022  " + formatArrivalClock(left), color = Color.White, fontSize = 17.sp, maxLines = 1)
     }
     if (showSpeed) SpeedBoxes(
         state.mySpeed, state.speedLimitKmh ?: state.speedLimitOverlayKmh, moved.value,
@@ -457,8 +455,9 @@ private fun SpeedBoxes(speedMps: Float?, limitKmh: Double?, moved: Boolean, modi
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             val over = limit != null && !still && value > limit
-            Text("$value", color = if (over) Color(0xFFF28B82) else Color.White, fontSize = 25.sp, lineHeight = 29.sp, style = narrow(1.07f), fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(unit, color = SpeedUnit, fontSize = 12.sp, lineHeight = 14.sp, style = narrow(0.89f), fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.offset(y = (-3.3).dp))
+            // Google writes its speed in the phone's own font, not in its app font.
+            Text("$value", color = if (over) Color(0xFFF28B82) else Color.White, fontSize = 26.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Default, maxLines = 1)
+            Text(unit, color = SpeedUnit, fontSize = 11.25.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Default, maxLines = 1, modifier = Modifier.offset(y = (-3.3).dp))
         }
         if (limit == null || still) return@Row
         if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {

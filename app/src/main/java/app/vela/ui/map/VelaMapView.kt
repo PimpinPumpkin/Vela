@@ -2296,7 +2296,7 @@ fun VelaMapView(
         fun card(side: String, name: String): String? {
             if (PowerSavingMap.style) {
                 val id = "$NAV_TURN_CARD_IMG-$side"
-                style.addImage(id, PowerSavingBubble.bitmap(name, side != TurnCallout.LEFT, c?.control != null, d))
+                style.addImage(id, PowerSavingBubble.bitmap(context, name, side != TurnCallout.LEFT, c?.control != null, d))
                 return id
             }
             val ctl = c?.control ?: return null
@@ -2354,7 +2354,7 @@ fun VelaMapView(
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
         if (PowerSavingMap.style) {
             // Google keeps its bubble outside the bend and cuts a long name short, so there is no change of side here.
-            val paint = PowerSavingBubble.paint(d)
+            val paint = PowerSavingBubble.paint(context, d)
             var written = c.label
             while (true) {
                 runCatching {
@@ -4061,13 +4061,17 @@ fun VelaMapView(
                     // The power saving screen has a place of its own for the arrow, whatever the framing measured.
                     val savingFrame = savingHolder.value && !navNorthUpHolder.value && cam.height > cam.width
                     val navPad = if (savingFrame) PowerSavingMap.PAD else navPuck.framer.pad
-                    // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
+                    // At a turn the power saving screen looks down and comes closer (NavFraming.nearTurn); the eases below carry it.
+                    val atTurn = savingFrame && (NavFraming.throughTurn(navPuck.progressM, NavTurnTarget.leftAtM, navPuck.speed.toDouble()) ||
+                        NavFraming.nearTurn(NavTurnTarget.turn, NavTurnTarget.point?.let { t -> navPuck.drawn?.distanceTo(t) } ?: Double.NaN, navPuck.speed.toDouble()))
+                    // Tilt: north-up = flat; else a shove-set override wins over the turn's tilt and the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
+                        atTurn -> NavFraming.TURN_TILT
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), if (savingFrame) 0.0 else navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), if (savingFrame) 0.0 else navPuck.framer.zoomOffset) + (if (atTurn) NavFraming.TURN_ZOOM_IN else 0.0) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
@@ -8736,7 +8740,6 @@ private const val TURN_ARROW_HEAD_CASING_LAYER = "vela-turn-arrows-head-casing"
 private const val TURN_ARROW_HEAD_LAYER = "vela-turn-arrows-head"
 private const val TURN_ARROW_HEAD_CASING_IMG = "vela-turn-arrow-head-casing"
 private const val TURN_ARROW_HEAD_IMG = "vela-turn-arrow-head-fill"
-private const val TURN_ARROW_SQUARE = "-square" // the power saving screen's wider head, for a square turn
 // The arrow's width as shares of the blue line's at every zoom: its dark edge spans 72% and its
 // white 54%, so it sits inside the stripe with blue showing each side, as Google's does. Before,
 // a fixed 10 to 24 dp curve ran wider than the stripe from about z15 to z17.
@@ -8857,7 +8860,6 @@ private fun turnArrowFeatures(arrows: List<app.vela.core.nav.TurnArrowGeometry.A
         val end = a.points.last()
         val head = Feature.fromGeometry(Point.fromLngLat(end.lng, end.lat)).apply {
             addBooleanProperty("head", true); addNumberProperty("bearing", a.endBearingDeg)
-            if (PowerSavingMap.squareTurn(a.points[0].bearingTo(a.points[1]), a.endBearingDeg)) addBooleanProperty("square", true)
         }
         listOf(line, head)
     })
@@ -8874,10 +8876,6 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
         for (i in 0 until TURN_ARROW_NEAR) style.addSource(GeoJsonSource(turnArrowNearSrc(i), GeoJsonOptions().withLineMetrics(true)))
         if (style.getImage(TURN_ARROW_HEAD_IMG) == null) style.addImage(TURN_ARROW_HEAD_IMG, turnArrowHeadBitmap(edge = false))
         if (style.getImage(TURN_ARROW_HEAD_CASING_IMG) == null) style.addImage(TURN_ARROW_HEAD_CASING_IMG, turnArrowHeadBitmap(edge = true))
-        if (PowerSavingMap.style) {
-            style.addImage(TURN_ARROW_HEAD_IMG + TURN_ARROW_SQUARE, turnArrowHeadBitmap(edge = false, across = PowerSavingMap.ARROW_HEAD_WIDE))
-            style.addImage(TURN_ARROW_HEAD_CASING_IMG + TURN_ARROW_SQUARE, turnArrowHeadBitmap(edge = true, across = PowerSavingMap.ARROW_HEAD_WIDE))
-        }
     }
     // Seated directly above the topmost route piece, below the labels, and seated AGAIN when a
     // piece has come in above them since: the stretch ahead and the tail arrive with the drive,
@@ -8906,9 +8904,7 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
         fun head(id: String, img: String, src: String = TURN_ARROW_SRC, near: Boolean = false) = SymbolLayer(id, src)
             .withFilter(Expression.eq(Expression.get("head"), Expression.literal(true)))
             .withProperties(
-                if (!PowerSavingMap.style) PropertyFactory.iconImage(img) else PropertyFactory.iconImage(
-                    Expression.switchCase(Expression.has("square"), Expression.literal(img + TURN_ARROW_SQUARE), Expression.literal(img)),
-                ),
+                PropertyFactory.iconImage(img),
                 PropertyFactory.iconRotate(Expression.get("bearing")),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                 PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
@@ -9011,21 +9007,21 @@ private fun turnArrowHeadEdgeDp(): Float =
  * the white shaft, false the white triangle drawn over it. Built in dp with the screen's density
  * set on the bitmap, so the head keeps its size against the shaft on every screen.
  */
-private fun turnArrowHeadBitmap(edge: Boolean, across: Float = 1f): Bitmap {
+private fun turnArrowHeadBitmap(edge: Boolean): Bitmap {
     val dm = android.content.res.Resources.getSystem().displayMetrics
     val d = dm.density
     val e = turnArrowHeadEdgeDp()
     val fillW = TURN_ARROW_HEAD_W_DP - 2 * e
     val fillL = (fillW / 2) / kotlin.math.tan(Math.toRadians(TURN_ARROW_HEAD_TIP_DEG / 2.0)).toFloat()
     val pad = (TURN_ARROW_HEAD_PAD_DP + e) * d
-    val w = kotlin.math.ceil(fillW * across * d + 2 * pad).toInt()
+    val w = kotlin.math.ceil(fillW * d + 2 * pad).toInt()
     val h = kotlin.math.ceil(fillL * d + 2 * pad).toInt()
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { density = dm.densityDpi }
     val cx = w / 2f
     val base = h - pad
     // Started mid-base, so the rounding reaches every corner.
     val path = Path().apply {
-        moveTo(cx, base); lineTo(cx + fillW * across * d / 2, base); lineTo(cx, base - fillL * d); lineTo(cx - fillW * across * d / 2, base); close()
+        moveTo(cx, base); lineTo(cx + fillW * d / 2, base); lineTo(cx, base - fillL * d); lineTo(cx - fillW * d / 2, base); close()
     }
     Canvas(bmp).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         pathEffect = android.graphics.CornerPathEffect(TURN_ARROW_HEAD_ROUND_DP * d)

@@ -39,11 +39,6 @@ internal object PowerSavingMap {
     /** The turn arrow on the route is as wide as the stripe, edge and all, with a narrower white in it; its head's icon size. */
     const val ARROW_WHITE_DP = 11.5
     const val ARROW_HEAD = 2.2
-    /** Google's head on a square turn is wider across than one lying flat on the tilted map: how much wider ours is drawn there. */
-    const val ARROW_HEAD_WIDE = 1.35f
-
-    /** Whether the arrow turns about square: from [fromDeg] on to [toDeg]. */
-    fun squareTurn(fromDeg: Double, toDeg: Double): Boolean = kotlin.math.abs((toDeg - fromDeg + 540.0) % 360.0 - 180.0) in 75.0..105.0
     /** The arrow's length on the ground before and after the corner, meters: the same at every distance, as Google's. The head
      *  reaches about 5 m past the asked length, so on the screen these measure about 16 m before the corner and 20 after it. */
     const val ARROW_BEFORE_M = 16.0
@@ -166,8 +161,7 @@ internal object PowerSavingMap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.scale(size / 176f, size / 176f)
-        // A little flatter than round, so it lies on the tilted map as Google's does.
-        canvas.drawOval(24f, 27f, 152f, 149f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(204, 23, 23, 23) })
+        canvas.drawCircle(88f, 88f, 64f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(204, 23, 23, 23) })
         val arrow = Path().apply { moveTo(88f, 46.5f); lineTo(115.6f, 117f); lineTo(88f, 105.2f); lineTo(60.4f, 117f); close() }
         canvas.drawPath(
             arrow,
