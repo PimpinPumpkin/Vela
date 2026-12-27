@@ -303,6 +303,10 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                bingPlacePath = str("bingPlacePath", d.bingPlacePath)
+                    .takeIf(app.vela.core.data.BingPlaces::usablePath) ?: d.bingPlacePath,
+                bingReviewsPath = str("bingReviewsPath", d.bingReviewsPath)
+                    .takeIf(app.vela.core.data.BingSiteReviews::usablePath) ?: d.bingReviewsPath,
             )
         }.getOrNull()
 

@@ -229,6 +229,14 @@ object SearchParser {
         return counts.takeIf { it.sum() > 0 }?.reversed()
     }
 
+    /** The topics at `reviewTopics`: the label at [1], how many reviews mention it at [3][4]. One with
+     *  no label is dropped, a repeated one kept once, and a missing count stays null. */
+    internal fun reviewTopicsOf(e: JsonElement?): List<app.vela.core.model.ReviewTopic> =
+        (e as? JsonArray)?.mapNotNull { t ->
+            val label = t.at(1).str()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 } ?: return@mapNotNull null
+            app.vela.core.model.ReviewTopic(label, t.at(3, 4).int()?.takeIf { it >= 0 })
+        }?.distinctBy { it.label.lowercase() }?.take(10).orEmpty()
+
     private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
 
     /** The fuel price at [88][0], for a gas station only. Other places put other text there: a
@@ -282,6 +290,7 @@ object SearchParser {
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
             ratingHistogram = histogramOf(field("ratingHistogram")),
+            reviewTopics = reviewTopicsOf(field("reviewTopics")),
             priceText = field("priceText").str(),
             // Google's search response carries price as a dollar *range* ("$10–20" at
             // [1][4][2]), not the classic 1–4 level, so derive a comparable 1–4 from the
@@ -300,6 +309,7 @@ object SearchParser {
             actionUrl = field("actionUrl").str()?.takeIf { it.startsWith("http", ignoreCase = true) },
             actionLabel = field("actionLabel").str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 },
             phone = phone,
+            logoUrl = field("logo").str()?.takeIf { it.startsWith("https://") && it.contains("googleusercontent") },
             // Open/closed comes from the STATUS TEXT, matched against the request language's
             // keyword table (parseOpenNow) — the same string the user sees, so the color can
             // never contradict the words. The numeric "status codes" pinned 2026-07-03

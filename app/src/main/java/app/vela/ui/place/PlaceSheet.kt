@@ -16,16 +16,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -224,6 +220,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.vela.core.model.AboutSection
@@ -256,7 +253,10 @@ import java.util.Locale
 // directions panel, route chooser and steps list all match.
 /** Height the rating row occupies (its 6dp top pad plus a titleMedium line) - the slot held while
  *  a rated place's details are still loading, so the action pills below do not move when it lands. */
-private const val RATING_ROW_DP = 30f
+private const val RATING_ROW_DP = 21.7f
+
+/** The height of the pinned tab row, under which the Reviews tab's bar pins. */
+private const val PINNED_TABS_DP = 48
 
 private val SheetDark = SheetPalette.Dark
 private val SheetLight = SheetPalette.Light
@@ -348,10 +348,10 @@ fun PlaceSheet(
     // open-data category, address, phone, website and hours; user 2026-09-22) and Google's
     // listing replaces it in place. Only a section with NOTHING to show yet is a skeleton, and
     // only a section that was a skeleton fades in: text already on screen just updates.
-    val detailsSkeleton = resolving && place.category.isNullOrBlank() && place.hours.isEmpty()
-    val bodySkeleton = resolving && place.address.isNullOrBlank() && place.phone.isNullOrBlank() &&
-        place.website.isNullOrBlank() && place.hours.isEmpty()
-    val ratingReveal = rememberReveal(sheetKey, resolving)
+    val detailsSkeleton = detailsSkeletonShown(place, resolving)
+    val bodySkeleton = bodySkeletonShown(place, resolving)
+    val pointPlace = isPointPlace(place)
+    val ratingReveal = rememberReveal(sheetKey, resolving && !pointPlace)
     val detailsReveal = rememberReveal(sheetKey, detailsSkeleton)
     val bodyReveal = rememberReveal(sheetKey, bodySkeleton)
     var showListChooser by remember(sheetKey) { mutableStateOf(false) }
@@ -537,6 +537,8 @@ fun PlaceSheet(
     var placeTab by remember(place.id, initialTab) { mutableStateOf(initialTab) }
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
     var tabRowY by remember(place.id) { mutableStateOf(Float.MAX_VALUE) }
+    val reviewFilter = remember(place.id) { ReviewFilter() }
+    val reviewPin = remember(place.id) { ReviewBarPin() }
     var bodyY by remember { mutableStateOf(0f) }
     val tabScope = rememberCoroutineScope()
     // Landing minimized rescrolls the body to its top. The fold clamps most of a scrolled
@@ -652,6 +654,26 @@ fun PlaceSheet(
             bodyScroll.animateScrollTo(bodyScroll.maxValue)
         }
     }
+    // The save menu: the quick save, the lists, the note, the icon, the name, Home and Work; a drawn shape adds edit and
+    // delete. D-pad-first via VelaMenu (docs/dpad.md).
+    val saveItems: @Composable () -> Unit = {
+                    VelaMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
+                        // A drawn or imported line/area: it can be deleted from its list here.
+                        if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_edit)) { saveMenu = false; app.vela.ui.ShapeActions.edit?.invoke() }
+                        if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_delete)) { saveMenu = false; app.vela.ui.ShapeActions.delete?.invoke() }
+                        item(stringResource(if (isSaved) R.string.place_saved else R.string.place_save)) { saveMenu = false; onToggleSave() }
+                        if (!isParking) {
+                            item(stringResource(R.string.place_save_to_list)) { saveMenu = false; showListChooser = true }
+                            if (inAnyList) item(stringResource(R.string.place_edit_note)) { saveMenu = false; showNoteEditor = true }
+                            if (inAnyList || isSaved) item(stringResource(R.string.place_choose_icon)) { saveMenu = false; onChooseIcon() }
+                            if (isSaved || inAnyList) item(stringResource(R.string.mapscreen_menu_rename)) { saveMenu = false; showSavedRename = true }
+                        }
+                        item(stringResource(R.string.place_set_as_home)) { saveMenu = false; onSetShortcut(ShortcutKind.HOME) }
+                        item(stringResource(R.string.place_set_as_work)) { saveMenu = false; onSetShortcut(ShortcutKind.WORK) }
+                    }
+    }
+    var pillsBottomY by remember(place.id) { mutableStateOf(Float.MAX_VALUE) }
+    val stickyBar by remember(place.id) { derivedStateOf { pillsBottomY < bodyY && expandedState.value && !reviewsEngaged.value && !isParking } }
     Card(
         modifier
             .coversMap() // docs/dpad.md, map keys
@@ -674,7 +696,7 @@ fun PlaceSheet(
                 val p = measurable.measure(constraints.copy(minHeight = floorPx, maxHeight = cap))
                 layout(p.width, p.height) { p.place(0, 0) }
             },
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(containerColor = if (dark) SheetDark else SheetLight),
     ) {
@@ -709,16 +731,86 @@ fun PlaceSheet(
                         // detent on the fling velocity - same physics as dragging the body.
                         sheetDragGestures(dragBy = { dragSheetBy(it) }, settle = { settleFromVelocity(it) })
                     }
-                    .heightIn(min = 36.dp)
-                    .padding(vertical = 14.dp),
+                    .padding(top = 8.dp, bottom = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .size(width = 40.dp, height = 5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(dim.copy(alpha = 0.6f)),
-                )
+                Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(if (dark) Color(0xFF5E5E5E) else Color(0xFFC7C7C7)))
+            }
+            // The name and its circles stand over the body, which scrolls under them. A drag on them moves the sheet like the handle.
+            PlaceHeader(
+                title = if (resolving) place.name else pinSheetTitle(place, stringResource(R.string.mapvm_dropped_pin)),
+                place = place, sheetKey = sheetKey, parked = isParking, ink = ink, dark = dark,
+                oneLine = expandedState.value && !landscapeSheet && tabKeys.size > 1 && tabRowY < bodyY,
+                marked = marked, onSave = if (app.vela.core.search.UnlocatedPlaces.has(place)) null else { { saveMenu = true } }, saveMenu = saveItems,
+                share = { SharePill(place, circle = true) }, onClose = onClose,
+                logo = place.logoUrl.takeIf { landscapeSheet }, // Google draws none beside the name of an upright page
+                modifier = Modifier.pointerInput(singleDetent) {
+                    if (!singleDetent) sheetDragGestures(dragBy = { dragSheetBy(it) }, settle = { settleFromVelocity(it) })
+                },
+            )
+            // Quick-action pills FIRST: a highlighted Directions, then Start, Call, Save, Share and
+            // Website, right under the identity block so Directions is reachable WITHOUT scrolling
+            // (Google's order). The actual phone number / website domain are tappable detail rows
+            // lower down (below the hours), out of the way of the primary action.
+            // [bar] is the same row at the sheet's bottom edge once this one has scrolled away, Directions and Start as circles.
+            val pillRow: @Composable (Boolean) -> Unit = { bar ->
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, top = if (bar) 12.dp else 5.5.dp, bottom = if (bar) 4.dp else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A business that hides its address has no point to go to, and on Google's own page
+                // no Directions, Start or pin (`UnlocatedPlaces`). Saving it would star Google's
+                // stand-in point, so Save goes too.
+                val located = !app.vela.core.search.UnlocatedPlaces.has(place)
+                if (located) ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, circle = bar, onClick = onDirections)
+                // START, right beside Directions (issue #272). Directions opens the picker, whose
+                // own Start sits BELOW the route list - with three routes on a large-font screen
+                // that is off the bottom of the sheet, so the common case (just take me there)
+                // needed a scroll. Not offered for the parked car, where you are already at the
+                // start of the walk and "Directions" is the useful verb.
+                if (located && onStartNavigation != null && !isParking) {
+                    ActionPill(Sym.Navigation, stringResource(R.string.place_start), circle = bar, onClick = onStartNavigation)
+                }
+                if (isParking) {
+                    ActionPill(Sym.Delete, stringResource(R.string.place_clear_parking), onClick = onClearParking)
+                }
+                // Google's own action (Order online / Reserve a table / Book online) when parsed.
+                if (!place.actionLabel.isNullOrBlank() && place.actionUrl != null && !app.vela.ui.HideExternalLinks.on.value) {
+                    ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
+                    }
+                }
+                place.phone?.let { ph ->
+                    ActionPill(Sym.Call, stringResource(R.string.place_call)) {
+                        val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
+                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                    }
+                }
+                // Save opens the save menu, which hangs from the header's Save circle.
+                if (located) ActionPill(
+                    if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    stringResource(if (marked) R.string.place_saved else R.string.place_save),
+                ) { saveMenu = true }
+                SharePill(place)
+                if (!app.vela.ui.HideExternalLinks.on.value) {
+                    place.website?.let { site ->
+                        ActionPill(Sym.Language, stringResource(R.string.place_website)) {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
+                        }
+                    }
+                }
+                // Street View - opens the IN-APP panorama viewer (keyless tile-stitch + GL sphere,
+                // 2026-07-15). Not gated by HideExternalLinks anymore: it's a first-class in-app
+                // surface now, not a hand-off to Google's app. A tap loads the nearest pano; no
+                // coverage shows a brief "no Street View here" toast.
+                // Hidden without Google: the imagery is Google's, and a pill that always answers
+                // "no Street View here" is worse than no pill.
+                if (!app.vela.ui.GoogleFree.on.value) {
+                    ActionPill(Sym.Streetview, stringResource(R.string.place_street_view), onClick = onStreetView)
+                }
+            }
             }
             Box(Modifier.onGloballyPositioned { bodyY = it.positionInWindow().y }) {
             Column(
@@ -740,145 +832,9 @@ fun PlaceSheet(
                     // Inert (enabled=false) whenever the full body is showing.
                     .dpadHighlight(RoundedCornerShape(20.dp))
                     .clickable(enabled = minimizedState.value && !singleDetent) { minimizedState.value = false }
-                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    // Room for the bar of actions while it is up.
+                    .padding(start = 20.dp, end = 20.dp, bottom = if (stickyBar) 77.dp else 20.dp),
             ) {
-            // Photo hero at the top (Google-style); tap one to open the full gallery.
-            // Hidden entirely when "Load photos" is off (the fetch is skipped too, but the
-            // search response can seed a preview photo — don't show it either).
-            app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
-            // Most transit stops have NO photos, so the pulsing placeholder tiles read as a perpetual
-            // loading animation for nothing (user 2026-07-13) - suppress the shimmer for transit places
-            // entirely; if the fetch does land photos, the row simply appears with them.
-            val transitNoShimmer = stopDepartures != null || stopDeparturesLoading ||
-                place.category?.lowercase()?.let { c ->
-                    listOf("station", "stop", "transit", "transport", "hub", "bus", "subway", "metro", "tram", "rail", "ferry", "terminal", "platform").any { it in c }
-                } == true
-            // RESERVE the strip's slot from the FIRST frame for a place that is going to have
-            // photos. The gallery scrape only raises photosLoading once the details land (a place
-            // tapped on the map arrives with no rating, so it does not read as photo-worthy yet),
-            // so the strip used to appear a second or two in and shove the action pills ~122dp
-            // down the screen - right as the user was reaching for Directions (user 2026-09-18).
-            // A named business will almost always have a gallery, so a CATEGORY is the signal: an
-            // address or a dropped pin has none, and reserving there would hold a placeholder for
-            // nothing. Deliberately NOT keyed on the feature id - a place tapped on Vela's own
-            // places layer carries no Google id until the details land, which is exactly the case
-            // the slot is for.
-            val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
-            if (onShowPhotos != null) {
-                FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
-                    Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.place_show_photos))
-                }
-            } else if (app.vela.ui.LoadPhotos.on.value &&
-                (place.photoUrls.isNotEmpty() || ((photosLoading || photosExpected) && !transitNoShimmer))
-            ) {
-                // (The All/Menu category chips that used to sit here are gone — the Menu TAB is
-                // the menu surface now, and the other categories read as noise; user 2026-07-10.)
-                val shown = remember(place.photoUrls) { place.photoUrls.indices.toList() }
-                // Each tile asks for a photo its own size, not the gallery's 1024 px: ten of those at
-                // once on a slow link all ran out of time together and the strip stayed gray.
-                val stripPx = photoWidthPx(152.dp)
-                LazyRow(
-                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(shown, key = { it }) { i ->
-                        PlacePhoto(
-                            url = place.photoUrls[i].atWidth(stripPx),
-                            contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            modifier = Modifier
-                                .size(width = 152.dp, height = 110.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(dim.copy(alpha = 0.2f))
-                                .dpadHighlight(RoundedCornerShape(12.dp))
-                                .clickable { galleryStart = i },
-                        )
-                    }
-                    // First batch only (a place tap stops the gallery walk at a handful): the rest is
-                    // one tap away, and costs Google contact only when someone wants it.
-                    if (morePhotos && !photosLoading && place.photoUrls.isNotEmpty()) {
-                        item(key = "more") {
-                            Box(
-                                Modifier
-                                    .size(width = 110.dp, height = 110.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(dim.copy(alpha = 0.12f))
-                                    .dpadHighlight(RoundedCornerShape(12.dp))
-                                    .clickable(onClick = onMorePhotos),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Sym.PhotoLibrary, contentDescription = null, tint = dim)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(stringResource(R.string.place_more_photos), style = MaterialTheme.typography.labelLarge, color = ink)
-                                }
-                            }
-                        }
-                    }
-                    // The full gallery scrapes in the background a beat after the sheet opens —
-                    // pulse placeholder tiles so it reads as "more photos loading", not "done".
-                    if ((photosLoading || photosExpected) && !transitNoShimmer) {
-                        item { PhotoShimmerTile(dim) }
-                        if (place.photoUrls.isEmpty()) {
-                            item { PhotoShimmerTile(dim) }
-                            item { PhotoShimmerTile(dim) }
-                        }
-                    }
-                }
-            }
-            }
-            // spacedBy keeps the circled header buttons from touching now that they carry
-            // visible backgrounds (Google's circles have the same small gaps).
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isParking) {
-                    Icon(
-                        Sym.DirectionsCar,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp).padding(end = 2.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                // A very long name (CJK businesses especially) clips at 2 lines, so a TAP toggles the
-                // full name and a LONG-PRESS copies it (issue #169). D-pad: the name is a focus stop
-                // with a ring, OK toggles; copying rides the share menu's "Copy name" item (the key
-                // alternative the long-press gesture needs, docs/dpad.md).
-                var nameExpanded by remember(sheetKey) { mutableStateOf(false) }
-                fun copyName() {
-                    copyText(context, place.name, R.string.place_name_copied)
-                }
-                Text(
-                    place.name,
-                    // titleLarge (22sp) not headlineSmall (24sp) so a longer name ("Starbucks Coffee
-                    // Company") fits two lines beside the Save/Share/⋮/✕ icons instead of ellipsizing.
-                    style = MaterialTheme.typography.titleLarge,
-                    // Medium weight, a step under bold, as Google's place sheet sets the name: bold
-                    // read heavy next to the rating and category lines, regular read thin.
-                    fontWeight = FontWeight.Medium,
-                    color = ink,
-                    maxLines = if (nameExpanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .dpadHighlight(RoundedCornerShape(8.dp))
-                        .focusable()
-                        .onKeyEvent { ev ->
-                            if (ev.type == KeyEventType.KeyDown &&
-                                (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                            ) { nameExpanded = !nameExpanded; true } else false
-                        }
-                        .pointerInput(place.id) {
-                            detectTapGestures(
-                                onTap = { nameExpanded = !nameExpanded },
-                                onLongPress = { copyName() },
-                            )
-                        },
-                )
-                // Only the X up here: Save and Share are pills in the action row (issue #830).
-                HeaderCircleButton(Sym.Close, stringResource(R.string.place_close), dim, dim, onClick = onClose)
-            }
-
             // WHERE THIS ROW CAME FROM, for a tapped map place that is not (yet) a Google listing
             // (user 2026-09-22): Overture, AllThePlaces (with the chain's spider) or
             // OpenStreetMap, so a place that never links says which dataset to fix. An OSM row
@@ -907,38 +863,40 @@ fun PlaceSheet(
                     ),
                 )
             }
+            // Who filled what the place's own source left empty (Bing, SPEC 5.9).
+            place.detailsFrom?.takeIf { !resolving }?.let { from ->
+                Text(
+                    stringResource(R.string.place_details_from, from),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = dim.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             // The rating row is the other thing that lands late above the action pills, and it is
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here
             // because the fetch that would have brought a rating has already finished.
-            if (resolving) {
-                SheetSkeleton(dim, listOf(128.dp), height = 16.dp, top = 10.dp)
+            if (resolving && !pointPlace) {
+                Box(Modifier.height(RATING_ROW_DP.dp), contentAlignment = Alignment.CenterStart) {
+                    SheetSkeleton(dim, listOf(128.dp), height = 16.dp, top = 0.dp)
+                }
             } else if (place.rating == null && detailsLoading && !place.category.isNullOrBlank()) {
                 Spacer(Modifier.height(RATING_ROW_DP.dp))
             }
             if (place.rating != null && !resolving) {
-                Row(Modifier.padding(top = 6.dp).then(ratingReveal), verticalAlignment = Alignment.CenterVertically) {
-                    // Google leads with a bold rating number; keep it prominent.
-                    Text(
-                        String.format(Locale.US, "%.1f", place.rating),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = ink,
-                    )
-                    RatingStars(place.rating!!, modifier = Modifier.padding(horizontal = 5.dp))
-                    place.reviewCount?.let {
-                        Text("($it)", style = MaterialTheme.typography.bodyMedium, color = dim)
-                    }
+                Row(Modifier.heightIn(min = RATING_ROW_DP.dp).then(ratingReveal), verticalAlignment = Alignment.CenterVertically) {
+                    Text(String.format(Locale.US, "%.1f", place.rating), style = PlaceType.header, color = dim)
+                    RatingStars(place.rating!!, modifier = Modifier.padding(horizontal = 4.dp), starSize = 14.dp)
+                    place.reviewCount?.let { Text("($it)", style = PlaceType.header, color = dim) }
                 }
             }
             app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
-            if (detailsSkeleton) SheetSkeleton(dim, listOf(196.dp, 150.dp), top = 8.dp)
+            if (detailsSkeleton) SheetSkeleton(dim, if (pointPlace) listOf(176.dp) else listOf(196.dp, 150.dp), top = 8.dp)
             else Column(detailsReveal) {
-            // Distance (when the place came from a located search) + price +
-            // category on their own line so a long category ("Hamburger restaurant")
+            // Price + category + distance (when the place came from a located search)
+            // on their own line so a long category ("Hamburger restaurant")
             // doesn't wrap mid-word next to the stars; ellipsized if huge.
             val rest = listOfNotNull(
-                place.distanceMeters?.let { formatDistance(it) },
                 // The parked car: how long ago, in the phone's words ("2 hours ago").
                 if (isParking) app.vela.ui.ParkingActions.parkedAt?.invoke()?.takeIf { it > 0L }?.let {
                     android.text.format.DateUtils.getRelativeTimeSpanString(
@@ -947,30 +905,27 @@ fun PlaceSheet(
                 } else null,
                 place.priceText,
                 place.category,
+                place.distanceMeters?.let { formatDistance(it) },
             )
             if (rest.isNotEmpty()) {
                 Text(
                     // Each part isolated, so "496 m" and an English category keep their order in
                     // a right-to-left language.
-                    rest.joinToString("  ·  ") { app.vela.ui.nav.bidiIsolate(it) },
-                    style = MaterialTheme.typography.bodyMedium,
+                    rest.joinToString(" · ") { app.vela.ui.nav.bidiIsolate(it) },
+                    style = PlaceType.header,
                     color = dim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
             // Dropped-pin coordinates — when a tapped/held point did NOT snap to a street address (an
             // arbitrary spot, a bare road, or a failed reverse-geocode), surface the lat/lng PROMINENTLY
             // right under the name, Google-style, alongside the road name we already carry in the address
             // row below. A house-numbered snap ("123 F St") or a real business POI shows its address
-            // instead, so this doesn't clutter those. Tappable to copy. Detect the snap by the name's
-            // first token being a pure-digit house number (a numbered street like "128th St" keeps its
-            // "th", so it reads as unsnapped and correctly shows coordinates).
-            val isDroppedPin = place.id.startsWith("pin:")
-            val snappedToAddress = place.name.substringBefore(' ')
-                .let { it.isNotEmpty() && it.all(Char::isDigit) } && place.name.contains(' ')
-            if (isDroppedPin && !snappedToAddress) {
+            // instead, so this doesn't clutter those. Tappable to copy. A house number stands in front of
+            // the street or behind it; a numbered street like "128th St" has none and shows coordinates.
+            // Not while the point is looked up, when they would show and go again.
+            if (place.id.startsWith("pin:") && !resolving && !app.vela.core.data.PinTitle.hasHouseNumber(place.name)) {
                 val coords = "%.5f, %.5f".format(Locale.US, place.location.lat, place.location.lng)
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp))
@@ -991,10 +946,9 @@ fun PlaceSheet(
                 // like before we parsed this).
                 Text(
                     stringResource(R.string.place_permanently_closed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFD93838),
-                    modifier = Modifier.padding(top = 4.dp),
+                    style = PlaceType.header,
+                    fontWeight = FontWeight.Medium,
+                    color = PlaceLook.closedHeader(dark),
                 )
             }
             if (place.temporarilyClosed && !place.permanentlyClosed) {
@@ -1003,10 +957,9 @@ fun PlaceSheet(
                 // place will open then, which is exactly the misleading state the closure overrides).
                 Text(
                     stringResource(R.string.place_temporarily_closed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFD93838),
-                    modifier = Modifier.padding(top = 4.dp),
+                    style = PlaceType.header,
+                    fontWeight = FontWeight.Medium,
+                    color = PlaceLook.closedHeader(dark),
                 )
             }
             // Google's live status STRING is PRIMARY: it's the only source that knows an owner-set
@@ -1034,14 +987,14 @@ fun PlaceSheet(
                 val parts = status.split(Regex("\\s*[·⋅]\\s*"), limit = 2)
                 val statusInk = app.vela.ui.themedStatusColor(status, demoStatus?.second ?: place.openNow)
                 val annotated = buildAnnotatedString {
-                    withStyle(SpanStyle(color = statusInk, fontWeight = FontWeight.Bold)) {
+                    withStyle(SpanStyle(color = statusInk)) {
                         append(parts[0])
                     }
                     if (parts.size > 1) {
-                        withStyle(SpanStyle(color = ink)) { append("  ·  ${parts[1]}") }
+                        withStyle(SpanStyle(color = dim)) { append(" · ${parts[1]}") }
                     }
                 }
-                Text(annotated, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                Text(annotated, style = PlaceType.header)
             }
             // Holiday / special hours callout (Google shows these prominently — e.g. "Independence
             // Day · Hours might differ" — not just buried on one day's row). The parser tags the
@@ -1065,92 +1018,105 @@ fun PlaceSheet(
             }
             }
             }
-            // Quick-action pills FIRST: a highlighted Directions, then Start, Call, Save, Share and
-            // Website, right under the identity block so Directions is reachable WITHOUT scrolling
-            // (Google's order). The actual phone number / website domain are tappable detail rows
-            // lower down (below the hours), out of the way of the primary action.
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(Modifier.bleed(20.dp).onGloballyPositioned { pillsBottomY = it.positionInWindow().y + it.size.height }) { pillRow(false) }
+
+            // Photo hero at the top (Google-style); tap one to open the full gallery.
+            // Hidden entirely when "Load photos" is off (the fetch is skipped too, but the
+            // search response can seed a preview photo: that is not shown either).
+            app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
+            // Most transit stops have NO photos, so the pulsing placeholder tiles read as a perpetual
+            // loading animation for nothing (user 2026-07-13) - suppress the shimmer for transit places
+            // entirely; if the fetch does land photos, the row simply appears with them.
+            val transitNoShimmer = stopDepartures != null || stopDeparturesLoading ||
+                place.category?.lowercase()?.let { c ->
+                    listOf("station", "stop", "transit", "transport", "hub", "bus", "subway", "metro", "tram", "rail", "ferry", "terminal", "platform").any { it in c }
+                } == true
+            // RESERVE the strip's slot from the FIRST frame for a place that is going to have
+            // photos. The gallery scrape only raises photosLoading once the details land (a place
+            // tapped on the map arrives with no rating, so it does not read as photo-worthy yet),
+            // so the strip used to appear a second or two in and shove the action pills ~122dp
+            // down the screen - right as the user was reaching for Directions (user 2026-09-18).
+            // A named business will almost always have a gallery, so a CATEGORY is the signal: an
+            // address or a dropped pin has none, and reserving there would hold a placeholder for
+            // nothing. Deliberately NOT keyed on the feature id - a place tapped on Vela's own
+            // places layer carries no Google id until the details land, which is exactly the case
+            // the slot is for.
+            val photosExpected = !pointPlace && ((detailsLoading && !place.category.isNullOrBlank()) || resolving)
+            if (onShowPhotos != null) {
+                FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(top = 16.dp).dpadHighlight(CircleShape)) {
+                    Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.place_show_photos))
+                }
+            } else if (app.vela.ui.LoadPhotos.on.value &&
+                (place.photoUrls.isNotEmpty() || ((photosLoading || photosExpected) && !transitNoShimmer))
             ) {
-                // A business that hides its address has no point to go to, and on Google's own page
-                // no Directions, Start or pin (`UnlocatedPlaces`). Saving it would star Google's
-                // stand-in point, so Save goes too.
-                val located = !app.vela.core.search.UnlocatedPlaces.has(place)
-                if (located) ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
-                // START, right beside Directions (issue #272). Directions opens the picker, whose
-                // own Start sits BELOW the route list - with three routes on a large-font screen
-                // that is off the bottom of the sheet, so the common case (just take me there)
-                // needed a scroll. Not offered for the parked car, where you are already at the
-                // start of the walk and "Directions" is the useful verb.
-                if (located && onStartNavigation != null && !isParking) {
-                    ActionPill(Sym.Navigation, stringResource(R.string.place_start), onClick = onStartNavigation)
+                // (The All/Menu category chips that used to sit here are gone: the Menu TAB is
+                // the menu surface now, and the other categories read as noise; user 2026-07-10.)
+                val shown = remember(place.photoUrls) { place.photoUrls.indices.toList() }
+                // Each tile asks for a photo its own size, not the gallery's 1024 px: ten of those at
+                // once on a slow link all ran out of time together and the strip stayed gray.
+                val photoW = if (landscapeSheet) 142.dp else ((LocalConfiguration.current.screenWidthDp - 40) * 0.69f).dp
+                val photoH = if (landscapeSheet) 134.dp else photoW * 1.25f
+                val pairW = if (landscapeSheet) photoW else photoW * 0.775f
+                val stripPx = photoWidthPx(photoW)
+                val corner = RoundedCornerShape(PlaceLook.PHOTO_CORNER)
+                val tile: @Composable (Int, androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { i, w, h ->
+                    PlacePhoto(
+                        url = place.photoUrls[i].atWidth(stripPx),
+                        contentDescription = stringResource(R.string.place_photo_number, i + 1),
+                        modifier = Modifier.size(width = w, height = h).clip(corner).background(dim.copy(alpha = 0.2f))
+                            .dpadHighlight(corner).clickable { galleryStart = i },
+                    )
                 }
-                if (isParking) {
-                    ActionPill(Sym.Delete, stringResource(R.string.place_clear_parking), onClick = onClearParking)
-                }
-                // Google's own action (Order online / Reserve a table / Book online) when parsed.
-                if (!place.actionLabel.isNullOrBlank() && place.actionUrl != null && !app.vela.ui.HideExternalLinks.on.value) {
-                    ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
-                    }
-                }
-                place.phone?.let { ph ->
-                    ActionPill(Sym.Call, stringResource(R.string.place_call)) {
-                        val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
-                    }
-                }
-                // Save and Share are pills here and nowhere else, Google's layout (issue #830,
-                // after #814 did the same for the route picker). Save opens the save menu: the
-                // quick save, the lists, the note, the icon, the name, Home and Work; a drawn shape
-                // adds edit and delete. Filled for a place in any list too. D-pad-first via
-                // VelaMenu (docs/dpad.md).
-                if (located) Box {
-                    ActionPill(
-                        if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                        stringResource(if (marked) R.string.place_saved else R.string.place_save),
-                    ) { saveMenu = true }
-                    VelaMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
-                        // A drawn or imported line/area: it can be deleted from its list here.
-                        if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_edit)) { saveMenu = false; app.vela.ui.ShapeActions.edit?.invoke() }
-                        if (place.id.startsWith("shape:")) item(stringResource(R.string.draw_delete)) { saveMenu = false; app.vela.ui.ShapeActions.delete?.invoke() }
-                        item(stringResource(if (isSaved) R.string.place_saved else R.string.place_save)) { saveMenu = false; onToggleSave() }
-                        if (!isParking) {
-                            item(stringResource(R.string.place_save_to_list)) { saveMenu = false; showListChooser = true }
-                            if (inAnyList) item(stringResource(R.string.place_edit_note)) { saveMenu = false; showNoteEditor = true }
-                            if (inAnyList || isSaved) item(stringResource(R.string.place_choose_icon)) { saveMenu = false; onChooseIcon() }
-                            if (isSaved || inAnyList) item(stringResource(R.string.mapscreen_menu_rename)) { saveMenu = false; showSavedRename = true }
-                        }
-                        item(stringResource(R.string.place_set_as_home)) { saveMenu = false; onSetShortcut(ShortcutKind.HOME) }
-                        item(stringResource(R.string.place_set_as_work)) { saveMenu = false; onSetShortcut(ShortcutKind.WORK) }
-                    }
-                }
-                SharePill(place)
-                if (!app.vela.ui.HideExternalLinks.on.value) {
-                    place.website?.let { site ->
-                        ActionPill(Sym.Language, stringResource(R.string.place_website)) {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
+                // The first photo large, the rest two high beside it, off the sheet's edge. In landscape one row of equal tiles.
+                LazyRow(
+                    Modifier.bleed(20.dp).fillMaxWidth().padding(top = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (shown.isNotEmpty()) item(key = 0) { tile(0, photoW, photoH) }
+                    val rest = shown.drop(1).chunked(if (landscapeSheet) 1 else 2)
+                    items(rest, key = { it.first() }) { pair ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { i -> tile(i, pairW, if (pair.size == 1) photoH else (photoH - 8.dp) / 2) }
                         }
                     }
-                }
-                // Street View - opens the IN-APP panorama viewer (keyless tile-stitch + GL sphere,
-                // 2026-07-15). Not gated by HideExternalLinks anymore: it's a first-class in-app
-                // surface now, not a hand-off to Google's app. A tap loads the nearest pano; no
-                // coverage shows a brief "no Street View here" toast.
-                // Hidden without Google: the imagery is Google's, and a pill that always answers
-                // "no Street View here" is worse than no pill.
-                if (!app.vela.ui.GoogleFree.on.value) {
-                    ActionPill(Sym.Streetview, stringResource(R.string.place_street_view), onClick = onStreetView)
+                    // First batch only (a place tap stops the gallery walk at a handful): the rest is
+                    // one tap away, and costs Google contact only when someone wants it.
+                    if (morePhotos && !photosLoading && place.photoUrls.isNotEmpty()) {
+                        item(key = "more") {
+                            Box(
+                                Modifier
+                                    .size(width = 110.dp, height = photoH)
+                                    .clip(corner)
+                                    .background(dim.copy(alpha = 0.12f))
+                                    .dpadHighlight(corner)
+                                    .clickable(onClick = onMorePhotos),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Sym.PhotoLibrary, contentDescription = null, tint = dim)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(stringResource(R.string.place_more_photos), style = MaterialTheme.typography.labelLarge, color = ink)
+                                }
+                            }
+                        }
+                    }
+                    // The full gallery scrapes in the background a beat after the sheet opens:
+                    // pulse placeholder tiles so it reads as "more photos loading", not "done".
+                    if ((photosLoading || photosExpected) && !transitNoShimmer) {
+                        if (place.photoUrls.isEmpty()) item { PhotoShimmerTile(dim, photoW, photoH) }
+                        item { PhotoShimmerTile(dim, pairW, photoH) }
+                    }
                 }
             }
-
+            }
             app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
             // While the tap is still being looked up on Google the body is a skeleton, so the
             // sheet reads as "loading the listing" instead of showing the bare label's half-empty
             // body and then jumping when the listing lands (user 2026-09-22).
-            if (bodySkeleton) SheetSkeleton(dim, listOf(260.dp, 220.dp, 240.dp, 180.dp), gap = 18.dp, top = 18.dp)
+            if (bodySkeleton) { if (pointPlace) PinSkeleton(dim) else OverviewSkeleton(dim) }
             else Column(bodyReveal) {
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
@@ -1163,7 +1129,7 @@ fun PlaceSheet(
                 resolving = resolving, selectedKey = placeTab, onSelect = { placeTab = it },
                 onTabs = { tabKeys = it }, onTabRowY = { tabRowY = it },
                 photosLoading = photosLoading, morePhotos = morePhotos, onMorePhotos = onMorePhotos, onPhotoCategories = onPhotoCategories,
-                photosHeld = onShowPhotos != null,
+                photosHeld = onShowPhotos != null, reviewFilter = reviewFilter, reviewPin = reviewPin,
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
@@ -1202,9 +1168,9 @@ fun PlaceSheet(
                 ) {
                     place.similarPlaces.forEach { s ->
                         Column(
-                            Modifier.width(150.dp).clip(RoundedCornerShape(12.dp))
-                                .background(dim.copy(alpha = 0.10f))
-                                .dpadHighlight(RoundedCornerShape(12.dp))
+                            Modifier.width(150.dp).clip(RoundedCornerShape(PlaceLook.PHOTO_CORNER))
+                                .background(PlaceLook.tile(dark))
+                                .dpadHighlight(RoundedCornerShape(PlaceLook.PHOTO_CORNER))
                                 .clickable { onOpenSimilar(s) }
                                 .padding(12.dp),
                         ) {
@@ -1248,21 +1214,6 @@ fun PlaceSheet(
                     )
                 }
             }
-            place.fullAddress()?.let { addr ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp))
-                        .copyOnLongPress(addr, R.string.place_address_copied),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Sym.Place, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(addr, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { copyText(context, addr, R.string.place_address_copied) }) {
-                        Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_address), tint = dim, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
             // A closed POI, for good or for now, already says so in red above, so "Hours not
             // listed" is not said beneath it: Google sends no hours for either.
             // The list owner's personal note, carried over from an imported Google Maps list
@@ -1287,53 +1238,40 @@ fun PlaceSheet(
             val isTransitStop = stopDepartures != null || stopDeparturesLoading || place.category?.lowercase()?.let { c ->
                 listOf("station", "stop", "transit", "transport", "hub", "bus", "subway", "metro", "tram", "rail", "ferry", "terminal", "platform").any { it in c }
             } == true
-            if (place.hours.isNotEmpty()) {
-                if (place.address != null) InfoDivider(dim)
-                HoursSection(place.hours, ink, dim, departments = if (showDepartments) place.departments else emptyList())
-            } else if (showDepartments) {
-                DepartmentsSection(place.departments, ink, dim)
-            } else if (place.category != null && !place.permanentlyClosed && !place.temporarilyClosed && !isTransitStop && !resolving) {
-                // Not while the listing is still being looked up: the map's data lacking hours
-                // says nothing about Google's, which usually has them.
-                Text(stringResource(R.string.place_hours_not_listed), style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(top = 10.dp))
+            // Hours, address, website and phone: one group of cards. A long press copies a row's text.
+            val site = place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }
+            val address = place.fullAddress()
+            val hoursShown = place.hours.isNotEmpty() || showDepartments
+            val card = infoCards(listOf(hoursShown, address != null, site != null, place.phone != null))
+            if (hoursShown) InfoCard(card[0], dark) {
+                HoursSection(
+                    place.hours, ink, PlaceLook.fine(dark), dark, sheetKey,
+                    status = app.vela.ui.DemoClock.status(place)?.first ?: place.statusText, openNow = app.vela.ui.DemoClock.status(place)?.second ?: place.openNow,
+                    departments = if (showDepartments) place.departments else emptyList(),
+                )
             }
-
-            // Phone + website as their own tappable rows showing the actual number / domain — placed
-            // BELOW the hours (Google's order), well clear of the Directions button up top. The pills
-            // are the fast path; these are the detail for when you want to see/copy the number or URL.
+            address?.let { addr ->
+                InfoCard(card[1], dark) { PlaceInfoRow(Sym.Place, dark, Modifier.copyOnLongPress(addr, R.string.place_address_copied) { copyText(context, addr, R.string.place_address_copied) }) { Text(addr, style = PlaceType.body, color = PlaceLook.rowInk(dark)) } }
+            }
+            site?.let {
+                InfoCard(card[2], dark) {
+                    PlaceInfoRow(Sym.Language, dark, Modifier.copyOnLongPress(it, R.string.place_link_copied) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }) {
+                        Text(websiteLabel(it), style = PlaceType.body, color = PlaceLook.rowInk(dark), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             place.phone?.let { ph ->
-                InfoDivider(dim)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
+                InfoCard(card[3], dark) {
+                    PlaceInfoRow(Sym.Call, dark, Modifier.copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
-                    }.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Sym.Call, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(ph, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
+                    }) { Text(ph, style = PlaceType.body, color = PlaceLook.rowInk(dark)) }
                 }
             }
-            place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { site ->
-                InfoDivider(dim)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(site, R.string.place_link_copied) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
-                    }.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Sym.Language, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        runCatching { Uri.parse(site).host?.removePrefix("www.") }.getOrNull() ?: site,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            if (!hoursShown && place.category != null && !place.permanentlyClosed && !place.temporarilyClosed && !isTransitStop && !resolving) {
+                // Not while the listing is still being looked up: the map's data lacking hours
+                // says nothing about Google's, which usually has them.
+                Text(stringResource(R.string.place_hours_not_listed), style = PlaceType.fine, color = dim, modifier = Modifier.padding(top = 10.dp))
             }
 
             // Action link (Book online / Reserve a table / Order online) — Google shows this
@@ -1409,6 +1347,7 @@ fun PlaceSheet(
                 enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
                 exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
             ) {
+                Column(Modifier.background(if (dark) SheetDark else SheetLight)) {
                 PlaceTabRow(
                     tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
                     onSelect = { k ->
@@ -1416,8 +1355,19 @@ fun PlaceSheet(
                         val delta = tabRowY - bodyY
                         tabScope.launch { bodyScroll.scrollBy(delta) }
                     },
-                    modifier = Modifier.background(if (dark) SheetDark else SheetLight).padding(horizontal = 20.dp),
+                    modifier = Modifier.background(if (dark) SheetDark else SheetLight),
                 )
+                // The Reviews tab's own bar, once the one in the list has gone under the tabs.
+                if (placeTab == "Reviews" && reviewPin.y < bodyY + with(LocalDensity.current) { PINNED_TABS_DP.dp.toPx() }) {
+                    ReviewFilterBar(reviewFilter, pinned = true)
+                    HorizontalDivider(thickness = 1.dp, color = ReviewLook.line(dark))
+                }
+                }
+            }
+            // The actions again at the bottom edge once theirs have scrolled under the header.
+            if (stickyBar) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(if (dark) SheetDark else SheetLight)) {
+                HorizontalDivider(color = PlaceLook.line(dark))
+                pillRow(true)
             }
             }
         }
@@ -3566,21 +3516,14 @@ private fun SheetSkeleton(
     top: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
     // Same pulse as the photo tiles, so the whole sheet breathes in step while it loads.
-    val transition = rememberInfiniteTransition(label = "sheetSkeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "sheetSkeletonAlpha",
-    )
+    val pulse = rememberPulse()
     Column(Modifier.padding(top = top), verticalArrangement = Arrangement.spacedBy(gap)) {
         widths.forEach { w ->
             Box(
                 Modifier
                     .width(w)
                     .height(height)
-                    .clip(RoundedCornerShape(height / 2))
-                    .background(base.copy(alpha = alpha)),
+                    .pulsing(base, pulse, RoundedCornerShape(height / 2)),
             )
         }
     }
@@ -3589,19 +3532,12 @@ private fun SheetSkeleton(
 /** A photo-tile-sized placeholder that gently pulses while the full gallery scrapes in —
  *  signals "more photos loading" at the end of the strip (or fills it when there's no preview yet). */
 @Composable
-private fun PhotoShimmerTile(base: Color) {
-    val transition = rememberInfiniteTransition(label = "photoShimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "photoShimmerAlpha",
-    )
+private fun PhotoShimmerTile(base: Color, width: androidx.compose.ui.unit.Dp = 152.dp, height: androidx.compose.ui.unit.Dp = 110.dp) {
+    val pulse = rememberPulse()
     Box(
         Modifier
-            .size(width = 152.dp, height = 110.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(base.copy(alpha = alpha)),
+            .size(width = width, height = height)
+            .pulsing(base, pulse, RoundedCornerShape(PlaceLook.PHOTO_CORNER)),
     )
 }
 
@@ -3639,6 +3575,7 @@ fun PlaceOverlays() {
         val dark = isAppInDarkTheme()
         FullScreenReviewsContent(r.featureId, r.place, if (dark) InkDark else InkLight, if (dark) DimDark else DimLight) { FullReviewsOverlay.dismiss() }
     }
+    ReviewPageHost()
     GalleryOverlay.req?.let { r ->
         PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() }
     }
@@ -4018,41 +3955,6 @@ private fun PanelControls(
     }
 }
 
-/** Native rating distribution (Google-style amber bars), counts ordered [5★,4★,3★,2★,1★] —
- *  scraped off the live reviews panel so the histogram renders in Vela's own UI. */
-@Composable
-private fun RatingHistogram(counts: List<Int>, dim: Color, modifier: Modifier = Modifier) {
-    val max = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        counts.forEachIndexed { i, n ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${5 - i}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = dim,
-                    modifier = Modifier.width(12.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(dim.copy(alpha = 0.22f)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(n / max.toFloat())
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFFF9AB00)),
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Reviews / About tabs. Only tabs with content show; the content area is
  *  height-capped and scrolls (e.g. the reviews list). */
 @Composable
@@ -4083,6 +3985,8 @@ private fun PlaceTabs(
     onMorePhotos: () -> Unit = {},
     onPhotoCategories: (() -> Unit)? = null,
     photosHeld: Boolean = false,
+    reviewFilter: ReviewFilter,
+    reviewPin: ReviewBarPin,
     overviewTail: @Composable () -> Unit = {},
     overview: @Composable () -> Unit = {},
 ) {
@@ -4129,12 +4033,14 @@ private fun PlaceTabs(
     androidx.compose.runtime.SideEffect { onTabs(tabs) }
     val selected = tabs.indexOf(selectedKey).takeIf { it >= 0 } ?: 0
 
+    // A review's own page goes with its place.
+    DisposableEffect(place.featureId ?: place.id) { onDispose { ReviewPageOverlay.clear() } }
     Column(Modifier.padding(top = 12.dp)) {
         // In engaged reviews mode the panel takes the WHOLE sheet, so no tab bar above it.
         if (!panelEngaged && tabs.size > 1) {
             PlaceTabRow(
                 tabs, selected, menuTabName, ink, onSelect = onSelect,
-                modifier = Modifier.onGloballyPositioned { onTabRowY(it.positionInWindow().y) },
+                modifier = Modifier.bleed(20.dp).onGloballyPositioned { onTabRowY(it.positionInWindow().y) },
             )
         }
         Column(Modifier.padding(top = 10.dp)) {
@@ -4144,7 +4050,11 @@ private fun PlaceTabs(
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).
-                        ReviewSummaryCard(place, ink, dim, onOpen = { onShowReviews?.invoke(); onSelect("Reviews") })
+                        var shots by remember(place.id) { mutableStateOf<Triple<List<String>, List<String?>, Int>?>(null) }
+                        OverviewReviews(place, reviews, ink, dim, onOpen = { onShowReviews?.invoke(); onSelect("Reviews") }) { urls, start, caption ->
+                            shots = Triple(urls, urls.map { caption }, start)
+                        }
+                        shots?.let { (urls, caps, start) -> PhotoGallery(urls, caps, start) { shots = null } }
                     }
                     // The newest post only; the Updates tab has them all (Google's layout).
                     if (place.updates.isNotEmpty()) {
@@ -4187,7 +4097,7 @@ private fun PlaceTabs(
                         }
                     } else
                     ReviewsTab(
-                        place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim,
+                        place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim, reviewFilter, reviewPin,
                         onPhotoTap = { urls, start, caption ->
                             reviewPhotos = Triple(urls, urls.map { caption }, start)
                         },
@@ -4327,349 +4237,6 @@ private fun FullScreenReviewsContent(featureId: String, place: Place, ink: Color
 }
 
 @Composable
-private fun ReviewsTab(
-    place: Place,
-    reviews: List<Review>,
-    loading: Boolean,
-    found: Int,
-    onRetry: () -> Unit,
-    ink: Color,
-    dim: Color,
-    onPhotoTap: (List<String>, Int, String?) -> Unit = { _, _, _ -> },
-    onReadAll: (() -> Unit)? = null,
-    limited: Boolean = false,
-    onMoreReviews: (() -> Unit)? = null,
-    moreLoading: Boolean = false,
-) {
-    // Search within the loaded reviews (author or text, case-insensitive). Resets per place.
-    var reviewQuery by remember(place.id) { mutableStateOf("") }
-    // The local search hides behind a magnifier beside the All-reviews pill — a full text field
-    // stacked right under the pill read as clutter (user 2026-07-10); the panel's server-side
-    // search stays the headline way to get granular.
-    var reviewSearchOpen by remember(place.id) { mutableStateOf(false) }
-    // 0 = Google's order, 1 = highest first, 2 = lowest first (the loaded reviews only).
-    var reviewSort by remember(place.id) { mutableIntStateOf(0) }
-    Column {
-        place.rating?.let { r ->
-            // Google's summary block: the big number leads, stars + count stack beside it,
-            // left-aligned with the reviews below — the old centered strip floated oddly
-            // between the tabs and the button (user 2026-07-10).
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp),
-            ) {
-                Text(
-                    String.format(Locale.US, "%.1f", r),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = ink,
-                )
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    RatingStars(r)
-                    place.reviewCount?.let {
-                        Text(
-                            pluralStringResource(R.plurals.place_review_count, it, it),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = dim,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
-                    }
-                }
-                // The per-star distribution fills the block's empty right half, Google's layout
-                // (user 2026-07-11). Counts arrive in passing from the photo walk; absent = no bars.
-                place.ratingHistogram?.let { counts ->
-                    Spacer(Modifier.width(18.dp))
-                    RatingHistogram(counts, dim, Modifier.weight(1f))
-                } ?: run {
-                    // Held open while the reviews page may still send the breakdown.
-                    if (loading && (place.reviewCount ?: 0) > 0) {
-                        Spacer(Modifier.width(18.dp))
-                        Box(Modifier.weight(1f).height(92.dp))
-                    }
-                }
-            }
-        }
-        // Entry to the full-screen live Google reviews — all of them, plus Google's own SORT and
-        // server-side search. The label says so (the button used to just say "Read all").
-        // Google's limited view (issue #602): a short list and no more pages for this session or
-        // network. Say so, so a short list does not read as a broken sheet.
-        if (limited && !loading) {
-            Text(
-                stringResource(R.string.place_reviews_limited),
-                style = MaterialTheme.typography.bodySmall,
-                color = dim,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        // Sort (on the loaded list), local search, and Google's full page for everything else.
-        // Google's own page has every review with its sort and search: the headline way in.
-        onReadAll?.let { open ->
-            FilledTonalButton(
-                onClick = open, shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).dpadHighlight(CircleShape),
-            ) {
-                Text(place.reviewCount?.let { stringResource(R.string.place_all_n_reviews_open, it) } ?: stringResource(R.string.place_all_reviews_short))
-                Spacer(Modifier.width(8.dp))
-                Icon(Sym.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        }
-        val sortable = (place.reviewCount ?: 0) > 1 || reviews.size >= 3
-        if (sortable) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (sortable) {
-                    // The search chip leads: on a narrow phone the row's last chip sits off the edge
-                    // until a swipe (issue #788). A rule parts it from the sort choices.
-                    FilterChip(
-                        selected = reviewSearchOpen,
-                        onClick = {
-                            reviewSearchOpen = !reviewSearchOpen
-                            if (!reviewSearchOpen) reviewQuery = "" // a hidden filter must not keep filtering
-                        },
-                        label = { Icon(Sym.Search, contentDescription = stringResource(R.string.place_search_reviews), modifier = Modifier.size(18.dp)) },
-                        shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape),
-                    )
-                    VerticalDivider(modifier = Modifier.height(24.dp), color = dim.copy(alpha = 0.4f))
-                    listOf(
-                        0 to R.string.place_sort_relevant,
-                        1 to R.string.place_sort_highest,
-                        2 to R.string.place_sort_lowest,
-                    ).forEach { (k, label) ->
-                        FilterChip(
-                            selected = reviewSort == k, onClick = { reviewSort = k },
-                            label = { Text(stringResource(label)) }, shape = CircleShape,
-                            modifier = Modifier.dpadHighlight(CircleShape),
-                        )
-                    }
-                }
-            }
-        }
-        // Featured-review quote is only a TEASER while the real reviews are still streaming in —
-        // once they arrive it'd be a redundant "quote break" between the button and the list, so
-        // drop it then (the actual reviews below say it better).
-        if (reviews.isEmpty()) {
-            place.featuredReview?.let { rev ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Sym.FormatQuote, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(rev, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = ink, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-        // The WebView scrape legitimately takes a while (~10-40 s on busy places), so show REAL
-        // progress the whole time it runs: the scraper streams its running count (the "N of ~M"
-        // bar) AND the reviews themselves, which fill the list BELOW this header as they're found
-        // — the wait reads as work arriving, not a hang.
-        if (loading) {
-            // What the scrape can at most deliver: the place's own count, capped like the scraper.
-            val target = (place.reviewCount ?: 0).coerceAtMost(50)
-            Column(Modifier.padding(vertical = 6.dp)) {
-                if (found > 0 && target > 0) {
-                    LinearProgressIndicator(progress = { found.toFloat() / maxOf(target, found) }, modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                Text(
-                    if (found > 0) stringResource(R.string.place_reviews_so_far, found) else stringResource(R.string.place_gathering_reviews),
-                    style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-        when {
-            // Still loading with nothing streamed yet — the header above is the whole story.
-            loading && reviews.isEmpty() -> {}
-            // The count says this place HAS reviews but we have none — the RPC flaked (it's
-            // intermittent), so this is a load FAILURE, not a review-less place. Say so and
-            // let the user retry instead of lying with "No reviews available."
-            reviews.isEmpty() && (place.reviewCount ?: 0) > 0 -> Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onRetry() }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Sym.Refresh, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.place_reviews_load_failed), style = MaterialTheme.typography.bodyMedium, color = dim)
-            }
-            reviews.isEmpty() -> Text(stringResource(R.string.place_no_reviews), style = MaterialTheme.typography.bodyMedium, color = dim)
-            else -> {
-                // Reaches here DURING loading too — partials stream in and render under the
-                // progress header above, growing until the scrape completes.
-                // Search box (only once there's enough to be worth filtering) — matches text OR
-                // author. Held back until the scrape COMPLETES: popping a text field in above rows
-                // the user is reading mid-stream shifts everything under their finger; appearing at
-                // completion it takes the space the progress header just vacated (a near-swap).
-                if (reviewSearchOpen && reviews.isNotEmpty()) {
-                    OutlinedTextField(
-                        value = reviewQuery,
-                        onValueChange = { reviewQuery = it },
-                        placeholder = { Text(stringResource(R.string.place_search_reviews), color = dim) },
-                        leadingIcon = { Icon(Sym.Search, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp)) },
-                        trailingIcon = if (reviewQuery.isNotEmpty()) {
-                            {
-                                Icon(
-                                    Sym.Close, contentDescription = stringResource(R.string.place_clear_review_search), tint = dim,
-                                    modifier = Modifier.size(18.dp).clip(CircleShape).dpadHighlight(CircleShape).clickable { reviewQuery = "" },
-                                )
-                            }
-                        } else null,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).dpadFieldEscape(),
-                    )
-                }
-                val q = reviewQuery.trim()
-                val filtered = if (q.isEmpty()) reviews else reviews.filter {
-                    it.text?.contains(q, ignoreCase = true) == true || it.author.contains(q, ignoreCase = true)
-                }
-                val shown = when (reviewSort) {
-                    1 -> filtered.sortedByDescending { it.rating }
-                    2 -> filtered.sortedBy { it.rating }
-                    else -> filtered
-                }
-                if (shown.isEmpty()) {
-                    Text(
-                        stringResource(R.string.place_no_reviews_mention, q, reviews.size),
-                        style = MaterialTheme.typography.bodyMedium, color = dim,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                } else {
-                    shown.forEach { ReviewRow(it, ink, dim, onPhotoTap, q) }
-                    // The feed said there is a next page: one request, appended (no page load).
-                    if (onMoreReviews != null && q.isEmpty()) {
-                        if (moreLoading) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                        } else {
-                            TextButton(onClick = onMoreReviews, modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp))) {
-                                Text(stringResource(R.string.place_more_reviews))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Emphasize every occurrence of [query] in [text] (case-insensitive) in bold — used to show
- *  what a review search matched. Empty query → plain text. */
-private fun emphasize(text: String, query: String): androidx.compose.ui.text.AnnotatedString = buildAnnotatedString {
-    if (query.isBlank()) { append(text); return@buildAnnotatedString }
-    val lc = text.lowercase()
-    val q = query.lowercase()
-    var i = 0
-    while (true) {
-        val idx = lc.indexOf(q, i)
-        if (idx < 0) { append(text.substring(i)); break }
-        append(text.substring(i, idx))
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(idx, idx + query.length)) }
-        i = idx + query.length
-    }
-}
-
-// Lines a review's body shows before it collapses behind a "More" toggle (Google shows ~4).
-private const val REVIEW_COLLAPSED_LINES = 4
-
-@Composable
-private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<String>, Int, String?) -> Unit = { _, _, _ -> }, query: String = "") {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (review.authorPhoto != null) {
-                OnScreenAsyncImage(
-                    model = review.authorPhoto,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.2f)),
-                )
-            } else {
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.Center,
-                ) { Text(review.author.take(1), style = MaterialTheme.typography.bodyMedium, color = ink) }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(emphasize(review.author, query), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RatingStars(review.rating.toDouble(), starSize = 12.dp)
-                    review.relativeTime?.let {
-                        Spacer(Modifier.width(6.dp))
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = dim)
-                    }
-                }
-            }
-        }
-        review.text?.let { body ->
-            // Collapse a long review to a few lines with a tappable "More" (Google-style) so one wordy
-            // review doesn't force endless scrolling past the rest (user 2026-07-19). The full text is
-            // already captured (issue #181), so expanding is a pure display toggle, no extra fetch. The
-            // "More"/"Less" toggle shows ONLY when the body actually overflows the collapsed cap.
-            var expanded by remember(review.author, body) { mutableStateOf(false) }
-            var overflows by remember(review.author, body) { mutableStateOf(false) }
-            Text(
-                emphasize(body, query),
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink,
-                maxLines = if (expanded) Int.MAX_VALUE else REVIEW_COLLAPSED_LINES,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-                modifier = Modifier.padding(top = 6.dp)
-                    // Touch-only convenience: the More label below is the focusable D-pad path,
-                    // so the body tap must not become an invisible focus stop (dpad audit).
-                    .then(
-                        if (overflows && !expanded) {
-                            Modifier.pointerInput(Unit) {
-                                detectTapGestures { expanded = true }
-                            }
-                        } else Modifier,
-                    ),
-            )
-            if (overflows) {
-                Text(
-                    stringResource(if (expanded) R.string.place_review_less else R.string.place_review_more),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = ink,
-                    modifier = Modifier.padding(top = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .dpadHighlight(RoundedCornerShape(6.dp))
-                        .clickable { expanded = !expanded }
-                        .padding(vertical = 2.dp, horizontal = 2.dp),
-                )
-            }
-        }
-        // User-attached review photos (Google-style thumbnail strip) — tap to open the shared
-        // full-screen gallery, captioned "Author · date" (the whole review's photo set, opened
-        // at the tapped index).
-        if (review.photos.isNotEmpty()) {
-            val caption = listOfNotNull(review.author.ifBlank { null }, review.relativeTime).joinToString(" · ").ifBlank { null }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                review.photos.forEachIndexed { i, url ->
-                    OnScreenAsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        // Subtle fill so the slot isn't a transparent gap while the
-                        // thumbnail loads (or if it fails).
-                        modifier = Modifier.size(104.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(dim.copy(alpha = 0.12f))
-                            .dpadHighlight(RoundedCornerShape(10.dp))
-                            .clickable { onPhotoTap(review.photos, i, caption) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AboutTab(
     sections: List<AboutSection>,
     editorialSummary: String?,
@@ -4677,60 +4244,33 @@ private fun AboutTab(
     ink: Color,
     dim: Color,
 ) {
+    val dark = isAppInDarkTheme()
     Column {
-        // Google's editorial one-liner first, then the owner's "From the owner" blurb,
-        // then the attribute sections — the description before the rest, per request.
-        editorialSummary?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
-        }
+        // The one-line description first, then the owner's own words, then the attributes, a line between their groups.
+        editorialSummary?.let { Text(it, style = PlaceType.body, color = ink, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)) }
         ownerDescription?.let {
-            Text(stringResource(R.string.place_from_the_owner), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = dim, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+            Text(stringResource(R.string.place_from_the_owner), style = PlaceType.title, color = PlaceLook.title(dark), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+            Text(it, style = PlaceType.body, color = ink, modifier = Modifier.padding(bottom = 10.dp))
         }
-        sections.forEach { sec ->
-            Text(
-                sec.title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                color = dim,
-                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-            )
+        sections.forEachIndexed { i, sec ->
+            if (i > 0 || editorialSummary != null || ownerDescription != null) HorizontalDivider(Modifier.bleed(20.dp), color = PlaceLook.line(dark))
+            Text(sec.title, style = PlaceType.title.copy(fontSize = 14.6.sp), color = PlaceLook.title(dark), modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
             sec.items.forEach { item ->
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Sym.Check, contentDescription = null, tint = dim, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(item, style = MaterialTheme.typography.bodyMedium, color = ink)
+                Row(Modifier.heightIn(min = 37.7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Sym.Check, contentDescription = null, tint = dim, modifier = Modifier.size(PlaceLook.ICON))
+                    Spacer(Modifier.width(PlaceLook.ICON_GAP))
+                    Text(item, style = PlaceType.body, color = ink)
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
-    }
-}
-
-/** One Google-style action pill — a rounded chip with an icon + label, sized to its content so a row
- *  of them scrolls horizontally. [emphasized] = the filled primary treatment (Directions). */
-@Composable
-private fun ActionPill(icon: ImageVector, label: String, emphasized: Boolean = false, onClick: () -> Unit) {
-    val bg = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-    val fg = if (emphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-    Row(
-        Modifier
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(bg)
-            .dpadHighlight(androidx.compose.foundation.shape.CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
     }
 }
 
 /** The Share pill: opens a small menu with a Google Maps link, a keyless geo: pin
  *  (opens in any maps app, incl. Vela), raw coordinates, or just the address. */
 @Composable
-private fun SharePill(place: Place) {
+private fun SharePill(place: Place, circle: Boolean = false) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     val lat = place.location.lat
@@ -4782,7 +4322,8 @@ private fun SharePill(place: Place) {
     }
 
     Box {
-        ActionPill(Sym.Share, stringResource(R.string.place_share)) { open = true }
+        if (circle) PlaceHeaderCircle(Sym.Share, stringResource(R.string.place_share), isAppInDarkTheme()) { open = true }
+        else ActionPill(Sym.Share, stringResource(R.string.place_share)) { open = true }
         // A business that hides its address has no point to send: only its name and Google link.
         val located = !app.vela.core.search.UnlocatedPlaces.has(place)
         VelaMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -4943,7 +4484,7 @@ private fun upcomingHoliday(hours: List<String>, today: java.time.LocalDate): Ho
  *  department — name + its own colored status collapsed, its weekly table expanded. Same
  *  interaction/shape as [HoursSection] so the block reads as part of the hours area. */
 @Composable
-private fun DepartmentsSection(departments: List<app.vela.core.model.Department>, ink: Color, dim: Color) {
+internal fun DepartmentsSection(departments: List<app.vela.core.model.Department>, ink: Color, dim: Color) {
     Column(Modifier.padding(top = 6.dp)) {
         Text(
             stringResource(R.string.place_departments),
@@ -5039,96 +4580,6 @@ private fun DepartmentsSection(departments: List<app.vela.core.model.Department>
     }
 }
 
-@Composable
-private fun HoursSection(
-    hours: List<String>,
-    ink: Color,
-    dim: Color,
-    departments: List<app.vela.core.model.Department> = emptyList(),
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val days = remember(hours) {
-        hours.map {
-            val i = it.indexOf(": ")
-            if (i < 0) listOf(it, "") else listOf(it.substring(0, i), it.substring(i + 2))
-        }
-    }
-    Column(Modifier.padding(top = 12.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .copyOnLongPress(hours.joinToString("\n"), R.string.place_hours_copied) { expanded = !expanded }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Sym.Schedule,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = dim,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.place_hours),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = ink,
-                maxLines = 1,
-            )
-            Spacer(Modifier.weight(1f))
-            if (!expanded) {
-                days.firstOrNull()?.let {
-                    // Just the hours in the collapsed summary — strip any " · Holiday" suffix (it's
-                    // already shown in the amber callout above) so it can't squeeze the "Hours" label.
-                    Text(
-                        it[1].substringBefore("·").trim(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = dim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 190.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-            }
-            Icon(
-                if (expanded) Sym.ExpandLess else Sym.ExpandMore,
-                contentDescription = if (expanded) stringResource(R.string.place_collapse_hours) else stringResource(R.string.place_expand_hours),
-                tint = dim,
-            )
-        }
-        AnimatedVisibility(expanded) {
-            Column {
-                Column(Modifier.padding(start = 26.dp, top = 2.dp, bottom = 2.dp)) {
-                    days.forEachIndexed { i, dt ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Text(
-                                dt[0],
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (i == 0) ink else dim,
-                                fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
-                            )
-                            Text(
-                                dt[1],
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (i == 0) ink else dim,
-                                fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
-                            )
-                        }
-                    }
-                }
-                // Department schedules ride inside the same expansion, so the collapsed
-                // sheet stays one line and the full schedule story is one tap away.
-                if (departments.isNotEmpty()) {
-                    DepartmentsSection(departments, ink, dim)
-                }
-            }
-        }
-    }
-}
-
 /** "Times without live traffic. Show traffic" ([app.vela.ui.RouteTrafficOnTap]). */
 @Composable
 internal fun TrafficOnTapRow(onClick: () -> Unit, ink: Color, modifier: Modifier = Modifier) {
@@ -5146,85 +4597,9 @@ internal fun TrafficOnTapRow(onClick: () -> Unit, ink: Color, modifier: Modifier
 private fun menuTabNameOf(place: Place): String? =
     place.photoCategories.firstOrNull { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
 
-@Composable
-private fun PlaceTabRow(
-    tabs: List<String>,
-    selected: Int,
-    menuTabName: String?,
-    ink: Color,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tabContent: @Composable () -> Unit = {
-        tabs.forEachIndexed { i, key ->
-            val label = when (key) {
-                "Overview" -> stringResource(R.string.place_tab_overview)
-                "Reviews" -> stringResource(R.string.place_tab_reviews)
-                "Photos" -> stringResource(R.string.place_tab_photos)
-                "Updates" -> stringResource(R.string.place_updates)
-                "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
-                else -> key
-            }
-            Tab(selected = i == selected, onClick = { onSelect(key) }, text = { Text(label, maxLines = 1, softWrap = false) })
-        }
-    }
-    // Always the scrolling row, whose tabs are as wide as their labels (Google's layout). The
-    // fixed row gives each tab an equal share, and with three tabs on a large font a share is
-    // narrower than "Rezensionen": the labels lost their last letters (issue #692).
-    androidx.compose.material3.ScrollableTabRow(
-        selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink,
-        edgePadding = 0.dp, modifier = modifier, tabs = tabContent,
-    )
-}
-
-/** Rating, star histogram and Google's featured snippet, with a link to the Reviews tab. */
-@Composable
-private fun ReviewSummaryCard(place: Place, ink: Color, dim: Color, onOpen: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(12.dp))
-            .background(dim.copy(alpha = 0.08f)).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-    ) {
-        // A flow, not a row with a weighted middle: in German the button reads "Bewertungen
-        // anzeigen", and on a large font it took the row and squeezed the stars and the count
-        // into a column three letters wide (issue #692). The button drops to its own line
-        // when the two do not fit side by side.
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.CenterVertically)) {
-                Text(String.format(Locale.US, "%.1f", place.rating ?: 0.0), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium, color = ink)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    app.vela.ui.RatingStars(place.rating ?: 0.0)
-                    place.reviewCount?.let {
-                        Text(pluralStringResource(R.plurals.place_review_count, it, it), style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-            TextButton(onClick = onOpen, modifier = Modifier.align(Alignment.CenterVertically).dpadHighlight(CircleShape)) {
-                Text(stringResource(R.string.place_show_reviews), maxLines = 1, softWrap = false)
-            }
-        }
-        place.ratingHistogram?.takeIf { it.isNotEmpty() }?.let {
-            RatingHistogram(it, dim, Modifier.padding(top = 8.dp, end = 10.dp))
-        }
-        place.featuredReview?.let {
-            Text(
-                "\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = ink,
-                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, end = 10.dp),
-            )
-        }
-    }
-}
-
-/** Hairline between the place's info rows, inset past the row icons. */
-
 /** Puts [text] on the clipboard. The "copied" toast [copied] shows below Android 13 only: from 13
  *  the system shows its own preview of what was copied, and a toast would cover it. */
-private fun copyText(context: Context, text: String, copied: Int) {
+internal fun copyText(context: Context, text: String, copied: Int) {
     runCatching {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText(context.getString(copied), text))
@@ -5238,7 +4613,7 @@ private fun copyText(context: Context, text: String, copied: Int) {
  * focus ring comes with it, in the rows' 8 dp shape.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> Unit)? = null): Modifier = composed {
+internal fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> Unit)? = null): Modifier = composed {
     val context = LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val copy: () -> Unit = {
@@ -5249,11 +4624,6 @@ private fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> 
     this.dpadHighlight(RoundedCornerShape(8.dp))
         .dpadLongClick(onClick = tap, onLongClick = copy)
         .combinedClickable(onClick = tap, onLongClick = copy)
-}
-
-@Composable
-private fun InfoDivider(dim: Color) {
-    HorizontalDivider(Modifier.padding(start = 26.dp, top = 4.dp, bottom = 4.dp), thickness = 0.5.dp, color = dim.copy(alpha = 0.25f))
 }
 
 /** The gallery as a grid, filtered by Google's photo categories. With no categories yet, a food
