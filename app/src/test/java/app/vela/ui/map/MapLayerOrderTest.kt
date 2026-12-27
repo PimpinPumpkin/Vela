@@ -343,6 +343,15 @@ class MapLayerOrderTest {
         }
     }
 
+    @Test fun `flat buildings draw under every road and bridge`() {
+        val roads = setOf("tunnels and ferries", "roads", "bridges")
+        for (look in looks.keys) for ((name, ids) in scenarios(look) + ("car" to carStack(look, looks.getValue(look)))) {
+            val top = ids.indexOfLast { MapLayerOrder.groupOf(it)?.name == "flat buildings" }
+            val road = ids.indexOfFirst { MapLayerOrder.groupOf(it)?.name in roads }
+            assertTrue("$look $name: ${ids.getOrNull(top)} draws above ${ids[road]}", top < road)
+        }
+    }
+
     /** The car map's stack: the look with `CarStyle.inject`'s layers, then the live map's own
      *  (`CarLiveLayers.install`): the route and the arrows by [MapLayerOrder.route], each above the
      *  one before, and the marks on top. */

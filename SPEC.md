@@ -8206,7 +8206,9 @@ The order of every layer on the map is one table, `MapLayerOrder.GROUPS`
 location dot, each with the ids and id prefixes it covers, under Liberty's ids (the Vela look and
 the offline map) and those of Bright, Positron, Fiord and Black. The table is the source of truth
 for the order, and this section does not repeat it. A group may span levels where the looks
-disagree and nothing on the map shows it (flat building footprints never overlap a road).
+disagree and nothing on the map shows it (an airport's fills and a tunnel). Flat building
+footprints go under every road, tunnels included, in every look: a footprint drawn over the roads
+paints over a bridge or an elevated road that runs above the building.
 
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
@@ -8226,7 +8228,7 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   every road, bridge and building. The place dots and the drawings go under the route's lowest
   layer, and the transit lines and painted roads above the top road or bridge layer.
 - The imagery and the traffic raster go above the top road, bridge or building layer, whichever
-  the look draws last: Liberty draws its buildings above its roads, the other looks under them.
+  the look draws last: Liberty's 3D buildings are above its roads, and the other looks have none.
   Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are
   under the photo.
 - With imagery on, a group with a `withImagery` span sits there instead. The water names draw

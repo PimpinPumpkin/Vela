@@ -13,8 +13,7 @@ package app.vela.ui.map
  *
  * A group sits at [Group.level]. Groups on the same level may interleave. A group with a
  * [Group.highest] above its level may sit anywhere in that span: the looks disagree about where
- * those layers go and no order among them shows on the map (flat building footprints, for one,
- * never overlap a road).
+ * those layers go and no order among them shows on the map (an airport's fills and a tunnel, for one).
  *
  * The placement rules (the functions under "Where Vela's layers go") are the decisions the app
  * makes when it inserts a layer, written over a plain list of ids so the test can run them.
@@ -108,9 +107,10 @@ object MapLayerOrder {
         Group("water", 10, setOf("water", "water-intermittent"), listOf("waterway")),
         // Bright, Positron, Fiord and Black draw the airport fills above their tunnels.
         Group("aeroways", 10, prefixes = listOf("aeroway"), highest = 30),
-        // Liberty draws its footprints above the bridges, the others under the tunnels. Overlay
+        // Under every road: a bridge or an elevated road runs over the buildings below it, and a
+        // footprint above it paints over the road. Black draws them above its water names. Overlay
         // footprints (vela-ovl-<i>) go directly under `building`.
-        Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 58),
+        Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 30),
         // Above the land and water, under the roads. Its anchor is the first `road` layer, which
         // comes after the tunnels (and on some looks the airport and building fills).
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),
