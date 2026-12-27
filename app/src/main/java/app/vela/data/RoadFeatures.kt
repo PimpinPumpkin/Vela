@@ -62,8 +62,8 @@ object RoadFeatures {
     @Volatile private var manifest: List<Region> = emptyList()
     @Volatile private var manifestAt = 0L
     @Volatile private var manifestFailedAt = 0L
-    // Insertion-ordered so the oldest region is evicted first.
-    private val loaded = LinkedHashMap<String, Loaded>()
+    // Oldest first. Replaced whole under [mutex] and never changed in place: scans read it with no lock.
+    @Volatile private var loaded: Map<String, Loaded> = emptyMap()
 
     private val http: OkHttpClient by lazy {
         OkHttpClient.Builder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
@@ -106,9 +106,9 @@ object RoadFeatures {
     private suspend fun ensureRegion(context: Context, region: Region): Boolean = mutex.withLock {
         val f = fileOf(context, region.id)
         val stale = region.updatedAt.isNotBlank() && stampOf(context, region.id).takeIf { it.exists() }?.readText()?.trim() != region.updatedAt
-        if (loaded.containsKey(region.id) && !stale) {
-            // Touch for LRU order.
-            val l = loaded.remove(region.id)!!; loaded[region.id] = l
+        val held = loaded[region.id]
+        if (held != null && !stale) {
+            loaded = loaded.withNewest(region.id, held, MAX_LOADED)
             return@withLock true
         }
         if (!f.exists() || stale) {
@@ -132,9 +132,7 @@ object RoadFeatures {
         val tp = System.nanoTime()
         val parsed = withContext(Dispatchers.IO) { runCatching { f.inputStream().use(::parse) }.getOrNull() } ?: return@withLock false
         android.util.Log.i("VelaControls", "road-features ${region.id}: parsed ${parsed.lat.size} in ${(System.nanoTime() - tp) / 1_000_000} ms")
-        loaded.remove(region.id)
-        loaded[region.id] = parsed
-        while (loaded.size > MAX_LOADED) loaded.remove(loaded.keys.first())
+        loaded = loaded.withNewest(region.id, parsed, MAX_LOADED)
         true
     }
 
@@ -228,7 +226,7 @@ object RoadFeatures {
     }
 
     private inline fun scan(south: Double, west: Double, north: Double, east: Double, visit: (Double, Double, Char, Int) -> Unit) {
-        val sets = synchronized(loaded) { loaded.values.toList() }
+        val sets = loaded.values
         val r0 = rowOf(south); val r1 = rowOf(north); val c0 = rowOf(west); val c1 = rowOf(east)
         for (l in sets) {
             var r = r0
@@ -375,6 +373,12 @@ object RoadFeatures {
         companion object { const val FINE = 0.01 }
     }
 
+}
+
+/** A copy with [key] last, and only the last [max] entries. */
+internal fun <K, V> Map<K, V>.withNewest(key: K, value: V, max: Int): Map<K, V> {
+    val next = this - key + (key to value)
+    return next.entries.drop((next.size - max).coerceAtLeast(0)).associate { it.key to it.value }
 }
 
 private fun segDist(p: LatLng, a: LatLng, b: LatLng): Double {
