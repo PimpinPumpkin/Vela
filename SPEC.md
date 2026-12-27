@@ -1183,7 +1183,8 @@ the page fills it after load, and a small stub sits beside it.
     what bing.com's visual search page does: the photo (JPEG quality 85, longer side at most 1280) is posted to
     `/images/kblob`, the answer names a results page, that page holds a session key (`skey`) for every visitor, and
     `/images/api/custom/knowledge` with the key and the skills `OCR` and `Translate` answers with each line, its box,
-    its translation and its language. No account and no key in the app. The key is kept in memory for 25 minutes
+    its translation and its language. No account and no key in the app. The requests go over HTTP/1.1: the upload
+    is answered 400 over HTTP/2 from a phone. The key is kept in memory for 25 minutes
     (two requests a photo, three with the page), a 400 or 404 on a kept key opens the page once more, and cookies
     live only for one photo. All requests together get 8 s. A 401, 403 or 429 rests Bing for an hour. No answer of
     any kind goes to the phone reader, whose result is then not stored, so the next look asks Bing again. A line

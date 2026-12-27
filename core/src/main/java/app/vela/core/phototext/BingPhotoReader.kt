@@ -8,6 +8,7 @@ import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.ByteString.Companion.toByteString
@@ -40,7 +41,8 @@ class BingPhotoReader(
 
     private inner class Exchange(private val userAgent: String) {
         private val end = clock() + TIMEOUT_MS
-        private val client = http.newBuilder().cookieJar(PassingCookies()).build()
+        // HTTP/1.1: Bing answers 400 to the upload over HTTP/2 from Android's OkHttp.
+        private val client = http.newBuilder().protocols(listOf(Protocol.HTTP_1_1)).cookieJar(PassingCookies()).build()
 
         fun run(jpeg: ByteArray, width: Int, height: Int, target: String): BingPhoto.Reading? {
             val upload = BingPhoto.parseUpload(
