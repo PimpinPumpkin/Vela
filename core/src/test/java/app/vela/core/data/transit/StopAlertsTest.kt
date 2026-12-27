@@ -149,7 +149,8 @@ class StopAlertsTest {
         assertTrue("shipped: ${feeds.size}", feeds.size > 300)
         assertEquals(feeds.size, feeds.map { it.id }.toSet().size)
         assertTrue(feeds.none { Regex("(api_?key|token)=", RegexOption.IGNORE_CASE).containsMatchIn(it.url + it.scheduleUrl) })
-        assertTrue(feeds.any { it.id == "mdb-2623" && !it.catalog })
+        // One row for each feed: Bordeaux was in the list already, under its Transitous id.
+        assertEquals(1, feeds.count { it.url.endsWith("a635ff4f-7515-4e4c-a755-7523bbdbe7c9") })
         assertTrue(feeds.any { it.id == "mdb-1721" && it.catalog })
         assertTrue(feeds.any { it.id == "mdb-1415" && !it.catalog })
         assertTrue(AlertFeeds.parse("not json").isEmpty())
