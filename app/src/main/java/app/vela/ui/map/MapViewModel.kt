@@ -5126,6 +5126,7 @@ class MapViewModel @Inject constructor(
                         ?: d.address ?: sel.address,
                     phone = sel.phone ?: d.phone,
                     website = sel.website ?: d.website,
+                    logoUrl = sel.logoUrl ?: d.logoUrl,
                     statusText = sel.statusText ?: d.statusText,
                     openNow = sel.openNow ?: d.openNow,
                     priceText = sel.priceText ?: d.priceText,

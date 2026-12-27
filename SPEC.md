@@ -420,7 +420,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `updates` | `[1][122][1]` | business posts: text `[1][0][0][0]`, posted epoch `[2][0]`, link `[4][1]`, link label `[4][2]`, photo `[5][0][0]` |
 | `editorialSummary` | `[1][32][1][1]` | |
 | `ownerDescription` | `[1][154][0][0]` | |
-| `logo` | `[1][157]` | the business's picture, a 44 px URL |
+| `logo` | `[1][157]` | the business's picture, a 44 px URL; a result list drops it, so the details reply fills it in |
 | `statusRich`, `openStatus` | `[1][203][1][4][0]`, `[1][203][1][8][0]` | status text |
 | `status118` | `[1][118][0][3][1][4][0]` | the first department's status text |
 | `hours203`, `hours118` | `[1][203][0]`, `[1][118][0][3][0]` | weekly hours (3.3) |

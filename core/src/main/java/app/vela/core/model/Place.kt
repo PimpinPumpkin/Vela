@@ -162,6 +162,8 @@ data class PopularTimes(val days: List<DayBusyness>)
 @Serializable
 data class PlaceDetails(
     val popularTimes: PopularTimes? = null,
+    /** As [Place.logoUrl]: a result list's summary node drops it, the focused reply has it. */
+    val logoUrl: String? = null,
     val editorialSummary: String? = null,
     val ownerDescription: String? = null,
     // Backfill fields. The address→business snap (a suite/multi-tenant address) returns a

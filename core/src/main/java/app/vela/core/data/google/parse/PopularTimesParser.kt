@@ -70,6 +70,7 @@ object PopularTimesParser {
             hours = matched?.hours.orEmpty(),
             address = matched?.address,
             phone = matched?.phone,
+            logoUrl = matched?.logoUrl,
             website = matched?.website,
             statusText = matched?.statusText,
             openNow = matched?.openNow,
