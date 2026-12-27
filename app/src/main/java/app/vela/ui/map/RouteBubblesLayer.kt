@@ -279,7 +279,7 @@ internal object RouteBubblesLayer {
         private val before = if (b.walk) WALK_ROOM_DP * d else 0f
         private val first = before + time.measureText(b.label) + if (b.leaf) LEAF_ROOM_DP * d else 0f
         private val tail = (if (b.drive) DRIVE_TAIL_DP else TAIL_DP) * d
-        private val pad = (if (b.drive) DRIVE_PAD_DP else PAD_DP) * d
+        private val pad = (if (!b.drive) PAD_DP else if (b.sub == null) DRIVE_PAD_DP else DRIVE_PAD_TWO_DP) * d
         private val body = if (b.drive) (DRIVE_BODY_DP + if (b.sub != null) DRIVE_LINE_DP else 0f) * d
         else (BODY_DP + if (b.sub != null) SUB_ROOM_DP else 0f) * d
         val w = ceil(tail + maxOf(first, b.sub?.let((if (b.drive) time else second)::measureText) ?: 0f) + 2 * pad).toInt()
@@ -351,6 +351,7 @@ internal object RouteBubblesLayer {
     private const val DRIVE_BODY_DP = 38.5f
     private const val DRIVE_LINE_DP = 18f
     private const val DRIVE_PAD_DP = 11.2f
+    private const val DRIVE_PAD_TWO_DP = 12.4f
     private const val DRIVE_TAIL_DP = 6.5f
     private const val DRIVE_RADIUS_DP = 13f
     private const val DRIVE_EDGE_DP = 2.3f
