@@ -36,25 +36,59 @@ import java.util.zip.GZIPInputStream
  * retries on the next viewport; a failure is never cached). The query fns then read memory only.
  */
 object RoadFeatures {
-    private const val CELL = 0.1
     private const val MAX_LOADED = 4
     private const val MANIFEST_TTL_MS = 6L * 60 * 60 * 1000
 
     class Region(val id: String, val name: String, val url: String, val s: Double, val w: Double, val n: Double, val e: Double, val updatedAt: String)
 
-    private class Loaded(val lat: DoubleArray, val lng: DoubleArray, val kind: ByteArray, val bearing: ShortArray) {
-        val grid = HashMap<Long, IntArray>()
+    /** The features of one region with an index by cell. [starts] holds where each cell's features begin in
+     *  [order], row after row over the region's own box, so building it is two walks over the features and
+     *  no map: a region has hundreds of thousands of them and is read while the map is being opened. */
+    internal class Loaded(val lat: DoubleArray, val lng: DoubleArray, val kind: ByteArray, val bearing: ShortArray) {
+        private val south = lat.minOrNull() ?: 0.0
+        private val west = lng.minOrNull() ?: 0.0
+        /** A region's box can be as wide as the world (Russia, the Pacific islands). Its cells grow then. */
+        private val cell: Double
+        private val rows: Int
+        private val cols: Int
+        private val starts: IntArray
+        private val order: IntArray
+
         init {
-            // Two passes over primitive arrays (count, then fill) instead of a map of boxed lists.
-            val keys = LongArray(lat.size) { key(rowOf(lat[it]), rowOf(lng[it])) }
-            val counts = HashMap<Long, Int>()
-            for (k in keys) counts[k] = (counts[k] ?: 0) + 1
-            for ((k, c) in counts) grid[k] = IntArray(c)
-            val fill = HashMap<Long, Int>()
-            for (i in keys.indices) {
-                val k = keys[i]; val at = fill[k] ?: 0
-                grid[k]!![at] = i; fill[k] = at + 1
+            val high = (lat.maxOrNull() ?: 0.0) - south
+            val wide = (lng.maxOrNull() ?: 0.0) - west
+            var c = CELL
+            while ((high / c + 1) * (wide / c + 1) > MAX_CELLS) c *= 2
+            cell = c
+            rows = (high / c).toInt() + 1
+            cols = (wide / c).toInt() + 1
+            val of = IntArray(lat.size) { row(lat[it]) * cols + col(lng[it]) }
+            val from = IntArray(rows * cols + 1)
+            for (k in of) from[k + 1]++
+            for (k in 1 until from.size) from[k] += from[k - 1]
+            val at = from.copyOf()
+            order = IntArray(of.size).also { o -> for (i in of.indices) o[at[of[i]]++] = i }
+            starts = from
+        }
+
+        private fun row(v: Double) = ((v - south) / cell).toInt().coerceIn(0, rows - 1)
+        private fun col(v: Double) = ((v - west) / cell).toInt().coerceIn(0, cols - 1)
+
+        /** Calls [visit] with the number of each feature inside the box. */
+        inline fun inBox(s: Double, w: Double, n: Double, e: Double, visit: (Int) -> Unit) {
+            if (lat.isEmpty() || n < south || e < west) return
+            for (r in row(s)..row(n)) {
+                // The cells of one row lie next to each other.
+                for (o in starts[r * cols + col(w)] until starts[r * cols + col(e) + 1]) {
+                    val i = order[o]
+                    if (lat[i] in s..n && lng[i] in w..e) visit(i)
+                }
             }
+        }
+
+        private companion object {
+            const val CELL = 0.1
+            const val MAX_CELLS = 250_000
         }
     }
 
@@ -69,8 +103,6 @@ object RoadFeatures {
         OkHttpClient.Builder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     }
 
-    private fun key(row: Long, col: Long): Long = (row shl 32) xor (col and 0xffffffffL)
-    private fun rowOf(v: Double): Long = Math.floor(v / CELL).toLong()
     private fun dir(context: Context) = File(context.filesDir, "roadfeatures").apply { mkdirs() }
     private fun fileOf(context: Context, id: String) = File(dir(context), "$id.bin")
     private fun stampOf(context: Context, id: String) = File(dir(context), "$id.updated")
@@ -83,8 +115,7 @@ object RoadFeatures {
         if (now - manifestFailedAt < 60_000L) return manifest
         val fetched = withContext(Dispatchers.IO) {
             runCatching {
-                val body = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                    .use { if (!it.isSuccessful) error("HTTP ${it.code}"); it.body?.string().orEmpty() }
+                val body = app.vela.core.net.Manifests.read(http, manifestUrl, mayBeOld = true).text
                 val arr = org.json.JSONObject(body).getJSONArray("regions")
                 (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i); val b = o.getJSONArray("bbox")
@@ -140,7 +171,7 @@ object RoadFeatures {
      *  substring/toDouble/boxed-list version took 14 s for Northern California's 176k features
      *  on a Pixel 4a (2026-09-13); this reads the inflated bytes once and parses the decimals as
      *  integers, a few hundred ms for the same file. */
-    private fun parse(raw: InputStream): Loaded {
+    internal fun parse(raw: InputStream): Loaded {
         val bytes = GZIPInputStream(raw, 1 shl 16).readBytes()
         var las = DoubleArray(1 shl 16); var los = DoubleArray(1 shl 16); var ks = ByteArray(1 shl 16)
         var bs = ShortArray(1 shl 16); var n = 0
@@ -226,24 +257,7 @@ object RoadFeatures {
     }
 
     private inline fun scan(south: Double, west: Double, north: Double, east: Double, visit: (Double, Double, Char, Int) -> Unit) {
-        val sets = loaded.values
-        val r0 = rowOf(south); val r1 = rowOf(north); val c0 = rowOf(west); val c1 = rowOf(east)
-        for (l in sets) {
-            var r = r0
-            while (r <= r1) {
-                var c = c0
-                while (c <= c1) {
-                    l.grid[key(r, c)]?.let { bucket ->
-                        for (i in bucket) {
-                            val la = l.lat[i]; val lo = l.lng[i]
-                            if (la in south..north && lo in west..east) visit(la, lo, l.kind[i].toInt().toChar(), l.bearing[i].toInt())
-                        }
-                    }
-                    c++
-                }
-                r++
-            }
-        }
+        for (l in loaded.values) l.inBox(south, west, north, east) { i -> visit(l.lat[i], l.lng[i], l.kind[i].toInt().toChar(), l.bearing[i].toInt()) }
     }
 
     private fun kindOf(c: Char): TrafficControl.Kind? = when (c) {
