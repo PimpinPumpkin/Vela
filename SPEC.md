@@ -9943,7 +9943,7 @@ OpenStreetMap's own station objects decide.
 - `alert_feeds.json` lists 386 GTFS-Realtime alert feeds that need no key, from the Mobility Database
   (Apache 2.0) and Transitous' feed list (CC0), each with the box its schedule covers. `AlertFeeds.at` takes
   the ones whose box holds the stop, the smallest first, at most three. `scripts/check-alert-feeds.py` asks
-  every feed and with `--write` drops the dead ones.
+  every feed and with `--write` drops the dead ones. A schedule whose copy was gone or whose tables lay past what is read is the publisher's own.
 - `StopAlerts` (`core/data/transit`) asks a feed at most every 3 minutes (`TTL_MS`). For a feed with an alert
   in force it reads `routes.txt`, `stops.txt` and `agency.txt` of that feed's schedule: the alerts
   use the schedule's ids and the page has names. `GtfsZipTables` reads the zip's directory and those three
@@ -9966,7 +9966,7 @@ OpenStreetMap's own station objects decide.
 - The text is the agency's own, in the app's language where the feed has it, else English, else as written.
   Words tagged as any other language (`Alert.foreign`) stay behind "Show original", under a title made of the
   alert's effect and cause, such as "Detour (construction)". Untagged words are shown as they are.
-- 149 of the schedules are the Mobility Database's copies on Google's storage. "Use Vela without Google"
+- 127 of the schedules are the Mobility Database's copies on Google's storage. "Use Vela without Google"
   leaves those feeds out. `transitAlertFeeds` in the remote settings (section 11) moves or drops a feed.
 
 #### Bike-share stations
