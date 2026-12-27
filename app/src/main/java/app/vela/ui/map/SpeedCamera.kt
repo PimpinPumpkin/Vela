@@ -43,6 +43,14 @@ internal fun driveBaseZoom(speedMps: Double): Double {
     val t = ((speedMps - TOWN_MPS) / (OPEN_MPS - TOWN_MPS)).coerceIn(0.0, 1.0)
     return TOWN_ZOOM - t * t * (3 - 2 * t) * (TOWN_ZOOM - OPEN_ZOOM)
 }
+/** Zoom levels further out than [driveBaseZoom] at [speedMps]: Google's stopped and starting view stands wider than its slow
+ *  cruise, and the camera eases in as the car rolls. Nothing from 3 m/s. Pure. */
+internal fun driveStoppedZoomOut(speedMps: Double): Double {
+    val t = (speedMps / STOP_BLEND_MPS).coerceIn(0.0, 1.0)
+    return STOP_ZOOM_OUT * (1.0 - t * t * (3 - 2 * t))
+}
+private const val STOP_ZOOM_OUT = 0.35
+private const val STOP_BLEND_MPS = 3.0
 private const val TOWN_ZOOM = 17.3
 private const val OPEN_ZOOM = 15.75
 private const val TOWN_MPS = 8.0

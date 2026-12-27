@@ -4612,7 +4612,8 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   accelerometer does (Position and speed). The same runs stopped the arrow 4 to 6 m past the car
   at the light, before the stop settle (Position and speed).
 - **Zoom by speed** (`SpeedCamera.kt`, Settings > Navigation "Speed-sensitive camera", on): a drive holds
-  17.3 up to 8 m/s and eases to 15.75 by 22 m/s; above 40 km/h a further zoom-out of up to 0.8 (full at
+  17.3 up to 8 m/s and eases to 15.75 by 22 m/s; standing it sits 0.35 further out (16.95), gone by 3 m/s
+  (`driveStoppedZoomOut`); above 40 km/h a further zoom-out of up to 0.8 (full at
   110 km/h) follows the median speed of the last 3 s through a damped spring, at most 0.3 levels a second,
   fading out as the next maneuver nears (300 m or 20 s) and back in over 3 s, never past 15. Hard
   acceleration or braking leans the camera a little. Off for a hand zoom and north-up.

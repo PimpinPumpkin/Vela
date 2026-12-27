@@ -169,4 +169,11 @@ class SpeedCameraTest {
         assertEquals(15.75, driveBaseZoom(22.0), 1e-9)
         assertEquals(15.75, driveBaseZoom(40.0), 1e-9)
     }
+
+    @Test fun `a standing car is shown from further out and eases in as it rolls`() {
+        assertEquals(0.35, driveStoppedZoomOut(0.0), 1e-9)
+        assertEquals(0.175, driveStoppedZoomOut(1.5), 1e-9)
+        assertEquals(0.0, driveStoppedZoomOut(3.0), 1e-9)
+        assertEquals(0.0, driveStoppedZoomOut(30.0), 1e-9)
+    }
 }
