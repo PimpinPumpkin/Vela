@@ -1176,14 +1176,31 @@ the page fills it after load, and a small stub sits beside it.
   (`BingTranslator`: its page's token, 25 minutes) and, when that fails or takes over 2.5 s, to Google's
   (`translateUrl`; never with "Use Vela without Google"), at most 2,500 lines per page.
 - Translate in the photo viewer (`PhotoTranslateState`, `PhotoTranslateOverlay`) reads the text of a photo and
-  draws its translation over the original lines, in their place, size and colors. It happens on the phone
-  (`OfflinePhotoTranslate`): a text reader (PP-OCR through ONNX Runtime, `OfflineOcrEngine`) and Bergamot, the
-  translator Firefox uses, as its WebAssembly build in a hidden page that can load nothing but its own files
-  (`OfflineTranslatorWeb`). The photo is not sent anywhere. The reader and one pack per language are downloads
+  draws its translation over the original lines, in their place, size and colors. Two readers give the same lines,
+  boxes and translations (`OfflinePhotoTranslate`), Bing's first and then the phone's.
+  - **Bing** (`BingPhotoReader`, `BingPhoto`), while "Translate photos with Microsoft Bing" is on (pref
+    `bing_photo_translate`, on by default) and "Use less data" is off, unless a language was picked on the chip. It is
+    what bing.com's visual search page does: the photo (JPEG quality 85, longer side at most 1280) is posted to
+    `/images/kblob`, the answer names a results page, that page holds a session key (`skey`) for every visitor, and
+    `/images/api/custom/knowledge` with the key and the skills `OCR` and `Translate` answers with each line, its box,
+    its translation and its language. No account and no key in the app. The key is kept in memory for 25 minutes
+    (two requests a photo, three with the page), a 400 or 404 on a kept key opens the page once more, and cookies
+    live only for one photo. All requests together get 8 s. A 401, 403 or 429 rests Bing for an hour. No answer of
+    any kind goes to the phone reader, whose result is then not stored, so the next look asks Bing again. A line
+    that comes back unchanged is not drawn over; when all do, the photo counts as already in your language. The
+    photo says "Translated by Microsoft Bing".
+  - On the eight test photos (public menus and signs in Japanese, Korean, Russian, Arabic, Thai, French and Chinese)
+    it read 80 of 97 names letter for letter and 91 of 93 prices; 23 of 23 and 22 of 22 on the Japanese drinks menu.
+    Vertical columns of characters are read as rows.
+  - **The phone**: a text reader (PP-OCR through ONNX Runtime, `OfflineOcrEngine`) and Bergamot, the translator
+    Firefox uses, as its WebAssembly build in a hidden page that can load nothing but its own files
+    (`OfflineTranslatorWeb`). Nothing of the photo leaves the phone. The reader and one pack per language are downloads
   under Settings > Offline maps > Photo translation; the list is `offline-photo-packs.json`, and every file is checked
   by size and SHA-256 before it is used. A press that lacks one says which, with a Get button.
-  - It stays on until pressed again or the viewer closes. A photo is read once it rests for 300 ms, and its
-    result is kept (`PhotoTextStore`, 200 photos, in the cache folder, filed under a hash).
+  - A photo is read once it rests for 300 ms, and its result is kept (`PhotoTextStore`, 200 photos, in the cache
+    folder, filed under a hash). With the phone reader alone, Translate stays on until pressed again or the viewer
+    closes; while Bing may read, it goes off when another photo comes to rest, so a photo is sent only by a press on
+    it.
   - The script of the text picks the packs; among those of one script the user's pick on the language chip comes
     first, then a clear score over the text, then the place's country (`OfflinePhotoPolicy.packFor`).
   - Lines that wrap are translated as one (`OfflineParagraphs`). English beside a line leaves the line alone when it

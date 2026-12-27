@@ -490,6 +490,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Privacy
     R.string.settings_privacy_button to SettingsSection.PRIVACY,
     R.string.settings_google_free to SettingsSection.PRIVACY,
+    R.string.settings_bing_photo_translate to SettingsSection.PRIVACY,
     R.string.settings_google_uses to SettingsSection.PRIVACY,
     R.string.settings_google_free_links to SettingsSection.PRIVACY,
     R.string.settings_maps_links to SettingsSection.PRIVACY,

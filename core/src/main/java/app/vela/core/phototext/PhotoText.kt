@@ -53,6 +53,8 @@ data class PhotoText(
     val lines: List<PhotoLine>,
     val sourceLanguage: String,
     val targetLanguage: String,
+    /** Read and translated by Bing ([BingPhotoReader]), not on the phone; the photo says so. */
+    val online: Boolean = false,
 )
 
 /** A photo whose text is already in the reader's language: its lines, with no translation. */

@@ -435,6 +435,8 @@
     <string name="settings_clear_history_confirm_body">Recent searches, recent places, parking history and every recorded trip will be deleted. This cannot be undone. Saved places and lists are not affected.</string>
     <string name="settings_clear_history_done">History cleared</string>
     <string name="settings_privacy_button">What data Google receives</string>
+    <string name="settings_bing_photo_translate">Translate photos with Microsoft Bing</string>
+    <string name="settings_bing_photo_translate_hint">When you press Translate on a photo, the photo is sent to Microsoft Bing to be read and translated, without its place or camera data. With this off, with Use less data, or when Bing does not answer, the phone reads the photo itself.</string>
     <string name="settings_google_free">Use Vela without Google</string>
     <string name="settings_google_free_hint">Nothing is sent to Google. Search uses OpenStreetMap and your downloaded regions, places on the map come from Vela\'s own data, and routes come from the open router with no live traffic. You lose reviews, photos, Google\'s opening hours, live arrival times, Street View and the satellite close-ups. Transit directions come from the open planner. Downloaded regions still work fully offline.</string>
     <string name="settings_diagnostics">Diagnostics</string>
@@ -576,7 +578,8 @@
     <string name="place_photo_translate_failed">Could not translate this photo</string>
     <string name="place_photo_already_yours">This photo is already in your language</string>
     <string name="offline_photo_label">Translated on this phone</string>
-    <string name="offline_photo_needs_reader">Vela translates photos on the phone. That needs a one-time download.</string>
+    <string name="place_photo_translated_by_bing">Translated by Microsoft Bing</string>
+    <string name="offline_photo_needs_reader">Translating a photo on the phone needs a one-time download.</string>
     <string name="offline_photo_needs_pack">This photo needs a download: %1$s.</string> <!-- format: a language pack, "German to English" -->
     <string name="offline_photo_covers">Photo translation covers: %1$s.</string> <!-- format: language packs, comma separated -->
     <string name="offline_photo_get">Get</string>
@@ -585,7 +588,7 @@
     <string name="offline_photo_lang_chip_desc">Translated from %1$s. Tap to change the language.</string> <!-- format: a language -->
     <string name="offline_photo_more_languages">Get more languages</string>
     <string name="settings_offline_photo_title">Photo translation</string>
-    <string name="settings_offline_photo_hint">Reads and translates the text in a photo, such as a menu, on the phone, with or without a connection. The photo never leaves the phone.</string>
+    <string name="settings_offline_photo_hint">Reads and translates the text in a photo, such as a menu, on the phone, with or without a connection. A photo read here stays on the phone. While \"Translate photos with Microsoft Bing\" is on in Settings &gt; Privacy, Bing reads it first.</string>
     <string name="settings_offline_photo_reader">Text reader (required)</string>
     <string name="settings_offline_photo_reader_langs">Reads Japanese, Chinese and Latin-script text</string>
     <string name="settings_offline_photo_size">%1$d MB</string> <!-- format: a size -->

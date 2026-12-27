@@ -405,7 +405,7 @@ private fun ViewerChromeLayer(urls: List<String>, dates: List<String?>, page: In
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp, end = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ViewerCreditPill(stringResource(R.string.offline_photo_label))
+                ViewerCreditPill(stringResource(if (text.online) R.string.place_photo_translated_by_bing else R.string.offline_photo_label))
                 OfflineLanguageChip(
                     visible = text.sourceLanguage.isNotBlank(), langCode = text.sourceLanguage, script = translate.scriptOf(text),
                     onPick = translate::pickLanguage, onGetMore = { onDismiss(); openOfflinePhotoSettings(context, null) },
