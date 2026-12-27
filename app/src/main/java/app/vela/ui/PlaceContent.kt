@@ -47,6 +47,29 @@ object LoadPhotos {
 }
 
 /**
+ * "Translate photos with Microsoft Bing" (Settings > Privacy, pref `bing_photo_translate`, on by default): Translate in
+ * the photo viewer sends the photo to Bing, and the phone reads it only when Bing gives no answer. Never with
+ * "Use less data". Bing is not Google, so "Use Vela without Google" leaves it on.
+ */
+object BingPhotos {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    fun allowed(): Boolean = on.value && !app.vela.core.data.LowDataMode.enabled
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "bing_photo_translate"
+}
+
+/**
  * Whether viewed places are cached for offline use. ON (default): every successful
  * online detail + review load is written to disk (tiny JSON), photos are prefetched
  * into Coil's disk cache, and opening a cached place with no network serves the

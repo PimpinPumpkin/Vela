@@ -53,6 +53,15 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                 )
             }
         }
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup {
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_bing_photo_translate),
+                checked = app.vela.ui.BingPhotos.on.value,
+                onCheckedChange = { app.vela.ui.BingPhotos.set(context, it) },
+                hint = stringResource(R.string.settings_bing_photo_translate_hint),
+            )
+        }
         // With Google on: everything it is used for, switch by switch. The same rows sit on
         // their own pages; this is the one place that lists them all.
         if (!app.vela.ui.GoogleFree.on.value) {
