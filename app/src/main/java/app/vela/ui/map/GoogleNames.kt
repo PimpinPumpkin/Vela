@@ -58,7 +58,7 @@ internal object GoogleNames {
             runCatching {
                 l.setProperties(b.textFont, b.textSize, ink.textColor, ink.textHaloColor, ink.textHaloWidth, b.textLetterSpacing)
                 // Paths, alleys and lanes: Google writes them light and small (13 letters were 69 dp wide on its screen).
-                if (cls == "service") l.setProperties(PropertyFactory.textFont(arrayOf("Roboto Regular")), PropertyFactory.textSize(SMALL_DP), PropertyFactory.textLetterSpacing(0f))
+                if (cls == "service") l.setProperties(PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(SMALL_DP), PropertyFactory.textLetterSpacing(0f))
             }
         }
     }
