@@ -1496,6 +1496,7 @@
     <string name="source_field_phone">phone</string>
     <string name="source_field_photos">photos</string>
     <string name="source_field_busy">busy hours</string>
+    <string name="source_field_menu">menu</string>
     <!-- "KAYAK: rating, photos" -->
     <string name="source_credit">%1$s: %2$s</string>
     <string name="source_reviews_on">On %1$s</string>

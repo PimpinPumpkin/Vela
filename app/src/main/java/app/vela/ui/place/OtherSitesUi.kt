@@ -22,6 +22,7 @@ import app.vela.ui.dpadHighlight
 private val FIELDS = mapOf(
     "rating" to R.string.source_field_rating, "hours" to R.string.source_field_hours, "phone" to R.string.source_field_phone,
     "photos" to R.string.source_field_photos, "busy" to R.string.source_field_busy,
+    "menu" to R.string.source_field_menu,
 )
 
 /** Who gave what of this page that is not the place's own (SPEC 5.15): "KAYAK: rating, photos". */

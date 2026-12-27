@@ -8167,7 +8167,7 @@ replace one by one.
 - "On Caloo" above a site's reviews opens the place's page there.
 - Just Eat's menu (`JustEatMenu`, two requests after the list) is asked for only where Google, switched off
   or having fallen short (no review count, or its limited view), gave no menu: the sections with their dishes, descriptions and
-  the lowest price of each. It fills the Menu tab, which says it is from Just Eat.
+  the lowest price of each. It fills the Menu tab, which says it is from Just Eat, and the header's credit line says "Just Eat: menu".
 - `DirectorySourcesTest`: recorded replies of all, then cut, renamed and refused ones, other countries,
   other kinds and other branches.
 
