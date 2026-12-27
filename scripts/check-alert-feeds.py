@@ -23,7 +23,17 @@ def problem(feed):
     if not feed["u"].startswith("https://") or re.search(r"(api_?key|token)=", feed["u"] + feed["s"], re.I):
         return "not a keyless https address"
     try:
-        with urllib.request.urlopen(urllib.request.Request(feed["u"], headers={"User-Agent": AGENT}), timeout=20) as r:
+        target = feed["u"]
+        if feed.get("cat"):
+            with urllib.request.urlopen(urllib.request.Request(target, headers={"User-Agent": AGENT}), timeout=20) as r:
+                meta = json.loads(r.read().decode("utf-8"))
+            urls = meta.get("urls") or {}
+            if urls.get("authentication_type") not in (None, 0):
+                return "catalog requires auth"
+            target = urls.get("direct_download") or ""
+            if not target.startswith("https://"):
+                return "catalog missing https direct_download"
+        with urllib.request.urlopen(urllib.request.Request(target, headers={"User-Agent": AGENT}), timeout=20) as r:
             return None if r.read(1) == b"\n" else "not a GTFS-Realtime message"
     except Exception as e:  # any failure is a dead feed here
         return str(e)[:80]

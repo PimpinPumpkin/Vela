@@ -93,6 +93,7 @@ class StopAlerts(
 
     private val alerts = HashMap<String, Kept<List<Alert>>>()
     private val schedules = HashMap<String, Kept<GtfsIndex>>()
+    private val resolved = HashMap<String, Kept<String>>()
 
     /** The alerts for the stop called [name] at [lat], [lng] where the lines [labels] call, texts in [language]. [googleOff] leaves out schedules kept on Google's storage, and with them their feeds. */
     fun at(lat: Double, lng: Double, name: String?, labels: List<String>, language: String, googleOff: Boolean, atSec: Long = clock() / 1000): List<Alert> =
@@ -135,7 +136,14 @@ class StopAlerts(
     /** The first [MAX_FEEDS] of [of] with an alert in force at [atSec], each with its schedule. */
     private fun ready(of: List<AlertFeeds.Feed>, language: String, googleOff: Boolean, atSec: Long): List<Pair<List<Alert>, GtfsIndex>> =
         of.filter { it.scheduleUrl.isNotEmpty() && !(googleOff && onGoogle(it.scheduleUrl)) }.take(MAX_FEEDS).mapNotNull { f ->
-            val inForce = kept(alerts, f.url + "|" + language, TTL_MS) { ServiceAlerts.parse(feedBytes(f.url), language) }.orEmpty().filter { it.activeAt(atSec) }
+            val feedUrl = if (f.catalog) {
+                kept(resolved, f.url, DAY_MS) {
+                    checkNotNull(AlertFeeds.parseCatalogUrl(feedBytes(f.url).toString(Charsets.UTF_8))) { "bad catalog" }
+                } ?: return@mapNotNull null
+            } else {
+                f.url
+            }
+            val inForce = kept(alerts, feedUrl + "|" + language, TTL_MS) { ServiceAlerts.parse(feedBytes(feedUrl), language) }.orEmpty().filter { it.activeAt(atSec) }
             if (inForce.isEmpty()) return@mapNotNull null
             inForce to (kept(schedules, f.scheduleUrl, DAY_MS) { schedule(f.scheduleUrl) } ?: return@mapNotNull null)
         }

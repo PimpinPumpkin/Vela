@@ -149,8 +149,51 @@ class StopAlertsTest {
         assertTrue("shipped: ${feeds.size}", feeds.size > 300)
         assertEquals(feeds.size, feeds.map { it.id }.toSet().size)
         assertTrue(feeds.none { Regex("(api_?key|token)=", RegexOption.IGNORE_CASE).containsMatchIn(it.url + it.scheduleUrl) })
+        assertTrue(feeds.any { it.id == "mdb-2623" && !it.catalog })
+        assertTrue(feeds.any { it.id == "mdb-1721" && it.catalog })
+        assertTrue(feeds.any { it.id == "mdb-1415" && !it.catalog })
         assertTrue(AlertFeeds.parse("not json").isEmpty())
         assertTrue(AlertFeeds.parse("""[{"id":"x","u":"http://a","b":[0,0,1,1]},{"id":"y","u":"https://a","b":[2,0,1,1]}]""").isEmpty())
+    }
+
+    @Test fun catalogFeedResolvesAtRuntimeOnceADayAndRemoteOverrideSkipsCatalog() {
+        val catalogJson = """{"urls":{"direct_download":"https://resolved.example.org/alerts.pb","authentication_type":0}}"""
+        assertEquals("https://resolved.example.org/alerts.pb", AlertFeeds.parseCatalogUrl(catalogJson))
+        assertNull(AlertFeeds.parseCatalogUrl("""{"urls":{"direct_download":"https://resolved.example.org/alerts.pb","authentication_type":1}}"""))
+        assertNull(AlertFeeds.parseCatalogUrl("""{"urls":{"direct_download":"http://resolved.example.org/alerts.pb","authentication_type":0}}"""))
+
+        val catFeed = feed("cat").copy(url = "https://catalog.example.org/feed.json", catalog = true)
+        val payload = AlertBytes.feed(0L, alert("line", AlertBytes.sel(route = "22")))
+        val s = StopAlerts(
+            feeds = listOf(catFeed),
+            clock = { clock },
+            moved = { emptyMap() },
+            feedBytes = { u ->
+                asked += u
+                if (u == catFeed.url) catalogJson.toByteArray() else payload
+            },
+            schedule = { u -> asked += u; index },
+        )
+        assertEquals(listOf("line"), s.elm5())
+        assertEquals(listOf("https://catalog.example.org/feed.json", "https://resolved.example.org/alerts.pb", "https://cat.example.org/gtfs.zip"), asked)
+
+        // Alert refreshes after TTL_MS while catalog lookup remains cached for DAY_MS.
+        clock += StopAlerts.TTL_MS
+        assertEquals(listOf("line"), s.elm5())
+        assertEquals(1, asked.count { it == catFeed.url })
+        assertEquals(2, asked.count { it == "https://resolved.example.org/alerts.pb" })
+
+        // Remote override clears catalog mode and fetches directly.
+        asked.clear()
+        val moved = StopAlerts(
+            feeds = listOf(catFeed),
+            clock = { clock },
+            moved = { mapOf("cat" to "https://override.example.org/alerts.pb") },
+            feedBytes = { u -> asked += u; payload },
+            schedule = { u -> asked += u; index },
+        )
+        assertEquals(listOf("line"), moved.elm5())
+        assertEquals(listOf("https://override.example.org/alerts.pb", "https://cat.example.org/gtfs.zip"), asked)
     }
 
     @Test fun aLabelNamesItsRoute() {

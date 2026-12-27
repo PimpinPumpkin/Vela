@@ -9940,8 +9940,11 @@ OpenStreetMap's own station objects decide.
   feeds a view). An alert for a whole agency has no sign. A tap opens the alerts. 
 - Nothing is asked with "Use less data" (`LowDataMode`), and a stop page asks nothing before its board is in,
   since the board names the lines.
-- `alert_feeds.json` lists 386 GTFS-Realtime alert feeds that need no key, from the Mobility Database
-  (Apache 2.0) and Transitous' feed list (CC0), each with the box its schedule covers. `AlertFeeds.at` takes
+- `alert_feeds.json` lists 389 GTFS-Realtime alert feeds that need no key, from the Mobility Database
+  (Apache 2.0), data.gouv.fr and Transitous' feed list (CC0), each with the box its schedule covers. Entries
+  marked `"cat": true` point to a Mobility Database catalog JSON entry whose public `urls.direct_download`
+  (`authentication_type` 0) is resolved once a day at runtime so no key is shipped in the repository.
+  `AlertFeeds.at` takes
   the ones whose box holds the stop, the smallest first, at most three. `scripts/check-alert-feeds.py` asks
   every feed and with `--write` drops the dead ones.
 - `StopAlerts` (`core/data/transit`) asks a feed at most every 3 minutes (`TTL_MS`). For a feed with an alert
@@ -9958,7 +9961,7 @@ OpenStreetMap's own station objects decide.
 - The text is the agency's own, in the app's language where the feed has it, else English, else as written.
   Words tagged as any other language (`Alert.foreign`) stay behind "Show original", under a title made of the
   alert's effect and cause, such as "Detour (construction)". Untagged words are shown as they are.
-- 151 of the schedules are the Mobility Database's copies on Google's storage. "Use Vela without Google"
+- 153 of the schedules are the Mobility Database's copies on Google's storage. "Use Vela without Google"
   leaves those feeds out. `transitAlertFeeds` in the remote settings (section 11) moves or drops a feed.
 
 #### Bike-share stations
