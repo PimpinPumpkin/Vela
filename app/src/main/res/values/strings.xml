@@ -193,6 +193,8 @@
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>
     <string name="settings_hide_external_links_hint">On = place pages don’t show the Website, Street View, or Book / Reserve / Order buttons (no launching arbitrary external sites).</string>
+    <string name="settings_listing_showtimes">Showtimes from cinema listing sites</string>
+    <string name="settings_listing_showtimes_hint">A movie theater with no times from Google or its own web site asks cinemaclock.com (Canada), allekinos.de (Germany) or filmladder.nl (Netherlands).</string>
     <string name="settings_offline">Offline maps</string>
     <string name="settings_offline_hint">Saving the area around you is usually all you need: the full map, addresses and places nearby, plus routing. Whole states and countries are for long trips with no signal, and they are large.</string>
     <string name="settings_offline_map_area">This area (full map)</string>

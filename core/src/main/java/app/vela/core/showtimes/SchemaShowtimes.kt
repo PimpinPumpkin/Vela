@@ -140,7 +140,7 @@ object SchemaShowtimes {
 
     private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|amp|quot|apos|lt|gt);""")
 
-    private fun unescape(s: String): String = ENTITY.replace(s) { m ->
+    internal fun unescape(s: String): String = ENTITY.replace(s) { m ->
         val e = m.groupValues[1]
         when {
             e == "amp" -> "&"

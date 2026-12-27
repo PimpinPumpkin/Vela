@@ -4,6 +4,7 @@ import android.util.Log
 import app.vela.core.data.LowDataMode
 import app.vela.core.data.NoGoogle
 import app.vela.core.model.Place
+import app.vela.core.showtimes.ListingSites
 import app.vela.core.showtimes.SchemaShowtimes
 import app.vela.core.showtimes.ShowtimesDiag
 import app.vela.core.showtimes.ShowtimesJson
@@ -21,11 +22,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * A movie theater's showtimes from one of two sources, never both: Google Search's own showtimes panel
- * (one hidden page, [app.vela.web.WebPopularTimesFetcher]) and, when that gives none or with "Use Vela
- * without Google", the data on the theater's own web site ([TheaterSite]). Kept 30 minutes in memory. A
- * page without a panel or with another theater's is not kept. Nothing is asked for another kind of place
- * or with "Use less data". Closing the place ends the wait.
+ * A movie theater's showtimes from one of three sources, never two: Google Search's own showtimes panel
+ * (one hidden page, [app.vela.web.WebPopularTimesFetcher]); when that gives none or with "Use Vela
+ * without Google", the data on the theater's own web site ([TheaterSite]); and when that has none either,
+ * a cinema listing site of its country ([ListingSites]). Kept 30 minutes in memory. A page without a panel
+ * or with another theater's is not kept. Nothing is asked for another kind of place or with "Use less
+ * data". Closing the place ends the wait.
  */
 @Singleton
 class ShowtimesRepository @Inject constructor() {
@@ -40,6 +42,15 @@ class ShowtimesRepository @Inject constructor() {
     /** The theater-site source. */
     internal var site: TheaterSite? = null
         get() = field ?: (if (::http.isInitialized) TheaterSite(http).also { field = it } else null)
+
+    /** The listing sites, asked through [site] and its rules. */
+    private val listings by lazy { site?.let { ListingSites(it) } }
+
+    /** Settings > Places "Showtimes from cinema listing sites". */
+    internal var listingsOn: () -> Boolean = { app.vela.ui.ListingShowtimes.on.value }
+
+    /** Theaters no listing site had, and when: not asked again for [HOLD_MS]. */
+    private val unlisted = HashMap<String, Long>()
 
     /** Test seam: the hidden-page fetch. Production delegates to the hidden WebView. */
     internal var pageFetch: (suspend (Place, String) -> String?)? = null
@@ -69,8 +80,9 @@ class ShowtimesRepository @Inject constructor() {
     internal var readHeld: () -> Long = { pause.read() }
     internal var writeHeld: (Long) -> Unit = { pause.write(it) }
 
-    /** [website] is asked for only when the theater's own site is needed, so it may wait for the place's details. */
-    suspend fun load(place: Place, website: suspend () -> String? = { place.website }): TheaterShowtimes? {
+    /** [details] (the place with its website and address) is asked for only when Google gives nothing, so it
+     *  may wait for them. */
+    suspend fun load(place: Place, details: suspend () -> Place = { place }): TheaterShowtimes? {
         if (!ShowtimesPolicy.wants(place)) {
             logSkip("not-theater")
             return null
@@ -98,7 +110,7 @@ class ShowtimesRepository @Inject constructor() {
         }
         // A place only its category or name calls a cinema: its own site, never Google.
         val google = if (NoGoogle.enabled || !ShowtimesPolicy.appliesTo(place)) null else fromGoogle(place, now)
-        val model = google ?: fromSite(place, website, now) ?: return null
+        val model = google ?: details().let { d -> fromSite(d, now) ?: fromListing(d, now) } ?: return null
         synchronized(mem) {
             if (mem.size >= MAX_MEM) mem.clear()
             mem[place.id] = Entry(now, model)
@@ -131,9 +143,9 @@ class ShowtimesRepository @Inject constructor() {
         return ours
     }
 
-    private suspend fun fromSite(place: Place, website: suspend () -> String?, now: Long): TheaterShowtimes? {
+    private suspend fun fromSite(place: Place, now: Long): TheaterShowtimes? {
         val source = site ?: return null
-        val url = website()?.takeIf { it.isNotBlank() } ?: run {
+        val url = place.website?.takeIf { it.isNotBlank() } ?: run {
             logNone("no-website")
             return null
         }
@@ -157,6 +169,32 @@ class ShowtimesRepository @Inject constructor() {
             synchronized(mem) {
                 if (siteEmpty.size >= MAX_MEM) siteEmpty.clear()
                 siteEmpty[url] = now
+            }
+        }
+        return model
+    }
+
+    /** A movie theater only, and after the theater's own site. */
+    private suspend fun fromListing(place: Place, now: Long): TheaterShowtimes? {
+        if (!ShowtimesPolicy.appliesTo(place) || !listingsOn()) return null
+        val source = listings ?: return null
+        if (synchronized(mem) { unlisted[place.id] }?.let { now - it < HOLD_MS } == true) {
+            logSkip("listing-asked")
+            return null
+        }
+        val model = try {
+            withContext(Dispatchers.IO) { source.showtimes(place, PlaceZones.zoneFor(place), now) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logNone("listing-error:${e::class.simpleName ?: "Unknown"}")
+            return null
+        }
+        if (model == null) {
+            logNone("listing-empty")
+            synchronized(mem) {
+                if (unlisted.size >= MAX_MEM) unlisted.clear()
+                unlisted[place.id] = now
             }
         }
         return model
@@ -205,7 +243,11 @@ class ShowtimesRepository @Inject constructor() {
     }
 
     private fun logOk(model: TheaterShowtimes) {
-        val from = if (model.source == "Google") "google" else "site"
+        val from = when {
+            model.source == "Google" -> "google"
+            model.source in ListingSites.HOSTS -> model.source
+            else -> "site"
+        }
         runCatching { Log.i(TAG, "ok films=${model.allFilms().size} days=${model.days.size} from=$from") }
     }
 

@@ -1163,11 +1163,11 @@ the page fills it after load, and a small stub sits beside it.
   an empty block through a 10 to 20 second fetch that brings no chart.
 - A movie theater has a Showtimes tab, right after Overview, and a short block on Overview with the first two
   films of the day. The tab has a day menu, then each film with one row of times per format (Standard, IMAX,
-  Dolby Cinema, ...). Times that have passed are left out. The line under them names the source, one of the two
-  below, never both; where neither has a time there is no tab. Kept 30 minutes in memory
+  Dolby Cinema, ...). Times that have passed are left out. The line under them names the source, one of the
+  three below, never two; where none has a time there is no tab. Kept 30 minutes in memory
   (`ShowtimesRepository`); not with "Use less data" and not during a drive. Nothing is asked for a card closed
   within a second.
-- A theater without a time from either source has, on Overview, "Showtimes on the theater's website": the
+- A theater without a time from any source has, on Overview, "Showtimes on the theater's website": the
   tickets or showtimes link the place carries on its own site, else its website, opened as the website row
   opens it (`ShowtimesPolicy.ownPage`, `TheaterSiteShowtimes`). Never a Google link, no address is guessed,
   the page is not read for this, and it is hidden with external links hidden.
@@ -1196,7 +1196,26 @@ the page fills it after load, and a small stub sits beside it.
   answers 401, 403 or 429 is left alone for an hour. A page listing several venues keeps this theater's. A time
   written in UTC is moved to the theater's zone; up to fourteen days with shows are kept, and a tap on a time
   opens its ticket page (not with external links hidden). Most large chains refuse such a request or publish no
-  such data, so for them only Google's panel counts.
+  such data, so for them it is Google's panel or a listing site.
+- Third source, for a movie theater (never a place only its name calls a cinema) when the first two give
+  nothing, with Settings > Places "Showtimes from cinema listing sites" on (`ListingShowtimes`,
+  `showtimes_listings`, default on): a cinema listing site of the place's country (`ListingSites`,
+  `ShowtimesListing`), asked under the second source's rules (`robots.txt`, no cookie, an hour's rest after
+  401, 403 or 429; the app's own User-Agent).
+
+  | Countries | Site | Pages for one theater |
+  | --- | --- | --- |
+  | Canada | cinemaclock.com (`CinemaClockListing`) | the town's theater list, then the theater's page |
+  | Germany | allekinos.de (`AlleKinosListing`) | the town's program, which holds every cinema |
+  | Netherlands | filmladder.nl (`FilmladderListing`) | the town's cinema list, then the cinema's page |
+
+  The town comes from the place's address. The theater must match by name (`ListingMatch.sameName`, accents and
+  the town's name set aside) and by place: the same house number and street, or within 400 m of the position
+  the theater's page gives. One theater, or nothing. A listing's clock is the theater's own; a show before
+  4 a.m. counts to the next calendar day. A tap on a time opens its ticket link, else the theater's page on
+  that site (not with external links hidden). A theater the site does not have is not asked again for 30 minutes.
+  No listing site is read for the United States: of those that allow a request like this, cinemaclock.com gave
+  morning shows as evening ones at Regal theaters.
 - The popular times card (`PopularTimesUi.kt`) shows one day at a time, Sunday first, from the day
   menu or by a swipe. "Now" is the place's own clock, and before 4 a.m. it is still the day before,
   as in Google's data. The axis is every hour of the longest day, open or not, with no label on its

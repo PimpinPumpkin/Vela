@@ -92,9 +92,10 @@ internal object ShowtimesHolder {
                 if (p == null || current.value != null || !ShowtimesPolicy.wants(p) || state.value.navigating) return@collectLatest
                 // A card closed again at once asks nothing.
                 delay(GooglePagePause.ASK_AFTER_MS)
-                // A theater's own site is read only after Google has none, by when the place's details have usually brought the address.
+                // The web sources are read only after Google has none, by when the place's details have usually brought the address.
                 val found = repo.load(p) {
-                    withTimeoutOrNull(WEBSITE_WAIT_MS) { state.first { it.selected?.id == p.id && !it.selected.website.isNullOrBlank() } }?.selected?.website
+                    withTimeoutOrNull(WEBSITE_WAIT_MS) { state.first { it.selected?.id == p.id && !it.selected.website.isNullOrBlank() } }?.selected
+                        ?: state.value.selected?.takeIf { it.id == p.id } ?: p
                 }
                 if (found != null) current.value = p.id to found else none.value = p.id
             }
@@ -408,7 +409,7 @@ private fun ShowtimesFilms(films: List<FilmShows>, isToday: Boolean, nowSec: Lon
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                             color = labelColor,
                             textAlign = TextAlign.End,
-                            maxLines = 2,
+                            maxLines = 3,
                             modifier = Modifier.width(SHOWTIMES_FORMAT_COLUMN),
                         )
                         Spacer(Modifier.width(SHOWTIMES_LABEL_GAP))

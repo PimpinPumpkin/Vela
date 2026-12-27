@@ -33,7 +33,8 @@ class TheaterSite(
         return if (more.size > own.size) more else own
     }
 
-    private fun page(url: String): SitePage? {
+    /** One page under this source's rules; the listing sites ([ListingSites]) are asked through it too. */
+    internal fun page(url: String): SitePage? {
         val u = url.toHttpUrlOrNull() ?: return null
         if ((refused[u.host] ?: 0L) > nowMs()) return null
         val rules = robots[u.host] ?: run {
