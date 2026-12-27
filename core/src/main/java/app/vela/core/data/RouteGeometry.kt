@@ -1523,7 +1523,12 @@ object RouteGeometry {
                 }
                 var stopsBefore = emptyList<Double>()
                 var stopAtTurn = false
-                val turnAlong = if (stops.isEmpty()) 0.0 else cum[toIdx]
+                // At the step's own point on the line, which can lie between two vertices: measured
+                // from the nearest vertex, a sign on the corner read as past it and was left out.
+                val turnAlong = if (stops.isEmpty()) 0.0 else {
+                    val lo = maxOf(fromIdx, toIdx - 1); val up = minOf(poly.size - 1, toIdx + 1)
+                    app.vela.core.nav.RouteProjection.alongMeters(poly.subList(lo, up + 1), cum.copyOfRange(lo, up + 1), m.location, STEP_PLACE_OFF_M) ?: cum[toIdx]
+                }
                 // From STOP_AT_TURN_M past the step before: a sign just past a corner the car has
                 // turned at holds the traffic coming the other way, or is that corner's.
                 val fromAlong = if (stops.isEmpty()) 0.0 else maxOf(cum[fromIdx] + STOP_AT_TURN_M, turnAlong - LIGHT_APPROACH_M)
@@ -2522,6 +2527,15 @@ object RouteGeometry {
      *  round where the car is ([back] and [now] as in [forwardPick]). */
     internal fun turnRank(r: Route, back: (Route) -> Boolean, now: (Route) -> Boolean): Int =
         if (!back(r)) 0 else if (now(r)) 2 else 1
+
+    /** A reroute's [sorted] routes with the first of them that turns the car round no more than
+     *  [lead], the route [forwardPick] chose, moved to the front. The sort is by time alone, and put
+     *  a route that turns round a minute sooner ahead of the one that goes on. */
+    internal fun leadFirst(sorted: List<Route>, lead: Route, rank: (Route) -> Int): List<Route> {
+        val most = rank(lead)
+        val first = sorted.firstOrNull { rank(it) <= most } ?: return sorted
+        return if (first === sorted.first()) sorted else listOf(first) + sorted.filter { it !== first }
+    }
 
     /** Going on instead of turning around may cost this much over Google's best route... */
     const val FORWARD_MAX_EXTRA_S = 180.0
