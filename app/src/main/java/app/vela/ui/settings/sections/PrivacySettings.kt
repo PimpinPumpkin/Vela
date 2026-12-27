@@ -103,6 +103,7 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                 )
             }
         }
+        PlaceSourcesGroup()
         MapsLinksGroup()
         Spacer(Modifier.height(8.dp))
         GoogleUsageGroup()
@@ -276,3 +277,25 @@ private fun mapsLinkState(context: android.content.Context): Int = runCatching {
     val on = hosts.count { it.value != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE }
     when { on == 0 -> 0; on < hosts.size -> 1; else -> 2 }
 }.getOrDefault(0)
+
+/** One switch per company that may fill the details Google leaves empty (SPEC 5.9), shown with Google on or off. */
+@Composable
+private fun PlaceSourcesGroup() {
+    val context = LocalContext.current
+    Spacer(Modifier.height(8.dp))
+    SettingsGroup {
+        app.vela.ui.settings.SubHead(stringResource(R.string.settings_place_sources))
+        app.vela.ui.settings.Hint(stringResource(R.string.settings_place_sources_hint))
+        listOf(
+            app.vela.core.placedata.PlaceDataSource.APPLE to R.string.settings_place_source_apple,
+            app.vela.core.placedata.PlaceDataSource.BING to R.string.settings_place_source_bing,
+            app.vela.core.placedata.PlaceDataSource.DUCKDUCKGO to R.string.settings_place_source_duck,
+        ).forEach { (source, label) ->
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(label),
+                checked = app.vela.ui.PlaceSourcePrefs.on(source),
+                onCheckedChange = { app.vela.ui.PlaceSourcePrefs.set(context, source, it) },
+            )
+        }
+    }
+}
