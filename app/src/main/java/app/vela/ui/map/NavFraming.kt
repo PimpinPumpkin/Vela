@@ -33,6 +33,18 @@ internal object NavFraming {
     /** Kept clear besides: the car is drawn a few px under the padding it was given. */
     const val SEAT_SLACK_PX = 8.0
 
+    /** Google Maps 26.44 looks down more steeply at a turn: from [TURN_NEAR_M] before it until the car is through, the tilt
+     *  goes from 55 to [TURN_TILT] and the map comes [TURN_ZOOM_IN] levels closer. Filmed at 18, 30 and 40 km/h it starts
+     *  at the same distance; turns closer together than that keep it. A freeway exit taken at speed stays tilted. */
+    const val TURN_NEAR_M = 125.0
+    const val TURN_TILT = 32.0
+    const val TURN_ZOOM_IN = 0.4
+    const val TURN_MAX_MPS = 16.7
+
+    /** Whether the drive looks down at the turn [distM] ahead: a [turn] of the car's own (not a ramp, fork, keep or merge),
+     *  near, and not at speed. */
+    fun nearTurn(turn: Boolean, distM: Double, speedMps: Double): Boolean = turn && distM <= TURN_NEAR_M && speedMps <= TURN_MAX_MPS
+
     /** The most top padding MapLibre is given. Above it MapLibre holds the pitch under a ceiling (about 50 degrees at 0.45),
      *  so for the rest the camera aims ahead of the car instead ([leadMeters]). */
     const val APPLIED_PAD_MAX = 0.34
@@ -534,12 +546,22 @@ internal object NavTurnTarget {
     private var route: app.vela.core.model.Route? = null
     private var step = -1
 
+    /** Whether that point is a turn the car makes, the kind the camera looks down at ([NavFraming.nearTurn]). */
+    @JvmField var turn = false
+
     fun update(route: app.vela.core.model.Route?, stepIndex: Int) {
         if (route === this.route && stepIndex == step) return
         this.route = route
         step = stepIndex
         point = pointFor(route, stepIndex)
+        turn = point != null && route?.maneuvers?.firstOrNull { it.location === point }?.type in TURNS
     }
+
+    private val TURNS = setOf(
+        app.vela.core.model.ManeuverType.TURN_LEFT, app.vela.core.model.ManeuverType.TURN_RIGHT,
+        app.vela.core.model.ManeuverType.SHARP_LEFT, app.vela.core.model.ManeuverType.SHARP_RIGHT,
+        app.vela.core.model.ManeuverType.UTURN,
+    )
 
     /** The point a drive on [route] at [stepIndex] frames, null with none; the car reads it too. */
     fun pointFor(route: app.vela.core.model.Route?, stepIndex: Int): app.vela.core.model.LatLng? = route?.let { r ->

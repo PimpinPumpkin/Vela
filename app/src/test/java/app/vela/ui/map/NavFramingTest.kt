@@ -32,6 +32,14 @@ class NavFramingTest {
         assertEquals(0.3, NavFraming.seatPad(0.3, 1379.0, 108.0, 1604.0), 1e-9)
     }
 
+    @Test fun `the camera looks down at a turn near, not at a far one, a ramp or at speed`() {
+        assertTrue(NavFraming.nearTurn(true, 120.0, 11.0))
+        assertFalse(NavFraming.nearTurn(true, 140.0, 11.0))
+        assertFalse(NavFraming.nearTurn(false, 60.0, 11.0))
+        assertFalse(NavFraming.nearTurn(true, 100.0, 27.8))
+        assertFalse(NavFraming.nearTurn(true, Double.NaN, 5.0))
+    }
+
     @Test fun `the camera aims ahead by the padding MapLibre is not given`() {
         assertEquals(0.0, NavFraming.leadMeters(0.3, 1604.0, 0.5, 1.75, 55.0), 0.0)
         assertEquals(0.34, NavFraming.appliedPad(NavFraming.SEAT_PAD), 1e-9)

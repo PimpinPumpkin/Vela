@@ -4801,6 +4801,9 @@ leaves visible. At the default display and font size the frame is unchanged.
   keeps its name pill clear of the bar. MapLibre is given at most
   0.34 of top padding, because more holds the pitch under 55 degrees, and the camera aims ahead of the car for the rest
   (`leadMeters`). The look-ahead the zoom is taken from is still measured from a top padding of `DEFAULT_PAD` (0.45).
+- At a turn (left, right, sharp or U-turn; not a ramp, fork, keep or merge) the camera looks down as Google Maps does:
+  within 125 m of it and under 60 km/h the tilt is 32 degrees instead of 55 and the zoom 0.4 closer, eased over about
+  1.5 s, and back after the turn (`nearTurn`). A tilt or zoom set by hand, and north-up, win.
   It rises until what hangs under its point clears the bottom chrome by `MARGIN_DP` (8 dp), and
   never above `MIN_PUCK_FRAC` (55 percent). Under the point: `ARROW_BELOW_PX` (62 px, the arrow's
   glyph), plus the road-name pill when it is pinned under the arrow.

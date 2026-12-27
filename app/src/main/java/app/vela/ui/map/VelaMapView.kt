@@ -4023,13 +4023,16 @@ fun VelaMapView(
                     // measured chrome moved a dp or more and held still.
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
                     val navPad = if (navNorthUpHolder.value) navPuck.framer.pad else NavFraming.seatPad(navPuck.framer.pad, navPuck.framer.chromeBottomPx, navPuck.framer.underPx, cam.height.toDouble())
-                    // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
+                    // At a turn the camera looks down and comes closer (NavFraming.nearTurn); the eases below carry it.
+                    val atTurn = !navNorthUpHolder.value && NavFraming.nearTurn(NavTurnTarget.turn, NavTurnTarget.point?.let { t -> navPuck.drawn?.distanceTo(t) } ?: Double.NaN, navPuck.speed.toDouble())
+                    // Tilt: north-up = flat; else a shove-set override wins over the turn's tilt and the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
+                        atTurn -> NavFraming.TURN_TILT
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) + (if (atTurn) NavFraming.TURN_ZOOM_IN else 0.0)
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
