@@ -318,6 +318,8 @@
     <string name="mapvm_offline_all_deleted">Offline data deleted</string>
     <string name="settings_routing_remove">Remove offline routing</string>
     <string name="settings_download">Download</string>
+    <string name="settings_region_confirm_title">Download %1$s?</string> <!-- format -->
+    <string name="settings_region_confirm_body">%1$s takes about %2$s of storage once installed. For day-to-day use, saving just the area around you (top of this page) is far smaller.</string> <!-- format -->
     <string name="settings_region_whole_or_pieces">One file, or %1$d pieces below</string> <!-- format -->
     <string name="settings_downloaded_title">Downloaded</string>
     <string name="settings_downloaded_none">Nothing downloaded yet. Save the area you are looking at above, or pick a state or country below.</string>

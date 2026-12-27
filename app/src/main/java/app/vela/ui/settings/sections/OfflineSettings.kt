@@ -597,6 +597,15 @@ private fun RegionRow(
     val packInstalled = pack != null && pack.id in state.poiPackInstalledIds
     // What a download of this region brings, for the size shown before it is installed.
     val packRegion = vm.autoPackFor(region)
+    var asking by remember { mutableStateOf(false) }
+    if (asking) app.vela.ui.VelaDialog(
+        onDismissRequest = { asking = false },
+        title = stringResource(R.string.settings_region_confirm_title, region.name),
+        confirmText = stringResource(R.string.settings_download),
+        onConfirm = { asking = false; vm.downloadRoutingGraph(region) },
+        dismissText = stringResource(R.string.settings_cancel),
+        onDismiss = { asking = false },
+    ) { Text(stringResource(R.string.settings_region_confirm_body, region.name, fmtMb(regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)))) }
     // A newer bake of the pack, the places, the map or the routing file: one Update.
     // (A fresher pack is updated in place: a row-level delta when the manifest has one.)
     val updateAvailable = (installed && packInstalled && pack != null &&
@@ -684,8 +693,8 @@ private fun RegionRow(
             else -> {
                 DpadFocusHandoff(keeper)
                 FilledTonalButton(
-                    // The row already states the installed size, so the tap downloads.
-                    onClick = { vm.downloadRoutingGraph(region) },
+                    // A state is hundreds of megabytes: ask first, with the size.
+                    onClick = { asking = true },
                     enabled = state.routingDownloadingId == null,
                     modifier = Modifier.dpadFocusKept(keeper),
                 ) { Text(stringResource(R.string.settings_download)) }

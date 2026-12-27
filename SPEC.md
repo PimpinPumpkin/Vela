@@ -8824,6 +8824,9 @@ deletes the strip.
   files no index reaches (keeping `index.json`, `revs.json`, `dead.json`), clears the browsing,
   place and Street View caches and packs the database. Voices and speech models stay.
 
+A region row's Download asks first, with the region's installed size (`regionInstalledMb`), before anything
+is fetched.
+
 Settings > Offline maps reports storage through `offlineStorageBreakdown`. The map figure
 counts MapLibre's database, `overlays/`, `basemap/`, `glyphs/`, `roadfeatures/` and
 `stations/`. "Offline places" counts `poipacks/` and `places/`.
