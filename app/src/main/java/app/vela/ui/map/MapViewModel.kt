@@ -7782,16 +7782,22 @@ class MapViewModel @Inject constructor(
             if (at < 0) return@launch
             val current = before.routes[at]
             val named = result.copy(savedName = current.savedName, tolls = current.tolls)
-            val restart = recountCameras?.takeIf { cameraRoutePlan.invalidateForResnap(current, named) }
+            val resnapped = cameraRoutePlan.invalidateForResnap(current, named)
+            val restart = recountCameras?.takeIf { resnapped }
             val routes = before.routes.toMutableList().apply { this[at] = named }
             _state.update { st ->
                 st.copy(
                     routes = routes,
                     activeRoute = if (st.activeRoute === current) named else st.activeRoute,
                     flockOnRoute = if (restart == null) st.flockOnRoute else emptyList(),
+                    wazeOnRoute = if (!resnapped) st.wazeOnRoute else emptyList(),
                 )
             }
             restart?.invoke()
+            if (resnapped) {
+                policeRouteCtx = policeRouteCtx?.copy(epoch = cameraRoutePlan.epoch)
+                refreshPoliceOnRoute(routes, allowEvade = true)
+            }
         }
     }
 
@@ -12108,13 +12114,29 @@ class MapViewModel @Inject constructor(
             if (liveCur.isEmpty()) return@launch
             val currentAlerts = _state.value.wazePolice.filter { !it.isExpired(nowMs) && it.category() in allowed }
             val ctx = policeRouteCtx
+            fun stillSameTrip(): Boolean =
+                if (ctx != null) cameraRoutePlan.isCurrent(ctx.epoch, ctx.mode, _state.value)
+                else _state.value.routes === liveCur
+
+            val initialCounts = withContext(Dispatchers.Default) {
+                liveCur.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
+            }
+            if (!stillSameTrip()) return@launch
+            val curAfterCount = _state.value.routes
+            val publishedCounts = if (curAfterCount === liveCur) initialCounts else withContext(Dispatchers.Default) {
+                curAfterCount.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
+            }
+            if (!stillSameTrip()) return@launch
+            _state.update { it.copy(wazeOnRoute = publishedCounts) }
+
             val canEvade = allowEvade && ctx != null && ctx.mode == TravelMode.DRIVE &&
                 policeEvadeDoneEpoch != ctx.epoch &&
                 cameraRoutePlan.isCurrent(ctx.epoch, ctx.mode, _state.value)
             if (canEvade) {
                 policeEvadeDoneEpoch = ctx!!.epoch
                 cameraRoutePlan.bindAsk(ctx.dest)
-                val keepSaved = cameraRoutePlan.keepsSavedLead(liveCur, ctx.dest)
+                val baseRoutes = _state.value.routes
+                val keepSaved = cameraRoutePlan.keepsSavedLead(baseRoutes, ctx.dest)
                 val validNow = {
                     cameraRoutePlan.isCurrent(ctx.epoch, ctx.mode, _state.value) &&
                         app.vela.ui.WazeAlertsPrefs.evadePoliceEffective() &&
@@ -12122,7 +12144,7 @@ class MapViewModel @Inject constructor(
                 }
                 val res = app.vela.ui.PoliceRoutePlanner.evadePreviewRoutes(
                     dataSource = dataSource,
-                    routes = liveCur,
+                    routes = baseRoutes,
                     alerts = currentAlerts,
                     origin = ctx.origin,
                     dest = ctx.dest,
@@ -12134,14 +12156,22 @@ class MapViewModel @Inject constructor(
                     takeDetourRequest = cameraRoutePlan::takeDetourRequest,
                     stillValid = validNow,
                 )
-                if (_state.value.routes !== liveCur) return@launch
+                if (!stillSameTrip()) return@launch
+                val curNow = _state.value.routes
                 if (!res.changed) {
-                    _state.update { it.copy(wazeOnRoute = res.counts) }
+                    val countsNow = if (curNow === baseRoutes) res.counts else withContext(Dispatchers.Default) {
+                        curNow.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
+                    }
+                    if (stillSameTrip()) _state.update { it.copy(wazeOnRoute = countsNow) }
                 } else {
-                    val alignedFlock = if (_state.value.flockOnRoute.size == liveCur.size) {
+                    // selectRoute(0) may have named a provisional route while detour probing ran; keep the named copy.
+                    val mergedRoutes = res.routes.map { r ->
+                        if (r.provisional) curNow.firstOrNull { !it.provisional && it.polyline == r.polyline } ?: r else r
+                    }
+                    val alignedFlock = if (_state.value.flockOnRoute.size == curNow.size) {
                         withContext(Dispatchers.Default) {
-                            res.routes.map { r ->
-                                val oldIdx = liveCur.indexOfFirst { it === r }
+                            mergedRoutes.map { r ->
+                                val oldIdx = curNow.indexOfFirst { it === r || it.polyline == r.polyline }
                                 if (oldIdx >= 0) _state.value.flockOnRoute[oldIdx]
                                 else if (app.vela.data.FlockCameras.isLoaded) app.vela.data.FlockCameras.along(r.polyline).size
                                 else 0
@@ -12150,18 +12180,13 @@ class MapViewModel @Inject constructor(
                     } else null
                     _state.update { st ->
                         st.copy(
-                            routes = res.routes,
+                            routes = mergedRoutes,
                             wazeOnRoute = res.counts,
                             flockOnRoute = alignedFlock ?: st.flockOnRoute,
                         )
                     }
                     if (!keepSaved) selectRoute(0)
                 }
-            } else {
-                val counts = withContext(Dispatchers.Default) {
-                    liveCur.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
-                }
-                if (_state.value.routes === liveCur) _state.update { it.copy(wazeOnRoute = counts) }
             }
         }
     }
