@@ -9,7 +9,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -52,7 +54,16 @@ class IncidentFetch(
     }
 
     private suspend fun feed(feed: IncidentFeeds.Feed, view: IncidentBox): List<RoadIncident>? {
-        val replies = feed.urlsFor(view).map { url -> kept(url, feed.ttlMs) { body -> parse(feed, url, body) } }
+        val replies = if (feed.format != IncidentFeeds.Format.AUTOBAHN) {
+            feed.urlsFor(view).map { url -> kept(url, feed.ttlMs) { body -> parse(feed, url, body) } }
+        } else coroutineScope {
+            // Up to three addresses per motorway: a few at a time, and the large roadworks lists are kept longer.
+            val gate = Semaphore(AUTOBAHN_AT_ONCE)
+            feed.urlsFor(view).map { url ->
+                val ttl = if (url.endsWith("/roadworks")) KEEP_MS else feed.ttlMs
+                async { gate.withPermit { kept(url, ttl) { body -> parse(feed, url, body) } } }
+            }.awaitAll()
+        }
         if (replies.isNotEmpty() && replies.all { it == null }) return null
         return replies.filterNotNull().flatten().filter { view.has(it.lat, it.lng) }
     }
@@ -108,6 +119,8 @@ class IncidentFetch(
         IncidentFeeds.Format.WA -> IncidentParsers.westernAustralia(body, feed.id, null)
         IncidentFeeds.Format.UTIC -> IncidentParsers.utic(body, feed.id, null, now())
         IncidentFeeds.Format.CALGARY -> IncidentParsers.calgary(body, feed.id, null, now())
+        IncidentFeeds.Format.AUTOBAHN -> IncidentParsers.autobahn(body, url.substringBefore("/services/").substringAfterLast('/'), feed.id, null, now())
+        IncidentFeeds.Format.HONG_KONG -> IncidentParsers.hongKong(body, feed.id, null)
     }
 
     /** What the feed says about [incident]: its own text, or for a site that lists points only, the text behind the point. */
@@ -124,7 +137,8 @@ class IncidentFetch(
 
     companion object {
         const val JARTIC_ID = "jartic.or.jp"
-        private const val MAX_KEPT = 48
+        private const val MAX_KEPT = 96
+        private const val AUTOBAHN_AT_ONCE = 6
 
         /** Kentucky's work-zone file is on Google's storage. */
         internal fun onGoogle(url: String): Boolean = url.toHttpUrlOrNull()?.let { GoogleUsage.isGoogle(it.host) } == true

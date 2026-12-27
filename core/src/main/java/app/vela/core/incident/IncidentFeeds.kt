@@ -8,7 +8,7 @@ import app.vela.core.data.OpenServiceDials
  * catalog, and the map does not ask it.
  */
 object IncidentFeeds {
-    enum class Format { WZDX, OPEN511, DIGITRAFFIC, TFL, NSW, NZTA, CASTLE, DATEX, QUEBEC, SA, NT, WA, UTIC, CALGARY }
+    enum class Format { WZDX, OPEN511, DIGITRAFFIC, TFL, NSW, NZTA, CASTLE, DATEX, QUEBEC, SA, NT, WA, UTIC, CALGARY, AUTOBAHN, HONG_KONG }
 
     class Feed(
         val id: String,
@@ -30,6 +30,7 @@ object IncidentFeeds {
             Format.OPEN511 -> listOf("${urls[0]}&bbox=${view.west},${view.south},${view.east},${view.north}")
             Format.UTIC -> if (view.north - view.south > 1.0 || view.east - view.west > 1.0) emptyList()
                 else listOf("${urls[0]}?min_x=${view.west}&min_y=${view.south}&max_x=${view.east}&max_y=${view.north}&accident_gubun=${UTIC_ALL}&hideDamagedRoad=")
+            Format.AUTOBAHN -> Autobahn.urls(urls[0], view)
             else -> urls
         }
     }
@@ -119,6 +120,11 @@ object IncidentFeeds {
             "https://www.cita.lu/info_trafic/datex/situationrecord",
             "https://www.cita.lu/info_trafic/datex/chantierActuelDatex.xml",
         )),
+        // Germany's motorways, one motorway per address, and Flanders' traffic center (DATEX II in Belgian Lambert 72).
+        Feed("autobahn.de", Format.AUTOBAHN, box(47.2, 5.8, 55.1, 15.1), listOf("https://verkehr.autobahn.de/o/autobahn")),
+        Feed("verkeerscentrum.be", Format.DATEX, box(50.68, 2.53, 51.51, 5.92), listOf("https://www.verkeerscentrum.be/uitwisseling/datex2v3")),
+        // Hong Kong: Transport Department special traffic news.
+        Feed("td.gov.hk", Format.HONG_KONG, box(22.13, 113.82, 22.58, 114.45), listOf("https://www.td.gov.hk/en/special_news/trafficnews.xml"), ttlMs = 3 * 60_000L),
         // South Korea: UTIC urban traffic center map incidents, keyless, view bbox (small views only).
         Feed("utic.go.kr", Format.UTIC, box(33.0, 124.0, 38.8, 132.0), listOf(
             "https://www.utic.go.kr/tsdms/mapViewIncidentList.do",

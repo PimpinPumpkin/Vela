@@ -5869,7 +5869,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   every other feed is one fixed URL cached whole and cut to the view.
 - Formats: WZDx work zones, Open511, Castle Rock 511, Digitraffic, Transport for London, NSW Live Traffic,
   NZTA, DATEX II (v2 and v3 GML), Quebec, Calgary, South Australia, Western
-  Australia, the Northern Territory and the Korean UTIC. Taiwan's
+  Australia, the Northern Territory, the Korean UTIC, the German motorway company's service and Hong Kong's
+  special traffic news. Taiwan's
   events need a key of their own, so they are not here. Each parser in `IncidentParsers` takes the raw reply and returns the
   `RoadIncident`s inside the box that are active at the given time; a reply that does not parse gives an empty list.
 - `IncidentKind` ranks closure, lane closure, crash, weather hazard, construction and hazard. A feed's closure
@@ -5881,6 +5882,19 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   as a closure, a lane closure or a hazard.
 - No feed needs a key or an account. `Feed.urlsFor` applies `openDataUrls` from the remote settings, so a feed
   that moves or asks Vela to stop is a push (11, Community services).
+- Germany (`autobahn.de`, Die Autobahn GmbH des Bundes) answers one motorway at a time, with a warning, a
+  closure and a roadworks address each. `Autobahn.roadsFor` picks the motorways that pass through a view
+  from a shipped table of the 0.1 degree cells each passes (`autobahn_cells.tsv`,
+  `tools/incident/build_autobahn.py`), at most 14, the one crossing most of the view first. Six addresses
+  are asked at a time; warnings and closures are kept 5 minutes, roadworks 15. The text is German, so a sign
+  carries the motorway, a plain "from → to" direction and "Since" with the start date. Entries marked for
+  the future are left out. A closed entrance or exit is titled as one.
+- Flanders (`verkeerscentrum.be`) is DATEX II version 3 with coordinates in Belgian Lambert 72, converted by
+  `Lambert72`. A record that only names a location table entry is not placed. Its signs carry "Since" with
+  the start date.
+- Hong Kong (`td.gov.hk`) is the Transport Department's `trafficnews.xml`. Only reports with a position are
+  used; closed reports and those that say a road is open again are left out. The sign carries the English
+  text and when it was announced, in Hong Kong time.
 - Japan's JARTIC regulations take two steps, so they are not a `Feed`: `target.json` names the current batch,
   then one `d/301/<area>.json` file per area (a 404 for an area means no events there). `Jartic.areasFor(view)`
   returns at most four of the 47 prefecture, 5 metro-expressway and 10 expressway-block areas that meet a view,

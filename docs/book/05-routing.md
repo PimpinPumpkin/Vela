@@ -885,7 +885,8 @@ browse. The signs come from road agencies that publish a feed anyone may read: w
 states, 511 sites of US states and Canadian provinces, and national or city feeds in Europe,
 Australia, New Zealand and Asia. Where no agency has one, nothing shows, which does not mean the
 roads are open. Closures and crashes show from a metro-area zoom, roadworks closer in, since there are
-many. A tap shows the agency's own words, until when, and which feed said it.
+many. A tap shows the agency's own words, until when, and which feed said it. Germany's motorways and Flanders
+write in German and Dutch, so their signs carry the road and the date the entry began.
 
 The signs also come with the traffic overlay, though they ask nothing of Google and work without it. A drive
 you plan is looked at once along its whole line: what lies on it is marked at every zoom and listed under the

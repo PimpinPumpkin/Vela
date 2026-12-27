@@ -358,12 +358,18 @@ object IncidentParsers {
             val start = timeMs(DX_START.find(rec)?.groupValues?.get(1))
             if (start != null && start > now + 6 * 3_600_000L) continue
             // A gml line (NDW) lists "lat lon lat lon ..."; otherwise the point coordinates (ES, FR, LU, v3 TPEG from/to).
-            val gml = DX_POS.findAll(rec).flatMap { p -> p.groupValues[1].trim().split(DX_WS).mapNotNull { it.toDoubleOrNull() }.chunked(2).filter { it.size == 2 }.map { LatLng(it[0], it[1]) } }.toList()
-            val line = gml.ifEmpty { DX_XY.findAll(rec).map { LatLng(it.groupValues[1].toDouble(), it.groupValues[2].toDouble()) }.distinct().toList() }
+            val gml = DX_POS.findAll(rec).flatMap { p -> p.groupValues[1].trim().split(DX_WS).mapNotNull { it.toDoubleOrNull() }.chunked(2).filter { it.size == 2 }.map { Lambert72.orDegrees(it[0], it[1], it[0], it[1]) } }.toList()
+            val line = gml.ifEmpty {
+                DX_XY.findAll(rec).map {
+                    val a = it.groupValues[1].toDouble()
+                    val b = it.groupValues[2].toDouble()
+                    Lambert72.orDegrees(a, b, b, a)
+                }.distinct().toList()
+            }
             if (line.isEmpty()) continue
             val at = mid(line)
             val id = DX_ID.find(attrs)?.groupValues?.get(1) ?: "${at.lat},${at.lng}"
-            add(out, box, RoadIncident("$source:$id", kind, at.lat, at.lng, DX_ROAD.find(rec)?.groupValues?.get(1).orEmpty().replace(DX_ZEROS, "$1$2").take(40), source = source, line = if (line.size > 1) line else emptyList(), endMs = end))
+            add(out, box, RoadIncident("$source:$id", kind, at.lat, at.lng, DX_ROAD.find(rec)?.groupValues?.get(1).orEmpty().replace(DX_ZEROS, "$1$2").take(40), detail = since(start), source = source, line = if (line.size > 1) line else emptyList(), endMs = end))
         }
         return out
     }
@@ -472,6 +478,90 @@ object IncidentParsers {
                 .toInstant(java.time.ZoneOffset.ofHours(9)).toEpochMilli()
         }.getOrNull()
     }
+
+    /** "Since Dec 24, 2026", the age of a report; empty when the feed gives no start. */
+    private fun since(startMs: Long?): String = startMs?.let { "Since " + DAY.format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())) }.orEmpty()
+
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US)
+    private val DIRECTION = Regex("[^()]{1,40} -> [^()]{1,40}")
+
+    /**
+     * The German motorway company's `services/warning`, `closure` and `roadworks` replies for one motorway [road]. Its text is
+     * German, so only the motorway, a plain "from -> to" direction and the start date are carried. Entries marked for the future
+     * are left out.
+     */
+    fun autobahn(body: String, road: String, source: String, box: IncidentBox?, now: Long): List<RoadIncident> {
+        val root = parse(body) as? JsonObject ?: return emptyList()
+        val out = ArrayList<RoadIncident>()
+        for ((service, list) in root) {
+            for (e in list.arr().orEmpty()) {
+                if ((e["future"] as? JsonPrimitive)?.contentOrNull == "true") continue
+                val line = e["geometry"]["coordinates"].arr().orEmpty().mapNotNull { p ->
+                    val c = p.arr()
+                    val lng = c?.getOrNull(0).d()
+                    val lat = c?.getOrNull(1).d()
+                    if (lat == null || lng == null) null else LatLng(lat, lng)
+                }
+                val at = if (line.isNotEmpty()) mid(line) else {
+                    val lat = e["coordinate"]["lat"].s()?.toDoubleOrNull() ?: e["coordinate"]["lat"].d()
+                    val lng = e["coordinate"]["long"].s()?.toDoubleOrNull() ?: e["coordinate"]["long"].d()
+                    if (lat == null || lng == null) continue else LatLng(lat, lng)
+                }
+                val type = e["display_type"].s().orEmpty()
+                val words = e["description"].arr().orEmpty().joinToString(" ") { it.s().orEmpty() }
+                val kind = when {
+                    service == "closure" -> IncidentKind.CLOSURE
+                    service == "roadworks" -> IncidentKind.CONSTRUCTION
+                    "Unfall" in words && "Unfallfolgen" !in words -> IncidentKind.ACCIDENT
+                    "Fahrstreifen gesperrt" in words -> IncidentKind.LANE_CLOSURE
+                    else -> IncidentKind.HAZARD
+                }
+                val direction = e["subtitle"].s()?.trim()?.takeIf { DIRECTION.matches(it) }?.replace("->", "\u2192")
+                val where = if (type == "CLOSURE_ENTRY_EXIT") "$road entrance or exit" else listOfNotNull(road, direction).joinToString(" ")
+                val started = timeMs(e["startTimestamp"].s())?.takeIf { it <= now }
+                add(out, box, RoadIncident("$source:${e["identifier"].s() ?: "${at.lat},${at.lng}"}", kind, at.lat, at.lng, where, since(started), source, if (line.size > 1) line else emptyList()))
+            }
+        }
+        return out
+    }
+
+    private fun xmlText(s: String): String = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+        .replace(Regex("\\s+"), " ").trim()
+
+    private val HK_OVER = Regex("(?i)re-?opened to all traffic|resumed? (to )?normal|back to normal")
+
+    /**
+     * Hong Kong Transport Department's special traffic news (`trafficnews.xml`): one `message` per report. Only reports that
+     * carry a position are used; closed ones and those that say the road is open again are left out. Times are Hong Kong's.
+     */
+    fun hongKong(body: String, source: String, box: IncidentBox?): List<RoadIncident> {
+        val out = ArrayList<RoadIncident>()
+        for (m in HK_MESSAGE.scan(body)) {
+            val x = m.groupValues[1]
+            fun field(tag: String) = xmlText(uticField(x, tag))
+            val lat = field("LATITUDE").toDoubleOrNull() ?: continue
+            val lng = field("LONGITUDE").toDoubleOrNull() ?: continue
+            if (field("INCIDENT_STATUS_EN").equals("CLOSED", ignoreCase = true)) continue
+            val content = field("CONTENT_EN")
+            if (HK_OVER.containsMatchIn(content)) continue
+            val heading = field("INCIDENT_HEADING_EN") + " " + field("INCIDENT_DETAIL_EN")
+            val kind = when {
+                heading.contains("accident", ignoreCase = true) -> IncidentKind.ACCIDENT
+                heading.contains("wind", ignoreCase = true) || heading.contains("rain", ignoreCase = true) || heading.contains("flood", ignoreCase = true) -> IncidentKind.WEATHER
+                else -> kindOf("$heading $content")
+            }
+            val title = field("LOCATION_EN").ifEmpty { field("INCIDENT_HEADING_EN") }
+            val announced = runCatching {
+                HK_TIME.format(java.time.LocalDateTime.parse(field("ANNOUNCEMENT_DATE")))
+            }.getOrNull()?.let { "Announced $it, Hong Kong time" }
+            val id = field("ID").ifEmpty { "$lat,$lng" }
+            add(out, box, RoadIncident("$source:$id", kind, lat, lng, title.take(80), listOfNotNull(content.ifEmpty { null }, announced).joinToString("\n"), source))
+        }
+        return out
+    }
+
+    private val HK_MESSAGE = Regex("<message>(.*?)</message>", RegexOption.DOT_MATCHES_ALL)
+    private val HK_TIME = java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a", java.util.Locale.US)
 
     /** Northern Territory road report: `startPoint` is latitude first; the stretch is only its two ends, so no line is drawn. Limits for trucks and four-wheel drives are not incidents. */
     fun northernTerritory(body: String, source: String, box: IncidentBox?): List<RoadIncident> {
