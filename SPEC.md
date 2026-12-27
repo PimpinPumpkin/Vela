@@ -10705,6 +10705,10 @@ planned keeps the instructions it was built with.
   writes them on a 12-hour clock; the day with an arrow on each side, no day before today; "Reset
   to current time". Nothing is asked for before Set, and Cancel leaves the trip as it was. A Leave
   time nobody moved off the clock is Leave now (`timeDialogMode`).
+  Every time and day in it is on the clock where the trip starts (`DepartTimeZone`: the zone a
+  search reply gave near the start, else the one clock of its country, else the destination's
+  within 150 km, else the phone's), and that instant is what the open planner, the toll and
+  Google's transit page get.
 - Calendar: a tap on that day opens the date picker, drawn in `AppLocale.calendarLocale()`.
   Month and day names follow the app language; the first day of the week follows the device's
   region, read from `Resources.getSystem()`. A picked language has no region, and alone it takes

@@ -636,6 +636,10 @@ Both open one dialog: a tab for leaving and one for arriving, wheels for the tim
 arrow on each side (a tap on it opens the calendar), and a way back to the current time. Nothing
 changes until Set.
 
+The times are those of the clock where the trip starts, as in Google Maps: a trip planned from
+another time zone is picked in the start's own time (`DepartTimeZone`; the phone's clock where the
+start's zone is not known).
+
 The keyless request has no departure time, and a time put into it is ignored or refused. So
 picking "Depart at" or "Arrive by" asks for nothing new on a drive, a walk or a ride; only
 transit plans again ([chapter 9](09-transit.md)). The chooser shows a window worked out from

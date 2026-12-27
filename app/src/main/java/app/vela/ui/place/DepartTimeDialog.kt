@@ -83,6 +83,7 @@ internal fun timeDialogHour(hour: Int, pm: Boolean?): Int = if (pm == true) hour
 internal fun DepartTimeDialog(
     mode: Int, date: LocalDate, time: LocalTime, isTransit: Boolean, use24: Boolean,
     onSet: (Int, LocalDate, LocalTime) -> Unit, onDismiss: () -> Unit,
+    now: () -> LocalDateTime = { LocalDateTime.now() }, // the clock where the trip starts
     calendar: @Composable (day: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit) -> Unit,
 ) {
     val dark = isAppInDarkTheme()
@@ -92,7 +93,7 @@ internal fun DepartTimeDialog(
     var clock by remember { mutableStateOf(time.withSecond(0).withNano(0)) }
     var resets by remember { mutableIntStateOf(0) } // new wheels, standing at the clock
     var pickDay by remember { mutableStateOf(false) }
-    val today = remember { LocalDate.now() }
+    val today = remember { now().toLocalDate() }
     val ink = MaterialTheme.colorScheme.onSurface
     val set = rememberDpadAutoFocus()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -139,7 +140,7 @@ internal fun DepartTimeDialog(
                 HorizontalDivider()
                 TextButton(
                     onClick = {
-                        val n = LocalDateTime.now()
+                        val n = now()
                         day = n.toLocalDate(); clock = n.toLocalTime().withSecond(0).withNano(0); atNow = tab != 2; resets++
                     },
                     modifier = Modifier.padding(top = 8.dp).dpadHighlight(CircleShape),

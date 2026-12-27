@@ -2117,16 +2117,28 @@ internal object DepartPick {
      *  pricing a route's toll at the time the trip leaves ([routeTollText]). */
     val timed = androidx.compose.runtime.mutableStateOf<Pair<Int, Long>?>(null)
 
+    /** The trip's start and end, set as it is planned: the picked clock is the start's ([app.vela.core.util.DepartTimeZone]). */
+    val ends = androidx.compose.runtime.mutableStateOf<Pair<app.vela.core.model.LatLng, app.vela.core.model.LatLng>?>(null)
+
+    fun zone(): app.vela.core.util.PlaceZone? = ends.value.let { app.vela.core.util.DepartTimeZone.of(it?.first, it?.second) }
+
+    /** The wall clock where the trip starts, now; the phone's when that is not known. */
+    fun now(zone: app.vela.core.util.PlaceZone? = zone()): java.time.LocalDateTime =
+        zone?.localDateTime(System.currentTimeMillis()) ?: java.time.LocalDateTime.now()
+
+    fun epochSec(date: java.time.LocalDate, time: java.time.LocalTime, zone: app.vela.core.util.PlaceZone? = zone()): Long =
+        zone?.epochSec(date.atTime(time)) ?: date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
+
     fun keep(forKey: Any?, mode: Int, date: java.time.LocalDate, time: java.time.LocalTime) {
         key = forKey
         pick = if (mode == 0) null else Pick(mode, date, time)
         droppedOne = false
-        timed.value = if (mode == 1 || mode == 2) mode to date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toEpochSecond() else null
+        timed.value = if (mode == 1 || mode == 2) mode to epochSec(date, time) else null
     }
 
     /** The pick for [forKey], or null. A pick for another destination, or one whose time has
      *  passed, is dropped, and [dropped] then reports it once. */
-    fun restore(forKey: Any?, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Pick? {
+    fun restore(forKey: Any?, now: java.time.LocalDateTime = now()): Pick? {
         val p = pick ?: return null
         if (key == forKey && (p.mode == 3 || !p.date.atTime(p.time).isBefore(now))) return p
         pick = null
@@ -2163,11 +2175,14 @@ internal fun DepartTimeChooser(
     val pickKey = route?.summary
     val kept = remember(pickKey) { DepartPick.restore(pickKey) }
     var mode by remember(pickKey) { mutableStateOf(kept?.mode ?: 0) }
-    var date by remember(pickKey) { mutableStateOf(kept?.date ?: java.time.LocalDate.now()) }
+    // Every "now" and every picked time below is on the clock where the trip starts.
+    val zone = DepartPick.zone()
+    fun nowThere() = DepartPick.now(zone)
+    var date by remember(pickKey) { mutableStateOf(kept?.date ?: nowThere().toLocalDate()) }
     // Default to the next 5-minute mark: a to-the-second "now" made every chip tap a brand-new
     // epoch, and the old flow refetched for each one.
     var time by remember(pickKey) {
-        val n = java.time.LocalTime.now().withSecond(0).withNano(0)
+        val n = nowThere().toLocalTime().withSecond(0).withNano(0)
         mutableStateOf(kept?.time ?: n.plusMinutes(((5 - n.minute % 5) % 5).toLong()))
     }
     // A pick that was dropped (another destination, or its time has passed) is "Leave now" again,
@@ -2179,14 +2194,14 @@ internal fun DepartTimeChooser(
     val fmt = app.vela.ui.clockTimeFormatter()
     val dateFmt = java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d")
 
-    fun epoch(): Long = date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
+    fun epoch(): Long = DepartPick.epochSec(date, time, zone)
     fun emit() {
         if (mode == 1 || mode == 2) {
             // No scheduling in the past (user 2026-07-11): a confirmed pick behind the clock
             // silently becomes the next 5-minute mark from now, today - same clamp Google does.
-            if (date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toInstant().isBefore(java.time.Instant.now())) {
-                date = java.time.LocalDate.now()
-                val n = java.time.LocalTime.now().withSecond(0).withNano(0)
+            if (epoch() < System.currentTimeMillis() / 1000L) {
+                date = nowThere().toLocalDate()
+                val n = nowThere().toLocalTime().withSecond(0).withNano(0)
                 time = n.plusMinutes(((5 - n.minute % 5) % 5).toLong())
                 // Say so: the pill now shows a different time than the one just picked, and an
                 // unexplained rewrite of explicit input reads as a bug (user 2026-07-11).
@@ -2252,21 +2267,22 @@ internal fun DepartTimeChooser(
     if (picking != 0) DepartTimeDialog(
         // Opened from "Leave now" the wheels stand at the clock, on the tab that was tapped.
         mode = if (picking == 1 && mode != 1) 0 else picking,
-        date = if (mode == 1 || mode == 2) date else java.time.LocalDate.now(),
-        time = if (mode == 1 || mode == 2) time else java.time.LocalTime.now(),
+        date = if (mode == 1 || mode == 2) date else nowThere().toLocalDate(),
+        time = if (mode == 1 || mode == 2) time else nowThere().toLocalTime(),
         isTransit = isTransit,
         // The app's own clock setting (Settings > Appearance > Clock), not a fixed 12-hour dial
         // (issues #357 and #762).
         use24 = app.vela.ui.Clock24.on.value,
         onSet = { m, d, t -> picking = 0; mode = m; date = d; time = t; emit() },
         onDismiss = { picking = 0 },
-    ) { day, onPick, onClose -> DayPicker(day, onPick, onClose) }
+        now = ::nowThere,
+    ) { day, onPick, onClose -> DayPicker(day, nowThere().toLocalDate(), onPick, onClose) }
 }
 
 /** The calendar behind the day in [DepartTimeDialog]. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun DayPicker(day: java.time.LocalDate, onPick: (java.time.LocalDate) -> Unit, onClose: () -> Unit) {
+private fun DayPicker(day: java.time.LocalDate, today: java.time.LocalDate, onPick: (java.time.LocalDate) -> Unit, onClose: () -> Unit) {
     // NB selectedDateMillis is UTC midnight of the picked day: decode with UTC, not the
     // system zone, or western-hemisphere picks land one day early.
     // The week starts on the device region's first day, not the app language's (issue #934).
@@ -2278,8 +2294,8 @@ private fun DayPicker(day: java.time.LocalDate, onPick: (java.time.LocalDate) ->
                 // Days before today are grayed out (the confirm clamp still backstops a stale
                 // dialog left open across midnight).
                 override fun isSelectableDate(utcTimeMillis: Long) =
-                    utcTimeMillis >= java.time.LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                override fun isSelectableYear(year: Int) = year >= java.time.LocalDate.now().year
+                    utcTimeMillis >= today.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                override fun isSelectableYear(year: Int) = year >= today.year
             },
         )
     }
