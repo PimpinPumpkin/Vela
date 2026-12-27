@@ -36,8 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import app.vela.R
 import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
+import app.vela.ui.icons.SymOutlined
 import app.vela.ui.map.coversMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,6 +87,9 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
     val rest = if (themed) scheme.primary.copy(alpha = 0.6f) else if (look.onDark) Color(0xFF57B8CA) else Color(0xFF007B8B)
     val onStay = if (themed) scheme.onPrimary else if (look.onDark) Color(0xFF012031) else Color.White
     val red = if (look.onDark) Color(0xFFED615A) else Color(0xFFD93025)
+    val night = look.onDark && !themed
+    val surface = if (night) Color.Black else look.bg
+    val text = if (night) Color(0xFFE8E8E8) else look.ink
 
     val enter = remember(card) { Animatable(if (card.shownAtMs == 0L) 0f else 1f) }
     val fill = remember(card) { mutableFloatStateOf(0f) }
@@ -103,27 +110,25 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .graphicsLayer { translationY = (1f - enter.value) * size.height },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        color = look.bg,
-        contentColor = look.ink,
+        color = surface,
+        contentColor = text,
         shadowElevation = 6.dp,
     ) {
-        Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 7.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp)) {
             Row {
-                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(Sym.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(32.dp))
-                }
-                Spacer(Modifier.width(13.dp))
+                Icon(SymOutlined.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(35.dp))
+                Spacer(Modifier.width(14.dp))
                 Text(
                     card.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            Spacer(Modifier.height(13.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(29.dp)) {
+            Spacer(Modifier.height(15.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 CardButton(
                     label = stringResource(R.string.nav_card_continue),
-                    icon = Sym.Navigation,
+                    icon = ContinueArrow,
                     ink = onStay,
                     iconInk = onStay,
                     onClick = { DriveCards.dismiss(card) },
@@ -139,19 +144,31 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
                     icon = Sym.Close,
                     ink = exit,
                     iconInk = exit,
-                    border = BorderStroke(1.dp, look.ink),
+                    border = BorderStroke(1.dp, text),
                     onClick = { DriveCards.dismiss(card); card.onExit() },
                     modifier = Modifier.weight(1f),
                     face = Modifier.background(Color.Transparent),
                 )
             }
             val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            Spacer(Modifier.height(maxOf(inset, 15.dp)))
+            Spacer(Modifier.height(maxOf(inset, 16.dp)))
         }
     }
 }
 
-/** One of the card's two pills, Google's size: 52 dp tall, the glyph before the word. */
+/** The hollow arrow on Continue: 33 x 41 px with a 5 px line on a 417 dpi screen, as Google's. */
+private val ContinueArrow: ImageVector by lazy {
+    ImageVector.Builder(name = "ContinueArrow", defaultWidth = 12.66.dp, defaultHeight = 15.73.dp, viewportWidth = 33f, viewportHeight = 41f)
+        .addPath(
+            pathData = addPathNodes("M16.5 2.5L30.5 38.5L16.5 32.5L2.5 38.5Z"),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 5f,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+        .build()
+}
+
+/** One of the card's two pills, Google's size: 56 dp tall, the glyph before the word. */
 @Composable
 private fun CardButton(
     label: String,
@@ -165,16 +182,18 @@ private fun CardButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(52.dp).dpadHighlight(CircleShape),
+        modifier = modifier.height(56.dp).dpadHighlight(CircleShape),
         shape = CircleShape,
         color = Color.Transparent,
         contentColor = ink,
         border = border,
     ) {
         Row(face.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = iconInk, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            // The arrow comes at its own size and has no margin of its own inside the box.
+            val arrow = icon === ContinueArrow
+            Icon(icon, contentDescription = null, tint = iconInk, modifier = if (arrow) Modifier else Modifier.size(20.dp))
+            Spacer(Modifier.width(if (arrow) 11.5.dp else 7.25.dp))
+            Text(label, fontSize = 17.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
