@@ -16,7 +16,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 internal object GoogleNames {
     /** Coarse tiles are drawn from here to [CLOSE], close ones from there on. */
     const val FROM = 13f
-    private const val CLOSE = 16f
+    const val CLOSE = 16f
     private const val FAR_ID = "vela-gstreet-name-far"
     private const val NEAR_ID = "vela-gstreet-name"
     /** Google's size of letters to the basemap layer whose look it takes. */
