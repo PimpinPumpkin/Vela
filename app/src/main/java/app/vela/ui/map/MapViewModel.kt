@@ -6719,6 +6719,15 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** "See similar places": the open place's category, searched around it. */
+    fun searchSimilar() {
+        val p = _state.value.selected ?: return
+        val category = p.category?.takeIf { it.isNotBlank() } ?: return
+        clearSelection()
+        _state.update { it.copy(query = category) }
+        runSearch(category, p.location)
+    }
+
     fun quickSearch(category: String) {
         _state.update { it.copy(query = category) }
         search()

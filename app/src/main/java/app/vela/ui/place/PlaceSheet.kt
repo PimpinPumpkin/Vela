@@ -1225,7 +1225,9 @@ fun PlaceSheet(
             val site = place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }
             val address = place.fullAddress()
             val hoursShown = place.hours.isNotEmpty() || showDepartments
-            val card = infoCards(listOf(hoursShown, address != null, site != null, place.phone != null))
+            // A floor the address names has its own row, and the address row drops that part; a long press copies it whole.
+            val floor = PlaceFloor.split(address)
+            val card = infoCards(listOf(hoursShown, address != null, floor != null, site != null, place.phone != null))
             if (hoursShown) InfoCard(card[0], dark) {
                 HoursSection(
                     place.hours, ink, PlaceLook.fine(dark), dark, sheetKey,
@@ -1234,17 +1236,20 @@ fun PlaceSheet(
                 )
             }
             address?.let { addr ->
-                InfoCard(card[1], dark) { PlaceInfoRow(Sym.Place, dark, Modifier.copyOnLongPress(addr, R.string.place_address_copied) { copyText(context, addr, R.string.place_address_copied) }) { Text(addr, style = PlaceType.body, color = PlaceLook.rowInk(dark)) } }
+                InfoCard(card[1], dark) { PlaceInfoRow(Sym.Place, dark, Modifier.copyOnLongPress(addr, R.string.place_address_copied) { copyText(context, addr, R.string.place_address_copied) }) { Text(floor?.address ?: addr, style = PlaceType.body, color = PlaceLook.rowInk(dark)) } }
+            }
+            floor?.let {
+                InfoCard(card[2], dark) { PlaceInfoRow(Sym.Layers, dark) { Text(stringResource(R.string.place_floor, it.floor), style = PlaceType.body, color = PlaceLook.rowInk(dark)) } }
             }
             site?.let {
-                InfoCard(card[2], dark) {
+                InfoCard(card[3], dark) {
                     PlaceInfoRow(Sym.Language, dark, Modifier.copyOnLongPress(it, R.string.place_link_copied) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }) {
                         Text(websiteLabel(it), style = PlaceType.body, color = PlaceLook.rowInk(dark), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             place.phone?.let { ph ->
-                InfoCard(card[3], dark) {
+                InfoCard(card[4], dark) {
                     PlaceInfoRow(Sym.Call, dark, Modifier.copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }

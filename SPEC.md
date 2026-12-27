@@ -1100,6 +1100,12 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- A floor the address names ("Floor 2", "Level 3", "1st floor") has its own row under the address
+  (`PlaceFloor`), and the address row drops that part.
+- While a place with a category is open, "See similar places" stands under the search bar
+  (`SimilarPlacesChip`; "See nearby coffee shops" for a coffee shop, "See nearby hotels" for a hotel)
+  and searches that category around the place. None for an area, a tourist attraction, a landmark, a
+  stop with departures, the directions or a drive.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
