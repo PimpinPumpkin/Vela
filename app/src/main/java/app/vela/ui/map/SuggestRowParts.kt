@@ -64,11 +64,12 @@ internal fun suggestPicturesOn(): Boolean = app.vela.ui.LoadPhotos.on.value && !
     !app.vela.ui.GoogleFree.on.value && !app.vela.core.data.LowDataMode.enabled
 
 /**
- * A place row's own lead, null for the plain icon over the distance. A named area has no distance, as in Google Maps;
- * a country shows its flag (the reply's picture, the emoji without one); a row with a picture shows it.
+ * A place row's own lead, null for the plain icon over the distance. A named area has no distance, as in Google Maps; a
+ * country shows its flag (the picture the reply carries for a country is a small map of it, not a flag); another row with
+ * a picture shows it.
  */
 internal fun suggestLead(place: Place, meters: Double?): (@Composable () -> Unit)? {
-    val picture = place.suggestImage.takeIf { suggestPicturesOn() }
+    val picture = place.suggestImage.takeIf { place.areaType != "country" && suggestPicturesOn() }
     if (picture == null && place.areaType == null) return null
     val flag = if (place.areaType == "country") Continents.flagOf(place.name) else null
     val distance = meters?.takeIf { place.areaType == null }?.let { app.vela.ui.formatDistance(it) }

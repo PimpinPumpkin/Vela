@@ -170,8 +170,8 @@ Two parsing rules in `SuggestParser`:
   shifted column still parses. The field paths inside it come from calibration.
 
 A place row also reads Google's picture, its mark of a named area and its ISO country code. A country
-shows its flag (the reply's picture, or the flag emoji where pictures are off) and no distance, and a
-brand's query row shows its logo. The code tells two places of one name apart: "Georgia" with GE is
+shows its flag emoji and no distance (the reply's picture for a country is a small map of it, so it is
+not used), and a brand's query row shows its logo. The code tells two places of one name apart: "Georgia" with GE is
 the country, with US the state, and each row is typed as that area, so a tap opens the area's page
 (chapter 1). The row named exactly what was typed goes first (`SuggestParser.exactNameLead`), a named
 area before a business of the name. The pictures load from Google's image servers, so they follow the
