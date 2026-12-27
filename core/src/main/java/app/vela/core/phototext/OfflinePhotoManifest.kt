@@ -42,6 +42,8 @@ data class OfflineAddonPack(
 ) {
     val isReader: Boolean get() = kind == KIND_READER
     val isTranslator: Boolean get() = kind == KIND_TRANSLATOR
+    /** The reader model a language pack brings for a script the base reader cannot write, when it brings one. */
+    val readerFile: OfflineAddonFile? get() = if (isTranslator) files.firstOrNull { it.path.startsWith("reader-") } else null
     val sizeBytes: Long get() = files.sumOf { it.size }
     val downloadBytes: Long get() = files.sumOf { if (it.downloadSize > 0) it.downloadSize else it.size }
 
@@ -97,11 +99,12 @@ object OfflinePhotoManifest {
     const val CATALOG_RESOURCE = "/app/vela/core/data/offline-photo-packs.json"
 
     /**
-     * The whole catalog the app offers: [default] plus every pack in [CATALOG_RESOURCE]. SCOPE RULE: a pack is listed only when the
-     * text reader can output its script (Latin letters with every accent of these languages, Han, kana). Cyrillic, Arabic, Hebrew,
-     * Persian, Thai, Indic, Korean, Greek and Vietnamese are left out: the reader's character list lacks them, so the download would
-     * be a model no photo's text could ever reach. Traditional Chinese is left out too (two vocabulary files, which the loader does
-     * not carry). A missing or unsafe resource leaves the base manifest, never a crash.
+     * The whole catalog the app offers: [default] plus every pack in [CATALOG_RESOURCE]. SCOPE RULE: a pack is listed only when a
+     * reader can output its script. The base reader writes Latin letters with every accent of these languages, Han and kana. A pack
+     * in another script lists that script's PP-OCRv5 reader (Apache-2.0) among its files, shared between the packs of the script.
+     * Left out: Hebrew, Bengali, Gujarati and Malayalam (no PP-OCR reader), Vietnamese (no reader writes its accents), Urdu and
+     * Kannada (their readers misread most names), and Traditional Chinese (two vocabulary files, which the loader does not carry).
+     * A missing or unsafe resource leaves the base manifest, never a crash.
      */
     val catalog: OfflineAddonManifest by lazy {
         val extra = runCatching {

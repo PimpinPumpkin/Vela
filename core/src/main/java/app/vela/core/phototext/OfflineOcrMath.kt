@@ -146,7 +146,8 @@ object OfflineOcrMath {
             val base = offset + t * classes
             var bi = 0; var bv = logits[base]
             for (c in 1 until classes) if (logits[base + c] > bv) { bv = logits[base + c]; bi = c }
-            if (bi != 0 && bi != prev) { sb.append(if (bi - 1 < dict.size) dict[bi - 1] else " "); conf += bv; kept++ }
+            // The PP-OCRv5 readers list their space as an empty last entry.
+            if (bi != 0 && bi != prev) { sb.append(dict.getOrNull(bi - 1)?.ifEmpty { " " } ?: " "); conf += bv; kept++ }
             prev = bi
         }
         return sb.toString().trim() to (if (kept > 0) conf / kept else 0f)
@@ -191,7 +192,7 @@ object OfflineOcrMath {
             translated = translated,
             textColorArgb = 0xFF000000L,
             backgroundColorArgb = 0xFFFFFFFFL,
-            alignment = PhotoTextAlignment.LEFT,
+            alignment = if (OfflineScriptText.rightToLeft(line.text)) PhotoTextAlignment.RIGHT else PhotoTextAlignment.LEFT,
         )
     }
 }

@@ -11,6 +11,8 @@ import android.graphics.Paint
 import app.vela.core.phototext.OfflineLine
 import app.vela.core.phototext.OfflineOcrMath
 import app.vela.core.phototext.OfflinePhotoPolicy
+import app.vela.core.phototext.OfflineScript
+import app.vela.core.phototext.OfflineScriptText
 import app.vela.ui.MemoryPressure
 import java.io.File
 import java.nio.FloatBuffer
@@ -37,7 +39,14 @@ import kotlin.coroutines.coroutineContext
  * would double a ~0.8 GB peak.
  */
 internal object OfflineOcrEngine {
-    private class Loaded(val det: OrtSession, val rec: OrtSession, val dict: List<String>, val threads: Int)
+    /** The lines of a photo, and how many boxes of print were found on it. */
+    class Read(val lines: List<OfflineLine>, val boxes: Int)
+
+    private class Rec(val session: OrtSession, val dict: List<String>)
+    private class Loaded(val det: OrtSession, val rec: Rec, val threads: Int) {
+        /** The script readers of the installed language packs, opened when a photo first asks for one. */
+        val scripts = HashMap<OfflineScript, Rec>()
+    }
 
     private val lock = Mutex()
     private val inFlight = AtomicInteger(0)
@@ -47,18 +56,18 @@ internal object OfflineOcrEngine {
     private var reapJob: Job? = null
 
     /** Reads every line of [bitmap] (any size; scaled here). Cancellable between stages and between strip batches. */
-    suspend fun read(context: Context, bitmap: Bitmap): List<OfflineLine> = lock.withLock {
+    suspend fun read(context: Context, bitmap: Bitmap, local: Set<OfflineScript> = emptySet()): Read = lock.withLock {
         inFlight.incrementAndGet()
         reapJob?.cancel()
         try {
-            withContext(Dispatchers.Default) { readLocked(context, bitmap) }
+            withContext(Dispatchers.Default) { readLocked(context, bitmap, local) }
         } finally {
             inFlight.decrementAndGet()
             scheduleReap()
         }
     }
 
-    private suspend fun readLocked(context: Context, src: Bitmap): List<OfflineLine> {
+    private suspend fun readLocked(context: Context, src: Bitmap, local: Set<OfflineScript>): Read {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val s = sessions(context)
         val tLoad = android.os.SystemClock.elapsedRealtime()
@@ -72,7 +81,24 @@ internal object OfflineOcrEngine {
             coroutineContext.ensureActive()
             val boxes = OfflineOcrMath.dbBoxes(prob, dims[2], dims[3], dims[0].toFloat() / dims[2], dims[1].toFloat() / dims[3])
             val tDet = android.os.SystemClock.elapsedRealtime()
-            val lines = recognize(s, img, boxes)
+            var lines = recognize(s.rec, img, boxes)
+            // A pack with a reader of its own: each tries a few lines, and one that reads its own script there reads them all.
+            val readers = OfflinePhotoAddon.scriptReaders(context)
+            if (readers.isNotEmpty()) {
+                val seen = lines.map { it.text to it.confidence }
+                val tryOut = OfflineScriptText.sample(seen, boxes.map { hypot(it[0] - it[2], it[1] - it[3]) }).map { boxes[it] }
+                val tried = readers.mapValues { (script, file) ->
+                    recognize(scriptReader(s, script, file), img, tryOut).map { it.text to it.confidence }
+                }
+                OfflineScriptText.pickReader(tried, local)?.let { script ->
+                    val own = recognize(scriptReader(s, script, readers.getValue(script)), img, boxes)
+                    lines = lines.zip(own) { base, line ->
+                        if (!OfflineScriptText.usesScriptLine(script, base.text, base.confidence, line.text)) base
+                        else line.copy(text = OfflineScriptText.mend(script, line.text))
+                    }
+                }
+            }
+            lines = lines.filter { it.text.isNotBlank() && it.confidence >= OfflineOcrMath.MIN_LINE_CONFIDENCE }
             // Back to the caller's bitmap pixels, so the sampled colors and quads use one frame.
             val k = src.width.toFloat() / dims[0]
             val out = lines.map { l -> l.copy(corners = FloatArray(8) { l.corners[it] * k }) }
@@ -81,7 +107,7 @@ internal object OfflineOcrEngine {
                 "offline read load_ms=${tLoad - t0} det_ms=${tDet - tLoad} rec_ms=${android.os.SystemClock.elapsedRealtime() - tDet} " +
                     "input=${dims[2]}x${dims[3]} boxes=${boxes.size} lines=${out.size} threads=${s.threads}",
             )
-            return out
+            return Read(out, boxes.size)
         } finally {
             // img can be the caller's bitmap itself (a 1280 px photo at a 1280 px long side): that one is the viewer's.
             if (img !== src) img.recycle()
@@ -96,21 +122,30 @@ internal object OfflineOcrEngine {
         check(OfflinePhotoAddon.isInstalled(context, reader)) { "reader not installed" }
         val threads = OfflinePhotoPolicy.threads(MemoryPressure.lowRam, Runtime.getRuntime().availableProcessors())
         val env = OrtEnvironment.getEnvironment()
-        fun opts() = OrtSession.SessionOptions().apply {
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            setIntraOpNumThreads(threads)
-        }
-        val d = env.createSession(det.path, opts())
-        val r = try { env.createSession(rec.path, opts()) } catch (e: Exception) { d.close(); throw e }
-        // The character list rides in the model's own metadata, so the dictionary can never drift from the weights.
-        val dict = r.metadata.customMetadata["character"]?.split("\n") ?: run { d.close(); r.close(); error("no dictionary") }
-        val l = Loaded(d, r, dict, threads)
+        val d = env.createSession(det.path, opts(threads))
+        val r = try { openReader(rec, threads) } catch (e: Exception) { d.close(); throw e }
+        val l = Loaded(d, r, threads)
         loaded = l
         if (releaser == null) {
             releaser = MemoryPressure.register { level -> if (MemoryPressure.isSevere(level)) release() }
         }
         return l
     }
+
+    private fun opts(threads: Int) = OrtSession.SessionOptions().apply {
+        setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        setIntraOpNumThreads(threads)
+    }
+
+    private fun openReader(file: File, threads: Int): Rec {
+        val r = OrtEnvironment.getEnvironment().createSession(file.path, opts(threads))
+        // The character list rides in the model's own metadata, so the dictionary can never drift from the weights.
+        val dict = r.metadata.customMetadata["character"]?.split("\n") ?: run { r.close(); error("no dictionary") }
+        return Rec(r, dict)
+    }
+
+    private fun scriptReader(s: Loaded, script: OfflineScript, file: File): Rec =
+        s.scripts.getOrPut(script) { openReader(file, s.threads) }
 
     /**
      * Frees the sessions unless a read is running. Safe from any thread: a read holds [lock] for its whole run, so taking
@@ -123,7 +158,8 @@ internal object OfflineOcrEngine {
 
     private fun releaseLocked() {
         val l = synchronized(this) { loaded.also { loaded = null } } ?: return
-        runCatching { l.det.close() }; runCatching { l.rec.close() }
+        runCatching { l.det.close() }; runCatching { l.rec.session.close() }
+        l.scripts.values.forEach { runCatching { it.session.close() } }
         android.util.Log.i(PHOTO_TRANSLATE_TAG, "offline reader released")
     }
 
@@ -154,7 +190,7 @@ internal object OfflineOcrEngine {
         }
     }
 
-    private suspend fun recognize(s: Loaded, img: Bitmap, boxes: List<FloatArray>): List<OfflineLine> {
+    private suspend fun recognize(rec: Rec, img: Bitmap, boxes: List<FloatArray>): List<OfflineLine> {
         val crops = boxes.map { cropBox(img, it) }
         try {
             val res = arrayOfNulls<OfflineLine>(boxes.size)
@@ -175,19 +211,19 @@ internal object OfflineOcrEngine {
                     }
                 }
                 OnnxTensor.createTensor(env, FloatBuffer.wrap(a), longArrayOf(g.size.toLong(), 3, OfflineOcrMath.REC_HEIGHT.toLong(), bw.toLong())).use { t ->
-                    s.rec.run(mapOf(s.rec.inputNames.first() to t)).use { r ->
+                    rec.session.run(mapOf(rec.session.inputNames.first() to t)).use { r ->
                         val o = r[0] as OnnxTensor
                         val shape = o.info.shape
                         val logits = FloatArray(shape.fold(1L) { x, y -> x * y }.toInt()).also { o.floatBuffer.get(it) }
                         val steps = shape[1].toInt(); val cls = shape[2].toInt()
                         g.forEachIndexed { k, ci ->
-                            val (text, conf) = OfflineOcrMath.ctcDecode(logits, k * steps * cls, steps, cls, s.dict)
+                            val (text, conf) = OfflineOcrMath.ctcDecode(logits, k * steps * cls, steps, cls, rec.dict)
                             res[ci] = OfflineLine(text, boxes[ci], conf)
                         }
                     }
                 }
             }
-            return res.filterNotNull().filter { it.text.isNotBlank() && it.confidence >= OfflineOcrMath.MIN_LINE_CONFIDENCE }
+            return res.filterNotNull()
         } finally {
             crops.forEach { it.recycle() }
         }

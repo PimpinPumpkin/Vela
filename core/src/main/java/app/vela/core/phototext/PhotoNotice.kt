@@ -8,6 +8,18 @@ data class PhotoNotice(val packId: String? = null, val covers: List<String> = em
 
 object PhotoNotices {
     /**
+     * The pack to offer for a photo most of which could not be read: the place's country writes in a script whose reader
+     * comes with a language pack, and no installed pack brings that reader. Null when there is none.
+     */
+    fun unreadScript(manifest: OfflineAddonManifest, installedIds: Set<String>, countryLangs: List<String>, target: String): PhotoNotice? {
+        val have = manifest.translators.filter { it.id in installedIds && it.readerFile != null }.flatMap { it.scripts }.toSet()
+        val t = target.trim().lowercase().substringBefore('-').substringBefore('_')
+        return countryLangs.mapNotNull { lang -> manifest.translators.firstOrNull { it.from == lang && it.to == t && it.readerFile != null } }
+            .firstOrNull { pack -> pack.scripts.none { it in have } }
+            ?.let { PhotoNotice(it.id) }
+    }
+
+    /**
      * What is missing for a photo in [script], or null when nothing is. [script] is null before the photo was read: then only
      * the text reader is asked for, since the language is known after reading.
      */

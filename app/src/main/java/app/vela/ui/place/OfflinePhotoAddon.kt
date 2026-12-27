@@ -6,6 +6,7 @@ import app.vela.core.phototext.OfflineAddonManifest
 import app.vela.core.phototext.OfflineAddonPack
 import app.vela.core.phototext.OfflineChecksum
 import app.vela.core.phototext.OfflinePhotoManifest
+import app.vela.core.phototext.OfflineScript
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,16 @@ internal object OfflinePhotoAddon {
         marker(context, pack).isFile && pack.files.all { file(context, it).let { f -> f.isFile && f.length() == it.size } }
 
     fun installedTranslators(context: Context): List<OfflineAddonPack> = manifest.translators.filter { isInstalled(context, it) }
+
+    /** The readers that installed language packs carry for scripts the base reader cannot write. */
+    fun scriptReaders(context: Context): Map<OfflineScript, File> = installedTranslators(context).mapNotNull { pack ->
+        val reader = pack.readerFile ?: return@mapNotNull null
+        OfflineScript.values().firstOrNull { it.id in pack.scripts }?.let { it to file(context, reader) }
+    }.toMap()
+
+    /** The scripts with a reader of their own among the languages [langs] (a country's). */
+    fun scriptsWritten(langs: List<String>): Set<OfflineScript> = manifest.translators.filter { it.from in langs && it.readerFile != null }
+        .flatMap { it.scripts }.mapNotNull { id -> OfflineScript.values().firstOrNull { it.id == id } }.toSet()
 
     fun readerInstalled(context: Context): Boolean = manifest.reader?.let { isInstalled(context, it) } == true
 

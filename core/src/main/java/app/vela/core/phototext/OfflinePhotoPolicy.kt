@@ -4,8 +4,14 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** The scripts the offline reader (PP-OCRv6 small multilingual) can tell apart. */
-enum class OfflineScript(val id: String) { JAPANESE("japanese"), CHINESE("chinese"), LATIN("latin"), OTHER("other") }
+/**
+ * The scripts a photo's text is told apart by. The base reader (PP-OCRv6 small multilingual) writes Japanese, Chinese
+ * and Latin; the others come from a language pack's own reader ([OfflineScriptText]).
+ */
+enum class OfflineScript(val id: String) {
+    JAPANESE("japanese"), CHINESE("chinese"), LATIN("latin"), CYRILLIC("cyrillic"), ARABIC("arabic"), DEVANAGARI("devanagari"),
+    TAMIL("tamil"), TELUGU("telugu"), THAI("thai"), GREEK("greek"), KOREAN("korean"), OTHER("other"),
+}
 
 /** How large a photo is read, which translator pack fits, and how lines become paragraphs. Pure. */
 object OfflinePhotoPolicy {
@@ -30,7 +36,10 @@ object OfflinePhotoPolicy {
     /** The script of one string: any kana makes it Japanese, Han without kana Chinese, Latin letters Latin. */
     fun scriptOf(text: String): OfflineScript {
         var han = 0; var latin = 0; var other = 0
+        val scripts = HashMap<OfflineScript, Int>()
         for (ch in text) {
+            val script = OfflineScriptText.scriptOfLetter(ch)
+            if (script != null && ch.isLetter()) { scripts[script] = (scripts[script] ?: 0) + 1; continue }
             when (Character.UnicodeBlock.of(ch)) {
                 Character.UnicodeBlock.HIRAGANA, Character.UnicodeBlock.KATAKANA,
                 Character.UnicodeBlock.KATAKANA_PHONETIC_EXTENSIONS, Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS ->
@@ -42,6 +51,7 @@ object OfflinePhotoPolicy {
                 else -> if (ch.isLetter()) other++
             }
         }
+        scripts.maxByOrNull { it.value }?.let { if (it.value >= latin && it.value > han) return it.key }
         return when {
             han > 0 -> OfflineScript.CHINESE
             latin > 0 && latin >= other -> OfflineScript.LATIN

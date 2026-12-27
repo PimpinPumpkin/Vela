@@ -6,7 +6,7 @@ package app.vela.core.phototext
  */
 object PhotoMenuText {
     private const val MARK_BEFORE = "(?:US\\$|HK\\$|NT\\$|MOP\\$?|CA\\$|C\\$|A\\$|S\\$|R\\$|[\\$\u20AC\u00A3\u00A5\uFFE5\u20A9\u20AB\u20B9\u0E3F\u20BA\u20BD\u20B4\u20AA\u20B1]|(?<!\\p{L})(?:RMB|CHF|EUR|Rs\\.?|RM|Rp\\.?))"
-    private const val MARK_AFTER = "(?:\u20AC|\u5186|\u5143|\uC6D0|won(?!\\p{L})|\u20AB|\u0111(?!\\p{L})|vnd|vn\u0111|\u043B\u0432\\.?|\u0435\u0432\u0440\u043E|kr\\.?(?!\\p{L})|z\u0142|TL(?!\\p{L})|\u20BA|\u0E3F|\u0E1A\u0E32\u0E17|\u0E1A\\.|\u0440\u0443\u0431\\.?|\u20BD|\u0440\\.|\u0440(?!\\p{L})|\u0433\u0440\u043D\\.?|EUR(?!\\p{L})|euros?(?!\\p{L})|Ft(?!\\p{L})|K\u010D|\u062C\\.?\u0645|\u0631\u064A\u0627\u0644|\u0631\u06CC\u0627\u0644|\u062F\u0631\u0647\u0645|\u0930\u0941\\.?|\u20B9|/-|,-|\\.-)"
+    private const val MARK_AFTER = "(?:\u20AC|\u5186|\u5143|\uC6D0|won(?!\\p{L})|\u20AB|\u0111(?!\\p{L})|vnd|vn\u0111|\u043B\u0432\\.?|\u0435\u0432\u0440\u043E|kr\\.?(?!\\p{L})|z\u0142|TL(?!\\p{L})|\u20BA|\u0E3F|\u0E1A\u0E32\u0E17|\u0E1A\\.|\u0440\u0443\u0431\\.?|\u20BD|\u0440\\.|\u0440(?!\\p{L})|\u0433\u0440\u043D\\.?|EUR(?!\\p{L})|euros?(?!\\p{L})|Ft(?!\\p{L})|\u0631\\.?\\s?[\u0633\u0642]\\.?(?!\\p{L})|\u062F\\.\\s?[\u0625\u0643\u0628]\\.?|\u062A\u0648\u0645\u0627\u0646|(?:\u0631[\u064A\u06CC]?|\\.?[\u064A\u06CC])\u0627[\u06441](?!\\p{L})|K\u010D|\u062C\\.?\u0645|\u0631\u064A\u0627\u0644|\u0631\u06CC\u0627\u0644|\u062F\u0631\u0647\u0645|\u0930\u0941\\.?|\u20B9|/-|,-|\\.-)"
     private const val WORD_AFTER = "(?:$MARK_AFTER|yuan|yen|dollars?|levs?|baht|rubles?|hryvnias?|lira|dong|pounds?|zlotys?|rupees?)"
     private val FIGURE = Regex(
         "(?:$MARK_BEFORE\\s?)?(?<![0-9])(?<![0-9][.,:])(?:[0-9]{1,4}\\s?[\u20AC\\$\u00A3]\\s?[0-9]{2}(?![0-9])|[0-9]{1,3}(?:[.,' ]?[0-9]{3})*(?:[.,][0-9]{1,2})?(?![0-9])(?:\\s?$MARK_AFTER)?)",
@@ -32,6 +32,7 @@ object PhotoMenuText {
                 c.isDigit() -> '0' + Character.digit(c, 10)
                 c == '\uFF0C' -> ','
                 c == '\uFF0E' || c == '\u066B' -> '.'
+                c == '\u060C' || c == '\u066C' -> ','
                 c == '\uFF04' -> '$'
                 else -> c
             },

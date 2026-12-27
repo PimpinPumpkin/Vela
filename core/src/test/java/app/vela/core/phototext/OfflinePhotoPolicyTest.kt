@@ -20,7 +20,8 @@ class OfflinePhotoPolicyTest {
         assertEquals(OfflineScript.JAPANESE, OfflinePhotoPolicy.scriptOf("ﾋﾞｰﾙ")) // half-width katakana
         assertEquals(OfflineScript.CHINESE, OfflinePhotoPolicy.scriptOf("緑茶"))
         assertEquals(OfflineScript.LATIN, OfflinePhotoPolicy.scriptOf("Café crème 4,50 €"))
-        assertEquals(OfflineScript.OTHER, OfflinePhotoPolicy.scriptOf("Привет"))
+        assertEquals(OfflineScript.CYRILLIC, OfflinePhotoPolicy.scriptOf("Привет"))
+        assertEquals(OfflineScript.OTHER, OfflinePhotoPolicy.scriptOf("שלום"))
     }
 
     @Test fun kanaAnywhereMakesThePhotoJapanese() {

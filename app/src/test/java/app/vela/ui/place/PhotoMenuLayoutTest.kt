@@ -84,6 +84,17 @@ class PhotoMenuLayoutTest {
         assertEquals("not to the photo's edge", 80f, pix.open(line, -1, 900f, paper, emptyList(), 8f, 20f), 2f)
     }
 
+    @Test fun aRightToLeftLinesPriceStaysWhereItIsPrinted() {
+        // One line per dish: the name stands on the right, its price on the left.
+        val lines = List(3) { line(it, 100f, 100f + 60f * it, 700f, "\u0634\u0648\u0631\u0628\u0629 \u0627\u0644\u0639\u062F\u0633 45 \u0631\u064A\u0627\u0644", "Lentil soup 45 SAR") }
+        val p = PhotoMenuLayout(MenuPixels(IntArray(1_000_000) { paper }, 1000, 1000), 2.4f, measure).plan(PhotoText(lines, "ar", "en"))
+        assertEquals(3, p.kept.size)
+        assertTrue(p.kept.all { it.bounds[2] < 500f })
+        val texts = p.items.filter { it.kind == MenuKind.TEXT }
+        assertEquals(3, texts.size)
+        assertTrue(texts.all { t -> p.kept.none { over(t.rect, it.bounds) } })
+    }
+
     @Test fun aColumnWhosePriceWasNotReadKeepsItsPrint() {
         fun up(p: Int, x: Float, tr: String) = PhotoLine(PhotoQuad(x, 0.2f, 0.03f, 0.2f, 0f), "\u9752\u7ACB\u9C7C", tr, 0L, 0L, PhotoTextAlignment.LEFT, paragraph = p)
         fun price(p: Int, x: Float) = PhotoLine(PhotoQuad(x, 0.32f, 0.04f, 0.02f, 0f), "68\u5143", "", 0L, 0L, PhotoTextAlignment.LEFT, paragraph = p)

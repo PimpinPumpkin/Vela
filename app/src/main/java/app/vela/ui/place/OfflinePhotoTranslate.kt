@@ -11,6 +11,7 @@ import app.vela.core.phototext.OfflineLine
 import app.vela.core.phototext.OfflineOcrMath
 import app.vela.core.phototext.OfflineParagraphs
 import app.vela.core.phototext.OfflinePhotoPolicy
+import app.vela.core.phototext.OfflineScriptText
 import app.vela.core.phototext.PhotoBilingual
 import app.vela.core.phototext.PhotoCents
 import app.vela.core.phototext.PhotoNotice
@@ -67,8 +68,16 @@ internal object OfflinePhotoTranslate {
             val loaded = loadBitmap(context, url.atWidth(1280)) ?: return@withContext PhotoTranslateResult.Failure
             try {
                 val bmp = loaded.first
-                val lines = OfflineOcrMath.readingOrder(OfflineOcrEngine.read(context, bmp))
+                val found = OfflineOcrEngine.read(context, bmp, OfflinePhotoAddon.scriptsWritten(OfflineCountryLanguages.of(country)))
+                val lines = OfflineOcrMath.readingOrder(found.lines)
                 val tRead = android.os.SystemClock.elapsedRealtime()
+                // The country writes in a script no installed pack reads, and most of the print stayed unread: offer its pack.
+                if (OfflineScriptText.mostlyUnread(found.boxes, lines.map { it.text })) {
+                    PhotoNotices.unreadScript(OfflinePhotoAddon.manifest, installed, OfflineCountryLanguages.of(country), target)?.let {
+                        notice.value = it
+                        return@withContext PhotoTranslateResult.NeedsDownload
+                    }
+                }
                 if (lines.isEmpty()) return@withContext PhotoTranslateResult.NoText
                 val script = OfflinePhotoPolicy.photoScript(lines.map { it.text })
                 val hint = LanguageHint(explicitLang, OfflineCountryLanguages.of(country), lines.map { it.text })
@@ -105,8 +114,9 @@ internal object OfflinePhotoTranslate {
 
     /** Paragraphs are translated whole, then dealt back onto their lines (see [OfflineParagraphs]). */
     private suspend fun translateLines(
-        context: Context, pack: app.vela.core.phototext.OfflineAddonPack, lines: List<OfflineLine>, w: Int, h: Int,
+        context: Context, pack: app.vela.core.phototext.OfflineAddonPack, read: List<OfflineLine>, w: Int, h: Int,
     ): PhotoText {
+        val lines = if (pack.from == "fa") read.map { it.copy(text = OfflineScriptText.persian(it.text)) } else read
         val paras = OfflineParagraphs.group(lines)
         val inputs = paras.map { p -> OfflineParagraphs.joinText(p.map { lines[it].text }) }
         val outs = OfflineTranslatorWeb.translate(context, pack, inputs)

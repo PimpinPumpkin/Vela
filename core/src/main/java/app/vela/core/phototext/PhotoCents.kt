@@ -22,6 +22,8 @@ object PhotoCents {
     }
 
     fun fix(given: PhotoText, pixels: IntArray?, w: Int, h: Int): PhotoText {
+        // Right-to-left print writes no raised cents, and [span] counts its letters from the other end.
+        if (given.lines.any { OfflineScriptText.rightToLeft(it.original) }) return given
         val text = given.copy(lines = given.lines.map { pointed(it) })
         if (pixels == null || pixels.size < w * h) return text
         val hits = ArrayList<Hit>()

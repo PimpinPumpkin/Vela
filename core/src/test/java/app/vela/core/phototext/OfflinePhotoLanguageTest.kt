@@ -198,7 +198,7 @@ class OfflinePhotoLanguageTest {
         assertEquals(catalog.packs.size, catalog.packs.map { it.id }.toSet().size)
         assertEquals("reader-ppocrv6s", catalog.reader!!.id)
         assertNotNull(catalog.pack("mt-ja-en"))
-        assertEquals(33, all.size)
+        assertEquals(46, all.size)
         assertTrue(catalog.packs.flatMap { it.files }.all { it.url.startsWith("https://") && it.sha256.length == 64 })
         assertTrue(all.all { it.to == "en" && it.license == "MPL-2.0" && it.label == it.label.trim() && it.label.endsWith(" to English") })
         for (l in listOf("lt", "lv", "et", "pl", "cs", "sk", "hu", "ro", "hr", "sr", "sl", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi", "is", "tr", "id", "ms", "ca", "zh")) {
@@ -210,9 +210,16 @@ class OfflinePhotoLanguageTest {
     }
 
     @Test fun catalogHoldsNoPackForAScriptTheReaderCannotRead() {
-        val unreadable = setOf("ru", "uk", "bg", "be", "sr_cyrl", "ar", "fa", "ur", "ug", "he", "th", "hi", "bn", "gu", "kn", "ml", "mr", "ta", "te", "ko", "el", "vi", "zh_hant")
+        val unreadable = setOf("sr_cyrl", "ur", "ug", "he", "bn", "gu", "kn", "ml", "vi", "zh_hant")
         assertTrue(all.none { it.from in unreadable })
-        assertTrue(all.all { p -> p.scripts.all { it == "latin" || it == "chinese" || it == "japanese" } })
+        // The base reader's scripts need nothing more; a pack in any other script brings that script's reader.
+        val base = setOf("latin", "chinese", "japanese")
+        assertTrue(all.all { p -> p.scripts.all { it in base } == (p.readerFile == null) })
+        assertEquals(
+            setOf("cyrillic", "arabic", "devanagari", "tamil", "telugu", "thai", "greek", "korean"),
+            all.filter { it.readerFile != null }.flatMap { it.scripts }.toSet(),
+        )
+        for (p in all) p.readerFile?.let { assertEquals("reader-${p.scripts.single()}/rec.onnx", it.path) }
         assertTrue(all.none { "other" in it.scripts })
         assertTrue(all.none { it.id.contains("hant") })
     }

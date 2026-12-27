@@ -1186,6 +1186,24 @@ the page fills it after load, and a small stub sits beside it.
     result is kept (`PhotoTextStore`, 200 photos, in the cache folder, filed under a hash).
   - The script of the text picks the packs; among those of one script the user's pick on the language chip comes
     first, then a clear score over the text, then the place's country (`OfflinePhotoPolicy.packFor`).
+  - The base reader writes Japanese, Chinese and Latin script. A pack for Russian, Ukrainian, Bulgarian, Belarusian,
+    Arabic, Persian, Hindi, Marathi, Tamil, Telugu, Thai, Greek or Korean also lists its script's PP-OCRv5 reader (about
+    8 MB, Korean 13 MB), one file for all packs of a script. Each installed script reader tries 8 lines of a photo, those
+    the base reader made no words of first, then the widest (`OfflineScriptText.sample`). A line counts for a reader
+    when it reads it at 0.8 confidence or more with four letters in five of its own script and one of them unlike any
+    Latin letter. A reader can spell another script's capitals in its own, so of the readers whose counted lines hold
+    at least 4 letters, one of a script the place's country writes comes first, then the one surer of the boxes either
+    of two wrote in its own script (`pickReader`). Each box then keeps the base reader's line where that reader read
+    words and the script reader did not write its script, so the English half of a sign is read as without the pack
+    (`usesScriptLine`). With no reader picked the base reader's lines stand.
+  - A script reader's lines are repaired (`OfflineScriptText.mend`): an Arabic-script line comes off the reader in the
+    order it is seen and is put back in reading order, numbers and Latin words kept whole; a "P", "B" or "र" read in the
+    place of ₽, ฿ or ₹ beside a figure becomes that mark again. Persian letters read in their Arabic form are changed
+    back before translating. On a right-to-left line a price is left at the end where it is printed.
+  - A press offers the country's pack when that country writes in a script no installed pack reads and the base reader
+    made words of under 60% of the boxes that are no bare figure (`PhotoNotices.unreadScript`).
+  - Not offered: Hebrew, Bengali, Gujarati and Malayalam (no PP-OCR reader), Vietnamese (no reader writes its
+    accents), Urdu (15 of 40 dish names read whole on five rendered menus) and Kannada (0 of 40).
   - Lines that wrap are translated as one (`OfflineParagraphs`). English beside a line leaves the line alone when it
     says the same thing, or when the photo prints most of its lines that way (`PhotoBilingual`).
   - **Drawing** (`PhotoMenuLayout`, `PhotoMenuPixels`, `PhotoMenuPaint`). The print is painted over with the colors of

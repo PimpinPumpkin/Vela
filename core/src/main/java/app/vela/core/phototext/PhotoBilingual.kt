@@ -46,7 +46,7 @@ object PhotoBilingual {
         "ko" -> Script.HANGUL
         "ru", "uk", "bg", "sr", "mk", "be" -> Script.CYRILLIC
         "ar", "fa", "ur" -> Script.ARABIC
-        "th", "hi", "he", "el", "ka", "hy", "bn", "ta", "te" -> Script.OTHER
+        "th", "hi", "mr", "he", "el", "ka", "hy", "bn", "ta", "te" -> Script.OTHER
         else -> Script.LATIN
     }
 

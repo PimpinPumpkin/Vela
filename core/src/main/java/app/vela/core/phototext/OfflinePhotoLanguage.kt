@@ -28,6 +28,10 @@ object OfflineCountryLanguages {
         put(listOf("zh", "ms"), "SG"); put(listOf("zh"), "CN"); put(listOf("ja"), "JP")
         put(listOf("es"), "MX", "AR", "CL", "CO", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR", "GQ")
         put(listOf("af"), "ZA", "NA"); put(listOf("tl"), "PH"); put(listOf("sq"), "AL", "XK")
+        put(listOf("ru"), "RU", "KZ", "KG"); put(listOf("ru", "be"), "BY"); put(listOf("uk", "ru"), "UA"); put(listOf("bg"), "BG")
+        put(listOf("ar"), "SA", "AE", "EG", "JO", "KW", "QA", "BH", "OM", "IQ", "LY", "YE", "SD", "SY"); put(listOf("ar", "fr"), "MA", "DZ", "TN", "LB")
+        put(listOf("fa"), "IR"); put(listOf("hi", "mr", "ta", "te"), "IN"); put(listOf("ta"), "LK"); put(listOf("th"), "TH")
+        put(listOf("el"), "GR"); put(listOf("el", "tr"), "CY"); put(listOf("ko"), "KR")
     }
 
     fun of(iso: String?): List<String> = iso?.trim()?.uppercase()?.let { table[it] }.orEmpty()
@@ -81,12 +85,20 @@ object OfflineLanguageScore {
         "id" to Profile("", "", "dan dengan sup daging ikan kopi teh bir anggur salad makanan minuman harga nasi ayam goreng tanpa atau yang tidak"),
         "ms" to Profile("", "", "dan dengan sup daging ikan kopi teh anggur salad makanan minuman harga nasi ayam goreng tanpa atau tiada boleh sahaja"),
         "af" to Profile("", "êëïôû", "en met die van 'n sonder of sop vleis vis koffie tee bier wyn slaai nagereg drankies prys"),
+        "ru" to Profile("", "ыэё", "и с со из на для суп мясо рыба кофе чай пиво вино салат напитки горячие блюда цена"),
+        "uk" to Profile("їєґ", "і", "та з із на для юшка м'ясо риба кава чай пиво вино салат напої страви ціна"),
+        "be" to Profile("ў", "іыэё", "і з са на для суп мяса рыба кава гарбата піва віно салата напоі стравы"),
+        "bg" to Profile("", "ъщ", "и с със от на за супа месо риба кафе чай бира вино салата напитки ястия цена"),
+        "ar" to Profile("ةإ", "أ", "و مع من في على شوربة لحم سمك قهوة شاي عصير سلطة دجاج مشوي"),
+        "fa" to Profile("پچژگ", "", "و با از در سوپ گوشت ماهی قهوه چای نوشیدنی سالاد مرغ کباب"),
+        "hi" to Profile("", "", "और के का की में साथ दाल पनीर मसाला चाय भोजन रोटी"),
+        "mr" to Profile("ळ", "", "आणि च्या चे ची मध्ये सह भाजी पोळी जेवण पदार्थ वडा"),
     )
 
     /** Score of every language in [langs] that has a profile (0.0 for no evidence). */
     fun scores(lines: List<String>, langs: Collection<String>): Map<String, Double> {
         val text = lines.joinToString("\n").lowercase()
-        val tokens = text.split(Regex("[^\\p{L}']+")).filter { it.isNotEmpty() }
+        val tokens = text.split(Regex("[^\\p{L}\\p{M}']+")).filter { it.isNotEmpty() }
         val out = LinkedHashMap<String, Double>()
         for (l in langs) {
             val p = profiles[l] ?: continue

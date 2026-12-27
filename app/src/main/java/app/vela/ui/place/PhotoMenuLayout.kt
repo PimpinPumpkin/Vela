@@ -1,5 +1,6 @@
 package app.vela.ui.place
 
+import app.vela.core.phototext.OfflineScriptText
 import app.vela.core.phototext.PhotoCents
 import app.vela.core.phototext.PhotoMenuText
 import app.vela.core.phototext.PhotoText
@@ -298,7 +299,9 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
         val lines = text.lines
         val box = lines.map { MenuBox.of(it.quad, pix.w, pix.h) }
         fun upright(i: Int) = box[i].h > 1.5f * box[i].w && abs(box[i].turn) < 45f && lines[i].original.length > 1
-        fun piece(i: Int, a: Float, b: Float) = if (upright(i)) box[i].partDown(a, b) else box[i].part(a, b)
+        // A part of a line's box by its letters, from the end its print starts at.
+        fun part(i: Int, a: Float, b: Float) = if (OfflineScriptText.rightToLeft(lines[i].original)) box[i].part(1f - b, 1f - a) else box[i].part(a, b)
+        fun piece(i: Int, a: Float, b: Float) = if (upright(i)) box[i].partDown(a, b) else part(i, a, b)
         class Draft(var segs: List<Seg>, var text: String)
         val groups = LinkedHashMap<Int, MutableList<Int>>()
         lines.forEachIndexed { i, l -> groups.getOrPut(if (l.paragraph >= 0) l.paragraph else -1 - i) { ArrayList() } += i }
@@ -311,7 +314,7 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
                     if (price == null) loose += box[i]
                     if (price == null || unit == null) { kept += box[i]; continue }
                     val cut = PhotoCents.span(lines[i], price.last + 1, o.length).first
-                    kept += box[i].part(0f, cut)
+                    kept += part(i, 0f, cut)
                     out += unitRegion(i, lines[i], box[i], price.last + 1, price.last + 1 + unit.second)
                 }
                 val printed = ids.joinToString(" ") { lines[it].original }
@@ -448,7 +451,9 @@ internal class PhotoMenuLayout(private val pix: MenuPixels, private val sp: Floa
     private fun unitRegion(index: Int, line: app.vela.core.phototext.PhotoLine, box: MenuBox, from: Int, to: Int, more: String = ""): Region {
         val printed = line.original.substring(from, to)
         val (a, b) = PhotoCents.span(line, from, to)
-        return Region(listOf(box.part(a, max(b, a + 0.02f))), listOf(Strip(index, a, max(b, a + 0.02f))), PhotoMenuText.unitHead(printed)?.first.orEmpty() + more, printed, false, -1, true)
+        val end = max(b, a + 0.02f)
+        val at = if (OfflineScriptText.rightToLeft(line.original)) box.part(1f - end, 1f - a) else box.part(a, end)
+        return Region(listOf(at), listOf(Strip(index, a, max(b, a + 0.02f))), PhotoMenuText.unitHead(printed)?.first.orEmpty() + more, printed, false, -1, true)
     }
 
     /** A translation without letters the target does not write in: a word the reader gave back untranslated is dropped, never printed as is. */
