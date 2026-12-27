@@ -542,11 +542,10 @@ collapse its row.
 ### Rail lines in their own colors
 
 With "Highlight transit lines" on (off by default), the basemap's rail data is drawn as a plain
-two-color highlight. Above it, `Transitous.linesInBox` supplies track in each line's own color:
-trains from zoom 8, subway, tram and light rail from 10.5, with the lines' short names from 13.
-Lines that share track draw side by side. The plain highlight for a kind hides while colored
-lines of that kind are in view. Two switches pick trains, or subway and tram. The lines are
-hidden while a driving, walking or cycling route is on screen.
+two-color highlight. Colored lines from `Transitous.linesInBox` replace the plain highlight
+for each kind as they load. The map begins fetching rail lines at zoom 7.4 and adds subway
+and tram lines at 9.2. Subway line names appear from 12.8. Two switches pick trains, or
+subway and tram. The lines hide while a driving, walking or cycling route is on screen.
 
 The service sends a piece of line for each pair of stops on each run pattern, and some patterns'
 pieces run on to the end of the line and jump back in a straight line. The phone keeps one piece
@@ -555,6 +554,11 @@ between them (a metro piece with no such track is drawn straight from stop to st
 left out), and drops the points where a piece doubles back on itself. Each rule has a dial that
 turns it off. The request grid, the rules' thresholds, and which stretches of a reply are drawn
 are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
+
+The phone clips each shape to its cell with a margin. Across the visible cells it combines
+parallel tracks and joins adjacent stretches before smoothing them. The overview shows a
+shared track once. Zoom in and subway and suburban lines sharing it draw side by side.
+Trams use one color per stretch, with a single network color in Berlin and Munich.
 
 The colored lines of every map cell you have looked at are kept on the phone
 (`TransitLineCache`). A view seen before draws from there before any request goes out, which

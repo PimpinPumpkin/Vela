@@ -212,7 +212,10 @@ class MapLayerOrderTest {
         /** Every optional layer: transit lines and labels, bike share, drawings, a GPX track,
          *  route stop numbers, painted roads, a transit preview, deep imagery. */
         fun everything(): Model {
-            place(L("vela-transit-lines", "line"), MapLayerOrder.transitLines(stack))
+            place(L("vela-transit-lines-low-casing", "line"), MapLayerOrder.transitLines(stack))
+            place(L("vela-transit-lines-low", "line"), MapLayerOrder.Slot.Above("vela-transit-lines-low-casing"))
+            place(L("vela-transit-lines-casing", "line"), MapLayerOrder.Slot.Above("vela-transit-lines-low"))
+            place(L("vela-transit-lines", "line"), MapLayerOrder.Slot.Above("vela-transit-lines-casing"))
             place(L("vela-transit-labels", "symbol"), MapLayerOrder.transitLabels(stack))
             place(L("vela-bikeshare", "symbol"), MapLayerOrder.bikeShare(stack, MapLayerOrder.TRANSIT_STOPS))
             var shape = MapLayerOrder.shapes(stack)
@@ -443,10 +446,12 @@ class MapLayerOrderTest {
     private val computedIds: Map<String, List<String>> = mapOf(
         "VelaMapView.kt: id + ROUTE_OUTLINE_SUFFIX" to MapLayerOrder.ROUTE_PIECES.map { "$it-ol" },
         "VelaMapView.kt: id + ONEWAY_TWIN" to listOf("road_motorway-1w", "bridge_motorway_casing-1w", "tunnel_link-1w"),
-        // ensureNavRoadLabels' layer(): the street callouts.
-        "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-route-dash", "vela-route-dash-past", "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
-        // The route's second copies, the turn arrow shafts, the drawn lines.
-        "VelaMapView.kt: LineLayer(id" to MapLayerOrder.ROUTE_PIECES + listOf("vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
+        // Street callouts, route dots, turn arrows and shape labels.
+        "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR,
+            "vela-route-dash", "vela-route-dash-past", "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
+        // Route pieces, arrow shafts, drawn lines and transit tracks.
+        "VelaMapView.kt: LineLayer(id" to MapLayerOrder.ROUTE_PIECES + listOf("vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line",
+            "vela-transit-lines-low-casing", "vela-transit-lines-low", "vela-transit-lines-casing", "vela-transit-lines"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),

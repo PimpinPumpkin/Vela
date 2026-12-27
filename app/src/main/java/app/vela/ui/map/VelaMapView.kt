@@ -29,6 +29,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.vela.core.data.transit.TransitLineGeometry
+import app.vela.core.data.transit.TransitStationBadges
+import app.vela.core.data.transit.Transitous
 import app.vela.core.nav.RouteProjection
 import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
@@ -388,11 +391,13 @@ private const val CONTROL_NUDGE_PROP = "cnudge"
 private const val CONTROLS_BROWSE_SHOW_ZOOM = 19.0f
 private const val TRANSIT_STOPS_SRC = "vela-transit-stops-src" // canonical GTFS stops (Transitous)
 private const val TRANSIT_STOPS_LAYER = MapLayerOrder.TRANSIT_STOPS
-private const val TRANSIT_STOP_IMG = "vela-transit-stop"
 private const val TRANSIT_STOP_INDEX_PROP = "vela_transit_stop_index"
 // Rail and subway stations from the basemap's poi layer (issue #999), below street zoom.
 private const val OSM_STATIONS_LAYER = "vela-osm-stations"
-private var lastOsmStationsKey: List<Boolean>? = null
+private var lastOsmStationsKey: List<Any>? = null
+private var lastOsmRegionCell: Long = Long.MIN_VALUE
+private var lastOsmRegion: TransitStationBadges.Region =
+    TransitStationBadges.Region.GLOBAL
 private const val AMBIENT_INDEX_PROP = "vela-ambient-index"
 private const val ACCURACY_SRC = "vela-me-accuracy-src"
 private const val ACCURACY_LAYER = "vela-me-accuracy"
@@ -546,8 +551,15 @@ private const val STOPNUM_LAYER = "vela-stopnums"
 private const val TRAFFIC_LAYER = MapLayerOrder.TRAFFIC
 // Rail-highlight layer (train + subway/tram), drawn over the basemap's own transportation lines.
 private const val TRANSIT_LAYER = "vela-transit"
-private const val TRANSIT_RAIL = "#7E57C2"   // heavy rail — purple
-private const val TRANSIT_SUBWAY = "#12B5A5" // subway / light rail / tram — teal
+private const val TRANSIT_RAIL = "#7B8FA6"   // heavy rail: muted steel blue (matches Google's understated rail tone)
+private const val TRANSIT_SUBWAY = "#12B5A5" // subway fallback when a feed omits line colors
+private const val TRANSIT_TRAM = "#D93025"   // tram fallback when a feed omits line colors (Google Maps transit red)
+
+/** The stop search's view ([StopFrame]): how long its sheet may take to come to rest, looked at
+ *  every [STOP_SHEET_SETTLE_MS], and the closest zoom a place just ahead is framed at. */
+private const val STOP_SHEET_SETTLE_STEPS = 12
+private const val STOP_SHEET_SETTLE_MS = 50L
+private const val STOP_FRAME_MAX_ZOOM = 15.5
 
 /** A tappable search-result pin on the map. [prominence] (0 = unknown/low) drives the ambient dot's
  *  size + keep-distance so anchor stores read bigger and show from farther, Google-style. */
@@ -832,17 +844,8 @@ private var lastMeLayerKey: Int? = null
 @Volatile private var puckOverlayOwnsArrow = false
 private val lastEnsureKey = intArrayOf(-1)
 
-// AUDIT FIX 6 (2026-07-15): discrete animateCamera FLIGHTS (locate, route fit, overview,
-// marker fit - never the per-frame follow tickers, which would starve paints for whole drives)
-// bump this depth counter via flightCb. While it's up, the ambient upload in applyData defers:
-// a whole-layer symbol re-placement landing mid-flight is the "dots pop in during the locate
-// flight" stutter. The data isn't lost - lastAppliedAmbient stays stale, so the next
-// recomposition after landing (a 1 Hz fix, a compass tick - always <=1 s away) uploads it at
-// camera-idle, where placement is invisible.
+// Defer symbol placement during discrete camera flights, never during continuous follow.
 private val flightDepth = intArrayOf(0)
-private val ambientRedoHandler = android.os.Handler(android.os.Looper.getMainLooper())
-private val ambientRedo = arrayOfNulls<Runnable>(1) // the pending Both-mode twin pass (early)
-private val ambientRedo2 = arrayOfNulls<Runnable>(1) // ... and the late one
 // Uptime of the last camera-move frame. The Both-mode twin pass is a full-screen rendered query
 // plus a filter change on every places layer, 80 to 190 ms on a 4a in Manhattan; run mid-pan it
 // was the hitch (measured 2026-09-16: ten stalls per scrub in Both, none in either single mode).
@@ -2920,8 +2923,41 @@ fun VelaMapView(
     val driveNavNow = driveLive && navDriveMode
     LaunchedEffect(transitLines, transitOn, transitMetro, transitTrains, styleRef, driveNavNow, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
-        runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
+        val active = if (transitOn && !driveNavNow) transitLines else emptyList()
+        val prepared = if (active.isEmpty()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            prepareTransitLines(active, transitMetro, transitTrains, darkTheme)
+        }
+        if (prepared != null) waitForMapPause(200L) { scaling[0] || twoDown[0] }
+        if (styleRef !== style || !style.isFullyLoaded) return@LaunchedEffect
+        runCatching { ensureTransitLines(style, prepared, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
+    }
+    LaunchedEffect(transitStops, styleRef) {
+        val style = styleRef ?: return@LaunchedEffect
+        if (transitStops === lastAppliedTransitStops) return@LaunchedEffect
+        val stops = if (transitStops.isEmpty()) FeatureCollection.fromFeatures(emptyList<Feature>()) else {
+            val data = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val common = uniformStationRegion(transitStops)
+                FeatureCollection.fromFeatures(transitStops.mapIndexed { i, st ->
+                    val polygon = common ?: polygonStationRegion(st.lat, st.lon)
+                    val ids = if (polygon == null) listOf(st.stopId) + st.siblingIds else emptyList()
+                    val region = TransitStationBadges.resolveRegion(polygon, ids, st.lat, st.lon)
+                    val badge = TransitStationBadges.classifyStop(st.modes, region)
+                    Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat)).apply {
+                        addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
+                        addStringProperty("name", st.name)
+                        addStringProperty("tier", badge.tier.tag)
+                        addNumberProperty("sortKey", badge.sortKey)
+                        addStringProperty("icon", badge.iconId)
+                    }
+                })
+            }
+            waitForMapPause(200L) { scaling[0] || twoDown[0] }
+            data
+        }
+        if (styleRef !== style || !style.isFullyLoaded) return@LaunchedEffect
+        runCatching { style.feed(TRANSIT_STOPS_SRC, stops) }
+        lastAppliedTransitStops = transitStops
     }
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
     LaunchedEffect(bikeStations, styleRef, darkTheme, amoled, poiIconScale, poiLabelScale) {
@@ -6266,6 +6302,9 @@ fun VelaMapView(
                 lastAppliedSpeedCams = null
                 lastAppliedTransitStops = null
                 lastTransitBusHidden = null
+                lastTransitFallbackKey = null
+                lastTransitRailHidden = null
+                lastTransitCasingDark = null
                 lastOsmStationsKey = null
                 origPoiTransitFilter = null
                 lastAppliedRouteLine = null
@@ -7526,75 +7565,41 @@ private fun ensureLayers(style: Style, painted: Boolean) {
     // Canonical GTFS transit stops (Transitous). One icon per station (bays dedupe in the VM);
     // replaces the OSM basemap bus icons wherever this layer has coverage (poi_transit filter flips
     // in applyData). Drawn above the ambient POIs (and above the flock layer, which yields to both).
-    if (style.getImage(TRANSIT_STOP_IMG) == null) style.addImage(TRANSIT_STOP_IMG, transitStopBitmap())
-    // Stand-ins for the station badges, which PoiIcons.addTo draws from the icon font right after.
-    listOf(PoiIcons.STOP_METRO_IMG, PoiIcons.STOP_TRAIN_IMG).forEach { if (style.getImage(it) == null) style.addImage(it, transitStopBitmap()) }
+    // The regional badges replace these stand-ins once the icon font is available.
+    with(TransitStationBadges) {
+        val stop = transitStopBitmap()
+        for (id in listOf(ICON_BUS, ICON_HUB, ICON_METRO, ICON_TRAIN, ICON_TRAM)) {
+            if (style.getImage(id) == null) style.addImage(id, stop)
+        }
+    }
     if (style.getSource(TRANSIT_STOPS_SRC) == null) {
-        style.addFedSource(TRANSIT_STOPS_SRC, GeoJsonOptions().withMaxZoom(18))
-        // Deliberately a touch smaller than the POI markers (stops are dense), but not tiny -
-        // the first cut (0.62-1.2) read too small on device (user 2026-07-13).
+        style.addFedSource(TRANSIT_STOPS_SRC, GeoJsonOptions().withMaxZoom(15))
         val stopSize = transitStopSize(1f)
+        val overlayOn = app.vela.ui.TransitLayer.on.value
         style.addLayer(
             SymbolLayer(TRANSIT_STOPS_LAYER, TRANSIT_STOPS_SRC).apply {
-                // Bus stops one step closer than the stops are FETCHED (user 2026-09-22, Midtown at
-                // 1000 ft was a carpet of bus badges; Google holds them back too). The fetch still
-                // starts at TRANSIT_STOPS_MIN_ZOOM (15) on purpose: while stops are loaded the
-                // basemap's own OSM bus icons stay hidden, so z15 shows neither instead of the
-                // basemap's. Stations show from the fetch on (issue #999), where the basemap's own
-                // stations step aside for them.
-                setMinZoom(15f)
-                setFilter(
-                    Expression.any(
-                        Expression.neq(Expression.get("kind"), Expression.literal("bus")),
-                        Expression.gte(Expression.zoom(), Expression.literal(16f)),
-                    ),
-                )
+                showStops(overlayOn)
                 setProperties(
-                    // A station where a subway or a train calls wears its glyph; a bus stop the bus.
-                    // Stations place first, so their names win a crowded corner (issue #900).
-                    PropertyFactory.iconImage(
-                        Expression.match(
-                            Expression.get("kind"), Expression.literal(TRANSIT_STOP_IMG),
-                            Expression.stop("train", PoiIcons.STOP_TRAIN_IMG),
-                            Expression.stop("metro", PoiIcons.STOP_METRO_IMG),
-                        ),
-                    ),
+                    PropertyFactory.iconImage(Expression.get("icon")),
                     PropertyFactory.symbolSortKey(
-                        Expression.match(
-                            Expression.get("kind"), Expression.literal(2f),
-                            Expression.stop("train", 0f), Expression.stop("metro", 1f),
-                        ),
+                        Expression.coalesce(Expression.toNumber(Expression.get("sortKey")), Expression.literal(5f)),
                     ),
                     PropertyFactory.iconSize(stopSize),
-                    // The flock pattern (2026-07-20, car-screen "icons bump into the text" report):
-                    // the badge never yields itself (allowOverlap), but with ignorePlacement TRUE it
-                    // also never claimed a collision box, so later-placed labels (ambient POI names,
-                    // street names) printed straight under/over it. ignorePlacement FALSE keeps the
-                    // badge always-drawn while text finds a clear spot around it.
-                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
-                    PropertyFactory.iconPadding(2f),
+                    PropertyFactory.iconPadding(3f),
                     PropertyFactory.textField(Expression.get("name")),
                     PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
                     PropertyFactory.textSize(10.5f),
                     PropertyFactory.textOptional(true),
                     PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
-                    PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                    PropertyFactory.textOffset(arrayOf(0f, 1.15f)),
                     PropertyFactory.textColor("#7f8ba0"),
                     PropertyFactory.textHaloColor("#0e1626"),
                     PropertyFactory.textHaloWidth(1.1f),
-                    // Google-style: bare bus badges, their NAMES only from z17 (user 2026-07-13) -
-                    // a stop every block meant a wall of gray text at street zoom. Opacity step,
-                    // not a second layer: the label still participates in collision (textOptional
-                    // keeps the icon when a name can't fit), it's just invisible until close. A
-                    // station's name shows with its badge (issue #999).
-                    PropertyFactory.textOpacity(
-                        Expression.step(
-                            Expression.zoom(),
-                            Expression.match(Expression.get("kind"), Expression.literal(0f), Expression.stop("train", 1f), Expression.stop("metro", 1f)),
-                            Expression.stop(17f, 1f),
-                        ),
-                    ),
+                    // Smooth GPU-evaluated label fade-in: rail hubs z12.5-13.0, suburban/metro
+                    // z13.8-14.3, trams z15.0-15.5, bus stops z17.0-17.5.
+                    PropertyFactory.textOpacity(transitStopFade(labels = true)),
                 )
             },
         )
@@ -7605,21 +7610,12 @@ private fun ensureLayers(style: Style, painted: Boolean) {
     // ambient places, so a station wins a crowded corner over a shop or a landmark; it steps aside
     // where the stop layer has stations of its own (applyData), and a tap opens it as a stop.
     if (style.getLayer(OSM_STATIONS_LAYER) == null) basemapSrc(style)?.let { src ->
-        val metro = Expression.literal(PoiIcons.STOP_METRO_IMG)
         val stations = SymbolLayer(OSM_STATIONS_LAYER, src).withSourceLayer("poi").apply {
-            setMinZoom(13f)
-            setFilter(osmStationsFilter(covered = false))
+            showStations(app.vela.ui.TransitLayer.on.value, false, TransitStationBadges.Region.GLOBAL)
             setProperties(
-                PropertyFactory.iconImage(
-                    Expression.match(
-                        Expression.get("subclass"), Expression.literal(PoiIcons.STOP_TRAIN_IMG),
-                        Expression.stop("subway", metro), Expression.stop("light_rail", metro), Expression.stop("monorail", metro),
-                    ),
-                ),
                 PropertyFactory.iconSize(osmStationSize(1f)),
-                // The busier station first: two points for one station (the Underground and the
-                // main line) collide, and the first placed is the one kept.
-                PropertyFactory.symbolSortKey(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99))),
+                // The busier station first: quantized rank buckets keep symbol draw-call batching intact.
+                PropertyFactory.symbolSortKey(Expression.coalesce(SymbolSort.byRank(), Expression.literal(99))),
                 PropertyFactory.iconPadding(2f),
                 PropertyFactory.textField(osmStationTextField()),
                 PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
@@ -8218,7 +8214,6 @@ private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLn
 /** A placed cross-street bubble (lng, lat), with the side of the street (-1 or 1) and the rung of
  *  [NAV_XLABEL_OFFSETS] it took. */
 private class XLabelPick(val lng: Double, val lat: Double, val side: Int, val rung: Int)
-
 
 /** The basemap's romanized alias for a road [name] (issue #184): its name:en (a real English name),
  *  else name:latin (which OpenMapTiles fills from name:en where OSM has one, otherwise a
@@ -9222,146 +9217,251 @@ private fun ensureTraffic(style: Style, on: Boolean) {
     }
 }
 
-/** Highlight rail lines (heavy rail + subway/light-rail/tram) drawn from the basemap's own
- *  `transportation` source-layer (OpenMapTiles `class` = rail / transit), Google-transit-layer style.
- *  No new data or network — just a colored LineLayer over the existing tiles, inserted below the first
- *  symbol layer so station/road labels stay on top. No-op if the basemap isn't OpenMapTiles (e.g. a
- *  MapTiler variant whose source id differs, or the demo style); removed cleanly when off. */
-private fun ensureTransit(style: Style, on: Boolean, metro: Boolean = true, trains: Boolean = true) {
-    val present = style.getLayer(TRANSIT_LAYER) != null
-    // Which kinds the plain highlight draws: the Settings choice, less a kind the colored lines
-    // already cover in this view. Set every call, the layer may outlive the choice.
-    (style.getLayer(TRANSIT_LAYER) as? LineLayer)?.let { l ->
-        if (on) l.setFilter(
-            Expression.any(
-                Expression.all(Expression.literal(trains), Expression.eq(Expression.get("class"), Expression.literal("rail"))),
-                Expression.all(Expression.literal(metro), Expression.eq(Expression.get("class"), Expression.literal("transit"))),
-            ),
-        )
+// Fall back to the basemap's rail and metro tracks until the colored lines are ready.
+private var lastTransitFallbackKey: Int? = null
+private var lastTransitRailHidden: Boolean? = null
+private var lastTransitCasingDark: Boolean? = null
+
+private fun ensureTransit(style: Style, on: Boolean, metro: Boolean, trains: Boolean) {
+    val existing = style.getLayer(TRANSIT_LAYER) as? LineLayer
+    if (!on) {
+        if (existing != null) runCatching { style.removeLayer(TRANSIT_LAYER) }
+        lastTransitFallbackKey = null
+        return
     }
-    if (on && !present) {
-        val basemapSource = basemapSrc(style) ?: return
-        val layer = LineLayer(TRANSIT_LAYER, basemapSource).apply {
-            setSourceLayer("transportation")
-            // class = "rail" (heavy rail) or "transit" (subway / light_rail / tram / monorail).
-            setFilter(
-                Expression.any(
-                    Expression.all(Expression.literal(trains), Expression.eq(Expression.get("class"), Expression.literal("rail"))),
-                    Expression.all(Expression.literal(metro), Expression.eq(Expression.get("class"), Expression.literal("transit"))),
-                ),
-            )
-            setProperties(
-                // Subways/trams a brighter teal, heavy rail a purple — both read on light AND dark maps.
-                PropertyFactory.lineColor(
-                    Expression.match(
-                        Expression.get("class"),
-                        Expression.literal("transit"), Expression.literal(TRANSIT_SUBWAY),
-                        Expression.literal(TRANSIT_RAIL),
-                    ),
-                ),
-                PropertyFactory.lineWidth(
-                    Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(8, 1.0f), Expression.stop(13, 2.4f), Expression.stop(16, 4.2f),
-                    ),
-                ),
-                PropertyFactory.lineOpacity(0.9f),
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-            )
-        }
-        // Above the satellite raster when imagery is on (the raster otherwise buries this -
-        // same anchor bug the building overlay had); below the labels either way.
-        style.place(layer, MapLayerOrder.transit(StyleStack(style)))
-    } else if (!on && present) {
-        runCatching { style.removeLayer(TRANSIT_LAYER) }
-    }
+    // Setting even the same filter re-buckets every basemap tile in view.
+    val key = (if (metro) 1 else 0) or (if (trains) 2 else 0)
+    if (existing != null && key == lastTransitFallbackKey) return
+    val kind = Expression.get("class")
+    fun byKind(subway: Float, rail: Float) = Expression.match(
+        kind, Expression.literal("transit"), Expression.literal(subway), Expression.literal(rail),
+    )
+    val layer = existing ?: LineLayer(TRANSIT_LAYER, basemapSrc(style) ?: return).apply { setSourceLayer("transportation") }
+    layer.setFilter(Expression.any(
+        Expression.all(Expression.literal(trains), Expression.eq(kind, Expression.literal("rail"))),
+        Expression.all(Expression.literal(metro), Expression.eq(kind, Expression.literal("transit"))),
+    ))
+    lastTransitFallbackKey = key
+    if (existing != null) return
+    layer.setProperties(
+        PropertyFactory.lineColor(Expression.match(
+            kind, Expression.literal("transit"), Expression.literal(TRANSIT_SUBWAY), Expression.literal(TRANSIT_RAIL),
+        )),
+        PropertyFactory.lineWidth(byZoom(Expression.stop(8, 1f), Expression.stop(13, 1.8f), Expression.stop(16, 2.6f))),
+        PropertyFactory.lineOpacity(byZoom(
+            Expression.stop(7.5, 0f), Expression.stop(9.0, byKind(0f, 0.72f)),
+            Expression.stop(10.0, byKind(0f, 0.72f)), Expression.stop(11.5, byKind(0.82f, 0.70f)),
+        )),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+    style.place(layer, MapLayerOrder.transit(StyleStack(style)))
 }
+
+private fun byZoom(vararg stops: Expression.Stop) =
+    Expression.interpolate(Expression.linear(), Expression.zoom(), *stops)
 
 // Transit lines go above the basemap's top road or bridge layer (MapLayerOrder.transit): under the
 // bridges' casing and fill, a line crossing a river on a bridge vanished for its length (#648).
 
+private const val TRANSIT_LINES_LOW_SRC = "vela-transit-lines-low-src"
+private const val TRANSIT_LINES_LOW_CASING_LAYER = "vela-transit-lines-low-casing"
+private const val TRANSIT_LINES_LOW_LAYER = "vela-transit-lines-low"
 private const val TRANSIT_LINES_SRC = "vela-transit-lines-src"
+private const val TRANSIT_LINES_CASING_LAYER = "vela-transit-lines-casing"
 private const val TRANSIT_LINES_LAYER = "vela-transit-lines"
-private var lastTransitLines: List<app.vela.core.data.transit.Transitous.MapLine>? = null
 
-/**
- * Rail track in each line's own color (discussion #648), from the open transit data. One
- * feature per line color on a stretch: where several lines share the track (a trunk under an
- * avenue) each gets its own strand, side by side, by a line offset that grows with zoom. A
- * line with no color of its own takes the plain highlight's color for its kind. Drawn where the
- * plain highlight is, under the labels. The source is rebuilt only when the list changes.
- */
-private fun ensureTransitLines(style: Style, lines: List<app.vela.core.data.transit.Transitous.MapLine>, metro: Boolean, trains: Boolean, dark: Boolean = true) {
-    runCatching { ensureTransitLabels(style, lines, metro, dark) }
-    val src = style.getSourceAs<GeoJsonSource>(TRANSIT_LINES_SRC)
-    if (lines.isEmpty()) {
-        if (src != null) {
-            runCatching { style.removeLayer(TRANSIT_LINES_LAYER) }
-            runCatching { style.removeSource(TRANSIT_LINES_SRC) }
+// Keep only the inputs after upload. The three GeoJSON collections can be released.
+private class TransitLinesKey(val lines: List<Transitous.MapLine>, val metro: Boolean, val trains: Boolean) {
+    fun matches(other: TransitLinesKey) = lines === other.lines && metro == other.metro && trains == other.trains
+}
+
+private class TransitLinesPrepared(
+    val key: TransitLinesKey,
+    val overview: FeatureCollection, val detail: FeatureCollection,
+    val labels: FeatureCollection, val colors: Set<String>,
+)
+
+private var lastTransitKey: TransitLinesKey? = null
+
+// Build both levels and label features off the main thread. Only the image registration needs a style.
+private fun prepareTransitLines(
+    lines: List<Transitous.MapLine>, metro: Boolean, trains: Boolean, dark: Boolean,
+): TransitLinesPrepared? {
+    val filtered = lines.filter {
+        when (it.kind) {
+            Transitous.Kind.METRO -> metro
+            Transitous.Kind.TRAIN -> trains
+            Transitous.Kind.BUS -> false
         }
-        lastTransitLines = null
-        return
     }
-    if (src == null || lines !== lastTransitLines) {
-        val features = ArrayList<Feature>(lines.size * 2)
-        for (l in lines) {
-            val geom = LineString.fromLngLats(l.points.map { Point.fromLngLat(it.lng, it.lat) })
-            val isMetro = l.kind == app.vela.core.data.transit.Transitous.Kind.METRO
-            val colors = l.colors.ifEmpty { listOf(if (isMetro) TRANSIT_SUBWAY else TRANSIT_RAIL) }
-            colors.forEachIndexed { i, c ->
-                features += Feature.fromGeometry(geom).apply {
-                    addStringProperty("color", c)
-                    addStringProperty("kind", if (isMetro) "metro" else "train")
-                    // Strand position across the track, centered: -0.5 and 0.5 for two lines, -1, 0, 1 for three.
-                    addNumberProperty("slot", i - (colors.size - 1) / 2.0)
-                }
+    if (filtered.isEmpty()) return null
+    val merged = TransitLineGeometry.mergeAndOrient(TransitLineGeometry.deduplicateCorridors(filtered))
+    val low = ArrayList<Feature>(merged.size)
+    val high = ArrayList<Feature>(merged.size * 2)
+    val labels = ArrayList<Feature>()
+    val pillColors = mutableSetOf<String>()
+    for (line in merged) {
+        val tier = when (line.tier) {
+            Transitous.Tier.SUBWAY -> "subway"
+            Transitous.Tier.SUBURBAN -> "suburban"
+            Transitous.Tier.TRAM -> "tram"
+            Transitous.Tier.RAIL -> "rail"
+        }
+        val colors = line.colors.ifEmpty {
+            listOf(when (line.tier) {
+                Transitous.Tier.TRAM -> TRANSIT_TRAM
+                Transitous.Tier.SUBWAY -> TRANSIT_SUBWAY
+                else -> TRANSIT_RAIL
+            })
+        }
+        fun geometry(points: List<LatLng>) = LineString.fromLngLats(points.map { Point.fromLngLat(it.lng, it.lat) })
+        fun track(shape: LineString, color: String, slot: Double) = Feature.fromGeometry(shape).apply {
+            addStringProperty("color", color)
+            addStringProperty("tier", tier)
+            addNumberProperty("slot", slot)
+        }
+        // A single centerline opens into parallel tracks as the map zooms in.
+        low += track(geometry(TransitLineGeometry.smoothCurve(line.points, 25.0, 2)), colors.first(), 0.0)
+        val points = TransitLineGeometry.smoothCurve(line.points, 10.0, 2)
+        val shape = geometry(points)
+        colors.forEachIndexed { i, color -> high += track(shape, color, i - colors.lastIndex / 2.0) }
+        if (!metro || line.labels.isEmpty()) continue
+        val groups = line.labels.groupBy { it.second }
+        groups.entries.forEachIndexed { i, (color, names) ->
+            val pt = TransitLineGeometry.pointAtFraction(points, (i + 0.5) / groups.size)
+            pillColors += color
+            labels += Feature.fromGeometry(Point.fromLngLat(pt.lng, pt.lat)).apply {
+                addStringProperty("n", names.joinToString("  ") { it.first })
+                addStringProperty("ink", transitInk(color))
+                addStringProperty("pill", transitPillId(color, dark))
             }
         }
-        val fc = FeatureCollection.fromFeatures(features)
-        if (src == null) style.addFedSource(TRANSIT_LINES_SRC, GeoJsonOptions().withMaxZoom(14), fc) else style.feed(TRANSIT_LINES_SRC, fc)
-        lastTransitLines = lines
     }
-    val filter = Expression.any(
-        Expression.all(Expression.literal(metro), Expression.eq(Expression.get("kind"), Expression.literal("metro"))),
-        Expression.all(Expression.literal(trains), Expression.eq(Expression.get("kind"), Expression.literal("train"))),
+    return TransitLinesPrepared(
+        TransitLinesKey(lines, metro, trains), FeatureCollection.fromFeatures(low), FeatureCollection.fromFeatures(high),
+        FeatureCollection.fromFeatures(labels), pillColors,
     )
-    val existing = style.getLayer(TRANSIT_LINES_LAYER) as? LineLayer
-    if (existing != null) { existing.setFilter(filter); return }
-    fun width(z: Float) = when { z <= 8f -> 1.2f; z <= 11f -> 2.0f; z <= 14f -> 3.2f; else -> 4.6f }
-    val layer = LineLayer(TRANSIT_LINES_LAYER, TRANSIT_LINES_SRC).apply {
-        setFilter(filter)
-        setProperties(
-            PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
-            PropertyFactory.lineWidth(
-                Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(8, width(8f)), Expression.stop(11, width(11f)), Expression.stop(14, width(14f)), Expression.stop(17, width(17f)),
-                ),
-            ),
-            // Each strand sits one line-width from the next.
-            PropertyFactory.lineOffset(
-                Expression.interpolate(
-                    Expression.linear(), Expression.zoom(),
-                    Expression.stop(8, Expression.product(Expression.get("slot"), Expression.literal(width(8f)))),
-                    Expression.stop(11, Expression.product(Expression.get("slot"), Expression.literal(width(11f)))),
-                    Expression.stop(14, Expression.product(Expression.get("slot"), Expression.literal(width(14f)))),
-                    Expression.stop(17, Expression.product(Expression.get("slot"), Expression.literal(width(17f)))),
-                ),
-            ),
-            PropertyFactory.lineOpacity(0.95f),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+}
+
+private fun transitLineWidthExpr(casing: Boolean): Expression {
+    fun stopAt(sub: Float, tram: Float, rail: Float, extra: Float): Expression {
+        val add = if (casing) extra else 0f
+        return Expression.match(
+            Expression.get("tier"),
+            Expression.literal("tram"), Expression.literal(tram + add),
+            Expression.literal("rail"), Expression.literal(rail + add),
+            Expression.literal(sub + add),
         )
     }
-    style.place(layer, MapLayerOrder.transitLines(StyleStack(style)))
+    return byZoom(
+        Expression.stop(8.0, stopAt(0.85f, 0.75f, 0.75f, 0.60f)),
+        Expression.stop(9.8, stopAt(1.20f, 1.10f, 0.90f, 0.80f)),
+        Expression.stop(11.0, stopAt(1.30f, 1.20f, 0.95f, 0.95f)),
+        Expression.stop(13.1, stopAt(1.75f, 1.65f, 1.20f, 1.35f)),
+        Expression.stop(15.2, stopAt(2.20f, 2.10f, 1.50f, 1.50f)),
+        Expression.stop(17.0, stopAt(2.50f, 2.40f, 1.70f, 1.60f)),
+    )
+}
+
+private fun transitLineOffsetExpr(): Expression {
+    fun offset(z: Double, pitch: Float) = Expression.stop(z, Expression.product(Expression.get("slot"), Expression.literal(pitch)))
+    return byZoom(
+        Expression.stop(10.4, 0f), offset(10.8, 2.15f), offset(11.5, 2.45f),
+        offset(13.1, 3.60f), offset(15.2, 4.45f), offset(17.0, 5.10f),
+    )
+}
+
+// The overview fades into parallel tracks from z10.4 to z11.
+private fun transitLineOpacity(detail: Boolean, casing: Boolean): Expression {
+    val scale = if (!casing) 1f else if (detail) 0.92f else 0.90f
+    fun tiers(rail: Float, tram: Float, other: Float) = Expression.match(
+        Expression.get("tier"), Expression.literal(other * scale),
+        Expression.stop("rail", rail * scale), Expression.stop("tram", tram * scale),
+    )
+    return if (detail) byZoom(
+        Expression.stop(10.4, Expression.literal(0f)),
+        Expression.stop(11.0, tiers(0.58f, 0.94f, 0.96f)),
+    ) else byZoom(
+        Expression.stop(7.5, Expression.literal(0f)),
+        Expression.stop(8.8, tiers(0.65f, 0f, 0f)),
+        Expression.stop(9.4, tiers(0.65f, 0.50f, 0.70f)),
+        Expression.stop(10.0, tiers(0.62f, 0.92f, 0.96f)),
+        Expression.stop(10.4, tiers(0.60f, 0.92f, 0.96f)),
+        Expression.stop(11.0, Expression.literal(0f)),
+    )
+}
+
+private fun ensureTransitLines(style: Style, prepared: TransitLinesPrepared?, dark: Boolean = true) {
+    runCatching { ensureTransitLabels(style, prepared, dark) }
+    val lowSrc = style.getSourceAs<GeoJsonSource>(TRANSIT_LINES_LOW_SRC)
+    val highSrc = style.getSourceAs<GeoJsonSource>(TRANSIT_LINES_SRC)
+    val hideBaseTransitRails = prepared?.key?.metro == true
+    if (hideBaseTransitRails != lastTransitRailHidden) {
+        val railVis = if (hideBaseTransitRails) Property.NONE else Property.VISIBLE
+        listOf("road_transit_rail", "bridge_transit_rail", "tunnel_transit_rail").forEach { id ->
+            runCatching { style.getLayer(id)?.setProperties(PropertyFactory.visibility(railVis)) }
+        }
+        lastTransitRailHidden = hideBaseTransitRails
+    }
+    if (prepared == null) {
+        if (lowSrc != null || highSrc != null) {
+            for (id in listOf(TRANSIT_LINES_LAYER, TRANSIT_LINES_CASING_LAYER, TRANSIT_LINES_LOW_LAYER, TRANSIT_LINES_LOW_CASING_LAYER)) {
+                runCatching { style.removeLayer(id) }
+            }
+            runCatching { style.removeSource(TRANSIT_LINES_SRC) }
+            runCatching { style.removeSource(TRANSIT_LINES_LOW_SRC) }
+        }
+        lastTransitKey = null
+        lastTransitCasingDark = null
+        return
+    }
+    if (lowSrc == null || highSrc == null || lastTransitKey?.matches(prepared.key) != true) {
+        fun update(id: String, src: GeoJsonSource?, zoom: Int, data: FeatureCollection) {
+            if (src != null) style.feed(id, data)
+            else style.addFedSource(id, GeoJsonOptions().withMaxZoom(zoom).withTolerance(0.375f).withBuffer(32), data)
+        }
+        update(TRANSIT_LINES_LOW_SRC, lowSrc, 11, prepared.overview)
+        update(TRANSIT_LINES_SRC, highSrc, 14, prepared.detail)
+        lastTransitKey = prepared.key
+    }
+    val casingColor = if (dark) "#151922" else "#FFFFFF"
+    val casingChanged = lastTransitCasingDark != dark
+
+    fun line(id: String, detail: Boolean, casing: Boolean, above: String?) {
+        val existing = style.getLayer(id) as? LineLayer
+        if (existing != null) {
+            if (casing && casingChanged) existing.setProperties(PropertyFactory.lineColor(casingColor))
+            return
+        }
+        val source = if (detail) TRANSIT_LINES_SRC else TRANSIT_LINES_LOW_SRC
+        val layer = LineLayer(id, source).apply {
+            if (detail) {
+                setMinZoom(10.4f)
+                setProperties(PropertyFactory.lineOffset(transitLineOffsetExpr()))
+            } else setMaxZoom(11.2f)
+            setProperties(
+                if (casing) PropertyFactory.lineColor(casingColor) else PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
+                PropertyFactory.lineWidth(transitLineWidthExpr(casing)),
+                PropertyFactory.lineOpacity(transitLineOpacity(detail, casing)),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }
+        style.place(layer, if (above == null) MapLayerOrder.transitLines(StyleStack(style)) else MapLayerOrder.Slot.Above(above))
+    }
+    line(TRANSIT_LINES_LOW_CASING_LAYER, detail = false, casing = true, above = null)
+    line(TRANSIT_LINES_LOW_LAYER, detail = false, casing = false, above = TRANSIT_LINES_LOW_CASING_LAYER)
+    line(TRANSIT_LINES_CASING_LAYER, detail = true, casing = true, above = TRANSIT_LINES_LOW_LAYER)
+    line(TRANSIT_LINES_LAYER, detail = true, casing = false, above = TRANSIT_LINES_CASING_LAYER)
+    lastTransitCasingDark = dark
 }
 
 private const val TRANSIT_LABELS_SRC = "vela-transit-labels-src"
 private const val TRANSIT_LABELS_LAYER = "vela-transit-labels"
 private const val TRANSIT_PILL_PREFIX = "vela-transit-pill-"
-private var lastTransitLabels: List<app.vela.core.data.transit.Transitous.MapLine>? = null
-private var lastTransitPillDark: Boolean? = null
+
+private fun transitPillId(hex: String, dark: Boolean) =
+    TRANSIT_PILL_PREFIX + hex.removePrefix("#").lowercase() + if (dark) "-d" else "-l"
 
 /** Black text on a light line color (the N Q R W yellow), white on everything else. */
 private fun transitInk(hex: String): String {
@@ -9375,97 +9475,54 @@ private fun transitInk(hex: String): String {
 /** One pill image per line color: filled with the color, a thin rim in the map's land color so it
  *  separates from the same-colored strand under it. Stretchable, so the text sizes it. */
 private fun ensureTransitPill(style: Style, hex: String, dark: Boolean): String {
-    val id = TRANSIT_PILL_PREFIX + hex.removePrefix("#").lowercase() + if (dark) "-d" else "-l"
+    val id = transitPillId(hex, dark)
     if (style.getImage(id) != null) return id
     val d = android.content.res.Resources.getSystem().displayMetrics.density
-    val w = (30 * d).toInt(); val h = (22 * d).toInt(); val r = 7 * d
+    val w = (26 * d).toInt(); val h = (19 * d).toInt(); val r = 5.5f * d
     val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val rim = android.graphics.RectF(0.5f * d, 0.5f * d, w - 0.5f * d, h - 0.5f * d)
-    c.drawRoundRect(rim, r + 0.5f * d, r + 0.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF202124.toInt() else 0xFFFFFFFF.toInt() })
-    val fill = android.graphics.RectF(2f * d, 2f * d, w - 2f * d, h - 2f * d)
+    c.drawRoundRect(rim, r + 0.5f * d, r + 0.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF151922.toInt() else 0xFFFFFFFF.toInt() })
+    val fill = android.graphics.RectF(1.5f * d, 1.5f * d, w - 1.5f * d, h - 1.5f * d)
     val fc = runCatching { android.graphics.Color.parseColor(hex) }.getOrDefault(0xFF9AA0A6.toInt())
-    c.drawRoundRect(fill, r - d, r - d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fc })
+    c.drawRoundRect(fill, r - 0.5f * d, r - 0.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fc })
     style.addImage(
         id, bmp,
-        listOf(org.maplibre.android.maps.ImageStretches(r + 2 * d, w - r - 2 * d)),
-        listOf(org.maplibre.android.maps.ImageStretches(r + 2 * d, h - r - 2 * d)),
-        org.maplibre.android.maps.ImageContent(6 * d, 4 * d, w - 6 * d, h - 4 * d),
+        listOf(org.maplibre.android.maps.ImageStretches(r + 1.5f * d, w - r - 1.5f * d)),
+        listOf(org.maplibre.android.maps.ImageStretches(r + 1.5f * d, h - r - 1.5f * d)),
+        org.maplibre.android.maps.ImageContent(5 * d, 3 * d, w - 5 * d, h - 3 * d),
     )
     return id
 }
 
-/** The [from, to] fraction of a polyline, by length. */
-private fun lineSlice(pts: List<LatLng>, from: Double, to: Double): List<LatLng> {
-    if (pts.size < 2) return pts
-    val cum = DoubleArray(pts.size)
-    for (i in 1 until pts.size) cum[i] = cum[i - 1] + pts[i - 1].distanceTo(pts[i])
-    val total = cum.last().takeIf { it > 0 } ?: return pts
-    fun at(m: Double): LatLng {
-        val i = cum.indexOfFirst { it >= m }.let { if (it <= 0) 1 else it }
-        val seg = (cum[i] - cum[i - 1]).takeIf { it > 0 } ?: return pts[i]
-        val t = (m - cum[i - 1]) / seg
-        return LatLng(pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * t, pts[i - 1].lng + (pts[i].lng - pts[i - 1].lng) * t)
-    }
-    val a = total * from; val b = total * to
-    return listOf(at(a)) + pts.indices.filter { cum[it] > a && cum[it] < b }.map { pts[it] } + listOf(at(b))
-}
-
-/**
- * The metro lines' letters along their track (#648): lines that share a color share a strand
- * (the B, D, F and M are all orange), so only the letter tells them apart. One label per stretch,
- * at its middle, on a dark pill so every line color reads (yellow too), each letter in its own
- * line's color through a format expression over the feature's `n0..n5` / `c0..c5`. From z13, and
- * placed below the business icons so they keep their spots.
- */
-private fun ensureTransitLabels(style: Style, lines: List<app.vela.core.data.transit.Transitous.MapLine>, metro: Boolean, dark: Boolean) {
-    val src = style.getSourceAs<GeoJsonSource>(TRANSIT_LABELS_SRC)
-    val labeled = if (metro) lines.filter { it.labels.isNotEmpty() } else emptyList()
-    if (labeled.isEmpty()) {
+private fun ensureTransitLabels(style: Style, prepared: TransitLinesPrepared?, dark: Boolean) {
+    val src = style.getSource(TRANSIT_LABELS_SRC)
+    if (prepared == null || prepared.colors.isEmpty()) {
         if (src != null) {
             runCatching { style.removeLayer(TRANSIT_LABELS_LAYER) }
             runCatching { style.removeSource(TRANSIT_LABELS_SRC) }
         }
-        lastTransitLabels = null
         return
     }
-    // BADGES IN THE LINE'S OWN COLOR (user 2026-10-03). Letters in the line color on a white pill
-    // were unreadable for the light colors (the yellow N Q R W, the orange B D F M); the pill is
-    // now filled with the line color and the letters are black or white by contrast, the MTA
-    // bullet look, the same in both themes. A pill has one fill, so a stretch several colors
-    // share gets one pill per color, each at the middle of its own share of the stretch.
-    if (src == null || lines !== lastTransitLabels || lastTransitPillDark != dark) {
-        val features = ArrayList<Feature>()
-        for (l in labeled) {
-            val groups = l.labels.groupBy { it.second }.entries.toList()
-            groups.forEachIndexed { gi, (color, members) ->
-                val part = if (groups.size == 1) l.points else lineSlice(l.points, gi.toDouble() / groups.size, (gi + 1.0) / groups.size)
-                if (part.size < 2) return@forEachIndexed
-                features += Feature.fromGeometry(LineString.fromLngLats(part.map { Point.fromLngLat(it.lng, it.lat) })).apply {
-                    addStringProperty("n", members.joinToString("  ") { it.first }) // two spaces: one read as a run of letters
-                    addStringProperty("ink", transitInk(color))
-                    addStringProperty("pill", ensureTransitPill(style, color, dark))
-                }
-            }
-        }
-        val fc = FeatureCollection.fromFeatures(features)
-        if (src == null) style.addFedSource(TRANSIT_LABELS_SRC, GeoJsonOptions().withMaxZoom(16), fc) else style.feed(TRANSIT_LABELS_SRC, fc)
-        lastTransitLabels = lines
-        lastTransitPillDark = dark
-    }
+    for (color in prepared.colors) ensureTransitPill(style, color, dark)
+    if (src == null) style.addFedSource(TRANSIT_LABELS_SRC, GeoJsonOptions().withMaxZoom(14).withBuffer(64), prepared.labels)
+    else style.feed(TRANSIT_LABELS_SRC, prepared.labels)
     if (style.getLayer(TRANSIT_LABELS_LAYER) != null) return
+    val fadeIn = byZoom(
+        Expression.stop(12.8, 0f), Expression.stop(13.6, 1f),
+    )
     val layer = SymbolLayer(TRANSIT_LABELS_LAYER, TRANSIT_LABELS_SRC).withProperties(
         PropertyFactory.textField(Expression.get("n")),
         PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-        PropertyFactory.textSize(12.5f),
+        PropertyFactory.textSize(11f),
         PropertyFactory.textColor(Expression.toColor(Expression.get("ink"))),
-        PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE_CENTER),
+        PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
         PropertyFactory.iconImage(Expression.get("pill")),
         PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
-        PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-        PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
-        PropertyFactory.textPadding(6f),
-    ).apply { setMinZoom(13f) }
+        PropertyFactory.iconOpacity(fadeIn),
+        PropertyFactory.textOpacity(fadeIn),
+        PropertyFactory.textPadding(8f),
+    ).apply { setMinZoom(12.8f) }
     style.place(layer, MapLayerOrder.transitLabels(StyleStack(style)))
 }
 
@@ -11996,20 +12053,7 @@ private fun applyData(
         lastAppliedSpeedCams = speedCameras
     }
 
-    // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler.
-    if (transitStops != lastAppliedTransitStops) {
-        val stopsFc = FeatureCollection.fromFeatures(
-            transitStops.mapIndexed { i, st ->
-                Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat)).apply {
-                    addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
-                    addStringProperty("name", st.name)
-                    addStringProperty("kind", stopKind(st.modes))
-                }
-            },
-        )
-        style.feed(TRANSIT_STOPS_SRC, stopsFc)
-        lastAppliedTransitStops = transitStops
-    }
+    // Canonical GTFS stops GeoJSON is built off the main thread in LaunchedEffect(transitStops, styleRef).
     // While the canonical layer has coverage here, hide the basemap's own OSM bus icons (class
     // "bus" in poi_transit) so the same stop can't draw twice at slightly different corners;
     // rail/airport stay basemap. Original filter captured once per style load and restored when
@@ -12033,15 +12077,34 @@ private fun applyData(
         lastTransitBusHidden = hideOsmBus
     }
     // The basemap's stations step aside where the stop layer has stations of its own, and follow
-    // the stop settings (Settings > Map) the way the stop layer does.
+    // the stop settings (Settings > Map) the way the stop layer does. When offline, OSM stations
+    // also wear the local region's transit icons. Cache region lookup by coarse ~11 km cell so
+    // recompositions never re-run polygon containment checks on the main thread.
+    val transitOverlayOn = app.vela.ui.TransitLayer.on.value
+    val osmRegion = map.cameraPosition.target?.let { c ->
+        val cell = (Math.round(c.latitude * 10.0) shl 20) xor Math.round(c.longitude * 10.0)
+        if (cell != lastOsmRegionCell) {
+            lastOsmRegionCell = cell
+            lastOsmRegion = TransitStationBadges.resolveRegion(
+                polygonStationRegion(c.latitude, c.longitude), emptyList(), c.latitude, c.longitude,
+            )
+        }
+        lastOsmRegion
+    } ?: lastOsmRegion
+    val covered = transitStops.any { stop -> stop.modes.any { Transitous.tierOf(it) != null } }
     val stationsKey = listOf(
-        transitStops.any { stopKind(it.modes) != "bus" },
+        covered,
         app.vela.ui.MapPoiPrefs.showTransit.value,
         app.vela.ui.TransitLayer.stopMetro.value,
         app.vela.ui.TransitLayer.stopTrain.value,
+        transitOverlayOn,
+        osmRegion,
     )
     if (stationsKey != lastOsmStationsKey) {
-        runCatching { (style.getLayer(OSM_STATIONS_LAYER) as? SymbolLayer)?.setFilter(osmStationsFilter(stationsKey[0])) }
+        runCatching {
+            (style.getLayer(OSM_STATIONS_LAYER) as? SymbolLayer)?.showStations(transitOverlayOn, covered, osmRegion)
+            (style.getLayer(TRANSIT_STOPS_LAYER) as? SymbolLayer)?.showStops(transitOverlayOn)
+        }
         lastOsmStationsKey = stationsKey
     }
 
@@ -12598,43 +12661,154 @@ internal fun speedCamBitmap(): Bitmap {
     return bmp
 }
 
-/** Canonical GTFS stop badge: a small blue circle with a white bus glyph, the same marker
- *  language as the ALPR badge but round + transit-blue so it reads as a stop, not a POI. */
-/** The badge a stop wears: "train" when a train calls there, else "metro" when a subway, tram or
- *  light rail does, else "bus". */
-/** The stop badges' size by zoom; [sc] scales it for the car screen. A station is drawn larger
- *  than a bus stop, about the size of a place icon (issue #999: at a quarter larger it was still
- *  too small to find), and the same size as the basemap's stations below it. */
-private fun transitStopSize(sc: Float): Expression {
-    fun bySize(bus: Float, station: Float) = Expression.match(
-        Expression.get("kind"), Expression.literal(bus * sc),
-        Expression.stop("train", station * sc), Expression.stop("metro", station * sc),
+// MapLibre evaluates filters at whole tile zooms. Opacity handles the fractional fades.
+private fun SymbolLayer.showStops(overlay: Boolean) {
+    setMinZoom(if (overlay) 10.4f else 15f)
+    setFilter(transitStopsZoomFilter(overlay))
+    setProperties(PropertyFactory.iconOpacity(transitStopsIconOpacity(overlay)))
+}
+
+private fun SymbolLayer.showStations(overlay: Boolean, covered: Boolean, region: TransitStationBadges.Region) {
+    val start = if (overlay) 11.5f else 13f
+    val fade = ZoomFades.rise(start)
+    setMinZoom(start)
+    setFilter(osmStationsFilter(covered))
+    setProperties(
+        PropertyFactory.iconImage(osmStationIconExpr(region)),
+        PropertyFactory.iconOpacity(fade),
+        PropertyFactory.textOpacity(fade),
     )
-    return Expression.interpolate(
-        Expression.linear(), Expression.zoom(),
-        Expression.stop(15f, bySize(0.78f, 1.3f)),
-        Expression.stop(17f, bySize(1.1f, 1.6f)),
-        Expression.stop(19f, bySize(1.4f, 1.8f)),
+}
+
+private fun transitStopsZoomFilter(overlayOn: Boolean): Expression {
+    val tier = Expression.get("tier")
+    fun isTier(tag: String) = Expression.eq(tier, Expression.literal(tag))
+    fun from(z: Float) = Expression.gte(Expression.zoom(), Expression.literal(z))
+    if (!overlayOn) return Expression.any(Expression.neq(tier, Expression.literal("bus")), from(16f))
+    return Expression.any(
+        isTier("hub"), isTier("suburban"), Expression.all(isTier("metro"), from(12f)),
+        Expression.all(isTier("tram"), from(13f)), Expression.all(isTier("bus"), from(15f)),
+    )
+}
+
+// Suburban stations get their icon with hubs, but their name with metro stops.
+private fun transitStopFade(labels: Boolean): Expression {
+    fun visible(hub: Float, metro: Float, tram: Float) = Expression.match(
+        Expression.get("tier"), Expression.literal(0f),
+        Expression.stop("hub", hub), Expression.stop("suburban", if (labels) metro else hub),
+        Expression.stop("metro", metro), Expression.stop("tram", tram),
+    )
+    val hubs = visible(1f, 0f, 0f)
+    val metro = visible(1f, 1f, 0f)
+    val trams = visible(1f, 1f, 1f)
+    return byZoom(
+        Expression.stop(if (labels) 12.5f else 10.4f, Expression.literal(0f)),
+        Expression.stop(if (labels) 13.0f else 10.8f, hubs),
+        Expression.stop(if (labels) 13.8f else 12.0f, hubs),
+        Expression.stop(if (labels) 14.3f else 12.4f, metro),
+        Expression.stop(if (labels) 15.0f else 13.0f, metro),
+        Expression.stop(if (labels) 15.5f else 13.4f, trams),
+        Expression.stop(if (labels) 17.0f else 15.0f, trams),
+        Expression.stop(if (labels) 17.5f else 15.4f, Expression.literal(1f)),
+    )
+}
+
+private fun transitStopsIconOpacity(overlayOn: Boolean): Expression {
+    if (overlayOn) return transitStopFade(labels = false)
+    val rail = Expression.match(Expression.get("tier"), Expression.literal(1f), Expression.stop("bus", 0f))
+    return byZoom(
+        Expression.stop(15.0f, Expression.literal(0f)), Expression.stop(15.4f, rail),
+        Expression.stop(16.0f, rail), Expression.stop(16.4f, Expression.literal(1f)),
+    )
+}
+
+/** Looks up the country/metro transit signage region for `(lat, lng)` from bundled `RegionPolys`. */
+private fun polygonStationRegion(lat: Double, lng: Double): TransitStationBadges.Region? {
+    if (!app.vela.offline.RegionPolys.loaded) return null
+    for ((polyId, region) in TransitStationBadges.POLYGON_REGIONS) {
+        if (app.vela.offline.RegionPolys.covers(polyId, lat, lng) == true) return region
+    }
+    return null
+}
+
+/** Fast O(1) region shortcut when all four bounding-box corners of [stops] lie inside the same
+ *  country polygon (99.9% of viewports); returns null near international borders so each stop is
+ *  checked individually. */
+private fun uniformStationRegion(stops: List<Transitous.MapStop>): TransitStationBadges.Region? {
+    if (stops.isEmpty() || !app.vela.offline.RegionPolys.loaded) return null
+    var s = 90.0; var n = -90.0; var w = 180.0; var e = -180.0
+    for (st in stops) {
+        if (st.lat < s) s = st.lat; if (st.lat > n) n = st.lat
+        if (st.lon < w) w = st.lon; if (st.lon > e) e = st.lon
+    }
+    val mid = polygonStationRegion((s + n) * 0.5, (w + e) * 0.5) ?: return null
+    val polyId = TransitStationBadges.POLYGON_REGIONS.firstOrNull { it.second == mid }?.first ?: return null
+    fun covers(lat: Double, lng: Double) = app.vela.offline.RegionPolys.covers(polyId, lat, lng) == true
+    return mid.takeIf { covers(s, w) && covers(s, e) && covers(n, w) && covers(n, e) }
+}
+
+private fun osmStationIconExpr(region: TransitStationBadges.Region): Expression {
+    val b = app.vela.core.data.transit.TransitStationBadges
+    val rail = Expression.literal(b.osmStationIcon("station", region))
+    val metro = Expression.literal(b.osmStationIcon("subway", region))
+    val tram = Expression.literal(b.osmStationIcon("tram_stop", region))
+    return Expression.match(
+        Expression.get("subclass"), rail,
+        Expression.stop("subway", metro), Expression.stop("light_rail", metro), Expression.stop("monorail", metro),
+        Expression.stop("tram_stop", tram),
+    )
+}
+
+/** Stop badge scale calibrated to Google Maps' measured pixel sizes: compact 25-27 px S-Bahn
+ *  circles and 38-42 px rail hubs at 1 mi (z10.8), opening smoothly to 48-52 px hubs and 33-36 px
+ *  tram/bus badges at street zooms. [sc] scales for car screens. */
+private fun transitStopSize(sc: Float): Expression {
+    fun byTier(hub: Float, sub: Float, tram: Float, bus: Float) = Expression.match(
+        Expression.get("tier"), Expression.literal(bus * sc),
+        Expression.stop("hub", hub * sc),
+        Expression.stop("suburban", sub * sc),
+        Expression.stop("metro", sub * sc),
+        Expression.stop("tram", tram * sc),
+    )
+    return byZoom(
+        Expression.stop(10.4f, byTier(0.86f, 0.72f, 0.74f, 0.72f)),
+        Expression.stop(13.0f, byTier(0.98f, 0.84f, 0.84f, 0.78f)),
+        Expression.stop(15.0f, byTier(1.08f, 0.94f, 0.92f, 0.86f)),
+        Expression.stop(17.0f, byTier(1.22f, 1.08f, 1.04f, 1.00f)),
     )
 }
 
 /** The basemap stations' size by zoom, meeting the stop layer's stations at z15. */
-private fun osmStationSize(sc: Float): Expression = Expression.interpolate(
-    Expression.linear(), Expression.zoom(),
-    Expression.stop(13f, 1.1f * sc),
-    Expression.stop(15f, 1.3f * sc),
-    Expression.stop(17f, 1.6f * sc),
+private fun osmStationSize(sc: Float): Expression = byZoom(
+    Expression.stop(11.5f, 0.80f * sc),
+    Expression.stop(13.0f, 0.92f * sc),
+    Expression.stop(15.0f, 1.05f * sc),
+    Expression.stop(17.0f, 1.20f * sc),
 )
 
 /** Which basemap stations are drawn: rail and subway stations (not their entrances or tram stops,
  *  which are as dense as bus stops), by the stop settings; none where [covered] by the stop layer. */
 private fun osmStationsFilter(covered: Boolean): Expression {
-    val subs = (if (app.vela.ui.TransitLayer.stopMetro.value) listOf("subway", "light_rail", "monorail") else emptyList()) +
-        (if (app.vela.ui.TransitLayer.stopTrain.value) listOf("station", "halt") else emptyList())
-    if (covered || !app.vela.ui.MapPoiPrefs.showTransit.value || subs.isEmpty()) return Expression.literal(false)
+    val metroOn = app.vela.ui.TransitLayer.stopMetro.value
+    val trainOn = app.vela.ui.TransitLayer.stopTrain.value
+    val overlayOn = app.vela.ui.TransitLayer.on.value
+    val subs = (if (metroOn) listOf("subway", "light_rail", "monorail") else emptyList()) +
+        (if (trainOn) listOf("station", "halt") else emptyList())
+    val showTrams = metroOn && overlayOn
+    if (covered || !app.vela.ui.MapPoiPrefs.showTransit.value || (subs.isEmpty() && !showTrams)) return Expression.literal(false)
+    val clauses = ArrayList<Expression>()
+    if (subs.isNotEmpty()) {
+        clauses += Expression.any(*subs.map { Expression.eq(Expression.get("subclass"), Expression.literal(it)) }.toTypedArray())
+    }
+    if (showTrams) {
+        clauses += Expression.all(
+            Expression.eq(Expression.get("subclass"), Expression.literal("tram_stop")),
+            Expression.gte(Expression.zoom(), Expression.literal(13.8f)),
+        )
+    }
     return Expression.all(
         Expression.eq(Expression.get("class"), Expression.literal("railway")),
-        Expression.any(*subs.map { Expression.eq(Expression.get("subclass"), Expression.literal(it)) }.toTypedArray()),
+        if (clauses.size == 1) clauses[0] else Expression.any(*clauses.toTypedArray()),
     )
 }
 
@@ -12648,15 +12822,6 @@ private fun osmStationTextField(): Expression {
         label,
     )
     return Expression.step(Expression.zoom(), Expression.literal(""), Expression.stop(14f, name))
-}
-
-internal fun stopKind(modes: List<String>): String {
-    val kinds = modes.mapNotNull { app.vela.core.data.transit.Transitous.kindOf(it) }
-    return when {
-        app.vela.core.data.transit.Transitous.Kind.TRAIN in kinds -> "train"
-        app.vela.core.data.transit.Transitous.Kind.METRO in kinds -> "metro"
-        else -> "bus"
-    }
 }
 
 private fun transitStopBitmap(): Bitmap {
