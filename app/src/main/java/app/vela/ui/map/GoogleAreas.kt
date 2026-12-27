@@ -157,6 +157,7 @@ internal object GoogleAreas {
         this.dark = dark; this.amoled = amoled; this.drive = drive
         for (s in listOf(far, close)) { s.clear(); s.under.clear() }
         streetsOff.clear()
+        trailsOff = null
         patchy = false
         if (GoogleMapDetail.active) sinkBorders(style)
         soon()
@@ -167,10 +168,10 @@ internal object GoogleAreas {
 
     /** Every step of the camera: what a level hides comes back before its border, or another zoom, reaches the screen. Next to nothing while all is well. */
     fun moved(map: MapLibreMap) {
-        if (far.under.isEmpty() && close.under.isEmpty() && streetsOff.isEmpty()) return
+        if (far.under.isEmpty() && close.under.isEmpty() && streetsOff.isEmpty() && trailsOff == null) return
         val cam = map.cameraPosition
         val screen = screenOf(map, cam)
-        if (streetsOff.isNotEmpty() && !streetsFill(cam.zoom, screen)) uncoverStreets()
+        if (streetsOff.isNotEmpty() && !streetsFill(cam.zoom, screen) || trailsOff != null && !closeFills(cam.zoom, screen)) uncoverStreets()
         for (s in listOf(close, far)) if (s.under.isNotEmpty() && !hides(s, cam.zoom, screen)) uncover(s, further = cam.zoom < s.zoom)
     }
 
@@ -481,16 +482,25 @@ internal object GoogleAreas {
 
     private fun houseLayers() = listOf(close.id(Group.HOUSE), close.id(Group.EDGE))
 
-    /** The close level is the one this zoom asks for, has pavement and has no gap on the screen. */
-    private fun streetsFill(zoom: Double, screen: GoogleAreasPlan.Box?) =
-        screen != null && !lined && zoom >= GoogleStreets.FULL_ZOOM && close.z == GoogleAreasPlan.tileZoom(zoom) && close.box?.contains(screen) == true
+    /** The basemap's footpaths while they are switched off, their own highest zoom. Google's tiles have their own, a few meters off: these give way
+     *  also where the basemap's roads stay because a tile has streets as lines only (a park's service ways). */
+    private var trailsOff: Float? = null
+
+    /** The close level is the one this zoom asks for and has no gap on the screen. */
+    private fun closeFills(zoom: Double, screen: GoogleAreasPlan.Box?) =
+        screen != null && zoom >= GoogleStreets.FULL_ZOOM && close.z == GoogleAreasPlan.tileZoom(zoom) && close.box?.contains(screen) == true
+
+    /** As [closeFills], and all of it has pavement. */
+    private fun streetsFill(zoom: Double, screen: GoogleAreasPlan.Box?) = !lined && closeFills(zoom, screen)
 
     /** At rest, once Google's are drawn: what lies under them ends just past the whole zoom in use. */
     private fun coverStreets(map: MapLibreMap, style: Style) {
-        if (streetsOff.isNotEmpty() || finger || drive || !GoogleStreets.enabled(amoled) || SystemClock.uptimeMillis() < close.drawnAt) return
+        if (finger || drive || !GoogleStreets.enabled(amoled) || SystemClock.uptimeMillis() < close.drawnAt) return
         val cam = map.cameraPosition
-        if (!streetsFill(cam.zoom, screenOf(map, cam)) || !GoogleStreets.stands(style)) return
+        if (!closeFills(cam.zoom, screenOf(map, cam)) || !GoogleStreets.stands(style)) return
         val off = floor(cam.zoom).toFloat() + 0.001f
+        if (trailsOff == null) style.getLayer(TRAILS)?.takeIf { it.maxZoom > cam.zoom }?.let { trailsOff = it.maxZoom; it.maxZoom = off; Log.i(TAG, "footpaths give way, streets as lines only: $lined") }
+        if (lined || streetsOff.isNotEmpty()) return
         for (l in style.layers) if (GoogleStreets.hides(l.id) && l.maxZoom > cam.zoom) {
             streetsOff[l.id] = l.maxZoom
             l.maxZoom = off
@@ -501,7 +511,11 @@ internal object GoogleAreas {
         val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
         for ((id, z) in streetsOff) style.getLayer(id)?.maxZoom = z
         streetsOff.clear()
+        trailsOff?.let { style.getLayer(TRAILS)?.maxZoom = it }
+        trailsOff = null
     }
+
+    private const val TRAILS = "vela-trails"
 
     /** [further]: zoomed out past the whole zoom it was done at, where a tile may have been made a moment before this. */
     private fun uncover(s: Side, further: Boolean) {
