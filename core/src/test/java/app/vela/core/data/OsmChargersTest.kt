@@ -108,6 +108,26 @@ class OsmChargersTest {
         assertNull(OsmChargers.match(listOf(post1), farPlace))
     }
 
+    @Test fun `amperes are not kilowatts and Tesla's own plug is not called NACS`() {
+        assertEquals(0.0, OsmChargers.parsePowerKw("32 A"), 0.0)
+        assertEquals(0.0, OsmChargers.parsePowerKw("400 V"), 0.0)
+        assertEquals(22.0, OsmChargers.parsePowerKw("11 - 22 kW"), 0.0)
+        assertEquals(22.0, OsmChargers.parsePowerKw("22 kVA"), 0.0)
+        assertEquals(50.0, OsmChargers.parsePowerKw("50"), 0.0)
+        assertEquals("Tesla", OsmChargers.parseSockets(mapOf("socket:tesla_supercharger" to "8")).single().plug)
+    }
+
+    @Test fun `a station without plug tags does not borrow a neighbor's plugs`() {
+        val own = OsmChargers.parseStation(davis, mapOf("brand" to "Tesla Supercharger"))!!
+        val other = OsmChargers.parseStation(
+            LatLng(davis.lat + 0.0002, davis.lng),
+            mapOf("brand" to "EVgo", "socket:type1_combo" to "2"),
+        )!!
+        val place = Place("p", "Tesla Supercharger", davis, category = "Electric vehicle charging station")
+        assertNull(OsmChargers.match(listOf(own, other), place))
+        assertNull(OsmChargers.parseStation(davis, mapOf("access" to "private", "socket:type2" to "2")))
+    }
+
     @Test fun `LiveSources falls back to OSM when ChargePoint has no station or is outside its region`() = runBlocking {
         val now = Instant.parse("2026-12-22T23:35:00Z").toEpochMilli()
         val station = checkNotNull(

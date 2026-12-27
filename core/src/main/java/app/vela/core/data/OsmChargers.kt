@@ -41,7 +41,7 @@ object OsmChargers {
     )
 
     @Serializable
-    private data class OvResp(val elements: List<OvElement> = emptyList())
+    private data class OvResp(val elements: List<OvElement> = emptyList(), val remark: String? = null)
 
     internal data class Station(
         val location: LatLng,
@@ -53,16 +53,17 @@ object OsmChargers {
     )
 
     private val RESTRICTED_ACCESS = setOf("private", "no")
-    private val POWER_PART = Regex("""(\d+(?:[.,]\d+)?)\s*(kw|w)?\b""", RegexOption.IGNORE_CASE)
+    /** A number with a power unit, or a number alone: "32 A" and "400 V" are not power. */
+    private val POWER_PART = Regex("""(\d+(?:[.,]\d+)?)\s*(kwh?|kva|w)\b|^\s*(\d+(?:[.,]\d+)?)\s*$""", RegexOption.IGNORE_CASE)
 
     private val SOCKET_LABELS = mapOf(
         "type1_combo" to "CCS1",
         "type2_combo" to "CCS2",
         "ccs" to "CCS",
         "nacs" to "NACS",
-        "tesla_supercharger" to "NACS",
-        "tesla_standard" to "NACS",
-        "tesla_destination" to "NACS",
+        "tesla_supercharger" to "Tesla",
+        "tesla_standard" to "Tesla",
+        "tesla_destination" to "Tesla",
         "chademo" to "CHAdeMO",
         "type2" to "Type 2",
         "type2_cable" to "Type 2",
@@ -100,7 +101,8 @@ object OsmChargers {
         val cached = synchronized(cache) { cache[key] }
         val stations = cached ?: run {
             val elements = OverpassEndpoints.run(http, query(place.location)) { body ->
-                json.decodeFromStream<OvResp>(body.byteStream()).elements
+                // An empty list with a remark is a query that ran out of time, not a spot without a station: the next mirror is asked.
+                json.decodeFromStream<OvResp>(body.byteStream()).also { check(it.remark == null || it.elements.isNotEmpty()) }.elements
             } ?: return null
             val parsed = elements.mapNotNull { el ->
                 val lat = el.lat ?: el.center?.lat ?: return@mapNotNull null
@@ -113,9 +115,13 @@ object OsmChargers {
         return match(stations, place)
     }
 
+    /**
+     * A station cars may use, with or without plug tags: one without them still takes part in the match, so a
+     * neighbor's plugs are not shown as its own.
+     */
     internal fun parseStation(location: LatLng, tags: Map<String, String>): Station? {
+        if (!forCars(tags)) return null
         val plugs = parseSockets(tags)
-        if (plugs.isEmpty()) return null
         val house = tags["addr:housenumber"]?.trim()?.ifEmpty { null }
         val streetName = tags["addr:street"]?.trim()?.ifEmpty { null }
         val street = listOfNotNull(house, streetName).joinToString(" ").ifEmpty { null }
@@ -129,11 +135,14 @@ object OsmChargers {
         )
     }
 
+    private fun forCars(tags: Map<String, String>): Boolean {
+        fun tag(k: String) = tags[k]?.trim()?.lowercase()?.ifEmpty { null }
+        return tag("access") !in RESTRICTED_ACCESS && !(tag("motorcar") == "no" && tag("bicycle") in setOf("yes", "designated"))
+    }
+
     /** Parses `socket:*` and `socket:*:output` tags from an OSM `amenity=charging_station`. */
     internal fun parseSockets(tags: Map<String, String>): List<ChargerPlugs> {
-        fun tag(k: String) = tags[k]?.trim()?.lowercase()?.ifEmpty { null }
-        if (tag("access") in RESTRICTED_ACCESS) return emptyList()
-        if (tag("motorcar") == "no" && tag("bicycle") in setOf("yes", "designated")) return emptyList()
+        if (!forCars(tags)) return emptyList()
 
         val raw = ArrayList<Triple<String, Double, Int>>()
         val fallbackKw = parsePowerKw(tags["output"] ?: tags["capacity:output"])
@@ -168,7 +177,7 @@ object OsmChargers {
         var best = 0.0
         for (part in raw.split(';', '/')) {
             val m = POWER_PART.find(part) ?: continue
-            val num = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: continue
+            val num = m.groupValues[1].ifEmpty { m.groupValues[3] }.replace(',', '.').toDoubleOrNull() ?: continue
             val unit = m.groupValues[2].lowercase()
             val kw = if (unit == "w") num / 1000.0 else num
             if (kw > 0.0 && kw <= MAX_KW && kw > best) best = kw
