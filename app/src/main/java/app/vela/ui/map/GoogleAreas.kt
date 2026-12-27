@@ -524,9 +524,10 @@ internal object GoogleAreas {
     /** While they are switched off, their own highest zoom. */
     private var trailsOff: Float? = null
 
-    /** Google's close tiles cover the screen, at whatever zoom from theirs on. Streets as lines only (a park's service ways) make no difference. */
+    /** Google's close tiles are up for all of the screen, at whatever zoom from theirs on. Whether they bring ground of their own ([Side.box]) and streets
+     *  as lines only (a park's service ways) make no difference: what they draw of paths is there. */
     private fun underGoogle(zoom: Double, screen: GoogleAreasPlan.Box?) =
-        screen != null && zoom >= GoogleStreets.FULL_ZOOM && close.box?.contains(screen) == true
+        screen != null && zoom >= GoogleStreets.FULL_ZOOM && close.z > 0 && GoogleAreasPlan.cover(screen, close.z).all { it in close.tiles }
 
     private fun uncoverTrails() {
         val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
