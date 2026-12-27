@@ -8419,7 +8419,7 @@ z14.2. The sizes and which road has which line were measured on the street paint
     again when the map has moved 60 percent of the margin or half a zoom, and waits for the basemap with the paint. It goes with the Street paint setting;
     a drive and the other OpenFreeMap looks do not have it. logcat `VelaPavement`.
 - **The drive's wider streets.** A drive seen flat draws its streets wider than the browse map
-  (`RoadWidths.DRIVE_WIDTH_M`): local streets 13.5 m, secondary and tertiary roads 17.5 m or 12 one-way,
+  (`RoadWidths.DRIVE_WIDTH_M`): local streets 13.5 m, secondary and tertiary roads 20 m or 12 one-way,
   primary and trunk roads 22 or 15; freeways, ramps and service roads stay. Google's drives do the same, measured beside
   Vela's at the same scale. Starting or ending a drive changes the widths on the loaded style. The
   crosswalks are cut to these edges (`PaintedRoads.build`, `wide`), the lanes keep the width they have.

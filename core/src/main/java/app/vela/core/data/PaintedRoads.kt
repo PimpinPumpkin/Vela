@@ -420,7 +420,7 @@ object PaintedRoads {
             hw == "motorway" -> if (oneway) 12.0 else 22.0
             hw.endsWith("_link") -> if (oneway) 6.0 else 8.0
             hw == "trunk" || hw == "primary" -> if (wide) (if (oneway) 15.0 else 22.0) else if (oneway) 10.0 else 20.0
-            hw == "secondary" || hw == "tertiary" -> if (wide) (if (oneway) 12.0 else 17.5) else if (oneway) 9.0 else 16.0
+            hw == "secondary" || hw == "tertiary" -> if (wide) (if (oneway) 12.0 else 20.0) else if (oneway) 9.0 else 16.0
             hw in SIDE_ROADS -> 3.5
             else -> if (wide) 13.5 else 11.5
         }

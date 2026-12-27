@@ -66,7 +66,7 @@ class PaintedRoadsCrosswalkTest {
         fun walked(wide: Boolean) = marks(wide).single { it.kind == Kind.CROSSWALK }.let { it.points.first().distanceTo(it.points.last()) }
         val onGround = Math.cos(Math.toRadians(38.545)) / Math.cos(Math.toRadians(40.0)) // the map sizes its roads for 40 degrees
         assertEquals(16.0 * onGround - 0.4, walked(false), 0.3)
-        assertEquals(17.5 * onGround - 0.4, walked(true), 0.3)
+        assertEquals(20.0 * onGround - 0.4, walked(true), 0.3)
         fun offsets(wide: Boolean) = marks(wide).filter { it.kind == Kind.LANE }.map { it.offsetM }.toSet()
         assertEquals(offsets(false), offsets(true))
         assertTrue(offsets(true).isNotEmpty())

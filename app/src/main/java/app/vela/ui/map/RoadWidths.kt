@@ -67,7 +67,7 @@ internal object RoadWidths {
     /** Streets in a drive seen flat, two-way and one-way, meters: wider than on the browse map, as Google draws its drives (measured side by
      *  side at the same scale). Freeways, their ramps and service roads keep [WIDTH_M]. */
     val DRIVE_WIDTH_M: Map<String, Pair<Double, Double>> = mapOf(
-        "minor" to (13.5 to 13.5), "secondary_tertiary" to (17.5 to 12.0), "trunk_primary" to (22.0 to 15.0),
+        "minor" to (13.5 to 13.5), "secondary_tertiary" to (20.0 to 12.0), "trunk_primary" to (22.0 to 15.0),
     )
 
     /** Real width of class [cls], meters; [drive]: in a drive seen flat. */
