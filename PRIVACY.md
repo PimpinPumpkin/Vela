@@ -28,7 +28,8 @@ logged-out browser's. They are not tied to an account.
   smaller switch in one place: reviews, photos, tapped-place lookups, the traffic requests.
   With the main switch on, search
   uses OpenStreetMap (the Photon geocoder) and your downloaded regions, routes come from the
-  open routers with no live traffic, and no request goes to a Google host. One exception:
+  open routers with live driving times from Bing when "Driving times from Bing" is on, and no
+  request goes to a Google host. One exception:
   opening a shared short link (`maps.app.goo.gl/...`) asks Google's link shortener where it
   points, once, with no cookies. "Open shared Google Maps links" under the same switch refuses
   those links.
@@ -54,6 +55,7 @@ logged-out browser's. They are not tied to an account.
 | **google.com/maps/vt** (traffic layer) | "Live traffic overlay" on (Settings > Map, off by default) | your IP, the tile coordinates in view |
 | **mt1.google.com** (satellite close-ups) | satellite view, zoomed in past the deepest level Esri has for the view (often 17 to 19 outside towns), unless Google is off | your IP, tile coordinates |
 | **maps.app.goo.gl**, **goo.gl**, **g.co** | opening a shared short Google Maps link | your IP and that link. No cookies |
+| **Bing Maps** (`bing.com/maps`, `dev.virtualearth.net`) | planning a direct driving route while "Use Vela without Google" and "Driving times from Bing" are both on (not offline, not under Low data, not on a trip with stops). At most once every 5 minutes per 200 m start/end cell; the page's session key is read once into memory and refreshed at most once an hour after a 401 or 403 | your IP, and the start and destination coordinates. No cookies, account or saved key |
 | **OpenFreeMap** | viewing the map; planning a drive or a reroute, to read its street names; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for street names, the street tiles the route crosses (48 at most), unless a downloaded region holds them; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
 | **Esri World Imagery** | satellite view (off by default) | your IP, tile coordinates, and the view's bounds (to label the imagery date). From zoom 15, how deep Esri's imagery goes at five points: the center and the corners of a box twice the size of the view |
 | **Photon** (komoot's OpenStreetMap geocoder) | typing text that starts with a house number, every search with "Use Vela without Google" on, searches in the minute after Google refuses one, and a car search whose Google reply fails | your IP, the typed text, a bias point (the map center or your position) |
