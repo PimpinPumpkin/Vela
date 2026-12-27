@@ -93,7 +93,7 @@ object IncidentFeeds {
         wz("wzdx-ut", "https://udottraffic.utah.gov/wzdx/udot/v40/data", box(36.99, -114.05, 42.0, -109.04)),
         wz("wzdx-nj", "https://smartworkzones.njit.edu/nj/wzdx", box(38.9, -75.6, 41.4, -73.9)),
         wz("wzdx-ia", "https://iowa-atms.cloud-q-free.com/api/rest/dataprism/wzdx/wzdxfeed", box(40.37, -96.64, 43.5, -90.14)),
-        wz("wzdx-ks", "https://ks.carsprogram.org/carsapi_v1/api/wzdx", box(36.99, -102.05, 40.01, -94.58)),
+        wz("wzdx-ks", "https://kscars.kandrive.gov/carsapi_v1/api/wzdx", box(36.99, -102.05, 40.01, -94.58)),
         wz("wzdx-la", "https://wzdx.e-dot.com/la_dot_d_feed_wzdx_v4.1.geojson", box(28.9, -94.05, 33.02, -88.8)),
         wz("wzdx-fl", "https://api.depot.fdot.gov/wzdx-latest", box(24.4, -87.7, 31.1, -79.9)),
         wzRegistry("wzdx-omaha", "omaha", box(41.1, -96.2, 41.4, -95.8)),

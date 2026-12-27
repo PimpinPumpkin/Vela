@@ -24,7 +24,10 @@ class UsdotWzdxRegistryTest {
         {"type":"FeatureCollection","features":[
           {"id":"z1","type":"Feature","geometry":{"type":"LineString","coordinates":[[-95.95,41.26],[-95.94,41.26]]},
            "properties":{"core_details":{"event_type":"work-zone","road_names":["Dodge St"],"description":"Right lane closed"},
-           "vehicle_impact":"some-lanes-closed","start_date":"2026-01-01T00:00:00Z","end_date":"2030-01-01T00:00:00Z"}}
+           "vehicle_impact":"some-lanes-closed","start_date":"2026-01-01T00:00:00Z","end_date":"2030-01-01T00:00:00Z"}},
+          {"id":"permit","type":"Feature","geometry":{"type":"LineString","coordinates":[[-95.97,41.27],[-95.96,41.27]]},
+           "properties":{"core_details":{"event_type":"work-zone","description":"Street cut: No"},
+           "vehicle_impact":"unknown","start_date":"2026-01-01T00:00:00Z","end_date":"2030-01-01T00:00:00Z"}}
         ]}
     """.trimIndent()
 
@@ -70,6 +73,14 @@ class UsdotWzdxRegistryTest {
         clock += UsdotWzdxRegistry.TTL_MS
         fetch.inView(omaha)
         assertEquals(2, asked.count { it == UsdotWzdxRegistry.REGISTRY_URL })
+    }
+
+    @Test fun aRegistryReplyWithNoRowIsNotAskedAgainAtOnce() = runBlocking {
+        val asked = ArrayList<String>()
+        val fetch = IncidentFetch(OkHttpClient(), { 1_780_000_000_000L }, { mapOf("wzdx-ia" to emptyList()) }) { url -> asked += url; "[]" }
+        assertNull(fetch.inView(omaha))
+        assertNull(fetch.inView(omaha))
+        assertEquals(listOf(UsdotWzdxRegistry.REGISTRY_URL), asked)
     }
 
     @Test fun registryFailureReturnsNullAndRemoteOverrideSkipsRegistry() = runBlocking {
