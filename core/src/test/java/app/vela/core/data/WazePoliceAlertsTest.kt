@@ -45,6 +45,11 @@ class WazePoliceAlertsTest {
         assertEquals(1, counts.closures)
         assertEquals(1, counts.jams)
         assertEquals(6, counts.total)
+
+        val policeMeters = WazePoliceAlerts.policeAlongMeters(alerts, poly, maxOffRouteM = 60.0)
+        assertEquals(1, policeMeters.size)
+        val cands = app.vela.core.nav.CameraDetour.candidates(poly, policeMeters)
+        assertEquals(1, cands.size)
     }
 
     @Test
@@ -69,5 +74,19 @@ class WazePoliceAlertsTest {
         assertTrue(wazeStandard.isPothole())
         assertTrue(altPothole.isPothole())
         assertFalse(genericHazard.isPothole())
+    }
+
+    @Test
+    fun `policeAlongMeters with endMarginM skips start and destination police`() {
+        val poly = listOf(LatLng(38.5400, -121.7400), LatLng(38.5500, -121.7400))
+        val alerts = listOf(
+            WazePoliceAlert(id = "start", loc = LatLng(38.5405, -121.7400), type = "POLICE"),
+            WazePoliceAlert(id = "mid", loc = LatLng(38.5450, -121.7400), type = "POLICE"),
+            WazePoliceAlert(id = "end", loc = LatLng(38.5495, -121.7400), type = "POLICE"),
+        )
+        assertEquals(3, WazePoliceAlerts.policeAlongMeters(alerts, poly, maxOffRouteM = 45.0).size)
+        val filtered = WazePoliceAlerts.policeAlongMeters(alerts, poly, maxOffRouteM = 45.0, endMarginM = 200.0)
+        assertEquals(1, filtered.size)
+        assertTrue(filtered[0] in 400.0..700.0)
     }
 }

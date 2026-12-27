@@ -148,6 +148,8 @@
     <string name="settings_waze_categories_group">Alert categories to display</string>
     <string name="settings_waze_police">Police reports</string>
     <string name="settings_waze_police_hint">Live police presence and speed traps reported by drivers on Waze.</string>
+    <string name="settings_waze_evade_police">Evade police</string>
+    <string name="settings_waze_evade_police_hint">Prefer alternate routes or nearby side streets with fewer reported police stops when the detour is small. Uses a few extra route requests per trip. Off by default.</string>
     <string name="settings_waze_police_warn">Warn me of police</string>
     <string name="settings_waze_police_warn_hint">Says \"Police reported ahead\" as you approach one while navigating. Follows your spoken-directions setting.</string>
     <string name="settings_waze_accidents">Accidents</string>
@@ -271,6 +273,10 @@
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Passes %1$d fewer camera than the fastest route</item>
         <item quantity="other">Passes %1$d fewer cameras than the fastest route</item>
+    </plurals>
+    <plurals name="dir_police_avoided">
+        <item quantity="one">Avoids %1$d police report vs. fastest route</item>
+        <item quantity="other">Avoids %1$d police reports vs. fastest route</item>
     </plurals>
     <plurals name="dir_cameras_on_route">
         <item quantity="one">%1$d camera on this route</item>
@@ -905,6 +911,24 @@
     <string name="mapscreen_learn_more">Learn more</string>
     <string name="mapscreen_faster_route_title">Faster route</string>
     <string name="mapscreen_faster_route_saves">Saves about %1$s in current traffic</string> <!-- format -->
+    <string name="mapscreen_police_bypass_title">Police reported ahead</string>
+    <plurals name="mapscreen_police_bypass_same_time">
+        <item quantity="one">Avoids %1$d police report · Same time</item>
+        <item quantity="other">Avoids %1$d police reports · Same time</item>
+    </plurals>
+    <plurals name="mapscreen_police_bypass_faster">
+        <item quantity="one">Avoids %1$d police report · %2$s faster</item>
+        <item quantity="other">Avoids %1$d police reports · %2$s faster</item>
+    </plurals>
+    <plurals name="mapscreen_police_bypass_slower">
+        <item quantity="one">Avoids %1$d police report · +%2$s</item>
+        <item quantity="other">Avoids %1$d police reports · +%2$s</item>
+    </plurals>
+    <plurals name="nav_police_bypass_voice_offer">
+        <item quantity="one">Police reported ahead. Alternate route available avoiding %1$d report.</item>
+        <item quantity="other">Police reported ahead. Alternate route available avoiding %1$d reports.</item>
+    </plurals>
+    <string name="nav_police_bypass_voice_accept">Taking the alternate route.</string>
     <string name="mapscreen_no">No</string>
     <string name="mapscreen_switch">Switch</string>
     <string name="mapscreen_resume_nav">Resume navigation to %1$s?</string> <!-- format -->
@@ -1081,6 +1105,7 @@
     <string name="navservice_notif_text_remaining">%1$s · %2$s</string> <!-- format -->
     <string name="navservice_notif_text_faster_saving"> · %1$s faster available</string> <!-- format -->
     <string name="navservice_notif_text_faster_available"> · faster route available</string>
+    <string name="navservice_notif_text_police_bypass"> · police bypass available</string>
     <string name="navservice_notif_action_pause">Pause</string>
     <string name="navservice_notif_action_resume">Resume</string>
     <string name="navservice_notif_action_end">End</string>
@@ -1185,6 +1210,7 @@
     <string name="car_mute">Mute</string>
     <string name="car_unmute">Unmute</string>
     <string name="car_faster_route">Faster −%1$d min</string>
+    <string name="car_police_bypass">Avoid police</string>
     <string name="car_pause">Pause</string>
     <string name="car_resume">Resume</string>
     <string name="car_paused">Paused</string>
@@ -1817,6 +1843,7 @@
     </plurals>
     <string name="exp_chooser_alts_same">About the same time</string>
     <string name="exp_chooser_fewest_cams">fewest cameras</string>
+    <string name="exp_chooser_fewest_police">fewest police</string>
     <string name="route_toll_about">Toll about %1$s</string> <!-- format: %1$s is an amount -->
     <string name="route_toll_about_fee">Toll about %1$s + %2$s fee</string> <!-- format: %1$s and %2$s are amounts -->
     <string name="route_toll_range">Toll about %1$s to %2$s</string> <!-- format: %1$s and %2$s are amounts -->
@@ -1956,6 +1983,7 @@
     <string name="place_avoid_short_highways">Highways</string>
     <string name="place_avoid_short_ferries">Ferries</string>
     <string name="place_avoid_short_cameras">Cameras</string>
+    <string name="place_avoid_short_police">Police</string>
     <string name="drive_options_title">Drive options</string>
     <string name="drive_options_remember">Remember for next time</string>
     <string name="drive_options_avoiding">Avoiding: %1$s</string>

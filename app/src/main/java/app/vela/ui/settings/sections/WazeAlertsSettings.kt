@@ -128,6 +128,15 @@ internal fun WazeAlertsSettingsScreen(
                     hint = stringResource(R.string.settings_waze_police_hint),
                     leading = { PoliceBadge() },
                 )
+                if (WazeAlertsPrefs.policeOn.value) {
+                    GroupDivider()
+                    ToggleRow(
+                        label = stringResource(R.string.settings_waze_evade_police),
+                        checked = WazeAlertsPrefs.evadePoliceOn.value,
+                        onCheckedChange = { WazeAlertsPrefs.setEvadePolice(context, it) },
+                        hint = stringResource(R.string.settings_waze_evade_police_hint),
+                    )
+                }
                 GroupDivider()
                 ToggleRow(
                     label = stringResource(R.string.settings_waze_accidents),

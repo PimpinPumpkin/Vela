@@ -2514,6 +2514,7 @@ fun MapScreen(
                         autoMs = 10_000L,
                         autoAccept = app.vela.ui.FasterRouteAuto.accept.value,
                         offerKey = state.fasterRoute ?: state.fasterSavingSeconds,
+                        policeAvoided = state.fasterPoliceAvoided,
                     )
                 }
                 state.status?.let { msg ->
@@ -5984,10 +5985,12 @@ private fun FasterRouteCard(
     // Identity of THIS offer, so a recomposition (the speedo ticking, the ETA moving) cannot give
     // the driver their ten seconds back, and a second offer restarts the clock.
     offerKey: Any = savingSeconds,
+    policeAvoided: Int = 0,
 ) {
     // Issue #1029: an offer below the minimum picked under the switch is dismissed at zero, judged
-    // on the saving this card prints.
-    val take = app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
+    // on the saving this card prints; a police bypass obeys autoAccept directly.
+    val isPolice = policeAvoided > 0
+    val take = if (isPolice) autoAccept else app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
     // REACHING FOR IT STOPS THE CLOCK (benwiley4000 on #594). The first cut gave key-driven phones
     // a longer window because reaching a button takes more presses, and he pointed out that this
     // is backwards: a longer window mostly means the interruption sits on the screen longer, since
@@ -6008,9 +6011,25 @@ private fun FasterRouteCard(
         ),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
             Text(
-                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
+                stringResource(if (isPolice) R.string.mapscreen_police_bypass_title else R.string.mapscreen_faster_route_title),
+                fontWeight = FontWeight.SemiBold,
+            )
+            val subtitle = if (!isPolice) {
+                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds))
+            } else when {
+                savingSeconds >= 60.0 -> androidx.compose.ui.res.pluralStringResource(
+                    R.plurals.mapscreen_police_bypass_faster, policeAvoided, policeAvoided, formatDuration(savingSeconds),
+                )
+                savingSeconds <= -60.0 -> androidx.compose.ui.res.pluralStringResource(
+                    R.plurals.mapscreen_police_bypass_slower, policeAvoided, policeAvoided, formatDuration(-savingSeconds),
+                )
+                else -> androidx.compose.ui.res.pluralStringResource(
+                    R.plurals.mapscreen_police_bypass_same_time, policeAvoided, policeAvoided,
+                )
+            }
+            Text(
+                subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = SheetPalette.dim(dark),
             )

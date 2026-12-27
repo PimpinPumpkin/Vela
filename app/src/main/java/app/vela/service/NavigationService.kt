@@ -312,6 +312,8 @@ class NavigationService : Service() {
             ) + " · " + getString(R.string.navservice_notif_eta, eta) +
                 (toStop?.let { " · " + getString(R.string.nav_bar_to_stop, it.label.ifBlank { getString(R.string.nav_bar_your_stop) }) } ?: "") +
                 when {
+                    s.fasterRoute != null && s.fasterPoliceAvoided > 0 ->
+                        getString(R.string.navservice_notif_text_police_bypass)
                     s.fasterRoute != null && s.fasterSavingSeconds > 0 ->
                         getString(
                             R.string.navservice_notif_text_faster_saving,

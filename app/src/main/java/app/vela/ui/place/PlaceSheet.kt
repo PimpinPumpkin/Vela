@@ -1970,6 +1970,9 @@ fun DirectionsPanel(
                         modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape),
                     )
                     AvoidCamerasChip()
+                    if (!app.vela.ui.GoogleFree.on.value && app.vela.ui.WazeAlertsPrefs.masterOn.value && app.vela.ui.WazeAlertsPrefs.policeOn.value) {
+                        AvoidPoliceChip()
+                    }
                 }
                 // Honesty note: with a toggle on but no offline region covering the trip, the online
                 // routers cannot honor it and used to just quietly route through tolls/highways

@@ -39,6 +39,7 @@ object RoutingPrefs {
     @Volatile var tripHighways: Boolean? = null
     @Volatile var tripFerries: Boolean? = null
     @Volatile var tripCameras: Boolean? = null
+    @Volatile var tripEvadePolice: Boolean? = null
 
     /** What a fetch for the current drive uses: this drive's choice, else the saved toggle or
      *  "Avoid tolls this trip". */
@@ -53,6 +54,7 @@ object RoutingPrefs {
         tripHighways = null
         tripFerries = null
         tripCameras = null
+        tripEvadePolice = null
     }
 
     /** False: directions skip Google (open router only, no live traffic). Set per trip by the app. */

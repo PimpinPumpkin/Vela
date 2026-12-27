@@ -2784,24 +2784,25 @@ Under the stops row the step sheet carries `DriveOptions` (`ui/nav/DriveOptions.
 its layout is in 10.2, Drive chrome). It reaches the view model through `DriveActions`, which
 `MapViewModel` fills, because MapScreen takes no new parameter.
 
-- The avoid chips are the route picker's row (`AvoidChipsRow`): Tolls, Highways, Ferries and
-  Cameras, showing what the drive's fetches use (`RoutingPrefs.avoidTollsNow`,
-  `avoidHighwaysNow`, `avoidFerriesNow`, and `tripCameras` over `FlockRouteAlert`). A tap calls
+- The avoid chips are the route picker's row (`AvoidChipsRow`): Tolls, Highways, Ferries,
+  Cameras, and Police (when Waze police reports are enabled), showing what the drive's fetches use
+  (`RoutingPrefs.avoidTollsNow`, `avoidHighwaysNow`, `avoidFerriesNow`, `tripCameras` over
+  `FlockRouteAlert`, and `tripEvadePolice` over `WazeAlertsPrefs.evadePoliceEffective`). A tap calls
   `setDriveAvoid`, which asks one replan from the car at once (`NavSession.replanForOptions`):
   the stops edit's user-ordered replan (`setStops`, swap reason `options-changed`) through the
   stops still ahead. That fetch and every reroute and recheck after it read the new flags, so a
   recheck never offers back what the drive now avoids.
 - "Remember for next time" (`DriveRemember`, pref `drive_options_remember`, off by default).
   Off, a chip sets this drive's own choice (`RoutingPrefs.tripTolls`, `tripHighways`,
-  `tripFerries`, `tripCameras`), which wins over the saved toggle either way, over "Avoid tolls
-  this trip" too, and ends with the drive (`RoutingPrefs.clearTrip` in `NavSession.stop`). On, a
+  `tripFerries`, `tripCameras`, `tripEvadePolice`), which wins over the saved toggle either way,
+  over "Avoid tolls this trip" too, and ends with the drive (`RoutingPrefs.clearTrip` in `NavSession.stop`). On, a
   chip saves as the route picker's does (`avoid_tolls`, `avoid_highways`, `avoid_ferries`,
-  `FlockRouteAlert`), and turning the switch on saves the drive's four as they stand, with no
+  `FlockRouteAlert`, `WazeAlertsPrefs.setEvadePolice`), and turning the switch on saves the drive's choices as they stand, with no
   replan. Google's help sends a driver to the drive's Settings to avoid toll roads and does not
   say whether the change outlasts the trip, so a change holds for the trip unless the switch is
   on. A drive resumed after its process died follows the saved toggles.
-- With Avoid cameras on for the drive, the replan's answers are ordered by `DriveCameraRank`
-  before the first drivable one is taken. It is the route picker's rule (`CameraDetour.choose`,
+- With Avoid cameras or Evade police on for the drive, the replan's answers are ordered by
+  `DriveCameraRank` / `DrivePoliceRank` before the first drivable one is taken. It is the route picker's rule (`CameraDetour.choose`,
   4.9): the answer past the fewest mapped cameras leads when it adds at most the lesser of
   `driveCameraShare` (0.25) of the fastest answer's time and `driveCameraMaxS` (600 s), ties to
   the faster. Dial `driveCameraRank` turns it off. The silent camera-detour vias still ahead are
@@ -5832,10 +5833,23 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   route) keeps viewport cells bounded (`maxCells = 12`). `MapViewModel` polls every 45 s while foregrounded
   or navigating and prunes expired reports (`isExpired`), `VelaMapView` declutters same-category
   badges within 45 m (`MapDeclutter`) and gives rendered badges tap priority, and `WazePoliceAlerts.summarizeAlongRoute`
-  feeds per-category counts (`WazeRouteAlertCounts`) into the route chooser. During an active drive,
-  `NavController` refreshes the route corridor every 60 s (`ROUTE_POLICE_REFRESH_MS`), projects alerts
-  onto `RouteBar`, forwards `CarBridge.wazePolice` to `CarMapRenderer` (drawn from zoom 10+), and speaks
-  each category/subtype warning once per report (`closuresWarnOn` default on; other voice toggles default off).
+  feeds per-category counts (`WazeRouteAlertCounts`) into the route chooser. With "Evade police"
+  on (off by default, `waze_evade_police_on`, under Settings > Waze crowd alerts, the driving
+  route chooser's Avoid chip row, and mid-drive Drive options), `MapViewModel.refreshPoliceOnRoute`
+  reuses `CameraDetour.choose` within `min(fastestEta * wazeEvadeShare, wazeEvadeMaxS)` (defaults
+  `0.25` and `600 s`) to lead with fewer police reports (`CameraRoutePlan.keepsSavedLead` applies
+  unless the Police chip was tapped). When probing side-street bypasses (`tryClusterDetour` with
+  `WazePoliceAlerts.policeAlongMeters` at `45 m` corridor and `200 m` endpoint margin), it tries
+  `150 m` left/right vias first and falls back to `CameraDetour.widerPair` (`320 m` offset shifted
+  `250 m` upstream) when `150 m` snaps back onto the same road, carrying winning waypoints in
+  `Route.detourPlan`. During an active drive, `NavController` refreshes the route corridor every
+  60 s (`ROUTE_POLICE_REFRESH_MS`), projects alerts onto `RouteBar`, forwards `CarBridge.wazePolice`
+  to `CarMapRenderer` (drawn from zoom 10+), speaks each category/subtype warning once per report
+  (`closuresWarnOn` default on; other voice toggles default off), and when Evade police is active
+  checks newly spotted reports `600 m` to `20 km` ahead (`LIVE_POLICE_EVADE_COOLDOWN_MS` 120 s,
+  up to `LIVE_POLICE_MAX_PROBES` 3 side-street probes, verified against the candidate's corridor),
+  offering any reachable bypass via `NavSession.offerPoliceBypass` on `FasterRouteCard`, voice, and
+  Android Auto.
 - Alert trigger distances (`AlertDistancePrefs`): navigation alert timing defaults to speed times 12 s
   clamped to 150–600 m ("Dynamic"), or a user-selected fixed lead in meters (200, 300, 500, 750, 1000, 1500 m,
   or custom 50–3000 m), with per-alert overrides for speed cameras, plate cameras, police, accidents, hazards,
@@ -13189,6 +13203,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `walkStartPassM` | 100 | 20 to 300 | remote+adb | `WalkDials.kt` | how far along the walk its first fix is looked for, meters |
 | `walkStartPassMinM` | 5 | 0 to 30 | remote+adb | `WalkDials.kt` | a turn counts as passed only this far behind the first fix, meters |
 | `waterNamesClear` | 1 | switch | remote+adb | `VelaMapView.kt` | in a drive a creek's or river's name shows only where it clears the route (6.3, Symbol order); 0 lets the route cover it. Read when a drive starts |
+| `wazeEvadeMaxS` | 600 | 0 to 3600 | remote+adb | `MapViewModel.kt` | the most seconds an Evade police route pick or side-street detour may add over the fastest route (4.9) |
+| `wazeEvadePolice` | 1 | switch | remote+adb | `MapViewModel.kt` | Evade police re-ranks alternate routes and probes side streets around reported Waze police within budget (4.9); 0 turns both off |
+| `wazeEvadeShare` | 0.25 | 0 to 1 | remote+adb | `MapViewModel.kt` | the most an Evade police route pick or side-street detour may add, as a share of the fastest ETA; the lesser of this and `wazeEvadeMaxS` counts |
 | `webProxy` | 0 | switch | remote+adb | `WebProxy.kt` | 1 sends a hidden Google page's requests from the app (3.6) |
 | `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
 | `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |

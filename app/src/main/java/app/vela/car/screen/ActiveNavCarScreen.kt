@@ -271,11 +271,16 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // A faster-route offer (when present) comes first as a tappable "Faster −N min", beside the
         // voice button, not in its place: while an offer stood, the car had no way to mute (#927).
         val faster = s.fasterRoute
-        if (faster != null && s.fasterSavingSeconds >= 60) {
-            val mins = app.vela.core.nav.NavSession.savedMinutes(s.fasterSavingSeconds)
+        if (faster != null && (s.fasterPoliceAvoided > 0 || s.fasterSavingSeconds >= 60)) {
+            val label = if (s.fasterPoliceAvoided > 0) {
+                carContext.appString(app.vela.R.string.car_police_bypass)
+            } else {
+                val mins = app.vela.core.nav.NavSession.savedMinutes(s.fasterSavingSeconds)
+                carContext.appString(app.vela.R.string.car_faster_route, mins)
+            }
             strip.addAction(
                 Action.Builder()
-                    .setTitle(carContext.appString(app.vela.R.string.car_faster_route, mins))
+                    .setTitle(label)
                     .setOnClickListener { deps.navSession.acceptFasterRoute(app.vela.core.nav.NavSession.FasterBy.CAR); invalidate() }
                     .build(),
             )

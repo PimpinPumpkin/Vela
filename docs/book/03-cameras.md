@@ -143,6 +143,20 @@ fresher route keeps the detour. A reroute drops them and takes you on from where
 that route is not checked for cameras. They are never spoken or listed, and a stops edit keeps
 them.
 
+### Evading Waze police
+
+The opt-in Evade police option (Settings > Waze crowd alerts, the driving route chooser's Police
+chip, and in-drive Drive options, off by default, preference `waze_evade_police_on`) applies the
+same `CameraDetour.choose` budget (`min(25% of fastest ETA, 600 s)`, tunable via `wazeEvadeShare`
+and `wazeEvadeMaxS`, with kill switch `wazeEvadePolice`). `WazePoliceAlerts.policeAlongMeters`
+matches police reports within `45 m` of the route while skipping the first and last `200 m`. When
+`150 m` side-street probes snap back onto the same road, `tryClusterDetour` falls back to
+`CameraDetour.widerPair` (`320 m` offset shifted `250 m` upstream) and rejects immediate U-turns.
+During an active drive, `NavController.fetchAndProjectRoutePolice` watches for newly reported
+police `600 m` to `20 km` ahead (`120 s` cooldown, up to 3 probes), verifies diverging candidates
+against Waze along their own corridor, and offers reachable bypasses through `FasterRouteCard`,
+voice, and Android Auto while preserving any winning waypoints as silent stops in `Route.detourPlan`.
+
 ### The warnings
 
 The card and both voices share `CameraAlerts.due`. The default lead distance is speed times

@@ -18,6 +18,7 @@ object WazeAlertsPrefs {
 
     // Category toggles
     val policeOn = mutableStateOf(true)
+    val evadePoliceOn = mutableStateOf(false)
     val accidentsOn = mutableStateOf(true)
     val hazardsOn = mutableStateOf(true)
     val closuresOn = mutableStateOf(true)
@@ -34,6 +35,7 @@ object WazeAlertsPrefs {
         val p = prefs(context)
         masterOn.value = p.getBoolean(KEY_MASTER, true)
         policeOn.value = p.getBoolean(KEY_POLICE, true)
+        evadePoliceOn.value = p.getBoolean(KEY_EVADE_POLICE, false)
         accidentsOn.value = p.getBoolean(KEY_ACCIDENTS, true)
         hazardsOn.value = p.getBoolean(KEY_HAZARDS, true)
         closuresOn.value = p.getBoolean(KEY_CLOSURES, true)
@@ -98,6 +100,13 @@ object WazeAlertsPrefs {
         policeOn.value = value
         prefs(context).edit().putBoolean(KEY_POLICE, value).apply()
     }
+
+    fun setEvadePolice(context: Context, value: Boolean) {
+        evadePoliceOn.value = value
+        prefs(context).edit().putBoolean(KEY_EVADE_POLICE, value).apply()
+    }
+
+    fun evadePoliceEffective(): Boolean = masterOn.value && policeOn.value && evadePoliceOn.value
 
     fun setAccidents(context: Context, value: Boolean) {
         accidentsOn.value = value
@@ -170,6 +179,7 @@ object WazeAlertsPrefs {
 
     private const val KEY_MASTER = "waze_alerts_master_on"
     private const val KEY_POLICE = "waze_alerts_police_on"
+    private const val KEY_EVADE_POLICE = "waze_evade_police_on"
     private const val KEY_ACCIDENTS = "waze_alerts_accidents_on"
     private const val KEY_HAZARDS = "waze_alerts_hazards_on"
     private const val KEY_CLOSURES = "waze_alerts_closures_on"

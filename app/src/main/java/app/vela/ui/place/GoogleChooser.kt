@@ -353,10 +353,17 @@ fun GoogleStyleDirectionsPanel(
                         }
                         // Why a slower route leads (discussion #676): with "Avoid surveillance cameras"
                         // on, the picker puts a route with fewer cameras first, and said nothing about it.
-                        val fastestCams = flockOnRoute.getOrElse(routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastest }) { 0 }
+                        val fastestIdxAll = routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastest }
+                        val fastestCams = flockOnRoute.getOrElse(fastestIdxAll) { 0 }
                         if (!isFastest && flockOnRoute.size == routes.size && fastestCams > cams) {
                             val n = fastestCams - cams
                             Text(androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_avoided, n, n), style = MaterialTheme.typography.bodyMedium, color = SheetPalette.TrafficGreen)
+                        }
+                        val fastestPolice = wazeOnRoute.getOrNull(fastestIdxAll)?.police ?: 0
+                        val routePolice = waze?.police ?: 0
+                        if (!isFastest && app.vela.ui.WazeAlertsPrefs.evadePoliceEffective() && wazeOnRoute.size == routes.size && fastestPolice > routePolice) {
+                            val n = fastestPolice - routePolice
+                            Text(androidx.compose.ui.res.pluralStringResource(R.plurals.dir_police_avoided, n, n), style = MaterialTheme.typography.bodyMedium, color = SheetPalette.TrafficGreen)
                         }
                         // The alternates affordance sits with the ETA, not down in the button row: it is
                         // about THIS number ("29 min ... and what else?"). Always there, so its absence
@@ -413,6 +420,10 @@ fun GoogleStyleDirectionsPanel(
                         // fewest, so the choice it made explains itself (user 2026-09-17).
                         val fewestCamIdx = flockOnRoute.takeIf { it.size == routes.size && it.distinct().size > 1 }
                             ?.let { counts -> counts.indices.minByOrNull { counts[it] } }
+                        val fewestPoliceIdx = wazeOnRoute.takeIf {
+                            app.vela.ui.WazeAlertsPrefs.evadePoliceEffective() &&
+                                it.size == routes.size && it.map { c -> c.police }.distinct().size > 1
+                        }?.let { counts -> counts.indices.minByOrNull { counts[it].police } }
                         routes.forEachIndexed { i, r ->
                             val eta = r.durationInTrafficSeconds ?: r.durationSeconds
                             val chosen = r === activeRoute
@@ -456,6 +467,7 @@ fun GoogleStyleDirectionsPanel(
                                             routeTollText(r) ?: r.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) },
                                             if (cams > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_on_route, cams, cams) else null,
                                             if (i == fewestCamIdx) stringResource(R.string.exp_chooser_fewest_cams) else null,
+                                            if (i == fewestPoliceIdx) stringResource(R.string.exp_chooser_fewest_police) else null,
                                         ).joinToString(" · "),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (cams > 0) SheetPalette.TrafficAmber else dim,
@@ -492,11 +504,16 @@ fun GoogleStyleDirectionsPanel(
                             }
                             if (currentMode == TravelMode.DRIVE) {
                                 val camerasOn = app.vela.ui.FlockRouteAlert.on.value
+                                val policeChip = if (!app.vela.ui.GoogleFree.on.value && app.vela.ui.WazeAlertsPrefs.masterOn.value && app.vela.ui.WazeAlertsPrefs.policeOn.value) {
+                                    app.vela.ui.WazeAlertsPrefs.evadePoliceOn.value
+                                } else null
                                 val ctx = androidx.compose.ui.platform.LocalContext.current
                                 AvoidChipsRow(
                                     avoidTolls, avoidHighways, avoidFerries, camerasOn,
                                     onAvoidTolls, onAvoidHighways, onAvoidFerries,
                                     onCameras = { toggleAvoidCameras(ctx, it) },
+                                    police = policeChip,
+                                    onPolice = { toggleEvadePolice(ctx, it) },
                                     labelColor = dim,
                                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                                 )
@@ -733,6 +750,20 @@ internal fun toggleAvoidCameras(context: android.content.Context, on: Boolean) {
     app.vela.ui.RouteActions.camerasChanged?.invoke()
 }
 
+/** The route pickers' "Police" evade chip when Waze police reports are enabled. */
+@Composable
+internal fun AvoidPoliceChip() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val on = app.vela.ui.WazeAlertsPrefs.evadePoliceOn.value
+    AvoidChip(R.string.place_avoid_short_police, on) { toggleEvadePolice(context, it) }
+}
+
+/** Flips the Evade police switch and asks for routes again. */
+internal fun toggleEvadePolice(context: android.content.Context, on: Boolean) {
+    app.vela.ui.WazeAlertsPrefs.setEvadePolice(context, on)
+    app.vela.ui.RouteActions.policeEvadeChanged?.invoke()
+}
+
 /** One avoid chip: a stadium pill with a focus ring; a tap asks for the other state. */
 @Composable
 private fun AvoidChip(label: Int, selected: Boolean, onChange: (Boolean) -> Unit) {
@@ -746,10 +777,8 @@ private fun AvoidChip(label: Int, selected: Boolean, onChange: (Boolean) -> Unit
 }
 
 /**
- * The route picker's avoid row: one "Avoid" label and four short chips, tolls, highways, ferries
- * and cameras (with "Avoid" on every chip the fourth sat off the edge of a phone, unseen). It
- * scrolls sideways when the four do not fit. The step list's Drive options draw the same row
- * (issue #1121); each caller decides what a change does.
+ * The route picker's avoid row: one "Avoid" label and short chips for tolls, highways, ferries,
+ * cameras, and optional police evasion. It scrolls sideways when chips do not fit.
  */
 @Composable
 internal fun AvoidChipsRow(
@@ -763,6 +792,8 @@ internal fun AvoidChipsRow(
     onCameras: (Boolean) -> Unit,
     labelColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
+    police: Boolean? = null,
+    onPolice: ((Boolean) -> Unit)? = null,
 ) {
     Row(
         Modifier.horizontalScroll(rememberScrollState()).then(modifier),
@@ -774,5 +805,8 @@ internal fun AvoidChipsRow(
         AvoidChip(R.string.place_avoid_short_highways, highways, onHighways)
         AvoidChip(R.string.place_avoid_short_ferries, ferries, onFerries)
         AvoidChip(R.string.place_avoid_short_cameras, cameras, onCameras)
+        if (police != null && onPolice != null) {
+            AvoidChip(R.string.place_avoid_short_police, police, onPolice)
+        }
     }
 }

@@ -383,7 +383,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   traffic jam, and closure reports from Waze (automatic guest session or optional email sign-in via
   Insights tiles) across the map, route chooser, road-ahead bar, and Android Auto, with real-time
   polling, category filters, and per-category spoken navigation warnings. Map display and road-closure
-  voice warnings are on by default; other spoken alert categories are off by default.
+  voice warnings are on by default; other spoken alert categories are off by default. An opt-in
+  "Evade police" setting, route chip, and mid-drive option (off by default) re-ranks alternates,
+  tries side streets and upstream exits around reported police stops, and offers live bypass
+  detours when a new police report appears ahead mid-drive.
 - "Alert trigger distances" configures warning trigger distances in meters (dynamic speed-scaled,
   200–1500 m, or custom) globally and per alert category (cameras, police, accidents, hazards, closures, jams).
 - Plate camera data ships with the app, so it works offline.

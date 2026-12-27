@@ -531,6 +531,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Waze Alerts
     R.string.settings_waze_alerts_title to SettingsSection.WAZE_ALERTS,
     R.string.settings_waze_police to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_evade_police to SettingsSection.WAZE_ALERTS,
     R.string.settings_waze_accidents to SettingsSection.WAZE_ALERTS,
     R.string.settings_waze_hazards to SettingsSection.WAZE_ALERTS,
     R.string.settings_waze_closures to SettingsSection.WAZE_ALERTS,

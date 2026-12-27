@@ -164,6 +164,25 @@ object WazePoliceAlerts {
         return RouteProjection.alongMeters(poly, cum, pt, maxDistanceM) != null
     }
 
+    /** Along-route distances in meters (sorted) for police alerts within [maxOffRouteM] of [polyline],
+     *  skipping alerts within [endMarginM] of the start or end where a detour cannot bypass them. */
+    fun policeAlongMeters(
+        alerts: List<WazePoliceAlert>,
+        polyline: List<LatLng>,
+        maxOffRouteM: Double = 60.0,
+        endMarginM: Double = 0.0,
+    ): List<Double> {
+        if (alerts.isEmpty() || polyline.size < 2) return emptyList()
+        val cum = RouteProjection.cumulative(polyline)
+        val totalM = cum.last()
+        return alerts.mapNotNull { alert ->
+            if (alert.category() == WazeAlertCategory.POLICE) {
+                RouteProjection.alongMeters(polyline, cum, alert.loc, maxOffRouteM)
+                    ?.takeIf { m -> endMarginM <= 0.0 || (m >= endMarginM && m <= totalM - endMarginM) }
+            } else null
+        }.sorted()
+    }
+
     /** Per-category Waze alert counts along a candidate route. */
     fun summarizeAlongRoute(
         alerts: List<WazePoliceAlert>,
