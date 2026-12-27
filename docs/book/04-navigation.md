@@ -10,7 +10,8 @@ with the whole trip on a line below. Around them:
 - A faster-route offer that settles itself after ten seconds.
 - A step list that opens on the step you are on, with a divider at every stop.
 - The name of the road you are on.
-- A "Searching for GPS" chip above the arrow when the fixes stop.
+- A "Searching for GPS" chip above the arrow when the fixes stop. With only approximate location
+  granted, or the phone's location off, it says to turn that on, and a tap takes you there.
 - A speed-limit badge, and an optional voice that says when you are over the limit.
 - On Android 16, the drive as a live update: a chip in the status bar and a route bar on the lock
   screen.

@@ -2930,6 +2930,11 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   on Android Auto each had registered both providers. Emulator with a test network provider, a
   drive in Davis: the network provider was asked for the drive's whole length before; after, for
   9 s at the start, again 5 s after the GPS went quiet, and let go 5 s after it came back.
+  Android fixes a request's precision when it is made: one made with only approximate location
+  granted stays approximate after precise is granted (Android 13: a fix every 10 minutes, and no
+  drive could follow it). So while precise is not granted the feed reads the grant every
+  `ASK_AGAIN_MS` (3 s) and makes both requests again once it is, and a request the system refused
+  is retried as often. Diagnostics records a refusal and whether precise location is granted.
 - The map's view model collects `updates()` only while something reads its fixes
   (`liveFixesWanted`): the map on screen (`AppVisibility.foreground`), a drive
   (`NavSession.state.navigating`, so a drive started on the car counts), transit guidance, or a
@@ -11264,8 +11269,12 @@ or last chip scrolls the row all the way to that end.
   `HEADING_MAX_OFF_DEG` (135) from the one signed direction. Bearings are only read on a leg
   of `HEADING_CHECK_MIN_M` (300 m) or more. The letter is never taken from the bearing alone:
   a route signed east can run north. A name never gets a letter.
-- "Searching for GPS" sits above the arrow, with bottom center as the fallback before a puck
-  position exists.
+- "Searching for GPS" sits above the arrow (`GpsLostChip`), with bottom center as the fallback
+  before a puck position exists. Guidance takes GPS fixes only, so when no wait can bring one the
+  chip says what to do instead (`GpsLost`, read every 2 s while it shows): "Turn on precise
+  location" while only approximate location is granted, where a tap asks for it, or opens Vela's
+  page in the system settings once Android no longer asks; "Turn on location" while the phone's
+  GPS provider is off, where a tap opens the location setting.
 - Landscape: the turn card and the bar sit in the left column, `NAV_LAND_EDGE_DP` (8 dp) from the
   safe edge. The speed box and the Re-center pill sit just right of the bar's measured right edge
   (`navBarRightPx`). The step list's height floor is 64 dp (200 dp in portrait), so it stops
