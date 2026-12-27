@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleNameSizesTest {
@@ -30,6 +31,11 @@ class GoogleNameSizesTest {
         assertEquals(listOf(26f, 15.7f, 15.5f, 12f), listOf(1, 4, 5, 12).map { city(10f, it) })
         assertEquals(23.3f, city(12f, 3))
         assertEquals(27f, at(plain(GoogleNameSizes.capital().toArray()) as List<*>, 10f))
+    }
+
+    @Test fun `of two towns off Google's tiles the larger is placed first`() {
+        assertTrue("near: by size, whatever the rank", GooglePlaceLayers.townOrder(3, 16.21, false) < GooglePlaceLayers.townOrder(5, 16.277, false))
+        assertTrue("far: the one Google shows from further out", GooglePlaceLayers.townOrder(3, 14.266, true) < GooglePlaceLayers.townOrder(10, 12.166, true))
     }
 
     @Test fun `at Google's zoom 11 a town is 12 and a neighborhood 9`() {
