@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 data class LatLng(val lat: Double, val lng: Double)
 
 /** south/west/north/east, in degrees. */
+@Serializable
 data class LatLngBounds(
     val south: Double,
     val west: Double,
