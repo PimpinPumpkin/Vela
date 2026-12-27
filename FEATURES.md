@@ -506,7 +506,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   also stops the account bar's background calls.
 - "Requests to Google" counts what the phone sent today and this week, by purpose.
 - "Live traffic re-checks while navigating" off stops position updates to Google during a drive.
-- "Clear history" wipes recent searches, recent places, parking history and recorded trips.
+- Recent activity in the Saved sheet: the places you looked at, got directions to, called, shared or saved, by day.
+- "Clear history" wipes recent searches, recent places, recent activity, parking history and recorded trips.
 - Location is optional for browsing and search. Navigation asks for precise location.
 - "Google Maps links" shows whether Android hands such links to Vela, and says that a link Google
   Maps or the Google app holds needs that app's "Open supported links" off first.
