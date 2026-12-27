@@ -917,6 +917,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - A chain's branches in the suggestions nearest first, ahead of the far ones Google adds (SPEC 5.6,
   `SuggestNearFirst`, dials `suggestNearFirst` and `suggestNearest`): checked by
   `SearchSpotCheckTest`. On a phone behind a VPN, and in the car's search.
+- A house typed as a street and a number with no street word (SPEC 5.6, `HouseByName`): real addresses
+  in Serbia, Croatia, Slovenia and Austria, typed by someone there (issue #1210).
+- A far town after a chain's name read from the autocomplete (SPEC 5.6, `trailingTownSuggest`).
 - A chain's own branches first in its results (SPEC 5.6, `BrandFirst`, dial `brandFirst`): "navigate to
   starbucks" by voice beside another coffee shop, on the phone and in the car.
 - A name search without Google asking Photon beside Vela's own places, Photon's first hit and its
