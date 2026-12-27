@@ -20,6 +20,14 @@ data class TransitLine(
     val mode: TransitMode = TransitMode.GENERIC,
     val colorHex: String? = null,     // line fill, e.g. "#cae4f1"
     val textColorHex: String? = null, // legible text on the fill, e.g. "#000000"
+    /** The address of the sign riders know the network by (the S-Bahn's S, the Underground's
+     *  roundel). Null for a vehicle that has only a generic icon. */
+    val networkIcon: String? = null,
+    /** The address of the line's own sign, when that is all the source names it by (New York's A). */
+    val lineIcon: String? = null,
+    /** Every line that can be taken for this ride, this one among them, when there is more than
+     *  one. [name] then lists them all ("S1 / S11") and the colors are the ridden line's. */
+    val choices: List<TransitLine> = emptyList(),
 )
 
 /** A single stop on a transit leg (board / alight / intermediate), with its name,

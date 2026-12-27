@@ -53,4 +53,20 @@ class TransitOrderTest {
         assertEquals(listOf("W"), TransitOrder.ridesBeforeWalk(listOf(googleWalk), listOf(googleWalk), 0).map { it.durationText })
         assertEquals(listOf("W"), TransitOrder.ridesBeforeWalk(listOf(googleWalk), emptyList(), 0).map { it.durationText })
     }
+
+    @Test
+    fun `the picked trip is the first that rides`() {
+        assertEquals("A", TransitOrder.pick(listOf(googleWalk, twoRidesShortWalk, oneRideMidWalk))?.durationText)
+        assertEquals("C", TransitOrder.pick(listOf(oneRideMidWalk, googleWalk))?.durationText)
+        assertEquals("W", TransitOrder.pick(listOf(googleWalk))?.durationText)
+        assertEquals(null, TransitOrder.pick(emptyList()))
+    }
+
+    @Test
+    fun `only last available needs the Google page before the planner`() {
+        assertEquals(true, TransitOrder.preferPlannerFirst(0))
+        assertEquals(true, TransitOrder.preferPlannerFirst(1))
+        assertEquals(true, TransitOrder.preferPlannerFirst(2))
+        assertEquals(false, TransitOrder.preferPlannerFirst(3))
+    }
 }
