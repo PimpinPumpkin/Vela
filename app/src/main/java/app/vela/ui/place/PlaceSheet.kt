@@ -4,6 +4,7 @@ import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.gestures.scrollBy
 import android.content.ClipData
@@ -309,6 +310,7 @@ fun PlaceSheet(
     onDirections: () -> Unit,
     // Route AND begin guidance in one tap (issue #272). Null hides the pill.
     onStartNavigation: (() -> Unit)? = null,
+    streetViewStill: android.graphics.Bitmap? = null,
     onStreetView: () -> Unit = {},
     onOpenPlace: (Place) -> Unit = {},
     onOpenSimilar: (app.vela.core.model.SimilarPlace) -> Unit = {},
@@ -742,10 +744,6 @@ fun PlaceSheet(
                     .clickable(enabled = minimizedState.value && !singleDetent) { minimizedState.value = false }
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             ) {
-            // Photo hero at the top (Google-style); tap one to open the full gallery.
-            // Hidden entirely when "Load photos" is off (the fetch is skipped too, but the
-            // search response can seed a preview photo — don't show it either).
-            app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
             // Most transit stops have NO photos, so the pulsing placeholder tiles read as a perpetual
             // loading animation for nothing (user 2026-07-13) - suppress the shimmer for transit places
             // entirely; if the fetch does land photos, the row simply appears with them.
@@ -753,6 +751,10 @@ fun PlaceSheet(
                 place.category?.lowercase()?.let { c ->
                     listOf("station", "stop", "transit", "transport", "hub", "bus", "subway", "metro", "tram", "rail", "ferry", "terminal", "platform").any { it in c }
                 } == true
+            // Photo hero at the top (Google-style); tap one to open the full gallery.
+            // Hidden entirely when "Load photos" is off (the fetch is skipped too, but the
+            // search response can seed a preview photo — don't show it either).
+            app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
             // RESERVE the strip's slot from the FIRST frame for a place that is going to have
             // photos. The gallery scrape only raises photosLoading once the details land (a place
             // tapped on the map arrives with no rating, so it does not read as photo-worthy yet),
@@ -764,7 +766,19 @@ fun PlaceSheet(
             // places layer carries no Google id until the details land, which is exactly the case
             // the slot is for.
             val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
-            if (onShowPhotos != null) {
+            val showAddressStill = streetViewStill != null && place.photoUrls.isEmpty() && !transitNoShimmer &&
+                onShowPhotos == null && app.vela.ui.LoadPhotos.on.value
+            if (showAddressStill) {
+                androidx.compose.foundation.Image(
+                    streetViewStill!!.asImageBitmap(),
+                    contentDescription = stringResource(R.string.place_street_view),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(196.dp).padding(bottom = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .dpadHighlight(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onStreetView),
+                )
+            } else if (onShowPhotos != null) {
                 FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
                     Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -1220,6 +1234,17 @@ fun PlaceSheet(
                 },
             ) {
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
+            if (streetViewStill != null && place.photoUrls.isEmpty() && transitNoShimmer && app.vela.ui.LoadPhotos.on.value) {
+                androidx.compose.foundation.Image(
+                    streetViewStill.asImageBitmap(),
+                    contentDescription = stringResource(R.string.place_street_view),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(196.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .dpadHighlight(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onStreetView),
+                )
+            }
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
             // Gas stations: the fuel price, bold, first in the body like Google's gas prices card
