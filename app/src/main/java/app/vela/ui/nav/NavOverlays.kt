@@ -504,12 +504,12 @@ fun ManeuverBanner(
             ) {
                 Row(
                     // The arrow's 42 dp box has its own room above and below the ink, so the tab keeps its height.
-                    Modifier.padding(start = 20.dp, end = if (compact || isRoundabout(nextType)) 18.dp else 14.dp).padding(vertical = if (compact || isRoundabout(nextType)) 6.dp else 2.dp),
+                    Modifier.padding(start = 20.dp, end = if (compact || isRoundabout(nextType)) 18.dp else 12.dp).padding(vertical = if (compact || isRoundabout(nextType)) 6.dp else 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.nav_compound_then).replaceFirstChar { it.uppercase() }, fontSize = if (compact) 16.sp else 22.sp)
                     // A card arrow's 42 dp box holds its own gap to the word.
-                    Spacer(Modifier.width(if (compact || isRoundabout(nextType)) 10.dp else 1.dp))
+                    Spacer(Modifier.width(if (compact || isRoundabout(nextType)) 10.dp else 0.dp))
                     Icon(
                         if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else cardArrow(nextType),
                         contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),

@@ -103,15 +103,15 @@ internal object CardArrows {
             "M24.41,1.44Q23.00,0.03 21.59,1.44L3.17,19.86Q1.76,21.27 3.17,22.69L7.41,26.93Q8.83,28.34 10.24,26.93L23.00,14.17L35.76,26.93Q37.17,28.34 38.59,26.93L42.83,22.69Q44.24,21.27 42.83,19.86Z",
         ),
     )
-    /** The arrival, destination on the left: the pin with a road beside it, 80 x 75 px. */
+    /** The arrival, destination on the left: the pin with a road beside it, 82 x 75 px. */
     private val DEST = Shape(
-        80f, 75f,
+        82f, 75f,
         stroked = listOf(
             "M22.5,57C12,46 3.85,34 3.85,22.5A18.65,18.65 0 0 1 41.15,22.5C41.15,34 33,46 22.5,57Z" to 7.7f,
         ),
         filled = listOf(
             "M17,22.5a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0Z",
-            "M46,37H70L80,75H30L37,56ZM52.4,37V44.6H59.9V37ZM52.4,52.4V60H59.9V52.4ZM52.4,67V75H59.9V67Z",
+            "M48,37H72L82,75H32L39,56ZM54.4,37V44.6H61.9V37ZM54.4,52.4V60H61.9V52.4ZM54.4,67V75H61.9V67Z",
         ),
         dx = -1f, dy = -4f,
     )
