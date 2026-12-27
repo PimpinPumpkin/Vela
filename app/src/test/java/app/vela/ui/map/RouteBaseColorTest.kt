@@ -12,6 +12,6 @@ class RouteBaseColorTest {
     @Test fun theTurnBubbleIsDeepBlueByDayAndCyanAtNight() {
         assertEquals(0xFF0420D2.toInt(), turnBubbleFill(dark = false))
         assertEquals(0xFF70DCFF.toInt(), turnBubbleFill(dark = true))
-        assertEquals(0xFF003545.toInt(), turnBubbleInk(dark = true))
+        assertEquals(0xFF013747.toInt(), turnBubbleInk(dark = true))
     }
 }

@@ -6794,15 +6794,17 @@ private val navBarRightPx = androidx.compose.runtime.mutableIntStateOf(0)
 /** The top of the nav button column, in window px: the compass sits on it, as the column's first button. */
 internal val navFabTopPx = androidx.compose.runtime.mutableIntStateOf(0)
 
-/** The drive pill's fill on a dark map, as Google's. */
+/** The drive pill as Google's: this blue under white text on a dark map, white under blue text on a light one. */
 private val ROAD_PILL_BLUE = Color(0xFF1052F6)
+private val ROAD_PILL_INK = Color(0xFF0F53FF)
 
 /** The road name in the floating pill: street words shortened as a sign does it (issue #837),
- *  the text shrunk to 80 percent before it is cut with an ellipsis. In a [drive] on the dark map the
- *  pill is Google's deep blue with white text. */
+ *  the text shrunk to 80 percent before it is cut with an ellipsis. In a [drive] the pill has Google's
+ *  colors, by the map's theme; the true-black look keeps its own. */
 @Composable
 private fun RoadPillText(name: String, drive: Boolean) {
-    val blue = drive && !isAppInAmoled() && app.vela.ui.theme.isMapDark()
+    val google = drive && !isAppInAmoled()
+    val night = app.vela.ui.theme.isMapDark()
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val style = MaterialTheme.typography.titleMedium
@@ -6815,14 +6817,14 @@ private fun RoadPillText(name: String, drive: Boolean) {
         style = style,
         fontSize = style.fontSize * scale.floatValue,
         fontWeight = FontWeight.SemiBold,
-        color = if (blue) Color.White else MaterialTheme.colorScheme.primary,
+        color = if (!google) MaterialTheme.colorScheme.primary else if (night) Color.White else ROAD_PILL_INK,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { if (it.hasVisualOverflow && scale.floatValue > 0.8f) scale.floatValue = (scale.floatValue * 0.94f).coerceAtLeast(0.8f) },
         modifier = Modifier
             .onSizeChanged { NavChromeEdges.pill(it.height, pillKey); NavChromeEdges.pillWidthPx = it.width }
-            .then(if (blue) Modifier.background(ROAD_PILL_BLUE) else Modifier)
+            .then(if (google) Modifier.background(if (night) ROAD_PILL_BLUE else Color.White) else Modifier)
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
 }

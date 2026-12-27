@@ -60,7 +60,7 @@ internal const val TURN_CARD_SHADOW_ROOM_DP = 7f
 internal fun turnBubbleFill(dark: Boolean): Int = (if (dark) 0xFF70DCFF else 0xFF0420D2).toInt()
 
 /** The street name on it. */
-internal fun turnBubbleInk(dark: Boolean): Int = (if (dark) 0xFF003545 else 0xFFFFFFFF).toInt()
+internal fun turnBubbleInk(dark: Boolean): Int = (if (dark) 0xFF013747 else 0xFFFFFFFF).toInt()
 
 /**
  * The whole bubble for a turn at [control] ([TurnCallout.LIGHT] or [TurnCallout.STOP]) onto
@@ -126,7 +126,7 @@ internal fun turnCardBitmap(
     c.drawPath(
         outline,
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (dark) 0xFFE8F0FE.toInt() else 0xFFFFFFFF.toInt()
+            color = if (dark) 0xFFE6F8FD.toInt() else 0xFFFFFFFF.toInt()
             setShadowLayer(TURN_CARD_SHADOW_DP * d, 0f, TURN_CARD_SHADOW_DY_DP * d, TURN_CARD_SHADOW_ALPHA shl 24)
         },
     )

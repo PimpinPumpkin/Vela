@@ -7832,7 +7832,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
         strokeWidth = 1.1f * d
         color = when {
             green -> 0xFFE8F5EC.toInt()
-            blue -> (if (dark) 0xFFD7F5F5 else 0xFFFFFFFF).toInt()
+            blue -> (if (dark) 0xFFE6F8FD else 0xFFFFFFFF).toInt()
             dark -> 0xFF6B7C96.toInt()
             else -> 0xFFAEB7C2.toInt()
         }

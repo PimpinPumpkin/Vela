@@ -5777,7 +5777,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   below the camera badges, the controls' collision claim and the POI layer, so they yield.
 - The street the next turn enters (turn, slight, sharp and roundabout-exit maneuvers that name
   a road or ref) gets a callout on `NAV_TURN_LAYER` with its tail on the corner: deep blue `#0420D2` with a white
-  name on a light map, light cyan `#70DCFF` with a dark name `#003545` on a dark one (`turnBubbleFill`)
+  name on a light map, light cyan `#70DCFF` with a dark name `#013747` on a dark one (`turnBubbleFill`)
   (`turnCalloutFor`). For a left the bubble reaches right of its tail, for a right it reaches
   left (`TurnCallout.side`, a bubble image with its tail at one end), so it stands over the
   cross street the car does not take: centered on the corner it covered the turn arrow's head.
@@ -11087,8 +11087,8 @@ or last chip scrolls the row all the way to that end.
   whenever its bottom is below the readout's top: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row, `barRoadName`, shortened as the pill is) and `OFF`.
-  In a drive on the dark map the pill is Google's deep blue `#1052F6` with white text; on a light map it
-  stays white, and AMOLED keeps its black.
+  In a drive the pill has Google's colors, by the map's theme: deep blue `#1052F6` with white text on a
+  dark map, white with blue text `#0F53FF` on a light one. AMOLED keeps its black.
 - What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
   renames (`Maneuver.roadAt`). A rename with no name and the same route number as the road in
   effect is a piece the map data has only by its number, and the name stays: the router calls
