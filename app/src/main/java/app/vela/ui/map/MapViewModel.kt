@@ -11033,7 +11033,7 @@ class MapViewModel @Inject constructor(
             mapsMb = mbOf(java.io.File(files, ".mapbox")) + mbOf(java.io.File(files, "mbgl-offline.db")) +
                 mbOf(java.io.File(data, "overlays")) + mbOf(java.io.File(data, "basemap")) +
                 mbOf(java.io.File(data, "glyphs")) + mbOf(java.io.File(files, "roadfeatures")) +
-                mbOf(java.io.File(data, "stations")),
+                mbOf(java.io.File(data, "stations")) + mbOf(app.vela.offline.TrafficTiles.cacheDir(appContext)),
             routingMb = mbOf(java.io.File(data, "obf")),
             // The packs AND the places archives a region download pulls: both are the place data
             // behind the map's businesses, and leaving the archives out of the only storage screen
@@ -11176,6 +11176,8 @@ class MapViewModel @Inject constructor(
      *  after, so the cleared bytes leave the file (issue #601). The kept pin addresses go too. */
     suspend fun clearMapCache(flash: Boolean = true): Unit = kotlinx.coroutines.withContext(Dispatchers.Main) {
         kotlinx.coroutines.withContext(Dispatchers.IO) {
+            app.vela.offline.TileKeeper.clear()
+            app.vela.offline.TrafficTiles.clearCache()
             clearPinAddresses()
             runCatching { webPopularTimes.clearCache() }
         }

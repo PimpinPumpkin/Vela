@@ -519,9 +519,10 @@ it again without new evidence.
 
 ### Data Google does not give a logged-out session
 
-- Live traffic incidents (crashes, closures, construction). The directions reply and the
-  driving page carry none. Google draws them from its binary `/maps/vt` tiles, a private
-  format that would have to be reverse engineered and tracked. Waze's `live-map/api/georss`
+- Live traffic incidents along a route (crashes, closures, construction). The directions reply and
+  the driving page carry none. The traffic layer reads the icon list of the web map
+  (`/maps/vt`, `!4e3`), which gives a place and a kind for each tile, and no road or length. The
+  vector form of the traffic tiles (`!4e1`) is scrambled and is left alone. Waze's `live-map/api/georss`
   feed is behind reCAPTCHA scoring: four approaches in August 2026, all 403. Official
   government feeds remain, one region at a time (ROADMAP).
 - Live busyness ("busier than usual"). Stripped from every anonymous reply. The typical-week

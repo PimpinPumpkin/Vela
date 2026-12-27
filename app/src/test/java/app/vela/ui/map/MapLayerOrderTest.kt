@@ -454,6 +454,7 @@ class MapLayerOrderTest {
         "VelaMapView.kt: LineLayer(id" to MapLayerOrder.ROUTE_PIECES + listOf("vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line",
             "vela-transit-lines-low-casing", "vela-transit-lines-low", "vela-transit-lines-casing", "vela-transit-lines"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        "TrafficLayers.kt: LineLayer(id" to TrafficLayers.LINES + TrafficLayers.EDGES,
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),
         "CarLiveMap.kt: SymbolLayer(id" to listOf("vela-car-arrow-head-edge", "vela-car-arrow-head", "vela-car-stops", "vela-car-lights"),

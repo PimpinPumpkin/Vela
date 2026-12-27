@@ -50,6 +50,7 @@ object LocalBasemapTiles : Interceptor {
             val tiles = okhttp3.OkHttpClient.Builder()
                 .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
                 .addInterceptor(this)
+                .addInterceptor(TrafficTiles) // the traffic layer's lines, made on the phone
                 .addInterceptor(StreamedPmtiles) // a streamed archive's tiles, read by Vela, not by MapLibre's PMTiles path
                 // After the local hooks: a tile answered from a file or an archive is not proof of a network.
                 .addInterceptor(app.vela.core.net.NetHealth.interceptor)
@@ -198,6 +199,9 @@ object LocalBasemapTiles : Interceptor {
             .body(bytes.toResponseBody("application/x-protobuf".toMediaType()))
             .build()
     }
+
+    /** A downloaded region's tile, or null when none holds it whole. */
+    fun local(z: Int, x: Int, y: Int): ByteArray? = archives.takeIf { it.isNotEmpty() }?.let { tile(it, z, x, y) }
 
     private fun tile(list: List<Archive>, z: Int, x: Int, y: Int): ByteArray? {
         val key = "$z/$x/$y"

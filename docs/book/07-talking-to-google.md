@@ -200,7 +200,8 @@ can override only the thing that moved. The bundle carries:
 - Every other Google address: the review feeds (`reviewFeedEndpoint`, `searchReviewsUrl` with
   `searchReviewsPayload`), the Search popular-times page (`searchPopularTimesUrl`), Street View
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
-  traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
+  traffic and satellite tiles (`trafficTileUrl`, `trafficLineTileUrl`, `trafficIncidentTileUrl`,
+  `satelliteTileUrl`), the hidden pages
   (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
   (`myMapsKmlUrl`, `myMapsViewerUrl`). A template that drops a placeholder the code fills in,
   such as `{PANOID}` or `{z}`, keeps the compiled address.
@@ -646,8 +647,9 @@ carry the right string.
   after the 15-minute details cache asks again.
 - Rotation is checked only at process start. A process that outlives the period keeps its
   session until the next start or the button.
-- The map's own Google tiles (the traffic overlay and the satellite fallback) go through the
-  map engine's HTTP client. They do not carry the browser identity and are not counted.
+- The satellite fallback and the car map's traffic pictures go through the map engine's HTTP
+  client. They do not carry the browser identity and are not counted. The phone's traffic layer
+  goes through the shared client, and is and does.
 - Nothing moves the claimed Chrome version on its own. A person edits, signs and commits.
 - The bundle is fetched once per process, after start. Requests sent before it lands use the
   previous bundle, and a process that keeps running takes only the notices from a later push.
@@ -668,8 +670,9 @@ Each of these was probed and found closed.
   in the bundle and `reviews()` still exists, but nothing calls it.
 - Live busyness. The "busier than usual" reading is absent from every anonymous reply. The
   chart's "right now" line is the typical week read at the current hour.
-- Live traffic incidents. Google draws them from binary vector tiles, and Waze's feed is behind
-  reCAPTCHA. Congestion coloring on the route is what covers slow traffic.
+- Google's vector traffic tiles. They arrive scrambled, and Vela does not take the scrambling
+  apart. The traffic layer reads the plain pictures and the list of incidents the web map's icons
+  come from ([chapter 8](08-offline.md#traffic-as-lines)). Waze's feed is behind reCAPTCHA.
 - Street View's old GET lookup, `GeoPhotoService.SingleImageSearch`, answers that it was
   turned down. Street View asks the POST lookup (`streetViewSearchUrl`) alone
   ([SPEC 10.7](../../SPEC.md#107-street-view)).

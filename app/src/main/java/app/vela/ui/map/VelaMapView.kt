@@ -6342,7 +6342,7 @@ fun VelaMapView(
                 // drive view the raster's tiles load at a different zoom for every distance and
                 // expire as you go, so the colored bands along a highway grew, shrank and
                 // blinked (issue 733).
-                ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value, darkTheme)
+                ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value, darkTheme, context.resources.displayMetrics.density)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
                 ensureTopography(style, topographyOn)
                 IdleSources.settle(style)
@@ -6363,7 +6363,7 @@ fun VelaMapView(
                     lastEnsureKey[0] = ensureKey
                     ensureNavRoadLabels(it, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                     ensureSatellite(it, satelliteOn)
-                    ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value, darkTheme)
+                    ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value, darkTheme, context.resources.displayMetrics.density)
                     ensureTransit(it, transitOn, accentMetro, accentTrains)
                     ensureTopography(it, topographyOn)
                 }
@@ -9139,7 +9139,18 @@ private fun turnArrowHeadBitmap(edge: Boolean): Bitmap {
 
 private var lastTrafficUrl: String? = null
 
-private fun ensureTraffic(style: Style, on: Boolean, dark: Boolean = false) {
+private fun ensureTraffic(style: Style, on: Boolean, dark: Boolean, density: Float) {
+    if (TrafficLayers.on()) {
+        if (style.getLayer(TRAFFIC_LAYER) is RasterLayer) ensureTrafficPictures(style, false)
+        TrafficLayers.ensure(style, on, dark, density)
+    } else {
+        TrafficLayers.ensure(style, false, dark, density)
+        ensureTrafficPictures(style, on, dark)
+    }
+}
+
+/** Google's pictures drawn as they are, with the dial `trafficLines` at 0. */
+private fun ensureTrafficPictures(style: Style, on: Boolean, dark: Boolean = false) {
     val present = style.getLayer(TRAFFIC_LAYER) != null
     val source = style.getSource(TRAFFIC_SRC)
     val url = if (on) TrafficOverlay.tileUrl(app.vela.core.config.CalibrationStore.latest.trafficTileUrl, dark) else null
@@ -9791,7 +9802,7 @@ private fun ensureSatellite(style: Style, on: Boolean) {
         // 2026-07-13). Removing here lets this same pass's ensureTraffic/ensureTransit re-add
         // them with the satellite-aware anchor.
         runCatching { style.removeLayer(TRANSIT_LAYER) }
-        runCatching { style.removeLayer(TRAFFIC_LAYER) }
+        runCatching { TrafficLayers.remove(style); style.removeLayer(TRAFFIC_LAYER) }
         // Drawings and custom maps the same way (issue #816): their fills and lines re-seat above
         // the raster, from the sources that still hold them.
         for (id in listOf(SHAPES_FILL, SHAPES_DRAFT_FILL, SHAPES_LINE, SHAPES_DRAFT_LINE)) runCatching { style.removeLayer(id) }

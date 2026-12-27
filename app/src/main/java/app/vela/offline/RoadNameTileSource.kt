@@ -59,7 +59,8 @@ object RoadNameTileSource {
         })
     }
 
-    private suspend fun template(): String? {
+    /** The address the tile host serves its newest map at, with `{z}`, `{x}` and `{y}`. */
+    internal suspend fun template(): String? {
         val now = System.currentTimeMillis()
         template?.let { if (now - templateAt < TEMPLATE_TTL_MS) return it }
         val t = get(TILEJSON)?.let { runCatching { JSONObject(String(it)).getJSONArray("tiles").getString(0) }.getOrNull() }

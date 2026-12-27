@@ -144,7 +144,7 @@ object MapLayerOrder {
         Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines-low-casing", "vela-transit-lines-low", "vela-transit-lines-casing", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
-        Group("traffic raster", 64, setOf(TRAFFIC)),
+        Group("traffic", 64, setOf(TRAFFIC, "vela-traffic-edge", "vela-traffic-even", "vela-traffic-odd", "vela-traffic-even-edge", "vela-traffic-odd-edge")),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
@@ -158,6 +158,7 @@ object MapLayerOrder {
         Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
         Group("route shields", 80, setOf(NAV_SHIELDS, CAR_SHIELDS)),
         Group("traffic controls", 82, setOf(CONTROLS)),
+        Group("traffic incidents", 84, setOf("vela-traffic-incidents")),
         Group("basemap places", 100, setOf("vela-osm-parking"), listOf("poi")),
         Group(
             "road names", 110,
@@ -387,7 +388,10 @@ object MapLayerOrder {
 
     private fun satelliteTop(stack: LayerStack): String? = stack.firstOf(SATELLITE_ROADS, SATELLITE)
 
-    /** The traffic raster: on the imagery, else above the roads and buildings. */
+    /** The traffic incidents: under every label and place, which win the space. */
+    fun incidents(stack: LayerStack): Slot = firstLabel(stack)?.let { Slot.Below(it) } ?: Slot.Top
+
+    /** The traffic: on the imagery, else above the roads and buildings. */
     fun traffic(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
             ?: stack.topIn(GEOMETRY)?.let { Slot.Above(it) }

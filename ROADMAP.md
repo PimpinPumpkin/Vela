@@ -1227,6 +1227,13 @@ Each says what a check would look at. Take one off the list when it has been see
   Checked on an emulator over eight long plans from Davis. To check on a phone: sheets slide in
   and out with their content, a back swipe on a sheet, and the Java heap after several long
   plans.
+- Traffic lines (SPEC 6.3, dials `trafficLines`, `trafficTogetherMs`, `trafficFadeMs`): seen on an
+  emulator in light, dark and satellite over San Francisco, Los Angeles and other big cities. Look
+  on a phone at the frame rate of a zoom with Traffic on, at a country that drives on the left, and
+  at roads whose color is missing or sits on the wrong side.
+- Tile downloads that outlive a zoom (SPEC, Tile downloads during a zoom, dial `tileKeeper`): unit
+  tests and 23 pinches on an emulator with a slow network. Not yet seen on a phone with a weak
+  signal: look for the map filling in right after a pinch, and for data use that stays the same.
 - The places bake's one row per business (#742) and single-supplier rule (#914, SPEC 5.2) are in
   the archives baked in December: not looked at on a phone. The corrections list
   (`tools/places-corrections.csv`) is empty.

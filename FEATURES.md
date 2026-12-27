@@ -38,6 +38,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   them. "Show layers button" hides it. It and the compass sit under the category chips, and move
   up under the search bar when the chips go. The live traffic overlay shows while browsing; during
   a drive the route line carries the traffic and the overlay is hidden.
+- Live traffic is drawn as lines on the map's own roads. They thin and widen smoothly as you zoom,
+  smaller streets fade in, and closures, crashes and roadwork have signs.
 - Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
   stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
   you zoom in; with Google off, Esri's last level is enlarged instead.

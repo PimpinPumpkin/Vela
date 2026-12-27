@@ -152,6 +152,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam
         app.vela.core.data.RouterTestHooks.openRouterDown = app.vela.ui.AppTune.localOn("openRouterDown")
         app.vela.offline.StorageLocation.init(this)
+        app.vela.offline.TrafficTiles.install(this, http)
         app.vela.offline.RoadNameTileSource.install(this) // street names for LineNamer (issue #478)
         Units.init(this)
         // The desktop window size Google's requests describe: picked once per install, then kept

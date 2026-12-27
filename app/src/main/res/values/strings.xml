@@ -399,7 +399,7 @@
     <string name="settings_google_session">Google session</string>
     <string name="settings_block_google_telemetry">Block Google\'s page telemetry</string>
     <string name="settings_google_usage">Requests to Google</string>
-    <string name="settings_google_usage_hint">Counted on this phone and never sent anywhere. Map tiles for live traffic and some satellite imagery are not included.</string>
+    <string name="settings_google_usage_hint">Counted on this phone and never sent anywhere. Some satellite imagery and the traffic layer on a car\'s screen are not included.</string>
     <string name="google_usage_kind_page_resources">What Google pages load (images, scripts, logging)</string>
     <string name="settings_google_usage_summary">Today: %1$d. Last 7 days: about %2$d a day.</string>
     <string name="settings_google_usage_none">None yet.</string>
@@ -411,6 +411,7 @@
     <string name="google_usage_kind_reviews">Reviews</string>
     <string name="google_usage_kind_images">Images</string>
     <string name="google_usage_kind_directions">Directions and traffic</string>
+    <string name="google_usage_kind_traffic">Traffic layer</string>
     <string name="google_usage_kind_suggestions">Search suggestions</string>
     <string name="google_usage_kind_streetview">Street View</string>
     <string name="google_usage_kind_pins">Addresses of dropped pins</string>
