@@ -47,6 +47,25 @@ class PowerSavingMapTest {
         assertEquals("Silverado S\u2026", PowerSavingMap.fitName("Silverado Saddle Ave", 0f, width))
     }
 
+    @Test fun theBubblesTailGrowsFromItsLowerCorner() {
+        val (side, tip, foot) = PowerSavingBubble.tail(42f, 0f)
+        assertEquals(0f, side.first, 0.01f)
+        assertEquals(33.2f, side.second, 0.01f)
+        assertEquals(-5.5f, tip.first, 0.01f)
+        assertEquals(46.9f, tip.second, 0.01f)
+        assertEquals(7.7f, foot.first, 0.01f)
+        // Inside the white edge the tip draws back and up toward the box.
+        val inner = PowerSavingBubble.tail(42f, PowerSavingBubble.STROKE)[1]
+        assertTrue(inner.first > tip.first && inner.second < tip.second)
+    }
+
+    @Test fun onlyASquareTurnGetsTheWiderArrowHead() {
+        assertTrue(PowerSavingMap.squareTurn(0.0, 90.0))
+        assertTrue(PowerSavingMap.squareTurn(350.0, 260.0))
+        assertFalse(PowerSavingMap.squareTurn(0.0, 45.0))
+        assertFalse(PowerSavingMap.squareTurn(10.0, 190.0))
+    }
+
     @Test fun onlyTheDriveStaysOnTheBlackMap() {
         for (id in listOf("background", "road_minor", "bridge_motorway", "vela-route-cut", "vela-route-ahead-ol", "vela-me-arrow", "vela-turn-arrows", "vela-ms-0", MapLayerOrder.NAV_TURN))
             assertTrue(id, PowerSavingMap.keeps(id))

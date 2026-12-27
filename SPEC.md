@@ -11006,9 +11006,11 @@ reuses it.
     the mark by which colors by zoom know a map to repaint for a drive. `PowerSavingMapEffect`
     hides them again every 2 s, since other effects can show one. The route is #DBDBDB, 14 dp wide at
     every zoom with 1.7 dp of #525252 edge each side, no traffic colors, #707070 behind the car whatever "Road behind you"
-    says; the turn arrow is as wide as the route with its edge, the white in it as wide as the route's fill. The turn's bubble is
-    gray with a white edge and the name alone, written short at 17 dp in a larger box, always beside its corner (a name too long
-    for the room ends in an ellipsis). The car is a light arrow on a dark disc 83 dp across (times the arrow size setting)
+    says; the turn arrow is as wide as the route with its edge, the white in it as wide as the route's fill. The turn arrow reaches
+    about 16 m before the corner and 20 m after it (the drive's own: 30 and 30) and begins with a straight cut; at a square turn its head is drawn wider across. The turn's bubble
+    (`PowerSavingBubble`) is a picture drawn to Google's measures: gray with a white edge, the name alone and short, a tail from
+    its lower corner whose tip is on the drawn line, always beside the turn and the same size wherever it stands on the tilted
+    view; lower with a thinner edge at a light or a stop sign. A name too long for the room ends in an ellipsis. The car is a light arrow on a dark disc 83 dp across (times the arrow size setting)
     whatever icon is chosen, and in portrait it sits 78% down the screen (`PowerSavingMap.PAD`), with no zoom pull-back for the
     chrome. `vela-ms-*` stays, or the posted limit cannot be read.
     Satellite, terrain, traffic and transit are off in it.

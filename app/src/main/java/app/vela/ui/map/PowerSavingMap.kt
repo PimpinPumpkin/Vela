@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import app.vela.core.model.LatLng
+import app.vela.core.nav.RouteProjection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import org.maplibre.android.maps.Style
@@ -34,15 +36,21 @@ internal object PowerSavingMap {
     /** The route stripe, and its gray edge on each side, dp. */
     const val ROUTE_DP = 14.0
     const val ROUTE_EDGE_DP = 1.7
-    /** The turn arrow on the route is as wide as the stripe, edge and all; its head's icon size. */
+    /** The turn arrow on the route is as wide as the stripe, edge and all, with a narrower white in it; its head's icon size. */
+    const val ARROW_WHITE_DP = 11.5
     const val ARROW_HEAD = 2.2
-    /** The turn bubble: its name's size, and how much larger than the drive's its box, tail and margins are. */
-    const val BUBBLE_TEXT_DP = 17f
-    const val BUBBLE_SCALE = 1.45f
-    /** The widest name the bubble writes, dp, and what it takes of the room between its corner and the screen's edge beside the name:
-     *  its margins and the gap to the edge, less the part that reaches back past the tail. */
+    /** Google's head on a square turn is wider across than one lying flat on the tilted map: how much wider ours is drawn there. */
+    const val ARROW_HEAD_WIDE = 1.35f
+
+    /** Whether the arrow turns about square: from [fromDeg] on to [toDeg]. */
+    fun squareTurn(fromDeg: Double, toDeg: Double): Boolean = kotlin.math.abs((toDeg - fromDeg + 540.0) % 360.0 - 180.0) in 75.0..105.0
+    /** The arrow's length on the ground before and after the corner, meters: the same at every distance, as Google's. The head
+     *  reaches about 5 m past the asked length, so on the screen these measure about 16 m before the corner and 20 after it. */
+    const val ARROW_BEFORE_M = 16.0
+    const val ARROW_AFTER_M = 15.0
+    /** The widest name the bubble writes, dp, and the room it leaves to the screen's edge. */
     const val BUBBLE_MAX_DP = 180f
-    const val BUBBLE_BESIDE_DP = 13f
+    const val BUBBLE_GAP_DP = 4f
     /** A name this short is written whole ("Russell Blvd"), even where the bubble then meets the screen's edge. */
     private const val WHOLE_NAME = 12
     /** Camera top padding as a fraction of the height, in portrait: the arrow sits 78 percent down, lower than on the map. */
@@ -97,6 +105,15 @@ internal object PowerSavingMap {
         return name.take(n).trimEnd() + "\u2026"
     }
 
+    /** The point of [line] nearest [at], [at] itself where the line is away from it. */
+    fun onLine(line: List<LatLng>, at: LatLng): LatLng {
+        if (line.size < 2) return at
+        val cum = RouteProjection.cumulative(line)
+        val m = RouteProjection.alongMeters(line, cum, at, ON_LINE_M) ?: return at
+        return RouteProjection.pointAt(line, cum, m)
+    }
+    private const val ON_LINE_M = 25.0
+
     /** [meters] on the ground in dp at [zoom] and [latDeg]. */
     fun groundDp(meters: Double, zoom: Double, latDeg: Double): Double =
         meters * Math.pow(2.0, zoom) / (78271.517 * Math.cos(Math.toRadians(latDeg.coerceIn(-80.0, 80.0))))
@@ -149,7 +166,8 @@ internal object PowerSavingMap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.scale(size / 176f, size / 176f)
-        canvas.drawCircle(88f, 88f, 64f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(204, 23, 23, 23) })
+        // A little flatter than round, so it lies on the tilted map as Google's does.
+        canvas.drawOval(24f, 27f, 152f, 149f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(204, 23, 23, 23) })
         val arrow = Path().apply { moveTo(88f, 46.5f); lineTo(115.6f, 117f); lineTo(88f, 105.2f); lineTo(60.4f, 117f); close() }
         canvas.drawPath(
             arrow,

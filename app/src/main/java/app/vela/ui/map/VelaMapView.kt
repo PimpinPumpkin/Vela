@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.vela.core.model.LatLng
+import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import app.vela.offline.OfflineMaps
 import org.maplibre.android.MapLibre
@@ -2268,7 +2269,7 @@ fun VelaMapView(
         )
     }
     // Light or dark matters only to a bubble that shows a light or stop sign (its drawn frame).
-    LaunchedEffect(navTurnCallout, styleRef, navMode, navTurnCallout?.control?.let { darkTheme }) {
+    LaunchedEffect(navTurnCallout, styleRef, navMode, navTurnCallout?.control?.let { darkTheme }, routePolyline) {
         val style = styleRef ?: return@LaunchedEffect
         // The source is made with the nav labels, which can land a moment after nav starts.
         var src = style.getSourceAs<GeoJsonSource>(NAV_TURN_SRC)
@@ -2278,18 +2279,26 @@ fun VelaMapView(
             src = style.getSourceAs<GeoJsonSource>(NAV_TURN_SRC)
         }
         if (src == null) return@LaunchedEffect
-        // The power saving map draws no lights and stop signs, so its bubble has the name alone, its street word short as Google's.
-        // It always stands beside the corner, never over it: the route and the turn arrow run through the point.
+        // The power saving bubble (PowerSavingBubble) has the name alone, its street word short as Google's. It stands beside the
+        // corner, never over it, its tip on the line as drawn: the route's corners are rounded, the maneuver's point is not.
         val c = navTurnCallout.takeIf { navMode }?.let {
             if (!PowerSavingMap.style) it
-            else TurnCallout(it.at, app.vela.core.util.RoadNameShort.shorten(it.label), if (it.side == TurnCallout.CENTER) TurnCallout.RIGHT else it.side)
+            else TurnCallout(
+                PowerSavingMap.onLine(routePolyline, it.at), app.vela.core.util.RoadNameShort.shorten(it.label),
+                if (it.side == TurnCallout.CENTER) TurnCallout.RIGHT else it.side, control = it.control,
+            )
         }
         val d = context.resources.displayMetrics.density
         // A turn at a light or a stop sign: the whole bubble is one image with the sign in a tile
         // at the tail's end (turnCardBitmap), drawn again when the bubble changes sides.
         val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
         var cardW = 0f
-        fun card(side: String): String? {
+        fun card(side: String, name: String): String? {
+            if (PowerSavingMap.style) {
+                val id = "$NAV_TURN_CARD_IMG-$side"
+                style.addImage(id, PowerSavingBubble.bitmap(name, side != TurnCallout.LEFT, c?.control != null, d))
+                return id
+            }
             val ctl = c?.control ?: return null
             // The sign's height can be tried on a phone without a build (adb only).
             val glyph = (app.vela.ui.AppTune.local("turnCardGlyphDp") ?: TURN_CARD_GLYPH_DP.toDouble()).coerceIn(10.0, TURN_CARD_GLYPH_MAX_DP.toDouble()).toFloat()
@@ -2302,7 +2311,7 @@ fun VelaMapView(
             return id
         }
         fun upload(side: String?, name: String = c?.label.orEmpty()) {
-            val card = if (c == null || side == null) null else card(side)
+            val card = if (c == null || side == null) null else card(side, name)
             src.setGeoJson(
                 if (c == null || side == null) FeatureCollection.fromFeatures(emptyList())
                 else FeatureCollection.fromFeature(
@@ -2345,15 +2354,19 @@ fun VelaMapView(
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
         if (PowerSavingMap.style) {
             // Google keeps its bubble outside the bend and cuts a long name short, so there is no change of side here.
-            val paint = android.graphics.Paint().apply { textSize = PowerSavingMap.BUBBLE_TEXT_DP * d }
+            val paint = PowerSavingBubble.paint(d)
             var written = c.label
             while (true) {
+                runCatching {
+                    val map = mapRef ?: return@runCatching
+                    val at = map.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(c.at.lat, c.at.lng))
+                    val beside = (2 * PowerSavingBubble.SIDE + PowerSavingBubble.TIP_OUT + PowerSavingMap.BUBBLE_GAP_DP) * d
+                    val room = (if (c.side == TurnCallout.LEFT) at.x else mapView.width - at.x) - beside
+                    val fitted = PowerSavingMap.fitName(c.label, minOf(room, PowerSavingMap.BUBBLE_MAX_DP * d), paint::measureText)
+                    if (fitted != written) { written = fitted; upload(c.side, fitted) }
+                }
                 kotlinx.coroutines.delay(NAV_TURN_SIDE_TICK_MS)
                 MapHidden.awaitShown(mapLifecycle)
-                val x = runCatching { mapRef?.projection?.toScreenLocation(org.maplibre.android.geometry.LatLng(c.at.lat, c.at.lng))?.x }.getOrNull() ?: continue
-                val room = (if (c.side == TurnCallout.LEFT) x else mapView.width - x) - PowerSavingMap.BUBBLE_BESIDE_DP * d
-                val fitted = PowerSavingMap.fitName(c.label, minOf(room, PowerSavingMap.BUBBLE_MAX_DP * d), paint::measureText)
-                if (fitted != written) { written = fitted; runCatching { upload(c.side, fitted) } }
             }
         }
         val bubbleW = if (cardW > 0f) cardW else run {
@@ -2871,7 +2884,9 @@ fun VelaMapView(
         val style = styleRef ?: return@LaunchedEffect
         val f = turnArrowsFor
         val arrows = if (!navMode || f == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(f.route, f.step - 1, routePolyline.takeIf { it.size >= 2 } ?: f.route.polyline, f.untilM) }
+            val before = if (PowerSavingMap.style) PowerSavingMap.ARROW_BEFORE_M else app.vela.core.nav.TurnArrowGeometry.BEFORE_M
+            val after = if (PowerSavingMap.style) PowerSavingMap.ARROW_AFTER_M else app.vela.core.nav.TurnArrowGeometry.AFTER_M
+            runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(f.route, f.step - 1, routePolyline.takeIf { it.size >= 2 } ?: f.route.polyline, f.untilM, before, after) }
                 .getOrDefault(emptyList())
         }
         runCatching { ensureTurnArrows(style, arrows, turnArrowCut) }.onFailure { android.util.Log.w("VelaTurnArrows", "arrows: ${it.message}") }
@@ -7831,7 +7846,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
     val w = (46 * d).toInt()
     val body = 26 * d
     val h = (body + 7 * d).toInt() // + tail
-    val r = (if (blue && PowerSavingMap.style) 9 else 8) * d
+    val r = 8 * d
     val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val inset = 0.8f * d
@@ -7861,7 +7876,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
     }
     val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = if (blue && PowerSavingMap.style) 1.5f * d else 1.1f * d
+        strokeWidth = 1.1f * d
         color = when {
             green -> 0xFFE8F5EC.toInt()
             blue -> if (PowerSavingMap.style) PowerSavingMap.BUBBLE_EDGE else 0xFFE8F0FE.toInt()
@@ -8509,48 +8524,35 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     }
     // The blue twin, for the street the next turn enters (user 2026-10-02), and its two side-tailed
     // forms (TurnCallout.side), which stretch only on the far side of the tail.
-    val saving = PowerSavingMap.style
-    val td = if (saving) d * PowerSavingMap.BUBBLE_SCALE else d
-    val textDp = if (saving) PowerSavingMap.BUBBLE_TEXT_DP else NAV_TURN_TEXT_DP
-    // The text's margin inside the box: across and down.
-    val padX = if (saving) 11 * d else 6 * d
-    val padY = if (saving) 8 * d else 3 * d
-    val tr = (if (saving) 9 else 8) * td
-    val tcx = 23 * td
-    val tw = (46 * td).toInt()
-    val tbody = 26 * td
     style.addImage(
-        NAV_TURN_BUBBLE_IMG, navBubbleBitmap(dark, td, blue = true),
+        NAV_TURN_BUBBLE_IMG, navBubbleBitmap(dark, d, blue = true),
         listOf(
-            org.maplibre.android.maps.ImageStretches(tr + td, tcx - 7 * td),
-            org.maplibre.android.maps.ImageStretches(tcx + 7 * td, tw - tr - td),
+            org.maplibre.android.maps.ImageStretches(r + d, cx - 7 * d),
+            org.maplibre.android.maps.ImageStretches(cx + 7 * d, w - r - d),
         ),
-        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tbody - tr - td)),
-        org.maplibre.android.maps.ImageContent(padX, padY, tw - padX, tbody - padY),
+        listOf(org.maplibre.android.maps.ImageStretches(r + d, body - r - d)),
+        org.maplibre.android.maps.ImageContent(6 * d, 3 * d, w - 6 * d, body - 3 * d),
     )
-    val tailX = NAV_TURN_TAIL_DP * td
+    val tailX = NAV_TURN_TAIL_DP * d
     style.addImage(
-        NAV_TURN_BUBBLE_R_IMG, navBubbleBitmap(dark, td, blue = true, tail = -1),
-        listOf(org.maplibre.android.maps.ImageStretches(tailX + 11 * td, tw - tr - td)),
-        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tbody - tr - td)),
-        org.maplibre.android.maps.ImageContent(padX, padY, tw - padX, tbody - padY),
+        NAV_TURN_BUBBLE_R_IMG, navBubbleBitmap(dark, d, blue = true, tail = -1),
+        listOf(org.maplibre.android.maps.ImageStretches(tailX + 11 * d, w - r - d)),
+        listOf(org.maplibre.android.maps.ImageStretches(r + d, body - r - d)),
+        org.maplibre.android.maps.ImageContent(6 * d, 3 * d, w - 6 * d, body - 3 * d),
     )
     style.addImage(
-        NAV_TURN_BUBBLE_L_IMG, navBubbleBitmap(dark, td, blue = true, tail = 1),
-        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tw - tailX - 11 * td)),
-        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tbody - tr - td)),
-        org.maplibre.android.maps.ImageContent(padX, padY, tw - padX, tbody - padY),
+        NAV_TURN_BUBBLE_L_IMG, navBubbleBitmap(dark, d, blue = true, tail = 1),
+        listOf(org.maplibre.android.maps.ImageStretches(r + d, w - tailX - 11 * d)),
+        listOf(org.maplibre.android.maps.ImageStretches(r + d, body - r - d)),
+        org.maplibre.android.maps.ImageContent(6 * d, 3 * d, w - 6 * d, body - 3 * d),
     )
-    // The tail's tip from the text's anchor, in ems of the name: across and down.
-    val tipX = if (saving) 0.12f else 0.22f
-    val tipY = if (saving) 1.1f else 0.9f
     if (style.getSource(NAV_TURN_SRC) == null) style.addSource(GeoJsonSource(NAV_TURN_SRC))
     if (style.getLayer(NAV_TURN_LAYER) == null) {
         style.addLayer(
             SymbolLayer(NAV_TURN_LAYER, NAV_TURN_SRC).withProperties(
                 PropertyFactory.textField(Expression.get("name")),
-                PropertyFactory.textFont(arrayOf(if (saving) "Noto Sans Regular" else "Noto Sans Bold")),
-                PropertyFactory.textSize(textDp),
+                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                PropertyFactory.textSize(NAV_TURN_TEXT_DP),
                 PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
@@ -8574,9 +8576,9 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                 ),
                 PropertyFactory.textOffset(
                     Expression.match(
-                        Expression.get("side"), Expression.literal(arrayOf(0f, -tipY)),
-                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-tipX, -tipY))),
-                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(tipX, -tipY))),
+                        Expression.get("side"), Expression.literal(arrayOf(0f, -0.9f)),
+                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-0.22f, -0.9f))),
+                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(0.22f, -0.9f))),
                     ),
                 ),
                 PropertyFactory.textMaxWidth(NAV_TURN_MAX_EM),
@@ -8604,7 +8606,8 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                     ),
                 ),
                 PropertyFactory.iconOffset(
-                    Expression.match(
+                    // The power saving bubble's tip is the picture's own corner.
+                    if (PowerSavingMap.style) Expression.literal(arrayOf(0f, 0f)) else Expression.match(
                         Expression.get("side"), Expression.literal(arrayOf(0f, TURN_CARD_SHADOW_ROOM_DP)),
                         Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP), TURN_CARD_SHADOW_ROOM_DP))),
                         Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP, TURN_CARD_SHADOW_ROOM_DP))),
@@ -8733,6 +8736,7 @@ private const val TURN_ARROW_HEAD_CASING_LAYER = "vela-turn-arrows-head-casing"
 private const val TURN_ARROW_HEAD_LAYER = "vela-turn-arrows-head"
 private const val TURN_ARROW_HEAD_CASING_IMG = "vela-turn-arrow-head-casing"
 private const val TURN_ARROW_HEAD_IMG = "vela-turn-arrow-head-fill"
+private const val TURN_ARROW_SQUARE = "-square" // the power saving screen's wider head, for a square turn
 // The arrow's width as shares of the blue line's at every zoom: its dark edge spans 72% and its
 // white 54%, so it sits inside the stripe with blue showing each side, as Google's does. Before,
 // a fixed 10 to 24 dp curve ran wider than the stripe from about z15 to z17.
@@ -8752,7 +8756,7 @@ private const val TURN_ARROW_HEAD_TUCK_DP = 1f
 
 private fun turnArrowScaled(f: Double) = FloatArray(ROUTE_BASE_STOPS.size) { i -> if (i % 2 == 1) (ROUTE_BASE_STOPS[i] * f).toFloat() else ROUTE_BASE_STOPS[i] }
 private fun turnArrowCasingWidth(f: Double = routeLineScale()) = if (PowerSavingMap.style) savingWidth((PowerSavingMap.ROUTE_DP + 2 * PowerSavingMap.ROUTE_EDGE_DP) * f) else realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
-private fun turnArrowBodyWidth(f: Double = routeLineScale()) = if (PowerSavingMap.style) savingWidth(PowerSavingMap.ROUTE_DP * f) else realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
+private fun turnArrowBodyWidth(f: Double = routeLineScale()) = if (PowerSavingMap.style) savingWidth(PowerSavingMap.ARROW_WHITE_DP * f) else realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
 /** The head's icon size by zoom: the shaft's dark width over [TURN_ARROW_REF_DP], so the head keeps its proportions. */
 private fun turnArrowHeadSize(f: Double = routeLineScale()): Expression {
     if (PowerSavingMap.style) return Expression.literal((PowerSavingMap.ARROW_HEAD * f).toFloat())
@@ -8853,6 +8857,7 @@ private fun turnArrowFeatures(arrows: List<app.vela.core.nav.TurnArrowGeometry.A
         val end = a.points.last()
         val head = Feature.fromGeometry(Point.fromLngLat(end.lng, end.lat)).apply {
             addBooleanProperty("head", true); addNumberProperty("bearing", a.endBearingDeg)
+            if (PowerSavingMap.squareTurn(a.points[0].bearingTo(a.points[1]), a.endBearingDeg)) addBooleanProperty("square", true)
         }
         listOf(line, head)
     })
@@ -8869,6 +8874,10 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
         for (i in 0 until TURN_ARROW_NEAR) style.addSource(GeoJsonSource(turnArrowNearSrc(i), GeoJsonOptions().withLineMetrics(true)))
         if (style.getImage(TURN_ARROW_HEAD_IMG) == null) style.addImage(TURN_ARROW_HEAD_IMG, turnArrowHeadBitmap(edge = false))
         if (style.getImage(TURN_ARROW_HEAD_CASING_IMG) == null) style.addImage(TURN_ARROW_HEAD_CASING_IMG, turnArrowHeadBitmap(edge = true))
+        if (PowerSavingMap.style) {
+            style.addImage(TURN_ARROW_HEAD_IMG + TURN_ARROW_SQUARE, turnArrowHeadBitmap(edge = false, across = PowerSavingMap.ARROW_HEAD_WIDE))
+            style.addImage(TURN_ARROW_HEAD_CASING_IMG + TURN_ARROW_SQUARE, turnArrowHeadBitmap(edge = true, across = PowerSavingMap.ARROW_HEAD_WIDE))
+        }
     }
     // Seated directly above the topmost route piece, below the labels, and seated AGAIN when a
     // piece has come in above them since: the stretch ahead and the tail arrive with the drive,
@@ -8889,14 +8898,17 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
         fun shaft(id: String, src: String, color: String, width: Expression, near: Boolean) = LineLayer(id, src).withProperties(
             if (near) PropertyFactory.lineGradient(turnArrowCutGradient(0f, android.graphics.Color.parseColor(color))) else PropertyFactory.lineColor(color),
             PropertyFactory.lineWidth(width),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            // Google's arrow begins with a straight cut across the power saving route; its end is under the head either way.
+            PropertyFactory.lineCap(if (PowerSavingMap.style) Property.LINE_CAP_BUTT else Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             PropertyFactory.visibility(if (near) Property.NONE else Property.VISIBLE),
         ).apply { minZoom = 14f }
         val padDp = TURN_ARROW_HEAD_PAD_DP + turnArrowHeadEdgeDp()
         fun head(id: String, img: String, src: String = TURN_ARROW_SRC, near: Boolean = false) = SymbolLayer(id, src)
             .withFilter(Expression.eq(Expression.get("head"), Expression.literal(true)))
             .withProperties(
-                PropertyFactory.iconImage(img),
+                if (!PowerSavingMap.style) PropertyFactory.iconImage(img) else PropertyFactory.iconImage(
+                    Expression.switchCase(Expression.has("square"), Expression.literal(img + TURN_ARROW_SQUARE), Expression.literal(img)),
+                ),
                 PropertyFactory.iconRotate(Expression.get("bearing")),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                 PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
@@ -8999,21 +9011,21 @@ private fun turnArrowHeadEdgeDp(): Float =
  * the white shaft, false the white triangle drawn over it. Built in dp with the screen's density
  * set on the bitmap, so the head keeps its size against the shaft on every screen.
  */
-private fun turnArrowHeadBitmap(edge: Boolean): Bitmap {
+private fun turnArrowHeadBitmap(edge: Boolean, across: Float = 1f): Bitmap {
     val dm = android.content.res.Resources.getSystem().displayMetrics
     val d = dm.density
     val e = turnArrowHeadEdgeDp()
     val fillW = TURN_ARROW_HEAD_W_DP - 2 * e
     val fillL = (fillW / 2) / kotlin.math.tan(Math.toRadians(TURN_ARROW_HEAD_TIP_DEG / 2.0)).toFloat()
     val pad = (TURN_ARROW_HEAD_PAD_DP + e) * d
-    val w = kotlin.math.ceil(fillW * d + 2 * pad).toInt()
+    val w = kotlin.math.ceil(fillW * across * d + 2 * pad).toInt()
     val h = kotlin.math.ceil(fillL * d + 2 * pad).toInt()
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { density = dm.densityDpi }
     val cx = w / 2f
     val base = h - pad
     // Started mid-base, so the rounding reaches every corner.
     val path = Path().apply {
-        moveTo(cx, base); lineTo(cx + fillW * d / 2, base); lineTo(cx, base - fillL * d); lineTo(cx - fillW * d / 2, base); close()
+        moveTo(cx, base); lineTo(cx + fillW * across * d / 2, base); lineTo(cx, base - fillL * d); lineTo(cx - fillW * across * d / 2, base); close()
     }
     Canvas(bmp).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         pathEffect = android.graphics.CornerPathEffect(TURN_ARROW_HEAD_ROUND_DP * d)
