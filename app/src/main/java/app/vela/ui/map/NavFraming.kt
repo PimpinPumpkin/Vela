@@ -35,11 +35,12 @@ internal object NavFraming {
     const val APPLIED_PAD_MAX = 0.34
 
     /** The padding that puts the arrow in Google's place. A [framePad] under the default (large chrome, north-up) stays, and
-     *  the arrow itself keeps clear of the bottom chrome's edge [bottomPx] (0 when nothing covers it). */
-    fun seatPad(framePad: Double, bottomPx: Double, heightPx: Double): Double {
+     *  what hangs under the arrow ([underPx]: the arrow and its name pill) keeps clear of the bottom chrome's edge
+     *  [bottomPx] (0 when nothing covers it). */
+    fun seatPad(framePad: Double, bottomPx: Double, underPx: Double, heightPx: Double): Double {
         if (framePad < DEFAULT_PAD || heightPx <= 0.0) return framePad
         val seat = heightPx * (1 + SEAT_PAD) / 2
-        val y = if (bottomPx > 0.0) min(seat, bottomPx - ARROW_BELOW_PX) else seat
+        val y = if (bottomPx > 0.0) min(seat, bottomPx - underPx) else seat
         return max(2 * y / heightPx - 1, framePad)
     }
 
@@ -603,6 +604,10 @@ internal class NavFramer {
     var chromeBottomPx = 0.0
         private set
 
+    /** What hung under the arrow when the frame was taken, px: the arrow, and its name pill where that hangs there. */
+    var underPx = NavFraming.ARROW_BELOW_PX.toDouble()
+        private set
+
     /** North-up with Zoom to the next turn (SPEC 4.7, Framing): the arrow's offset from its middle
      *  place, px, right and down, as drawn this frame. 0 and 0 otherwise. */
     var slideX = 0.0
@@ -689,6 +694,7 @@ internal class NavFramer {
         zoomOffset = f.zoomOffset
         chromeTopPx = topPx.coerceAtLeast(0f).toDouble()
         chromeBottomPx = turnBottomPx.coerceAtLeast(0f).toDouble()
+        underPx = belowPuckPx.toDouble()
         return changed
     }
 

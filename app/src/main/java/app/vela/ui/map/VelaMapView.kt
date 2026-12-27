@@ -4022,7 +4022,7 @@ fun VelaMapView(
                     // the chrome leaves visible. Change-gated inside: a new frame only when the
                     // measured chrome moved a dp or more and held still.
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
-                    val navPad = if (navNorthUpHolder.value) navPuck.framer.pad else NavFraming.seatPad(navPuck.framer.pad, navPuck.framer.chromeBottomPx, cam.height.toDouble())
+                    val navPad = if (navNorthUpHolder.value) navPuck.framer.pad else NavFraming.seatPad(navPuck.framer.pad, navPuck.framer.chromeBottomPx, navPuck.framer.underPx, cam.height.toDouble())
                     // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
@@ -6244,7 +6244,7 @@ fun VelaMapView(
                                 NavFraming.withTurn(speedZoom, navPuck.framer.turnZoom(context, map.width.toInt(), map.height.toInt(), loc, if (navTiltCeiling[0].isNaN()) 55.0 else minOf(55.0, navTiltCeiling[0]), if (app.vela.ui.ZoomToTurn.turn.value) Double.NaN else brg.toDouble(), navNorthUpOn), NavFraming.turnFloor())
                             else -> speedZoom
                         }
-                        val seat = if (navNorthUpOn) navPuck.framer.pad else NavFraming.seatPad(navPuck.framer.pad, navPuck.framer.chromeBottomPx, map.height.toDouble())
+                        val seat = if (navNorthUpOn) navPuck.framer.pad else NavFraming.seatPad(navPuck.framer.pad, navPuck.framer.chromeBottomPx, navPuck.framer.underPx, map.height.toDouble())
                         val preTilt = NavFraming.tiltAt(zoom, 55.0) // flatter when that zoom is far out
                         val now = android.os.SystemClock.uptimeMillis()
                         if (navStartCutMs[0] == 0L) {

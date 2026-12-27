@@ -25,11 +25,11 @@ class NavFramingTest {
     }
 
     @Test fun `the car stands where Google holds it, clear of the bottom chrome`() {
-        val pad = NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1354.0, 1604.0)
+        val pad = NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1379.0, 108.0, 1604.0)
         assertEquals(0.777, (1 + pad) / 2, 1e-9)
-        // A bar that would cover the arrow holds it higher; a frame already risen stays.
-        assertEquals(1250.0 - NavFraming.ARROW_BELOW_PX, (1 + NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1250.0, 1604.0)) / 2 * 1604.0, 1e-9)
-        assertEquals(0.3, NavFraming.seatPad(0.3, 1354.0, 1604.0), 1e-9)
+        // A bar that would cover the name pill holds the arrow higher; a frame already risen stays.
+        assertEquals(1350.0 - 108.0, (1 + NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1350.0, 108.0, 1604.0)) / 2 * 1604.0, 1e-9)
+        assertEquals(0.3, NavFraming.seatPad(0.3, 1379.0, 108.0, 1604.0), 1e-9)
     }
 
     @Test fun `the camera aims ahead by the padding MapLibre is not given`() {

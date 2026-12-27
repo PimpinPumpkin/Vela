@@ -4797,7 +4797,8 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
 `ui/map/NavFraming` places the arrow and sets the zoom's pull-back from the map the drive's chrome
 leaves visible. At the default display and font size the frame is unchanged.
 
-- The arrow stands 77.7 percent down, as Google Maps holds its car (`SEAT_PAD`, `seatPad`). MapLibre is given at most
+- The arrow stands 77.7 percent down, as Google Maps holds its car (`SEAT_PAD`, `seatPad`), or as much higher as
+  keeps its name pill clear of the bar. MapLibre is given at most
   0.34 of top padding, because more holds the pitch under 55 degrees, and the camera aims ahead of the car for the rest
   (`leadMeters`). The look-ahead the zoom is taken from is still measured from a top padding of `DEFAULT_PAD` (0.45).
   It rises until what hangs under its point clears the bottom chrome by `MARGIN_DP` (8 dp), and
