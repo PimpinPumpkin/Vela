@@ -5549,12 +5549,13 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 
 #### Colors
 
-- The phone's line is, where no traffic span colors it, violet `#4710FB` by day and cyan `#01E8FF` at night, in a
-  drive and on the directions preview alike (`routeTrafficColor`), Google's colors. The car map's stays blue. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors the time
-  left in the bar, never the line, so a trip with no slow stretch reported is never amber end to
-  end.
-- A piece takes its base color from the route, not from whether the piece has a span
-  (`routeGradient(routeHasSpans =)`), so a paused drive's one color reaches every piece.
+- The phone's line is, where no traffic span colors it, violet `#4710FB` by day and cyan `#01E8FF`
+  at night, in a drive and on the directions preview alike (`routeTrafficColor`), Google's colors.
+  The car map's stays blue. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors
+  the time left in the bar, never the line, so a trip with no slow stretch reported is never amber
+  end to end.
+- A piece without a traffic span takes the route's base color (`routeGradient`), so a paused drive's one
+  color reaches every piece.
 - A paused drive draws the ahead line in `ROUTE_PAUSED_COLOR` (`#9C8AD6`), no spans, one color
   end to end. A slate gray vanishes into the dark map's road fill.
 - The route preview draws each traffic stretch as its own line (`ROUTE_TRAFFIC_LAYER`, one
