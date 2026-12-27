@@ -13,6 +13,11 @@ class StopStillTest {
         assertTrue(StopStill.wanted(category = "Building", hasPhotos = false, id = "pin:38.5449,-121.7405", navigating = false))
         assertTrue(StopStill.wanted(category = "Bus stop", hasPhotos = false, id = "stop:1", navigating = false))
         assertTrue(StopStill.wanted(category = "Train station", hasPhotos = false, id = "station:1", navigating = false))
+        assertTrue(StopStill.wanted(category = "Light rail station", hasPhotos = false, id = "station:2", navigating = false))
+        assertTrue(StopStill.wanted(category = "Ferry terminal", hasPhotos = false, id = "stop:2", navigating = false))
+        for (c in listOf("Gas station", "Police station", "Electric vehicle charging station", "Business center", "Hiking trail")) {
+            assertFalse(c, StopStill.wanted(category = c, hasPhotos = false, id = "poi:2", navigating = false))
+        }
     }
 
     @Test fun wantedSkipsBusinessesPhotosAreasParkingAndNavigation() {

@@ -328,8 +328,8 @@ data class MapUiState(
     val streetView: app.vela.core.model.StreetViewPano? = null,
     val streetViewBitmap: android.graphics.Bitmap? = null,
     val streetViewLoading: Boolean = false,
-    /** Rectilinear Street View still shown on address, pin, and transit stop sheets (`placeId to bitmap`). */
-    val streetViewStill: Pair<String, android.graphics.Bitmap>? = null,
+    /** Rectilinear Street View still shown on address, pin, and transit stop sheets (`placeId to bitmap`; no bitmap = on its way, the sheet keeps its room). */
+    val streetViewStill: Pair<String, android.graphics.Bitmap?>? = null,
     // The date currently DISPLAYED (may differ from the base pano's when time-traveling), and
     // whether that's a historical capture (hides the walk arrows - you look around history, you
     // don't walk it).
@@ -4727,9 +4727,12 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(streetViewStill = null) }
         }
         if (want == null || googleOff() || !app.vela.ui.LoadPhotos.on.value || app.vela.ui.PhotosOnTap.on.value || app.vela.core.data.LowDataMode.enabled) {
+            if (_state.value.streetViewStill?.second == null) _state.update { it.copy(streetViewStill = null) }
             return
         }
-        if (_state.value.streetViewStill?.first == want.first) return
+        if (_state.value.streetViewStill?.let { it.first == want.first && it.second != null } == true) return
+        _state.update { it.copy(streetViewStill = want.first to null) }
+        fun none() = _state.update { if (it.streetViewStill?.let { s -> s.first == want.first && s.second == null } == true) it.copy(streetViewStill = null) else it }
         svStillJob = viewModelScope.launch {
             val (panoId, yaw, at) = want.second
             val street = _state.value.selected?.takeIf { it.id == want.first }?.let(::svStreet)
@@ -4742,7 +4745,7 @@ class MapViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 null
-            } ?: return@launch
+            } ?: run { none(); return@launch }
             val facing = app.vela.ui.place.StopStill.facingDeg(
                 panoAt = LatLng(pano.lat, pano.lng),
                 panoHeadingDeg = pano.headingDeg,
@@ -4759,7 +4762,7 @@ class MapViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 null
-            } ?: return@launch
+            } ?: run { none(); return@launch }
             _state.update { s -> if (s.selected?.id == want.first) s.copy(streetViewStill = want.first to bmp) else s }
         }
     }

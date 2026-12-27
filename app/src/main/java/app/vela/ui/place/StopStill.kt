@@ -9,10 +9,10 @@ import app.vela.core.model.distanceTo
  * when the place has no gallery photos of its own.
  */
 internal object StopStill {
-    private val TRANSIT_WORDS = listOf(
-        "station", "stop", "transit", "transport", "hub", "bus", "subway",
-        "metro", "tram", "rail", "ferry", "terminal", "platform",
-    )
+    // Whole words, both kinds: a trail is no rail, a business center no bus, and a gas or police station no stop.
+    private val PLACE_WORDS = Regex("""\b(station|stop|terminal|platform|hub)\b""")
+    private val RIDE_WORDS = Regex("""\b(transit|transport|transportation|bus|subway|metro|tram|rail|railway|train|ferry)\b""")
+    private val BARE_WORDS = setOf("station", "stop", "platform")
 
     private val AREA_WORDS = setOf(
         "city", "town", "village", "municipality", "county", "province", "state",
@@ -24,7 +24,7 @@ internal object StopStill {
     /** True when [category] describes a transit stop, station, or terminal. */
     fun isTransitCategory(category: String?): Boolean {
         val c = category?.lowercase()?.trim() ?: return false
-        return TRANSIT_WORDS.any { it in c }
+        return c in BARE_WORDS || (PLACE_WORDS.containsMatchIn(c) && RIDE_WORDS.containsMatchIn(c))
     }
 
     /** True when [category] names a geographic region where a single street still does not belong. */

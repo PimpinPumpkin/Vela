@@ -107,7 +107,8 @@ object StreetViewTiles {
                 }
             }.forEach { it.await() }
         }
-        if (tiles.all { it == null }) return null
+        // A piece that did not come means no picture at this level, never one with a hole.
+        if (need.any { tiles[it] == null }) return null
         val out = IntArray(outW * outH)
         for (j in 0 until outH) for (i in 0 until outW) {
             val (u, v) = src(i, j)

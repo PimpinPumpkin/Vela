@@ -311,6 +311,7 @@ fun PlaceSheet(
     // Route AND begin guidance in one tap (issue #272). Null hides the pill.
     onStartNavigation: (() -> Unit)? = null,
     streetViewStill: android.graphics.Bitmap? = null,
+    streetViewStillComing: Boolean = false,
     onStreetView: () -> Unit = {},
     onOpenPlace: (Place) -> Unit = {},
     onOpenSimilar: (app.vela.core.model.SimilarPlace) -> Unit = {},
@@ -766,18 +767,10 @@ fun PlaceSheet(
             // places layer carries no Google id until the details land, which is exactly the case
             // the slot is for.
             val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
-            val showAddressStill = streetViewStill != null && place.photoUrls.isEmpty() && !transitNoShimmer &&
+            val showAddressStill = (streetViewStill != null || streetViewStillComing) && place.photoUrls.isEmpty() && !transitNoShimmer &&
                 onShowPhotos == null && app.vela.ui.LoadPhotos.on.value
             if (showAddressStill) {
-                androidx.compose.foundation.Image(
-                    streetViewStill!!.asImageBitmap(),
-                    contentDescription = stringResource(R.string.place_street_view),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(196.dp).padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .dpadHighlight(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onStreetView),
-                )
+                StreetStill(streetViewStill, onStreetView, Modifier.fillMaxWidth().height(196.dp).padding(bottom = 12.dp))
             } else if (onShowPhotos != null) {
                 FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
                     Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1234,16 +1227,8 @@ fun PlaceSheet(
                 },
             ) {
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
-            if (streetViewStill != null && place.photoUrls.isEmpty() && transitNoShimmer && app.vela.ui.LoadPhotos.on.value) {
-                androidx.compose.foundation.Image(
-                    streetViewStill.asImageBitmap(),
-                    contentDescription = stringResource(R.string.place_street_view),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(196.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .dpadHighlight(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onStreetView),
-                )
+            if ((streetViewStill != null || streetViewStillComing) && place.photoUrls.isEmpty() && transitNoShimmer && app.vela.ui.LoadPhotos.on.value) {
+                StreetStill(streetViewStill, onStreetView, Modifier.fillMaxWidth().padding(top = 12.dp).height(196.dp))
             }
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
@@ -5419,6 +5404,22 @@ private fun UpdatesSection(
  *  category, rating or reviews, so it gets no Reviews tab and no popular-times space. */
 internal fun Place.isListing(): Boolean =
     !category.isNullOrBlank() || rating != null || reviewCount != null || featuredReview != null
+
+/** The large Street View still of a page without photos; an empty box of the same size while it is on its way, so nothing below moves when it lands. */
+@Composable
+private fun StreetStill(picture: android.graphics.Bitmap?, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    if (picture == null) {
+        Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant))
+        return
+    }
+    androidx.compose.foundation.Image(
+        picture.asImageBitmap(),
+        contentDescription = stringResource(R.string.place_street_view),
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(shape).dpadHighlight(shape).clickable(onClick = onClick),
+    )
+}
 
 /** Lay a child out wider than its parent's padding allows, by [start] and [end], so a row can run
  *  edge to edge inside a padded column. */
