@@ -5866,7 +5866,10 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   outside it never asks), its URLs and a cache time (5 minutes unless the entry says otherwise). `covering(view)`
   gives the feeds whose box meets a map view. Open511 and the Korean traffic center take the view as a bounding
   box (the Korean call only for a view under one degree across); the Castle Rock 511 sites take layer names;
-  every other feed is one fixed URL cached whole and cut to the view.
+  `WZDX_REGISTRY` feeds (such as Omaha's `wzdx-omaha`) resolve their current public URL at runtime from the
+  official US Department of Transportation WZDx Feed Registry (`UsdotWzdxRegistry`, cached 24 hours, keeping only
+  active `needapikey=false` HTTPS entries so no query token is stored in the codebase); every other feed is one
+  fixed URL cached whole and cut to the view.
 - Formats: WZDx work zones, Open511, Castle Rock 511, Digitraffic, Transport for London, NSW Live Traffic,
   NZTA, DATEX II (v2 and v3 GML), Quebec, Calgary, South Australia, Western
   Australia, the Northern Territory and the Korean UTIC. Taiwan's

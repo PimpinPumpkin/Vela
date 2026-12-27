@@ -37,6 +37,9 @@ class IncidentFetch(
     private val kept = ConcurrentHashMap<String, Kept>()
     private val failedAt = ConcurrentHashMap<String, Long>()
     private val locks = ConcurrentHashMap<String, Mutex>()
+    private val registryLock = Mutex()
+    @Volatile private var wzdxRegistry: Map<String, String> = emptyMap()
+    @Volatile private var wzdxRegistryAt = 0L
     @Volatile private var jarticBatch = ""
     @Volatile private var jarticBatchAt = 0L
 
@@ -52,9 +55,32 @@ class IncidentFetch(
     }
 
     private suspend fun feed(feed: IncidentFeeds.Feed, view: IncidentBox): List<RoadIncident>? {
-        val replies = feed.urlsFor(view).map { url -> kept(url, feed.ttlMs) { body -> parse(feed, url, body) } }
+        val urls = if (feed.format == IncidentFeeds.Format.WZDX_REGISTRY) resolveRegistryUrls(feed) else feed.urlsFor(view)
+        if (urls == null) return null
+        val replies = urls.map { url -> kept(url, feed.ttlMs) { body -> parse(feed, url, body) } }
         if (replies.isNotEmpty() && replies.all { it == null }) return null
         return replies.filterNotNull().flatten().filter { view.has(it.lat, it.lng) }
+    }
+
+    /** Resolves a USDOT WZDx registry feed name to its current public URL (unless remote settings gave a direct https URL). */
+    private suspend fun resolveRegistryUrls(feed: IncidentFeeds.Feed): List<String>? {
+        val direct = feed.urls.filter { it.startsWith("https://") }
+        if (direct.isNotEmpty()) return direct.mapNotNull { app.vela.core.data.OpenServiceDials.openDataUrl(it) }
+        val table = wzdxRegistryTable() ?: return null
+        return feed.urls.mapNotNull { name -> table[name.lowercase()]?.let { app.vela.core.data.OpenServiceDials.openDataUrl(it) } }
+    }
+
+    private suspend fun wzdxRegistryTable(): Map<String, String>? {
+        if (wzdxRegistry.isNotEmpty() && now() - wzdxRegistryAt < UsdotWzdxRegistry.TTL_MS) return wzdxRegistry
+        return registryLock.withLock {
+            if (wzdxRegistry.isNotEmpty() && now() - wzdxRegistryAt < UsdotWzdxRegistry.TTL_MS) return@withLock wzdxRegistry
+            val regUrl = UsdotWzdxRegistry.registryUrl() ?: return@withLock emptyMap()
+            val text = load(regUrl) ?: return@withLock null
+            val parsed = withContext(Dispatchers.Default) { UsdotWzdxRegistry.parse(text) }
+            wzdxRegistry = parsed
+            wzdxRegistryAt = now()
+            parsed
+        }
     }
 
     /** Japan's two steps: the current batch, then the files of the areas in [view]. */
@@ -94,7 +120,7 @@ class IncidentFetch(
     }
 
     private fun parse(feed: IncidentFeeds.Feed, url: String, body: String): List<RoadIncident> = when (feed.format) {
-        IncidentFeeds.Format.WZDX -> IncidentParsers.wzdx(body, feed.id, null, now())
+        IncidentFeeds.Format.WZDX, IncidentFeeds.Format.WZDX_REGISTRY -> IncidentParsers.wzdx(body, feed.id, null, now())
         IncidentFeeds.Format.OPEN511 -> IncidentParsers.open511(body, feed.id, null)
         IncidentFeeds.Format.CASTLE -> IncidentParsers.castleRock(url.substringAfterLast('/'), body, feed.id, null)
         IncidentFeeds.Format.DIGITRAFFIC -> IncidentParsers.digitraffic(body, null, now())
