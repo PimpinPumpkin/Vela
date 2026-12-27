@@ -153,6 +153,7 @@ internal object GooglePlaceLayers {
                 addStringProperty("name", l.text)
                 if (l.local.isNotEmpty()) addStringProperty("loc", (if (l.text.isEmpty()) "" else "\n") + l.local)
                 addNumberProperty("rank", l.size)
+                if (l.kind == GNameKind.CITY.name && l.look == "capital") addBooleanProperty("cap", true) // its ring ([CityRings])
                 addNumberProperty("sort", if (l.kind == GNameKind.CITY.name) townOrder(l.size, m.prominence, far) else sortBand(m.prominence))
                 addNumberProperty(indexProp, i)
                 when (l.kind) {

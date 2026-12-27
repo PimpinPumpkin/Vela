@@ -9,7 +9,7 @@ import kotlin.math.sinh
 enum class GNameKind { PLACE, STATION, CITY, HOOD, WATER, ISLAND, AREA }
 
 /**
- * A point name ready for the map. [look]: its icon (see [GPlaces.lookOf]). [lines]: the text in the phone's language, broken where Google breaks it, [local]:
+ * A point name ready for the map. [look]: its icon (see [GPlaces.lookOf]), "capital" for a national capital's name. [lines]: the text in the phone's language, broken where Google breaks it, [local]:
  * the lines in the place's own script; both empty where Google draws the icon alone. [title]: the whole name in one line. [size]: a town's importance as
  * the basemap ranks it (3 large to 10 small). [score]: how well known the place is among those that first show at the tile's zoom (from 0; 512 is a level).
  */
@@ -47,6 +47,8 @@ object GPlaces {
         3223, 3227, 3233, 3787, 3788, 3790, 3791, 3793,
     )
     private const val PLACES = 2185
+    /** A town that is its country's capital. */
+    private const val NATIONAL_CAPITAL = 1812
     private const val STATIONS = 1853
     /** Garages and lots Google's app does not show: none of 7 that had room, against 3 of 4 of the others. */
     private const val MINOR_PARKING = 3167
@@ -122,7 +124,7 @@ object GPlaces {
         val world = (1L shl t.z).toDouble()
         val far = kind == GNameKind.CITY && t.z <= FAR_TILES
         GPlace(
-            kind, when (kind) { GNameKind.STATION -> stationLook(n); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> "" },
+            kind, when (kind) { GNameKind.STATION -> stationLook(n); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> if (kind == GNameKind.CITY && NATIONAL_CAPITAL in n.type) "capital" else "" },
             oneLine, lines, local.map { it.text.trim() },
             Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + at[1] / t.extent.toDouble()) / world)))), (t.x + at[0] / t.extent.toDouble()) / world * 360 - 180,
             // Far out every town has nearly one rank; how well known it is (the style's number) says which name gets the room, and the second size is a step smaller.

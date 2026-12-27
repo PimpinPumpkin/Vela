@@ -48,6 +48,14 @@ class GPlacesTest {
         assertEquals("the numbers have moved", "mark-underground", look(1953, 5341, 2218))
     }
 
+    @Test fun `a national capital's name is marked`() {
+        val tile = TileWriter(6, 10, 24, extent = 4096)
+            .name(0, 581, 1805, 1811, 1812, at = intArrayOf(100, 100), first = listOf("Capital" to 5), rank = 19000, id = "0x4:0x1")
+            .name(0, 581, 1805, 1811, 1815, at = intArrayOf(900, 900), first = listOf("Other" to 5), rank = 18000, id = "0x4:0x2")
+            .tile()
+        assertEquals(listOf("capital", ""), GPlaces.of(tile).map { it.look })
+    }
+
     @Test fun `far out the better known town is placed first, whatever its rank`() {
         fun tile(z: Int) = GPlaces.of(
             TileWriter(z, 10, 24, extent = 4096)
