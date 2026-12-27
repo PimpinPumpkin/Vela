@@ -63,7 +63,8 @@ class QueenslandPoliceSourceTest {
         val site = Site("BRISBANE CITY", numbersJson(), divRatesJson(), stateRatesJson())
         val src = QueenslandPoliceSource(SafetyFetcher(site))
         val d = src.load(req(-27.4705, 153.0260)) as AreaData
-        assertEquals("Brisbane City Division", d.areaName)
+        assertEquals("Brisbane City", d.areaName)
+        assertEquals("police division", SafetyPageModels.levelNounOf(d.levelLabel!!))
         assertEquals(AreaUnit.PRECINCT, d.unit)
         assertEquals("Dec 2025 to Nov 2026", d.period)
         assertEquals("the Queensland rate", d.referenceName)

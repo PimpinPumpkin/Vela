@@ -94,7 +94,7 @@ class QueenslandPoliceSource(
             SafetyCategory.WEAPONS to sumRatePer1000(stateRates, "weapons_act"),
         )
         val period = "${SafetyScorer.monthLabel(dates.first())} to ${SafetyScorer.monthLabel(dates.last())}"
-        val areaName = titleCase(division) + " Division"
+        val areaName = titleCase(division)
         return AreaData(
             sourceId = id,
             areaName = areaName,
@@ -106,6 +106,8 @@ class QueenslandPoliceSource(
             period = period,
             generalTheft = true,
             compare = true,
+            // The page heads the figures "Police division: Cairns"; without this it calls a division a city.
+            levelLabel = "police division level",
         )
     }
 
