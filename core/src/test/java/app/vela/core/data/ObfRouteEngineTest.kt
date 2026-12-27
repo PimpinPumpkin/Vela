@@ -10,6 +10,19 @@ import org.junit.Test
  *  never drift silently - a wrong type here mis-speaks or SILENCES a turn (CONTINUE is
  *  voice-silent in NavEngine). */
 class ObfRouteEngineTest {
+    // A 32-bit process classifies as low-RAM; it froze planning routes while the offline router was
+    // allowed 256 MB of a ~480 MB heap. Fails against the old fixed budget.
+    @Test fun `a constrained phone gives the offline router a smaller memory budget`() {
+        val lowRam = LowRamMode.classify(isLowRamDevice = false, heapClassMb = 256, totalRamMb = 3566, is32Bit = true)
+        assertEquals(true, lowRam)
+        assertEquals(ObfRouteEngine.LOW_RAM_MEMORY_MB, ObfRouteEngine.routeMemoryMb(lowRam))
+        assertEquals(true, ObfRouteEngine.routeMemoryMb(lowRam) <= 96)
+        assertEquals(256, ObfRouteEngine.routeMemoryMb(false))
+        // Offline, the on-device route is the only answer: a larger budget so it does not fail outright.
+        assertEquals(ObfRouteEngine.LOW_RAM_SOLE_MEMORY_MB, ObfRouteEngine.routeMemoryMb(lowRam, soleAnswer = true))
+        assertEquals(true, ObfRouteEngine.routeMemoryMb(lowRam, soleAnswer = true) in 97..255)
+        assertEquals(256, ObfRouteEngine.routeMemoryMb(false, soleAnswer = true))
+    }
 
     private fun t(v: Int): TurnType = TurnType.valueOf(v, false)
 
