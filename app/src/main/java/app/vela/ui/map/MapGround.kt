@@ -293,7 +293,7 @@ internal object MapGround {
         roads(style, dark)
         lines(style, TUNNELS, r.color(if (dark) DarkGround.TUNNEL else LightGround.TUNNEL))
         lines(style, TUNNEL_EDGES, r.color(if (dark) DarkGround.TUNNEL_EDGE else LightGround.TUNNEL_EDGE))
-        edges(style, dark, land, edges)
+        browseEdges(style, dark, land, edges)
         rails(style, dark)
         if (dark) footprints(style, r.expression(DarkGround.BUILDING_FILL), r.expression(DarkGround.BUILDING_OUTLINE), DarkGround.BUILDING, DarkGround.BUILDING_EDGE)
         else footprints(style, r.color(LightGround.BUILDING), r.color(LightGround.BUILDING_EDGE), LightGround.BUILDING, LightGround.BUILDING_EDGE)
@@ -322,7 +322,7 @@ internal object MapGround {
 
     /** The road edges: a hairline that comes in with the road's size, so a wide view keeps clean lines. Service
      *  roads have none: an edge round a 2 dp alley is all edge. */
-    private fun edges(style: StyleLayers, dark: Boolean, land: Expression, on: Boolean) {
+    private fun browseEdges(style: StyleLayers, dark: Boolean, land: Expression, on: Boolean) {
         val street = if (dark) DarkGround.EDGE_STREET else LightGround.EDGE_STREET
         val highway = if (dark) DarkGround.EDGE_HIGHWAY else LightGround.EDGE_HIGHWAY
         fun edge(ids: List<String>, color: Expression, vararg opacity: Pair<Float, Float>) = ids.forEach {
