@@ -100,6 +100,10 @@ internal object GooglePlaceLayers {
             Expression.FormatOption.formatFontScale(0.9)),
     )
 
+    /** A basemap's text size as another layer can take it: a getter hands an expression over as raw JSON, which the setter refuses. */
+    internal fun takenSize(size: PropertyValue<Float>): PropertyValue<*> =
+        if (size.isExpression) PropertyFactory.textSize(checkNotNull(size.expression)) else size
+
     /** The empty source and its layers, on a style that has none. */
     fun add(style: Style, ambient: String) {
         if (style.getSource(SRC) != null) return
@@ -112,15 +116,15 @@ internal object GooglePlaceLayers {
             PropertyFactory.textField(text()), PropertyFactory.symbolSortKey(Expression.get("sort")),
             PropertyFactory.textFont(arrayOf(FONT)), PropertyFactory.textSize(NAME_SP), PropertyFactory.textHaloWidth(1.1f), PropertyFactory.textMaxWidth(12f),
         )
-        // Each wears the type of the basemap's names it stands in for, so nothing changes size where Google's tiles end.
+        // Each wears the face of the basemap's names it stands in for; towns and neighborhoods take Google's sizes ([GoogleNameSizes]).
         fun SymbolLayer.like(id: String, vararg also: PropertyValue<*>) = apply {
-            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching { setProperties(*arrayOf(b.textFont, b.textSize, b.textLetterSpacing, b.textTransform).map(::worn).toTypedArray()) } }
+            (style.getLayer(id) as? SymbolLayer)?.let { b -> runCatching { setProperties(*arrayOf(b.textFont, takenSize(b.textSize), b.textLetterSpacing, b.textTransform).map(::worn).toTypedArray()) } }
             setProperties(*also)
         }
         val big = Expression.lte(Expression.get("rank"), Expression.literal(5))
         val cities = layer(CITY, GNameKind.CITY.name).like("label_city").apply { setFilter(Expression.all(checkNotNull(filter), big)) }
-        val towns = layer(TOWN, GNameKind.CITY.name).like("label_town").apply { setFilter(Expression.all(checkNotNull(filter), Expression.not(big))) }
-        val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other")
+        val towns = layer(TOWN, GNameKind.CITY.name).like("label_town", PropertyFactory.textSize(GoogleNameSizes.town())).apply { setFilter(Expression.all(checkNotNull(filter), Expression.not(big))) }
+        val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other", PropertyFactory.textSize(GoogleNameSizes.hood()))
         val waters = layer(WATER, GNameKind.WATER.name, GNameKind.ISLAND.name).like(BASE_WATER[0])
         fun badge(id: String, kind: String, font: String, sp: Float, left: Boolean, rise: Float = 0f) = layer(id, kind).withProperties(
             PropertyFactory.iconImage(if (id == STATION) Expression.switchCase(Expression.has("sign"), Expression.get("sign"), StationBadges.image()) else Expression.get("icon")), PropertyFactory.iconSize(1f),
