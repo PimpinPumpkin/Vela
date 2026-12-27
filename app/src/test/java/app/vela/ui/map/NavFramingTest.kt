@@ -39,10 +39,12 @@ class NavFramingTest {
         assertFalse(NavFraming.nearTurn(true, 100.0, 27.8))
         assertFalse(NavFraming.nearTurn(true, Double.NaN, 5.0))
         // The step is done before the corner: held until the car is past it.
-        assertTrue(NavFraming.throughTurn(340.0, 365.0))
-        assertTrue(NavFraming.throughTurn(370.0, 365.0))
-        assertFalse(NavFraming.throughTurn(380.0, 365.0))
-        assertFalse(NavFraming.throughTurn(100.0, Double.NaN))
+        assertTrue(NavFraming.throughTurn(340.0, 365.0, 11.0))
+        assertTrue(NavFraming.throughTurn(370.0, 365.0, 11.0))
+        assertFalse(NavFraming.throughTurn(380.0, 365.0, 11.0))
+        assertFalse(NavFraming.throughTurn(340.0, 365.0, 27.8))
+        assertFalse(NavFraming.throughTurn(100.0, 365.0, 11.0))
+        assertFalse(NavFraming.throughTurn(100.0, Double.NaN, 11.0))
     }
 
     @Test fun `the camera aims ahead by the padding MapLibre is not given`() {

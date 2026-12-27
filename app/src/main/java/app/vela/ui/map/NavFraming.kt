@@ -49,7 +49,8 @@ internal object NavFraming {
     const val TURN_PAST_M = 8.0
 
     /** Whether the car at [progressM] along the route is still going through the turn at [turnAtM] (NaN with none). */
-    fun throughTurn(progressM: Double, turnAtM: Double): Boolean = progressM < turnAtM + TURN_PAST_M
+    fun throughTurn(progressM: Double, turnAtM: Double, speedMps: Double): Boolean =
+        speedMps <= TURN_MAX_MPS && progressM > turnAtM - TURN_NEAR_M && progressM < turnAtM + TURN_PAST_M
 
     /** The most top padding MapLibre is given. Above it MapLibre holds the pitch under a ceiling (about 50 degrees at 0.45),
      *  so for the rest the camera aims ahead of the car instead ([leadMeters]). */
