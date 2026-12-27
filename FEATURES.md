@@ -9,6 +9,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   exit numbers.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
+- Pedestrian streets and bus-only streets are drawn like service roads, so a street closed to cars
+  is not missing from the map.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
   Google, or Both. Without Google it draws Vela data and keeps the pick for when Google is back.
 - Vela data shows a business listed at several points once, and leaves out a business that only
