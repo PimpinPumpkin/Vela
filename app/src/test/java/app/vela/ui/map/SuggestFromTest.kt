@@ -17,13 +17,16 @@ class SuggestFromTest {
 
     @Test fun `a view left over a town nearby looks around the user`() {
         assertEquals(SuggestFrom.Window(davis, SuggestFrom.AROUND_YOU_M), window(sacramento))
-        // A wider view keeps its height.
-        assertEquals(SuggestFrom.Window(davis, 60_000.0), window(sacramento, spanM = 60_000.0))
+        // Whatever the view's own height, which is of somewhere else.
+        assertEquals(SuggestFrom.Window(davis, SuggestFrom.AROUND_YOU_M), window(sacramento, spanM = 60_000.0))
+        assertEquals(SuggestFrom.Window(davis, SuggestFrom.AROUND_YOU_M), window(sacramento, spanM = 1_500.0))
     }
 
-    @Test fun `a view with the user in it keeps its height around them`() {
-        assertEquals(SuggestFrom.Window(davis, 6_000.0), window(LatLng(38.55, -121.75), inView = true))
-        assertEquals(SuggestFrom.Window(davis, 6_000.0), window(LatLng(38.55, -121.75), inView = true, byHand = true))
+    @Test fun `a view with the user in it keeps its height around them, up to a town's`() {
+        assertEquals(SuggestFrom.Window(davis, 1_500.0), window(LatLng(38.55, -121.75), spanM = 1_500.0, inView = true))
+        assertEquals(SuggestFrom.Window(davis, 1_500.0), window(LatLng(38.55, -121.75), spanM = 1_500.0, inView = true, byHand = true))
+        // Zoomed out to a region, the nearest branch is still the one meant.
+        assertEquals(SuggestFrom.Window(davis, SuggestFrom.AROUND_YOU_M), window(LatLng(38.55, -121.75), spanM = 100_000.0, inView = true))
     }
 
     @Test fun `a view the user dragged to, another city, no fix or the dial off keep the view`() {
@@ -31,7 +34,7 @@ class SuggestFromTest {
         assertEquals(SuggestFrom.Window(sf, 6_000.0), window(sf))
         assertEquals(SuggestFrom.Window(sacramento, 6_000.0), window(sacramento, you = null))
         assertEquals(SuggestFrom.Window(sacramento, 6_000.0), window(sacramento, on = false))
-        assertEquals(SuggestFrom.Window(davis, null), window(null, spanM = null))
+        assertEquals(SuggestFrom.Window(davis, SuggestFrom.AROUND_YOU_M), window(null, spanM = null))
     }
 
     @Test fun `a drag counts while the map stays where it ended, for a while`() {

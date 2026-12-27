@@ -68,6 +68,9 @@ object SuggestDials {
      *  `suggestFromYou`, 0 looks around the view. */
     fun fromYou(t: TuneRead = AppTune::value): Boolean = t.switch("suggestFromYou", true)
 
+    /** The window's height around the user. Dial `suggestAroundKm`, 2 to 100 km. */
+    fun aroundM(t: TuneRead = AppTune::value): Double = t.dial("suggestAroundKm", SuggestFrom.AROUND_YOU_M / 1000).coerceIn(2.0, 100.0) * 1000
+
     /** ...unless the user dragged the map there this recently. Dial `suggestDragMin`, 0 to 120 minutes. */
     fun dragMs(t: TuneRead = AppTune::value): Long = (t.dial("suggestDragMin", DRAG_MIN).coerceIn(0.0, 120.0) * 60_000).toLong()
 }

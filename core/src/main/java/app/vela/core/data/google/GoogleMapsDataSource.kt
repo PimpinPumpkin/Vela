@@ -380,7 +380,10 @@ class GoogleMapsDataSource @Inject constructor(
             }
         } else emptyList()
         // The nearby page leads a kind of place; after a name, its rows follow Google's pages.
-        val places = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
+        val listed = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
+        // Google pads a chain's list with other places of its kind, and by distance the café next
+        // door led "starbucks" (BrandFirst).
+        val places = if (byName) listed else app.vela.core.search.BrandFirst.order(what, listed, cal)
         // A misspelled name ("nepture oyster") can come back with no place and the query as Google
         // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
         corrected?.takeIf { places.isEmpty() && first.isEmpty() && unlocated.isEmpty() }?.let { fixed ->

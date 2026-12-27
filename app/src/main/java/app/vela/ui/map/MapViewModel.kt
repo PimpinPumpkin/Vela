@@ -2583,7 +2583,7 @@ class MapViewModel @Inject constructor(
         if (t.length < 4 || app.vela.core.data.OfflineAddressStore.looksLikeAddress(term)) return emptyList()
         fun starts(p: Place) = app.vela.core.util.PlaceNames.normalized(p.name).startsWith(t)
         if (far.any(::starts)) return emptyList()
-        val home = runCatching { dataSource.suggest(term, me, 20_000.0) }.getOrNull()?.places.orEmpty()
+        val home = runCatching { dataSource.suggest(term, me, SuggestDials.aroundM()) }.getOrNull()?.places.orEmpty()
         return home.filter(::starts).take(3)
     }
 
@@ -2904,7 +2904,7 @@ class MapViewModel @Inject constructor(
         val you = plausibleBias(_state.value.myLocation)
         val inView = vp != null && you != null && you.lat in vp[0]..vp[2] && you.lng in vp[1]..vp[3]
         val byHand = SuggestFrom.byHand(view, span, draggedTo, android.os.SystemClock.elapsedRealtime() - draggedAtMs, SuggestDials.dragMs())
-        return SuggestFrom.window(view, span, you, inView, byHand, SuggestDials.fromYou())
+        return SuggestFrom.window(view, span, you, inView, byHand, SuggestDials.fromYou(), SuggestDials.aroundM())
     }
 
     /** Map settled after a user pan: offer "Search this area" while results show. */

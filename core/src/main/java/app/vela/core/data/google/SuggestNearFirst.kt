@@ -19,7 +19,8 @@ import app.vela.core.util.PlaceNames
  *
  * Every place row carries its location. A chain is a name two or more rows carry. Its rows
  * (that name, or the name with only describing words added: "Starbucks" and "Starbucks Coffee
- * Company", or the typed name itself: "Bank of America" and "Bank of America Financial Center")
+ * Company", the typed name itself: "Bank of America" and "Bank of America Financial Center", or
+ * a branch named for its town: "McDonalds South Davis")
  * trade places within the slots they hold: the near ones by distance, then the far ones in
  * Google's order, since two far towns of one name are ranked by which is meant ("paris"). Rows on
  * one site ([SITE_M]) keep Google's order, so a store stays ahead of its own pharmacy. Rows of
@@ -65,7 +66,10 @@ object SuggestNearFirst {
         if (chains.isEmpty()) return rows
         val typed = PlaceNames.normalized(query)
         val chainOf = rows.indices.map { i ->
-            chains.firstOrNull { ch -> keys[i] == ch || sameChain(keys[i], ch) || (byDistance && keys[i] == typed && ch.startsWith("$typed ")) }
+            chains.firstOrNull { ch ->
+                keys[i] == ch || sameChain(keys[i], ch) ||
+                    (byDistance && (keys[i] == typed && ch.startsWith("$typed ") || namedForTown(keys[i], ch, rows[i].address)))
+            }
         }
         val out = rows.toMutableList()
         for (ch in chains) {
@@ -95,6 +99,21 @@ object SuggestNearFirst {
         val parts = address?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: return false
         return parts.size == 1 || (parts.size == 2 && parts[0].length <= 3 && parts[0].all { it.isUpperCase() })
     }
+
+    /** [name] is the chain's name with the town of its own address added ("McDonalds South Davis",
+     *  on Chiles Road, Davis), and besides it only a direction. */
+    private fun namedForTown(name: String, chain: String, address: String?): Boolean {
+        if (!name.startsWith("$chain ")) return false
+        val parts = address?.split(',')?.map { PlaceNames.normalized(it) }?.filter { it.isNotEmpty() } ?: return false
+        val added = name.removePrefix("$chain ")
+        // After the street: the street's own name is no town.
+        return parts.drop(1).any { town ->
+            " $added ".contains(" $town ") &&
+                " $added ".replace(" $town ", " ").split(' ').all { it.isEmpty() || it in DIRECTIONS }
+        }
+    }
+
+    private val DIRECTIONS = setOf("north", "south", "east", "west", "central", "downtown", "midtown", "uptown")
 
     /** [name] is the chain's name with only describing words added, none of which names an area or
      *  a street ("Starbucks Plaza" is not a branch of "Starbucks"). Both are normalized. */

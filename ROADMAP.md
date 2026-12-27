@@ -914,6 +914,8 @@ Each says what a check would look at. Take one off the list when it has been see
 - A chain's branches in the suggestions nearest first, ahead of the far ones Google adds (SPEC 5.6,
   `SuggestNearFirst`, dials `suggestNearFirst` and `suggestNearest`): checked by
   `SearchSpotCheckTest`. On a phone behind a VPN, and in the car's search.
+- A chain's own branches first in its results (SPEC 5.6, `BrandFirst`, dial `brandFirst`): "navigate to
+  starbucks" by voice beside another coffee shop, on the phone and in the car.
 - A name search without Google asking Photon beside Vela's own places, Photon's first hit and its
   hits named as typed leading the list (#1151, SPEC 5.6, Without Google, dial `openNameLead`), and
   a far city named as typed opening on its own, framed whole (`OpenFarName`, dials
