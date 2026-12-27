@@ -1106,6 +1106,9 @@ the page fills it after load, and a small stub sits beside it.
   category, 150 m to 4,000 km away. An answer that would need over 140 km/h along the straight line,
   "no road" and a day or more show nothing, and so does a failure. None is asked under Low data or
   with the switch off.
+  With walking the way last picked in the directions (`travel_mode`), the line shows a walking person
+  and the minutes on foot from `routed-foot` instead, asked for up to 30 km (`MAX_WALK_M`) and kept
+  apart from the drive's answer.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a

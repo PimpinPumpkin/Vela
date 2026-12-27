@@ -35,17 +35,20 @@ object DriveEta {
     /** Nearer than this nobody drives. */
     const val MIN_M = 150.0
 
+    /** Farther than this in a straight line no walk is asked for. */
+    const val MAX_WALK_M = 30_000.0
+
     private const val CACHE_SIZE = 32
     private val json = Json { ignoreUnknownKeys = true }
     private val cache = object : LinkedHashMap<String, Double>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Double>?) = size > CACHE_SIZE
     }
 
-    /** The key an answer is kept under: [placeId] and the [origin]'s cell. */
-    fun key(placeId: String, origin: LatLng): String {
+    /** The key an answer is kept under: [placeId], the [origin]'s cell, and whether it is a walk. */
+    fun key(placeId: String, origin: LatLng, onFoot: Boolean = false): String {
         val latStep = CELL_M / 111_320.0
         val lngStep = latStep / cos(Math.toRadians(origin.lat)).coerceAtLeast(0.01)
-        return placeId + "|" + floor(origin.lat / latStep).toLong() + "|" + floor(origin.lng / lngStep).toLong()
+        return placeId + "|" + floor(origin.lat / latStep).toLong() + "|" + floor(origin.lng / lngStep).toLong() + if (onFoot) "|walk" else ""
     }
 
     /** The answer kept for [key], [NO_ROAD] included. */
@@ -53,8 +56,9 @@ object DriveEta {
 
     fun keep(key: String, seconds: Double) { synchronized(cache) { cache[key] = seconds } }
 
-    /** Whether a drive from [origin] to [dest] is worth asking for. */
-    fun worthAsking(origin: LatLng, dest: LatLng): Boolean = origin.distanceTo(dest) in MIN_M..MAX_DRIVE_M
+    /** Whether a drive from [origin] to [dest], or a walk with [onFoot], is worth asking for. */
+    fun worthAsking(origin: LatLng, dest: LatLng, onFoot: Boolean = false): Boolean =
+        origin.distanceTo(dest) in MIN_M..(if (onFoot) MAX_WALK_M else MAX_DRIVE_M)
 
     /** [seconds] when it can be a road between the two points, else [NO_ROAD]. A ferry's slower time passes. */
     fun accepted(origin: LatLng, dest: LatLng, seconds: Double): Double =

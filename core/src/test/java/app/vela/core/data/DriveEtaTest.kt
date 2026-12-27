@@ -31,6 +31,13 @@ class DriveEtaTest {
         assertEquals(DriveEta.NO_ROAD, DriveEta.accepted(davis, sacramento, 0.0), 0.0)
     }
 
+    @Test fun aWalkHasItsOwnAnswerAndIsAskedForOnlyInReach() {
+        assertNotEquals(DriveEta.key("a", davis), DriveEta.key("a", davis, onFoot = true))
+        assertTrue(DriveEta.worthAsking(davis, sacramento, onFoot = true))
+        assertFalse(DriveEta.worthAsking(davis, LatLng(37.7793, -122.4193), onFoot = true))
+        assertTrue(DriveEta.worthAsking(davis, LatLng(37.7793, -122.4193)))
+    }
+
     @Test fun minutesAreWholeAndMissingWhereThereIsNoTime() {
         assertEquals(1, DriveEta.minutes(10.0))
         assertEquals(22, DriveEta.minutes(1_300.0))

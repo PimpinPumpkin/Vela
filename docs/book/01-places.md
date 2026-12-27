@@ -43,7 +43,8 @@ address, phone, website or hours copies it.
 
 The line under the rating starts with a car and the minutes the drive from where you are takes. The
 open router answers that, not Google, without traffic; the route chooser, which knows the traffic,
-may say more. It is asked once per place, and again only once you are a few streets away.
+may say more. It is asked once per place, and again only once you are a few streets away. When walking
+is the way you picked last in the directions, a walking person and the minutes on foot stand there.
 
 The photo strip at the top of the sheet asks Google for each photo at its tile's size, about
 540 px wide on a phone, where the gallery reply's own size is 1024. A full-screen photo loads at
