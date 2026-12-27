@@ -7183,6 +7183,13 @@ when the feature ids match. Two requests at most.
   the point searched is kept only when its name is the query as typed (`OfflineFar.keep`): a loose
   match on another continent led the list when nothing near matched, and a city downloaded for a
   trip is still found by its name.
+- In a search answered online, addresses from the phone's own data (`OwnAddresses`) lead only for
+  a typed house number, and one farther than `offlineFarKm` stays only as an exact house that no
+  answered row is. Text with a street word and no house number may be a place's name ("16th St
+  Mission station"): the store drops words until some street matches, so its rows are listed after
+  the answer, and only when the whole text names their street and no answered row is that street. The rows
+  Google's autocomplete answers with take the phone's own addresses by the same rule.
+  In a search of the phone's own data such text lists places first when one has every typed word.
 - A typed address is searched over at least `ADDRESS_SEARCH_SPAN_M` (40 km). When no matching
   result lies that near the view, the suggest request geocodes it. Matching rows lead, by
   `AddressQuery.score` (a point per typed street word, minus one for a different direction or

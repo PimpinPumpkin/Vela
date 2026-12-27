@@ -620,10 +620,14 @@ class OfflineAddressStore @Inject constructor(
             app.vela.core.util.SerbianScript.cyrillic(normalizeStreet(street))?.split(' ')?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
 
         /** Whether the addresses [lookup] found for [query] are listed ahead of its [places]: always
-         *  for one that reads as an address, and for a name and a number unless one of the places
-         *  has that very name and number ("Pier 39"). */
+         *  for a house number on a street; for a street word with no house number, and for a name
+         *  and a number, unless one of the places has every typed word ("16th St Mission", "Pier 39"). */
         fun leads(query: String, places: List<Place>): Boolean {
-            if (looksLikeAddress(query)) return true
+            if (app.vela.core.util.AddressQuery.parse(query) != null) return true
+            if (looksLikeAddress(query)) {
+                val typed = wordsOf(normalizeStreet(query.substringBefore(',')))
+                return places.none { wordsOf(normalizeStreet(it.name)).containsAll(typed) }
+            }
             if (app.vela.core.util.AddressQuery.numberLast(query) == null) return false
             val typed = wordsOf(query.substringBefore(','))
             return places.none { wordsOf(it.name).containsAll(typed) }

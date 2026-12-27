@@ -1735,7 +1735,9 @@ class MapViewModel @Inject constructor(
                                 (carries(g) || g.name.contains(houseNo) || g.address?.contains(houseNo) == true)
                         }
                     }
-                    val addrLead = localAddrs
+                    // A street alone does not lead: the text may be a place's name (OwnAddresses).
+                    val own = app.vela.core.search.OwnAddresses.around(term, localAddrs, googleRows, near, SUGGEST_NEAR_M / 1000.0)
+                    val addrLead = own.lead
                         .filter { p -> near == null || p.location.distanceTo(near) <= SUGGEST_NEAR_M }
                         .filter { p -> !coveredByGoogle(p) }
                     val localPlaces = _state.value.localSuggestions.mapNotNull { it.place }
@@ -1744,7 +1746,7 @@ class MapViewModel @Inject constructor(
                     // Looking far away and nothing here starts with the typed name: the place you
                     // mean is probably near you (user 2026-09-22), so its rows lead.
                     val home = homeSuggestions(term, near, autoPlaces)
-                    val deduped = (addrLead + searched + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } }).filterNot {
+                    val deduped = (addrLead + searched + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } } + own.after).filterNot {
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
                     _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3)) }
@@ -3506,6 +3508,9 @@ class MapViewModel @Inject constructor(
                             else (geocoded + res.places).none { g -> g.location.distanceTo(a.location) < 120.0 && carries(g) }
                         }
                     } else emptyList()
+                    // Text with no house number may be a place's name ("16th St Mission station"),
+                    // which a street from the phone's data must not lead (OwnAddresses).
+                    val own = app.vela.core.search.OwnAddresses.around(q, localAddrs, geocoded + res.places, near, app.vela.core.search.OfflineFar.maxKm())
                     // NEARBY MERGE (user 2026-07-18): even with pagination, Google's keyless
                     // ranking is prominence-heavy over the whole viewport, so a modest place
                     // right next to the user can miss every page of a category search. The
@@ -3532,13 +3537,13 @@ class MapViewModel @Inject constructor(
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
                     if (viewBox != null) android.util.Log.i("VelaSearch", "this area: ${shownPlaces.size} of ${res.places.size} result(s) are in the view")
                     val google = addressFirst(geocoded, shownPlaces, near, ::carries)
-                    val listed = localAddrs + google + shownExtra + (if (viewBox == null) unlocatedShown else emptyList())
+                    val listed = own.lead + google + own.after + shownExtra + (if (viewBox == null) unlocatedShown else emptyList())
                     // "Include places opening soon": Google's open now answer joins when too few pass,
                     // inside the view this search was narrowed to, ranked as this answer was.
                     soonAsked = null
                     narrowedTo = viewBox
                     val soon = if (soonFor != null && !refused) openSoonJoin(q, near, spanM, listed, spread = app.vela.core.search.SearchKind.isKindQuery(q)) { extra ->
-                        localAddrs + app.vela.core.search.OpenSoon.join(google, extra, viewBox, rank = !res.nameOrder, after = shownExtra)
+                        own.lead + app.vela.core.search.OpenSoon.join(google, extra, viewBox, rank = !res.nameOrder, after = own.after + shownExtra)
                     } else null
                     if (soon != null && soon.kept == 0) {
                         android.widget.Toast.makeText(appContext, R.string.search_open_now_none, android.widget.Toast.LENGTH_LONG).show()
@@ -3566,7 +3571,7 @@ class MapViewModel @Inject constructor(
                     // "Navigate to X": the top hit is the destination, straight into the chooser.
                     if (openDirectionsOnResult) {
                         openDirectionsOnResult = false
-                        (localAddrs + addressFirst(geocoded, res.places, near, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
+                        (own.lead + addressFirst(geocoded, res.places, near, ::carries) + own.after).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
                     } else landmarkTop?.let { top ->
                         val s = _state.value
                         // A city, a state or a country is framed whole, as Google flies to it (OpenFarName.frame).
