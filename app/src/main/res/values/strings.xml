@@ -1004,6 +1004,17 @@
     <string name="guide_award_mark" translatable="false">Gault&amp;Millau %1$s/20</string>
     <string name="guide_award_laliste" translatable="false">La Liste %1$s/100</string>
     <string name="guide_award_crowns_plus">5 crowns plus</string>
+    <string name="guide_award_name_michelin" translatable="false">MICHELIN Guide</string>
+    <string name="guide_award_michelin_bib" translatable="false">Bib Gourmand</string>
+    <string name="guide_award_michelin_selected">Selected</string>
+    <string name="guide_award_michelin_starred">Starred</string>
+    <plurals name="guide_award_michelin_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <string name="guide_award_since">since %1$s</string>
+    <string name="guide_award_no_year">year not given</string>
+    <string name="guide_award_as_of">From %1$s, %2$s</string>
     <plurals name="guide_award_crowns">
         <item quantity="one">%1$d crown</item>
         <item quantity="other">%1$d crowns</item>
@@ -1019,6 +1030,8 @@
         <item quantity="one">%1$d toque</item>
         <item quantity="other">%1$d toques</item>
     </plurals>
+    <string name="settings_guide_michelin">MICHELIN stars</string>
+    <string name="settings_guide_michelin_hint">Shows the stars or Bib Gourmand that Wikidata and OpenStreetMap record for a restaurant, with the year they give. From a list that comes with the app; nothing is sent.</string>
     <string name="settings_guide_gault_millau">Gault&amp;Millau scores</string>
     <string name="settings_guide_gault_millau_hint">A restaurant\'s score, toques and guide year on its page, in about 20 countries (not the US or Canada). Asks the guide for the restaurants around it, once a month.</string>
     <string name="settings_guide_la_liste">La Liste scores</string>

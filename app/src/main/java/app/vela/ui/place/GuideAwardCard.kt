@@ -4,6 +4,8 @@ import app.vela.core.guide.GaultMillau
 import app.vela.core.guide.GaultMillauAward
 import app.vela.core.guide.LaListe
 import app.vela.core.guide.LaListeAward
+import app.vela.core.guide.Michelin
+import app.vela.core.guide.MichelinEntry
 
 /**
  * The pure half of the restaurant guide award card (SPEC, Restaurant guide awards): which lines the card holds, where the guide year goes and the
@@ -11,7 +13,7 @@ import app.vela.core.guide.LaListeAward
  * of every text color are pinned by `GuideAwardCardTest`.
  */
 internal object GuideAwardCard {
-    enum class Guide { GAULT_MILLAU, LA_LISTE }
+    enum class Guide { MICHELIN, GAULT_MILLAU, LA_LISTE }
 
     /** What the guide gave the restaurant beside its score. */
     sealed interface Honor {
@@ -19,21 +21,37 @@ internal object GuideAwardCard {
         data object GoldToques : Honor
         data class Crowns(val count: Int) : Honor
         data object CrownsPlus : Honor
+        /** [count] 1 to 3, or 0 where the source says starred and gives no count. */
+        data class Stars(val count: Int) : Honor
+        data object BibGourmand : Honor
+        data object Selected : Honor
     }
+
+    /** Where a MICHELIN line comes from and how old it is: the source, the month the table was built and whether [Line.year] is the first year held. */
+    data class Origin(val openStreetMap: Boolean, val asOf: String, val since: Boolean)
 
     /** One tap target of the card: the guide, its score text ("15.5" or "97.0"), the honor (null for none), the year to print on
      *  the line itself (null when the footer carries it or none is known) and the page the tap opens (null with Hide external links). */
-    data class Line(val guide: Guide, val score: String, val honor: Honor?, val year: Int?, val url: String?)
+    data class Line(val guide: Guide, val score: String, val honor: Honor?, val year: Int?, val url: String?, val origin: Origin? = null)
 
     /** The lines in card order (Gault&Millau, then La Liste) and the footer year; [footerYear] is null when no footer is drawn. */
     data class Plan(val lines: List<Line>, val footerYear: Int?) {
-        /** "2027 guides" for two lines, "2027 guide" for one. */
-        val footerPlural: Boolean get() = lines.size > 1
+        /** "2027 guides" for two lines, "2027 guide" for one; a MICHELIN line prints its own year and does not count. */
+        val footerPlural: Boolean get() = lines.count { it.guide != Guide.MICHELIN } > 1
     }
 
     /** The card for the guides that matched; null when none did (no card at all). [linksOn] false drops every link. */
-    fun plan(gm: GaultMillauAward?, ll: LaListeAward?, linksOn: Boolean = true): Plan? {
+    fun plan(gm: GaultMillauAward?, ll: LaListeAward?, linksOn: Boolean = true, michelin: MichelinEntry? = null, asOf: String = ""): Plan? {
         val raw = buildList {
+            if (michelin != null) {
+                val honor = when {
+                    michelin.bib -> Honor.BibGourmand
+                    michelin.selected -> Honor.Selected
+                    else -> Honor.Stars(michelin.stars)
+                }
+                val origin = Origin(Michelin.fromOpenStreetMap(michelin.ref), asOf, michelin.since)
+                add(Line(Guide.MICHELIN, "", honor, michelin.year, Michelin.sourceUrl(michelin.ref)?.takeIf { linksOn }, origin))
+            }
             if (gm != null) {
                 val honor = when {
                     gm.toques >= 6 -> Honor.GoldToques
@@ -62,13 +80,20 @@ internal object GuideAwardCard {
      * there is no year text.
      */
     internal fun placeYears(lines: List<Line>): Plan {
-        val years = lines.map { it.year }
+        val years = lines.filter { it.guide != Guide.MICHELIN }.map { it.year }
         val shared = years.firstOrNull()?.takeIf { y -> years.all { it == y } }
-        return if (shared != null) Plan(lines.map { it.copy(year = null) }, shared) else Plan(lines, null)
+        return if (shared != null) Plan(lines.map { if (it.guide == Guide.MICHELIN) it else it.copy(year = null) }, shared) else Plan(lines, null)
     }
 
     /** One line of the card from its resolved pieces: "Gault&Millau 15.5/20 · 3 toques · 2026 guide". */
     fun lineText(title: String, honor: String?, year: String?): String = listOfNotNull(title, honor, year).joinToString(" · ")
+
+    /** "December 2026" from the table's "2026-12"; the text itself when it is no month. */
+    fun monthText(asOf: String, locale: java.util.Locale): String {
+        val m = Regex("(20\\d\\d)-(0[1-9]|1[0-2])").matchEntire(asOf) ?: return asOf
+        val month = java.time.Month.of(m.groupValues[2].toInt()).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale)
+        return "$month ${m.groupValues[1]}"
+    }
 
     /** Card colors as ARGB ints. Dark serves the dark and the AMOLED theme (the fill is its own, so the black page behind changes nothing). */
     data class Palette(val fill: Int, val border: Int, val text: Int, val footer: Int, val icon: Int)

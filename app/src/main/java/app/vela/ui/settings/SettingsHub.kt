@@ -392,6 +392,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_load_photos to SettingsSection.PLACES,
     R.string.settings_hide_adult to SettingsSection.PLACES,
     R.string.settings_hide_external_links to SettingsSection.PLACES,
+    R.string.settings_guide_michelin to SettingsSection.PLACES,
     R.string.settings_guide_gault_millau to SettingsSection.PLACES,
     R.string.settings_guide_la_liste to SettingsSection.PLACES,
     // Navigation

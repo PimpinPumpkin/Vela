@@ -57,6 +57,8 @@ import app.vela.core.guide.GaultMillauStore
 import app.vela.core.guide.LaListeAward
 import app.vela.core.guide.LaListeClient
 import app.vela.core.guide.LaListeStore
+import app.vela.core.guide.Michelin
+import app.vela.core.guide.MichelinEntry
 import app.vela.core.model.Place
 import app.vela.ui.HideExternalLinks
 import app.vela.ui.dpadHighlight
@@ -68,11 +70,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Restaurant guide awards on a restaurant's page (SPEC, Restaurant guide awards): Gault&Millau's score and La Liste's. Each guide
- * has its own switch (Settings > Places, on by default), its cache on the phone and its gate: nothing is asked offline, in low
- * data mode, for a place that is no restaurant, or where the guide has no restaurants.
+ * Restaurant guide awards on a restaurant's page (SPEC, Restaurant guide awards): the MICHELIN distinction from a table on the
+ * phone, Gault&Millau's score and La Liste's. Each guide has its own switch (Settings > Places, on by default), and the two that
+ * are asked have their cache on the phone and their gate: nothing is asked offline, in low data mode, for a place that is no
+ * restaurant, or where the guide has no restaurants.
  */
 object GuideAwards {
+    val michelin = mutableStateOf(true)
     val gaultMillau = mutableStateOf(true)
     val laListe = mutableStateOf(true)
     private var dir: File? = null
@@ -81,9 +85,15 @@ object GuideAwards {
     private val llClient: LaListeClient by lazy { LaListeClient(store = LaListeStore(dir?.let { File(it, "laliste_cities.json") })) }
 
     fun init(context: Context) {
+        michelin.value = prefs(context).getBoolean(KEY_MI, true)
         gaultMillau.value = prefs(context).getBoolean(KEY_GM, true)
         laListe.value = prefs(context).getBoolean(KEY_LL, true)
         dir = context.cacheDir
+    }
+
+    fun setMichelin(context: Context, value: Boolean) {
+        michelin.value = value
+        prefs(context).edit().putBoolean(KEY_MI, value).apply()
     }
 
     fun setGaultMillau(context: Context, value: Boolean) {
@@ -97,6 +107,7 @@ object GuideAwards {
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY_MI = "guide_michelin"
     private const val KEY_GM = "guide_gault_millau"
     private const val KEY_LL = "guide_la_liste"
 
@@ -105,6 +116,12 @@ object GuideAwards {
         !place.id.startsWith("pin:") && !place.id.startsWith("parking:") && !place.permanentlyClosed && GaultMillau.isRestaurant(place.category, place.placeType)
 
     /** The log line has the outcome and the number of requests, never a name or a position. */
+    /** Looked for in the table on the phone, so it needs no network. */
+    suspend fun lookupMichelin(place: Place): MichelinEntry? = withContext(Dispatchers.IO) {
+        if (app.vela.core.config.CalibrationStore.latest.tune("guideMichelin", 1.0) <= 0.0) return@withContext null
+        Michelin.pick(listOf(place.name), place.location.lat, place.location.lng)
+    }
+
     suspend fun lookupGaultMillau(place: Place): GaultMillauAward? = withContext(Dispatchers.IO) {
         if (LowDataMode.enabled || app.vela.core.config.CalibrationStore.latest.tune("guideGaultMillau", 1.0) <= 0.0) return@withContext null
         val country = GaultMillau.countryOf(place.address, app.vela.ui.AppLocale.effective().toLanguageTag())
@@ -124,15 +141,18 @@ object GuideAwards {
 /** One card with a line per guide that knows the restaurant, and nothing when none does. */
 @Composable
 internal fun GuideAwardRow(place: Place, dark: Boolean) {
-    val gmOn = GuideAwards.gaultMillau.value
-    val llOn = GuideAwards.laListe.value
-    if ((!gmOn && !llOn) || LowDataMode.enabled || !GuideAwards.eligible(place)) return
+    val miOn = GuideAwards.michelin.value
+    val gmOn = GuideAwards.gaultMillau.value && !LowDataMode.enabled
+    val llOn = GuideAwards.laListe.value && !LowDataMode.enabled
+    if ((!miOn && !gmOn && !llOn) || !GuideAwards.eligible(place)) return
+    var mi by remember(place.id) { mutableStateOf<MichelinEntry?>(null) }
     var gm by remember(place.id) { mutableStateOf<GaultMillauAward?>(null) }
     var ll by remember(place.id) { mutableStateOf<LaListeAward?>(null) }
+    LaunchedEffect(place.id, place.location, miOn) { mi = if (miOn) GuideAwards.lookupMichelin(place) else null }
     LaunchedEffect(place.id, place.address, gmOn) { gm = if (gmOn) GuideAwards.lookupGaultMillau(place) else null }
     LaunchedEffect(place.id, llOn) { ll = if (llOn) GuideAwards.lookupLaListe(place) else null }
     val linksOn = !HideExternalLinks.on.value
-    val plan = remember(gm, ll, linksOn) { GuideAwardCard.plan(gm, ll, linksOn) }
+    val plan = remember(mi, gm, ll, linksOn) { GuideAwardCard.plan(gm, ll, linksOn, mi, mi?.let { Michelin.table.asOf }.orEmpty()) }
     AnimatedVisibility(visible = plan != null, exit = ExitTransition.None) { if (plan != null) GuideAwardCardBody(plan, dark) }
 }
 
@@ -176,20 +196,37 @@ private fun GuideAwardCardBody(plan: GuideAwardCard.Plan, dark: Boolean) {
 private fun GuideAwardLine(line: GuideAwardCard.Line, first: Boolean, color: Color, context: Context) {
     val guideName = stringResource(
         when (line.guide) {
+            GuideAwardCard.Guide.MICHELIN -> R.string.guide_award_name_michelin
             GuideAwardCard.Guide.GAULT_MILLAU -> R.string.guide_award_name_gm
             GuideAwardCard.Guide.LA_LISTE -> R.string.guide_award_name_ll
         },
     )
-    val title = stringResource(if (line.guide == GuideAwardCard.Guide.GAULT_MILLAU) R.string.guide_award_mark else R.string.guide_award_laliste, line.score)
+    val title = when (line.guide) {
+        GuideAwardCard.Guide.MICHELIN -> guideName
+        GuideAwardCard.Guide.GAULT_MILLAU -> stringResource(R.string.guide_award_mark, line.score)
+        GuideAwardCard.Guide.LA_LISTE -> stringResource(R.string.guide_award_laliste, line.score)
+    }
     val honor = when (val h = line.honor) {
         is GuideAwardCard.Honor.Toques -> pluralStringResource(R.plurals.guide_award_toques, h.count, h.count)
         GuideAwardCard.Honor.GoldToques -> stringResource(R.string.guide_award_gold_toques)
         is GuideAwardCard.Honor.Crowns -> pluralStringResource(R.plurals.guide_award_crowns, h.count, h.count)
         GuideAwardCard.Honor.CrownsPlus -> stringResource(R.string.guide_award_crowns_plus)
+        is GuideAwardCard.Honor.Stars -> if (h.count > 0) pluralStringResource(R.plurals.guide_award_michelin_stars, h.count, h.count) else stringResource(R.string.guide_award_michelin_starred)
+        GuideAwardCard.Honor.BibGourmand -> stringResource(R.string.guide_award_michelin_bib)
+        GuideAwardCard.Honor.Selected -> stringResource(R.string.guide_award_michelin_selected)
         null -> null
     }
-    val year = line.year?.let { stringResource(R.string.guide_award_line_year, it.toString()) }
+    val origin = line.origin
+    val year = when {
+        line.year != null -> stringResource(if (origin?.since == true) R.string.guide_award_since else R.string.guide_award_line_year, line.year.toString())
+        origin != null -> stringResource(R.string.guide_award_no_year)
+        else -> null
+    }
     val text = GuideAwardCard.lineText(title, honor, year)
+    // How old the MICHELIN figure is: its source and the month the table was built.
+    val note = origin?.let {
+        stringResource(R.string.guide_award_as_of, if (it.openStreetMap) "OpenStreetMap" else "Wikidata", GuideAwardCard.monthText(it.asOf, app.vela.ui.AppLocale.effective()))
+    }
     val url = line.url
     val shape = RoundedCornerShape(8.dp)
     val openLabel = stringResource(R.string.guide_award_open, guideName)
@@ -199,13 +236,16 @@ private fun GuideAwardLine(line: GuideAwardCard.Line, first: Boolean, color: Col
             .heightIn(min = 30.dp)
             .clip(shape)
             .then(if (url != null) Modifier.dpadHighlight(shape).clickable(onClickLabel = openLabel) { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } } else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = text },
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(text, note).joinToString(", ") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text, color = color, fontSize = 15.sp, lineHeight = 22.sp,
-            fontWeight = if (first) FontWeight.Medium else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+        Column {
+            Text(
+                text, color = color, fontSize = 15.sp, lineHeight = 22.sp,
+                fontWeight = if (first) FontWeight.Medium else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (note != null) Text(note, color = color.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

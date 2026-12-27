@@ -7460,12 +7460,22 @@ the shared 12 s timeout cuts it off.
 
 #### Restaurant guide awards
 
-- A restaurant's page shows its Gault&Millau score out of 20 with its toques and its La Liste score out of
-  100 with its crowns, on one card at the end of the Overview (`GuideAwardUi`; `GuideAwardCard` holds the
-  lines, the year rule and the colors, `core/guide` the sources). No card when neither guide knows it. A
-  line opens the guide's page, not with "Hide website & external links" on.
-- Each guide has a switch (Settings > Places, both on) and a dial (`guideGaultMillau`, `guideLaListe`).
-  Nothing is asked in low data mode, for a dropped pin, a closed place or anything but a restaurant
+- A restaurant's page shows its MICHELIN distinction, its Gault&Millau score out of 20 with its toques and
+  its La Liste score out of 100 with its crowns, on one card at the end of the Overview (`GuideAwardUi`;
+  `GuideAwardCard` holds the lines, the year rule and the colors, `core/guide` the sources). No card when
+  no source knows it. A line opens the guide's page (MICHELIN: the Wikidata item or OpenStreetMap element
+  the line comes from), not with "Hide website & external links" on.
+- MICHELIN. A table ships with the app (`michelin.tsv`, about 1,350 rows, `tools/guide/build_michelin.py`):
+  Wikidata's star and Bib Gourmand statements that have no end date, of places not marked dissolved or
+  closed, and OpenStreetMap's `award:michelin` (ODbL, (c) OpenStreetMap contributors). Where the two list
+  one restaurant, OpenStreetMap's distinction wins. The guide's own site is not asked and nothing is sent.
+  The line says "since 2019" or "2025 guide" where the source gives a year and "year not given" where it
+  does not, and under it which of the two sources it is from and the month the table was built. It is
+  community data: it lacks most Bib Gourmand and Selected entries, and a star can have been lost since
+  the source was edited. A row is the place when the names are the same within 200 m (one inside the
+  other within 100 m, a near-equal spelling within 60 m); position alone never decides.
+- Each guide has a switch (Settings > Places, all on) and a dial (`guideMichelin`, `guideGaultMillau`,
+  `guideLaListe`). Nothing is asked in low data mode, for a dropped pin, a closed place or anything but a restaurant
   (`GaultMillau.isRestaurant`: Google's type for the place, else its category's words).
 - Gault&Millau. The country is the last part of the address (`countryOf`; the first in Japanese), in the
   app's language or in English, and must be one of about 20 the guide has an index for; elsewhere, the US
@@ -12818,6 +12828,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
 | `guideGaultMillau` | 1 | switch | remote+adb | `GuideAwardUi.kt` | restaurants show their Gault&Millau score (5.6, Restaurant guide awards); 0 asks nothing |
 | `guideLaListe` | 1 | switch | remote+adb | `GuideAwardUi.kt` | restaurants show their La Liste score (5.6, Restaurant guide awards); 0 asks nothing |
+| `guideMichelin` | 1 | switch | remote+adb | `GuideAwardUi.kt` | restaurants show their MICHELIN distinction from the table on the phone (5.6, Restaurant guide awards); 0 shows none |
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
 | `gyroTrace` | unset | none | adb-only | `GyroTurn.kt` | a nav trace (a path, a file in the app's external files folder, or a trip id) whose `gyro_dps` turns the drive arrow in place of the gyroscope (gyro playback, 4.10); read when a drive starts |
 | `gyroTraceAt` | unset | none | adb-only | `GyroTurn.kt` | the `elapsedRealtime` in ms at which the played trace's `t_ms` 0 falls; MockDrive sets it at a trip's first fix |

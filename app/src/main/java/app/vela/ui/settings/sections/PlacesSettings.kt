@@ -44,6 +44,13 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
         )
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_guide_michelin),
+            checked = app.vela.ui.place.GuideAwards.michelin.value,
+            onCheckedChange = { app.vela.ui.place.GuideAwards.setMichelin(context, it) },
+            hint = stringResource(R.string.settings_guide_michelin_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_guide_gault_millau),
             checked = app.vela.ui.place.GuideAwards.gaultMillau.value,
             onCheckedChange = { app.vela.ui.place.GuideAwards.setGaultMillau(context, it) },
