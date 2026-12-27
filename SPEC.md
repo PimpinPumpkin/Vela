@@ -11052,8 +11052,14 @@ or last chip scrolls the row all the way to that end.
   `surfaceVariant` with its ink, the "Then" tab the card's color 15 percent toward black, the
   lane strip black at 22 percent over either, and the unlit lane arrows halfway between the ink
   and the strip.
-- A drive's first step shows Google's straight arrow with a dashed tail (`HeadToward` in
-  `StepsSheet.kt`).
+- The card's arrow and the "Then" tab's come from `CardArrows` (`cardArrow`), Vela's own drawings at
+  the sizes of Google's card: a 9.2 px stroke at 1.75 px to a dp, a head of two arms at 45 degrees,
+  a turn 74 x 66 px in the 72 dp box. Which maneuver gets which picture is `maneuverGlyph`'s table,
+  so ramps, forks and keeps wear the slight arrow. A merge is two legs into one stem. The arrival
+  is a road with the pin beside it, on the side `Maneuver.side` names (the right one when unknown);
+  in the "Then" tab an arrival is a pin. A drive's first step is the straight arrow with a dashed
+  tail. A roundabout keeps the drawing made from its geometry. The step list, the notification and
+  the car keep `maneuverIcon`, where the first step is `HeadToward` in `StepsSheet.kt`.
   The lane strip under a preview is #474747 (`NavPreviewStrip`), under the live card black at 22
   percent, and the card's unlit lane arrows are #909090.
 - Lanes (`LaneDiagram`, or `LaneGuide` for the count-based hint) sit on a strip across the card's

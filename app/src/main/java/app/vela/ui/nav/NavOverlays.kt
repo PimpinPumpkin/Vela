@@ -150,6 +150,8 @@ fun ManeuverBanner(
     // routing can have only a street, an address, or nothing but the tapped coordinates).
     destName: String? = null,
     destAddress: String? = null,
+    // The side of the road the destination is on at an arrival ("left" / "right"), for its picture.
+    arriveSide: String? = null,
     // Approach gate for lane arrows AND the compound "then" row — speed-scaled by the caller
     // (max(800 m, v×30 s)): a 75 mph exit needs the lanes ~1 km out, a city turn at 800 m.
     laneShowM: Double = LANE_SHOW_M,
@@ -336,7 +338,7 @@ fun ManeuverBanner(
                                 .graphicsLayer { rotationZ = angle },
                         )
                     } else Icon(
-                        if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else maneuverIcon(type),
+                        if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else cardArrow(type, arriveSide),
                         // In the glance layout the arrow stands for the verb the card no longer
                         // writes, so a screen reader hears the whole instruction from it.
                         contentDescription = if (glance || !showInstructionText) full else null,
@@ -503,7 +505,12 @@ fun ManeuverBanner(
                     Text(stringResource(R.string.nav_compound_then).replaceFirstChar { it.uppercase() }, fontSize = if (compact) 16.sp else 22.sp)
                     Spacer(Modifier.width(10.dp))
                     Icon(
-                        if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else maneuverIcon(nextType),
+                        when {
+                            isRoundabout(nextType) -> rememberRoundaboutGlyph(nextRoundabout)
+                            // The arrival after the next turn is a pin, not the road picture of the arrival card.
+                            nextType == ManeuverType.ARRIVE -> Sym.Place
+                            else -> cardArrow(nextType)
+                        },
                         contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),
                         modifier = Modifier.size(if (compact) 24.dp else 34.dp),
                     )

@@ -4495,6 +4495,7 @@ private fun BoxScope.NavTurnBanner(
         // The trip's destination, for its last arrival; a stop's arrival on the way is another place.
         destName = state.arrivedLabel.takeIf { !stopCard && shownIdx == mans?.lastIndex },
         destAddress = state.navDestAddress.takeIf { !stopCard && shownIdx == mans?.lastIndex },
+        arriveSide = shown?.side,
         laneShowM = cardLaneShow,
         previewing = previewing,
         mayBeBanned = cardBanned,
