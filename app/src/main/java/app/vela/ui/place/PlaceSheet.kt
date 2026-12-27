@@ -1016,10 +1016,12 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            // The place's own clock when its time zone is known (Apple Maps names it, SPEC 5.9), else the phone's.
+            fun clock() = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localNow(place)
+            val nowMinute by produceState(initialValue = clock(), place.id, place.hours) {
                 while (true) {
+                    value = clock()
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -1042,6 +1044,10 @@ fun PlaceSheet(
                     }
                 }
                 Text(annotated, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+            // A part of the place with hours of its own (a hospital's emergency room, SPEC 5.9).
+            if (!place.permanentlyClosed && !place.temporarilyClosed) {
+                SpecialHoursLines(place.specialHours, nowMinute.dayOfWeek.value - 1, nowMinute.toLocalDate(), ink, dim)
             }
             // Holiday / special hours callout (Google shows these prominently — e.g. "Independence
             // Day · Hours might differ" — not just buried on one day's row). The parser tags the
@@ -1095,6 +1101,10 @@ fun PlaceSheet(
                     ActionPill(Icons.Default.Restaurant, place.actionLabel!!) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(place.actionUrl))) }
                     }
+                }
+                if (!app.vela.ui.HideExternalLinks.on.value) place.actions.forEach { a ->
+                    val (icon, word) = partnerPill(a.kind, a.shortLabel ?: a.label)
+                    ActionPill(icon, word) { openWeb(context, a.directUrl ?: a.url) }
                 }
                 place.phone?.let { ph ->
                     ActionPill(Sym.Call, stringResource(R.string.place_call)) {
@@ -1289,10 +1299,13 @@ fun PlaceSheet(
             } == true
             if (place.hours.isNotEmpty()) {
                 if (place.address != null) InfoDivider(dim)
-                HoursSection(place.hours, ink, dim, departments = if (showDepartments) place.departments else emptyList())
+                HoursSection(place.hours, ink, dim, departments = if (showDepartments) place.departments else emptyList(), special = place.specialHours)
+                SourceNote(place, PlaceDataRows.HOURS_KEYS, dim)
             } else if (showDepartments) {
                 DepartmentsSection(place.departments, ink, dim)
-            } else if (place.category != null && !place.permanentlyClosed && !place.temporarilyClosed && !isTransitStop && !resolving) {
+            } else if (place.category != null && !place.permanentlyClosed && !place.temporarilyClosed && !isTransitStop && !resolving &&
+                place.specialHours.isEmpty() && !app.vela.core.placedata.OpenAirPlace.isOpenAir(place.category)
+            ) {
                 // Not while the listing is still being looked up: the map's data lacking hours
                 // says nothing about Google's, which usually has them.
                 Text(stringResource(R.string.place_hours_not_listed), style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(top = 10.dp))
@@ -1335,6 +1348,12 @@ fun PlaceSheet(
                     )
                 }
             }
+
+            place.menuUrl?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { menu ->
+                InfoDivider(dim)
+                MenuLinkRow(menu, place.fallbackSources["menuUrl"], dim)
+            }
+            SourceNote(place, PlaceDataRows.CONTACT_KEYS, dim)
 
             // Action link (Book online / Reserve a table / Order online) — Google shows this
             // as a prominent button. Rendered only when the parse found a real URL + label.
@@ -4145,6 +4164,7 @@ private fun PlaceTabs(
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
                         // tab opens loading them instead of asking a second time (issue #845).
                         ReviewSummaryCard(place, ink, dim, onOpen = { onShowReviews?.invoke(); onSelect("Reviews") })
+                        SourceNote(place, PlaceDataRows.REVIEW_KEYS, dim)
                     }
                     // The newest post only; the Updates tab has them all (Google's layout).
                     if (place.updates.isNotEmpty()) {
@@ -4159,7 +4179,8 @@ private fun PlaceTabs(
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink,
                             modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
                         )
-                        AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim)
+                        AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim, ourWords = "about" in place.fallbackSources)
+                        SourceNote(place, PlaceDataRows.ABOUT_KEYS, dim)
                     }
                     overviewTail()
                 }
@@ -4676,6 +4697,7 @@ private fun AboutTab(
     ownerDescription: String?,
     ink: Color,
     dim: Color,
+    ourWords: Boolean = false, // the groups come from other sources, in words of Vela's own
 ) {
     Column {
         // Google's editorial one-liner first, then the owner's "From the owner" blurb,
@@ -4689,17 +4711,22 @@ private fun AboutTab(
         }
         sections.forEach { sec ->
             Text(
-                sec.title,
+                aboutWord(sec.title, ourWords),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
                 color = dim,
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             )
-            sec.items.forEach { item ->
+            aboutItems(sec).forEach { item ->
                 Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Sym.Check, contentDescription = null, tint = dim, modifier = Modifier.size(16.dp))
+                    // A cross for what a source says the place does not have.
+                    Icon(
+                        if (item.offered) Sym.Check else Sym.Close,
+                        contentDescription = if (item.offered) null else stringResource(R.string.about_not_offered),
+                        tint = dim, modifier = Modifier.size(16.dp),
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text(item, style = MaterialTheme.typography.bodyMedium, color = ink)
+                    Text(aboutWord(item.label, ourWords), style = MaterialTheme.typography.bodyMedium, color = if (item.offered) ink else dim)
                 }
             }
         }
@@ -4898,7 +4925,7 @@ internal fun attributeHighlights(about: List<AboutSection>): List<String> {
     )
     return about
         .sortedBy { s -> priority.indexOf(s.title).let { if (it < 0) priority.size else it } }
-        .flatMap { it.items }
+        .flatMap { s -> aboutItems(s).filter { it.offered }.map { it.label } }
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinct()
@@ -5045,6 +5072,7 @@ private fun HoursSection(
     ink: Color,
     dim: Color,
     departments: List<app.vela.core.model.Department> = emptyList(),
+    special: List<app.vela.core.model.SpecialHoursRow> = emptyList(),
 ) {
     var expanded by remember { mutableStateOf(false) }
     val days = remember(hours) {
@@ -5119,6 +5147,7 @@ private fun HoursSection(
                         }
                     }
                 }
+                SpecialHoursExpanded(special, ink, dim)
                 // Department schedules ride inside the same expansion, so the collapsed
                 // sheet stays one line and the full schedule story is one tap away.
                 if (departments.isNotEmpty()) {

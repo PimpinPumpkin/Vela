@@ -2,6 +2,7 @@ package app.vela.ui
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
+import app.vela.core.placedata.PlaceDataSource
 
 /**
  * Whether place pages show reviews at all. OFF means the sheet renders no review
@@ -184,6 +185,40 @@ object DetailsRetry {
 
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "details_retry"
+}
+
+/**
+ * Settings > Privacy "Fill missing place details from" (SPEC 5.9): one switch per company, all on by default. A place page
+ * then takes the fields Google leaves empty from Apple Maps, Bing and DuckDuckGo. Mirrored into `:core`
+ * [app.vela.core.placedata.PlaceSources].
+ */
+object PlaceSourcePrefs {
+    private val states = PlaceDataSource.entries.associateWith { mutableStateOf(true) }
+
+    fun on(s: PlaceDataSource): Boolean = states.getValue(s).value
+
+    fun init(context: Context) {
+        PlaceDataSource.entries.forEach { states.getValue(it).value = prefs(context).getBoolean(key(it), true) }
+        mirror()
+    }
+
+    fun set(context: Context, s: PlaceDataSource, value: Boolean) {
+        states.getValue(s).value = value
+        prefs(context).edit().putBoolean(key(s), value).apply()
+        mirror()
+    }
+
+    private fun mirror() {
+        app.vela.core.placedata.PlaceSources.allowed = PlaceDataSource.entries.filterTo(HashSet()) { on(it) }
+    }
+
+    private fun key(s: PlaceDataSource) = when (s) {
+        PlaceDataSource.APPLE -> "apple_details"
+        PlaceDataSource.BING -> "bing_details"
+        PlaceDataSource.DUCKDUCKGO -> "duck_details"
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
 }
 
 /** Settings > Search "Find other locations automatically" (discussion #656), default ON (the

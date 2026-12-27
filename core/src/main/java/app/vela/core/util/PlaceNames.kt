@@ -371,6 +371,45 @@ object PlaceNames {
         return if (long.contains(short)) Match.OVERLAP else Match.NONE
     }
 
+    private val ENTITY_REF = Regex("&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|amp|lt|gt|quot|apos|nbsp);")
+    private val DBA = Regex("""(?i)^.*\b(?:d/b/a|dba|doing business as)\b[\s.:,-]*""")
+    private val TRAILING_LEGAL = Regex("""(?i)[\s,]+(?:llc|l\.l\.c\.?|inc\.?|incorporated|ltd\.?|limited|corp\.?|corporation|co\.?)$""")
+
+    /** HTML character references in a name read from open data ("T &amp; L", "&amp;amp;", "O&#39;Farrell"), up to three layers deep. */
+    fun unescapeEntities(s: String): String {
+        var cur = s
+        repeat(3) {
+            if ('&' !in cur) return cur
+            val next = ENTITY_REF.replace(cur) { m ->
+                val v = m.groupValues[1]
+                when {
+                    v.startsWith("#x") || v.startsWith("#X") -> v.substring(2).toIntOrNull(16)?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: m.value
+                    v.startsWith("#") -> v.substring(1).toIntOrNull()?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: m.value
+                    else -> when (v) { "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"; else -> " " }
+                }
+            }
+            if (next == cur) return cur
+            cur = next
+        }
+        return cur
+    }
+
+    /**
+     * The name a business trades under, for asking another source and for comparing: entities read, "X Dba Y" as "Y", and a closing
+     * legal form (LLC, Inc, Ltd, Corp, Co) set aside ("Burger Bar San Francisco Llc" as "Burger Bar San Francisco"). A name that would
+     * become empty stays as read.
+     */
+    fun trading(name: String): String {
+        var s = unescapeEntities(name).trim()
+        DBA.find(s)?.let { m -> s.substring(m.range.last + 1).trim().takeIf { it.isNotEmpty() }?.let { s = it } }
+        while (true) {
+            val t = TRAILING_LEGAL.replace(s, "").trim().trimEnd(',')
+            if (t == s || t.isEmpty()) break
+            s = t
+        }
+        return s
+    }
+
     /** Accents folded, case and punctuation gone, "&" read as "and", legal suffixes, chain tails,
      *  parentheticals, a leading "the"/"dr" and a trailing store number dropped, common street
      *  abbreviations expanded, and runs of single letters joined ("u s bank" is "us bank"). */
