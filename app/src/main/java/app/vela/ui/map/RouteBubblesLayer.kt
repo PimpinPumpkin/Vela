@@ -289,7 +289,7 @@ internal object RouteBubblesLayer {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val o = if (b.drive) DRIVE_EDGE_DP * d / 2f else d / 2f
-            val r = (if (b.drive) DRIVE_RADIUS_DP else RADIUS_DP) * d
+            val r = (if (!b.drive) RADIUS_DP else if (b.sub == null) DRIVE_RADIUS_ONE_DP else DRIVE_RADIUS_DP) * d
             // Drawn with the tail at the bottom right, then mirrored to its corner; the words are not.
             val shape = Path().apply { addRoundRect(RectF(o, o, w - tail - o, h - tail - o), r, r, Path.Direction.CW) }
             shape.op(
@@ -354,7 +354,8 @@ internal object RouteBubblesLayer {
     private const val DRIVE_PAD_TWO_DP = 12.4f
     private const val DRIVE_TAIL_DP = 6.5f
     private const val DRIVE_RADIUS_DP = 13f
-    private const val DRIVE_EDGE_DP = 2.3f
+    private const val DRIVE_RADIUS_ONE_DP = 15f
+    private const val DRIVE_EDGE_DP = 2.85f
     private const val DRIVE_DARK = 0xFF375C99.toInt()
     private const val DRIVE_DARK_EDGE = 0xFFACD8F7.toInt()
     private const val DRIVE_LIGHT = 0xFFC7D9FF.toInt()
