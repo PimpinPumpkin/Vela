@@ -206,6 +206,10 @@ data class Calibration(
     val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
     val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
     val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
+    // Bing Streetside's picture list and its tiles (SPEC 10.7), without their hosts, which are
+    // compiled in (`BingStreetside`): {N} {S} {E} {W} the box, {COUNT} the most rows; {KEY} the tile.
+    val bingStreetListPath: String = app.vela.core.data.BingStreetside.DEFAULT_LIST_PATH,
+    val bingStreetTilePath: String = app.vela.core.data.BingStreetside.DEFAULT_TILE_PATH,
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:
