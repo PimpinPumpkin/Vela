@@ -21,7 +21,7 @@ import kotlin.math.ceil
 
 /** The light's dark housing or the stop sign's red field. The white ring and its outline come on top, so the whole sign
  *  is about 20 dp. */
-internal const val TURN_CARD_GLYPH_DP = 16f
+internal const val TURN_CARD_GLYPH_DP = 18f
 /** The largest the `turnCardGlyphDp` dial makes it: the outlined stop sign, 1.26 times as tall,
  *  still fits the callout. */
 internal const val TURN_CARD_GLYPH_MAX_DP = 18f
@@ -37,7 +37,7 @@ private const val TURN_CARD_RADIUS_DP = 15f
 /** The frame left round the name's panel. */
 private const val TURN_CARD_EDGE_DP = 2f
 /** From the box's edge to the name. */
-private const val TURN_CARD_SIDE_DP = 12.2f
+private const val TURN_CARD_SIDE_DP = 11.6f
 private const val TURN_CARD_TEXT_DP = 17.3f
 /** The sign's tile past the name's panel, and the sign's middle from where the panel ends. */
 private const val TURN_CARD_TILE_DP = 36f
@@ -144,8 +144,12 @@ internal fun turnCardBitmap(
     val tileLeft = turnTileLeft(side, rtl)
     val pillX = if (tileLeft) frame.left + tileW else frame.left + edge
     val pill = RectF(pillX, frame.top + edge, pillX + pillW, frame.bottom - edge)
+    // The panel's corners are round at the box's end and square beside the sign, as Google's.
     val r = (TURN_CARD_RADIUS_DP - TURN_CARD_EDGE_DP) * k
-    c.drawRoundRect(pill, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = turnBubbleFill(dark) })
+    val l = if (tileLeft) 0f else r
+    val t = r - l
+    val panel = Path().apply { addRoundRect(pill, floatArrayOf(l, l, t, t, t, t, l, l), Path.Direction.CW) }
+    c.drawPath(panel, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = turnBubbleFill(dark) })
     c.save()
     c.translate(pill.centerX() - text.width / 2f, pill.centerY() - text.height / 2f)
     text.draw(c)

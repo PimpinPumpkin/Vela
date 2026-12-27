@@ -5804,15 +5804,15 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   the plain one, the map keeps the sign, and the bubble moves off it as off any other furniture.
 - That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`), measured on its drive on a moto g (720 px
   wide, 1.75 px a dp): a box 37 dp high with 15 dp corners, whose lower corner on the turn's side grows into a slanted
-  tail (out 5.5 dp and down 4.9 dp to the tip), the blue panel with the name inset 2 dp, 12.2 dp from the box's edge,
+  tail (out 5.5 dp and down 4.9 dp to the tip), the blue panel with the name (square beside the sign) inset 2 dp, 12.2 dp from the box's edge,
   and past it a 36 dp tile with the sign, over the corner it marks. A bubble reaching right has its tail and tile on
   the left, one reaching left on the right (`turnTileLeft`), whatever the language. The sign is the map's own artwork
   (`drawTrafficLight`, `drawStopSign`) with Google's rings, which the map's icons do not have:
   Google's light has a white ring about 5 px wide around its 57 px housing (0.09 of it) inside a
   near-black line about 1.75 px wide (0.03), and its stop sign a white ring about 5 px wide around
   its 55 px red field (0.09) inside a dark red line about 2.5 px wide (0.04). Vela's light housing
-  and stop field are 16 dp (`TURN_CARD_GLYPH_DP`, 0.84 of the pill; `turnCardGlyphDp` tries another
-  size over adb) with rings in those proportions on top, so the whole sign is about 20 dp. The name is in the system's
+  and stop field are 18 dp (`TURN_CARD_GLYPH_DP`, the size of Google's; `turnCardGlyphDp` tries another
+  size over adb) with rings in those proportions on top, so the whole sign is about 22 dp. The name is in the system's
   medium face, 17.3 dp, its street word short as Google writes it ("5th St"), at most 12 em a line. Every size is given at `TURN_CARD_SCALE` (1.3, dial `turnCardScale`). The
   shadow's room does not scale, so the layer's offsets still put the tip on the corner. The frame
   is white on a light map and `#E6F8FD` on a dark one, with Google's faint dark rim: a shadow of
@@ -13018,7 +13018,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop (6.3, Turn arrows); 0 draws every turn ahead |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
-| `turnCardGlyphDp` | 16 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
+| `turnCardGlyphDp` | 18 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
 | `turnCardScale` | 1.3 (`TURN_CARD_SCALE`) | 0.8 to 1.8 | remote+adb | `VelaMapView.kt` | the size of the turn's street callout with a light or stop sign, name and sign included, against the plain blue bubble (4.9, Street callouts); read when the callout is drawn |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
