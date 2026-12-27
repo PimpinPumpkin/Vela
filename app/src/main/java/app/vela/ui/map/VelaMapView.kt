@@ -4024,7 +4024,8 @@ fun VelaMapView(
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
                     val navPad = if (navNorthUpHolder.value) navPuck.framer.pad else NavFraming.seatPad(navPuck.framer.pad, navPuck.framer.chromeBottomPx, navPuck.framer.underPx, cam.height.toDouble())
                     // At a turn the camera looks down and comes closer (NavFraming.nearTurn); the eases below carry it.
-                    val atTurn = !navNorthUpHolder.value && NavFraming.nearTurn(NavTurnTarget.turn, NavTurnTarget.point?.let { t -> navPuck.drawn?.distanceTo(t) } ?: Double.NaN, navPuck.speed.toDouble())
+                    val atTurn = !navNorthUpHolder.value && (NavFraming.throughTurn(navPuck.progressM, NavTurnTarget.leftAtM) ||
+                        NavFraming.nearTurn(NavTurnTarget.turn, NavTurnTarget.point?.let { t -> navPuck.drawn?.distanceTo(t) } ?: Double.NaN, navPuck.speed.toDouble()))
                     // Tilt: north-up = flat; else a shove-set override wins over the turn's tilt and the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0

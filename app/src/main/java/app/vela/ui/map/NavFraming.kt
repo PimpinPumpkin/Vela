@@ -45,6 +45,12 @@ internal object NavFraming {
      *  near, and not at speed. */
     fun nearTurn(turn: Boolean, distM: Double, speedMps: Double): Boolean = turn && distM <= TURN_NEAR_M && speedMps <= TURN_MAX_MPS
 
+    /** The step is counted done some meters before the corner: the look stays until the car is this far past it. */
+    const val TURN_PAST_M = 8.0
+
+    /** Whether the car at [progressM] along the route is still going through the turn at [turnAtM] (NaN with none). */
+    fun throughTurn(progressM: Double, turnAtM: Double): Boolean = progressM < turnAtM + TURN_PAST_M
+
     /** The most top padding MapLibre is given. Above it MapLibre holds the pitch under a ceiling (about 50 degrees at 0.45),
      *  so for the rest the camera aims ahead of the car instead ([leadMeters]). */
     const val APPLIED_PAD_MAX = 0.34
@@ -549,12 +555,19 @@ internal object NavTurnTarget {
     /** Whether that point is a turn the car makes, the kind the camera looks down at ([NavFraming.nearTurn]). */
     @JvmField var turn = false
 
+    /** Where along the route that turn is, and the one of the step before (NaN with none, or on a new route). */
+    private var turnAtM = Double.NaN
+    @JvmField var leftAtM = Double.NaN
+
     fun update(route: app.vela.core.model.Route?, stepIndex: Int) {
         if (route === this.route && stepIndex == step) return
+        leftAtM = if (route === this.route) turnAtM else Double.NaN
         this.route = route
         step = stepIndex
         point = pointFor(route, stepIndex)
-        turn = point != null && route?.maneuvers?.firstOrNull { it.location === point }?.type in TURNS
+        val at = route?.maneuvers?.indexOfFirst { it.location === point } ?: -1
+        turn = point != null && at >= 0 && route!!.maneuvers[at].type in TURNS
+        turnAtM = if (turn) route!!.maneuvers.take(at).sumOf { it.distanceMeters } else Double.NaN
     }
 
     private val TURNS = setOf(
