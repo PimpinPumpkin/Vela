@@ -479,6 +479,8 @@ data class Calibration(
             "ownerDescription" to listOf(1, 154, 0, 0),
             "openStatus" to listOf(1, 203, 1, 8, 0),
             "statusRich" to listOf(1, 203, 1, 4, 0),
+            // Today's day block: [2] its date, [6] a holiday's warning (HolidayNote).
+            "holidayDay" to listOf(1, 203, 1, 0),
             // RETIRED (2026-07-04) — kept only so an older installed app reading a NEWER remote
             // bundle still finds the keys it expects. These ints were pinned from an hl=fr capture
             // as an open/closed code (6=open/5=closed/13=soon), but a live EN capture DISPROVED

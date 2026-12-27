@@ -6942,6 +6942,10 @@ when the feature ids match. Two requests at most.
   (`holdMarkerFit`), so closing never frames the whole cluster again.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
+- Over the first result of a search: with no connection, "Offline · Showing limited results"; else,
+  on a holiday, Google's own sentence that it might affect the hours (`holidayDay`, only for a day
+  whose hours are not confirmed; a list without hours shows the one met earlier that day,
+  `HolidayNote`). Read from the reply already asked for.
 - Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three
   photos from the search reply, and buttons that act without opening the place (Directions,
   Call, Website, Share, Menu). Share sends the name, the address and the link, one to a line

@@ -522,7 +522,8 @@ ofice" would return as a NavigateTo before the fuzzy pass ran.
 ### Offline
 
 `runSearch` checks connectivity on each search. Offline it skips Google, which would only wait
-for a socket timeout, and searches the downloads.
+for a socket timeout, and searches the downloads. The result list then says
+"Offline · Showing limited results" (`MapUiState.offline`).
 
 Places come from two sources, ranked together by `OfflineRank`:
 

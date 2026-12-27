@@ -120,6 +120,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
 - "Search this area" after a pan, and "More results" at the end of the list.
+- On a holiday, Google's own warning that hours may differ stands over the results. With no
+  connection the list says "Offline · Showing limited results".
 - Closing a result returns the map to where the results were. Tapping a result's pin keeps your
   zoom and moves the map only if the pin would be hidden, as in Google Maps. "Zoom in on a tapped
   result" zooms in instead.

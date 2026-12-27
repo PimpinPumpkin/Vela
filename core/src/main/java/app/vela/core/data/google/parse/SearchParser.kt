@@ -290,6 +290,7 @@ object SearchParser {
             // open/closed, and the French pin agreeing was a coincidence. Text is authoritative.
             openNow = parseOpenNow(statusStr),
             statusText = statusStr,
+            holidayNote = HolidayNote.of(field("holidayDay")),
             // Dead POI: the `[23]==1` flag is the reliable signal (Caffé Italia has no
             // status text at all, so the text check alone missed it); keep the text
             // check as a belt-and-suspenders for places that DO spell it out.

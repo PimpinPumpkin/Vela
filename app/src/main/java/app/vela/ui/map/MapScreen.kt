@@ -2815,6 +2815,7 @@ private fun SearchResults(
     mapLayers: MapLayers? = null, // an open custom map's layers, to show and hide (issue #669)
     bulk: ListBulk? = null, // an open list: its places can be selected, then removed or moved
     openNowStart: Boolean = false, // the "Open now on by default" setting asked this search with Open now (#1027)
+    offline: Boolean = false, // no usable internet: the list says its results are limited
     onMore: () -> Unit = {},
     onActionDirections: (Place) -> Unit = {},
     onActionCall: (Place) -> Unit = {},
@@ -3271,6 +3272,9 @@ private fun SearchResults(
                     },
                 state = listState,
             ) {
+                // A search's own list only: an opened list or map is not a reply about today.
+                val holiday = if (listName == null) app.vela.core.data.google.parse.HolidayNote.over(shown.map { it.holidayNote }) else null
+                if (offline) item { OfflineResultsNote(dark) } else if (holiday != null) item { HolidayResultsNote(holiday, dark) }
                 items(shown) { place ->
                     if (place === shown.firstOrNull()) Spacer(Modifier.fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFE8EAED)))
                     ResultPlaceCard(
@@ -3625,6 +3629,7 @@ private fun ResultsSheet(
                 mapLayers = mapLayersOf(state, vm),
                 bulk = listBulkOf(state, vm),
                 openNowStart = state.openNowAuto != null && state.openNowAuto == state.query.trim() && state.openListId == null && state.pendingImport == null,
+                offline = state.offline,
                 onMore = vm::loadMoreResults,
                 onActionDirections = { p ->
                     focusManager.clearFocus()

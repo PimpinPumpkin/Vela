@@ -862,6 +862,7 @@
     <string name="search_fill_cd">Put in search box</string>
     <string name="search_placeholder">Search</string>
     <string name="search_offline">Offline</string>
+    <string name="search_offline_results_limited">Offline · Showing limited results</string>
     <string name="search_clear_cd">Clear search</string>
     <string name="search_settings_cd">Settings</string>
 
