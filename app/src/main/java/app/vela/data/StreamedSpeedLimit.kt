@@ -5,6 +5,8 @@ import app.vela.core.util.MvtLines
 import app.vela.offline.PmtilesReader
 import okhttp3.OkHttpClient
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -28,6 +30,7 @@ object StreamedSpeedLimit {
     }
 
     private const val SNAP_M = 20.0
+    internal const val COURSE_DEG = 45.0
     private const val MISS_RETRY_MS = 60_000L
     private val archives = HashMap<String, PmtilesReader.Archive>()
     private class Held(val lines: List<MvtLines.Line>, val at: Long)
@@ -36,9 +39,13 @@ object StreamedSpeedLimit {
     }
 
     /** km/h at the point from the first of [uris] (`pmtiles://https://..` or `pmtiles://file://..`)
-     *  that has a limit there, or null. Blocking: call off the main thread. */
+     *  that has a road there, or null when that road has no known limit. [course] is the way the car
+     *  is going, in degrees, or null when that is not known: roads across it are left out.
+     *  Blocking: call off the main thread. */
     @Synchronized
-    fun limitAt(uris: List<String>, lat: Double, lng: Double): Double? {
+    fun limitAt(uris: List<String>, lat: Double, lng: Double, course: Double? = null): Double? {
+        val maxOff = app.vela.ui.AppTune.value("limitCourseDeg", COURSE_DEG).coerceIn(0.0, 90.0)
+        val way = course?.takeIf { maxOff > 0.0 }
         for (uri in uris) {
             val a = archive(uri) ?: continue
             // A header that could not be read (no signal on the first lookup) is held by the
@@ -58,23 +65,26 @@ object StreamedSpeedLimit {
                 held = Held(if (raw == null) emptyList() else runCatching { MvtLines.decode(raw, z, x, y, "maxspeed") }.getOrDefault(emptyList()), now)
                 tiles[key] = held
             }
-            nearest(held.lines, lat, lng)?.let { return it }
+            nearest(held.lines, lat, lng, way, maxOff)?.let { return it.kmh }
         }
         return null
     }
 
-    private fun nearest(lines: List<MvtLines.Line>, lat: Double, lng: Double): Double? {
+    /** A road under the car, and its limit when that is known. */
+    internal class Road(val kmh: Double?)
+
+    /** The road nearest the point within [SNAP_M], or null. It answers whatever its tag says: a road
+     *  with no limit (`none`) is not given the number of the bridge over it. Roads with no tag are not
+     *  in the archive, so with a [course], one that runs more than [maxOff] degrees off it (a cross
+     *  street) is no answer either. */
+    internal fun nearest(lines: List<MvtLines.Line>, lat: Double, lng: Double, course: Double?, maxOff: Double): Road? {
         val k = 111_320.0 * cos(Math.toRadians(lat))
         // Local time on the phone: a timed limit ("130 @ (19:00-06:00)") is read at each lookup,
         // so the badge changes at 19:00 without the tile being read again.
         val now = java.time.LocalDateTime.now()
-        var best: Double? = null
+        var best: MvtLines.Line? = null
         var bestD = SNAP_M
         for (l in lines) {
-            val kmh = OsmMaxspeed.fromTags(
-                l.props["maxspeed"], l.props["maxspeed:forward"], l.props["maxspeed:backward"],
-                l.props["maxspeed:conditional"], now,
-            ) ?: continue
             val pts = l.points
             for (i in 0 until pts.size - 1) {
                 val ax = (pts[i].lng - lng) * k; val ay = (pts[i].lat - lat) * 111_320.0
@@ -83,10 +93,19 @@ object StreamedSpeedLimit {
                 val len = dx * dx + dy * dy
                 val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
                 val d = hypot(ax + t * dx, ay + t * dy)
-                if (d < bestD) { bestD = d; best = kmh }
+                if (d >= bestD) continue
+                if (course != null && len > 0.0 && offCourse(Math.toDegrees(atan2(dx, dy)), course) > maxOff) continue
+                bestD = d; best = l
             }
         }
-        return best
+        val p = best?.props ?: return null
+        return Road(OsmMaxspeed.fromTags(p["maxspeed"], p["maxspeed:forward"], p["maxspeed:backward"], p["maxspeed:conditional"], now))
+    }
+
+    /** Degrees between a line and a course, whichever way the line was drawn: 0 to 90. */
+    private fun offCourse(line: Double, course: Double): Double {
+        val d = abs(line - course) % 180.0
+        return if (d > 90.0) 180.0 - d else d
     }
 
     private fun archive(uri: String): PmtilesReader.Archive? {

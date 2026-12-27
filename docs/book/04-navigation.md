@@ -48,7 +48,8 @@ and zooms out ahead of a turn ([chapter 11, The camera](11-drive-chrome.md#the-c
   tapped place.
   Settings > Navigation > "Live traffic re-checks while navigating" turns the rechecks off.
 - The speed limit is OpenStreetMap's `maxspeed`, from the downloaded region's file, else from
-  the hosted speed-limit tiles. Its sign is the American "SPEED LIMIT" rectangle when the phone's
+  the hosted speed-limit tiles. The road nearest you decides, if it runs your way, so a bridge
+  overhead or a cross street does not set the number. Its sign is the American "SPEED LIMIT" rectangle when the phone's
   region is the US, and the red ring everywhere else, the UK's miles included.
 - Lights, stop signs, crossings and cameras come from the per-region bakes in
   [chapter 2](02-data-and-rebakes.md), downloaded for the route's region when the drive starts.

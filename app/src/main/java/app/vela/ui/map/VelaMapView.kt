@@ -2731,9 +2731,11 @@ fun VelaMapView(
         while (true) {
             val fix = latestFix.value
             val uris = latestMs.value
+            // The course only while rolling: a slow fix's bearing is noise.
+            val course = myBearingHolder.value?.toDouble()?.takeIf { (mySpeedHolder.value ?: 0f) >= 3f }
             if (fix != null && uris.isNotEmpty()) {
                 val kmh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, fix.lat, fix.lng) }.getOrNull()
+                    runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, fix.lat, fix.lng, course) }.getOrNull()
                 }
                 onRoadLimitKmh(kmh, fix)
             }

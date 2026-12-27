@@ -747,6 +747,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### The drive's map
 
+- The streamed speed limit is the road's own: none on a stretch with no limit under a bridge, and
+  none from a cross street on an untagged road (SPEC 4.7, Work beside the map; dial
+  `limitCourseDeg`): unit tests and a mock drive in Munich on an emulator. Not yet seen on a drive:
+  look for a wrong number just past a junction, and for one missing where a sign stands.
 - The full route view stays up through a reroute and a pause, and a paused drive can be panned (SPEC
   3.7, 4.7; issue #1536): a mock drive in Munich on an emulator that missed its exit three times. Not
   yet seen on a drive: turn the view on, leave the route on purpose, and look for the car, the new

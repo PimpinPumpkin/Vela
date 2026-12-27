@@ -26,7 +26,9 @@ bash "$(dirname "$0")/fetch-pbf.sh" "$URL" "$WORK/region.osm.pbf"
 # overlay is small. maxspeed on a non-highway is negligibly rare; filtering by the tag itself is enough.
 # maxspeed:conditional is kept too: a timed limit ("130 @ (19:00-06:00)") the app applies by the clock.
 echo "→ osmium: keeping ways with a maxspeed tag"
-osmium tags-filter --overwrite -o "$WORK/ms.osm.pbf" "$WORK/region.osm.pbf" w/maxspeed w/maxspeed:conditional
+osmium tags-filter --overwrite -o "$WORK/tagged.osm.pbf" "$WORK/region.osm.pbf" w/maxspeed w/maxspeed:conditional
+# Roads alone: railways and rivers carry the tag too, and a tram's limit is not the street's.
+osmium tags-filter --overwrite -o "$WORK/ms.osm.pbf" "$WORK/tagged.osm.pbf" w/highway
 
 # Export the road LINES to GeoJSONSeq (one Feature per line, streams into tippecanoe).
 echo "→ osmium export → GeoJSONSeq"

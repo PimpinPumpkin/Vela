@@ -3,6 +3,7 @@ package app.vela.car
 import app.vela.core.data.RouteEngine
 import app.vela.core.model.LatLng
 import app.vela.core.model.TravelMode
+import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import app.vela.data.RoadLimit
 import app.vela.data.StreamedSpeedLimit
@@ -68,8 +69,10 @@ object CarRoadLimit {
         val last = asked
         if ((last == null || last.distanceTo(here) >= STEP_M) && job?.isActive != true) {
             asked = here
+            // The way the car came since the last lookup, which leaves cross streets out.
+            val course = last?.takeIf { it.distanceTo(here) in STEP_M..COURSE_MAX_M }?.bearingTo(here)
             job = scope.launch {
-                val found = lookup(s, here)
+                val found = lookup(s, here, course)
                 if (found != null) {
                     kmh = found
                     hit = here
@@ -90,7 +93,7 @@ object CarRoadLimit {
     }
 
     /** The limit at [p] from the badge's sources. Blocking reads: run off the main thread. */
-    private suspend fun lookup(s: Sources, p: LatLng): Double? {
+    private suspend fun lookup(s: Sources, p: LatLng, course: Double?): Double? {
         val now = android.os.SystemClock.elapsedRealtime()
         if (regionsReadMs == 0L || now - regionsReadMs > REGIONS_MS) {
             regionsReadMs = now
@@ -105,7 +108,7 @@ object CarRoadLimit {
         if (onPhone) return runCatching { s.engine.currentRoadLimit(p.lat, p.lng) }.getOrNull().also { source("a downloaded region") }
         val uris = runCatching { s.maxspeed.sourcesFor(p, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
         if (uris.isEmpty()) return null.also { source("nowhere: no download or streamed archive here") }
-        return runCatching { StreamedSpeedLimit.limitAt(uris, p.lat, p.lng) }.getOrNull().also { source("the streamed archives") }
+        return runCatching { StreamedSpeedLimit.limitAt(uris, p.lat, p.lng, course) }.getOrNull().also { source("the streamed archives") }
     }
 
     @Volatile private var lastSource = ""
@@ -119,6 +122,8 @@ object CarRoadLimit {
 
     /** The car moves this far before the limit is looked up again (the phone badge's 18 m). */
     const val STEP_M = 18.0
+    /** Two lookups farther apart than this say nothing about the course. */
+    private const val COURSE_MAX_M = 80.0
     /** An untagged stretch this long past the last known limit from a downloaded region clears it
      *  (the phone's `SPEED_LIMIT_FORGET_M`). */
     const val FORGET_M = 300.0

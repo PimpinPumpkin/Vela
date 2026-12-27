@@ -5485,7 +5485,12 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   page asked, answered, given up and destroyed under `VelaWeb`.
 - The streamed speed limit is read, not mounted (`data/StreamedSpeedLimit`): the tile under the
   car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest tagged line within
-  20 m, twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
+  20 m, twelve tiles kept, an empty tile asked again after 60 s. The nearest line answers whatever
+  its tag says, so a road tagged `none` shows no limit where another road crosses over it. Roads
+  with no tag are not in the archive, so a line more than 45 degrees off the car's course
+  (`COURSE_DEG`, dial `limitCourseDeg`) is left out: a cross street's limit is not shown on an
+  untagged road. The phone takes the course from the fix above 3 m/s, the car's sign from its last
+  two lookups. `MapViewModel.onOverlayRoadLimit`
   holds the last resolved streamed limit across brief untagged spans up to 150 m
   (`RoadLimit.STREAMED_FORGET_M`, the car's sign keeps a streamed limit as long) while moving,
   navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
@@ -13098,6 +13103,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |
 | `lightInBubble` | 1 | switch | remote+adb | `TurnCallout.kt` | the turn's light or stop sign in its blue street callout (4.9, Street callouts); 0 leaves the callout plain, stepping off the corner's sign, and the sign on the map. Read when the turn changes |
+| `limitCourseDeg` | 45 (`StreamedSpeedLimit.COURSE_DEG`) | 0 to 90 | remote+adb | `StreamedSpeedLimit.kt` | degrees a road may run off the car's course and still give the streamed speed limit; 0 turns the test off |
 | `lineNamedFallback` | 1 | switch | remote+adb | `DirectionsDials.kt` | with the open router silent, Google's top route has its turns named from the map tiles, marked short of names (4.1); 0 sends Google's abbreviated steps |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
