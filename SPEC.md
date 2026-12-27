@@ -8854,7 +8854,9 @@ streets as mere lines, the basemap's road layers and Vela's paint and pavement e
 zoom in use (`maxzoom`), and come back on the camera step that leaves it. The basemap's footpaths
 (`vela-trails`) would be seen a few meters beside Google's own, so they end at zoom 16 itself once
 Google's close tiles cover the screen, also where a tile has streets as lines only (a park's service
-ways), and come back when the camera zooms out below 16 or leaves the tiles. Not in a drive, not on the
+ways), and come back when the camera zooms out below 16 or leaves the tiles. Their names
+(`highway-name-path`, classes path and bridleway) go and come with them; bike paths and pedestrian
+streets keep theirs. Not in a drive, not on the
 black or the classic palette. No request of its own.
 
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
