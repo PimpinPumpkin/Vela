@@ -26,6 +26,37 @@ internal object NavFraming {
     /** Camera top padding as a fraction of the map height at default size: the arrow sits 72.5 percent down. */
     const val DEFAULT_PAD = 0.45
 
+    /** Where Google Maps holds the car in a drive, as a top padding: 77.7 percent down (1,246 of 1,604 px on a moto g). The
+     *  frame's own [DEFAULT_PAD] still measures the look-ahead; [seatPad] is what the camera is given. */
+    const val SEAT_PAD = 0.554
+
+    /** The most top padding MapLibre is given. Above it MapLibre holds the pitch under a ceiling (about 50 degrees at 0.45),
+     *  so for the rest the camera aims ahead of the car instead ([leadMeters]). */
+    const val APPLIED_PAD_MAX = 0.34
+
+    /** The padding that puts the arrow in Google's place. A [framePad] under the default (large chrome, north-up) stays, and
+     *  the arrow itself keeps clear of the bottom chrome's edge [bottomPx] (0 when nothing covers it). */
+    fun seatPad(framePad: Double, bottomPx: Double, heightPx: Double): Double {
+        if (framePad < DEFAULT_PAD || heightPx <= 0.0) return framePad
+        val seat = heightPx * (1 + SEAT_PAD) / 2
+        val y = if (bottomPx > 0.0) min(seat, bottomPx - ARROW_BELOW_PX) else seat
+        return max(2 * y / heightPx - 1, framePad)
+    }
+
+    /** What MapLibre is given of [pad]. */
+    fun appliedPad(pad: Double): Double = pad.coerceIn(0.0, APPLIED_PAD_MAX)
+
+    /** How far ahead of the car the camera aims, meters, so the car stands at [pad] on a map [heightPx] tall tilted [tiltDeg]
+     *  while MapLibre has [appliedPad] of it. [metersPerDp] as MapLibre reports it at the camera. 0.375 is the tangent its
+     *  projection was measured with and 1.03 makes up for the camera trailing a moving car. */
+    fun leadMeters(pad: Double, heightPx: Double, metersPerDp: Double, density: Double, tiltDeg: Double): Double {
+        val rest = pad - appliedPad(pad)
+        if (rest <= 1e-5 || heightPx <= 0.0 || metersPerDp <= 0.0 || density <= 0.0) return 0.0
+        val rad = Math.toRadians(tiltDeg.coerceIn(0.0, 65.0))
+        val down = rest * 1.03
+        return 0.5 * down * heightPx * (metersPerDp / density) / max(cos(rad) + down * 0.375 * sin(rad), 0.25)
+    }
+
     /** The arrow never rises above this fraction of the map, whatever sits under it. */
     const val MIN_PUCK_FRAC = 0.55
 

@@ -24,6 +24,23 @@ class NavFramingTest {
         assertEquals(0.0, f.zoomOffset, 1e-9)
     }
 
+    @Test fun `the car stands where Google holds it, clear of the bottom chrome`() {
+        val pad = NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1354.0, 1604.0)
+        assertEquals(0.777, (1 + pad) / 2, 1e-9)
+        // A bar that would cover the arrow holds it higher; a frame already risen stays.
+        assertEquals(1250.0 - NavFraming.ARROW_BELOW_PX, (1 + NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1250.0, 1604.0)) / 2 * 1604.0, 1e-9)
+        assertEquals(0.3, NavFraming.seatPad(0.3, 1354.0, 1604.0), 1e-9)
+    }
+
+    @Test fun `the camera aims ahead by the padding MapLibre is not given`() {
+        assertEquals(0.0, NavFraming.leadMeters(0.3, 1604.0, 0.5, 1.75, 55.0), 0.0)
+        assertEquals(0.34, NavFraming.appliedPad(NavFraming.SEAT_PAD), 1e-9)
+        val flat = NavFraming.leadMeters(NavFraming.SEAT_PAD, 1604.0, 0.5, 1.75, 0.0)
+        assertEquals(0.5 * 0.214 * 1.03 * 1604.0 * 0.5 / 1.75, flat, 1e-6)
+        // Tilted, a screen row holds more ground.
+        assertTrue(NavFraming.leadMeters(NavFraming.SEAT_PAD, 1604.0, 0.5, 1.75, 55.0) > flat)
+    }
+
     @Test fun `north-up puts the arrow in the middle of the visible map`() {
         // Card bottom 250 dp, bar top 140 dp from the bottom: the middle is 54 percent down.
         val f = NavFraming.frame(h, d0, d0, 250 * d0, h - 140 * d0, NavFraming.belowPuck(true, 40 * d0), northUp = true)
