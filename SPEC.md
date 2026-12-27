@@ -7180,11 +7180,21 @@ when the feature ids match. Two requests at most.
   match on another continent led the list when nothing near matched, and a city downloaded for a
   trip is still found by its name.
 - A typed address is searched over at least `ADDRESS_SEARCH_SPAN_M` (40 km). When no matching
-  result lies that near the view, the suggest request geocodes it. Matching rows lead, by
+  result lies that near the view, the suggest request geocodes it, each row measured from the search's
+  point as Google's rows are. Matching rows lead, by
   `AddressQuery.score` (a point per typed street word, minus one for a different direction or
   street type: "1451 W Covell Blvd" before "1451 East Covell Boulevard"), then nearest.
 - A name and a number with no street word ("Кнеза Милоша 12", "Pier 39") is no address to
-  `AddressQuery.parse`, so the online search and its geocoders are not asked about one. The search
+  `AddressQuery.parse`. Submitted with Google on, it is read as a house (`HouseByName`, dial
+  `houseByName`) unless a result with a rating, reviews or a phone number has every typed word in its
+  name: "Motel 6", "Super 8", "Phillips 66", "Forever 21", "Pier 39", "Studio 54" and "Terminal 2" are
+  names by that test. The search endpoint answers a house with a business in the building
+  ("Nehruova 51" over Belgrade), the autocomplete with the house, in both alphabets and with the number
+  first or last, so the autocomplete is asked once, over the address window, unless a result within
+  5 km is the house (`NEAR_M`). A row is the house when its name is made of the typed words, the number
+  among them, and holds every word typed before a comma, or its address does; accents and case are
+  ignored and Serbian is read in either alphabet. Up to three such rows lead, nearest first and within
+  300 km (`FAR_M`). With a town after a comma Google's order stands and the distance does not count. The search
   from the phone's own data (offline, with Google off, and the car's) looks it up all the same
   (`OfflineAddressStore.lookup`, `AddressQuery.numberLast`): only houses with that number on the
   street of exactly that name, apart from its street and compass words, within 60 km, at most 3,
@@ -13005,6 +13015,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `healSameRoads` | 1 | switch | remote+adb | `RouteHeal.kt` | a re-check's route that brings only names or lanes has to run on the drive's own roads to the end (4.6, Rechecks and faster routes); 0 takes one that goes another way into the destination |
+| `houseByName` | 1 | switch | remote+adb | `MapAskDials.kt` | a submitted street and number with no street word asks the autocomplete for the house (5.6, Suggestions and addresses) |
 | `imageCacheClear` | 0 | switch | adb-only | `VelaApp.kt` | clears Coil's disk image cache at launch, for A/B image-cache runs |
 | `imagesOnScreen` | 0 | switch | remote+adb | `OnScreenImage.kt` | 1 defers below-the-fold place-sheet images until their slot comes within 320 dp of the window (3.7); 0 loads every image on mount |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |

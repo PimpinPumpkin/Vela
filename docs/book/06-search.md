@@ -448,6 +448,13 @@ on-device geocoder adds up to three hits ahead of those, unless a result within 
 the address. An on-device estimate (an interpolated position, a neighbor house or a point on the
 street) is dropped whenever any other result is the address.
 
+A street and a number with no street word ("Nehruova 51", "Graben 21") could be a name as easily as
+an address, and most addresses in Serbia, Croatia and Slovenia are written that way. The results
+settle it (`HouseByName`). When one of them is a business with those words in its name ("Motel 6",
+"Pier 39"), the text is a name and nothing changes. Otherwise the autocomplete is asked, and up to
+three houses of that name within 300 km lead the list, nearest first. Serbian matches in either
+alphabet: "Кнеза Милоша 12" is the row Google titles "Kneza Miloša 12".
+
 Rows that are the address come first, ordered by how well they agree with the whole typed street
 (`AddressQuery.score` counts the direction and the street type), then by distance. The list is:
 

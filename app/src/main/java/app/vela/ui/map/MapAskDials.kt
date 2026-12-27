@@ -68,6 +68,10 @@ object SuggestDials {
      *  `suggestFromYou`, 0 looks around the view. */
     fun fromYou(t: TuneRead = AppTune::value): Boolean = t.switch("suggestFromYou", true)
 
+    /** A submitted street and number with no street word ("Nehruova 51") asks the autocomplete for the
+     *  house. Dial `houseByName`, 0 turns it off. */
+    fun houseByName(t: TuneRead = AppTune::value): Boolean = t.switch("houseByName", true)
+
     /** The window's height around the user. Dial `suggestAroundKm`, 2 to 100 km. */
     fun aroundM(t: TuneRead = AppTune::value): Double = t.dial("suggestAroundKm", SuggestFrom.AROUND_YOU_M / 1000).coerceIn(2.0, 100.0) * 1000
 

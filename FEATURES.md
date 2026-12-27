@@ -100,6 +100,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Search
 
 - Search by name, category or address, biased to the area in view.
+- An address can be typed with the number first or last, with or without a word like Street, and
+  Serbian in Latin or Cyrillic letters.
 - A name keeps Google's order of results, while kinds of places and chains list nearest first, a
   chain's own branches ahead of the other places Google adds.
   "Pizza near Sacramento" and "pizza sacramento" search Sacramento, and a city, a country, a

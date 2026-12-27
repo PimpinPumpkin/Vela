@@ -3454,14 +3454,22 @@ class MapViewModel @Inject constructor(
                 // "Carries" is a whole-word test on the number AND the street (AddressQuery): the
                 // old substring test found the digits in a ZIP code or a neighbor's number, took
                 // a list of nearby businesses for the address, and never asked (issue #638).
-                fun carries(p: Place) = app.vela.core.util.AddressQuery.matches(q, p.name, p.address)
+                // "Nehruova 51": a street and a number with no street word, once no business is called that.
+                val byName = !isAddress && !refused && google != null && SuggestDials.houseByName() && app.vela.core.search.HouseByName.asked(q, res.places)
+                fun carries(p: Place) = if (byName) app.vela.core.search.HouseByName.matches(q, p.name, p.address)
+                    else app.vela.core.util.AddressQuery.matches(q, p.name, p.address)
                 lastAddressQuery = q
+                // A town after the comma is Google's to place, however far off: its order stands.
+                val houseNear = near.takeUnless { byName && ',' in q }
                 // Asked whenever no result is the address NEAR the view: a match in another state
                 // does not count, or the nearby one would never be looked up.
-                val geocoded = if (!refused && isAddress && res.places.none { carries(it) && (near == null || it.location.distanceTo(near) < ADDRESS_SEARCH_SPAN_M) }) {
-                    runCatching { dataSource.suggest(q, near, spanM).places.filter(::carries).take(3) }.getOrDefault(emptyList())
+                val hereM = if (byName) app.vela.core.search.HouseByName.NEAR_M else ADDRESS_SEARCH_SPAN_M
+                val geocoded = if (!refused && (isAddress || byName) && res.places.none { carries(it) && (near == null || it.location.distanceTo(near) < hereM) }) {
+                    runCatching { dataSource.suggest(q, near, maxOf(spanM ?: 0.0, ADDRESS_SEARCH_SPAN_M)).places }.getOrDefault(emptyList())
+                        .let { if (byName) app.vela.core.search.HouseByName.pick(q, it, res.places, near) else it.filter(::carries) }.take(3)
+                        .map { g -> g.copy(distanceMeters = near?.distanceTo(g.location)) }
                 } else emptyList()
-                if (isAddress) android.util.Log.i("VelaSearch", "address query: ${res.places.count(::carries)} of ${res.places.size} result(s) are it, geocoder added ${geocoded.size}")
+                if (isAddress || byName) android.util.Log.i("VelaSearch", "address query: ${res.places.count(::carries)} of ${res.places.size} result(s) are it, geocoder added ${geocoded.size}")
                 // A NAME TYPED WHILE LOOKING FAR AWAY (user 2026-09-22: a local restaurant's name
                 // typed with the map over another country opened a fuzzy match over there). When
                 // the view is more than RANK_NEAR_M from you and nothing in it carries the typed
@@ -3530,7 +3538,7 @@ class MapViewModel @Inject constructor(
                     val shownPlaces = app.vela.core.search.AreaNarrow.inView(res.places, viewBox)
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
                     if (viewBox != null) android.util.Log.i("VelaSearch", "this area: ${shownPlaces.size} of ${res.places.size} result(s) are in the view")
-                    val google = addressFirst(geocoded, shownPlaces, near, ::carries)
+                    val google = addressFirst(geocoded, shownPlaces, houseNear, ::carries)
                     val listed = localAddrs + google + shownExtra + (if (viewBox == null) unlocatedShown else emptyList())
                     // "Include places opening soon": Google's open now answer joins when too few pass,
                     // inside the view this search was narrowed to, ranked as this answer was.
@@ -3565,7 +3573,7 @@ class MapViewModel @Inject constructor(
                     // "Navigate to X": the top hit is the destination, straight into the chooser.
                     if (openDirectionsOnResult) {
                         openDirectionsOnResult = false
-                        (localAddrs + addressFirst(geocoded, res.places, near, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
+                        (localAddrs + addressFirst(geocoded, res.places, houseNear, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
                     } else landmarkTop?.let { top ->
                         val s = _state.value
                         // A city, a state or a country is framed whole, as Google flies to it (OpenFarName.frame).
