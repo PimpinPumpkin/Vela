@@ -28,7 +28,7 @@ class NavFramingTest {
         val pad = NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1379.0, 108.0, 1604.0)
         assertEquals(0.777, (1 + pad) / 2, 1e-9)
         // A bar that would cover the name pill holds the arrow higher; a frame already risen stays.
-        assertEquals(1350.0 - 108.0, (1 + NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1350.0, 108.0, 1604.0)) / 2 * 1604.0, 1e-9)
+        assertEquals(1350.0 - 108.0 - NavFraming.SEAT_SLACK_PX, (1 + NavFraming.seatPad(NavFraming.DEFAULT_PAD, 1350.0, 108.0, 1604.0)) / 2 * 1604.0, 1e-9)
         assertEquals(0.3, NavFraming.seatPad(0.3, 1379.0, 108.0, 1604.0), 1e-9)
     }
 

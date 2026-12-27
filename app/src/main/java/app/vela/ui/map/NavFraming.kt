@@ -30,6 +30,9 @@ internal object NavFraming {
      *  frame's own [DEFAULT_PAD] still measures the look-ahead; [seatPad] is what the camera is given. */
     const val SEAT_PAD = 0.554
 
+    /** Kept clear besides: the car is drawn a few px under the padding it was given. */
+    const val SEAT_SLACK_PX = 8.0
+
     /** The most top padding MapLibre is given. Above it MapLibre holds the pitch under a ceiling (about 50 degrees at 0.45),
      *  so for the rest the camera aims ahead of the car instead ([leadMeters]). */
     const val APPLIED_PAD_MAX = 0.34
@@ -40,7 +43,7 @@ internal object NavFraming {
     fun seatPad(framePad: Double, bottomPx: Double, underPx: Double, heightPx: Double): Double {
         if (framePad < DEFAULT_PAD || heightPx <= 0.0) return framePad
         val seat = heightPx * (1 + SEAT_PAD) / 2
-        val y = if (bottomPx > 0.0) min(seat, bottomPx - underPx) else seat
+        val y = if (bottomPx > 0.0) min(seat, bottomPx - underPx - SEAT_SLACK_PX) else seat
         return max(2 * y / heightPx - 1, framePad)
     }
 
