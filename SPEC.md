@@ -11008,6 +11008,11 @@ reuses it.
     #525252 edge, no traffic colors, #707070 behind the car; the turn's bubble is gray with a white edge and the name alone; the car is a light arrow
     on a dark disc whatever icon is chosen. `vela-ms-*` stays, or the posted limit cannot be read.
     Satellite, terrain, traffic and transit are off in it.
+  - For the panel, as Google's screen does it, both taken back with the screen (`PanelCare`): the window asks for 30 Hz
+    (`preferredRefreshRate`, Android 10 and up; a screen without that rate takes the nearest it has), and a chosen display
+    mode is set aside meanwhile, asked again every second; against burn-in the window's content moves a pixel a minute
+    from the middle and turns round 5 pixels out across the short side, the same share along the long one (11 on a
+    720 x 1,604 screen), with black behind it.
   - The drive's loop runs every `TICK_MS` (60 ms) plus the frame, and once a second
     (`STOPPED_TICK_MS`) while the car stands. The map draws at most `PowerSaving.FPS` (15) times a
     second (`HeatCap.wanted`).

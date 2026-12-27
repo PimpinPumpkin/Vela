@@ -26,6 +26,14 @@ class PowerSavingScreenTest {
         assertEquals("Broadway" to "", nameAndTail("Broadway"))
     }
 
+    @Test fun thePictureMovesAPixelAtATimeAndTurnsRound() {
+        assertEquals(listOf(0, 1, 2, 1, 0, -1, -2, -1, 0, 1), (0..9).map { burnInAt(it, 2) })
+        assertEquals(0, burnInAt(7, 0))
+        // 720 x 1,604: 5 pixels each way across, 11 up and down, and the other way round on its side.
+        assertEquals(5, burnInRoom(720, 720))
+        assertEquals(11, burnInRoom(1604, 720))
+    }
+
     @Test fun theSpeedIsDashedOnlyBeforeTheCarHasMoved() {
         assertTrue(speedDashed(moved = false, speedMps = null))
         assertTrue(speedDashed(moved = false, speedMps = 0.39f))

@@ -3,6 +3,7 @@ package app.vela.ui.nav
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,6 +134,70 @@ internal fun powerSavingShows(navigating: Boolean): Boolean = PowerSaving.active
 /** Before the car has moved the speed reads "--", with no limit beside it. Under 0.4 m/s is the noise of the fix. */
 internal fun speedDashed(moved: Boolean, speedMps: Float?): Boolean = !moved && (speedMps ?: 0f) < 0.4f
 
+/** What Google's screen asks the panel for. A screen without it takes the nearest it has, often 60. */
+private const val PANEL_HZ = 30f
+
+/** Against burn-in, Google's figures: the picture moves a pixel a minute, within 5 pixels each way across the short side. */
+private const val BURN_IN_MS = 60_000L
+private const val BURN_IN_PX = 5
+
+/** Where the picture stands after [step] moves: a pixel a move from the middle, turning round at [max] each way. */
+internal fun burnInAt(step: Int, max: Int): Int {
+    if (max <= 0) return 0
+    val p = (step + max) % (4 * max)
+    return if (p <= 2 * max) p - max else 3 * max - p
+}
+
+/** How far the picture may stand from the middle across a side of [side] pixels, the shorter side being [short]: Google leaves
+ *  [BURN_IN_PX] on the short one and the same share on the long one. */
+internal fun burnInRoom(side: Int, short: Int): Int = if (short > 0) BURN_IN_PX * side / short else 0
+
+/** What Google's screen does for the panel while it is up: the low refresh rate and the slow move of the whole picture. Both are
+ *  taken back when this leaves the composition, so on every way out. */
+@Composable
+private fun PanelCare(activity: Activity?) {
+    LaunchedEffect(activity) {
+        val window = activity?.window ?: return@LaunchedEffect
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@LaunchedEffect
+        val mode = window.attributes.preferredDisplayModeId
+        val rate = window.attributes.preferredRefreshRate
+        fun ask(m: Int, r: Float) {
+            val a = window.attributes
+            if (a.preferredDisplayModeId == m && a.preferredRefreshRate == r) return
+            a.preferredDisplayModeId = m // a chosen mode would win over the rate
+            a.preferredRefreshRate = r
+            window.attributes = a
+        }
+        try {
+            // Asked again each second: whatever else asks for a rate on resume or rotation must not stay over this screen.
+            while (true) { ask(0, PANEL_HZ); kotlinx.coroutines.delay(1_000) }
+        } finally {
+            ask(mode, rate)
+        }
+    }
+    LaunchedEffect(activity) {
+        val window = activity?.window ?: return@LaunchedEffect
+        val picture = window.findViewById<android.view.View>(android.R.id.content) ?: return@LaunchedEffect
+        // Black behind the picture, or a light theme's window shows as a bright line along the side it has moved from.
+        val behind = window.decorView.background
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+        try {
+            var step = 0
+            while (true) {
+                kotlinx.coroutines.delay(BURN_IN_MS)
+                step++
+                val short = minOf(picture.width, picture.height)
+                picture.translationX = burnInAt(step, burnInRoom(picture.width, short)).toFloat()
+                picture.translationY = burnInAt(step, burnInRoom(picture.height, short)).toFloat()
+            }
+        } finally {
+            picture.translationX = 0f
+            picture.translationY = 0f
+            window.setBackgroundDrawable(behind)
+        }
+    }
+}
+
 /** The battery button of the drive's column. */
 @Composable
 internal fun PowerSavingButton(state: MapUiState) {
@@ -166,19 +231,30 @@ internal fun PowerSavingIdleSwitch(state: MapUiState) {
 @Composable
 internal fun BoxScope.PowerSavingScreen(state: MapUiState) {
     val activity = LocalContext.current.activity()
-    // White status bar icons on black, dim ones in the navigation bar; the theme's own come back on the way out.
+    // White status bar icons on black, dim ones in a black navigation bar; the theme's own come back on the way out.
     DisposableEffect(activity) {
         val window = activity?.window
         val bars = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
         val lightStatus = bars?.isAppearanceLightStatusBars
         val lightNav = bars?.isAppearanceLightNavigationBars
+        @Suppress("DEPRECATION")
+        val barColor = window?.navigationBarColor
+        // The system's own wash behind the buttons is near white under dark icons: off, and the bar black.
+        val wash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window?.isNavigationBarContrastEnforced else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window?.isNavigationBarContrastEnforced = false
+        @Suppress("DEPRECATION")
+        window?.navigationBarColor = android.graphics.Color.BLACK
         bars?.isAppearanceLightStatusBars = false
         bars?.isAppearanceLightNavigationBars = true
         onDispose {
             lightStatus?.let { bars.isAppearanceLightStatusBars = it }
             lightNav?.let { bars.isAppearanceLightNavigationBars = it }
+            @Suppress("DEPRECATION")
+            barColor?.let { window?.navigationBarColor = it }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) wash?.let { window?.isNavigationBarContrastEnforced = it }
         }
     }
+    PanelCare(activity)
     androidx.activity.compose.BackHandler { activity?.let(PowerSaving::requestExit) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
