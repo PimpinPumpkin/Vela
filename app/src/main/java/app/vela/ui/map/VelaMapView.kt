@@ -5617,9 +5617,11 @@ fun VelaMapView(
         val browseRight = with(density) { MAP_BUTTON_CENTER_DP.roundToPx() } - (compassStock[0]?.intrinsicWidth ?: 0) / 2
         val browseStep = if (compassBesideZoom) with(density) { COMPASS_BESIDE_ZOOM_DP.roundToPx() } else 0
         // In a drive with the buttons on the left the compass goes with them.
-        val compassLeft = navMode && app.vela.ui.NavButtonsSide.onLeft(landscapeNow)
+        // A drive drawn free (paused, or off its route) keeps its column, so the compass stays on its side.
+        val compassLeft = (navMode || navFreeDrawn) && app.vela.ui.NavButtonsSide.onLeft(landscapeNow)
+        val compassLeftPx = if (navMode) compassRightPx else with(density) { (app.vela.ui.nav.NavButtonLook.edge(false) + 4.dp).roundToPx() }
         map.uiSettings.compassGravity = android.view.Gravity.TOP or (if (compassLeft) android.view.Gravity.LEFT else android.view.Gravity.RIGHT)
-        map.uiSettings.setCompassMargins(if (compassLeft) compassRightPx else 0, compassTopPx, if (compassLeft) 0 else (if (navMode) compassRightPx else browseRight.coerceAtLeast(0) + browseStep) + sideNavRightPx, 0)
+        map.uiSettings.setCompassMargins(if (compassLeft) compassLeftPx else 0, compassTopPx, if (compassLeft) 0 else (if (navMode) compassRightPx else browseRight.coerceAtLeast(0) + browseStep) + sideNavRightPx, 0)
         // In a drive the compass wears the nav buttons' dress; browsing keeps the map's own.
         val wantNavCompass = navMode
         if (compassIsNav[0] != wantNavCompass) {
