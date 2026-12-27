@@ -17,20 +17,22 @@ internal object SuggestFrom {
     /** Farther than this from the view, the user is looking at another area. */
     const val FAR_M = 50_000.0
 
-    /** The window's least height around a user who is not in the view, whose own height is of
-     *  somewhere else. */
-    const val AROUND_YOU_M = 20_000.0
+    /** The window's height around the user, or the view's when that is less and they are in it. In a
+     *  taller one Google lists a chain's better known branches over the nearer ones: "bank of america"
+     *  from midtown Sacramento gave the nearest at 1.1 km over 6 km and at 4.6 km over 20 km. A
+     *  landmark or a city answers the same over 3 km and 100 km. Dial `suggestAroundKm`. */
+    const val AROUND_YOU_M = 6_000.0
 
     data class Window(val at: LatLng?, val spanM: Double?)
 
     /** The point and window height to ask with. [youInView]: the user is on screen. [byHand]: the
      *  view is one the user dragged to ([byHand]). */
-    fun window(view: LatLng?, spanM: Double?, you: LatLng?, youInView: Boolean, byHand: Boolean, on: Boolean = true): Window = when {
-        view == null -> Window(you, spanM)
+    fun window(view: LatLng?, spanM: Double?, you: LatLng?, youInView: Boolean, byHand: Boolean, on: Boolean = true, aroundM: Double = AROUND_YOU_M): Window = when {
+        view == null -> Window(you, spanM ?: aroundM)
         !on || you == null || you.distanceTo(view) >= FAR_M -> Window(view, spanM)
-        youInView -> Window(you, spanM)
+        youInView -> Window(you, minOf(spanM ?: aroundM, aroundM))
         byHand -> Window(view, spanM)
-        else -> Window(you, maxOf(spanM ?: 0.0, AROUND_YOU_M))
+        else -> Window(you, aroundM)
     }
 
     /** The view is still the one a drag of the bare map ended at, [agoMs] ago: no farther from

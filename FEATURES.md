@@ -100,7 +100,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Search
 
 - Search by name, category or address, biased to the area in view.
-- A name keeps Google's order of results, while kinds of places and chains list nearest first.
+- A name keeps Google's order of results, while kinds of places and chains list nearest first, a
+  chain's own branches ahead of the other places Google adds.
   "Pizza near Sacramento" and "pizza sacramento" search Sacramento, and a city, a country, a
   postal code or an address shows alone, as on Google's site.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the

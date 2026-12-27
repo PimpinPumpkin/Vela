@@ -6876,6 +6876,13 @@ when the feature ids match. Two requests at most.
   (`QueryNameFilter.isKindOfPlace`); a chain is page one holding three or more results of one name.
   Any other query is a name and keeps Google's order, as Google's site does: "cafe de flore" from
   central Paris lists Café de Flore before the nearer Flor de cafe.
+- A chain's list puts its own branches before the other places Google adds to it (`BrandFirst`, switch
+  `brandFirst`), each group nearest first: "starbucks" from Davis answered with a café at 0.2 km
+  ahead of the Starbucks at 0.9 km, and "navigate to starbucks" takes the first row. The branches
+  are the ones the name filter of a search along the route keeps (`QueryNameFilter`, below), so a
+  kind of place is left as it is. When the filter keeps the whole list and three or more results
+  share a name, describing words aside, that the query starts with ("starbucks open now"), that name
+  is used.
 - A misspelled name can come back with no place and Google's spelling in `echo` ("nepture oyster"
   read as "neptune oyster"). The search is asked once more with that spelling, over the same window,
   as Google's site does. Most misspellings ("starbuks") already come back with places and are left
@@ -7128,8 +7135,12 @@ when the feature ids match. Two requests at most.
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
   the keyless `/s?tbm=map&suggest=p` call biased to a point and a window height). The point is the
   user when they are within 50 km of the view's center (`SuggestFrom.FAR_M`, the distance inside
-  which a submitted search ranks from them too), with the view's height, or at least 20 km
-  (`AROUND_YOU_M`) when they are not in the view. It is the view's center when the user is farther
+  which a submitted search ranks from them too), over 6 km (`AROUND_YOU_M`, dial `suggestAroundKm`),
+  or the view's height when they are in it and it is less. Over a taller window Google lists a
+  chain's better known branches ahead of nearer ones: from midtown Sacramento the nearest "bank of
+  america" listed was at 1.1 km over 6 km and at 4.6 km over 20 km, and no branch of five chains in
+  four cities was nearer over 20 km. Landmarks, towns and airports answered alike over 3 and 100 km.
+  It is the view's center when the user is farther
   off, and when they dragged the bare map (no place or results open) to it in the last
   `suggestDragMin` (10) minutes and are not in it. The map keeps the view of the last place opened,
   and the autocomplete lists a chain's branches around the point it gets: from Davis with the map
@@ -7171,7 +7182,8 @@ when the feature ids match. Two requests at most.
   that name and those that add only describing words (`PlaceNames.Match.VARIANT`, "Starbucks
   Coffee Company" to "Starbucks"), none of them an area or street word ("Starbucks Plaza" is not
   one), and a row that is the typed text itself when the chain's name extends it ("Bank of America"
-  beside two "Bank of America Financial Center"). They are reordered within the slots they hold:
+  beside two "Bank of America Financial Center"), or a branch named for its own town ("McDonalds South
+  Davis" on Chiles Road, Davis). They are reordered within the slots they hold:
   the near ones by distance from the point asked from (switch `suggestNearest`, 0 keeps Google's
   order among them), then the far ones in Google's order, which ranks far places of one name by
   which is meant. Rows within `SITE_M` (300 m) of each other are one site and keep Google's order in
@@ -12965,6 +12977,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
+| `brandFirst` | 1 | switch | remote+adb | `BrandFirst.kt` | a chain's branches lead the other places in its results (5.6); 0 lists all nearest first |
 | `bridgeLongerM` | 300 (`RouteBridge.LONGER_M`) | 0 to 3000 | remote+adb | `RouteBridge.kt` | meters past `bridgeLongerPct` the bridged route to the next stop or the end may run longer than the open router's own; longer, the full reroute is asked (4.6, Rerouting) |
 | `bridgeLongerPct` | 5 (`RouteBridge.LONGER_PCT`) | 0 to 50 | remote+adb | `RouteBridge.kt` | percent the bridged route may run longer than the open router's own, plus `bridgeLongerM` |
 | `bridgeMaxSpeedMs` | 8 (`RouteBridge.MAX_SPEED_MPS`) | 0 to 30 | remote+adb | `RouteBridge.kt` | a reroute is bridged only from a car under this speed, m/s |
@@ -13226,6 +13239,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.4, Trips with stops on Google's line); 0 keeps the open router's route through the stops |
 | `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
+| `suggestAroundKm` | 6 (`SuggestFrom.AROUND_YOU_M`) | 2 to 100 | remote+adb | `MapAskDials.kt` | km, the height of the window the autocomplete is asked over around the user, on the phone and in the car (5.6, Suggestions and addresses) |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
 | `suggestDragMin` | 10 | 0 to 120 | remote+adb | `MapAskDials.kt` | minutes a view the user dragged the bare map to stays the point the suggestions look around (5.6, Suggestions and addresses) |
 | `suggestFromYou` | 1 | switch | remote+adb | `MapAskDials.kt` | suggestions look around the user within 50 km of the view (`SuggestFrom`, 5.6); 0 looks around the view |

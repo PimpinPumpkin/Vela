@@ -128,8 +128,9 @@ The request carries the text, a point and a window height, clamped to 2 to 500 k
 you while you are within 50 km of what the map shows (`SuggestFrom`), since the map stays where the
 last place you opened left it, and a chain's branches are listed around the point. It is the middle
 of the map when that is farther off, or when you dragged the map there yourself in the last 10
-minutes and are not on it. The height is the view's, or at least 20 km around you when you are not
-in the view. The switch is `suggestFromYou`. `SUGGEST_SPAN_M` (20 km) is the window before the map has a viewport,
+minutes and are not on it. The height is 6 km around you (`suggestAroundKm`),
+or the view's when you are in it and it is less: over a taller window Google lists a chain's better
+known branches ahead of nearer ones. The switch is `suggestFromYou`. `SUGGEST_SPAN_M` (20 km) is the window before the map has a viewport,
 and a typed address gets at least `ADDRESS_SEARCH_SPAN_M` (40 km). The search endpoint ranks by
 prominence over the whole window, which answers a bare house number with a ZIP code in another
 state. The autocomplete lists nearby houses with that number, mixed with the same number on
@@ -145,7 +146,8 @@ one window height when that is more, ahead of its far ones, the nearest first. G
 not by distance: "starbucks" from midtown Sacramento listed branches at 22, 19, 1.5 and 0.8 km. A
 chain is a name two or more rows carry, with the rows that only add describing words ("Starbucks
 Coffee Company" beside "Starbucks") and a row that is the typed name itself ("Bank of America"
-beside two "Bank of America Financial Center"). Its rows trade places among the slots they already
+beside two "Bank of America Financial Center"), or a branch named for its town ("McDonalds South
+Davis"). Its rows trade places among the slots they already
 hold. The far ones keep Google's order, rows within 300 m of each other are one site and keep it
 too, and a town of that name stays in its slot. Rows of other names do not move, so "san francisco" typed
 from Davis keeps the city ahead of a nearer business with those words in its name. When the query
@@ -287,6 +289,11 @@ more results' categories than names ("pizza", "thai food"); a chain is page one 
 results of one name ("starbucks"). Anything else is a name, which keeps Google's order with the
 nearby pass after Google's pages: "cafe de flore" from central Paris lists Café de Flore first,
 then the nearer Flor de cafe, as Google's site does.
+
+Google pads a chain's list with other places of its kind: "starbucks" from Davis held a café 0.2 km
+away, nearer than any Starbucks. `BrandFirst` puts the chain's own branches first, then the rest,
+each nearest first, so the top row is the chain. It counts for more than the look of the list, since
+"navigate to starbucks" takes the first row. The switch is `brandFirst`.
 
 Two steps follow with no request:
 

@@ -571,7 +571,7 @@ built. A category row carries the map's own marker as a small image (`Row.IMAGE_
 an icon the host tints it, and the marker becomes a white blob.
 
 While you type in search, the autocomplete answers with one small request, 300 ms after the last
-key, for a 20 km window around the car (`SUGGEST_SPAN_M`). The full search runs when you submit or
+key, for a 6 km window around the car (`suggestAroundKm`), 20 km for a house address. The full search runs when you submit or
 pick a bare query row such as "Starbucks". A full search per keystroke queues requests behind
 OkHttp's per-host limit, because canceling a coroutine does not abort a call already on the wire.
 An empty answer from Google sends typed search to the downloaded place packs and addresses.

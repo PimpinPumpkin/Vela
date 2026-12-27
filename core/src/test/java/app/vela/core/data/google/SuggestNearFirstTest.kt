@@ -62,6 +62,20 @@ class SuggestNearFirstTest {
         assertEquals(listOf("one", "ten", "davis"), order("bank of america", bank, at = midtown))
     }
 
+    @Test fun `a branch named for its town is the chain's`() {
+        val midtown = LatLng(38.5718, -121.4795)
+        val rows = listOf(
+            p("davis", "McDonalds South Davis", LatLng(38.5450, -121.7150), "Chiles Road, Davis, CA"),
+            p("k", "McDonald's", LatLng(38.5780, -121.4850), "K Street, Sacramento, CA"),
+            p("r", "McDonald's", LatLng(38.5950, -121.4950), "Richards Boulevard, Sacramento, CA"),
+        )
+        assertEquals(listOf("k", "r", "davis"), order("mcdonalds", rows, at = midtown))
+        // A town that is not the row's own, and a name with other words, stay where they are.
+        val other = listOf(p("x", "McDonald's Davis Theater", LatLng(38.5450, -121.7150), "Main Street, Davis, CA"),
+            p("y", "McDonald's Fresno", LatLng(38.5450, -121.7150), "Chiles Road, Davis, CA")) + rows.drop(1)
+        assertEquals(listOf("x", "y", "k", "r"), order("mcdonalds", other, at = midtown))
+    }
+
     @Test fun `rows on one site keep Google's order`() {
         val rows = listOf(
             p("far", "CVS", LatLng(38.5620, -121.7665), "West Covell Boulevard, Davis, CA"),
