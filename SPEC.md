@@ -8258,7 +8258,7 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   on Google's map: once a style has loaded, `raiseNames` lifts them (`MapLayerOrder.NAMES_ON_TOP`, the basemap's and those off
   Google's tiles) to right under the location dot, with the search results' pins over them. A town gives way to a city, a city to
   the capital and to a country, and of two basemap cities the larger is placed first. Up to tile zoom 9 the towns off Google's tiles
-  are ordered by the number of their letter style, how well known each is, since their tile ranks are nearly equal there. City and capital names take Google's sizes
+  are ordered by the number of their letter style, how well known each is, since their tile ranks are nearly equal there; nearer, by size, since there a suburb can rank over its city. City and capital names take Google's sizes
   (`GoogleNameSizes`), and city and town names end at map zoom 15.
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
