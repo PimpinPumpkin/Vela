@@ -8850,8 +8850,9 @@ tracks, footpaths, and the arrows of one-way streets, each with its bridge level
 the ground is left out). From map zoom 16 they are drawn over the basemap's roads and Vela's street
 paint, by level, with Google's colors by day and night; the house outlines lie over the streets on the
 ground and under raised ones. At rest, when the close level fills the screen and no tile of it has
-streets as mere lines, the basemap's road layers and Vela's paint and pavement end just past the whole
-zoom in use (`maxzoom`), and come back on the camera step that leaves it. Not in a drive, not on the
+streets as mere lines, the basemap's road layers, its footpaths (`vela-trails`: the tiles draw Google's
+own) and Vela's paint and pavement end just past the whole zoom in use (`maxzoom`), and come back on the
+camera step that leaves it. Not in a drive, not on the
 black or the classic palette. No request of its own.
 
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request

@@ -50,9 +50,11 @@ internal object GoogleStreets {
         val area: Boolean get() = this >= WALK && this != EDGE && this < PAINT
     }
 
-    /** A layer of what these take the place of: the basemap's roads and Vela's own browse paint and pavement. */
+    /** A layer of what these take the place of: the basemap's roads, its footpaths (the tiles have Google's own, a few meters off) and Vela's own browse
+     *  paint and pavement. */
     fun hides(id: String): Boolean = when {
         id.startsWith(PFX) -> false
+        id == "vela-trails" -> true
         id.startsWith("vela-paint-") -> !id.startsWith("vela-paint-drive-")
         id.startsWith("vela-pavement") || id.startsWith("vela-rsurf-") -> true
         else -> (id.startsWith("road_") || id.startsWith("bridge_") || id.startsWith("tunnel_")) && "vela" !in id && "rail" !in id && "path" !in id
