@@ -159,7 +159,8 @@ internal object OfflinePhotoTranslate {
         val lines = OfflineOcrMath.readingOrder(read.lines)
         val translated = lines.map { line -> read.translated[at.getValue(line)].takeUnless { it.trim().equals(line.text.trim(), ignoreCase = true) }.orEmpty() }
         val languages = lines.map { read.languages[at.getValue(it)] }
-        val photoLines = photoLines(lines, translated, OfflineParagraphs.group(lines), w, h).mapIndexed { i, l -> l.copy(sourceLanguage = languages[i]) }
+        // Bing translates each line by itself, so none are joined: joined, two dishes were drawn as one.
+        val photoLines = photoLines(lines, translated, emptyList(), w, h).mapIndexed { i, l -> l.copy(sourceLanguage = languages[i]) }
         // The chip names the language most of the foreign letters are in.
         val source = photoLines.filter { it.translated.isNotBlank() && !PhotoLanguages.match(it.sourceLanguage, target) }
             .groupBy { it.sourceLanguage }.maxByOrNull { (_, v) -> v.sumOf { l -> l.original.count { it.isLetter() } } }?.key.orEmpty()

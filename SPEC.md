@@ -1188,7 +1188,8 @@ the page fills it after load, and a small stub sits beside it.
     (two requests a photo, three with the page), a 400 or 404 on a kept key opens the page once more, and cookies
     live only for one photo. All requests together get 8 s. A 401, 403 or 429 rests Bing for an hour. No answer of
     any kind goes to the phone reader, whose result is then not stored, so the next look asks Bing again. A line
-    that comes back unchanged is not drawn over; when all do, the photo counts as already in your language. The
+    that comes back unchanged is not drawn over; when all do, the photo counts as already in your language. Each
+    line is translated by itself and none are joined into paragraphs, so two dishes are never drawn as one. The
     photo says "Translated by Microsoft Bing".
   - On the eight test photos (public menus and signs in Japanese, Korean, Russian, Arabic, Thai, French and Chinese)
     it read 80 of 97 names letter for letter and 91 of 93 prices; 23 of 23 and 22 of 22 on the Japanese drinks menu.
