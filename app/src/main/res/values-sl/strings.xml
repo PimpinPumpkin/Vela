@@ -1830,4 +1830,7 @@
     </plurals>
     <string name="car_screen_group">Zaslon vozila</string>
     <string name="settings_faster_offer_smaller">Ohrani majhen prihranek</string>
+    <string name="place_at_this_place">Na tem mestu</string>
+    <string name="settings_voice_bluetooth">Predvajaj glas preko bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Izkopljeno, glas vodenja se predvaja preko zvočnika naprave ko je prostoročna naprava preko bluetootha priklopljena. Klici in Android Auto niso prizadeti.</string>
 </resources>
