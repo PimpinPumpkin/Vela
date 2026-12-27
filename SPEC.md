@@ -8860,7 +8860,8 @@ basemap's other names (**Street names**, below). Not in a drive, not on the blac
 **Street names** (`GStreetNames`, `GoogleNames`, dial `googleStreetNames`, on). From tile zoom 13 the
 tiles mark each place a street's name may stand as a word on a short path. The names are written there
 (a path too short for its letters is run on at both ends, a name is not written again within 200 dp of
-itself in a tile), each in the face, size, ink and halo of the basemap's own name of that class. The
+itself in a tile), each in the face, size, ink and halo of the basemap's own name of that class; a
+path's or an alley's takes its ink and halo from the minor streets' names, as Google writes them. The
 basemap's street name layers end while the level in use fills the screen. Not in a drive. Road numbers
 stay the basemap's.
 

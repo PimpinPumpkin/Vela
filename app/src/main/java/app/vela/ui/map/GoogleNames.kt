@@ -52,7 +52,9 @@ internal object GoogleNames {
             val l = style.getLayer(id(base, cls)) as? SymbolLayer ?: continue
             val b = style.getLayer(like) as? SymbolLayer ?: continue
             l.setProperties(on)
-            runCatching { l.setProperties(b.textFont, b.textSize, b.textColor, b.textHaloColor, b.textHaloWidth, b.textLetterSpacing) }
+            // A path's or an alley's name in the ink of the streets', as Google writes it, not in the basemap's path brown.
+            val ink = (style.getLayer(if (cls == "service") "highway-name-minor" else like) as? SymbolLayer) ?: b
+            runCatching { l.setProperties(b.textFont, b.textSize, ink.textColor, ink.textHaloColor, ink.textHaloWidth, b.textLetterSpacing) }
         }
     }
 
