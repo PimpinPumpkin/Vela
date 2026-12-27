@@ -261,10 +261,13 @@ fun RouteTopCard(
                                 item(stringResource(R.string.stops_edit)) { menu = false; onEditStops() }
                                 if (onAddStop != null) item(stringResource(R.string.place_add_stop)) { menu = false; onAddStop() }
                             }
+                            RouteCardActions.setTime.value?.let { set -> item(stringResource(R.string.topcard_set_time)) { menu = false; set() } }
+                            RouteCardActions.share.value?.let { share -> item(stringResource(R.string.topcard_share_directions)) { menu = false; share() } }
                             if (editingRouteName != null && onUpdateRoute != null) {
                                 item(stringResource(R.string.route_update, editingRouteName)) { menu = false; onUpdateRoute(stops.isNotEmpty()) }
                             }
                             if (onSaveRoute != null) item(stringResource(R.string.route_save)) { menu = false; naming = true }
+                            RouteCardActions.otherRoutes.value?.let { other -> item(stringResource(R.string.topcard_other_routes)) { menu = false; other() } }
                             item(stringResource(R.string.trip_shortcut_add)) { menu = false; pinning = true }
                         }
                     }

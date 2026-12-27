@@ -201,6 +201,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Save this route" keeps a route and offers it as "Your route" for the same trip, named
   "<start> to <end>" when the trip was planned from a place. Opened again, it starts from that
   place.
+- The menu by the two ends also has "Set depart or arrive time", "Share directions" and "Other routes".
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
 - A warning when the destination or a stop closes around your arrival.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.

@@ -146,6 +146,9 @@
     <string name="exp_chooser_via">via %1$s</string>
     <string name="exp_chooser_options">Route options</string>
     <string name="exp_chooser_more">More options</string>
+    <string name="topcard_set_time">Set depart or arrive time</string>
+    <string name="topcard_share_directions">Share directions</string>
+    <string name="topcard_other_routes">Other routes</string>
     <string name="exp_chooser_add_stops">Add stops</string>
     <string name="exp_chooser_alts_none">Only one route</string>
     <string name="exp_chooser_alts_title">Alternate routes</string>

@@ -5929,6 +5929,10 @@ destination, the drive time by departure, places along the way and the steps.
 
 ### 4.9c The route picker's three heights
 
+The endpoints card's menu (`RouteTopCard`) also has "Set depart or arrive time" (the sheet goes full and the time
+picker opens on Depart at), "Share directions" and, with more than one route, "Other routes" (the list of routes in
+the sheet). The sheet publishes these while it is on screen (`RouteCardActions`), so none shows on the transit tab.
+
 The Google-style picker's sheet (`RouteSheet`, `RouteStop`) stands at one of three heights and
 opens at the middle one.
 

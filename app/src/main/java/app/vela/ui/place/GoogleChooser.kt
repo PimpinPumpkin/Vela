@@ -149,6 +149,15 @@ fun GoogleStyleDirectionsPanel(
     sheet.room = with(density) { (LocalConfiguration.current.screenHeightDp * 0.58f).let { cap -> bodyMaxDp?.let { minOf(cap, it) } ?: cap }.dp.roundToPx() }
     val bodyScroll = rememberScrollState()
     LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
+    PublishRouteCardActions(
+        onShare = onShare,
+        onOtherRoutes = if (routes.size > 1) { { onAltsOpenChange(true); if (minimized) sheet.goTo(RouteStop.SUMMARY) } } else null,
+        onSetTime = {
+            sheet.goTo(RouteStop.FULL)
+            scope.launch { bodyScroll.animateScrollTo(0) }
+            RouteCardActions.askTime.value = true
+        },
+    )
     val conn = remember {
         object : NestedScrollConnection {
             private var dragging = false

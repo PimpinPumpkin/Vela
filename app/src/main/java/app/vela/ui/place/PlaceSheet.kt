@@ -2169,6 +2169,10 @@ internal fun DepartTimeChooser(
     LaunchedEffect(pickKey) { if (kept == null && DepartPick.dropped()) onTimeSelected(0, null) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    // "Set depart or arrive time" of the endpoints card's menu.
+    LaunchedEffect(RouteCardActions.askTime.value) {
+        if (RouteCardActions.askTime.value) { RouteCardActions.askTime.value = false; mode = 1; showTimePicker = true }
+    }
     val nowDur = route?.let { it.durationInTrafficSeconds ?: it.durationSeconds } ?: 0.0
     val range = route?.typicalRangeSeconds
     val fmt = app.vela.ui.clockTimeFormatter()
