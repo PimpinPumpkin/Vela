@@ -1519,7 +1519,7 @@
     <string name="source_kakao" translatable="false">KakaoMap</string>
     <string name="source_kakao_hint">South Korea: rating, reviews, photos and hours.</string>
     <string name="source_justeat" translatable="false">Just Eat</string>
-    <string name="source_justeat_hint">Takeaways in the UK: rating and reviews.</string>
+    <string name="source_justeat_hint">Takeaways in the UK: rating, reviews, and the menu where Google has none.</string>
     <string name="source_jalan" translatable="false">Jalan</string>
     <string name="source_jalan_hint">Sights in Japan: rating and phone.</string>
     <string name="source_caloo" translatable="false">Caloo</string>

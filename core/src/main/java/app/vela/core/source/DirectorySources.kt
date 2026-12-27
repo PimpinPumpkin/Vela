@@ -1,5 +1,8 @@
 package app.vela.core.source
 
+import app.vela.core.data.google.str
+import app.vela.core.model.MenuItem
+import app.vela.core.model.MenuSection
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
@@ -71,6 +74,7 @@ class DirectorySource(
             photos = row.rows(r.text("photos")).mapNotNull { SourceCheck.link(it.text(r.text("photo"))) }.distinct(),
             page = SourceCheck.link(if (r.text("urlPage").isNotEmpty()) r.url("urlPage", "ID" to (row.text(r.text("pageId")) ?: id)) else ownPage(row, r) ?: row.text(r.text("page"))),
             facts = facts?.invoke(row, r, nowMs), until = r.number("freshMs", 0L).takeIf { it > 0 }?.let { nowMs + it },
+            menu = if (SourceNeed.MENU in need && r.text("urlMenu").isNotEmpty()) net.extra { JustEatMenu.read(row.text(r.text("pageId")).orEmpty(), net) }.orEmpty() else emptyList(),
         )
     }
 
@@ -195,6 +199,30 @@ class DirectorySource(
     }
 }
 
+/** Just Eat's menu: which dishes stand in which section, then the dishes with their lowest price in pounds. Two requests. */
+internal object JustEatMenu {
+    suspend fun read(name: String, net: SourceNet): List<MenuSection>? {
+        val r = net.rules
+        if (name.isEmpty()) return null
+        val plan = SourceText.json(net.page(r.url("urlMenu", "ID" to name), r.text("markMenu")))
+        val items = plan.text(r.text("menuItems")) ?: throw SourceStop(SourceTrouble.BROKEN)
+        return sections(plan, SourceText.json(net.page(r.url("urlItems", "ID" to items), r.text("markItems"))), r)
+    }
+
+    internal fun sections(plan: JsonElement?, dishes: JsonElement?, r: SourceRules): List<MenuSection> {
+        val byId = dishes.rows(r.text("dishes")).mapNotNull { e ->
+            val name = e.text(r.text("dishName")) ?: return@mapNotNull null
+            val prices = e.rows(r.text("dishSizes")).mapNotNull { it.number(r.text("dishPrice")) }.filter { it in 0.01..1_000.0 }
+            val price = prices.minOrNull()?.let { String.format(Locale.UK, "\u00a3%.2f", it) }
+            (LiveText.plain(e, r.text("dishId")) ?: return@mapNotNull null) to MenuItem(name, e.text(r.text("dishText")), price)
+        }.toMap()
+        return (plan.at(r.text("sections")) as? JsonArray).orEmpty().mapNotNull { s ->
+            val rows = s.rows(r.text("sectionDishes")).mapNotNull { d -> d.str()?.let { byId[it] } }
+            s.text(r.text("sectionName"))?.takeIf { rows.isNotEmpty() }?.let { MenuSection(it, rows) }
+        }
+    }
+}
+
 /** Facts for the About tab out of one row. */
 internal object DirectoryFacts {
     private val DAYS = listOf("Sunday") + HoursText.DAYS.dropLast(1)
@@ -267,7 +295,7 @@ internal object Directories {
     private val RATED = setOf(SourceNeed.RATING, SourceNeed.PHONE)
 
     val ALL: List<PlaceReader> = listOf(
-        DirectorySource(SourceHealth.Site.JUSTEAT, "Just Eat", setOf(SourceNeed.RATING, SourceNeed.REVIEWS), whole = false),
+        DirectorySource(SourceHealth.Site.JUSTEAT, "Just Eat", setOf(SourceNeed.MENU, SourceNeed.RATING, SourceNeed.REVIEWS), whole = false),
         DirectorySource(SourceHealth.Site.FIRMY, "Firmy.cz", RATED),
         DirectorySource(SourceHealth.Site.CALOO, "Caloo", RATED + SourceNeed.REVIEWS),
         DirectorySource(SourceHealth.Site.JALAN, "Jalan", RATED),

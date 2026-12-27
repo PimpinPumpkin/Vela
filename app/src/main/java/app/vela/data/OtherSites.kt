@@ -22,6 +22,7 @@ import app.vela.ui.LoadPhotos
 import app.vela.ui.PhotosOnTap
 import app.vela.ui.ShowReviews
 import app.vela.ui.map.MapUiState
+import app.vela.web.GoogleStanding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -162,6 +163,7 @@ object OtherSiteInfo {
             }
             if (out.hours.size < 2 && s.hours.size >= 2) { out = out.copy(hours = s.hours); by["hours"] = credit }
             s.phone?.takeIf { out.phone.isNullOrBlank() }?.let { out = out.copy(phone = it); by["phone"] = credit }
+            if (out.menu.isEmpty() && s.menu.isNotEmpty()) { out = out.copy(menu = s.menu); by["menu"] = credit }
             if (out.photoUrls.isEmpty() && s.photos.isNotEmpty()) {
                 // The author and the license of a picture stand where its date would: the full-screen viewer shows them.
                 out = out.copy(photoUrls = s.photos, photoDates = if (s.credits.isEmpty()) emptyList() else s.photos.map { url -> s.credits[url]?.let { "$it, ${s.label}" } }, photoCategories = emptyList())
@@ -230,6 +232,8 @@ class OtherSites @Inject constructor(private val places: PlaceSources, private v
             val need = missing(p, photos = wantsPhotos() && !state.value.photosLoading)
             if (need.isEmpty()) SourceLog.skipped("details", p.category, listOf("all=nothing is missing"))
             else details(p, need)
+            // Only Just Eat has menus (food places in the UK), and it is asked only where Google, having fallen short, gave none.
+            if (p.menu.isEmpty() && (p.reviewCount == null || GoogleStanding.limited.value)) details(p, setOf(SourceNeed.MENU))
             details(p, setOf(SourceNeed.FACTS)) // no request unless it is a church or an Australian beach
             if (SourceNeed.PHOTOS in need && OtherSiteInfo.of(id)?.details.orEmpty().none { it.photos.isNotEmpty() }) details(p, setOf(SourceNeed.PHOTOS), only = "commons")
             untilTop()

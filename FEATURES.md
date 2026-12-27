@@ -160,6 +160,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
 - Places without a rating can get one from the sites that know them best: Just Eat, Jalan, Caloo,
   OpenRice, Firmy.cz, GreatSchools, Medicare's stars, OnTheSnow and SafariBookings.
+- A UK takeaway with no menu from Google gets Just Eat's.
 - Catholic churches show their service times, beaches in Australia today's patrol, water and hazards.
 - A sight without photos shows free pictures from Wikimedia Commons, with their authors.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or

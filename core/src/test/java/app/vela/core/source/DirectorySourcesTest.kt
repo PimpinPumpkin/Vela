@@ -2,6 +2,8 @@ package app.vela.core.source
 
 import app.vela.core.config.Calibration
 import app.vela.core.model.LatLng
+import app.vela.core.model.MenuItem
+import app.vela.core.model.MenuSection
 import app.vela.core.model.Place
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -109,6 +111,29 @@ class DirectorySourcesTest {
         assertEquals("the wrong country", null, case("safaribookings").read(case("safaribookings").place.copy(countryCode = "NA")))
         // The town only makes it the place when the address says so; the phone settles it alone.
         assertEquals(null, case("jalan").read(case("jalan").place.copy(address = "北海道札幌市中央区")))
+    }
+
+    @Test fun `the menu is asked for only when it is wanted, and comes by section with the lowest price of each dish`() {
+        val case = case("justeat")
+        val plan = """{"ItemsUrl":"items_1.json","Menus":[{"Categories":[{"Name":"Starters","ItemIds":["1","2","9"]},{"Name":"Empty","ItemIds":[]}]}]}"""
+        val items = """{"Items":[{"Id":"1","Name":"Bhaji","Description":"Onion","Variations":[{"BasePrice":4.5},{"BasePrice":3.2}]},{"Id":"2","Name":"Naan"}]}"""
+        val http = SourceHttp { url, _ ->
+            asked += url
+            when {
+                "bypostcode" in url -> SourceAnswer.Page(200, "", res("directory/justeat_dalchini.json"))
+                "_uk_manifest.json" in url -> SourceAnswer.Page(200, "", plan)
+                "items_1.json" in url -> SourceAnswer.Page(200, "", items)
+                else -> SourceAnswer.Page(404, "", "")
+            }
+        }
+        asked.clear()
+        val got = ask(http, case.place, "justeat", setOf(SourceNeed.MENU)).single()
+        assertEquals(listOf(MenuSection("Starters", listOf(MenuItem("Bhaji", "Onion", "\u00a33.20"), MenuItem("Naan")))), got.menu)
+        assertEquals(3, asked.size)
+        SourceHealth.reset()
+        asked.clear()
+        ask(http, case.place, "justeat", setOf(SourceNeed.RATING))
+        assertEquals("no menu request for a rating", 1, asked.size)
     }
 
     @Test fun `the place is found behind a hundred others of its postcode`() {

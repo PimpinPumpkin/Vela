@@ -17,13 +17,16 @@ internal object DirectoryDefaults {
     val ALL: Map<String, Map<String, String>> = mapOf(
         // One list per postcode (100 to 190 KB packed, 500 to 900 restaurants), then the 30 newest ratings. 55 of 200 ordinary places.
         "justeat" to mapOf(
-            "hosts" to "uk.api.just-eat.io", "boxes" to "49.8,-8.7,60.9,1.8", "kinds" to FOOD, "timeoutMs" to "6000",
+            "hosts" to "uk.api.just-eat.io,menu-globalmenucdn.je-apis.com", "boxes" to "49.8,-8.7,60.9,1.8", "kinds" to FOOD, "timeoutMs" to "6000",
             "zip" to "\\b[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2}\\b", "urlFind" to "https://uk.api.just-eat.io/discovery/uk/restaurants/enriched/bypostcode/{ZIP}",
             "mark" to "\"restaurants\":", "shape" to "stream", "json" to "\"restaurants\":", "split" to "1",
             "id" to "id", "name" to "name", "lat" to "address.location.coordinates.1", "lng" to "address.location.coordinates.0", "address" to "address.firstLine",
             "rating" to "rating.starRating", "count" to "rating.count", "pageId" to "uniqueName", "urlPage" to "https://www.just-eat.co.uk/restaurants-{ID}/menu",
             "urlReviews" to "https://uk.api.just-eat.io/restaurants/uk/{ID}/reviews", "markReviews" to "\"reviews\":", "reviews" to "reviews",
             "reviewText" to "customerComments", "reviewRating" to "ratingAverage", "reviewBest" to "maxRating", "reviewTime" to "rateDate", "reviewName" to "customerName", "reviewId" to "reviewId",
+            "urlMenu" to "https://menu-globalmenucdn.je-apis.com/{ID}_uk_manifest.json", "markMenu" to "\"Menus\":", "urlItems" to "https://menu-globalmenucdn.je-apis.com/{ID}", "markItems" to "\"Items\":",
+            "menuItems" to "ItemsUrl", "sections" to "Menus.0.Categories", "sectionName" to "Name", "sectionDishes" to "ItemIds",
+            "dishes" to "Items", "dishId" to "Id", "dishName" to "Name", "dishText" to "Description", "dishSizes" to "Variations", "dishPrice" to "BasePrice",
         ),
         // Every kind of place in Czechia. Its score is a percentage. 4 of 10 ordinary places with a rating. Slow from abroad.
         "firmy" to mapOf(

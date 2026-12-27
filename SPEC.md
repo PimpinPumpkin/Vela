@@ -8142,7 +8142,7 @@ replace one by one.
 
 | Site (`source_<key>`) | Asked for | Gives | Found in a sample of ordinary places |
 | --- | --- | --- | --- |
-| Just Eat (`justeat`) | takeaways in the UK | rating, 30 newest reviews | 55 of 200 |
+| Just Eat (`justeat`) | takeaways in the UK | rating, 30 newest reviews, the menu | 55 of 200 |
 | Jalan (`jalan`) | sights in Japan | rating, phone | 3 of 9 |
 | Caloo (`caloo`) | hospitals and clinics in Japan | rating, reviews, phone | 1 of 7 |
 | OpenRice (`openrice`) | restaurants in Hong Kong | rating, photos, phone | 2 of 8 |
@@ -8165,6 +8165,9 @@ replace one by one.
   not taken; both stand in the full-screen viewer where a photo's date stands. It is asked under Vela's
   own name, as Wikimedia wants.
 - "On Caloo" above a site's reviews opens the place's page there.
+- Just Eat's menu (`JustEatMenu`, two requests after the list) is asked for only where Google, having fallen
+  short (no review count, or its limited view), gave no menu: the sections with their dishes, descriptions and
+  the lowest price of each. It fills the Menu tab, which says it is from Just Eat.
 - `DirectorySourcesTest`: recorded replies of all, then cut, renamed and refused ones, other countries,
   other kinds and other branches.
 

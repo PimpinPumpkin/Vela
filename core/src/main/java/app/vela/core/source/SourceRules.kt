@@ -53,7 +53,7 @@ object SourceDefaults {
         SHARED to mapOf(
             "order.RATING" to "fresha,naver,kakao,kayak,wanderlog,tripadvisor,openrice,justeat,firmy,caloo,jalan,greatschools,cms,onthesnow,safaribookings,yandex,trip", "order.REVIEWS" to "fresha,kakao,justeat,caloo,greatschools,onthesnow,wanderlog,kayak,trip,tripadvisor,komoot,yandex",
             "order.HOURS" to "wanderlog,kakao,fresha,yandex", "order.PHONE" to "wanderlog,naver,kakao,yandex,trip,kayak,fresha,openrice,caloo,jalan,firmy,cms",
-            "order.PHOTOS" to "wanderlog,yandex,kakao,komoot,trip,kayak,naver,openrice,commons", "order.AMENITIES" to "wanderlog", "order.FACTS" to "masstimes,beachsafe",
+            "order.PHOTOS" to "wanderlog,yandex,kakao,komoot,trip,kayak,naver,openrice,commons", "order.MENU" to "justeat", "order.AMENITIES" to "wanderlog", "order.FACTS" to "masstimes,beachsafe",
             "timeoutMs" to "4000",
             // Only looked for in a reply that lacks its source's own marker, so a review that says "captcha" does no harm.
             "walls" to "captcha,whaleguard,trip.com-verification,cf-chl,challenge-platform,just a moment,px-cloud,not a robot,are you a robot,are you human,you are human," +

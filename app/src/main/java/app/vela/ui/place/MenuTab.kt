@@ -258,8 +258,11 @@ internal fun MenuTab(
             }
         }
         if (menuUrl != null) MenuLinkRow(menuUrl, dark) { openLink(context, menuUrl) }
-        if (place.menu.isEmpty() && entry.text.isNullOrEmpty() && extra?.provider != null && sections.isNotEmpty()) {
-            Text(stringResource(R.string.place_menu_from, extra.provider!!), style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(vertical = 8.dp))
+        // Whose menu it is, when it is not Google's: a site's of "Other sites" (it fills the place's own), or one looked for without Google.
+        val from = app.vela.data.OtherSiteInfo.of(place.id)?.details?.firstOrNull { it.menu.isNotEmpty() && it.menu == place.menu }?.let(app.vela.data.OtherSiteInfo::creditOf)
+            ?: extra?.provider?.takeIf { place.menu.isEmpty() && entry.text.isNullOrEmpty() }
+        if (from != null && sections.isNotEmpty()) {
+            Text(stringResource(R.string.place_menu_from, from), style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(vertical = 8.dp))
         }
         if (dishes.isNotEmpty()) {
             MenuBand(dark)

@@ -1,10 +1,11 @@
 package app.vela.core.source
 
 import app.vela.core.model.Place
+import app.vela.core.model.MenuSection
 import kotlinx.serialization.Serializable
 
 /** What the place page can still use. A source is only asked for what is missing. */
-enum class SourceNeed { RATING, REVIEWS, HOURS, PHONE, PHOTOS, AMENITIES, FACTS }
+enum class SourceNeed { RATING, REVIEWS, HOURS, PHONE, PHOTOS, AMENITIES, MENU, FACTS }
 
 /** [value] on a scale of 1 to [best] (5 at Wanderlog and Yandex, 10 at KAYAK). */
 @Serializable
@@ -36,11 +37,13 @@ data class SourcePlace(
     val facts: SourceFacts? = null,
     val credits: Map<String, String> = emptyMap(), // photo to "author, license", which must be shown with it
     val until: Long? = null, // epoch ms after which its facts are no longer true (a beach's patrol today)
+    val menu: List<MenuSection> = emptyList(),
 ) {
     fun has(): Set<SourceNeed> = setOfNotNull(
         SourceNeed.RATING.takeIf { rating != null }, SourceNeed.REVIEWS.takeIf { reviews.isNotEmpty() }, SourceNeed.HOURS.takeIf { hours.isNotEmpty() },
         SourceNeed.PHONE.takeIf { phone != null }, SourceNeed.PHOTOS.takeIf { photos.isNotEmpty() },
         SourceNeed.AMENITIES.takeIf { amenities.isNotEmpty() }, SourceNeed.FACTS.takeIf { facts != null },
+        SourceNeed.MENU.takeIf { menu.isNotEmpty() },
     )
 }
 
