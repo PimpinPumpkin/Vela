@@ -1555,11 +1555,13 @@ fun VelaMapView(
     val puckMeshTilt = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val puckOverlayHidLayer = remember { booleanArrayOf(false) } // ME_ARROW_LAYER hidden for the overlay
     fun showPuckOverlay(style: Style, x: Float, y: Float, relBearing: Double, tiltDeg: Double) {
-        puckOverlayX.floatValue = x
-        puckOverlayY.floatValue = y
-        puckOverlayRot.floatValue = ((relBearing.toFloat() % 360f) + 360f) % 360f
-        puckOverlaySquash.floatValue = kotlin.math.cos(Math.toRadians(tiltDeg)).toFloat().coerceIn(0.2f, 1f)
-        puckOverlayTilt.floatValue = tiltDeg.toFloat()
+        // On the power saving screen the arrow holds still for moves too small to see: each new value redraws the whole window.
+        fun held(old: Float, new: Float, by: Float) = if (savingHolder.value && kotlin.math.abs(new - old) < by) old else new
+        puckOverlayX.floatValue = held(puckOverlayX.floatValue, x, 2f)
+        puckOverlayY.floatValue = held(puckOverlayY.floatValue, y, 2f)
+        puckOverlayRot.floatValue = held(puckOverlayRot.floatValue, ((relBearing.toFloat() % 360f) + 360f) % 360f, 2f)
+        puckOverlayTilt.floatValue = held(puckOverlayTilt.floatValue, tiltDeg.toFloat(), 1f)
+        puckOverlaySquash.floatValue = kotlin.math.cos(Math.toRadians(puckOverlayTilt.floatValue.toDouble())).toFloat().coerceIn(0.2f, 1f)
         puckMeshRot.floatValue = PuckMesh.step(puckOverlayRot.floatValue)
         puckMeshTilt.floatValue = PuckMesh.step(tiltDeg.toFloat())
         if (!puckOverlayOn.value) puckOverlayOn.value = true
