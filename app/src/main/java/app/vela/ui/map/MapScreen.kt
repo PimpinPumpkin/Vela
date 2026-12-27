@@ -3886,7 +3886,7 @@ private fun MapSurface(
         // from the directions traffic spans (VelaMapView.routeGradientStops /
         // DirectionsParser.parseTrafficSpans); the whole-map overlay stays off unless
         // the user explicitly enables it in Settings → Map.
-        trafficOn = Traffic.on.value,
+        trafficOn = Traffic.on.value && !app.vela.ui.GoogleFree.on.value,
         transitOn = app.vela.ui.TransitLayer.on.value && !nonTransitRouteUp && !transitTrip,
         transitMetro = app.vela.ui.TransitLayer.metro.value,
         transitTrains = app.vela.ui.TransitLayer.trains.value,

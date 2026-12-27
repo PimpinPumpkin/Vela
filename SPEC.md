@@ -12576,7 +12576,8 @@ The map:
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
   and `vela-commercial` above `park`, `vela-trails` and `vela-bikeroutes` below `road_minor`, the
   style light at `LIGHT_INTENSITY` (0.25, the phone's `B3D_LIGHT`), and Google's traffic raster
-  (`vela-traffic-src`, the phone's calibration `trafficTileUrl`, `raster-opacity` 0.6, no fade) above the
+  (`vela-traffic-src`, the phone's calibration `trafficTileUrl` scaled through `TrafficOverlay`,
+  `tileSize` 160, `raster-opacity` 0.90, no fade) above the
   top road, bridge or building layer (the phone's `MapLayerOrder.traffic`) with visibility
   `none`. The water names move under the roads, as the phone's `sinkWaterLabels` does
   (`MapLayerOrder.waterSink`). The ids are the phone's, so the palette functions

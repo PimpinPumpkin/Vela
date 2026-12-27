@@ -52,7 +52,7 @@ class UrlCalibrationTest {
         )
         assertEquals(
             "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
-                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0",
+                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m2!1e0!5f2",
             d.trafficTileUrl,
         )
         assertEquals("https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", d.satelliteTileUrl)

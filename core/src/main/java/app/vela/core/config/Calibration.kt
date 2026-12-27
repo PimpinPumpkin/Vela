@@ -307,10 +307,11 @@ data class Calibration(
                 "[\"{FID}\"],null,null,null,null,[1,1,null,[[3],[4],[5],[6],[7]]],null,null,{TOKEN},null,null,null,0]]]"
         const val DEFAULT_SEARCH_POPULAR_TIMES_URL = "https://www.google.com/search?q={QUERY}&hl={HL}&gl={GL}"
         // The web map's own `/maps/vt` traffic tile, trimmed: no map version epoch, so it does not
-        // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile.
+        // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile,
+        // `!5m2!1e0!5f2` native 2x (512x512) PNG so strokes stay crisp on high-DPI displays.
         const val DEFAULT_TRAFFIC_TILES =
             "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
-                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
+                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m2!1e0!5f2"
         const val DEFAULT_SATELLITE_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
         const val DEFAULT_TRANSIT_PAGE = "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}&gl=us"
         const val DEFAULT_PLACE_PAGE = "https://www.google.com/maps?cid={CID}&hl={HL}&gl=us"
