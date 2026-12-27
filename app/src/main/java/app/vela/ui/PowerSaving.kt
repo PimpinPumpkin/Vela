@@ -225,8 +225,9 @@ object PowerSaving {
                 if (active.value) exit(activity)
             }
         }
+        // Exported: the system UI sends this one, and a receiver that is not exported does not hear it. Only the system may send it.
         androidx.core.content.ContextCompat.registerReceiver(
-            activity.applicationContext, unlocked, IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            activity.applicationContext, unlocked, IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
         )
     }
 
