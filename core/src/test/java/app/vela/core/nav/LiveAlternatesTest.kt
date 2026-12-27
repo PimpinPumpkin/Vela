@@ -129,6 +129,9 @@ class LiveAlternatesTest {
         )
         assertEquals("B Street", LiveAlternates.roadPast(bare, fork.altIdx))
         assertEquals("Oak Avenue", LiveAlternates.roadPast(bare, 2))
+        // A start with no name takes the first street named soon after it.
+        val late = bare.copy(stepHeads = emptyList(), stepNames = listOf(StepName(at(200.0), "C Street", false)))
+        assertEquals("C Street", LiveAlternates.roadPast(late, 0))
         assertNull(LiveAlternates.roadPast(bare.copy(stepHeads = emptyList(), stepNames = emptyList()), fork.altIdx))
     }
 }

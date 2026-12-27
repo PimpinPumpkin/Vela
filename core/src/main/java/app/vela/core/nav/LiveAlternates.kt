@@ -179,25 +179,26 @@ object LiveAlternates {
         if (from !in line.indices) return null
         val cum = RouteProjection.cumulative(line)
         val at = cum[from] + NAME_PAST_M
-        if (route.maneuvers.any { !it.road.isNullOrBlank() }) {
-            var start = 0.0
-            for (m in route.maneuvers) {
-                if (at < start + m.distanceMeters) {
-                    val (name, ref) = m.roadAt(at - start)
-                    return (name ?: ref)?.takeIf { it.isNotBlank() }
-                }
-                start += m.distanceMeters
+        // The step the point lies on, or else the first named one the route takes soon after.
+        var start = 0.0
+        for (m in route.maneuvers) {
+            if (start > at + NAME_SOON_M) break
+            if (at < start + m.distanceMeters) {
+                val (name, ref) = m.roadAt((at - start).coerceAtLeast(0.0))
+                (name ?: ref)?.takeIf { it.isNotBlank() }?.let { return it }
             }
-            return null
+            start += m.distanceMeters
         }
         // A route of Google's not named yet: its departures and the steps that say a street.
         fun alongOf(p: LatLng) = project(line, cum, p, 0, line.size - 1).first
         val named = route.stepHeads.mapNotNull { h -> h.on?.let { alongOf(h.at) to it } } +
             route.stepNames.mapNotNull { n -> n.road?.let { alongOf(n.at) to it } }
-        return named.filter { it.first <= at }.maxByOrNull { it.first }?.second
+        return (named.filter { it.first <= at }.maxByOrNull { it.first }
+            ?: named.filter { it.first <= at + NAME_SOON_M }.minByOrNull { it.first })?.second
     }
 
     private const val NAME_PAST_M = 40.0
+    private const val NAME_SOON_M = 300.0
     private const val FAR_SPOTS = 40
 
     private const val ANCHOR_M = 120.0

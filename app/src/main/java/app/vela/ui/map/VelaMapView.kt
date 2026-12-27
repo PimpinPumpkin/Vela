@@ -115,8 +115,8 @@ private fun altRouteEdgeGap(f: Double = routeLineScale()): Expression = realWidt
     // the edge's own width each side: 1 dp at z10, 1.5 at z14, 2 from z16 (altRouteEdgeWidth)
     2 * when { z <= 10 -> 1.0; z <= 14 -> 1.0 + (z - 10) / 8; z <= 16 -> 1.5 + (z - 14) / 4; else -> 2.0 }
 }
-/** A drive's other routes in Google Maps' widths, edge included: 9 dp from zoom 13 on and a little
- *  over half of that far out. Off, the picker's widths come back. */
+/** A drive's other routes in Google Maps' widths, edge included: 12.5 dp from zoom 13 on and less
+ *  than half of that far out. Off, the picker's widths come back. */
 internal fun driveAlternateWidths(style: Style, on: Boolean) {
     val line = style.getLayer(ALT_ROUTE_LAYER) ?: return
     val edge = style.getLayer(ALT_ROUTE_EDGE_LAYER) ?: return
@@ -124,10 +124,10 @@ internal fun driveAlternateWidths(style: Style, on: Boolean) {
     fun curve(far: Float, near: Float) = Expression.interpolate(
         Expression.linear(), Expression.zoom(), Expression.stop(11.7, far * f), Expression.stop(13, near * f),
     )
-    line.setProperties(PropertyFactory.lineWidth(if (on) curve(5.3f, 9.2f) else altRouteWidth()))
+    line.setProperties(PropertyFactory.lineWidth(if (on) curve(5.3f, 12.5f) else altRouteWidth()))
     edge.setProperties(
-        PropertyFactory.lineWidth(if (on) curve(1f, 1.2f) else altRouteEdgeWidth()),
-        PropertyFactory.lineGapWidth(if (on) curve(3.3f, 6.8f) else altRouteEdgeGap()),
+        PropertyFactory.lineWidth(if (on) curve(1f, 1.5f) else altRouteEdgeWidth()),
+        PropertyFactory.lineGapWidth(if (on) curve(3.3f, 9.5f) else altRouteEdgeGap()),
     )
 }
 

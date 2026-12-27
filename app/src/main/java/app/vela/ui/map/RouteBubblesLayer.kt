@@ -350,12 +350,12 @@ internal object RouteBubblesLayer {
     private const val DRIVE_TEXT_DP = 14.5f
     private const val DRIVE_BODY_DP = 38.5f
     private const val DRIVE_LINE_DP = 18f
-    private const val DRIVE_PAD_DP = 12f
+    private const val DRIVE_PAD_DP = 11.2f
     private const val DRIVE_TAIL_DP = 6.5f
     private const val DRIVE_RADIUS_DP = 13f
     private const val DRIVE_EDGE_DP = 2.3f
-    private const val DRIVE_DARK = 0xFF395C93.toInt()
-    private const val DRIVE_DARK_EDGE = 0xFFACD7FE.toInt()
+    private const val DRIVE_DARK = 0xFF375C99.toInt()
+    private const val DRIVE_DARK_EDGE = 0xFFACD8F7.toInt()
     private const val DRIVE_LIGHT = 0xFFC7D9FF.toInt()
     private const val DRIVE_LIGHT_EDGE = WHITE
     private const val DRIVE_LIGHT_INK = 0xFF070068.toInt()

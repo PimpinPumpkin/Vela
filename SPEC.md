@@ -4239,7 +4239,7 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 
 The other ways to the destination stay on the map while driving or walking (`LiveAlternates`,
 pure; `NavSession.State.alternates`): up to `MAX` (2), each as a second line under the driven one
-(at night `#448BBE` in a `#00237C` edge; 9.2 dp with the edge from
+(at night `#448BBE` in a `#00237C` edge; 12.5 dp with the edge from
 MapLibre zoom 13, 5.3 dp from 11.7 out) with a bubble that says how much longer or shorter it
 takes. A tap on either takes it.
 
