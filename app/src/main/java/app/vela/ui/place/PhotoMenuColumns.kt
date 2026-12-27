@@ -22,6 +22,12 @@ internal object PhotoMenuColumns {
     /** How much worse the best other place for a price has to be before the pairing is believed. */
     private const val CLEAR = 0.6f
 
+    /**
+     * How far off a name's own slope, in price heights, its price may lie and still be considered. Past a fold the slope says little: a
+     * photographed page had right pairs about 2.5 off, and a tighter limit left only the pairing slipped by a row. Evenness decides.
+     */
+    private const val OFF = 3.5f
+
     /** The price stands in a list that writes each price under its name, not beside it. */
     const val UNDER = -2
 
@@ -72,7 +78,7 @@ internal object PhotoMenuColumns {
             val n = ids.size; val m = column.size
             val pitch = FloatArray(n) { a -> min(if (a > 0) y0[ids[a]] - y0[ids[a - 1]] else 3 * h, if (a < n - 1) y0[ids[a + 1]] - y0[ids[a]] else 3 * h).coerceIn(0.45f * h, 3 * h) }
             fun off(a: Int, b: Int) = abs(slopes.from(names[ids[a]].box, prices[column[b]]).second)
-            fun may(a: Int, b: Int) = reaches(ids[a], column[b]) && off(a, b) < 2.5f * h && led[column[b]].let { it < 0 || it == ids[a] }
+            fun may(a: Int, b: Int) = reaches(ids[a], column[b]) && off(a, b) < OFF * h && led[column[b]].let { it < 0 || it == ids[a] }
             val aside = Array(n) { a -> FloatArray(m) { b -> 0.01f * min(off(a, b) / h, 3f) } } // of two even pairings the level one first
             fun solve(allowed: (Int, Int) -> Boolean) = align(n, m, { a, b -> prices[column[b]].cy - y0[ids[a]] }, { y0[ids[it]] }, pitch, { a, b -> aside[a][b] }, allowed)
             val best = solve(::may)

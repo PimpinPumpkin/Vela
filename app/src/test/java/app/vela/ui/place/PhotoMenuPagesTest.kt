@@ -71,6 +71,16 @@ class PhotoMenuPagesTest {
         page("tilted", 1280, 1707),
     )
 
+    /** The folded page as a second reading gave it: the reader missed the price line of the second dish, and no price may move up into it. */
+    @Test fun aMissedPriceLeavesItsDishWithoutOne() {
+        val dishes = listOf("Beruf", "Boudin", "Spaghetti aux", "Spaghetti à", "Poulet fermier roti", "Saucisse", "Tête")
+        val block = all("folded_missed", 1280, 1707).filter { r -> dishes.any { r.original.startsWith(it) } }
+        assertEquals(
+            listOf("10.20", "", "8.50", "9.00", "10,60", "7,00", "10,80"),
+            block.sortedBy { r -> dishes.indexOfFirst { r.original.startsWith(it) } }.map { r -> r.prices.joinToString(" ") { it.printed } },
+        )
+    }
+
     @Test fun onAFlatPageEveryPriceHasItsDrink() = assertEquals(
         (listOf("Bas Armagnac Gelas", "Bénédictine..", "Calvados..", "Cognac Chartier VSOP..", "Cointreau....", "Get 27", "Kirsch pur....", "Mirabelle.", "Poie.", "Rhum..").map { "$it = 3,90" } + listOf(
             "Café expresso, décaféiné Lav = (photo)",

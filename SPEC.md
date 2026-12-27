@@ -1210,6 +1210,8 @@ the page fills it after load, and a small stub sits beside it.
     drop from name to price changes least from row to row wins, so a folded or bent page does not move a price to the
     next dish. Leader dots up to a price settle it. Several price columns pair with the same names one by one; a line
     ending in a colon or set in larger type takes none; where another pairing is about as even, the price gets no name.
+    A name's slope says little past a fold, so a price up to 3.5 of its heights off that slope is still weighed
+    (`PhotoMenuColumns.OFF`); a tighter limit left only a pairing slipped by one row where right pairs lay 2.5 off.
   - A price by itself goes to the text level with it, or to the one unpriced text it stands under (not below two lines,
     a wine and its producer). A price no name can claim stands in a row of its own, after the row it stands under in its
     own column; heads on one line read left to right, as their price columns do. A bare whole number after a name on
