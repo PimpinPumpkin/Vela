@@ -77,9 +77,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pay per person.
 - Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
   people usually stay.
-- Translate in the photo viewer puts a menu or a sign into your language, in place. Microsoft Bing reads and
-  translates the photo when you press Translate (Settings > Privacy turns that off); without a connection, or with it
-  off, the phone does both, once the language is downloaded in Settings > Offline maps. A menu keeps its layout: prices
+- Translate in the photo viewer puts a menu or a sign into your language, in place, and stays on as you swipe until
+  you press it off. Microsoft Bing reads and translates each photo you rest on (Settings > Privacy turns that off);
+  without a connection, or with it off, the phone does both, once the language is downloaded in Settings > Offline
+  maps. A menu keeps its layout: prices
   stay as printed, names are shortened rather than cut off, and a tap on a text shows the original and the whole
   translation.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.

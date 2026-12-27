@@ -1199,10 +1199,9 @@ the page fills it after load, and a small stub sits beside it.
     (`OfflineTranslatorWeb`). Nothing of the photo leaves the phone. The reader and one pack per language are downloads
   under Settings > Offline maps > Photo translation; the list is `offline-photo-packs.json`, and every file is checked
   by size and SHA-256 before it is used. A press that lacks one says which, with a Get button.
-  - A photo is read once it rests for 300 ms, and its result is kept (`PhotoTextStore`, 200 photos, in the cache
-    folder, filed under a hash). With the phone reader alone, Translate stays on until pressed again or the viewer
-    closes; while Bing may read, it goes off when another photo comes to rest, so a photo is sent only by a press on
-    it.
+  - It stays on until pressed again or the viewer closes. A photo is read once it rests for 300 ms, and its
+    result is kept (`PhotoTextStore`, 200 photos, in the cache folder, filed under a hash). While Bing may read,
+    that is each photo that comes to rest, never one only swiped past.
   - The script of the text picks the packs; among those of one script the user's pick on the language chip comes
     first, then a clear score over the text, then the place's country (`OfflinePhotoPolicy.packFor`).
   - Lines that wrap are translated as one (`OfflineParagraphs`). English beside a line leaves the line alone when it

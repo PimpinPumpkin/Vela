@@ -23,14 +23,12 @@ internal object PhotoPlace {
 /**
  * Translate in the photo viewer. Once pressed it stays on until it is pressed again or the viewer closes, and each photo
  * that comes to rest is read then, never one only swiped past. A photo without text, or already in the reader's language,
- * is answered once. While Bing may read ([app.vela.ui.BingPhotos]) a photo is sent only by a press on it: Translate goes
- * off when another photo comes to rest.
+ * is answered once.
  */
 internal class PhotoTranslateState(val country: String?) {
     var on by mutableStateOf(false)
         private set
     private var settledPage by mutableIntStateOf(-1)
-    private var pressedPage = -1
     private val failed = mutableStateMapOf<Int, Boolean>()
     private val answered = mutableStateMapOf<Int, Boolean>()
     private val translated = mutableStateMapOf<Int, PhotoText>()
@@ -40,18 +38,11 @@ internal class PhotoTranslateState(val country: String?) {
         private set
 
     fun toggle(page: Int, scrolling: Boolean) {
-        if (on) off()
-        else { on = true; pressedPage = if (scrolling) -1 else page; if (!scrolling) settledPage = page }
+        if (on) { on = false; failed.clear(); answered.clear() }
+        else { on = true; if (!scrolling) settledPage = page }
     }
 
-    fun settled(page: Int) {
-        if (on && page >= 0 && pickedLanguage == null && app.vela.ui.BingPhotos.allowed()) {
-            if (pressedPage < 0) pressedPage = page else if (page != pressedPage) off()
-        }
-        settledPage = page
-    }
-
-    private fun off() { on = false; failed.clear(); answered.clear() }
+    fun settled(page: Int) { settledPage = page }
 
     fun pickLanguage(code: String) { pickedLanguage = code; answered.clear(); failed.clear() }
 
