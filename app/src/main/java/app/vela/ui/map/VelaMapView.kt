@@ -434,6 +434,14 @@ private const val CAM_BRG_TAU_STILL = 1.6
 // A detached nav camera counts as moving for this long after its last change (the turn declutter).
 private const val DETACHED_MOVING_MS = 250L
 private const val CAM_BRG_TAU_TURN = 0.35
+/** How long after a wrong turn the map waits for the new route before it turns to the course after all. */
+private const val OFF_ROUTE_HOLD_MS = 10_000L
+/** How long the overlay arrow stays when a drive leaves its line: the map's own arrow takes over and needs a few frames to show. */
+private const val ARROW_HANDOVER_MS = 600L
+/** Whether a drive that left its line at [sinceMs] (0: it has not) still keeps the map's heading at [nowMs]. */
+internal fun holdsHeading(sinceMs: Long, nowMs: Long): Boolean = sinceMs > 0L && nowMs - sinceMs < OFF_ROUTE_HOLD_MS
+/** Whether the map turns north-up and flat for having no [navMode] (the level-out, and the planner's route fit): not while a drive is only drawn free ([freeDrawn]: paused, or off its route). */
+internal fun levelsMap(navMode: Boolean, freeDrawn: Boolean): Boolean = !navMode && !freeDrawn
 /** Error at which the damping is fully in "this is a real turn" mode. Well above the few degrees
  *  of geometry noise, well below a junction turn. */
 private const val CAM_BRG_TURN_DEG = 25.0
@@ -937,6 +945,7 @@ fun VelaMapView(
     /** A drive is on but paused, or off its route until a new one lands: [navMode] is off and the
      *  bare map's follow draws it, from the drive's camera as it was (SPEC 4.6, Pause). */
     navFreeDrawn: Boolean = false,
+    navOffRoute: Boolean = false, // drawn free because of a wrong turn, not a pause: the map keeps its heading ([holdsHeading])
     onNavPanned: () -> Unit = {},
     ambientCoversView: Boolean = false, // viewport inside the ambient-Google fetch area → OSM POIs yield
     onUserPan: () -> Unit = {},
@@ -1238,6 +1247,8 @@ fun VelaMapView(
     val compassHeadingHolder = rememberUpdatedState(compassHeading) // device facing, for the beam
     val driveFollowingHolder = rememberUpdatedState(driveFollowing)
     val navFreeHolder = rememberUpdatedState(navFreeDrawn)
+    val navOffRouteHolder = rememberUpdatedState(navOffRoute)
+    val offRouteSince = remember { longArrayOf(0L) } // when the drive left its line (0: it has not)
     val browseCam = remember { doubleArrayOf(Double.NaN, Double.NaN) } // eased free-drive camera [lat,lng]; NaN = re-seed
     // Where the follow ticker last drew the dot [lat,lng] (NaN = not yet), the offset it carries
     // across a hand-over between the fix and the eased camera [dlat,dlng], and which it was on.
@@ -1515,7 +1526,7 @@ fun VelaMapView(
     // last bearing/tilt used to linger, which also left the compass pinned on the map (it only
     // hides facing north; user 2026-07-10). Below mapRef so the handle is in scope.
     LaunchedEffect(navMode, mapRef) {
-        if (navMode) return@LaunchedEffect
+        if (!levelsMap(navMode, navFreeDrawn)) return@LaunchedEffect // the drive's end levels it (the drive's teardown)
         val m = mapRef ?: return@LaunchedEffect
         val cam = m.cameraPosition
         if (kotlin.math.abs(cam.bearing) > 0.5 || cam.tilt > 0.5) {
@@ -1566,8 +1577,8 @@ fun VelaMapView(
             style.getLayer(ME_ARROW_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
         }
     }
-    fun dropPuckOverlay() {
-        if (puckOverlayOn.value) puckOverlayOn.value = false
+    fun dropPuckOverlay(keepDrawn: Boolean = false) {
+        if (puckOverlayOn.value && !keepDrawn) puckOverlayOn.value = false
         lastPuckScreen[0] = Float.NaN
         lastPuckScreen[1] = Float.NaN
         if (puckOverlayHidLayer[0]) {
@@ -3096,6 +3107,7 @@ fun VelaMapView(
             browseDrive[0] = navPuck.speed; browseDrive[4] = navPuck.speed
             browseDrive[2] = mapRef?.cameraPosition?.bearing ?: Double.NaN
         }
+        offRouteSince[0] = 0L
         var lastNanos = 0L
         // IDLE PACING (2026-09-29): this loop ran every frame for as long as the bare map was
         // open with follow on (the default), settled or not: Perfetto on the 4a showed ~59
@@ -3277,7 +3289,11 @@ fun VelaMapView(
                     // projected aim point does the same job with nothing to un-stick when the
                     // follow drops.
                     if (browseFix[3] > 2.0 && !browseFix[4].isNaN()) browseDrive[2] = browseFix[4]
-                    val crs = if (browseDrive[2].isNaN()) cp.bearing else browseDrive[2]
+                    // After a wrong turn only the arrow turns: the map keeps the old road's heading until the new route is there.
+                    if (!navOffRouteHolder.value) offRouteSince[0] = 0L
+                    else if (offRouteSince[0] == 0L) offRouteSince[0] = android.os.SystemClock.elapsedRealtime()
+                    val held = holdsHeading(offRouteSince[0], android.os.SystemClock.elapsedRealtime())
+                    val crs = if (held || browseDrive[2].isNaN()) cp.bearing else browseDrive[2]
                     val db = ((crs - cp.bearing + 540.0) % 360.0) - 180.0
                     // The course and the speed only change once per ~1 Hz fix. Eased at the 0.22 s
                     // position constant, each fix's small course and speed noise became a quick
@@ -3612,12 +3628,20 @@ fun VelaMapView(
             // Nav ended (or never ran): the ticker that owns the overlay is gone, so drop it HERE -
             // the in-ticker drops never run once the effect is canceled (the arrow stayed on the
             // browse map after ending a demo, user 2026-09-03).
-            dropPuckOverlay()
+            // Drawn free, the overlay stays over the map's own arrow until that one shows.
+            val handOver = navFreeDrawn && puckOverlayHidLayer[0]
+            dropPuckOverlay(keepDrawn = handOver)
             turnDeclutter.restore(styleRef) { applyOpenPlacesHidden(it) }
             if (!wasNavRef[0]) return@LaunchedEffect
             // Drawn free, the drive's bearing, tilt and padding stay: snapping them flat spun the map
             // to north-up and back. This runs when the drive ends (paused is cleared then).
-            if (navFreeDrawn) return@LaunchedEffect
+            if (navFreeDrawn) {
+                if (handOver) {
+                    kotlinx.coroutines.delay(ARROW_HANDOVER_MS)
+                    puckOverlayOn.value = false
+                }
+                return@LaunchedEffect
+            }
             wasNavRef[0] = false
             navPuck.kalman.reset() // nav ended — don't carry a stale speed into the next trip
             navPuck.speed = 0.0
@@ -6041,7 +6065,7 @@ fun VelaMapView(
                 }
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
-                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose, navOffRoute)
                 ensureSatellite(style, satelliteOn)
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                 // The traffic raster is Google's tile server; off entirely without Google, and
@@ -6055,7 +6079,7 @@ fun VelaMapView(
             }
         } else {
             styleRef?.let {
-                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose, navOffRoute)
                 // AUDIT FIX 3e (2026-07-15): the ensure* helpers are idempotent but each call
                 // probes the style over JNI (getLayer/getSource) - per recomposition, that's
                 // four probe sets during every camera flight for nothing. They only need to run
@@ -6295,10 +6319,11 @@ fun VelaMapView(
             // Overview tap raced its own dedicated fit (two flights, loser canceled mid-air) -
             // the "intermittent" transition hitch. Matched-but-swallowed (not !navMode on the
             // condition) so the branches BELOW stay unreachable during nav, same pattern as the
-            // nav follow branch's own pre-engage swallow.
+            // nav follow branch's own pre-engage swallow. A drive drawn free has no navMode and is still a drive: the
+            // fit flew north-up over the whole route while the new one was fetched.
             routePolyline.size >= 2 &&
-                (navMode || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
-                if (!navMode) { // in-nav framing is owned by the follow ticker + navOverviewTick
+                (!levelsMap(navMode, navFreeDrawn) || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
+                if (levelsMap(navMode, navFreeDrawn)) { // in-nav framing is owned by the follow ticker + navOverviewTick
                     lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
                     val builder = MLLatLngBounds.Builder()
                     routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
@@ -11493,6 +11518,7 @@ private fun applyData(
     savedPins: List<SavedPin> = emptyList(),
     poisEnabled: Boolean = true,
     svPose: DoubleArray? = null, // Street View pose [lat, lng, compassYawDeg]; null = viewer closed
+    offRoute: Boolean = false, // a drive off its route and not paused: the drive's arrow stays
 ) {
     // A GPX track ride (TrackRide): a route that ends at the loaded track is drawn with the solid
     // line, not the walk/bike dots, and the whole track stays drawn under it, after arrival too.
@@ -12026,10 +12052,11 @@ private fun applyData(
     // hide the dot and swap the heading layer's icon to the arrow. BROWSE: the blue dot
     // (gray when the fix is stale) + a faint heading cone. The cone/puck both hide while
     // stale (old bearing).
-    val showPuck = navMode && me != null && bearing != null && !meStale
+    val arrow = navMode || offRoute // rerouting keeps the drive's arrow, not the browse dot
+    val showPuck = arrow && me != null && bearing != null && !meStale
     // Key-gated (AUDIT FIX 3b): four JNI property sets per recomposition for values that only
     // change on a mode/staleness flip.
-    val meLayerKey = (if (navMode) 1 else 0) or (if (meStale) 2 else 0) or
+    val meLayerKey = (if (arrow) 1 else 0) or (if (meStale) 2 else 0) or
         (if (showPuck) 4 else 0) or (if (me != null && bearing != null) 8 else 0)
     if (meLayerKey != lastMeLayerKey) {
         lastMeLayerKey = meLayerKey
@@ -12038,7 +12065,7 @@ private fun applyData(
             PropertyFactory.visibility(if (showPuck) Property.NONE else Property.VISIBLE),
         )
         style.getLayer(ME_ARROW_LAYER)?.setProperties(
-            PropertyFactory.iconImage(if (navMode) NAV_PUCK_IMG else ME_ARROW_IMG),
+            PropertyFactory.iconImage(if (arrow) NAV_PUCK_IMG else ME_ARROW_IMG),
             PropertyFactory.visibility(if (me != null && bearing != null && !meStale && !puckOverlayOwnsArrow) Property.VISIBLE else Property.NONE),
         )
     }
