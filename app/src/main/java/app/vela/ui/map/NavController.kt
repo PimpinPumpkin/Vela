@@ -139,10 +139,8 @@ internal class NavController(
     // One speeding timing for the process: the look ahead with no route runs it too (DriveAlerts).
     private val speeding = app.vela.ui.DriveAlerts.speeding
 
-    private var drProgressM = Double.NaN
-    private var drSpeed = 0.0
-    private var drTotalM = 0.0
-    private var drCapM = Double.MAX_VALUE // along-route meters the reckoning will not pass: short of the next turn
+    private val blind = app.vela.core.location.BlindTravel()
+    private var blindLine: List<LatLng>? = null // the line the estimate's meters are along
     private var drLastMs = 0L
     /** Last time a guidance-quality fix fed navSession; the view model's location collector writes it,
      *  the tunnel dead-reckon loop reads it to detect a quiet feed. */
@@ -1276,7 +1274,7 @@ internal class NavController(
             // Sleep until a drive is on: this loop used to wake every second for the whole life of
             // the view model, backgrounded or not (audit 2026-09-29).
             if (!_state.value.navigating) {
-                drProgressM = Double.NaN
+                blind.reset()
                 _state.first { it.navigating }
             }
             delay(1_000)
@@ -1284,35 +1282,41 @@ internal class NavController(
             val route = s.activeRoute
             val now = android.os.SystemClock.elapsedRealtime()
             val sinceFix = now - lastNavFedMs
+            blind.second(app.vela.core.location.Stillness.still, s.mySpeed?.toDouble()?.takeIf { sinceFix < 2_000L && !s.replaying })
             if (!tunnelReckonEligible(s, lastNavFedMs, now) || route == null) {
-                drProgressM = Double.NaN
+                blind.stop()
                 continue
             }
-            if (drProgressM.isNaN()) {
+            // Never through the next turn blindly (issue #745): a feed that stalls at a junction used
+            // to carry the puck down the turn the driver may not take. The reckoning holds short of
+            // the maneuver until a fix says where the car went, and short of where the engine takes
+            // a point as at the turn: from there it said the turn and moved to the next step for a
+            // car it could not see. A change of name on the same road is no turn and is passed.
+            fun cap(speed: Double) = MapViewModel.drCapM(
+                s.nav.traveledM,
+                if (app.vela.core.location.BlindTravel.hold()) app.vela.core.nav.NavEngine.nextTurnM(route, s.nav.stepIndex) - s.nav.traveledM
+                else s.nav.distanceToNextManeuver,
+                speed, app.vela.ui.AppTune.on("tunnelHoldScaled", true),
+            )
+            if (!blind.running) {
                 // The feed just went quiet: seed from the engine's along-route progress + the
                 // last shown speed. A standstill at signal loss never starts reckoning.
-                drSpeed = (s.mySpeed ?: 0f).toDouble()
-                if (drSpeed < MapViewModel.DR_MIN_SPEED) continue
-                drProgressM = s.nav.traveledM
-                // Never through the next turn blindly (issue #745): a feed that stalls at a
-                // junction used to carry the puck down the turn the driver may not take. The
-                // reckoning holds short of the maneuver until a fix says where the car went, and
-                // short of where the engine takes a point as at the turn: from there it said the
-                // turn and moved to the next step for a car it could not see.
-                drCapM = MapViewModel.drCapM(s.nav.traveledM, s.nav.distanceToNextManeuver, drSpeed, app.vela.ui.AppTune.on("tunnelHoldScaled", true))
-                drTotalM = 0.0
+                val speed = (s.mySpeed ?: 0f).toDouble()
+                if (speed < app.vela.core.location.BlindTravel.MIN_SPEED_MPS) continue
+                blind.start(s.nav.traveledM, cap(speed), speed, sinceFix / 1000.0)
+                blindLine = route.polyline
                 drLastMs = now
                 continue
             }
+            if (route.polyline !== blindLine) { // a re-check replaced the line: carry on along the new one
+                blind.onto(s.nav.traveledM, cap(blind.speedMps))
+                blindLine = route.polyline
+            }
             val dt = ((now - drLastMs) / 1000.0).coerceIn(0.5, 3.0)
             drLastMs = now
-            drSpeed *= kotlin.math.exp(-dt / MapViewModel.DR_DECAY_S)
-            if (drSpeed < MapViewModel.DR_MIN_SPEED || drTotalM > MapViewModel.DR_MAX_M) continue // hold position, stay honest
-            if (drProgressM >= drCapM) continue // at the turn: hold
-            val step = minOf(drSpeed * dt, (drCapM - drProgressM).coerceAtLeast(0.0))
-            drProgressM += step
-            drTotalM += step
-            val pt = pointAlongPolyline(route.polyline, drProgressM) ?: continue
+            val guess = blind.next(dt) ?: continue // at rest, at the turn or too far: hold position
+            val drSpeed = guess.speedMps
+            val pt = pointAlongPolyline(route.polyline, guess.alongM) ?: continue
             _state.update {
                 it.copy(
                     myLocation = pt, mySpeed = drSpeed.toFloat(), mySpeedRaw = null,

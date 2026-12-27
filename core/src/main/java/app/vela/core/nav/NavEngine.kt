@@ -1482,6 +1482,14 @@ object NavEngine {
         speedMps >= SpokenDetail.FAST_MPS ||
             speedMps >= EXIT_ONE_LINE_MPS && (SpokenDetail.exitLike(ms[i].type) || onRampTurn(ms, i))
 
+    /** Meters along [route] of the first step from [k] on that asks something of the driver: a
+     *  change of name or a straight-on is passed over ([quiet]), and so is the departure. Where blind travel in a tunnel waits. */
+    fun nextTurnM(route: Route, k: Int): Double {
+        val ms = route.maneuvers
+        if (ms.isEmpty() || route.polyline.size < 2) return 0.0
+        return geomFor(route).manAlong[nextSpoken(ms, k.coerceIn(minOf(1, ms.lastIndex), ms.lastIndex))]
+    }
+
     /** A turn onto a nameless road whose next spoken step, within 600 m, is a merge: the turn onto
      *  an on-ramp (`RouteGeometry.rampTurns` words it "Take the ramp"). */
     internal fun onRampTurn(ms: List<Maneuver>, i: Int): Boolean {

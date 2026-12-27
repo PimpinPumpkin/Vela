@@ -4524,13 +4524,35 @@ When no fix has fed guidance for `DR_START_MS` (3.5 s) while navigating, on rout
 and not replaying (`tunnelReckonEligible`), `NavController` synthesizes 1 Hz fixes along the route
 through `NavSession.onLocation`. A pause holds progress where it began, so reckoning from there
 would put the dot back on the route while the car is parked off it, and Resume would take that
-point for where the car is. Speed starts at the last shown speed and decays with `DR_DECAY_S`
-(60 s). Synthesis never starts or continues below `DR_MIN_SPEED` (1.5 m/s) and stops after
-`DR_MAX_M` (3 km). It never passes the next maneuver: it holds `DR_TURN_HOLD_M` (15 m) short of
-it until a fix says where the car went, so a feed that stalls at a junction no longer carries
-the puck down a turn the driver did not take (issue #745; a reporter's puck ran a turn and some
-forty seconds of road on a stalled feed). The "searching for GPS" chip stays up, the first real fix re-anchors, and
-a recorded trip keeps each synthesized fix as an `N` line of kind `d`, never as a fix line.
+point for where the car is. How far the car has gone is `core/location/BlindTravel`:
+
+- It keeps the last shown speed, counted from the last fix, and never starts below
+  `MIN_SPEED_MPS` (1.5 m/s).
+- It stops while the phone reads at rest: `Stillness.still` in `REST_SHARE` (0.8, dial
+  `tunnelRestShare`) of the last `REST_WINDOW_S` (10) seconds. It goes on at the same speed when
+  the phone moves again.
+- The sensor is asked only in a car where it can tell moving from standing: after `CRUISE_MIN_S`
+  (20) seconds of fixes at `CRUISE_MPS` (8 m/s) or more on this drive, with at most
+  `CRUISE_REST_MAX` (a tenth) of them read at rest. In a car too smooth for it the speed is kept
+  without it.
+- It covers at most `MAX_M` (10 km, dial `tunnelMaxM`).
+- A route replaced while blind (a traffic re-check) carries on from the engine's progress on the
+  new line.
+- `tunnelHold` at 0 fades the speed instead (`DECAY_S`, 60 s) and stops at 1.5 m/s or
+  `FADE_MAX_M` (3 km), and never asks the sensor.
+
+Measured on outages cut into 39 recorded drives: after 60 s from 20 m/s or more, the distance is
+off by a median of 83 m (614 m with the fade), after 120 s by 241 m (1,683 m); from 12 to 20 m/s by
+140 m (329 m) and 279 m (877 m). The window reads at rest in 1.5% of the seconds above 8 m/s (12%
+for the raw flag), and in 7% on the worst drive.
+
+It never passes the next maneuver that asks something of the driver (`NavEngine.nextTurnM`; a change
+of name or a straight-on is passed): it holds `DR_TURN_HOLD_M` (15 m) and the distance at which the
+engine takes a point as at the turn (`NavEngine.atTurnM`) short of it until a fix says where the car
+went, so a feed that stalls at a junction does not carry the puck down a turn the driver did not
+take (issue #745). The "searching for GPS" chip stays up. The first real fix re-anchors, ahead of the
+estimate or behind it, without counting as off the route. A recorded trip keeps each synthesized fix
+as an `N` line of kind `d`, never as a fix line.
 
 #### Pause
 
@@ -13175,7 +13197,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitLineTurnBackDeg` | 160 (`Transitous.TURN_BACK_DEG`) | 120 to 179 | remote+adb | `OpenServiceDials.kt` | degrees a transit line piece must turn at a point for the point to be a turn-back |
 | `transitousOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Transitous request; each call answers as a failed one |
 | `transitStopsMinZoom` | 15 | 15 to 18 | remote+adb | `OpenServiceDials.kt` | zoom transit stops are fetched from (the layer draws from 15, so it can only be raised) |
+| `tunnelHold` | 1 | switch | remote+adb | `BlindTravel.kt` | with no fix, a drive keeps its last speed until the phone reads at rest (4.6, Tunnels); 0 fades the speed over 60 s and stops at 3 km |
 | `tunnelHoldScaled` | 1 | switch | remote+adb | `NavController.kt` | blind travel in a tunnel holds short of `NavEngine.atTurnM` at its speed as well as 15 m short of the next turn, so it never says that turn or moves the step on (4.6, Tunnels); 0 holds only the 15 m |
+| `tunnelMaxM` | 10000 (`BlindTravel.MAX_M`) | 500 to 30000 | remote+adb | `BlindTravel.kt` | the most meters a drive is carried along its route with no fix |
+| `tunnelRestShare` | 0.8 (`BlindTravel.REST_SHARE`) | 0.5 to 1; 0 off | remote+adb | `BlindTravel.kt` | share of the last 10 seconds the phone must read at rest for a drive with no fix to count as stopped; 0 never asks the sensor |
 | `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop (6.3, Turn arrows); 0 draws every turn ahead |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |

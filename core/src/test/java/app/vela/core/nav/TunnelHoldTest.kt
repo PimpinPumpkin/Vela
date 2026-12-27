@@ -70,4 +70,36 @@ class TunnelHoldTest {
         assertEquals(50.0, NavEngine.atTurnM(20.0), 1e-9)
         assertEquals(90.0, NavEngine.atTurnM(60.0), 1e-9)
     }
+
+    /** East 3 km on one road that changes its name at 1 km, then right. */
+    private fun renamed(): Route {
+        val poly = (0..300).map { at(it * 10.0, 0.0) } + (1..40).map { at(3000.0, -it * 10.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", at(0.0, 0.0), 1000.0, 50.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.CONTINUE, "Continue on Road 32A", at(1000.0, 0.0), 2000.0, 100.0, road = "Road 32A"),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto F Street", at(3000.0, 0.0), 400.0, 40.0, road = "F Street"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", at(3000.0, -400.0), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(3400.0, 190.0, null, ms)), 3400.0, 190.0, null)
+    }
+
+    @Test fun `a change of name is no place to wait`() {
+        assertEquals(3000.0, NavEngine.nextTurnM(renamed(), 0), 15.0)
+        assertEquals(3000.0, NavEngine.nextTurnM(renamed(), 1), 15.0)
+        assertEquals(3400.0, NavEngine.nextTurnM(renamed(), 3), 15.0)
+    }
+
+    @Test fun `fixes that come back behind the estimate or ahead of it are taken with no reroute`() {
+        for (carAt in listOf(1200.0, 1700.0, 2300.0)) { // the estimate stands at 1,500 m
+            var st = NavState()
+            var e = 0.0
+            while (e <= 1500.0) { st = NavEngine.update(renamed(), st, at(e, 0.0), speedMps = 20.0, bearingDeg = 90.0).first; e += 20.0 }
+            for (k in 1..4) {
+                st = NavEngine.update(renamed(), st, at(carAt + 20.0 * k, 3.0), speedMps = 20.0, bearingDeg = 90.0).first
+                assertTrue("car at $carAt, fix $k", !st.offRoute && st.offRouteHits == 0)
+            }
+            assertEquals("progress is where the car is", carAt + 80.0, st.traveledM, 5.0)
+            assertEquals("the turn is ahead", 2, st.stepIndex)
+        }
+    }
 }

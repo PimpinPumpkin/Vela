@@ -1512,10 +1512,10 @@ class MapViewModel @Inject constructor(
     // ~3 s blind then decays, and the ENGINE only advances on fixes, so the banner/ETA/voice all
     // stopped (real drive 2026-07-14; Google keeps estimating along the route). When the feed goes
     // quiet mid-drive while solidly ON route, this loop synthesizes fixes ALONG THE ROUTE at the
-    // last speed (decaying, tau DR_DECAY_S) and feeds them through the normal navSession path, so
+    // last speed (core `BlindTravel`) and feeds them through the normal navSession path, so
     // guidance keeps counting down and turns still announce. Honesty: navStarved stays true, so
     // the "Searching for GPS" chip shows over the moving arrow. Never in replays/demos, never
-    // off-route, never from a standstill, bounded by DR_MAX_M; the first real fix re-anchors
+    // off-route, never from a standstill, bounded in distance; the first real fix re-anchors
     // everything (synthetic positions are route-plausible, so the outlier gate passes it).
 
     private fun restartStaleTimer() {
@@ -13102,12 +13102,9 @@ class MapViewModel @Inject constructor(
                                                  // this long (OsmAnd's NOT_SWITCH_TO_NETWORK window)
         const val NAV_STARVED_MS = 10_000L // navigating without a guidance-quality fix this long → chip
         // Tunnel dead reckoning (route-constrained): when the GPS feed stops mid-drive while
-        // solidly on-route, keep advancing along the route at the last speed (decaying) so the
+        // solidly on-route, keep advancing along the route (core `BlindTravel`) so the
         // puck, banner, ETA and voice keep working through the outage - Google's behavior.
         const val DR_START_MS = 3_500L    // feed gap before synthesis starts (the view's own 3 s blind reckon covers less)
-        const val DR_DECAY_S = 60.0       // the assumed speed decays with this tau (no evidence we're still moving)
-        const val DR_MIN_SPEED = 1.5      // stop synthesizing below this (and never start from a standstill)
-        const val DR_MAX_M = 3_000.0      // hard cap on blind travel - longer than any common tunnel, short enough to bound a wrong guess
         const val DR_TURN_HOLD_M = 15.0   // blind travel holds this short of the next turn: it never takes a turn the driver may not (issue #745)
 
         /** Meters along the route where blind travel at [speedMps] stops: [DR_TURN_HOLD_M] short of

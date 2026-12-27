@@ -943,23 +943,32 @@ Turning off "Live traffic re-checks" stops all of this. Reroutes still happen.
 ### Losing GPS
 
 When the fixes stop while the drive is on the route, moving and not paused (a tunnel, a parking
-structure), `NavController.tunnelDeadReckonLoop` keeps the drive going on an estimate:
+structure), `NavController.tunnelDeadReckonLoop` keeps the drive going on an estimate
+(`core/location/BlindTravel`):
 
 ```
 DR_START_MS     = 3_500    // gap in the feed before the estimate starts
-DR_DECAY_S      = 60       // the assumed speed decays with this time constant
-DR_MIN_SPEED    = 1.5      // m/s; below this it holds position, and it never starts from a stop
-DR_MAX_M        = 3_000    // cap on blind travel
+MIN_SPEED_MPS   = 1.5      // it never starts from a stop
+REST_WINDOW_S   = 10       // seconds of the motion sensor looked at
+REST_SHARE      = 0.8      // that share of them at rest: the car stands
+MAX_M           = 10_000   // cap on blind travel
 NAV_STARVED_MS  = 10_000   // no guidance-quality fix for this long: show the chip
 ```
 
 It feeds one synthetic fix a second along the route through the normal loop, so the banner, the
-voice and the arrow keep working. It stops short of the next turn and waits there for a fix, so
+voice and the arrow keep working. The car is taken to keep the speed it had when the fixes stopped.
+A fading speed is a worse guess: on outages cut into recorded drives it was 1,683 m short after two
+minutes on a freeway, where the kept speed is 241 m off. The phone's accelerometer says when the car
+stands in a jam, and the estimate waits with it. Some cars ride too smoothly for the sensor, so it
+is believed only on a drive where it read moving while the GPS had the car moving.
+
+It stops short of the next turn and waits there for a fix, so
 it never takes a turn the driver may not: 15 m (`DR_TURN_HOLD_M`) beyond the distance at which
 the engine takes a point as at the turn (`NavEngine.atTurnM`, the speed times 2.5 s, 25 to 90 m).
-Held any closer, the engine said the turn and moved to the next step for a car it could not see.
-The first real fix takes over. A recorded trip keeps the synthetic fixes among the engine's inputs and leaves them out of
-the GPS trace.
+Held any closer, the engine said the turn and moved to the next step for a car it could not see. A
+road that only changes its name is no turn, and the estimate passes it.
+The first real fix takes over, whether the car is ahead of the estimate or behind it. A recorded trip
+keeps the synthetic fixes among the engine's inputs and leaves them out of the GPS trace.
 
 ### Pause
 

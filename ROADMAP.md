@@ -1193,6 +1193,10 @@ Each says what a check would look at. Take one off the list when it has been see
   the nightly's commit with its five files and no `commit:` line; an older build on nightly is
   offered that stable, and a build from it is offered the next nightly; an older canary build is
   offered the `canary` release here, which stopped at a build that reads the canary repository.
+- A drive with no GPS keeps its last speed until the phone's motion sensor reads at rest (SPEC 4.6,
+  Tunnels; dials `tunnelHold`, `tunnelMaxM`, `tunnelRestShare`). Checked on outages cut into recorded
+  drives and on a mock freeway drive in Davis with the feed cut. To check: a long tunnel ends with the
+  arrow within a few hundred meters of the car, and it waits in a tunnel jam.
 - Blind travel in a tunnel holds short of where the engine says the turn (#745, SPEC 4.6,
   Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
   drive through a tunnel with a turn soon after its end says nothing of the turn until a fix
