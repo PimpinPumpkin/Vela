@@ -34,6 +34,9 @@ data class Place(
     val countryCode: String? = null,
     val phone: String? = null,
     val website: String? = null,
+    /** Who filled the fields the place's own source left empty ("Bing", or "Bing, Yelp" with a
+     *  rating Bing has from Yelp), for the line on the place page. Null: nobody. */
+    val detailsFrom: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
     val openNow: Boolean? = null,

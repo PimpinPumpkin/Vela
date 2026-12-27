@@ -247,6 +247,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.ReviewsOnTap.init(this)
         app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
+        app.vela.ui.BingDetailsPref.init(this) // missing place details from Bing, on by default
         app.vela.ui.OtherLocationsAuto.init(this)
         app.vela.ui.OpenNowDefault.init(this) // kinds of places start with Open now on, off by default (issue #1027)
         app.vela.ui.ResultTapZoom.init(this) // a tapped result pin zooms in, on by default (issue #1003)
