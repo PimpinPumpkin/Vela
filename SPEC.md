@@ -2830,6 +2830,11 @@ Google's status text (`ClosingTime`), which can name a closing or an opening but
 A status that says closed during hours the week calls open wins (a closure the week does not
 show), unless the opening it names has just passed (the status was read before the doors opened).
 
+A drive that starts on the fastest route the picker listed (`startsOnFastest`, driving only) opens
+first with a card of its own: a thumbs-up, the route's line as the picker words it
+(`driveLeadText`, "Fastest route" and its forms) and **Dismiss**, which fills for 6 s of the 10 s
+the card stands. The bar is back for 0.6 s before a closed-place card follows.
+
 The card (`DriveCard`, `DriveCards`) stands in place of the bottom bar, which `NavControls` draws
 again when it goes, so the buttons above the bar rise with it. Continue fills from left to right
 for 3.6 s and the card leaves after 6 s, or at once on Continue; Exit ends the drive. Moving the

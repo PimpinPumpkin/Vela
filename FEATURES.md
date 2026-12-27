@@ -205,6 +205,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   "<start> to <end>" when the trip was planned from a place. Opened again, it starts from that
   place.
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
+- A drive on the fastest route opens with a card that says so, with a Dismiss that counts down.
 - A card at the start of a drive when the destination or a stop is closed today, will be closed
   when you arrive or closes within an hour of it, with Continue (it counts down) and Exit.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.

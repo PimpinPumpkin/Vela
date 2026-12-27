@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,36 +45,63 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.vela.R
+import app.vela.core.model.Route
 import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
 import app.vela.ui.map.coversMap
+import app.vela.ui.place.driveLeadText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A card a drive opens in place of the bottom bar (SPEC 4.4). [shownAtMs] is set when it is first
  *  drawn, so a card hidden by another sheet and drawn again does not count down from the start. */
-internal class DriveCard(val title: String, val standMs: Long, val onExit: () -> Unit) {
+internal class DriveCard(
+    val title: String,
+    val standMs: Long,
+    /** Ends the drive. Null on a card that only informs, whose one button is Dismiss. */
+    val onExit: (() -> Unit)? = null,
+    /** The route the drive started on, for the card that says why it is the one: its words are its title. */
+    val route: Route? = null,
+) {
     var shownAtMs = 0L
 }
 
-/** The card on screen, if any. Written by the nav controller and read by [NavControls]: a holder
- *  and not parameters, because the bar is called from MapScreen, which takes no more. */
+/** The card on screen and the one waiting for it, if any. Written by the nav controller and read by
+ *  [NavControls]: a holder and not parameters, because the bar is called from MapScreen, which takes
+ *  no more. */
 internal object DriveCards {
     val shown = mutableStateOf<DriveCard?>(null)
 
-    fun show(card: DriveCard) { shown.value = card }
+    /** Comes up after the bar has been back for [CARD_GAP_MS] ([DriveCardGap]). */
+    val next = mutableStateOf<DriveCard?>(null)
+
+    fun show(card: DriveCard) { (if (shown.value == null && next.value == null) shown else next).value = card }
     fun dismiss(card: DriveCard) { if (shown.value === card) shown.value = null }
-    fun clear() { shown.value = null }
+    fun advance() { if (shown.value == null) { shown.value = next.value; next.value = null } }
+    fun clear() { shown.value = null; next.value = null }
 }
 
-/** The closed-place card stands this long; the button fills over the first [FILL_SHARE] of it. */
+/** Brings the waiting card up; composed while the bar is. */
+@Composable
+internal fun DriveCardGap() {
+    val card = DriveCards.next.value ?: return
+    LaunchedEffect(card) { delay(CARD_GAP_MS); DriveCards.advance() }
+}
+
+/** How long each card stands; its button fills over the first [FILL_SHARE] of it. */
+internal const val ROUTE_CARD_MS = 10_000L
 internal const val CLOSED_CARD_MS = 6_000L
+private const val CARD_GAP_MS = 600L
 private const val FILL_SHARE = 0.6f
 private const val CARD_IN_MS = 100
 private const val CARD_OUT_MS = 80
 
 /** How much of the stay button is filled [goneMs] after a card that stands [standMs] appeared. */
 internal fun cardFill(goneMs: Long, standMs: Long): Float = (goneMs / (standMs * FILL_SHARE)).coerceIn(0f, 1f)
+
+/** Whether route [index] is the one the picker calls fastest: the first with the least time. */
+internal fun startsOnFastest(times: List<Double>, index: Int): Boolean =
+    index >= 0 && times.indexOf(times.minOrNull()) == index
 
 @Composable
 internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
@@ -109,23 +138,29 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 7.dp)) {
             Row {
-                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                if (card.onExit == null) {
+                    Box(Modifier.size(32.dp).background(Color(0xFF077036), CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                } else {
                     Icon(Sym.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(32.dp))
                 }
                 Spacer(Modifier.width(13.dp))
                 Text(
-                    card.title,
+                    card.route?.let { driveLeadText(it) } ?: card.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Spacer(Modifier.height(13.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(29.dp)) {
+                // The counting button: Dismiss alone on the right half, or Continue beside Exit.
+                val exits = card.onExit
+                if (exits == null) Spacer(Modifier.weight(1f))
                 CardButton(
-                    label = stringResource(R.string.nav_card_continue),
-                    icon = Sym.Navigation,
+                    label = stringResource(if (exits == null) R.string.mapscreen_dismiss else R.string.nav_card_continue),
+                    icon = if (exits == null) Sym.Close else Sym.Navigation,
                     ink = onStay,
-                    iconInk = onStay,
                     onClick = { DriveCards.dismiss(card) },
                     modifier = Modifier.weight(1f),
                     face = Modifier.drawBehind {
@@ -133,16 +168,13 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
                         drawRect(filled, size = Size(size.width * fill.floatValue, size.height))
                     },
                 )
-                val exit = if (look.onDark) Color(0xFFE93F2B) else Color(0xFFD93025)
-                CardButton(
+                if (exits != null) CardButton(
                     label = stringResource(R.string.nav_card_exit),
                     icon = Sym.Close,
-                    ink = exit,
-                    iconInk = exit,
+                    ink = if (look.onDark) Color(0xFFE93F2B) else Color(0xFFD93025),
                     border = BorderStroke(1.dp, look.ink),
-                    onClick = { DriveCards.dismiss(card); card.onExit() },
+                    onClick = { DriveCards.dismiss(card); exits() },
                     modifier = Modifier.weight(1f),
-                    face = Modifier.background(Color.Transparent),
                 )
             }
             val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -157,10 +189,9 @@ private fun CardButton(
     label: String,
     icon: ImageVector,
     ink: Color,
-    iconInk: Color,
     onClick: () -> Unit,
     modifier: Modifier,
-    face: Modifier,
+    face: Modifier = Modifier,
     border: BorderStroke? = null,
 ) {
     Surface(
@@ -172,7 +203,7 @@ private fun CardButton(
         border = border,
     ) {
         Row(face.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = iconInk, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(label, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }

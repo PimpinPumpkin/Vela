@@ -1124,6 +1124,10 @@ and takes you on from where you are, since leaving the detour's stretch declines
 never spoken, listed or shown as a divider. The stops editor sees only the visible stops,
 and the silent ones still ahead are put back in route order on Done.
 
+**Fastest route.** A drive started on the fastest route opens with a card at the bottom that says
+so in the words of the route picker. **Dismiss** fills as a countdown and the card leaves after 10
+seconds. A closed-place card, below, follows it.
+
 **Closed places.** When a drive starts (`NavController.maybeWarnClosingSoon`), a place that is
 closed when you get there, or closes less than an hour after, gets a card at the bottom in place
 of the bar: "<place> is closed today", "<place> closes at 9:00 PM, before you arrive around

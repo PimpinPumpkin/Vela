@@ -1138,6 +1138,7 @@ fun NavControls(
 ) {
     // A drive's card stands where the bar does; the bar is back when it goes.
     DriveCards.shown.value?.let { DriveCardView(it, modifier); return }
+    DriveCardGap()
     val dark = isAppInDarkTheme()
     val amoled = isAppInAmoled()
     // Google's gesture: the ETA bar is the handle for the step list. Drag it UP and the card GROWS

@@ -427,6 +427,8 @@ internal class NavController(
         // planning made the chooser's Start bar render over a live drive (device 2026-07-14).
         // A step looked at in the chooser is not carried into the drive, which would open on it.
         _state.update { it.copy(results = emptyList(), query = "", resultsCollapsed = false, previewStepIndex = null) }
+        // Google opens a drive on the fastest route with a card saying so, ahead of any other card.
+        routeCard(route)?.let(app.vela.ui.nav.DriveCards::show)
         navStartJob = scope.launch {
             // If they hit Start before a picked alternate finished naming, name it first (this IS
             // on the critical path - the route isn't drivable until it's named - but it's a fast
@@ -441,6 +443,16 @@ internal class NavController(
             // for them here once kept Start dead for up to 20 s.
             if (settingsPrefs.getBoolean("demo_drive", false)) startDemoDrive(named) else launchNav(named)
         }
+    }
+
+    /** The card that says the drive about to start is on the fastest route, or null: a slower pick and
+     *  other modes get none. */
+    private fun routeCard(route: app.vela.core.model.Route): app.vela.ui.nav.DriveCard? {
+        val s = _state.value
+        if (s.travelMode != TravelMode.DRIVE) return null
+        val times = s.routes.map { it.durationInTrafficSeconds ?: it.durationSeconds }
+        if (!app.vela.ui.nav.startsOnFastest(times, s.routes.indexOfFirst { it === route })) return null
+        return app.vela.ui.nav.DriveCard("", app.vela.ui.nav.ROUTE_CARD_MS, route = route)
     }
 
     /** A card at nav start when the trip reaches a place while it is closed, or within an hour of its
