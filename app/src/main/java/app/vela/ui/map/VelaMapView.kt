@@ -73,7 +73,7 @@ import org.maplibre.android.geometry.LatLngBounds as MLLatLngBounds
 
 /** The camera's aim for a car at [lat], [lng] that is to stand at [pad]: ahead of it by what MapLibre is not given
  *  as padding ([NavFraming.leadMeters]). */
-private fun seatTarget(map: MapLibreMap, lat: Double, lng: Double, bearing: Double, pad: Double, tilt: Double, context: Context): MLLatLng {
+private fun seatTarget(map: MapLibreMap, lat: Double, lng: Double, bearing: Double, pad: Double, tilt: Double, context: android.content.Context): MLLatLng {
     val lead = NavFraming.leadMeters(pad, map.height.toDouble(), map.projection.getMetersPerPixelAtLatitude(lat), context.resources.displayMetrics.density.toDouble(), tilt)
     val rad = Math.toRadians(bearing)
     return MLLatLng(lat + lead * kotlin.math.cos(rad) / 111_320.0, lng + lead * kotlin.math.sin(rad) / (111_320.0 * kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.1)))
