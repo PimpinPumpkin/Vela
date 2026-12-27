@@ -6301,7 +6301,8 @@ private fun ListsSheet(
             timelineState,
             onShowPlace = { at -> showTimeline = false; screenFocus.clearFocus(); onDismiss(); vm.onMapLongPress(at) },
             onBack = { showTimeline = false },
-            fromSettings = false,
+            // The pages close first, or their Back handlers would answer for the setting on top of them.
+            onSettings = { showTimeline = false; onDismiss(); app.vela.ui.timeline.TimelineSettingsLink.open?.invoke() },
         )
     }
     if (creating) {

@@ -77,7 +77,7 @@ internal fun TimelineSettings(onOpen: () -> Unit) {
 
 /** The timeline's page with what it names places by: Home, Work, the saved places and lists, and the places opened lately. */
 @Composable
-internal fun TimelineScreen(state: MapUiState, onShowPlace: (LatLng) -> Unit, onBack: () -> Unit, fromSettings: Boolean = true) {
+internal fun TimelineScreen(state: MapUiState, onShowPlace: (LatLng) -> Unit, onBack: () -> Unit, onSettings: () -> Unit = onBack) {
     val home = stringResource(R.string.shortcut_home)
     val work = stringResource(R.string.shortcut_work)
     val named = remember(state.home, state.work, state.saved, state.lists) {
@@ -85,7 +85,7 @@ internal fun TimelineScreen(state: MapUiState, onShowPlace: (LatLng) -> Unit, on
             state.saved.map { it.name to it.location } + state.lists.flatMap { l -> l.places.map { it.name to it.location } }
     }
     val recents = remember(state.recentPlaces) { state.recentPlaces.map { it.place }.distinctBy { it.id } }
-    app.vela.ui.timeline.TimelinePage(namedPlaces = named, recents = recents, onShowPlace = { at, _ -> onShowPlace(at) }, onBack = onBack, fromSettings = fromSettings)
+    app.vela.ui.timeline.TimelinePage(namedPlaces = named, recents = recents, onShowPlace = { at, _ -> onShowPlace(at) }, onBack = onBack, onSettings = onSettings)
 }
 
 /** One step at a time with its reason, then a line from the recorder's own log. Read again each time the page comes back, so a grant moves to the next step. */
