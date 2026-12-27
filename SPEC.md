@@ -7035,8 +7035,11 @@ when the feature ids match. Two requests at most.
   pin's name stands a note, when there is one: the review words Google's reply picks for this search, the searched word
   bolder (`[1][142]`); for a hotel its rating, count and class; else "Closed" or "Opens soon" for a place that is not
   open. A quote over 48 letters is cut at a word, inside its quotation marks.
-- Result markers are red circles; rated food results get a rating bubble. Pins collide by
-  result order, and losers draw as small dots.
+- Result markers are red circles; rated food results get a rating bubble. Every pin of the first page (20 results) is
+  drawn, over the others where they meet, the southern one on top. What comes after that page collides by result order,
+  and losers draw as small dots. The names of the first page are symbols of their own, placed after the page's pins.
+- A result's name also keeps off the camera badges and the location dot: while there are results, unseen boxes on them
+  (`addResultNameClaims`, the badge's own picture at no opacity from its own source) are placed before the names.
 - The results sheet (`ui/map/ResultsList.kt`) opens with its top a quarter down the screen, goes up to
   the status bar, and down to its title and chips. The header is the search's text (a category's own name
   for its chip) or the list's name, and an X that leaves the search. The rows run under the navigation

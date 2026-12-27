@@ -49,6 +49,7 @@ import org.maplibre.android.style.layers.HillshadeLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.PropertyValue
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
@@ -271,12 +272,105 @@ private const val MARKERS_SRC = "vela-markers-src"
 private const val MARKERS_LAYER = MapLayerOrder.MARKERS
 /** The results' layers by the picture they wear (`ResultPinLabel.bodyOf`): pins, rating bubbles, fuel price bubbles. */
 private val MARKERS_PIN_LAYERS = listOf(MARKERS_LAYER to "pin", "$MARKERS_LAYER-rating" to "rating", "$MARKERS_LAYER-fuel" to "fuel")
+/** A page of results. Every pin of one is drawn, over each other; what comes after it collides. */
+private const val RESULT_PAGE = 20
+private val MARKERS_PAGE_LAYERS = listOf("$MARKERS_LAYER-page-pin" to "pin", "$MARKERS_LAYER-page-rating" to "rating", "$MARKERS_LAYER-page-fuel" to "fuel")
+private val MARKERS_NAME_LAYERS = listOf("$MARKERS_LAYER-name-pin" to "pin", "$MARKERS_LAYER-name-rating" to "rating", "$MARKERS_LAYER-name-fuel" to "fuel")
+/** Unseen boxes on the camera badges and the location dot, so a result's name takes another side. */
+private val MARKERS_CLAIM_LAYERS = listOf("$MARKERS_LAYER-claim-cam", "$MARKERS_LAYER-claim-flock", "$MARKERS_LAYER-claim-flocks", "$MARKERS_LAYER-claim-me")
+private const val DOT_CLAIM_IMG = "vela-claim-dot"
 
 /** One piece of a result's note, smaller than the name; empty where there is none. */
 private fun resultNote(prop: String, font: String) = Expression.formatEntry(
     Expression.coalesce(Expression.get(prop), Expression.literal("")),
     Expression.FormatOption.formatFontScale(ResultPinLabel.NOTE_SCALE), Expression.FormatOption.formatTextFont(arrayOf(font)),
 )
+private fun resultFilter(body: String, firstPage: Boolean): Expression = Expression.all(
+    Expression.eq(Expression.get("body"), Expression.literal(body)),
+    if (firstPage) Expression.lt(Expression.get("rank"), Expression.literal(RESULT_PAGE))
+    else Expression.gte(Expression.get("rank"), Expression.literal(RESULT_PAGE)),
+)
+
+private fun resultPinProps(): Array<PropertyValue<*>> = arrayOf(
+    PropertyFactory.iconImage(Expression.get("icon")),
+    // 1.15 is the calibrated size and it survived a full re-litigation (2026-07-20):
+    // a "too big" report led to 0.92 ("a little small"), then 1.0 ("kinda small"),
+    // before the real culprit surfaced - satellite mode was on, and the white pin
+    // backings over imagery read much heavier than the same bitmaps on the vector
+    // basemap. On the vector map 1.15 was right all along. Don't re-shrink this over
+    // a satellite-mode size report; car screens scale it via the Settings icon-size
+    // multiplier (the poiIconScale effect re-applies it with sc baked in).
+    PropertyFactory.iconSize(1.15f),
+    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+    PropertyFactory.iconIgnorePlacement(false),
+)
+
+private fun resultNameProps(body: String): Array<PropertyValue<*>> = arrayOf(
+    PropertyFactory.textField(
+        Expression.format(
+            Expression.formatEntry(Expression.get("name")),
+            resultNote("n1", "Noto Sans Regular"), resultNote("n2", "Noto Sans Bold"), resultNote("n3", "Noto Sans Regular"),
+        ),
+    ),
+    PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+    PropertyFactory.textSize(ResultPinLabel.NAME_SP),
+    // The name and its note stand right of the pin, left of it, below or above, on the first side that is free.
+    PropertyFactory.textVariableAnchorOffset(ResultPinLabel.slots(body, android.content.res.Resources.getSystem().displayMetrics.density, 1.15f)),
+    PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
+    PropertyFactory.textMaxWidth(ResultPinLabel.WRAP_EM),
+    PropertyFactory.textOptional(true),
+    PropertyFactory.textAllowOverlap(false),
+    PropertyFactory.textColor("#3C4043"),
+    PropertyFactory.textHaloColor("#FFFFFF"),
+    PropertyFactory.textHaloWidth(0.9f),
+)
+
+/** The claims of [MARKERS_CLAIM_LAYERS], under the first page's pins and over its names. A camera's box is its badge
+ *  at no opacity, from the badge's own source, so it is there exactly when the badge is. */
+private fun addResultNameClaims(style: Style) {
+    val (cam, flock, flocks, me) = MARKERS_CLAIM_LAYERS
+    if (style.getLayer(cam) != null) return
+    val under = MARKERS_PAGE_LAYERS.first().first
+    val dot = (20 * android.content.res.Resources.getSystem().displayMetrics.density).toInt().coerceAtLeast(1)
+    if (style.getImage(DOT_CLAIM_IMG) == null) style.addImage(DOT_CLAIM_IMG, Bitmap.createBitmap(dot, dot, Bitmap.Config.ARGB_8888))
+    fun claim(id: String, source: String, image: String, vararg more: PropertyValue<*>) = SymbolLayer(id, source).withProperties(
+        PropertyFactory.iconImage(image),
+        PropertyFactory.iconOpacity(0f),
+        PropertyFactory.iconAllowOverlap(true), // always claims
+        PropertyFactory.iconIgnorePlacement(false), // and names dodge it
+        *more,
+    )
+    val nudge = PropertyFactory.iconOffset(
+        Expression.switchCase(Expression.has(FLOCK_NUDGE_PROP), Expression.literal(arrayOf(11f, -11f)), Expression.literal(arrayOf(0f, 0f))),
+    )
+    val size = PropertyFactory.iconSize(cameraBadgeSize())
+    style.addLayerBelow(claim(cam, SPEEDCAM_SRC, SPEEDCAM_IMG, size).apply { setMinZoom(11f) }, under)
+    style.addLayerBelow(
+        claim(flock, FLOCK_SRC, FLOCK_IMG, size, nudge).apply {
+            setMinZoom(FLOCK_DETAIL_ZOOM)
+            setFilter(Expression.has(FLOCK_COUNT_PROP))
+        },
+        under,
+    )
+    style.addLayerBelow(
+        claim(flocks, FLOCK_CLUSTER_SRC, FLOCK_IMG, size, nudge).apply {
+            setMinZoom(11f)
+            setMaxZoom(FLOCK_DETAIL_ZOOM)
+        },
+        under,
+    )
+    style.addLayerBelow(claim(me, ME_SRC, DOT_CLAIM_IMG), under)
+}
+
+/** The camera badges' size by zoom. */
+private fun cameraBadgeSize(): Expression = Expression.interpolate(
+    Expression.linear(), Expression.zoom(),
+    Expression.stop(11f, 0.55f),
+    Expression.stop(14f, 0.7f),
+    Expression.stop(17f, 1.0f),
+    Expression.stop(19f, 1.35f),
+)
+
 // Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
 // collides (best rank wins the slot); a result whose pin is culled still shows as its dot, which
 // "expands" into the pin as you zoom in - Google's dense-results behavior.
@@ -3090,10 +3184,8 @@ fun VelaMapView(
             // pins and the flock badges all kept their fixed-px size while everything around them
             // shrank - on a low-density head unit exactly these (a gas search, a saved spot) were
             // the "sometimes" giants. Base values mirror layer creation; keep them in lockstep.
-            for ((id, _) in MARKERS_PIN_LAYERS) st.getLayer(id)?.setProperties(
-                PropertyFactory.iconSize(1.15f * sc),
-                PropertyFactory.textSize(ResultPinLabel.NAME_SP * lc),
-            )
+            for ((id, _) in MARKERS_PIN_LAYERS + MARKERS_PAGE_LAYERS) st.getLayer(id)?.setProperties(PropertyFactory.iconSize(1.15f * sc))
+            for ((id, _) in MARKERS_PIN_LAYERS + MARKERS_NAME_LAYERS) st.getLayer(id)?.setProperties(PropertyFactory.textSize(ResultPinLabel.NAME_SP * lc))
             st.getLayer(MARKERS_DOTS_LAYER)?.setProperties(PropertyFactory.iconSize(sc))
             // 1.35x: measured on the Davis fixture at browse zoom, a typical POI icon's disc is 65 px
             // on screen and a prominent one 77; the list pin was 48 at 1x and 60 at 1.25x, so it read
@@ -6953,41 +7045,31 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 PropertyFactory.iconIgnorePlacement(true),
             ),
         )
-        // A layer for each width of picture, which decides how far a name stands off ([ResultPinLabel.slots]). The bubbles'
-        // layers stand over the pins', and so take their places first.
+        // A layer for each width of picture, which decides how far a name stands off ([ResultPinLabel.slots]). From the
+        // bottom up: what comes after the first page (pin and name as one symbol, the losers of a collision are dots),
+        // the first page's names, and the first page's pins, all of them drawn. A layer above places first, so the pins
+        // take their places, then the camera and dot claims (addResultNameClaims), then the names, then the rest.
         for ((id, body) in MARKERS_PIN_LAYERS) style.addLayer(
-            SymbolLayer(id, MARKERS_SRC).withFilter(Expression.eq(Expression.get("body"), Expression.literal(body))).withProperties(
-                PropertyFactory.iconImage(Expression.get("icon")),
-                // 1.15 is the calibrated size and it survived a full re-litigation (2026-07-20):
-                // a "too big" report led to 0.92 ("a little small"), then 1.0 ("kinda small"),
-                // before the real culprit surfaced - satellite mode was on, and the white pin
-                // backings over imagery read much heavier than the same bitmaps on the vector
-                // basemap. On the vector map 1.15 was right all along. Don't re-shrink this over
-                // a satellite-mode size report; car screens scale it via the Settings icon-size
-                // multiplier (the poiIconScale effect re-applies it with sc baked in).
-                PropertyFactory.iconSize(1.15f),
-                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            SymbolLayer(id, MARKERS_SRC).withFilter(resultFilter(body, firstPage = false)).withProperties(
+                *resultPinProps(),
                 PropertyFactory.iconAllowOverlap(false),
-                PropertyFactory.iconIgnorePlacement(false),
                 PropertyFactory.iconPadding(2f),
                 PropertyFactory.symbolSortKey(Expression.get("rank")),
-                PropertyFactory.textField(
-                    Expression.format(
-                        Expression.formatEntry(Expression.get("name")),
-                        resultNote("n1", "Noto Sans Regular"), resultNote("n2", "Noto Sans Bold"), resultNote("n3", "Noto Sans Regular"),
-                    ),
-                ),
-                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                PropertyFactory.textSize(ResultPinLabel.NAME_SP),
-                // The name and its note stand right of the pin, left of it, below or above, on the first side that is free.
-                PropertyFactory.textVariableAnchorOffset(ResultPinLabel.slots(body, android.content.res.Resources.getSystem().displayMetrics.density, 1.15f)),
-                PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
-                PropertyFactory.textMaxWidth(ResultPinLabel.WRAP_EM),
-                PropertyFactory.textOptional(true),
-                PropertyFactory.textAllowOverlap(false),
-                PropertyFactory.textColor("#3C4043"),
-                PropertyFactory.textHaloColor("#FFFFFF"),
-                PropertyFactory.textHaloWidth(0.9f),
+                *resultNameProps(body),
+            ),
+        )
+        for ((id, body) in MARKERS_NAME_LAYERS) style.addLayer(
+            SymbolLayer(id, MARKERS_SRC).withFilter(resultFilter(body, firstPage = true)).withProperties(
+                PropertyFactory.symbolSortKey(Expression.get("rank")),
+                *resultNameProps(body),
+            ),
+        )
+        for ((id, body) in MARKERS_PAGE_LAYERS) style.addLayer(
+            SymbolLayer(id, MARKERS_SRC).withFilter(resultFilter(body, firstPage = true)).withProperties(
+                *resultPinProps(),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconPadding(0f), // the names stand closer than a padding would let them
+                PropertyFactory.symbolZOrder(Property.SYMBOL_Z_ORDER_VIEWPORT_Y), // the southern pin on top
             ),
         )
     }
@@ -7261,13 +7343,7 @@ PropertyFactory.iconPadding(2f),
     if (style.getImage(FLOCK_DIR_IMG) == null) style.addImage(FLOCK_DIR_IMG, alprConeBitmap())
     if (style.getSource(FLOCK_SRC) == null) {
         style.addSource(GeoJsonSource(FLOCK_SRC, GeoJsonOptions().withMaxZoom(16)))
-        val flockSize = Expression.interpolate(
-            Expression.linear(), Expression.zoom(),
-            Expression.stop(11f, 0.55f),
-            Expression.stop(14f, 0.7f),
-            Expression.stop(17f, 1.0f),
-            Expression.stop(19f, 1.35f),
-        )
+        val flockSize = cameraBadgeSize()
         val flockLayer =
             SymbolLayer(FLOCK_LAYER, FLOCK_SRC).apply {
                 // One badge per install (the cone features in the same source are drawn by the
@@ -7349,13 +7425,7 @@ PropertyFactory.iconPadding(2f),
     if (style.getImage(SPEEDCAM_IMG) == null) style.addImage(SPEEDCAM_IMG, speedCamBitmap())
     if (style.getSource(SPEEDCAM_SRC) == null) {
         style.addSource(GeoJsonSource(SPEEDCAM_SRC, GeoJsonOptions().withMaxZoom(16)))
-        val camSize = Expression.interpolate(
-            Expression.linear(), Expression.zoom(),
-            Expression.stop(11f, 0.55f),
-            Expression.stop(14f, 0.7f),
-            Expression.stop(17f, 1.0f),
-            Expression.stop(19f, 1.35f),
-        )
+        val camSize = cameraBadgeSize()
         val camLayer = SymbolLayer(SPEEDCAM_LAYER, SPEEDCAM_SRC).apply {
             setMinZoom(11f)
             setProperties(
@@ -7528,6 +7598,8 @@ PropertyFactory.iconPadding(2f),
             ),
         )
     }
+
+    addResultNameClaims(style)
 
     // Highlight dot for the step being previewed from the directions list.
     if (style.getSource(PREVIEW_SRC) == null) {
@@ -10108,7 +10180,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     }
     // Search-result labels stay NEUTRAL ink - Google doesn't category-tint result labels the
     // way it tints ambient POI labels (the red pin is the result signal, not the text color).
-    for ((id, _) in MARKERS_PIN_LAYERS) (style.getLayer(id) as? SymbolLayer)?.setProperties(
+    for ((id, _) in MARKERS_PIN_LAYERS + MARKERS_NAME_LAYERS) (style.getLayer(id) as? SymbolLayer)?.setProperties(
         PropertyFactory.textColor(if (dark || amoled) "#E8EAED" else "#3C4043"),
         PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
     )
@@ -11789,6 +11861,9 @@ private fun applyData(
             },
         )
         style.getSourceAs<GeoJsonSource>(MARKERS_SRC)?.setGeoJson(markersFc)
+        // The claims make room only for result names: without results they would move street names for nothing.
+        val claims = if (markers.isEmpty()) Property.NONE else Property.VISIBLE
+        for (id in MARKERS_CLAIM_LAYERS) style.getLayer(id)?.setProperties(PropertyFactory.visibility(claims))
         lastAppliedMarkers = markers
     }
 
@@ -11944,6 +12019,8 @@ private fun applyData(
     // feature; detail layers stay pinned at FLOCK_DETAIL_ZOOM) and to the speed-camera layer.
     style.getLayer(FLOCK_CLUSTER_LAYER)?.setMinZoom(if (route.isEmpty()) 13f else 11f)
     style.getLayer(SPEEDCAM_LAYER)?.setMinZoom(if (route.isEmpty()) 13f else 11f)
+    style.getLayer(MARKERS_CLAIM_LAYERS[0])?.setMinZoom(if (route.isEmpty()) 13f else 11f)
+    style.getLayer(MARKERS_CLAIM_LAYERS[2])?.setMinZoom(if (route.isEmpty()) 13f else 11f)
 
     // ALPR/Flock cameras → icon features (identity-gated like the controls). Empty when the layer's
     // off or zoomed out, which clears the source. Two uploads per change, both built from the same
