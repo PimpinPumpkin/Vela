@@ -573,6 +573,7 @@ internal object NavTurnTarget {
 
     private val TURNS = setOf(
         app.vela.core.model.ManeuverType.TURN_LEFT, app.vela.core.model.ManeuverType.TURN_RIGHT,
+        app.vela.core.model.ManeuverType.SLIGHT_LEFT, app.vela.core.model.ManeuverType.SLIGHT_RIGHT,
         app.vela.core.model.ManeuverType.SHARP_LEFT, app.vela.core.model.ManeuverType.SHARP_RIGHT,
         app.vela.core.model.ManeuverType.UTURN,
     )
