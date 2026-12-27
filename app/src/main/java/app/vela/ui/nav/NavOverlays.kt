@@ -1435,6 +1435,7 @@ fun NavBarTop(
                     // "mi · 20:45 15.3", the unit cut from its number (Hebrew).
                     bidiIsolate(formatDistance(shownMeters)) +
                         " · " + bidiIsolate(formatArrivalClock(shownSeconds).also { pausedTick }) +
+                        (stepsText()?.takeIf { !offRoute }?.let { " · " + bidiIsolate(it) } ?: "") +
                         when {
                             paused -> " · " + stringResource(R.string.nav_paused)
                             offRoute -> " · " + stringResource(R.string.nav_rerouting)
@@ -1500,6 +1501,7 @@ fun ArrivalSummary(
     tripDistanceMeters: Double,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    steps: Boolean = false, // a walk's step count under the address
     // "Save the way you drove" (issue #622): shown when the drive left the planned route.
     onSaveDriven: ((String) -> Unit)? = null,
     drivenDefaultName: String = "",
@@ -1542,6 +1544,7 @@ fun ArrivalSummary(
                     if (destinationAddress.isNotBlank() && !destinationAddress.equals(destinationLabel, ignoreCase = true)) {
                         Text(destinationAddress, style = MaterialTheme.typography.bodyMedium)
                     }
+                    if (steps) stepsText()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
             Spacer(Modifier.height(16.dp))

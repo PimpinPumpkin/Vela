@@ -86,6 +86,8 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             )
         }
 
+        if (app.vela.ui.nav.StepCounter.hasSensor(context)) StepCountRow(context)
+
         // Which route chooser Directions opens. The Google-style picker graduated from an
         // experiment to the default on 2026-09-18; the classic panel stays one toggle away.
         GroupDivider()
@@ -648,4 +650,20 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** Android asks for the step sensor when the switch goes on; refused, it stays off. */
+@Composable
+private fun StepCountRow(context: android.content.Context) {
+    val counter = app.vela.ui.nav.StepCounter
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) counter.set(context, true)
+    }
+    GroupDivider()
+    ToggleRow(
+        label = stringResource(R.string.settings_step_count),
+        checked = counter.on.value && counter.allowed(context),
+        onCheckedChange = { if (it && !counter.allowed(context)) ask.launch(android.Manifest.permission.ACTIVITY_RECOGNITION) else counter.set(context, it) },
+        hint = stringResource(R.string.settings_step_count_hint),
+    )
 }
