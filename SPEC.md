@@ -8644,8 +8644,9 @@ the map strip in landscape. The scale bar (`ScaleBarReader`) is never hidden for
 both rise by `SPEED_BOX_LIFT_DP` (78 dp) only while the box is drawn, moving without a route
 with Show speed on (`speedBoxLift`), so the corner is never left empty (issue #848). It opens `openstreetmap.org/copyright`. Never gate it on a chrome
 state: the ODbL asks for the credit wherever the map shows. MapLibre's own info button and logo
-are off. The satellite credit is a separate centered line, which adds Google where the Google
-deep layer shows. The label is `OsmCredit` in MapScreen.kt; driving mode draws its own above the
+are off. With satellite on, the imagery credit and its capture year follow on the same line
+(`SatelliteCredit`), clear of the scale bar and the "Search this area" button, and add Google where
+the Google deep layer shows. The label is `OsmCredit` in MapScreen.kt; driving mode draws its own above the
 bar's middle (`DrivingChrome`). The credits are drawn on the map, so their ink follows the map's
 light or dark (`isMapDark`), as the scale bar's does, not the app's. Both fade out while the
 speaker's three voice choices are slid out (`VoiceSlideOutOpen`, up to `OPEN_MS`), since that row

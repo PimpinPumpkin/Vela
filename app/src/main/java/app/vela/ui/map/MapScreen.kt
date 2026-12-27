@@ -301,30 +301,38 @@ private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
     start: androidx.compose.ui.unit.Dp,
     bottom: androidx.compose.ui.unit.Dp,
     movingFree: Boolean,
+    state: MapUiState,
+    metersPerPixel: androidx.compose.runtime.State<Double>,
 ) {
     val context = LocalContext.current
     val shown by androidx.compose.animation.core.animateFloatAsState(
         if (app.vela.ui.nav.VoiceSlideOutOpen.value) 0f else 1f,
         label = "osmCredit",
     )
-    Text(
-        stringResource(R.string.map_osm_attribution),
-        style = MaterialTheme.typography.labelSmall,
-        // Drawn on the map, so it follows the map's light or dark, as the scale bar over it does.
-        color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
+    Row(
         modifier = Modifier
             .align(Alignment.BottomStart)
             .navigationBarsPadding()
-            .padding(start = start, bottom = bottom + speedBoxLift(movingFree))
-            .alpha(shown)
-            .dpadHighlight(RoundedCornerShape(6.dp))
-            .clickable {
-                runCatching {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/copyright")))
+            .padding(start = start, end = 8.dp, bottom = bottom + speedBoxLift(movingFree))
+            .alpha(shown),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            stringResource(R.string.map_osm_attribution),
+            style = MaterialTheme.typography.labelSmall,
+            // Drawn on the map, so it follows the map's light or dark, as the scale bar over it does.
+            color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
+            modifier = Modifier
+                .dpadHighlight(RoundedCornerShape(6.dp))
+                .clickable {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/copyright")))
+                    }
                 }
-            }
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    )
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+        )
+        SatelliteCredit(state, metersPerPixel)
+    }
 }
 
 @Composable
@@ -2331,21 +2339,21 @@ fun MapScreen(
             // so it no longer earns a spot on the map.)
             // Scale bar (below, ScaleBarReader): bottom-left over the credit, raised over the
             // free-drive speed box while that shows (speedBoxLift).
-            // Required imagery credit while satellite is on (SatelliteCredit).
-            SatelliteCredit(state, metersPerPixelState, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
             // Also step aside while the free-drive speed box occupies the low corner (it moved
             // down level with the locate FAB, user 2026-07-14) - the follow gate alone missed a
             // moving-but-panned map, where both used to want the same spot.
             // The landscape panel owns the bottom-left corner - the bar would draw on top of it.
             // OpenStreetMap attribution (issue #302, [OsmCredit] has the rules): bottom-left under
             // the scale bar, lifted over the nav bar and the minimized results bar, into the map
-            // strip in landscape. Satellite keeps its own centered credit.
+            // strip in landscape. Satellite's credit follows it on the same line (SatelliteCredit).
             run {
                 val navLift = if (state.navigating) with(LocalDensity.current) { navBarHeightPx.toDp() } + 6.dp else 0.dp
                 OsmCredit(
                     start = if (sidePanelUp) sidePanelWidthDp + 8.dp else 8.dp,
                     bottom = 2.dp + chromeLift + navLift,
                     movingFree = movingFree,
+                    state = state,
+                    metersPerPixel = metersPerPixelState,
                 )
             }
             // Never hidden for the speed box: it rides above it with the credit (issue #848).
