@@ -349,7 +349,7 @@ fun ManeuverBanner(
                         ),
                     )
                 }
-                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 10.dp else 16.dp)) // the words 88 dp from the edge
+                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 8.dp else 14.dp)) // the words 86 dp from the edge
                 Column(Modifier.weight(1f).then(swap)) {
                     // The first card has no distance: nothing is counted yet.
                     if (firstLine == null) Row(verticalAlignment = Alignment.CenterVertically) {
