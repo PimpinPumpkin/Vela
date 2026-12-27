@@ -317,7 +317,7 @@ fun ManeuverBanner(
             ),
         ) {
             Row(Modifier.heightIn(min = if (compact) 40.dp else 64.dp), verticalAlignment = if (glance) Alignment.Top else Alignment.CenterVertically) {
-                Column(swap, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(if (fullArrow) Modifier.align(Alignment.Top).then(swap) else swap, horizontalAlignment = Alignment.CenterHorizontally) {
                     // The refresh glyph SPINS while rerouting (user 2026-07-16: nothing moved, so a
                     // slow fetch read as frozen). The angle is read in graphicsLayer - a draw-phase
                     // read, so the infinite transition never recomposes the banner; it only exists
@@ -345,7 +345,8 @@ fun ManeuverBanner(
                         // In the glance layout the arrow stands for the verb the card no longer
                         // writes, so a screen reader hears the whole instruction from it.
                         contentDescription = if (glance || !showInstructionText) full else null,
-                        modifier = Modifier.size(
+                        // Google's arrow is centered 44 dp in from the card's corner both ways.
+                        modifier = (if (!compact && !isRoundabout(type)) Modifier.offset(x = 2.dp, y = (-4).dp) else Modifier).size(
                             when {
                                 compact -> 36.dp
                                 fullArrow -> 72.dp
@@ -502,20 +503,16 @@ fun ManeuverBanner(
                 colors = CardDefaults.cardColors(containerColor = thenContainer, contentColor = content),
             ) {
                 Row(
-                    Modifier.padding(start = 20.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+                    // The arrow's 42 dp box has its own room above and below the ink, so the tab keeps its height.
+                    Modifier.padding(start = 20.dp, end = 18.dp).padding(vertical = if (compact || isRoundabout(nextType)) 6.dp else 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.nav_compound_then).replaceFirstChar { it.uppercase() }, fontSize = if (compact) 16.sp else 22.sp)
                     Spacer(Modifier.width(10.dp))
                     Icon(
-                        when {
-                            isRoundabout(nextType) -> rememberRoundaboutGlyph(nextRoundabout)
-                            // The arrival after the next turn is a pin, not the road picture of the arrival card.
-                            nextType == ManeuverType.ARRIVE -> Sym.Place
-                            else -> cardArrow(nextType)
-                        },
+                        if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else cardArrow(nextType),
                         contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),
-                        modifier = Modifier.size(if (compact) 24.dp else 34.dp),
+                        modifier = Modifier.size(if (compact) 24.dp else if (isRoundabout(nextType)) 34.dp else 42.dp),
                     )
                 }
             }

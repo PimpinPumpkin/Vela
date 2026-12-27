@@ -10967,7 +10967,7 @@ or last chip scrolls the row all the way to that end.
   slide-out is the key path to the voice. The glyph shows pause or resume, the accent fill a held
   drive, a crossed speaker a muted one, a bell "Alerts only" (4.9).
 - The "Then" tab hangs off the live turn card's lower left, a shade darker than the card: the word at
-  22 sp and the next step's arrow at 34 dp, with the step's short form (`NavStrings.cue`, 9.1) as the
+  22 sp and the next step's arrow in a 42 dp box (a roundabout's drawing at 34 dp), with the step's short form (`NavStrings.cue`, 9.1) as the
   arrow's content description. It shows (`TurnCard.thenShown`) for a next step with something to do
   within `PHONE_THEN_M` (300 m) of this one, once this one is as near (at freeway speed, once the lanes
   would show); for the arrival from `PHONE_THEN_ARRIVE_M` (700 m) before the last turn; and after a merge
@@ -11056,10 +11056,12 @@ or last chip scrolls the row all the way to that end.
 - The card's arrow and the "Then" tab's come from `CardArrows` (`cardArrow`), Vela's own drawings at
   the sizes of Google's card: a 9.2 px stroke at 1.75 px to a dp, a head of two arms at 45 degrees,
   a turn 74 x 66 px in the 72 dp box. Which maneuver gets which picture is `maneuverGlyph`'s table,
-  so ramps, forks and keeps wear the slight arrow. A merge is two legs into one stem. The arrival
-  is a road with the pin beside it, on the side `Maneuver.side` names (the right one when unknown);
-  in the "Then" tab an arrival is a pin. A drive's first step is the straight arrow with a dashed
-  tail. A roundabout keeps the drawing made from its geometry. The step list, the notification and
+  so ramps, forks and keeps wear the slight arrow. A merge is two legs into one stem, a U-turn a
+  thinner arrow with round ends. An arrival is a pin with a road beside it, on the side
+  `Maneuver.side` names, and the pin alone when the side is unknown, the "Then" tab's arrival too.
+  A drive's first step is the straight arrow with a dashed tail. The arrow's center is 44 dp in
+  from the card's left and top edges, as Google's, under a written sentence too; the "Then" tab's
+  arrow has a 42 dp box. A roundabout keeps the drawing made from its geometry. The step list, the notification and
   the car keep `maneuverIcon`, where the first step is `HeadToward` in `StepsSheet.kt`.
   The lane strip under a preview is #474747 (`NavPreviewStrip`), under the live card black at 22
   percent, and the card's unlit lane arrows are #909090.

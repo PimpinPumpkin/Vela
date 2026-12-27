@@ -203,7 +203,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   "W Covell Blvd", "Supreme Court Dr"); the voice says it in full, and says highway numbers as
   drivers do ("I two eighty", "US one oh one").
 - The turn card's arrows have the size and weight of Google's, and at the arrival the card shows a
-  road with the pin on the side your destination is on.
+  pin, with a road beside it on the side your destination is on.
 - Short turn text where there is little room: Android Auto's turn card and next-step strip
   say "Exit 72B toward CA 113 N". English for now.
 - The turn card follows your finger: swipe to see the steps ahead, tap to see the coming turn on the

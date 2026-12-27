@@ -23,9 +23,9 @@ class CardArrowsTest {
     }
 
     @Test
-    fun `the arrival picture stands on the destination's side`() {
+    fun `the arrival picture follows the destination's side and is a pin without one`() {
         assertSame(CardArrows.DestinationLeft, cardArrow(ManeuverType.ARRIVE, "left"))
         assertSame(CardArrows.DestinationRight, cardArrow(ManeuverType.ARRIVE, "right"))
-        assertSame(CardArrows.DestinationRight, cardArrow(ManeuverType.ARRIVE))
+        assertSame(CardArrows.Destination, cardArrow(ManeuverType.ARRIVE))
     }
 }
