@@ -198,6 +198,8 @@ data class MapUiState(
     val suggestions: List<Place> = emptyList(),
     /** Bare query rows from the provider's autocomplete ("Starbucks" + "See locations"): run as a search. */
     val querySuggestions: List<String> = emptyList(),
+    /** A suggestion's kind of business by place id, where Apple Maps named one (SPEC 5.9). */
+    val suggestKinds: Map<String, String> = emptyMap(),
     /** Counts the times [query] was set from outside the keyboard (fill-in arrow, voice); the search field moves its cursor to the end on each. */
     val queryEdits: Int = 0,
     // Matches from the user's OWN recents + lists (issue #180), shown above the network suggestions
@@ -1565,6 +1567,21 @@ class MapViewModel @Inject constructor(
     }
 
     private var suggestJob: Job? = null
+    private val appleSuggest = app.vela.core.placedata.AppleSuggest()
+
+    /** Apple's rows for [term], asked beside Google: null with the Apple Maps switch off, offline, on low data or with no point to search near. */
+    private fun kotlinx.coroutines.CoroutineScope.askApple(term: String, near: LatLng?): kotlinx.coroutines.Deferred<app.vela.core.placedata.AppleSuggest.Answer?>? {
+        if (near == null || offlineNow() || app.vela.core.data.LowDataMode.enabled) return null
+        if (!app.vela.core.placedata.PlaceSources.on(app.vela.core.placedata.PlaceDataSource.APPLE)) return null
+        if (app.vela.core.config.CalibrationStore.latest.tune("appleSuggest", 1.0) <= 0.0) return null
+        return async(Dispatchers.IO) { runCatching { appleSuggest.suggest(term, near, app.vela.ui.AppLocale.effective().toLanguageTag()) }.getOrNull() }
+    }
+
+    /** [apple] without the places the user's own rows above already show. */
+    private fun unlisted(apple: app.vela.core.placedata.AppleSuggest.Answer): app.vela.core.placedata.AppleSuggest.Answer {
+        val mine = _state.value.localSuggestions.mapNotNull { it.place }.map { nameLocKey(it) }.toHashSet()
+        return app.vela.core.placedata.AppleSuggest.Answer(apple.places.filterNot { nameLocKey(it) in mine }, apple.kinds, apple.queries)
+    }
     // Single-flight the search so a slow earlier query can't land AFTER (and overwrite) a newer query's
     // results. Shared by runSearch + searchAlongRoute so a plain and an along-route search cancel each
     // other (audit 2026-07-06). Both cancel it and rethrow CancellationException before their generic catch,
@@ -1663,6 +1680,7 @@ class MapViewModel @Inject constructor(
             val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) // suggestions near the viewport, like search
             val vp0 = viewport
             val spanM0 = vp0?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
+            val appleDeferred = askApple(term, near)
             // ADDRESS queries ("123 main st") get a parallel Photon (OSM) lookup: it honors the
             // location bias properly, which is where Google's keyless suggest falls down. The two
             // fetches race concurrently; Photon's nearby addresses lead, Google's places follow.
@@ -1746,7 +1764,13 @@ class MapViewModel @Inject constructor(
                     val deduped = (addrLead + searched + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } }).filterNot {
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
-                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3)) }
+                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3), suggestKinds = emptyMap()) }
+                    // Google's rows stay where they are; Apple's that are not among them come after.
+                    val apple = appleDeferred?.await()
+                    if (apple != null && _state.value.query.trim() == term) {
+                        val (rows, kinds) = app.vela.core.placedata.AppleSuggest.merge(deduped.take(8), unlisted(apple))
+                        _state.update { it.copy(suggestions = rows, suggestKinds = kinds) }
+                    }
                 }
                 return@launch
             }
@@ -1810,7 +1834,18 @@ class MapViewModel @Inject constructor(
                 val deduped = (addrLead + ranked).filterNot {
                     nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                 }
-                _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = emptyList()) }
+                val apple = appleDeferred?.let { a -> kotlinx.coroutines.withTimeoutOrNull(APPLE_WAIT_MS) { a.await() } }?.let(::unlisted)
+                if (_state.value.query.trim() != term) return@launch
+                if (apple == null) {
+                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = emptyList(), suggestKinds = emptyMap()) }
+                } else {
+                    // Without Google's suggestions Apple's lead the open search's; a Google that only failed keeps its place first.
+                    val noGoogle = googleOff() || autoAsked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException
+                    val head = if (noGoogle) addrLead else deduped
+                    val (first, kinds) = app.vela.core.placedata.AppleSuggest.merge(head, apple)
+                    val rest = deduped.filterNot { r -> r in head || first.any { app.vela.core.placedata.AppleSuggest.samePlace(it, r, kinds[it.id]) } }
+                    _state.update { it.copy(suggestions = (first + rest).take(8), querySuggestions = if (noGoogle) apple.queries.take(3) else emptyList(), suggestKinds = kinds) }
+                }
             }
         }
     }
@@ -13203,6 +13238,8 @@ class MapViewModel @Inject constructor(
         const val FLOCK_MIN_ZOOM = 11.0
         val CIVIC_GROUPS = setOf("park", "edu", "civic") // the "not really a business" ambient tier
         const val SUGGEST_NEAR_M = 80_000.0 // ~a metro radius: suggestions inside it rank first
+        /** How long the open search's rows wait for Apple's. */
+        const val APPLE_WAIT_MS = 2_500L
         /** The automatic region update pass: a minute after start, at most once in 20 hours. */
         const val AUTO_PATCH_DELAY_MS = 60_000L
         const val AUTO_PATCH_EVERY_MS = 20 * 60 * 60 * 1000L

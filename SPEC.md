@@ -7958,6 +7958,12 @@ dial can stop each for everyone (`applePlacesOff`, `bingPlacesOff`, `duckPlacesO
   come first. The page waits 3 s at most. A row still without a rating or photo asks by name when it
   comes on screen (`ResultRowLookup`), four at a time, kept 24 hours. A row found closed for good
   leaves once the list is still (`ClosedRowExit`). Not on a phone with little memory.
+- Suggestions while typing (`AppleSuggest`, `MapViewModel.askApple`): from three letters, with the Apple Maps switch on and not
+  offline or on low data, `/v1/searchAutocomplete` is asked beside Google after the same typing pause, near the middle of the map.
+  Google's rows stay as they are and Apple's places they do not hold follow, eight rows in all; a row carries the kind of business
+  Apple names, ahead of its address. A Google row takes the kind of its Apple twin (the same name within 150 m, or one map's name continuing the other's). With Google off or
+  refusing, Apple's rows lead the open search's and its query rows show. These requests carry Vela's own name and no Origin or
+  Referer (`VELA_UA`); a 401, 403 or 429 ends them for six hours. The dial `appleSuggest` turns them off.
 - Kept: 15 minutes per place, 1 minute when only one source knew it (`FallbackCacheTtl`).
 - The hosts are compiled in; the paths are in the calibration bundle (section 11).
 - The reviews the replies carry are read and merged but not shown here.
@@ -12905,6 +12911,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientTerms` | 15 | 1 to 15 | remote+adb | `FanoutDials.kt` | cap on the nearby-places fan-out's category searches; keeps places, school, park first (cap 8 = the lean set) |
 | `ambientZoomDelta` | 0.8 | 0.3 to 3 | remote+adb | `MapAskDials.kt` | a zoom change this large asks again |
 | `applePlacesOff` | 0 | switch | remote+adb | `PlaceSources.kt` | no request to Apple Maps for place details (5.9) |
+| `appleSuggest` | 1 | switch | remote+adb | `MapViewModel.kt` | Apple Maps' suggestions while typing (5.9); 0 asks none |
 | `arriveAheadDeg` | 35 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line, its direction over the last 8 m, has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
 | `arriveAheadRouterDeg` | 20 (`NavEngine.ARRIVE_AHEAD_ROUTER_DEG`) | 0 keeps every such side, else up to `arriveAheadDeg` | remote+adb | `NavEngine.kt` | the same for a side the router read against its own line (an OSRM, Valhalla or on-phone route): taken away only this near straight on |
 | `arriveDetourM` | 5 (`NavEngine.ARRIVE_DETOUR_M`) | 0 to 40 | remote+adb | `NavEngine.kt` | the straight-line arrivals (40 m moving, 60 m stopped) count on the line only when the line left to the arrival is at most this longer than the straight line to it: no arriving before a last corner, such as the turn into a lot (4.6, Guidance) |

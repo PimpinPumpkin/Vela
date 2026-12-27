@@ -4575,6 +4575,7 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
         typed = state.query,
         metersTo = { suggestMeters(state.myLocation, state.myLocationStale, it) },
         suggestions = state.suggestions,
+        kinds = state.suggestKinds,
         localSuggestions = state.localSuggestions,
         onPickLocal = {
             focusManager.clearFocus()
@@ -4850,6 +4851,8 @@ private fun SearchEntryContent(
     /** How far a place is, for the rows of the typed page ([suggestMeters]). */
     metersTo: (app.vela.core.model.LatLng?) -> Double? = { null },
     suggestions: List<Place>,
+    /** A suggestion's kind of business by place id, shown ahead of its address. */
+    kinds: Map<String, String> = emptyMap(),
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
     querySuggestions: List<String> = emptyList(),
@@ -4952,7 +4955,7 @@ private fun SearchEntryContent(
                     label = p.name,
                     typed = typed,
                     meters = metersTo(p.location),
-                    sublabel = p.address ?: p.category,
+                    sublabel = app.vela.core.placedata.AppleSuggest.subtitle(kinds[p.id], p.address) ?: p.category,
                     onClick = { onPickSuggestion(p) },
                     // The primary line only (the name, or the street line of an address): the
                     // arrow is for refining, and a whole "name, city, state" left nothing to
