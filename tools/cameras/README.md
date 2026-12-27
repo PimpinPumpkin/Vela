@@ -88,6 +88,8 @@ The license is the one the agency states for its camera data, where it states on
 | `malaga`, `sct-catalunya` | Spain | Malaga and Catalonia's traffic service | none stated |
 | `madrid-city` | Spain | City of Madrid | none stated |
 | `vigo` | Spain | City of Vigo | ODC-BY |
+| `eismoinfo-lt` | Lithuania | Via Lietuva, Eismoinfo | none stated |
+| `grandlyon` | France | Metropole de Lyon, CRITER WFS | Licence Ouverte 2.0 |
 | `trafikoa` | Spain | Basque Country, Trafikoa (left out: did not answer on 2026-12-22) | CC BY 4.0 |
 | `vegagerdin` | Iceland | Icelandic Road Administration | none stated |
 | `hk-td` | Hong Kong | Transport Department, data.gov.hk | data.gov.hk terms, free reuse with credit |

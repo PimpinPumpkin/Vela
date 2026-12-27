@@ -492,6 +492,47 @@ def pt_madeira():
     return [row(c["lat"], c["lng"], "p^beach_nature", 300, "netmadeira", "PT", c["name"], "https:" + re.search(r'src="([^"]+)"', c["image"]).group(1))
             for c in json.JSONDecoder().raw_decode(t[i:])[0] if c.get("lat")]
 
+@adapter
+def lt_eismoinfo():
+    """Via Lietuva (eismoinfo.lt): national road weather and traffic cameras, coordinates in LKS94 (EPSG:3346)."""
+    import math
+    def lks94_to_wgs84(x, y):
+        a, f, k0, lon0, fe = 6378137.0, 1 / 298.257222101, 0.9998, math.radians(24.0), 500000.0
+        e2 = 2 * f - f * f; ep = e2 / (1 - e2); e1 = (1 - math.sqrt(1 - e2)) / (1 + math.sqrt(1 - e2))
+        mu = (y / k0) / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
+        p = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * math.sin(4 * mu) + (151 * e1 ** 3 / 96) * math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * math.sin(8 * mu)
+        s, c, t = math.sin(p), math.cos(p), math.tan(p)
+        n = a / math.sqrt(1 - e2 * s * s); r = a * (1 - e2) / (1 - e2 * s * s) ** 1.5
+        t2, cc, d = t * t, ep * c * c, (x - fe) / (n * k0)
+        la = p - (n * t / r) * (d ** 2 / 2 - (5 + 3 * t2 + 10 * cc - 4 * cc ** 2 - 9 * ep) * d ** 4 / 24 + (61 + 90 * t2 + 298 * cc + 45 * t2 ** 2 - 252 * ep - 3 * cc ** 2) * d ** 6 / 720)
+        lo = lon0 + (d - (1 + 2 * t2 + cc) * d ** 3 / 6 + (5 - 2 * cc + 28 * t2 - 3 * cc ** 2 + 8 * ep + 24 * t2 ** 2) * d ** 5 / 120) / c
+        return math.degrees(la), math.degrees(lo)
+    out = []
+    for c in getjson("https://eismoinfo.lt/eismoinfo-backend/camera-info-table"):
+        img = c.get("image") or ""
+        x, y = c.get("x"), c.get("y")
+        if not img.startswith("https://") or x is None or y is None: continue
+        la, ln = lks94_to_wgs84(float(x), float(y))
+        if not (53.5 <= la <= 56.6 and 20.8 <= ln <= 27.0): continue
+        name = clean(c.get("name") or f"{c.get('roadNr', '')} {c.get('roadName', '')}")
+        out.append(row(la, ln, "s", 120, "eismoinfo-lt", "LT", name, img))
+    return out
+
+@adapter
+def fr_grandlyon():
+    """Metropole de Lyon (data.grandlyon.com, Licence Ouverte 2.0): CRITER road cameras via WFS GeoJSON."""
+    u = ("https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?SERVICE=WFS&VERSION=2.0.0"
+         "&request=GetFeature&typename=metropole-de-lyon:pvo_patrimoine_voirie.pvocameracriter"
+         "&outputFormat=application/json&SRSNAME=EPSG:4326")
+    out = []
+    for p, la, ln in geojson_points(getjson(u)):
+        img = (p.get("url") or "").strip()
+        if not img.startswith("https://"): continue
+        parts = [clean(p.get("libellelong") or ""), clean(p.get("nom") or "")]
+        name = " - ".join(dict.fromkeys(x for x in parts if x))
+        out.append(row(la, ln, "s", 60, "grandlyon", "FR", name or "Lyon", img))
+    return out
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] == "list": print("\n".join(ADAPTERS)); return
     for n in (list(ADAPTERS) if sys.argv[2:] == ["all"] else sys.argv[2:]):
