@@ -4101,7 +4101,9 @@ private fun PlaceTabs(
         onShowReviews != null || place.rating != null || reviews.isNotEmpty() || reviewsLoading || place.featuredReview != null ||
             (app.vela.ui.LiveReviews.on.value && place.featureId?.contains(":") == true && !isBareStop)
         )
-    val hasAbout = !isBareStop && (place.about.isNotEmpty() || place.editorialSummary != null || place.ownerDescription != null)
+    // Without "Wheelchair accessibility" the About groups leave those lines out, and a group of nothing else goes.
+    val about = if (app.vela.ui.ShowAccessibility.on.value) place.about else app.vela.ui.ShowAccessibility.without(place.about)
+    val hasAbout = !isBareStop && (about.isNotEmpty() || place.editorialSummary != null || place.ownerDescription != null)
     // Menu photos get their OWN TAB beside Reviews/About (user 2026-07-10) — the gallery's
     // category chip buried them. Detection is by Google's own gallery-tab name (it arrives
     // localized, so match a per-language keyword set; the matched name is reused as the tab
@@ -4159,7 +4161,7 @@ private fun PlaceTabs(
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink,
                             modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
                         )
-                        AboutTab(place.about, place.editorialSummary, place.ownerDescription, ink, dim)
+                        AboutTab(about, place.editorialSummary, place.ownerDescription, ink, dim)
                     }
                     overviewTail()
                 }

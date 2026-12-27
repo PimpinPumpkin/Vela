@@ -96,6 +96,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pages.
 - "Hide adult categories" drops bars, clubs and casinos. "Hide website & external links" removes
   outside links.
+- "Wheelchair accessibility" (on) can be switched off to leave wheelchair access out of place
+  pages and the results filters.
 
 ## Search
 
