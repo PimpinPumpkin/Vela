@@ -4786,7 +4786,7 @@ leaves visible. At the default display and font size the frame is unchanged.
   `REF_TOP_DP` (230 dp) down, or `REF_MIN_AHEAD_FRAC` (a quarter) of the map on a short screen. At
   or above `DEAD_RATIO` (0.8) the zoom is the speed's. At or below `FULL_RATIO` (0.6) it pulls
   back `log2(ratio)` levels, ramping in between, at most `MAX_ZOOM_OUT` (1.5), and never takes the
-  camera's own zoom below `ZOOM_FLOOR` (15.5): lights and stop signs draw from z15.4. A lane strip
+  camera's own zoom below `ZOOM_FLOOR` (15.5): lights and stop signs draw from z14 in a drive. A lane strip
   and a "Then" tab at default size stay above the dead ratio.
 - The edges are measured where they are drawn into `NavChromeEdges`: the turn card's bottom and
   the speed box with `onGloballyPositioned`, the pill with `onSizeChanged` (the tallest at the
@@ -4899,7 +4899,7 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   zoom as to a pinch), a flatter camera reaches less ground per row, and
   `turnZoomFlattening` bisects the zoom against the tilt it will have there (twelve halvings).
 - At z12 the basemap draws motorways through minor roads and the route line. Street names
-  (the road-name pass runs from z14.6), lights and stop signs (z15.4) do not draw that far out,
+  (the road-name pass runs from z14.6), lights and stop signs (z14) do not draw that far out,
   which the option accepts. Lower would load a region's tiles at each step and show nothing a
   drive needs.
 - The camera stays heading-up, as Google's does, and the zoom also fits the turn to the side
@@ -5318,7 +5318,7 @@ seconds ran 40 to 49 fps with all layers and 48 to 60 with it. No one layer grou
 What a drive changes on the map is keyed on `DriveLive`: a drive runs and is not paused. It is
 written by `NavController` with the drive's state, so it is right in the background too. Keyed
 on it: the declutter (place tiers hidden, places cut to fuel, the car-mode strip of shields,
-trails, bike routes, transit and minor place labels, transit stops, lights and signs from z15.4),
+trails, bike routes, transit and minor place labels, transit stops, lights and signs from z14),
 3D buildings off, no traffic raster and no transit line accent, the places hold at the start,
 level water names, the road-name bubbles in place of the basemap's names, the building floor
 for far tiles (4.7b, Tile level of detail) and the heat cap.
@@ -5628,7 +5628,8 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   per approach, and at 30 m a wide four-way drew two lights.
 - Icon size runs from 0.98 at z15.5 to 1.95 at z19.
 - The browse map fetches them from z16 and draws them from `CONTROLS_BROWSE_SHOW_ZOOM` (z19).
-  Navigation draws from z15.4, just under the camera's 15.5 floor (`NavFraming.ZOOM_FLOOR`).
+  Navigation draws from z14, so a map pinched out or moved in a drive keeps them, as Google's does
+  (the camera's own floor is 15.5, `NavFraming.ZOOM_FLOOR`).
   With Zoom to the next turn the camera goes as far out as z12, where they do not draw.
 - A level crossing or hump within 25 m of a light or stop sign is drawn offset down and left
   (`CONTROL_NUDGE_PROP`). Camera badges nudge up and right.

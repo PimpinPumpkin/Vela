@@ -1979,9 +1979,10 @@ fun VelaMapView(
         // state flip. Nulling the gate makes the next applyData frame re-assert the right value.
         lastOsmPoiVis = null; lastOsmParkVis = null; lastPreviewTransitHidden = null
         lastPoiFuelOnly = null
-        // Stop signs + lights are a NAV aid from z15.4 — a hair UNDER the nav camera's 15.5 zoom
-        // floor, so they can't blink out at highway speed (the old 16 sat above the floor and the
-        // icons vanished exactly when the auto-zoom pulled back, half of issue #248). On the browse
+        // Stop signs + lights are a NAV aid from z14: the camera's own zoom stays above 15.5, and a
+        // drive's map pinched out or moved keeps them a step and a half farther, as Google's does (the
+        // old 16 sat above the camera's floor and the icons vanished when the auto-zoom pulled back,
+        // half of issue #248). On the browse
         // map they used to hold back until 17.5, which is nearly on top of a junction: zooming in
         // while browsing showed nothing until you were practically parked (user 2026-09-18), so
         // they moved to the fetch zoom (16). That proved too early once every street was named
@@ -1989,7 +1990,7 @@ fun VelaMapView(
         // scale bar reads about 50 ft, Google's level. The fetch stays at 16, so they are already
         // loaded when the zoom reaches them.
         runCatching {
-            val minZ = if (driveLive) 15.4f else CONTROLS_BROWSE_SHOW_ZOOM
+            val minZ = if (driveLive) 14.0f else CONTROLS_BROWSE_SHOW_ZOOM
             (style.getLayer(CONTROLS_LAYER))?.minZoom = minZ
             (style.getLayer(CONTROLS_CLAIM_LAYER))?.minZoom = minZ
         }
