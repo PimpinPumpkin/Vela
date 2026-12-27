@@ -102,7 +102,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   tables, US FBI agency/county/state tables, Canada CMA/police/province tables, Australia, New
   Zealand, Japan/Tokyo blocks, Taiwan, South Korea, Singapore, Malaysia, India, Brazil/Rio/Sao Paulo
   precincts, Mexico, Colombia, Peru, Chile, Argentina/Buenos Aires barrios, Costa Rica, Uruguay,
-  Africa subnational tables, and UNODC world fallback). Tapping the row opens the full category
+  Africa subnational tables, Russian regions (2022), Kyrgyz regions, Honduran
+  municipalities, and UNODC world fallback). Tapping the row opens the full category
   breakdown, busiest hours, parking note, recent incidents, and source attribution. Settings >
   Places > "Safety notes" turns it off. The opt-in **Safety** map layer in Layers shades crime
   levels by zoom (country, city/municipality, US local agency, or street-level heat/cells) with

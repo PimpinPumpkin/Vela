@@ -29,6 +29,8 @@ object DistrictLevels {
     /** A country whose first table this is. The profile gate is a plain country box plus the country itself, so no table is read before a place needs it. */
     private class Country(
         val id: String, val iso: String, val name: String, val residents: Int, val box: LatLngBounds, val resource: String, val unit: AreaUnit, val level: String, val attribution: String,
+        /** Further boxes of a country that one box would stretch over its neighbors. */
+        val more: List<LatLngBounds> = emptyList(),
     )
 
     private fun b(s: Double, w: Double, n: Double, e: Double) = LatLngBounds(s, w, n, e)
@@ -57,6 +59,14 @@ object DistrictLevels {
             "Dominican National Police, thefts reported by province 2025; $WORLDPOP; Natural Earth outlines",
         ),
         Country(
+            HondurasPoliceSource.ID, "HN", "Honduras", 10_800_000, b(12.9, -89.4, 17.5, -83.1), HondurasPoliceSource.TABLE, AreaUnit.MUNICIPALITY, "municipality level",
+            "National Police of Honduras (SEPOL), homicides by municipality, the last twelve full months; $WORLDPOP; geoBoundaries outlines (CC BY 4.0)",
+        ),
+        Country(
+            "kg-region", "KG", "Kyrgyzstan", 7_200_000, b(39.1, 69.2, 43.3, 80.3), "kg_regions.json", AreaUnit.REGION, "region level",
+            "National Statistical Committee of the Kyrgyz Republic, registered crimes by region 2025 (CC BY-NC-SA 4.0); $WORLDPOP; geoBoundaries outlines",
+        ),
+        Country(
             "pa-province", "PA", "Panama", 4_500_000, b(7.1, -83.1, 9.7, -77.1), "pa_provinces.json", AreaUnit.REGION, "province level",
             "Panama's Attorney General, complaints of robbery and theft 2025; $WORLDPOP; geoBoundaries outlines",
         ),
@@ -69,9 +79,16 @@ object DistrictLevels {
             "th-province", "TH", "Thailand", 71_600_000, b(5.6, 97.3, 20.5, 105.7), "th_provinces.json", AreaUnit.REGION, "province level",
             "Provincial police of Thailand through the provinces' open data catalogs, offenses against life, body and sex 2024; $WORLDPOP; geoBoundaries outlines",
         ),
+        // The newest open figures end with 2022: the prosecutors' portal has not been updated since, so the year stands in the row.
+        Country(
+            "ru-region", "RU", "Russia", 144_000_000, b(41.1, 27.3, 81.9, 180.0), "ru_regions.json", AreaUnit.REGION, "region level",
+            "Prosecutor General's Office of the Russian Federation, registered crimes by region 2022, as republished by tochno.st (CC BY 4.0); $WORLDPOP; geoBoundaries outlines (ODbL)",
+            // Kaliningrad, and Chukotka beyond the 180th meridian.
+            more = listOf(b(54.3, 19.6, 55.3, 22.9), b(62.5, -180.0, 72.0, -168.9)),
+        ),
     )
 
-    fun profiles(): List<SafetyProfile> = countries.map { SafetyProfile(it.id, it.name, it.residents, listOf(it.box), it.id, fixedBaseline = true, iso = it.iso) }
+    fun profiles(): List<SafetyProfile> = countries.map { SafetyProfile(it.id, it.name, it.residents, listOf(it.box) + it.more, it.id, fixedBaseline = true, iso = it.iso) }
 
     private fun table(id: String, attribution: String, resource: String, unit: AreaUnit, level: String, fetcher: SafetyFetcher, levelOf: (String) -> String? = { null }) =
         AreaTableSource(id, attribution, resource, unit, EuropeMunicipal.LOCATOR, fetcher, levelLabel = level, levelOf = levelOf)
@@ -106,7 +123,10 @@ object DistrictLevels {
                 val kyoto = table("jp-prefecture", a, KYOTO_RESOURCE, AreaUnit.MUNICIPALITY, "municipality level", fetcher) { if (it.startsWith("261")) "ward level" else null }
                 FineFirstSource(LevelFirstSource(p, "JP", kyoto, "$a; ${p.attribution}"), "Prefectural police of Japan, 2025; census 2025 population; municipality outlines", DistrictLevels::japan)
             },
-        ) + countries.map { table(it.id, it.attribution, it.resource, it.unit, it.level, fetcher) }
+        ) + countries.map {
+            // Honduras has no figures on the phone: its police are asked.
+            if (it.id == HondurasPoliceSource.ID) HondurasPoliceSource(it.attribution, fetcher) else table(it.id, it.attribution, it.resource, it.unit, it.level, fetcher)
+        }
     }
 
     /** The Italian table holds provinces (ITC11) and, inside them, 108 large municipalities under their six-digit Istat code. */

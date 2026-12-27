@@ -539,7 +539,8 @@ internal fun SafetyLevelRow(level: ShownLevel, title: String, sub: String, dark:
         Column(Modifier.weight(1f).padding(vertical = if (card) 8.dp else 0.dp)) {
             val titleTint = if (tape) Color(SafetyTape.titleArgb(neutral, dark)) else if (neutral) (bandTint ?: ink) else Color(SafetyUiLogic.levelTintArgb(level, dark))
             Text(title, style = SAFETY_INFO_TEXT, color = titleTint, maxLines = 2)
-            Text(sub, style = SAFETY_INFO_TEXT.copy(fontSize = 13.sp, lineHeight = 18.sp), color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines: the end of this line says how old the figures are.
+            Text(sub, style = SAFETY_INFO_TEXT.copy(fontSize = 13.sp, lineHeight = 18.sp), color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(Sym.ChevronRight, contentDescription = null, tint = dim, modifier = Modifier.size(24.dp))
     }

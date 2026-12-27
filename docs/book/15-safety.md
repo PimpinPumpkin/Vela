@@ -61,6 +61,12 @@ disclaimer. A route card shows the same row for its destination. **Settings > Pl
   Dominican Republic (32 provinces, 2025), Panama (13 provinces, 2025), Indonesia (34 police areas, 2024) and Thailand (23 of 77 provinces,
   2024). Japan reads the municipality: every kind in Fukuoka, Kanagawa and Kyoto prefectures, thefts only in 31 others. Where a country
   publishes no residents by unit they are WorldPop's estimate for 2025 over the outline, and the attribution says "estimated".
+- **Russia, Kyrgyzstan, Honduras.** Russia reads a bundled table of its 83 regions, all registered crimes, 2022 (the newest open
+  figures; the year stands in the row). Kyrgyzstan reads its regions, all registered crimes, 2025. Honduras reads its 298
+  municipalities, homicides only, asked from the National Police's statistics form when a place there is opened: one request for the
+  whole country covering the last twelve full months, kept for a day, and the municipality is found on the phone. The police figures
+  are not in the app; `hn_municipalities.json` holds names, outlines and residents. `tools/crimeworld/build_districts.py` writes the
+  three tables.
 - **A table that covers one part of crime** (`AreaData.only`: "thefts only", "violent crimes only", "all crimes together") says so in the row
   and never gets a level word: its title is the comparison of that kind with the same kind in the country. A table with old figures (`dated`:
   India 2022, Punjab 2020) names its year in the row.
