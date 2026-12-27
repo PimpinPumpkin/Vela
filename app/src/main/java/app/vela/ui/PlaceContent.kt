@@ -117,6 +117,26 @@ object HideExternalLinks {
     private const val KEY = "hide_external_links"
 }
 
+/**
+ * Whether a movie theater with no showtimes from Google or its own web site asks a cinema listing site
+ * ([app.vela.core.showtimes.ListingSites]). ON by default. Same holder shape as [ShowReviews].
+ */
+object ListingShowtimes {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "showtimes_listings"
+}
+
 /** Reviews load only when the user taps "Show reviews" on a place (pref `reviews_on_tap`, off). */
 object ReviewsOnTap {
     val on = mutableStateOf(false)

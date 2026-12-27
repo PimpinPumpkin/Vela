@@ -15,7 +15,7 @@ import app.vela.ui.settings.ToggleRow
 
 /**
  * Places sub-screen (was Place pages; 2026-09-17 settings reshuffle): where the map's places come
- * from, what the map draws for them, and the five place-page content toggles.
+ * from, what the map draws for them, and the place-page content toggles.
  */
 @Composable
 internal fun PlacesSettingsScreen(onBack: () -> Unit) {
@@ -41,6 +41,13 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
             checked = app.vela.ui.HideExternalLinks.on.value,
             onCheckedChange = { app.vela.ui.HideExternalLinks.set(context, it) },
             hint = stringResource(R.string.settings_hide_external_links_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_listing_showtimes),
+            checked = app.vela.ui.ListingShowtimes.on.value,
+            onCheckedChange = { app.vela.ui.ListingShowtimes.set(context, it) },
+            hint = stringResource(R.string.settings_listing_showtimes_hint),
         )
         }
         Spacer(Modifier.height(24.dp))

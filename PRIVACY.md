@@ -59,6 +59,8 @@ logged-out browser's. They are not tied to an account.
 | **Photon** (komoot's OpenStreetMap geocoder) | typing text that starts with a house number, every search with "Use Vela without Google" on, searches in the minute after Google refuses one, and a car search whose Google reply fails | your IP, the typed text, a bias point (the map center or your position) |
 | **OSM Nominatim** | the same moments as a point's address above, when "Use Vela without Google" is on or Google's answer fails or names nothing, and the phone has no house number for the spot: none looked up there in the last 30 days, and none in a downloaded region's addresses | your IP, that one coordinate |
 | **Transitous** (open transit data) | transit stops at street zoom, colored rail lines while "Highlight transit lines" is on, bike-share stations at street zoom while "Bike share" is on (refreshed every minute while Vela is on screen; the remote settings can set this between every 30 seconds and every 10 minutes), every departure board (refreshed every 30 s while open), the real path of a transit trip you expand, transit directions when Google is off or has only a walk for the trip, and each bike route leaving now while the "Bike share" chip is on in the Bike tab | your IP, the map area, a stop's id or coordinate, the trip's two stops, or a transit trip's start and destination. For bike-share trips, the trip's start and end and the area around them |
+| **A movie theater's own web site**, and the Veezi ticket shop it links | opening a theater whose showtimes Google's page does not give (none or refused), or any theater with "Use Vela without Google" on, and opening another place whose name or category says cinema, movie or film (never a restaurant or shop); not with "Use less data" or during a drive | your IP and a request naming Vela for its `robots.txt`, the place's web page and at most one more page of the same theater. No cookie is kept or sent. A tap on a showtime opens its ticket page in your browser |
+| **A cinema listing site**: cinemaclock.com (Canada), allekinos.de (Germany) or filmladder.nl (Netherlands) | opening a movie theater for which neither Google's page nor the theater's own web site gives showtimes; not with "Use less data" or during a drive, and not with Settings > Places "Showtimes from cinema listing sites" off | your IP, the town in the theater's address (in the page's address) and, on the sites with a page per theater, which theater, in a request naming Vela. The site's `robots.txt` is read first; no cookie is kept or sent. A tap on a showtime opens its ticket link in your browser |
 | **AWS** (terrain tiles) | hillshade relief | your IP, tile coordinates |
 | **FOSSGIS OSRM** | every route you plan and every reroute; the walks of a transit trip you expand, to draw them along the streets | your IP, the start, end and stop coordinates, and during a reroute your position and heading. For a transit trip's walk, its two ends: the trip's start or end and a stop, or two stops. For a search along a route, your position, points on the route and the places it found, to price the minutes each place adds. Its turn instructions are used wherever its roads match the route. Where Google's route turns at a junction OSRM's route leaves another way, two points 40 m either side of that turn, to check the turn is allowed |
 | **FOSSGIS Valhalla** | a driving route where Google's path and OSRM's differ; a drive with an Avoid switch on when Google gives no route and no downloaded region does; bike routes with "Bike routes prefer bike lanes and quiet streets" on (the default) and no downloaded region | your IP. For a drive, the coordinates along the stretches that differ, to get their street names, or the start and end of an avoiding drive, and two points either side of a turn OSRM finds banned. For a bike route, the start, end and stops. For a GPX track you open, the track's points, once per app session, to match it to the roads |
@@ -164,12 +166,17 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 Settings > Performance > "Load all photos and reviews" (off by default) makes every place you
 open walk its whole gallery and up to 50 reviews, which means more page loads.
 
-Two remote settings take reviews and popular times from Google Search instead: the reviews 20 at
-a time from Search's review feed (on), and the week from a hidden `google.com/search` page for
-the place (on in canary builds, off in the others). They send the same things as the Maps pages:
-the place's name and address or Google's id for it, and the session cookie. Popular times read
-that way are kept on the phone for 7 days (1 day for a place with none) and deleted by Android's Clear cache, "Clear history" and
-"Clear map cache".
+Popular times come from Google Search: a hidden `google.com/search` page for the place, asked when
+its details came without a week, and once in 15 minutes for a place that is open now, for how busy it
+is at the moment. A remote setting, on, takes reviews from Search too, 20 at a time. Both send the
+same things as the Maps pages: the place's name and address or Google's id for it, and the session
+cookie. Popular times are kept on the phone for 7 days (15 minutes with a live value, 1 day for a
+place with none) and deleted by Android's Clear cache, "Clear history" and "Clear map cache".
+"Use less data" leaves the live value out. A movie theater's showtimes come from one more such page, for
+the theater's name and city, once per theater opened. After Google refuses one of these pages (or the hidden
+reviews page), Vela asks for none of them for 30 minutes. A page is asked only for a card still open after a
+second. When the showtimes page has none, the theater's own web site and then a cinema listing site are asked
+instead (the table above).
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but
 like any browser visit to Google it can set cookies or fingerprint the browser. The page's

@@ -193,6 +193,8 @@
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>
     <string name="settings_hide_external_links_hint">On = place pages don’t show the Website, Street View, or Book / Reserve / Order buttons (no launching arbitrary external sites).</string>
+    <string name="settings_listing_showtimes">Showtimes from cinema listing sites</string>
+    <string name="settings_listing_showtimes_hint">A movie theater with no times from Google or its own web site asks cinemaclock.com (Canada), allekinos.de (Germany) or filmladder.nl (Netherlands).</string>
     <string name="settings_offline">Offline maps</string>
     <string name="settings_offline_hint">Saving the area around you is usually all you need: the full map, addresses and places nearby, plus routing. Whole states and countries are for long trips with no signal, and they are large.</string>
     <string name="settings_offline_map_area">This area (full map)</string>
@@ -622,6 +624,14 @@
     <string name="place_sort_reviews">Sort reviews</string>
     <string name="place_tab_reviews">Reviews</string>
     <string name="place_tab_menu">Menu</string>
+    <string name="showtimes_tab">Showtimes</string>
+    <string name="showtimes_overview_head">Showtimes · %1$s</string> <!-- format: a day, "Today, Nov 30" -->
+    <string name="showtimes_more_dates">More dates and showtimes</string>
+    <string name="showtimes_today">Today, %1$s</string> <!-- format: a date, "Nov 30" -->
+    <string name="showtimes_tomorrow">Tomorrow, %1$s</string> <!-- format: a date, "Dec 1" -->
+    <string name="showtimes_zone">All times are in %1$s</string> <!-- format: a time zone, "PST" -->
+    <string name="showtimes_source">Showtimes from %1$s</string> <!-- format: "Google" or a web site's host name -->
+    <string name="showtimes_theater_site">Showtimes on the theater\'s website</string>
     <string name="place_tab_about">About</string>
     <string name="place_sort_relevant">Most relevant</string>
     <string name="place_sort_newest">Newest</string>
@@ -671,6 +681,15 @@
     <string name="place_hours_copied">Hours copied</string>
     <string name="place_share_address">Address</string>
     <string name="place_popular_times">Popular times</string>
+    <string name="place_popular_info">The chart is based on past visits to this place.</string>
+    <string name="place_popular_live">Live %1$s</string> <!-- format: the hour, "Live 4 p.m." -->
+    <string name="place_popular_spend">People typically spend %1$s here</string> <!-- format: the range, "30 min to 2.5 hr" -->
+    <string name="place_popular_closed_day">Closed %1$s</string> <!-- format: the plural day, "Closed Tuesdays" -->
+    <string name="place_popular_pick_day">Pick another day</string>
+    <string name="place_busy_typical_not">Usually not busy</string>
+    <string name="place_busy_typical_not_too">Usually not too busy</string>
+    <string name="place_busy_typical_little">Usually a little busy</string>
+    <string name="place_busy_typical_max">Usually as busy as it gets</string>
     <string name="place_busyness_right_now">%1$s right now</string> <!-- format -->
     <string name="place_hours">Hours</string>
     <string name="place_departments">Departments</string>
