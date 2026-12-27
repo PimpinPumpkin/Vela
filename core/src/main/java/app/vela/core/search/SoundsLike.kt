@@ -173,7 +173,7 @@ object SoundsLike {
     }
 
     /** Levenshtein distance. */
-    private fun edits(a: String, b: String): Int {
+    internal fun edits(a: String, b: String): Int {
         var prev = IntArray(b.length + 1) { it }
         var cur = IntArray(b.length + 1)
         for (i in 1..a.length) {

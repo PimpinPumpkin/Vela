@@ -31,6 +31,14 @@ class BrandFirstTest {
         assertEquals(branches + listOf("Mishka's Café", "Peet's Coffee"), order("starbucks open now", coffee))
     }
 
+    @Test fun `a name a letter or two off is the chain's`() {
+        assertEquals(branches + listOf("Mishka's Café", "Peet's Coffee"), order("starbuks", coffee))
+        // A short name is another name with one letter changed.
+        val shops = listOf(place("Moss", "Clothing store")) + List(3) { place("Ross", "Clothing store") }
+        assertEquals("Moss", order("moss", shops).first())
+        assertEquals("Moss", order("mosss", shops).first())
+    }
+
     @Test fun `a kind of place is left as it is`() {
         assertEquals(coffee.map { it.name }, order("coffee", coffee))
         assertEquals(coffee.map { it.name }, order("coffee shop open now", coffee))

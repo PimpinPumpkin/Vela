@@ -29,6 +29,23 @@ object TrailingTown {
     /** The rule. Dial `trailingTown`, 0 turns it off. */
     fun on(c: Calibration = CalibrationStore.latest): Boolean = c.tune("trailingTown", 1.0) >= 0.5
 
+    /** When page one has no result in a town, the autocomplete is asked for a chain's name with words
+     *  after it. Dial `trailingTownSuggest`, 0 turns it off. */
+    fun suggest(c: Calibration = CalibrationStore.latest): Boolean = c.tune("trailingTownSuggest", 1.0) >= 0.5
+
+    /**
+     * Whether [query] is a chain's name and up to [maxWords] more words, with no result of [page] to
+     * say what they are: Google can answer "starbucks san francisco" over a Davis window with the
+     * Davis branches and no other. Its autocomplete then holds a branch at an address there, which
+     * [split] reads as it reads page one.
+     */
+    fun mayFollowChain(query: String, page: List<Place>, c: Calibration = CalibrationStore.latest): Boolean {
+        if (SearchKind.otherPlace(query) != null || AddressQuery.parse(query) != null) return false
+        val chain = ChainName.typed(query, page)?.takeIf { it.goesOn } ?: return false
+        val added = app.vela.core.util.PlaceNames.tokens(query).drop(chain.name.size)
+        return added.size <= maxWords(c) && added.none { it in ASKED } && added.any { it !in app.vela.core.util.PlaceNames.GENERIC }
+    }
+
     /** The most words a town may have. Dial `trailingTownWords`, 1 to 4. */
     fun maxWords(c: Calibration = CalibrationStore.latest): Int = c.tune("trailingTownWords", MAX_WORDS.toDouble()).toInt().coerceIn(1, 4)
 
@@ -103,6 +120,8 @@ object TrailingTown {
 
     /** A tail shorter than this ("ca", "ny") is a region's code more often than a town. */
     private const val MIN_TOWN_CHARS = 3
+    /** English words after a name that ask about it, no town: the Open now chip's among them. */
+    private val ASKED = setOf("open", "now", "hours", "menu", "me", "nearest", "closest", "nearby")
     private val SPACE = Regex("\\s+")
     private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 }
