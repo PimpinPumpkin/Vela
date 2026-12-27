@@ -56,13 +56,15 @@ private val PROVINCES = setOf("AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "O
 private fun shieldDirection(letter: String): String =
     app.vela.core.i18n.NavStringsRegistry.current().shieldDirection(letter)
 
-/** The map's badge at the card's size: an interstate is 31 dp high here, 22 on the map. It grows with large text ([shieldScale]). */
+/** The map's badge at the card's size: an interstate is 32 dp high here, 22 on the map. It grows with large text ([shieldScale]). */
 @Composable
 private fun SignBadge(form: String, number: String, direction: String?, dim: Color) {
     val density = LocalDensity.current.density
-    val scale = CARD_SCALE * shieldScale()
+    val card = cardBadge(form, number)
+    val scale = card.scale * shieldScale()
     val image = remember(form, number, density, scale) {
-        RoadBadges.bitmap(RoadBadges.Badge(form, number), RoadBadges.Look.DAY, density * scale).asImageBitmap()
+        RoadBadges.bitmap(RoadBadges.Badge(form, number), RoadBadges.Look.DAY, density * scale, textSp = card.textSp, minWidth = card.minWidth)
+            .asImageBitmap()
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Image(image, contentDescription = number, modifier = Modifier.size(width = (image.width / density).dp, height = (image.height / density).dp))
@@ -74,6 +76,18 @@ private fun SignBadge(form: String, number: String, direction: String?, dim: Col
 }
 
 private const val CARD_SCALE = 1.45f
+
+/** How the card draws a badge: its [scale] over the map's, the number's size and the least width of the shape. */
+internal data class CardBadgeSize(val scale: Float, val textSp: Float, val minWidth: Float)
+
+/** Google's card draws an Interstate and a US route 32 dp high, the number larger than on the map and the shield wider:
+ *  measured on stills of a 720 px phone (1.75 px a dp), US 101 is 76 x 56 px and an Interstate of two digits 60 x 56 px.
+ *  Every other sign stays the map's badge at [CARD_SCALE]. */
+internal fun cardBadge(form: String, number: String): CardBadgeSize = when (form) {
+    "int.b" -> CardBadgeSize(1.475f, 11.5f, if (number.length >= 2) 19.25f else 0f)
+    "us.w" -> CardBadgeSize(1.675f, 11.5f, 0f)
+    else -> CardBadgeSize(CARD_SCALE, RoadBadges.SP, 0f)
+}
 
 /** The original plain bordered chip — kept as the fallback for refs we don't have a shape for. */
 @Composable

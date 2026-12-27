@@ -357,7 +357,7 @@ ZW *=G
 
     private val SEGMENT = Regex("[LQC]?[^LQC]+")
     private val NUMBER = Regex("-?\\d*\\.?\\d+")
-    private const val SP = 9.2f
+    internal const val SP = 9.2f
     private const val RIM = 2f // both lines, dp
     private const val PAD = RIM + .6f // the peaks of a mitered line reach past it
     /** Saudi Arabia's outline and Thailand's garuda, dp from the badge's top center. */
@@ -366,16 +366,17 @@ ZW *=G
 
     private val face: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
-    /** The badge at [d] pixels per dp of the browse map (a drive passes a larger one and [large]: its circle is 2 dp wider too). */
-    fun bitmap(badge: Badge, look: Look, d: Float, large: Boolean = false): Bitmap {
+    /** The badge at [d] pixels per dp of the browse map (a drive passes a larger one and [large]: its circle is 2 dp wider too).
+     *  The turn card writes its number in [textSp] and asks for at least [minWidth] ([app.vela.ui.nav.cardBadge]). */
+    fun bitmap(badge: Badge, look: Look, d: Float, large: Boolean = false, textSp: Float = SP, minWidth: Float = 0f): Bitmap {
         val (name, color) = split(badge.form)
         val shape = SHAPES.getValue(name)
         val ink = INKS.getValue(color)[look.ordinal].split(' ').map { it.toInt(16) or (0xFF shl 24) }.toIntArray()
         val deep = DEEP[color]?.takeIf { name == "il" }?.or(0xFF shl 24)
         if (deep != null) when (look) { Look.DAY -> ink[3] = ink[2]; Look.NIGHT -> ink[2] = deep; Look.DRIVE_NIGHT -> ink[3] = deep } // the number wears the sign's color on its plate
         fun by(day: Int, night: Int, drive: Int = day) = (when (look) { Look.DAY -> day; Look.NIGHT -> night; Look.DRIVE_NIGHT -> drive }) or (0xFF shl 24)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { typeface = face; textSize = SP; textAlign = Paint.Align.CENTER }
-        val width = maxOf(shape.min, shape.k * paint.measureText(badge.text) + shape.c) + if (large && name == "round") 2f else 0f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { typeface = face; textSize = textSp; textAlign = Paint.Align.CENTER }
+        val width = maxOf(shape.min, shape.k * paint.measureText(badge.text) + shape.c, minWidth) + if (large && name == "round") 2f else 0f
         val s = (width - 2 * shape.half) / 2f
         val height = NUMBER.findAll(shape.path).last().value.toFloat()
         val w = width + 2 * PAD; val h = height + 2 * PAD
@@ -412,7 +413,7 @@ ZW *=G
         if (name == "th") { paint.color = ink[3]; c.drawPath(polygon(GARUDA, mid), paint) }
         if (name == "flower") { paint.color = plate; c.drawOval(RectF(mid - width / 2 + 1.2f, PAD + 3.6f, mid + width / 2 - 1.2f, PAD + 12.6f), paint) }
         paint.color = ink[3]
-        c.drawText(badge.text, mid, PAD + shape.ty, paint)
+        c.drawText(badge.text, mid, PAD + shape.ty + (textSp - SP) / 2f, paint) // a larger number stays centered
         return bmp
     }
 

@@ -8159,7 +8159,9 @@ road's own sign, in every country.
   country's badge. The names are written again only when the answer changes.
 - **What the tiles cannot tell:** Spain's regional levels (taken from the class), Hong Kong's
   connections in China, special US routes (business, bypass, alternate).
-- The turn card's sign (`RouteShield`) is the same drawing at 1.45 times, in day colors.
+- The turn card's sign (`RouteShield`) is the same drawing at 1.45 times, in day colors. The
+  Interstate and US route signs have the size of Google's card there (`cardBadge`): 32 dp high, the
+  number at 11.5 of the badge's units, an Interstate of two or more digits widened.
 
 `vela-exit-shield` adds motorway exit numbers from z12.5, above the basemap's road shields, or its
 road names on a look without them (Fiord, Black).
