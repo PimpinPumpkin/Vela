@@ -300,7 +300,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   I 80"), as Google's do, and a numbered road through a town by its street.
 - "Road numbers first" puts the number on every road that has one, on the road name, the car
   screen and the directions of the next route, instead of a dedication name no sign shows.
-- Street-name callouts where cross streets meet your route, with your turn and exit highlighted.
+- Street-name callouts where cross streets meet your route, with your turn and exit highlighted, names short as on the cards ("4th St").
   Your turn's callout shows the light or stop sign you turn at.
 - The number of the road you are on, as a shield on the route line about every mile.
 - Pause holds the drive with no rerouting, voice or offers, and the map follows you as it does
