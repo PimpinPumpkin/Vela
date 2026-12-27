@@ -100,6 +100,33 @@ class GooglePlacesTest {
         assertEquals("the page may know it by another name", listOf(station), GooglePlaces.withoutDoubles(list, emptyList(), cafe.copy(id = "x", name = "The Cafe")))
     }
 
+    @Test fun aStopBesideAStationWearsItsOperatorsMarks() {
+        val row = "mark-rail+train+mark-underground"
+        val marked = GooglePlaces.placeOf(g("King's Cross", "0x7:0x8", GNameKind.STATION, row))
+        val plain = GooglePlaces.placeOf(g("Powell St", "0xb:0xc", GNameKind.STATION, "subway"))
+        val near = Transitous.MapStop(name = "Near", lat = 10.0002, lon = 20.0, modes = listOf("SUBWAY"))
+        val stops = listOf(near.copy(name = "Far", lat = 10.001), near, near.copy(name = "Bus", lat = 10.0, modes = listOf("BUS")))
+        assertEquals("one stop, the nearest rail stop", listOf(null, row, null), StationBadges.rows(stops, listOf(marked)))
+        assertEquals("a plain station leaves the badges", listOf(null, null, null), StationBadges.rows(stops, listOf(plain)))
+    }
+
+    /** King's Cross as Google's tiles list it, the tube station first as in the zoom 16 tiles, beside the stop icons of Transitous. The tube station
+     *  is 30 m from the railway's icon and 64 m from its own. */
+    @Test fun eachStationAtAnInterchangeDressesItsOwnStop() {
+        fun station(title: String, look: String, lat: Double, lng: Double, id: String) =
+            GooglePlaces.placeOf(GPlace(GNameKind.STATION, look, title, emptyList(), emptyList(), lat, lng, id, 100))
+        val places = listOf(
+            station("King's Cross St. Pancras", "mark-underground", 51.53066, -0.12317, "0x1:0x1"),
+            station("King's Cross", "mark-rail+train", 51.53160, -0.12360, "0x1:0x2"),
+        )
+        val stops = listOf(
+            Transitous.MapStop(name = "London Kings Cross", lat = 51.530884, lon = -0.122926, modes = listOf("REGIONAL_RAIL", "BUS")),
+            Transitous.MapStop(name = "King's Cross St. Pancras Underground Station", lat = 51.530450, lon = -0.122310, modes = listOf("SUBWAY")),
+        )
+        assertEquals(listOf("mark-rail+train", "mark-underground"), StationBadges.rows(stops, places))
+        assertEquals("one stop for both: the nearer station of its kind", listOf("mark-rail+train"), StationBadges.rows(stops.take(1), places))
+    }
+
     /** Measured on screenshots: the row of King's Cross at two zooms, of Penn Station at one. */
     @Test fun aRowOfStationMarksHasItsWidth() {
         assertEquals(103f, StationBadges.widthPx("mark-rail+train+mark-underground", 2), 1f)

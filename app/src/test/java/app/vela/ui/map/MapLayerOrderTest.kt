@@ -83,7 +83,18 @@ class MapLayerOrderTest {
             if (sat) satellite()
             if (traffic) place(L(MapLayerOrder.TRAFFIC, "raster"), MapLayerOrder.traffic(stack))
             if (transit) place(L("vela-transit", "line"), MapLayerOrder.transit(stack))
+            raiseNames()
             return this
+        }
+
+        /** `raiseNames`, the last call of the style-load callback. */
+        fun raiseNames() {
+            val up = MapLayerOrder.namesOnTop(stack) ?: return
+            for (id in up.move) {
+                val l = layers.first { it.id == id }
+                layers.remove(l)
+                place(l, up.to)
+            }
         }
 
         private fun ensureLayers() {
@@ -247,6 +258,23 @@ class MapLayerOrderTest {
         "everything" to Model(look).load(traffic = true, transit = true).overlays().everything().preview().drive().ids(),
         "satellite" to Model(look, sat = true).load(traffic = true, transit = true).overlays().everything().preview().drive().ids(),
     )
+
+    @Test fun `city names are placed before shields, signs, pictures and pins, and the smaller name gives way`() {
+        val m = Model("liberty").load()
+        // GooglePlaceLayers.add: its stations and its cities stand right above the pins.
+        for (id in listOf("vela-gname-station", "vela-gname-town", "vela-gname-city")) m.above(id, "symbol", MapLayerOrder.AMBIENT)
+        m.raiseNames()
+        val ids = m.overlays().ids()
+        fun at(id: String) = ids.indexOf(id).also { assertTrue("no $id", it >= 0) }
+        val yields = MapLayerOrder.BASEMAP_SHIELDS.filter { it in ids } +
+            listOf(MapLayerOrder.AMBIENT, "vela-gname-station", "vela-places-0", MapLayerOrder.TRANSIT_STOPS, "vela-osm-stations")
+        val names = MapLayerOrder.NAMES_ON_TOP.filter { it != MapLayerOrder.MARKERS }
+        assertTrue("a sign or pin placed before a name", yields.maxOf { at(it) } < names.minOf { at(it) })
+        // The higher layer places first: town under city under capital under country, and the results over all, under the dot.
+        assertEquals(names, ids.filter { it in names })
+        assertEquals(at("vela-me-accuracy") - 1, at(MapLayerOrder.MARKERS))
+        assertEquals("a second lift moves nothing", null, MapLayerOrder.namesOnTop(m.stack))
+    }
 
     // --- Known disagreements ---------------------------------------------------------------
 

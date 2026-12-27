@@ -9,6 +9,11 @@ import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
+import app.vela.core.data.transit.Transitous
+import app.vela.core.gtiles.GNameKind
+import app.vela.core.model.LatLng
+import app.vela.core.model.Place
+import app.vela.core.model.distanceTo
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.geojson.Feature
@@ -27,6 +32,34 @@ internal object StationBadges {
     private val SIGNS = mapOf("tram" to 0xe571, "subway" to 0xe56f, "train" to 0xe570, "ferry" to 50, "monorail" to 51, "funicular" to 52, "gondola" to 53, "metro" to 54, "terminal" to TERMINAL_SIGN)
 
     fun has(look: String): Boolean = look.split('+').all { it in SIGNS || it in ART }
+
+    /**
+     * The row each stop of [stops] wears on the stop layer, null for its plain badge. A station of Google's in [places] is not drawn beside such a
+     * stop ([GooglePlaces.withoutDoubles]), so where it has operators' marks a rail stop near it takes them. Google lists a tube station and the
+     * railway station over it apart, and either can lie nearer to the other's stop: a row with a railway's mark goes to a train stop and any other
+     * to a metro stop where one is in reach, the nearest pairs first.
+     */
+    fun rows(stops: List<Transitous.MapStop>, places: List<Place>): List<String?> {
+        val kinds = stops.map { stopKind(it.modes) }
+        class Near(val station: Int, val stop: Int, val look: String, val otherKind: Boolean, val m: Double)
+        val near = places.flatMapIndexed { i, p ->
+            val look = p.mapLabel?.takeIf { it.kind == GNameKind.STATION.name && "mark-" in it.look && has(it.look) }?.look
+                ?: return@flatMapIndexed emptyList()
+            val wants = if (look.split('+').any { it in RAILWAYS }) "train" else "metro"
+            stops.indices.filter { kinds[it] != "bus" }
+                .map { Near(i, it, look, kinds[it] != wants, p.location.distanceTo(LatLng(stops[it].lat, stops[it].lon))) }
+                .filter { it.m < GooglePlaces.STATION_TWIN_M }
+        }
+        val out = MutableList<String?>(stops.size) { null }
+        val placed = HashSet<Int>()
+        for (n in near.sortedWith(compareBy({ it.otherKind }, { it.m }))) if (out[n.stop] == null && placed.add(n.station)) out[n.stop] = n.look
+        return out
+    }
+    private val RAILWAYS = setOf("mark-rail", "mark-overground", "mark-elizabeth", "mark-jr", "mark-amtrak", "train")
+
+    /** `icon-image` of the stop layer: a feature's row, else [plain]. That layer begins at zoom 15, the rows' last step. */
+    fun stopImage(plain: Expression): Expression =
+        Expression.switchCase(Expression.has("st"), Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@3")), plain)
 
     /** A mark on its own square of [size] units: colors and SVG paths, the lowest first. */
     private class Art(val size: Float, val paint: List<Pair<Int, String>>)
@@ -73,13 +106,31 @@ internal object StationBadges {
     /** Gives a map feature its [look] ([image]) and how far its name, [sp] large, stands from the middle of the row at each step ([gap]). */
     fun wear(f: Feature, look: String, sp: Float) {
         f.addStringProperty("st", look)
-        for (i in 0..3) f.addNumberProperty("g$i", NAME_GAP_EM + (widthPx(look, i) - BADGE) / 2f / (sp * PX_PER_DP))
+        for (i in 0..3) f.addNumberProperty("g$i", gapEm(widthPx(look, i), sp))
     }
 
-    fun image(): Expression = byZoom { Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")) }
+    /** Google's sign at the steps of [image], px as [sidePx]: 20 px at its app's zoom 14, where the plain badge of Vela's has 27. */
+    private val SIGN_SIDES = floatArrayOf(20f, 20f, 24f, 33f)
+    fun signDp(step: Int): Float = SIGN_SIDES[step] / PX_PER_DP
+
+    /** A feature that wears Google's sign instead of its row: its name keeps the same air beside the sign. */
+    fun wearSign(f: Feature, sp: Float) {
+        for (i in 0..3) f.addNumberProperty("g$i", gapEm(SIGN_SIDES[i], sp))
+    }
+
+    /** From the middle of a picture [width] px wide to the name, in ems of [sp]. */
+    private fun gapEm(width: Float, sp: Float) = NAME_GAP_EM + (width - BADGE) / 2f / (sp * PX_PER_DP)
+
+    /** Google's sign where a feature has one, else its row. MapLibre takes "zoom" only in the outermost step, so the choice is made in each of its stops. */
+    fun image(): Expression = byZoom {
+        Expression.switchCase(
+            Expression.has("sign"), Expression.concat(Expression.get("sign"), Expression.literal("@$it")),
+            Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@$it")),
+        )
+    }
     fun gap(): Expression = byZoom { Expression.toNumber(Expression.get("g$it")) }
-    /** The image of [look] at the closest step: what a sign's place holds until Google's picture is there. */
-    fun closest(look: String): String = "$PREFIX$look@3"
+    /** The image of [look] at [step]: what a sign's place holds until Google's picture is there. */
+    fun row(look: String, step: Int): String = "$PREFIX$look@$step"
     private fun byZoom(at: (Int) -> Expression): Expression =
         Expression.step(Expression.zoom(), at(0), Expression.stop(13f, at(1)), Expression.stop(14f, at(2)), Expression.stop(15f, at(3)))
     private const val PREFIX = "vela-gst:"

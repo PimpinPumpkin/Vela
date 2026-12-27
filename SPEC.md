@@ -8230,6 +8230,12 @@ the offline map) and those of Bright, Positron, Fiord and Black. The table is th
 for the order, and this section does not repeat it. A group may span levels where the looks
 disagree and nothing on the map shows it (flat building footprints never overlap a road).
 
+- Country, capital, city and town names are placed before every road shield, station sign, landmark picture and place pin, as
+  on Google's map: once a style has loaded, `raiseNames` lifts them (`MapLayerOrder.NAMES_ON_TOP`, the basemap's and those off
+  Google's tiles) to right under the location dot, with the search results' pins over them. A town gives way to a city, a city to
+  the capital and to a country, and of two basemap cities the larger is placed first. Up to tile zoom 9 the towns off Google's tiles
+  are ordered by the number of their letter style, how well known each is, since their tile ranks are nearly equal there; nearer, by size, since there a suburb can rank over its city. City and capital names take Google's sizes
+  (`GoogleNameSizes`), and city and town names end at map zoom 15.
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
   `StyleStack` and `place`, `CarStyle` runs `waterSink` and `traffic` over the car style's
@@ -8966,7 +8972,7 @@ the placement order, the tile's lines the label: the app's language, then the pl
   cemeteries, libraries, stadiums, event venues, aquariums, zoos, airports and ferry terminals got a
   look of their own. A pin of the rarer kinds is drawn when a map first needs it.
 - **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the face of the
-  basemap's own names, towns and neighborhoods in the sizes Google's app writes them (`GoogleNameSizes`); parks and plazas; stations, piers, cable cars and airport terminals with a badge
+  basemap's own names, cities, towns and neighborhoods in the sizes Google's app writes them (`GoogleNameSizes`); parks and plazas; stations, piers, cable cars and airport terminals with a badge
   (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. A station shows the marks
   of its operators and the plain square in one row, in the tile's order (`GPlaces.stationLook`, by the
   letter style of the pictures before its name): National Rail, London Underground, Overground and
@@ -8993,14 +8999,18 @@ the placement order, the tile's lines the label: the app's language, then the pl
   layer names and colors, read out of Google's style sheet. The pictures are fetched from Google's icon
   address the first time one is on the map and kept in the app's files; none is in the app. A landmark
   stands in the areas' layer with its name under it; a sign takes the place of Vela's plain station
-  badge (the marks Vela draws itself stay). Vela's own stop badge still wins beside a mapped rail stop.
+  badge (the marks Vela draws itself stay), at 20, 20, 24 and 33 px (1.74 px a dp) over the four zoom steps of
+  the rows. Vela's own stop badge still wins beside a mapped rail stop.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
   basemap's points, stations and parking lots are filtered out with `within`; their sources hold
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by
   `minzoom` (`OFF_ZOOM`), which lays nothing out; transparent names would keep their room. The rectangle
   stays while it holds the screen. Outside it, and while a tile is missing, everything stays. A
-  station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures. In
-  a drive, on a route and with a result list up there is no rectangle.
+  station that the stop layer marks within 150 m keeps that badge, whose tap opens the departures; where
+  Google's station has operators' marks, a rail stop within 150 m wears its row (`StationBadges.rows`): a
+  row with a railway's mark goes to a train stop and any other to a metro stop where one is in reach, the
+  nearest pairs first, so two stations at one interchange each dress their own stop. In a drive, on a
+  route and with a result list up there is no rectangle.
 - **Dots** (`GPlaces.dots`). In Google's app the small dots are mostly the places its next zoom adds. So the
   finer tiles under the view (tile zoom 17 to 19) give, per tile of the view, the places with a dot
   look and a score from 280, the best known first, `28 / their number` of them. They come with the

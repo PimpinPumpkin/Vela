@@ -1,6 +1,7 @@
 package app.vela.ui.map
 
 import app.vela.core.gtiles.GNameKind
+import app.vela.core.gtiles.GPlaces
 import app.vela.core.model.MapLabel
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -67,6 +68,10 @@ internal object GooglePlaceLayers {
      *  4 to 23, a dozen half steps in one view. Inside a tile the places already stand in the order of their rank; three bands keep it between tiles. */
     fun sortBand(prominence: Double): Double = if (prominence >= 14.0) 0.0 else if (prominence >= 9.0) 1.0 else 2.0
 
+    /** A town's place in line: the larger one is placed first. Far out it is the zoom Google shows it from, which its far rank holds, the
+     *  earlier the sooner; nearer, its size (3 large to 10 small), since the near ranks put a suburb over its city. */
+    fun townOrder(size: Int, prominence: Double, far: Boolean): Double = if (far) 31.0 - kotlin.math.floor(prominence * 1000 / 512) else size.toDouble()
+
     /**
      * Pins go by [MapLabel.from], the zoom from which Google shows each, not by the tile's rank, which follows the kind of place: on 34 stills beside its tiles
      * that order gave 93 of 100 of Google's names, against 91 by rank. And a pin seen further out stays when one zooms in: what comes in there is placed after
@@ -122,12 +127,13 @@ internal object GooglePlaceLayers {
             setProperties(*also)
         }
         val big = Expression.lte(Expression.get("rank"), Expression.literal(5))
-        val cities = layer(CITY, GNameKind.CITY.name).like("label_city").apply { setFilter(Expression.all(checkNotNull(filter), big)) }
+        val cities = layer(CITY, GNameKind.CITY.name).like("label_city", PropertyFactory.textSize(GoogleNameSizes.city())).apply { setFilter(Expression.all(checkNotNull(filter), big)) }
         val towns = layer(TOWN, GNameKind.CITY.name).like("label_town", PropertyFactory.textSize(GoogleNameSizes.town())).apply { setFilter(Expression.all(checkNotNull(filter), Expression.not(big))) }
         val hoods = layer(HOOD, GNameKind.HOOD.name).like("label_other", PropertyFactory.textSize(GoogleNameSizes.hood()))
         val waters = layer(WATER, GNameKind.WATER.name, GNameKind.ISLAND.name).like(BASE_WATER[0])
+        for (l in listOf(cities, towns)) l.maxZoom = GoogleNameSizes.UP_TO
         fun badge(id: String, kind: String, font: String, sp: Float, left: Boolean, rise: Float = 0f) = layer(id, kind).withProperties(
-            PropertyFactory.iconImage(if (id == STATION) Expression.switchCase(Expression.has("sign"), Expression.get("sign"), StationBadges.image()) else Expression.get("icon")), PropertyFactory.iconSize(1f),
+            PropertyFactory.iconImage(if (id == STATION) StationBadges.image() else Expression.get("icon")), PropertyFactory.iconSize(1f),
             PropertyFactory.textFont(arrayOf(font)), PropertyFactory.textSize(sp), PropertyFactory.textOptional(true),
             PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
         ).also { l ->
@@ -166,6 +172,7 @@ internal object GooglePlaceLayers {
     fun upload(style: Style, ambient: String, markers: List<MapMarker>, indexProp: String, dark: Boolean): Boolean {
         val src = style.getSourceAs<GeoJsonSource>(SRC) ?: return false
         val named = markers.withIndex().filter { it.value.google != null }
+        val far = (GooglePlaces.painted?.z ?: 99) <= GPlaces.FAR_TILES
         val rest = named.filter { isName(it.value.google!!) }
         if (filled || rest.isNotEmpty()) src.setGeoJson(FeatureCollection.fromFeatures(rest.asReversed().map { (i, m) ->
             val l = m.google!!
@@ -174,15 +181,17 @@ internal object GooglePlaceLayers {
                 addStringProperty("name", l.text)
                 if (l.local.isNotEmpty()) addStringProperty("loc", (if (l.text.isEmpty()) "" else "\n") + l.local)
                 addNumberProperty("rank", l.size)
-                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else sortBand(m.prominence))
+                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else if (l.kind == GNameKind.CITY.name) townOrder(l.size, m.prominence, far) else sortBand(m.prominence))
                 addNumberProperty(indexProp, i)
                 when (l.kind) {
                     GNameKind.STATION.name -> if (l.look == "terminal") addStringProperty("icon", StationBadges.TERMINAL) else {
                         StationBadges.ensure(style, l.look)
                         StationBadges.wear(this, l.look, NAME_SP)
                         // Google's sign for a system where Vela has only the plain badge for it; the marks Vela draws itself, and rows of several, stay.
-                        if (l.pic.isNotEmpty() && '+' !in l.look && !l.look.startsWith("mark-") && GooglePictures.on())
-                            addStringProperty("sign", GooglePictures.sign(style, l, dark, StationBadges.closest(l.look)))
+                        if (l.pic.isNotEmpty() && '+' !in l.look && !l.look.startsWith("mark-") && GooglePictures.on()) {
+                            addStringProperty("sign", GooglePictures.sign(style, l, dark) { StationBadges.row(l.look, it) })
+                            StationBadges.wearSign(this, NAME_SP)
+                        }
                     }
                     GNameKind.PLACE.name -> if (!isLandmark(l)) addStringProperty("icon", StationBadges.LOT) else {
                         addStringProperty("icon", GooglePictures.landmark(style, l, dark))
