@@ -7377,12 +7377,15 @@ the shared 12 s timeout cuts it off.
   the category, which would make the sheet a business listing.
 - Not carried: the base map style and videos.
 
-#### The lists sheet
+#### The You page
 
-- `ListsSheet` is a dialog on `surfaceContainerHigh`, so it stands off the dark background. Its
-  title row holds Draw and New as icons; while lists are selected (a long press on a row, or OK
-  held on it) it holds the count, a trash that asks `lists_delete_count` before deleting, and a
-  close.
+- The Your lists button opens the You page (`ListsSheet`): a whole page drawn in the map's own
+  tree (`SheetPalette` background, `CoversWholeMap`, the keyboard goes away), not a dialog window.
+  Its title row holds Back and "You". From the top: a Timeline row (On or Off) that opens the
+  timeline's page over it, Saved with Draw and New list and the lists, Saved places, Labeled (Home
+  and Work, when set), Recent activity (5.12) and Your routes. While lists are selected (a long
+  press on a row, or OK held on it) the title row holds the count, a trash that asks
+  `lists_delete_count` before deleting, and a close. Back closes the page; D-pad focus stays in it.
 - Each list row is a `SwipeActionRow` (`ui/map/SwipeRow.kt`, material3 `SwipeToDismissBox`):
   end to start deletes (a list with places asks first, an empty one goes at once), start to end
   opens the editor. The row ticks (`tickHaptic`: `CONFIRM` on API 30 and up, `CLOCK_TICK` below)
@@ -7497,7 +7500,7 @@ the shared 12 s timeout cuts it off.
 - Recents are timestamped under new preference keys. The legacy keys are read once and left in
   place for a downgraded build.
 - Several places at once: a long press on a card of an open list, or on a Saved places row in
-  "Your lists", starts a selection (the select button is the key path). The sheet's title
+  the You page, starts a selection (the select button is the key path). The section's header
   becomes `BulkBar` (`ui/map/ListBulk.kt`): the count, All, Move to list (any other list, or a
   new one named on the spot) and Remove behind a confirm. The stores write once per action
   (`PlaceListStore.removePlaces`, `movePlaces`, `addPlaces`, `SavedPlaceStore.removeAll`); a
@@ -7819,7 +7822,7 @@ prices under the Open Government Licence v3.0.
 - The setting asks for one thing at a time: precise location, "Allow all the time" (only to start again after a restart of
   the phone, `TimelineBootReceiver`), and the battery exemption. Under it a line says when it last recorded and last found
   the phone still, from `TimelineHealth`, a log without coordinates.
-- The page (`ui/timeline/TimelinePage`, "Open your timeline" in the setting, route `settings/timeline`) has five tabs. Day
+- The page (`ui/timeline/TimelinePage`, "Open your timeline" in the setting, route `settings/timeline`, and the Timeline row of the You page) has five tabs. Day
   shows the map of a day with its visits and moves in a list, the stay in progress among them; Trips the stretches of
   days away from home; Insights a month's distance and time for each way of moving with the months before it, and the
   time by kind of place; Places and Cities every visited place, by kind and by town.
@@ -9525,7 +9528,7 @@ the stop's zone name, so its boards follow the phone's rules for that zone.
 
 `PlaceActivityStore` (prefs `vela_place_activity`) keeps what was done with places, newest first: looked
 at (where recent places are remembered), directions, called, shared, saved. The same place and kind
-within 30 minutes is one line; 300 are kept. The Saved sheet shows 60 under their days
+within 30 minutes is one line; 300 are kept. The You page shows 60 under their days
 (`RecentActivity.kt`), a tap opens the place, the cross removes the line, "Clear history" empties it.
 
 #### Lines on the map

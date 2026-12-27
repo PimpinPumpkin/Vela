@@ -138,9 +138,11 @@ fun TimelinePage(
     recents: List<SavedPlace> = emptyList(),
     onShowPlace: (LatLng, String) -> Unit,
     onBack: () -> Unit,
+    fromSettings: Boolean = true,
 ) {
     BackHandler(onBack = onBack)
-    val onOpenSettings = onBack // the page is opened from the setting it would open
+    // Back is the way to the setting only when the page was opened from there.
+    val onOpenSettings = onBack.takeIf { fromSettings }
     val context = LocalContext.current
     val store = remember { Timeline.store(context) }
     val db = remember { TimelineDb(context) }

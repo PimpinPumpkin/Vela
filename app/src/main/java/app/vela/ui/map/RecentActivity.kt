@@ -29,10 +29,10 @@ import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
 import app.vela.ui.theme.isAppInDarkTheme
 
-/** How many lines of activity the Saved sheet shows. */
+/** How many lines of activity the You page shows. */
 private const val ACTIVITY_SHOWN = 60
 
-/** Recent activity in the Saved sheet: newest first under its day, a tap opens the place, the cross takes the line away. */
+/** Recent activity on the You page: newest first under its day, a tap opens the place, the cross takes the line away. */
 internal fun LazyListScope.recentActivity(activity: List<PlaceActivity>, header: @Composable () -> Unit, onOpen: (PlaceActivity) -> Unit, onRemove: (PlaceActivity) -> Unit) {
     if (activity.isEmpty()) return
     item(key = "activity-head") { header() }
@@ -89,9 +89,9 @@ private fun activityLabel(kind: String): Int = when (kind) {
     else -> R.string.you_act_viewed
 }
 
-/** One activity row: a glyph in a tinted circle, a title and a line under it; tap opens. */
+/** One row of the You page: a glyph in a tinted circle, a title and a line under it; tap opens. */
 @Composable
-private fun ActivityRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String?, onRemove: (() -> Unit)? = null, onOpen: () -> Unit) {
+internal fun ActivityRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String?, onRemove: (() -> Unit)? = null, onOpen: () -> Unit) {
     val dark = isAppInDarkTheme()
     val amoled = app.vela.ui.theme.isAppInAmoled()
     Row(

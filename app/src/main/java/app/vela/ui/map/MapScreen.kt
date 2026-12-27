@@ -130,6 +130,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.offset
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.navigationBars
@@ -6040,8 +6041,8 @@ private fun FasterRouteCard(
     }
 }
 
-/** Manage-lists dialog (Your lists): create, rename, restyle or delete a list;
- *  tapping one opens its places. */
+/** The You page, behind the Your lists button: the timeline, the saved lists (create, rename, restyle
+ *  or delete; tapping one opens its places), saved places, Home and Work, recent activity and routes. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun ListsSheet(
@@ -6074,15 +6075,31 @@ private fun ListsSheet(
     var deletingList by remember { mutableStateOf<app.vela.core.model.PlaceList?>(null) }
     var deletingPicked by remember { mutableStateOf(false) }
     var rowHeightPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        // The dialog's own tone, a step above the background, so the sheet reads as a sheet in
-        // the dark theme (issue #748) the way VelaDialog does.
-        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.padding(vertical = 16.dp).widthIn(max = 420.dp)) {
+    var showTimeline by remember { mutableStateOf(false) }
+    // A whole page in the map's own tree, not a dialog window (one stops short of the top of the
+    // screen). A search field left focused behind it must not keep the keyboard up.
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { keyboard?.hide() }
+    BackHandler(onBack = onDismiss)
+    CoversWholeMap()
+    val dark = isAppInDarkTheme()
+    val page = SheetPalette.bg(dark, app.vela.ui.theme.isAppInAmoled())
+    Surface(
+        Modifier.fillMaxSize().zIndex(20f)
+            // D-pad focus stays on the page; the timeline opened from it is a sibling and may take it.
+            .focusProperties { exit = { if (showTimeline) FocusRequester.Default else FocusRequester.Cancel } }
+            .focusGroup(),
+        color = page,
+        contentColor = SheetPalette.ink(dark),
+    ) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 6.dp),
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.focusRequester(listsAutoFocus).dpadHighlight(CircleShape)) {
+                        Icon(Sym.ArrowBack, contentDescription = stringResource(R.string.place_back))
+                    }
                     val pickedNowLists = pickedLists
                     if (pickedNowLists != null) {
                         Text(
@@ -6098,30 +6115,37 @@ private fun ListsSheet(
                             Icon(Sym.Close, contentDescription = stringResource(R.string.bulk_done), tint = MaterialTheme.colorScheme.onSurface)
                         }
                     } else {
-                        Text(
-                            stringResource(R.string.mapscreen_section_lists),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        // Icons alone: the words crowded the title (issue #748).
-                        if (vm != null) IconButton(onClick = { screenFocus.clearFocus(); vm.startDrawing(); onDismiss() }, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
-                            Icon(SymOutlined.Draw, contentDescription = stringResource(R.string.draw_action), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                        }
-                        IconButton(onClick = { creating = true }, modifier = Modifier.focusRequester(listsAutoFocus).size(40.dp).dpadHighlight(CircleShape)) {
-                            Icon(Sym.Add, contentDescription = stringResource(R.string.mapscreen_new_list), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-                        }
+                        Text(stringResource(R.string.you_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     }
                 }
-                if (lists.isEmpty()) {
-                    Text(
-                        stringResource(R.string.lists_empty_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    )
-                }
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    if (vm != null) item(key = "timeline") {
+                        ActivityRow(
+                            Sym.Timeline, stringResource(R.string.timeline_title),
+                            stringResource(if (app.vela.ui.Timeline.on.value) R.string.you_timeline_on else R.string.you_timeline_off),
+                        ) { showTimeline = true }
+                    }
+                    item(key = "saved-head") {
+                        Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { SheetSectionLabel(stringResource(R.string.you_saved)) }
+                            if (vm != null) IconButton(onClick = { screenFocus.clearFocus(); vm.startDrawing(); onDismiss() }, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
+                                Icon(SymOutlined.Draw, contentDescription = stringResource(R.string.draw_action), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                            }
+                            TextButton(onClick = { creating = true }, modifier = Modifier.dpadHighlight(RoundedCornerShape(20.dp))) {
+                                Icon(Sym.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.list_new_title))
+                            }
+                        }
+                    }
+                    if (lists.isEmpty()) item(key = "saved-empty") {
+                        Text(
+                            stringResource(R.string.lists_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        )
+                    }
                     itemsIndexed(lists, key = { _, l -> l.id }) { index, list ->
                         val pickedNowLists = pickedLists
                         val pickedList = pickedNowLists?.contains(list.id)
@@ -6140,7 +6164,7 @@ private fun ListsSheet(
                             deleteLabel = stringResource(R.string.list_delete),
                             onEdit = { editing = list },
                             editLabel = stringResource(R.string.list_edit),
-                            background = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            background = page,
                         ) {
                             // The handle is the row's focus sibling, not its child: focus search
                             // never enters a focused node's own children. Focus arriving from
@@ -6149,7 +6173,7 @@ private fun ListsSheet(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .background(page)
                                     .onSizeChanged { rowHeightPx = it.height.toFloat() }
                                     .focusProperties { enter = { rowFocus } }
                                     .focusGroup()
@@ -6195,7 +6219,6 @@ private fun ListsSheet(
                                 }
                             }
                         }
-                        Divider()
                     }
                     // The rest of what you saved (issue #622 follow-up): every starred place and
                     // every saved route, with a pin for the ones the search page should show.
@@ -6239,6 +6262,18 @@ private fun ListsSheet(
                             )
                         }
                     }
+                    // Home and Work, the search page's shortcuts.
+                    val home = st?.home
+                    val work = st?.work
+                    if (home != null || work != null) {
+                        item(key = "labeled-head") { SheetSectionLabel(stringResource(R.string.you_labeled)) }
+                        if (home != null) item(key = "home") {
+                            ActivityRow(Sym.Home, stringResource(R.string.shortcut_home), home.address ?: home.name) { screenFocus.clearFocus(); onDismiss(); vm?.selectSaved(home) }
+                        }
+                        if (work != null) item(key = "work") {
+                            ActivityRow(Sym.Work, stringResource(R.string.shortcut_work), work.address ?: work.name) { screenFocus.clearFocus(); onDismiss(); vm?.selectSaved(work) }
+                        }
+                    }
                     recentActivity(st?.placeActivity.orEmpty(), { SheetSectionLabel(stringResource(R.string.you_recent)) },
                         onOpen = { a -> screenFocus.clearFocus(); onDismiss(); vm?.selectSaved(a.place) }, onRemove = { vm?.removeActivity(it) })
                     if (st != null && st.savedRoutes.isNotEmpty()) {
@@ -6256,9 +6291,18 @@ private fun ListsSheet(
                             )
                         }
                     }
+                    item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
                 }
             }
-        }
+    }
+    val timelineState = savedState?.value
+    if (showTimeline && vm != null && timelineState != null) Box(Modifier.fillMaxSize().zIndex(21f)) {
+        app.vela.ui.settings.sections.TimelineScreen(
+            timelineState,
+            onShowPlace = { at -> showTimeline = false; screenFocus.clearFocus(); onDismiss(); vm.onMapLongPress(at) },
+            onBack = { showTimeline = false },
+            fromSettings = false,
+        )
     }
     if (creating) {
         ListEditorDialog(
@@ -7213,8 +7257,7 @@ private fun BoxScope.AreaPickOverlay(state: MapUiState, vm: MapViewModel, zoomBu
 private fun SheetSectionLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
     )
 }

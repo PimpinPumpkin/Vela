@@ -446,7 +446,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Saved places, lists and sharing
 
 - Save any place with the Save pill, which also sets Home and Work; Share sits beside it.
-- In the lists sheet, swipe a list toward the start to delete it or toward the end to edit it,
+- The Your lists button opens the You page: your timeline, the saved lists, saved places, Home and
+  Work, recent activity and saved routes.
+- On it, swipe a list toward the start to delete it or toward the end to edit it,
   drag its handle to reorder, and long press to select several. A swipe ticks, turns color and
   grows its icon once letting go will act. A recent search row
   swipes away the same way, and Clear recents is a button beside the heading.
@@ -506,7 +508,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   also stops the account bar's background calls.
 - "Requests to Google" counts what the phone sent today and this week, by purpose.
 - "Live traffic re-checks while navigating" off stops position updates to Google during a drive.
-- Recent activity in the Saved sheet: the places you looked at, got directions to, called, shared or saved, by day.
+- Recent activity on the You page: the places you looked at, got directions to, called, shared or saved, by day.
 - "Clear history" wipes recent searches, recent places, recent activity, parking history and recorded trips.
 - Location is optional for browsing and search. Navigation asks for precise location.
 - "Google Maps links" shows whether Android hands such links to Vela, and says that a link Google
