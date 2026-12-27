@@ -3865,6 +3865,8 @@ private fun MapSurface(
         // inside a route-blue outline, lighter than any road and edged in the one color nothing
         // else on the map uses. AMOLED and light keep the blue fill.
         altColor = when {
+            // In a drive at night the other routes are Google's mid blue in a navy edge, under the cyan route.
+            state.navigating && mapDark && !mapAmoled -> "#448BBE|#00237C"
             mapDark && !mapAmoled -> "#DCE7FF|#2F7BF0"
             mapDark -> "#7C9FE0|#0E2247"
             else -> "#7FA9F0|#3566C4"

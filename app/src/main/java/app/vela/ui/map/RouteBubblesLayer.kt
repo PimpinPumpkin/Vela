@@ -52,6 +52,9 @@ data class RouteBubble(
     val leaf: Boolean = false,
     /** A walk: a walking person stands before the time. */
     val walk: Boolean = false,
+    /** Another route of the drive under way: Google's dark blue bubble, whose two lines ([label],
+     *  [sub]) are written alike. */
+    val drive: Boolean = false,
 )
 
 /** The picker's bubbles: each route's time, on the part of it that runs apart from the others. */
@@ -184,7 +187,7 @@ internal object RouteBubblesLayer {
             val b = p.bubble
             val at = p.at
             val corner = p.corner
-            val id = "vela-rb-" + listOf(b.label, b.sub, b.selected, b.leaf, b.walk, dark, corner.ordinal).hashCode()
+            val id = "vela-rb-" + listOf(b.label, b.sub, b.selected, b.leaf, b.walk, b.drive, dark, corner.ordinal).hashCode()
             used += id
             if (id !in images || style.getImage(id) == null) style.addImage(id, p.face.draw(corner, dark))
             Feature.fromGeometry(Point.fromLngLat(at.lng, at.lat)).apply {
@@ -264,20 +267,25 @@ internal object RouteBubblesLayer {
     /** One bubble's words, measured once for its size and drawn for the corner it gets. */
     internal class Face(private val b: RouteBubble, private val d: Float) {
         private val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        private val time = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = bold; textSize = TEXT_DP * d }
+        private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        private val time = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = if (b.drive) medium else bold
+            textSize = (if (b.drive) DRIVE_TEXT_DP else TEXT_DP) * d
+        }
         private val second = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = SUB_DP * d }
         private val before = if (b.walk) WALK_ROOM_DP * d else 0f
         private val first = before + time.measureText(b.label) + if (b.leaf) LEAF_ROOM_DP * d else 0f
         private val tail = TAIL_DP * d
-        private val body = (BODY_DP + if (b.sub != null) SUB_ROOM_DP else 0f) * d
-        val w = ceil(tail + maxOf(first, b.sub?.let(second::measureText) ?: 0f) + 2 * PAD_DP * d).toInt()
+        private val body = if (b.drive) (DRIVE_BODY_DP + if (b.sub != null) DRIVE_LINE_DP else 0f) * d
+        else (BODY_DP + if (b.sub != null) SUB_ROOM_DP else 0f) * d
+        val w = ceil(tail + maxOf(first, b.sub?.let((if (b.drive) time else second)::measureText) ?: 0f) + 2 * PAD_DP * d).toInt()
         val h = ceil(tail + body).toInt()
 
         fun draw(corner: TailCorner, dark: Boolean): Bitmap {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            val o = d / 2f
-            val r = RADIUS_DP * d
+            val o = if (b.drive) DRIVE_EDGE_DP * d / 2f else d / 2f
+            val r = (if (b.drive) DRIVE_RADIUS_DP else RADIUS_DP) * d
             // Drawn with the tail at the bottom right, then mirrored to its corner; the words are not.
             val shape = Path().apply { addRoundRect(RectF(o, o, w - tail - o, h - tail - o), r, r, Path.Direction.CW) }
             shape.op(
@@ -290,15 +298,25 @@ internal object RouteBubblesLayer {
                 Path.Op.UNION,
             )
             shape.transform(Matrix().apply { setScale(if (corner.left) -1f else 1f, if (corner.top) -1f else 1f, w / 2f, h / 2f) })
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (b.selected) PICKED else WHITE }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (b.drive) (if (dark) DRIVE_DARK else DRIVE_LIGHT) else if (b.selected) PICKED else WHITE
+            }
             c.drawPath(shape, fill)
-            if (!b.selected && !dark) c.drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = EDGE })
-            val ink = if (b.selected) WHITE else INK
+            if (b.drive || !b.selected && !dark) c.drawPath(
+                shape,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeJoin = Paint.Join.ROUND
+                    strokeWidth = if (b.drive) DRIVE_EDGE_DP * d else d
+                    color = if (!b.drive) EDGE else if (dark) DRIVE_DARK_EDGE else DRIVE_LIGHT_EDGE
+                },
+            )
+            val ink = if (b.drive) (if (dark) WHITE else DRIVE_LIGHT_INK) else if (b.selected) WHITE else INK
             time.color = ink
             second.color = if (b.selected) PICKED_SUB else SUB
             val x = (if (corner.left) tail else 0f) + PAD_DP * d
             val top = if (corner.top) tail else 0f
-            val timeY = top + if (b.sub == null) body / 2f else body * 0.36f
+            val timeY = top + if (b.sub == null) body / 2f else if (b.drive) (body - DRIVE_LINE_DP * d) / 2f else body * 0.36f
             fun figure(path: String, size: Float, at: Float, tint: Int) {
                 val k = size * d / 24f
                 val p = PathParser.createPathFromPathData(path) ?: return
@@ -308,7 +326,10 @@ internal object RouteBubblesLayer {
             if (b.walk) figure(WALKER, WALK_DP, x - 5.5f * WALK_DP * d / 24f, ink)
             c.drawText(b.label, x + before, timeY - (time.ascent() + time.descent()) / 2f, time)
             if (b.leaf) figure(LEAF, LEAF_DP, x + before + time.measureText(b.label) + 3f * d, if (b.selected) WHITE else LEAF_GREEN)
-            b.sub?.let { c.drawText(it, x, top + body * 0.74f - (second.ascent() + second.descent()) / 2f, second) }
+            b.sub?.let {
+                if (b.drive) c.drawText(it, x, timeY + DRIVE_LINE_DP * d - (time.ascent() + time.descent()) / 2f, time)
+                else c.drawText(it, x, top + body * 0.74f - (second.ascent() + second.descent()) / 2f, second)
+            }
             return bmp
         }
     }
@@ -320,4 +341,16 @@ internal object RouteBubblesLayer {
     private const val PICKED_SUB = 0xFFD3E3FD.toInt()
     private const val SUB = 0xFF5F6368.toInt()
     private const val LEAF_GREEN = 0xFF188038.toInt()
+
+    /** Google Maps 26.44's bubble of another route in a drive. */
+    private const val DRIVE_TEXT_DP = 14.5f
+    private const val DRIVE_BODY_DP = 34f
+    private const val DRIVE_LINE_DP = 17f
+    private const val DRIVE_RADIUS_DP = 10f
+    private const val DRIVE_EDGE_DP = 2f
+    private const val DRIVE_DARK = 0xFF395C93.toInt()
+    private const val DRIVE_DARK_EDGE = 0xFFACD7FE.toInt()
+    private const val DRIVE_LIGHT = 0xFFD2E3FC.toInt()
+    private const val DRIVE_LIGHT_EDGE = 0xFF669DF6.toInt()
+    private const val DRIVE_LIGHT_INK = 0xFF174EA6.toInt()
 }

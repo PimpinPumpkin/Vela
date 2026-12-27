@@ -1,8 +1,15 @@
 package app.vela.core.nav
 
 import app.vela.core.model.LatLng
+import app.vela.core.model.Maneuver
+import app.vela.core.model.ManeuverType
+import app.vela.core.model.Route
+import app.vela.core.model.RouteLeg
+import app.vela.core.model.StepHead
+import app.vela.core.model.StepName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +96,39 @@ class LiveAlternatesTest {
         // 60 m aside for 200 m near the start (two maps of one road), then the real split.
         val jog = List(16) { at(it * 100.0, if (it in 3..5) 60.0 else 0.0) } + List(1_340) { at(splitM, (it + 1) * 15.0) }
         assertEquals(splitM, LiveAlternates.forkOf(base, jog)!!.baseM, 30.0)
+    }
+
+    @Test fun itHasPointsAlongAllOfItsLineForAMapZoomedOut() {
+        val fork = LiveAlternates.forkOf(base, alt)!!
+        val spots = LiveAlternates.spots(base, alt, fork, emptyList(), emptyList())
+        assertTrue("to near its end", spots.maxOf { it.pastM } > 18_000.0)
+        assertTrue("all past the split", spots.all { it.pastM > 0.0 && it.own })
+    }
+
+    @Test fun aSecondAlternateHasPointsOnlyWhereItRunsAlone() {
+        // It shares the first one's way for 3 km past the split, then goes north.
+        val second = alt.take(216) + List(400) { at(splitM + (it + 1) * 15.0, 200 * 15.0) }
+        val spots = LiveAlternates.spots(base, second, LiveAlternates.forkOf(base, second), listOf(alt), listOf(alt))
+        assertTrue(spots.isNotEmpty())
+        assertTrue(spots.all { (it.at.lat - lat0) * mLat > splitM + 30.0 })
+    }
+
+    @Test fun theStreetIsTheOneItsOwnStepsNamePastTheSplit() {
+        fun step(type: ManeuverType, at: LatLng, meters: Double, road: String?) = Maneuver(type, "", at, meters, 0.0, road = road)
+        val fork = LiveAlternates.forkOf(base, alt)!!
+        val named = Route(
+            alt, listOf(RouteLeg(21_600.0, 600.0, null, listOf(step(ManeuverType.DEPART, alt.first(), splitM, "Oak Avenue"), step(ManeuverType.TURN_RIGHT, at(splitM), 20_100.0, "B Street")))),
+            21_600.0, 600.0, null,
+        )
+        assertEquals("B Street", LiveAlternates.roadPast(named, fork.altIdx))
+        // Google's route before it is named: the steps say the street only here.
+        val bare = named.copy(
+            legs = listOf(RouteLeg(21_600.0, 600.0, null, listOf(step(ManeuverType.DEPART, alt.first(), 21_600.0, null)))),
+            stepHeads = listOf(StepHead(alt.first(), "Oak Avenue", null)),
+            stepNames = listOf(StepName(at(splitM), "B Street", false)),
+        )
+        assertEquals("B Street", LiveAlternates.roadPast(bare, fork.altIdx))
+        assertEquals("Oak Avenue", LiveAlternates.roadPast(bare, 2))
+        assertNull(LiveAlternates.roadPast(bare.copy(stepHeads = emptyList(), stepNames = emptyList()), fork.altIdx))
     }
 }

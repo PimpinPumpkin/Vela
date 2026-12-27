@@ -154,6 +154,52 @@ object LiveAlternates {
         return (clear.subList(0, best + 1).asReversed() + clear.drop(best + 1)).map { it.second }
     }
 
+    /** A point of an alternate's line where its bubble may stand: [pastM] meters past the split,
+     *  and whether no other alternate runs there ([own]). */
+    data class Spot(val at: LatLng, val pastM: Double, val own: Boolean)
+
+    /** [bubblePoints] and [FAR_SPOTS] points over the rest of the line, for a map zoomed out or
+     *  moved on. An alternate labeled after another has points only where it runs apart from it. */
+    fun spots(base: List<LatLng>, alt: List<LatLng>, fork: Fork?, labeled: List<List<LatLng>>, others: List<List<LatLng>>): List<Spot> {
+        if (alt.size < 2) return emptyList()
+        val cum = RouteProjection.cumulative(alt)
+        val start = fork?.altIdx ?: 0
+        val rest = cum.last() - cum[start]
+        fun clear(p: LatLng, lines: List<List<LatLng>>) = lines.all { it.size < 2 || project(it, null, p, 0, it.size - 1).second > CLEAR_M }
+        val step = maxOf(ANCHOR_STEP_M, (rest - ANCHOR_FAR_M) / FAR_SPOTS)
+        val far = (1..FAR_SPOTS).map { ANCHOR_FAR_M + it * step }.takeWhile { it < rest }.map { along(alt, start, it) }.filter { clear(it, listOf(base) + labeled) }
+        val near = bubblePoints(base, alt, fork, labeled).filter { labeled.isEmpty() || clear(it, labeled) }
+        return (near + far).map { Spot(it, project(alt, cum, it, start, alt.size - 1).first - cum[start], clear(it, others)) }
+    }
+
+    /** The street [route] is on [NAME_PAST_M] past its vertex [from], where it left the route being
+     *  driven, by the route's own steps; null when they name none there. Nothing is asked for. */
+    fun roadPast(route: Route, from: Int): String? {
+        val line = route.polyline
+        if (from !in line.indices) return null
+        val cum = RouteProjection.cumulative(line)
+        val at = cum[from] + NAME_PAST_M
+        if (route.maneuvers.any { !it.road.isNullOrBlank() }) {
+            var start = 0.0
+            for (m in route.maneuvers) {
+                if (at < start + m.distanceMeters) {
+                    val (name, ref) = m.roadAt(at - start)
+                    return (name ?: ref)?.takeIf { it.isNotBlank() }
+                }
+                start += m.distanceMeters
+            }
+            return null
+        }
+        // A route of Google's not named yet: its departures and the steps that say a street.
+        fun alongOf(p: LatLng) = project(line, cum, p, 0, line.size - 1).first
+        val named = route.stepHeads.mapNotNull { h -> h.on?.let { alongOf(h.at) to it } } +
+            route.stepNames.mapNotNull { n -> n.road?.let { alongOf(n.at) to it } }
+        return named.filter { it.first <= at }.maxByOrNull { it.first }?.second
+    }
+
+    private const val NAME_PAST_M = 40.0
+    private const val FAR_SPOTS = 40
+
     private const val ANCHOR_M = 120.0
     private const val ANCHOR_FAR_M = 600.0
     private const val ANCHOR_STEP_M = 15.0

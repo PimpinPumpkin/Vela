@@ -773,9 +773,10 @@ after N ms), will retry while off-route`.
 
 ### Other routes on the map
 
-The routes you did not pick stay on the map when you set off, up to two, in the lighter blue of the
-route list, each with a bubble a short way past where it leaves your route: "3 min slower", "2 min
-faster", "About the same time". Tap the line or the bubble and you are on it; the route you left
+The routes you did not pick stay on the map when you set off, up to two, in a second blue under your
+route, each with a bubble past where it leaves your route: "3 min slower", "2 min faster", "About
+the same time". Close in the bubble also names the street that route takes. Zoom out or move the
+map and it moves to a part of the line that shows. Tap the line or the bubble and you are on it; the route you left
 stays, so you can tap back. One goes when you have passed the place where it turns off. New ones
 come with each traffic re-check, which for this runs every minute and after a turn instead of every
 two minutes (`LiveAlternates`, `NavSession.acceptAlternate`, SPEC 4.6). The bubble keeps clear of the

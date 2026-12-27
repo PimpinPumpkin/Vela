@@ -47,19 +47,21 @@ internal fun driveAlternateLines(): List<Pair<Int, List<LatLng>>> {
 }
 
 /**
- * The bubbles of the other routes during a drive, "3 min slower" or "2 min faster", each on its own
- * line a short way past the split (SPEC 4.6, Other routes), and on foot their dotted lines, which
+ * The bubbles of the other routes during a drive, "3 min slower" or "2 min faster", close in with
+ * the street above, each on its own line in the part of the map that shows (SPEC 4.6, Other
+ * routes), and on foot their dotted lines, which
  * the drive's line layer does not draw. The follow camera never rests, so they are placed on a clock
  * of their own: every [LOOK_MS], [LOOK_MOVING_MS] while the camera turns or travels. The map is
  * written only when something changes. A tap is the map's own (`handleTap`).
  */
 @Composable
 @androidx.annotation.DoNotInline // the map's own function is over the size Android compiles: R8 would put this into it
-internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Boolean, car: LatLng?, dark: Boolean, obstacles: (MapLibreMap, Float) -> List<PxBox>) {
+internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Boolean, following: () -> Boolean, car: LatLng?, dark: Boolean, obstacles: (MapLibreMap, Float) -> List<PxBox>) {
     val context = LocalContext.current
     val shown = DriveAlternates.shown.value.takeIf { driving && !app.vela.ui.PipMode.active.value && it != null && it.others.isNotEmpty() }
     val carNow by rememberUpdatedState(car)
     val taken by rememberUpdatedState(obstacles)
+    val followingNow by rememberUpdatedState(following)
     LaunchedEffect(map, style, shown, dark) {
         val m = map ?: return@LaunchedEffect
         val st = style ?: return@LaunchedEffect
@@ -75,15 +77,25 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
             shown.others.map { o ->
                 val line = o.route.polyline
                 val fork = LiveAlternates.forkOf(shown.driven, line)
-                val at = LiveAlternates.bubblePoints(shown.driven, line, fork, labeled)
+                val others = shown.others.filter { it !== o }.map { it.route.polyline }
+                val at = LiveAlternates.spots(shown.driven, line, fork, labeled, others)
                 labeled += line
-                at to (fork?.let { LiveAlternates.side(shown.driven, line, it) } ?: 0)
+                Place(at, fork?.let { LiveAlternates.side(shown.driven, line, it) } ?: 0, LiveAlternates.roadPast(o.route, fork?.altIdx ?: 0))
             }
         }
-        val bubbles = shown.others.mapIndexed { i, o -> RouteBubble(i, places[i].first.firstOrNull() ?: o.route.polyline.first(), otherText(context, o.moreS), selected = false) }
-        val faces = bubbles.map { RouteBubblesLayer.Face(it, d) }
-        val states = Array(bubbles.size) { DriveBubbleState(shown = false, goneAtMs = Long.MIN_VALUE / 2) }
-        val fits = arrayOfNulls<BubbleFit>(bubbles.size)
+        // Close in the street over the difference, farther out the difference alone.
+        val plain = shown.others.mapIndexed { i, o ->
+            RouteBubble(i, places[i].spots.firstOrNull()?.at ?: o.route.polyline.first(), otherText(context, o.moreS), selected = false, drive = true)
+        }
+        val named = plain.map { b -> places[b.index].road?.let { b.copy(label = it, sub = b.label) } ?: b }
+        val plainFaces = plain.map { RouteBubblesLayer.Face(it, d) }
+        val namedFaces = named.map { RouteBubblesLayer.Face(it, d) }
+        var bubbles = plain
+        var faces = plainFaces
+        val states = Array(plain.size) { DriveBubbleState(shown = false, goneAtMs = Long.MIN_VALUE / 2) }
+        // Where each stands: its point and its tail's corner, and the zoom it was put there at.
+        val fits = arrayOfNulls<Pair<LatLng, TailCorner>>(plain.size)
+        val fitZoom = DoubleArray(plain.size)
         var last: CameraPosition? = null
         var lastMs = 0L
         var first = true
@@ -93,6 +105,9 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
             val nowMs = android.os.SystemClock.uptimeMillis()
             val settled = last?.let { cameraSettled(it.zoom, cam.zoom, it.bearing, cam.bearing, nowMs - lastMs) } ?: true
             val moving = last?.let { moved(it, cam) } ?: true
+            val free = !followingNow()
+            val range = bubbleRange(cam.zoom)
+            val rangeChanged = last?.let { bubbleRange(it.zoom) != range } ?: true
             last = cam
             lastMs = nowMs
             if (m.width > 0f && m.height > 0f) runCatching {
@@ -102,35 +117,52 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
                 boxes += PxBox(m.width - BUTTONS_DP * d, m.height - BUTTONS_TOP_DP * d, m.width.toFloat(), m.height.toFloat())
                 fun px(p: LatLng): Px = m.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(p.lat, p.lng)).let { Px(it.x, it.y) }
                 carNow?.let(::px)?.let { boxes += PxBox(it.x - CAR_DP * d, it.y - CAR_DP * d, it.x + CAR_DP * d, it.y + CAR_DP * d) }
-                var changed = first
+                var changed = first || rangeChanged
+                bubbles = if (range == BubbleRange.NEAR) named else plain
+                faces = if (range == BubbleRange.NEAR) namedFaces else plainFaces
+                // Meters in a dp at this zoom, for the lead along the line.
+                val metersPerDp = 78_271.5 * kotlin.math.cos(Math.toRadians(cam.target?.latitude ?: 0.0)) / Math.pow(2.0, cam.zoom)
                 for (i in bubbles.indices) {
-                    val (points, side) = places[i]
-                    if (points.isEmpty()) continue
+                    val place = places[i]
+                    if (place.spots.isEmpty()) continue
                     // Above the split, over the side it leaves by.
-                    val corner = if (side < 0) TailCorner.BOTTOM_LEFT else TailCorner.BOTTOM_RIGHT
-                    val fit = seatDriveBubble(points.map(::px), corner, faces[i].w.toFloat(), faces[i].h.toFloat(), visible, boxes, GAP_DP * d, fits[i])
+                    val corner = if (place.side < 0) TailCorner.BOTTOM_LEFT else TailCorner.BOTTOM_RIGHT
+                    val at = place.spots.map { px(it.at) }
+                    val order = spotOrder(
+                        DoubleArray(at.size) { place.spots[it].pastM }, BooleanArray(at.size) { place.spots[it].own },
+                        BooleanArray(at.size) { visible.covers(at[it]) }, range.leadDp * metersPerDp,
+                    )
+                    // It stays where it is while that is good, until the zoom has left it behind.
+                    val held = fits[i]?.takeIf { !rangeChanged && abs(cam.zoom - fitZoom[i]) <= 1.0 }
+                    val now = held?.let { h -> order.indexOfFirst { place.spots[it].at == h.first }.takeIf { it >= 0 }?.let { BubbleFit(it, h.second) } }
+                    val fit = seatDriveBubble(order.map { at[it] }, corner, faces[i].w.toFloat(), faces[i].h.toFloat(), visible, boxes, GAP_DP * d, now)
+                    val to = fit?.let { place.spots[order[it.at]].at to it.corner }
                     val was = states[i]
-                    val next = was.next(fit != null && (was.shown || settled), fit != null && fit != fits[i], nowMs)
-                    if (next.shown != was.shown || next.shown && fit != fits[i]) changed = true
+                    val next = was.next(to != null && (was.shown || settled || free), to != null && to != fits[i], nowMs, free)
+                    if (next.shown != was.shown || next.shown && to != fits[i]) changed = true
                     states[i] = next
-                    if (next.shown && fit != null) {
-                        fits[i] = fit
-                        boxes += fit.corner.box(px(points[fit.at]), faces[i].w.toFloat(), faces[i].h.toFloat())
-                    } else if (fit != null && !was.shown) fits[i] = fit
+                    if (to != null && (next.shown || !was.shown)) {
+                        if (to != fits[i]) fitZoom[i] = cam.zoom
+                        fits[i] = to
+                        if (next.shown) boxes += to.second.box(px(to.first), faces[i].w.toFloat(), faces[i].h.toFloat())
+                    }
                 }
                 if (changed) {
                     first = false
                     RouteBubblesLayer.draw(
                         st, bubbles.indices.filter { states[it].shown && fits[it] != null }
-                            .map { i -> RouteBubblesLayer.Placed(bubbles[i], faces[i], places[i].first[fits[i]!!.at], fits[i]!!.corner) },
+                            .map { i -> RouteBubblesLayer.Placed(bubbles[i], faces[i], fits[i]!!.first, fits[i]!!.second) },
                         dark, SEATS,
                     )
                 }
             }
-            delay(if (moving) LOOK_MOVING_MS else LOOK_MS)
+            delay(if (moving || free) LOOK_MOVING_MS else LOOK_MS)
         }
     }
 }
+
+/** One alternate's points for its bubble, the side it leaves by, and the street it takes. */
+private class Place(val spots: List<LiveAlternates.Spot>, val side: Int, val road: String?)
 
 /** "3 min slower", "2 min faster", or that it takes about the same. Whole minutes, cut and not
  *  rounded, so a steady minute and a half does not flicker between one and two. */

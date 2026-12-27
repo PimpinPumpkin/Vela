@@ -2163,7 +2163,8 @@ fun VelaMapView(
         mapRef, styleRef, if (navMode) emptyList() else routeBubbles, routePolyline, alternates, darkTheme,
         BubbleInsets(cameraLeftInsetPx, cameraTopInsetPx, mapButtonsPx, cameraBottomInsetPx),
     )
-    DriveAlternatesEffect(mapRef, styleRef, navMode, myLocation, darkTheme, ::navBubbleBoxes)
+    // Followed at the drive's own zoom: after a pinch or a pan the other routes' bubbles move at once.
+    DriveAlternatesEffect(mapRef, styleRef, navMode, { navFollowing && navUserZoom[0].isNaN() }, myLocation, darkTheme, ::navBubbleBoxes)
     // The open places source is on but its lookup (the manifest, on a cold start) has not answered:
     // keep OSM's business icons down meanwhile, or they flash up and vanish again when the source
     // lands (user 2026-09-17). A lookup that answers with nothing hands them back.

@@ -4238,8 +4238,9 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 #### Other routes
 
 The other ways to the destination stay on the map while driving or walking (`LiveAlternates`,
-pure; `NavSession.State.alternates`): up to `MAX` (2), each as the picker's lighter line with a
-bubble that says how much longer or shorter it takes. A tap on either takes it.
+pure; `NavSession.State.alternates`): up to `MAX` (2), each as a second line under the driven one
+(at night `#448BBE` in a `#00237C` edge) with a bubble that says how much longer or shorter it
+takes. A tap on either takes it.
 
 - **Which.** From the picker's list when the drive starts (`start(offered = )`), then from every
   re-check's reply, so none is asked for on their own account. One qualifies when it ends within
@@ -4264,13 +4265,23 @@ bubble that says how much longer or shorter it takes. A tap on either takes it.
   `altRecheckSec`, `altTurnRecheck`), in place of every 120 s: about 60 requests an hour where it
   was 30, and some more in a town with many turns. With "Use less data" it stays at 120 s. A walk
   asks down to 100 m from its end, for its other ways alone.
-- **The bubble** (`DriveAlternatesEffect`) stands about 120 m along its line past the split, over the
-  side the route leaves by. It is placed every second, every 250 ms while the camera turns or
-  travels, wholly between the turn card and the bottom bar and 6 dp clear of the turn's bubble, the
-  street names, the arrow, the speed box and the buttons (`seatDriveBubble`), and keeps its place
-  while that holds. With no such place it gives way and comes back once one has lasted a second and
-  it has been gone for three (`DriveBubbleState`); its line stays, and stays tappable. Not in the
-  picture-in-picture window.
+- **The bubble** (`DriveAlternatesEffect`) is Google's in a drive: dark blue in a light blue edge at
+  night, pale blue by day, 14.5 dp words. From MapLibre zoom 15.9 it has two lines, the street the
+  route takes past the split over the difference (`LiveAlternates.roadPast`, from the route's own
+  steps; one line where they name none). Farther out it says the difference alone.
+- **Where.** On the part of its line that shows (`LiveAlternates.spots`, `spotOrder`): close in
+  40 dp past the split, from zoom 13 to 15.9 about 100 dp, farther out in the middle of where it
+  runs apart from the other. The second alternate is labeled only where it runs apart from the
+  first, so close in, where the two share the road, there is one bubble. Each lies over the side
+  its route leaves by when there is room there, wholly between the turn card and the bottom bar and
+  6 dp clear of the turn's bubble, the street names, the arrow, the speed box and the buttons
+  (`seatDriveBubble`), and keeps its place while that holds, until the zoom changes its form or has
+  gone one level. Then it jumps, with no fade.
+- **When.** Placed every second, every 250 ms while the camera turns or travels, never per frame.
+  While the camera follows the car a bubble with no place gives way and comes back once one has
+  lasted a second and it has been gone for three (`DriveBubbleState`); on a map moved by hand it
+  comes and moves at once. The line stays, and stays tappable. Not in the picture-in-picture
+  window.
 - On foot the lines are gray dots (`vela-walk-alternates`), as the walk's own is blue ones. None for
   a bike ride, a GPX ride or transit.
 - `LiveAlternatesTest`, `LiveAlternatesPickTest`, `LiveAlternatesDriveTest`, `DriveBubbleSeatTest`.

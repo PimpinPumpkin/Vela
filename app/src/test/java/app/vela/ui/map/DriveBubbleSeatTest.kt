@@ -70,4 +70,37 @@ class DriveBubbleSeatTest {
         assertEquals(1, otherMinutes(-119.0))
         assertEquals(0, otherMinutes(59.0))
     }
+
+    @Test fun `the street is said close in, the lead grows as the map goes out`() {
+        assertEquals(BubbleRange.NEAR, bubbleRange(16.2))
+        assertEquals(BubbleRange.MID, bubbleRange(15.0))
+        assertEquals(BubbleRange.FAR, bubbleRange(11.7))
+    }
+
+    @Test fun `it takes the point nearest its lead among those on the screen`() {
+        val past = doubleArrayOf(20.0, 60.0, 200.0, 900.0)
+        val own = booleanArrayOf(false, false, true, true)
+        val all = BooleanArray(4) { true }
+        assertEquals(1, spotOrder(past, own, all, 50.0).first())
+        assertEquals(2, spotOrder(past, own, all, 250.0).first())
+        // With little of the line showing, the middle of that little.
+        assertEquals(listOf(0, 1), spotOrder(past, own, booleanArrayOf(true, true, false, false), 400.0).sorted())
+    }
+
+    @Test fun `far out it stands in the middle of where it runs alone`() {
+        val past = doubleArrayOf(20.0, 500.0, 1_000.0, 3_000.0, 5_000.0)
+        val own = booleanArrayOf(false, false, true, true, true)
+        val order = spotOrder(past, own, BooleanArray(5) { true }, Double.POSITIVE_INFINITY)
+        assertEquals(3, order.first())
+        assertEquals("shared points last", setOf(0, 1), order.takeLast(2).toSet())
+    }
+
+    @Test fun `on a map moved by hand it comes and moves at once`() {
+        var s = DriveBubbleState(shown = false, goneAtMs = 0)
+        s = s.next(good = true, moves = true, nowMs = 100, free = true)
+        assertTrue(s.shown)
+        s = s.next(true, true, 350, free = true)
+        assertTrue(s.shown)
+        assertFalse(s.next(false, false, 600, free = true).shown)
+    }
 }
