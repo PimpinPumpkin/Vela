@@ -525,10 +525,25 @@ private fun AreaAbout(place: Place, data: AreaSheetData, ink: Color, dim: Color,
         // Google's row of pills under About. Without Google "Add a missing place" opens an OpenStreetMap note at the area's point.
         val ctx = LocalContext.current
         androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-        VelaAreaPill(app.vela.ui.icons.SymOutlined.AddLocationAlt, stringResource(R.string.vela_area_add_place), ink, dark) {
+        VelaAreaPill(AddPlacePin, stringResource(R.string.vela_area_add_place), ink, dark) {
             openSourceUrl(ctx, "https://www.openstreetmap.org/note/new#map=10/${place.location.lat}/${place.location.lng}")
         }
     }
+}
+
+/** "Add a missing place" as Google draws the idea, a solid pin with a plus at its foot: the pin is Material Icons
+ *  "location_on" (Apache License 2.0), the plus two bars of the pin's weight. */
+private val AddPlacePin: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("AddPlacePin", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            androidx.compose.ui.graphics.vector.addPathNodes(
+                "M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7z" +
+                    "M12,11.5c-1.38,0 -2.5,-1.12 -2.5,-2.5s1.12,-2.5 2.5,-2.5 2.5,1.12 2.5,2.5 -1.12,2.5 -2.5,2.5z" +
+                    "M18.5,15.5h2v3h3v2h-3v3h-2v-3h-3v-2h3z",
+            ),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+        )
+        .build()
 }
 
 /** The About card's weather text: "Lisbon · 59°F · Cloudy", without the place when there is none to name. */
