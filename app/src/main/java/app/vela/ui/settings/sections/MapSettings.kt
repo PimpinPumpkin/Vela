@@ -67,6 +67,10 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
             hint = stringResource(R.string.settings_topography_hint),
         )
         GroupDivider()
+        if (!app.vela.ui.GoogleFree.on.value) {
+            GoogleMapDetailRow()
+            GroupDivider()
+        }
         ToggleRow(
             label = stringResource(R.string.settings_layers_button),
             checked = app.vela.ui.LayersButton.on.value,
