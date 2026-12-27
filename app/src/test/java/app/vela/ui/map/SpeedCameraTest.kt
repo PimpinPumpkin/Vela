@@ -12,25 +12,24 @@ class SpeedCameraTest {
         return t * t * (3.0 - 2.0 * t)
     }
 
-    @Test fun `no change below 40 kmh, full feel at 110 and above`() {
+    @Test fun `speed alone moves neither zoom, pitch nor anchor`() {
         for (kmh in listOf(0.0, 30.0, 39.9)) {
             val (z, p, a) = speedCamTargets(kmh)
             assertEquals(0.0, z, 1e-9); assertEquals(0.0, p, 1e-9); assertEquals(0.0, a, 1e-9)
         }
         for (kmh in listOf(110.0, 130.0)) {
             val (z, p, a) = speedCamTargets(kmh)
-            assertEquals(-0.8, z, 1e-9); assertEquals(SpeedCam.MAX_PITCH_DEG, p, 1e-9); assertEquals(SpeedCam.ANCHOR_FRAC, a, 1e-9)
+            assertEquals(0.0, z, 1e-9); assertEquals(SpeedCam.MAX_PITCH_DEG, p, 1e-9); assertEquals(SpeedCam.ANCHOR_FRAC, a, 1e-9)
         }
     }
 
     @Test fun `partial feel at 60 and 90 kmh`() {
         val (z60, p60, a60) = speedCamTargets(60.0)
-        assertEquals(-0.8 * eased(60.0), z60, 1e-9)
+        assertEquals(0.0, z60, 1e-9)
         assertEquals(SpeedCam.MAX_PITCH_DEG * eased(60.0), p60, 1e-9)
         assertEquals(SpeedCam.ANCHOR_FRAC * eased(60.0), a60, 1e-9)
         val (z90, _, _) = speedCamTargets(90.0)
-        assertTrue(z90 < z60)
-        assertEquals(-0.8 * eased(90.0), z90, 1e-9)
+        assertEquals(0.0, z90, 1e-9)
     }
 
     private fun drive(seconds: Double, v: (Double) -> Double, distM: Double = Double.NaN): SpeedCamera {
@@ -53,12 +52,12 @@ class SpeedCameraTest {
             val o = c.step((1.0 / 60.0).toFloat(), t, 110.0 / 3.6, Double.NaN, 0, 2000, true)
             assertTrue("zoom step ${o.zoomDelta - prevZ}", abs(o.zoomDelta - prevZ) <= 0.3 / 60.0 + 1e-9)
             assertTrue("pitch step ${o.pitchDelta - prevP}", abs(o.pitchDelta - prevP) <= 3.0 / 60.0 + 1e-9)
-            assertTrue("zoom overshoot ${o.zoomDelta}", o.zoomDelta <= 1e-9 && o.zoomDelta >= -0.8 - 1e-9)
+            assertTrue("zoom overshoot ${o.zoomDelta}", abs(o.zoomDelta) <= 1e-9)
             assertTrue("pitch overshoot ${o.pitchDelta}", o.pitchDelta >= -1e-9 && o.pitchDelta <= SpeedCam.MAX_PITCH_DEG + 1e-9)
             prevZ = o.zoomDelta; prevP = o.pitchDelta
             t += 16
         }
-        assertEquals(-0.8, prevZ, 0.02)
+        assertEquals(0.0, prevZ, 1e-9)
         assertEquals(SpeedCam.MAX_PITCH_DEG, prevP, 0.15)
     }
 
@@ -163,11 +162,17 @@ class SpeedCameraTest {
         assertEquals(0.0, speedCamLeanMeters(leanPx, 0.0), 0.0)
     }
 
-    @Test fun `town streets stay close and the open road widens`() {
-        assertEquals(17.3, driveBaseZoom(0.0), 1e-9)
-        assertEquals(17.3, driveBaseZoom(8.0), 1e-9)
-        assertEquals(15.75, driveBaseZoom(22.0), 1e-9)
-        assertEquals(15.75, driveBaseZoom(40.0), 1e-9)
+    @Test fun `a street holds its zoom at every speed and a freeway stands further out`() {
+        // Posted 40 or 80: a street, however fast.
+        for (v in listOf(0.0, 8.3, 16.7, 27.8)) assertEquals(17.3, driveBaseZoom(v, 40.0), 1e-9)
+        assertEquals(17.3, driveBaseZoom(27.8, 80.0), 1e-9)
+        // Posted 105: a freeway, also in slow traffic.
+        assertEquals(16.0, driveBaseZoom(5.0, 105.0), 1e-9)
+        assertEquals(15.79, driveBaseZoom(16.7, 105.0), 0.01)
+        assertEquals(15.5, driveBaseZoom(35.0, 105.0), 1e-9)
+        // No limit known: only a freeway speed stands further out.
+        assertEquals(17.3, driveBaseZoom(22.0, null), 1e-9)
+        assertEquals(15.5, driveBaseZoom(28.0, null), 1e-9)
     }
 
     @Test fun `a standing car is shown from further out and eases in as it rolls`() {

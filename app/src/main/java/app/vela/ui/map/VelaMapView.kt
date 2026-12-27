@@ -71,9 +71,10 @@ import kotlinx.coroutines.flow.collectLatest
 import org.maplibre.android.geometry.LatLng as MLLatLng
 import org.maplibre.android.geometry.LatLngBounds as MLLatLngBounds
 
-/** The drive camera's zoom by speed before framing: the speed-sensitive curve on a drive, else close in and wider by speed. */
+/** The drive camera's zoom before framing: the street or freeway zoom on a drive, else close in and wider by speed. */
 private fun navBaseZoom(speedMps: Float, drive: Boolean): Double =
-    if (drive && SpeedCameraPref.on.value) driveBaseZoom(speedMps.toDouble()) - driveStoppedZoomOut(speedMps.toDouble())
+    if (drive && SpeedCameraPref.on.value) driveBaseZoom(speedMps.toDouble(), SpeedCam.postedLimitKmh) -
+        driveStoppedZoomOut(speedMps.toDouble()) * (1.0 - freewayShare(speedMps.toDouble(), SpeedCam.postedLimitKmh))
     else 18.5 - (speedMps / 30f) * (18.5 - 15.8) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
 
 private const val ROUTE_SRC = "vela-route-src"

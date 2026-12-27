@@ -4,17 +4,16 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 
 /**
- * The drive view's zoom by speed (SPEC 4.7f): [driveBaseZoom] is the curve, town streets held close and the open road
- * wider. On top of it, a DELTA layer on the existing follow
- * camera in VelaMapView, which it never rewrites. The speed feel is framing only (more road
- * ahead at speed), never decoration: a look-ahead zoom-out, extra pitch, a lower car anchor,
- * and an acceleration lean. Every output eases through a critically damped spring driven by
+ * The drive view's zoom (SPEC 4.7f): [driveBaseZoom] holds streets close at any speed and stands further out on a
+ * freeway. On top of it, a DELTA layer on the existing follow
+ * camera in VelaMapView, which it never rewrites. The speed feel is framing only, never
+ * decoration: an acceleration lean (its zoom, pitch and anchor shares are at zero). Every output eases through a critically damped spring driven by
  * the median speed of the last 3 s, so a one-sample GPS spike cannot move the glass.
  */
 internal object SpeedCam {
     const val START_KMH = 40.0 // below this, no change from today
     const val FULL_KMH = 110.0 // full feel at and above this
-    const val MAX_ZOOM_OUT = 0.8 // zoom levels eased out at FULL_KMH
+    const val MAX_ZOOM_OUT = 0.0 // no further look-ahead zoom-out by speed: Google Maps has none ([driveBaseZoom])
     const val MIN_ZOOM = 15.0 // the framed zoom never drops past this in navigation
     // The car stays at the same screen height and pitch at every speed: the speed feel is the zoom-out alone.
     const val ANCHOR_FRAC = 0.0 // car anchor moved down this share of screen height (was 0.08)
@@ -36,13 +35,27 @@ internal object SpeedCam {
     const val RECOVER_S = 3.0 // fade back in over this long after a maneuver
     const val LOG_TAG = "VelaSpeedCam"
 
+    /** The posted limit of the road being driven, km/h, null when not known; set with each navigation state. */
+    @JvmField var postedLimitKmh: Double? = null
+
 }
 
-/** The drive zoom at [speedMps]: [TOWN_ZOOM] up to [TOWN_MPS], easing to [OPEN_ZOOM] by [OPEN_MPS]. Pure. */
-internal fun driveBaseZoom(speedMps: Double): Double {
-    val t = ((speedMps - TOWN_MPS) / (OPEN_MPS - TOWN_MPS)).coerceIn(0.0, 1.0)
-    return TOWN_ZOOM - t * t * (3 - 2 * t) * (TOWN_ZOOM - OPEN_ZOOM)
+/**
+ * The drive zoom at [speedMps] on a road posted [limitKmh] (null: not known), as Google Maps 26.44 draws it: a street
+ * holds [STREET_ZOOM] at every speed, a freeway stands at [FREEWAY_ZOOM_SLOW] in slow traffic and a little further out
+ * the faster, down to [FREEWAY_ZOOM_FAST] ([freewayShare] says which). Pure.
+ */
+internal fun driveBaseZoom(speedMps: Double, limitKmh: Double? = null): Double {
+    val t = ((speedMps - FREEWAY_SLOW_MPS) / (FREEWAY_FAST_MPS - FREEWAY_SLOW_MPS)).coerceIn(0.0, 1.0)
+    val freeway = FREEWAY_ZOOM_SLOW - t * (FREEWAY_ZOOM_SLOW - FREEWAY_ZOOM_FAST)
+    return STREET_ZOOM + freewayShare(speedMps, limitKmh) * (freeway - STREET_ZOOM)
 }
+
+/** How much of a freeway the road is, 0 to 1: by its posted limit, or, with none known, by a speed only a freeway
+ *  is driven at. Pure. */
+internal fun freewayShare(speedMps: Double, limitKmh: Double?): Double =
+    if (limitKmh != null) (if (limitKmh >= FREEWAY_LIMIT_KMH) 1.0 else 0.0)
+    else ((speedMps - UNPOSTED_FREEWAY_MPS) / UNPOSTED_BLEND_MPS).coerceIn(0.0, 1.0)
 /** Zoom levels further out than [driveBaseZoom] at [speedMps]: Google's stopped and starting view stands wider than its slow
  *  cruise, and the camera eases in as the car rolls. Nothing from 3 m/s. Pure. */
 internal fun driveStoppedZoomOut(speedMps: Double): Double {
@@ -51,10 +64,14 @@ internal fun driveStoppedZoomOut(speedMps: Double): Double {
 }
 private const val STOP_ZOOM_OUT = 0.35
 private const val STOP_BLEND_MPS = 3.0
-private const val TOWN_ZOOM = 17.3
-private const val OPEN_ZOOM = 15.75
-private const val TOWN_MPS = 8.0
-private const val OPEN_MPS = 22.0
+private const val STREET_ZOOM = 17.3
+private const val FREEWAY_ZOOM_SLOW = 16.0
+private const val FREEWAY_ZOOM_FAST = 15.5
+private const val FREEWAY_SLOW_MPS = 8.3
+private const val FREEWAY_FAST_MPS = 27.8
+private const val FREEWAY_LIMIT_KMH = 90.0
+private const val UNPOSTED_FREEWAY_MPS = 22.0
+private const val UNPOSTED_BLEND_MPS = 5.0
 
 /** Zoom/pitch/anchor targets at [speedKmh]: smoothstepped from 40 to 110 km/h. Pure. */
 internal fun speedCamTargets(speedKmh: Double): Triple<Double, Double, Double> {
