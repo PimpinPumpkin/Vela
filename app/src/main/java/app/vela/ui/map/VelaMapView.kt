@@ -205,9 +205,9 @@ private fun bearingOffNorth(bearing: Double): Double {
  * tilted 55 degrees at city-wide zoom reaches to the horizon and loads the tiles for all of it:
  * on a Pixel 4a in San Francisco, eight zoom sweeps between z16.7 and z10.6 in a drive drew
  * 4,195 frames tilted (16 stalls over 250 ms, the longest 943 ms) and 5,728 flat (2 stalls).
- * Without "Zoom to the next turn" the camera's own zoom never goes below 15.5
- * (NavFraming.ZOOM_FLOOR), so only a pinch meets this; with it, the zoom to a far turn meets it
- * too (NavFraming.tiltAt).
+ * Without "Zoom to the next turn" the camera's own zoom never goes below 15
+ * (NavFraming.ZOOM_FLOOR) on a full screen, so there only a pinch meets this; with it the zoom to a
+ * far turn does too, and so does picture-in-picture's (NavFraming.tiltAt).
  */
 internal fun navTiltCap(zoom: Double, full: Double = 55.0): Double =
     full * ((zoom - NAV_TILT_FLAT_ZOOM) / (NAV_TILT_FULL_ZOOM - NAV_TILT_FLAT_ZOOM)).coerceIn(0.0, 1.0)
@@ -1279,6 +1279,7 @@ fun VelaMapView(
     // camera rested, so a key pan never offered "Search this area". Kept apart and read at idle.
     val keyMove = remember { booleanArrayOf(false) }
     val navZoomSpeed = remember { floatArrayOf(0f) }          // low-passed speed driving the nav zoom
+    val navDriveHolder = rememberUpdatedState(navDriveMode)
     val scaling = remember { booleanArrayOf(false) }          // a pinch-zoom is in progress
     // The camera move that closes a zoom gesture (MapZoomGestures) is on its way: it is the user's,
     // though made through the camera API. Cleared at the next camera idle.
@@ -2000,8 +2001,8 @@ fun VelaMapView(
         // state flip. Nulling the gate makes the next applyData frame re-assert the right value.
         lastOsmPoiVis = null; lastOsmParkVis = null; lastPreviewTransitHidden = null
         lastPoiFuelOnly = null
-        // Stop signs + lights are a NAV aid from z15.4 — a hair UNDER the nav camera's 15.5 zoom
-        // floor, so they can't blink out at highway speed (the old 16 sat above the floor and the
+        // Stop signs + lights are a NAV aid from z15.4, a hair UNDER the nav camera's fast-road
+        // zoom, so they can't blink out at highway speed (the old 16 sat above the floor and the
         // icons vanished exactly when the auto-zoom pulled back, half of issue #248). On the browse
         // map they used to hold back until 17.5, which is nearly on top of a junction: zooming in
         // while browsing showed nothing until you were practically parked (user 2026-09-18), so
@@ -3660,6 +3661,7 @@ fun VelaMapView(
             navStartCutMs[0] = 0L
             navStartTilting[0] = false
             navPuck.framer.resetSlide()
+            navPuck.driveCam.reset()
             // Camera padding is STICKY MapLibre state: the nav view's puck-low offset (top padding,
             // set on every follow frame + the pre-engage case) would otherwise shift the browse
             // camera's center for the rest of the session. Bearing + tilt are sticky the same way.
@@ -4046,15 +4048,23 @@ fun VelaMapView(
                     // FRAMING (SPEC 4.7): the arrow's height and the zoom's pull-back follow the map
                     // the chrome leaves visible. Change-gated inside: a new frame only when the
                     // measured chrome moved a dp or more and held still.
-                    navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
+                    val wideDrive = navDriveHolder.value && DriveCamera.wide()
+                    navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value, wideDrive)
                     val navPad = navPuck.framer.pad
-                    // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
+                    // The zoom (DriveCamera, SPEC 4.7): the city's or the fast road's, and near the
+                    // next turn a closer one seen nearly from above. A pinch's zoom stands instead.
+                    val driveCam = navPuck.driveCam
+                    val baseZoom = navPuck.framer.zoomed(driveCam.zoom(navZoomSpeed[0].toDouble(), navDriveHolder.value))
+                    val nearTurn = navUserZoom[0].isNaN() && !navNorthUpHolder.value &&
+                        driveCam.near(NavTurnTarget.point, pt, navZoomSpeed[0].toDouble(), navDriveHolder.value)
+                    // Tilt: north-up = flat; else a shove-set override wins over the camera's own.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
+                        nearTurn -> DriveCamera.TILT_TURN_DEG
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = if (nearTurn) navPuck.framer.turnZoomed(DriveCamera.turnZoom()) else baseZoom
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
@@ -4074,9 +4084,15 @@ fun VelaMapView(
                     // (#1138) the zoom keeps the maneuver inside the flat map around the arrow,
                     // whichever way it lies (NavFraming.northUpZoom), and the bearing stays 0.
                     val turnToward = app.vela.ui.ZoomToTurn.turn.value
-                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && navUserZoom[0].isNaN())
+                    val turnZoomRaw = if ((app.vela.ui.ZoomToTurn.on.value || nearTurn) && navUserZoom[0].isNaN())
                         navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble(), navNorthUpHolder.value) else Double.NaN
-                    val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
+                    // The turn view alone never goes farther out than the road's own zoom.
+                    val turnFloor = if (app.vela.ui.ZoomToTurn.on.value) NavFraming.turnFloor() else minOf(baseZoom, speedZoom)
+                    val tgtZoom = when {
+                        navUserZoom[0].isNaN() -> NavFraming.withTurn(speedZoom, turnZoomRaw, turnFloor)
+                        navPuck.framer.pip -> navPuck.framer.zoomed(navUserZoom[0])
+                        else -> navUserZoom[0]
+                    }
                     val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
                     if (camState[0].isNaN()) { // (re)seed from the live camera for a smooth hand-off
                         val cp = cam.cameraPosition
@@ -4179,7 +4195,7 @@ fun VelaMapView(
                     ) { applyOpenPlacesHidden(it) }
                     camState[3] += (tgtZoom - camState[3]) * kZoom
                     // Zoomed out by hand or to a far turn, the camera lies flatter (navTiltCap).
-                    val tiltTgt = NavFraming.tiltAt(tgtZoom, tiltWanted)
+                    val tiltTgt = navPuck.framer.tiltAt(tgtZoom, tiltWanted)
                     // The drive's opening tilt eases in slowly after the start cut; everything else
                     // (the compass toggle, a shove) keeps the bearing's constant.
                     val tiltTau = if (navStartTilting[0]) NAV_START_TILT_TAU_S.toFloat() else 0.55f
@@ -6302,7 +6318,7 @@ fun VelaMapView(
                         lastNavBearing = brg
                         val rawSp = (mySpeed ?: 0f).coerceIn(0f, 30f)
                         navZoomSpeed[0] += (rawSp - navZoomSpeed[0]) * 0.3f
-                        val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                        val speedZoom = navPuck.framer.zoomed(navPuck.driveCam.zoom(navZoomSpeed[0].toDouble(), navDriveMode))
                         // The same zoom to the next turn as the ticker's, so a reroute does not
                         // zoom in while the car is off the line and back out when it is on the new one.
                         val zoom = when {
@@ -6581,13 +6597,15 @@ fun VelaMapView(
     // mid-drive, where a style reload blanked the map and rebuilt every layer.
     val puckImgKey = app.vela.ui.PuckStyle.key()
     LaunchedEffect(puckImgKey) { styleRef?.let { st -> runCatching { st.addImage(NAV_PUCK_IMG, navPuckBitmap()) } } }
+    // Smaller in picture-in-picture, where the full-size arrow covered a third of the map.
+    val puckWindowScale = if (app.vela.ui.PipMode.active.value) NavFraming.PIP_ARROW_SCALE else 1f
     val puckMesh = if (puckOverlayOn.value) remember(app.vela.ui.PuckStyle.key()) {
         PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
     } else null
     if (puckOverlayOn.value && puckMesh != null) {
         // The car, UFO, ship and duck are 3D models drawn from the camera's own tilt and the
         // heading each frame (both read in the draw phase, so no recomposition per frame).
-        val sizePx = (202 * app.vela.ui.PuckStyle.phoneScale()).toInt()
+        val sizePx = (202 * app.vela.ui.PuckStyle.phoneScale() * puckWindowScale).toInt()
         androidx.compose.foundation.Canvas(
             Modifier
                 .graphicsLayer {
@@ -6613,7 +6631,8 @@ fun VelaMapView(
                 .graphicsLayer {
                     translationX = puckOverlayX.floatValue - sizePx / 2f
                     translationY = puckOverlayY.floatValue - sizePx / 2f
-                    scaleY = puckOverlaySquash.floatValue
+                    scaleX = puckWindowScale
+                    scaleY = puckOverlaySquash.floatValue * puckWindowScale
                 }
                 // Inner layer: the heading, relative to the camera (the map rotates under it).
                 .graphicsLayer { rotationZ = puckOverlayRot.floatValue }
@@ -7986,7 +8005,8 @@ private const val NAV_TURN_SIDE_TICK_MS = 150L
 private var lastNavLabelKey: Any? = null // self-gate: (on, dark, exclude) - nulled on style reload
 
 /** Below this camera zoom the nav road-name pass does not run (see the pass). The nav camera's own
- *  floor is 15.5 and the callouts fade in from 15, so nothing is lost. */
+ *  floor is 15 on a full screen and the callouts fade in from there, so nothing is lost; a
+ *  picture-in-picture window, which sits under it, has no room for them. */
 private const val NAV_LABEL_PASS_MIN_ZOOM = 14.6
 /** Below this camera zoom the voice search's retry reads no street names from the map (see
  *  [streetNamesNear]). */
@@ -8695,7 +8715,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                     ).apply { minZoom = minZ }
             style.place(bubble, underCamera)
         }
-        // The nav camera's zoom is SPEED-SCALED (z18 crawling -> z15.5 at highway speed), so a
+        // The nav camera's zoom changes with the road and the turn (DriveCamera), so a
         // hard minZoom cut made the whole cross-street tier pop in/out at once as speed crossed
         // the boundary (user drive 2026-07-16). A zoom-interpolated opacity fades the tier over
         // ~half a zoom level instead; the layer arms slightly below the fade so tiles/placement
@@ -8720,8 +8740,8 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     // motorway..secondary crossings, town speed fades the rest in.
     layer(NAV_ROADLABEL_LAYER, "major", 14f)
     // Minor tier from z15 (2026-07-21, user: cross-street bubbles should show at highway speed
-    // too) - the nav camera's speed-scaled zoom bottoms out at ~15.8, so the old z16.2-16.8 fade
-    // kept minors invisible above ~town speed. The include-list filter (<= 60 crossing names) and
+    // too) - the nav camera sits at 15.45 on a fast road and 16.05 in town, so the old z16.2-16.8 fade
+    // kept minors invisible. The include-list filter (<= 60 crossing names) and
     // the fat textPadding keep placement bounded, so the per-frame collision cost stays tame.
     layer(NAV_ROADLABEL_MINOR_LAYER, "minor", 15f, fade = 15.2f to 15.7f)
     // Passed callouts fade out here (see applyNavLabelProgress). It never takes part in collision:
@@ -9911,17 +9931,18 @@ private fun ambientLabelField(sooner: Int): Expression {
  * on a tilted drive the far part of the view loads at lower detail (tile LOD), so every tile
  * there lost its houses, and they came and went a tile at a time ahead of the car (user drive
  * 2026-12-02). While [navBuildingFloor] is set the layers take tiles from
- * [NAV_BUILDING_TILE_FLOOR] up and stay hidden below camera zoom 16 by their opacity instead,
- * so what the camera shows is unchanged. The basemap's building data is all from zoom 14 tiles
+ * [NAV_BUILDING_TILE_FLOOR] up and are hidden by their opacity instead, from the camera's zoom
+ * ([NAV_BUILDING_FADE_FROM]). The basemap's building data is all from zoom 14 tiles
  * either way (overzoomed past 14), so the lower tiles carry the same houses.
  */
 @Volatile internal var navBuildingFloor = false
 private const val NAV_BUILDING_TILE_FLOOR = 14f
 private const val BUILDING_MIN_ZOOM = 16f
 
-/** On a drive the footprints fade over the half zoom under [BUILDING_MIN_ZOOM]: the drive camera
- *  zooms out to [NavFraming.ZOOM_FLOOR] at speed, and a step at 16 dropped every house at once. */
-private const val BUILDING_FADE_FROM = 15.5f
+/** On a drive the footprints fade in over these zooms, all of them closer than the drive camera's
+ *  own ([DriveCamera]): there the map is roads, as Google's is. A pinch in shows them. */
+private const val NAV_BUILDING_FADE_FROM = 16.6f
+private const val NAV_BUILDING_FULL = 17.1f
 
 /** The footprint overlay gate's verdict fades in and out over this long. */
 private const val OVERLAY_FADE_MS = 400L
@@ -9933,7 +9954,7 @@ private fun buildingOpacity(overlay: Boolean): Expression = when {
     overlay && overlayGateHidden -> Expression.literal(0f)
     navBuildingFloor -> Expression.interpolate(
         Expression.linear(), Expression.zoom(),
-        Expression.stop(BUILDING_FADE_FROM, 0f), Expression.stop(BUILDING_MIN_ZOOM, 1f),
+        Expression.stop(NAV_BUILDING_FADE_FROM, 0f), Expression.stop(NAV_BUILDING_FULL, 1f),
     )
     ZoomFades.on() -> ZoomFades.rise(BUILDING_MIN_ZOOM)
     else -> Expression.literal(1f)
@@ -10893,6 +10914,7 @@ private class NavPuck {
     var speedAtAccept = 0.0       // kalman speed when the last fix was ACCEPTED — sizes the snap
                                   // look-ahead through an outage (the live model decays to ~0
                                   // exactly when the resume fix needs the window big)
+    val driveCam = DriveCamera()
     val framer = NavFramer()      // where the camera puts the arrow, and the zoom's pull-back (NavFraming)
 }
 

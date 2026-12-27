@@ -4732,16 +4732,29 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   acceleration, so these runs give the speed model nothing between fixes; in a car the
   accelerometer does (Position and speed). The same runs stopped the arrow 4 to 6 m past the car
   at the light, before the stop settle (Position and speed).
-- Zoom runs from 18.5 at a standstill to 15.8 at 30 m/s, on a speed eased over 0.6 s, less the
-  framing's pull-back (below). A pinch sets an override that a pan or Re-center clears. With
-  "Zoom to the next turn" on (Settings > Navigation, off by default) the zoom is the lesser of
-  that and the zoom that frames the next maneuver (Framing, below).
-- Tilt wants 55 degrees heading-up (0 north-up, or the angle a two-finger tilt set), capped by
+- `DriveCamera` holds three views steady between changes, subject to framing below.
+  - City uses `ZOOM_CITY` (16.05), tilted, with about 1 km between arrow and turn card.
+  - Fast roads use `ZOOM_FAST` (15.45), tilted. Ease speed over 0.6 s. Enter at
+    `FAST_IN_MPS` (22.5 m/s) and exit below `FAST_OUT_MPS` (17 m/s).
+  - Heading-up turns use `ZOOM_TURN` (16.4) and `TILT_TURN_DEG` (25°) from `NEAR_S` (20 s) before
+    the maneuver, clamped to 200–500 m. Keep that maneuver as speed drops until distance exceeds
+    `NEAR_KEEP` (1.3) times the entry distance. Zoom out to fit it below the card, down to road zoom.
+- City and turn share an integer zoom so MapLibre avoids repeating tile layout at each stop and
+  start. Reference measurements from Google Maps 25.36 in Davis (1080 × 2400 px, 420 dpi emulator,
+  known corner distance) gave zoom 16.16 and tilt 53° at 1,100–590 m, 16.36 and 20.5° at 380–90 m,
+  arrow 80.4% down. An I-80 exit 4.5 km ahead at 29 m/s appeared above the card at about z15.45.
+- Walking and cycling use `DriveCamera.closeZoom` (18.5 stopped to 15.8 at 30 m/s). `driveWide` 0
+  restores this speed-based zoom, old arrow height and old picture-in-picture for drives. Dials
+  `driveZoomCity`, `driveZoomFast`, `driveZoomTurn` set zooms. `driveTurnView` 0 skips the turn view.
+- A pinch overrides zoom until a pan or Re-center. "Zoom to the next turn" (Settings > Navigation,
+  default off) takes the lesser of the view zoom and the maneuver fit (Framing).
+- Tilt targets 55° heading-up, 25° for turns, 0° north-up or the user's two-finger setting, capped by
   `navTiltCap` at a zoom the user pinched to: the whole tilt from `NAV_TILT_FULL_ZOOM` (15) in,
   flat from `NAV_TILT_FLAT_ZOOM` (12.5) out, linear between. MapLibre holds the pitch under a
   ceiling that follows the top padding (`TransformState::getMaxPitchForEdgeInsets`): with the
-  arrow's pad of 0.45 the drive camera sits at 52.6 degrees on a 1080 x 2340 px, 2.75x screen
-  (two simulated drives, 400 seconds each), and about 48.5 at 546 dpi. The ticker records that
+  arrow's pad of 0.45 the camera sits at 52.6 degrees on a 1080 x 2340 px, 2.75x screen
+  (two simulated drives, 400 seconds each), and about 48.5 at 546 dpi. A drive's lower arrow gives
+  a larger pad and a lower ceiling: 50.8 degrees at 0.573. The ticker records that
   ceiling the first time the eased tilt sits 0.3 degrees above the camera (`navTiltCeiling`,
   cleared when the drive ends), and the turn framing below uses it. The cap is applied during the
   pinch itself (`onZoom`), where the follow ticker stands aside, and by the ticker after it.
@@ -4749,8 +4762,8 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   of it. Pixel 4a, San Francisco, eight zoom sweeps between z16.7 and z10.6 in a drive:
   4,195 frames and 16 stalls over 250 ms (longest 943 ms) uncapped, 5,178 frames and none
   (longest frame 148 ms) capped, 5,554 flat. Without Zoom to the next turn the camera's own
-  zoom stays at 15.5 or above, so only a pinch meets the cap; with it the zoom to a far turn
-  meets it too (`NavFraming.tiltAt`).
+  zoom stays at 15 or above on a full screen, so only a pinch meets the cap; with it the zoom to a
+  far turn meets it too (`NavFraming.tiltAt`).
 - Cosmetic eases take `dtEase`, the frame time capped at `0.065 x replaySpeedup` s. Integration
   keeps the real time. Uncapped, one long frame moves an ease 45 to 70 percent of its error.
 - A two-finger move is a pan only after `TWO_FINGER_PAN_DP` (44 dp) of travel with no tilt or
@@ -4832,9 +4845,11 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
 #### Framing
 
 `ui/map/NavFraming` places the arrow and sets the zoom's pull-back from the map the drive's chrome
-leaves visible. At the default display and font size the frame is unchanged.
+leaves visible. At the default display and font size there is no pull-back.
 
-- The arrow sits at a top padding of `DEFAULT_PAD` (0.45 of the map height, 72.5 percent down).
+- The arrow rests at a top padding of `DRIVE_PAD` (0.6 of the map height, 80 percent down) in a
+  drive on an upright map and in picture-in-picture, and at `DEFAULT_PAD` (0.45, 72.5 percent down)
+  on a walk or a ride and in landscape.
   It rises until what hangs under its point clears the bottom chrome by `MARGIN_DP` (8 dp), and
   never above `MIN_PUCK_FRAC` (55 percent). Under the point: `ARROW_BELOW_PX` (62 px, the arrow's
   glyph), plus the road-name pill when it is pinned under the arrow.
@@ -4855,7 +4870,8 @@ leaves visible. At the default display and font size the frame is unchanged.
   `REF_TOP_DP` (230 dp) down, or `REF_MIN_AHEAD_FRAC` (a quarter) of the map on a short screen. At
   or above `DEAD_RATIO` (0.8) the zoom is the speed's. At or below `FULL_RATIO` (0.6) it pulls
   back `log2(ratio)` levels, ramping in between, at most `MAX_ZOOM_OUT` (1.5), and never takes the
-  camera's own zoom below `ZOOM_FLOOR` (15.5): lights and stop signs draw from z15.4. A lane strip
+  camera's own zoom below `ZOOM_FLOOR` (15), the lowest with the whole tilt. The same phone's
+  arrow is taken at the same resting height. A lane strip
   and a "Then" tab at default size stay above the dead ratio.
 - The edges are measured where they are drawn into `NavChromeEdges`: the turn card's bottom and
   the speed box with `onGloballyPositioned`, the pill with `onSizeChanged` (the tallest at the
@@ -4865,8 +4881,13 @@ leaves visible. At the default display and font size the frame is unchanged.
   1 dp or more and then hold for `SETTLE_MS` (400 ms), so a bar being dragged or a card animating in
   does not move the camera. The first frame is taken at once. The pad eases like the camera's
   position and the zoom like its zoom.
-- In landscape (the chrome is a left column) and in picture-in-picture nothing covers the arrow's
-  column, and the frame is the default.
+- Landscape uses the default frame because the left column leaves the arrow clear.
+- Picture-in-picture adds `pipZoomOffset` to full-screen zoom, including pinch overrides.
+  Use `log2(window height / last full height)` with `PIP_REF_HEIGHT_DP` (890 dp) as fallback,
+  `PIP_MAX_ZOOM_OUT` (2 levels) maximum pull-back and `PIP_ZOOM_FLOOR` (13.4) minimum camera zoom.
+  Keep full-screen tilt. Zoom turns `PIP_TURN_IN` (1 level) closer, otherwise a junction 100 m away
+  would be only 35 dp from the arrow. Scale the arrow by `PIP_ARROW_SCALE` (0.55) and frame it and
+  the road between the measured card and bottom strip (`NavChromeEdges.pipTopPx` and `pipBottomPx`).
 - On a 1080 x 2340 px, 420 dpi fixture: card bottom at 250 dp, no change. At 546 dpi with the card
   capped at a third of the screen (about 257 dp), the zoom pulls back about 0.8 levels.
 
@@ -4875,9 +4896,9 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
 - Heading-up, the zoom is the lesser of the speed's (its pull-back and `ZOOM_FLOOR` included)
   and the zoom at which the next maneuver's point lands `TURN_MARGIN_DP` (72 dp: room for the
   turn callout, a bubble about 40 dp tall anchored on the corner, up to 60 m past it when a
-  light stands there) under the top
-  chrome's edge: the turn card's bottom as the framer adopted it, the top of the map in
-  landscape, in picture-in-picture and with no card. The tilt it frames for is the one the
+  light stands there; `PIP_TURN_MARGIN_DP`, 20 dp, in picture-in-picture, which has no callout)
+  under the top chrome's edge: the turn card's bottom as the framer adopted it, the top of the map
+  in landscape and with no card. The tilt it frames for is the one the
   camera holds (`navTiltCeiling` above, else the wanted 55). Never below the floor: the user's
   pick under Navigation (`ZoomToTurn.floor`, 12, 10 or 8), else the `turnZoomMin` dial, else
   `ZOOM_TURN_MIN` (12). The zoom eases like the speed zoom
@@ -4929,9 +4950,7 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   holds and eases on; the start cut and the cut back from far out put the arrow in the middle and
   let it slide in. A switch back to heading-up eases it to nothing, and the drive's end resets the
   padding to zero as before.
-- Landscape and picture-in-picture have no slide: the framer counts nothing as covering the map
-  there (above), so there is no measured room to slide in, and the picture-in-picture window is too
-  small for the arrow to move in.
+- Landscape has no measured space for a slide. Picture-in-picture is too small for one.
 - On the fixture with the card at 230 dp, the bar 140 dp above the bottom and a 40 dp pill under
   the arrow, at 30 m/s (z15.8): the arrow's middle place is 491 dp down with 189 dp of room up, 213
   down and 158 to each side. A turn 1 km north slides it 160 dp down and frames at z14.38 (z13.50
@@ -5430,9 +5449,9 @@ drops every layer whose minzoom is above it. Two follow from that:
   (`applyBuildingFloor`), so the far tiles keep their houses. At minzoom 16 they came and went a
   tile at a time ahead of the car. On the emulator with the drive's tiles forced three levels
   down (`lodShift -3`) the houses were gone before and drawn as at full detail after. Their
-  opacity ramps from 0 at camera zoom 15.5 (`BUILDING_FADE_FROM`) to 1 at 16, where the drive
-  camera zooms out at speed (`NavFraming.ZOOM_FLOOR` 15.5): a step at 16 dropped every house in
-  one frame. Outside guidance the layers keep minzoom 16 and full opacity.
+  opacity rises from 0 at z16.6 (`NAV_BUILDING_FADE_FROM`) to 1 at z17.1 (`NAV_BUILDING_FULL`).
+  Buildings reappear on pinch beyond the automatic drive views (4.7). Outside guidance they fade
+  in from minzoom 16 (`ZoomFades`, 6.3).
 
 #### Work beside the map
 
@@ -5704,8 +5723,8 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   per approach, and at 30 m a wide four-way drew two lights.
 - Icon size runs from 0.98 at z15.5 to 1.95 at z19.
 - The browse map fetches them from z16 and draws them from `CONTROLS_BROWSE_SHOW_ZOOM` (z19).
-  Navigation draws from z15.4, just under the camera's 15.5 floor (`NavFraming.ZOOM_FLOOR`).
-  With Zoom to the next turn the camera goes as far out as z12, where they do not draw.
+  Navigation draws from z15.4, below `DriveCamera.ZOOM_FAST` (15.45). A large display setting,
+  picture-in-picture or Zoom to the next turn can move the camera farther out and hide them.
 - A level crossing or hump within 25 m of a light or stop sign is drawn offset down and left
   (`CONTROL_NUDGE_PROP`). Camera badges nudge up and right.
 - During a drive the light or stop sign that the next turn's blue callout shows is left out of the
@@ -5877,16 +5896,17 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - Clearance runs from the route to the bubble's anchor, the tip of its tail. The chip is wider
   than the anchor, so the gap on screen is under `NAV_XLABEL_CLEAR_M` (44 m). Below
   `NAV_XLABEL_MIN_CLEAR_M` (26 m) no callout is drawn.
-- Those meters (offset, clearance, its floor, the furniture gap) fit the screen at town speed,
-  about zoom 17.5. At fixed meters the camera's zoom-in before a turn or at a stop pushes the
+- Those meters (offset, clearance, its floor, the furniture gap) fit the screen up to about zoom
+  17.5. At fixed meters a zoom closer than that, a pinch's or a walk's, pushes the
   bubbles off the screen's sides. Google Maps, on the same Davis streets, keeps its gray street
   bubbles right beside the route at every zoom.
 - The meters are multiplied by a level picked from the camera's zoom (`XLabelScale`): `LEVELS`
   1, 0.7 and 0.5 for `ZOOMS` 17.5, 18.0 and 18.5, about 2^(17.5 - zoom); 1 below 17.5 and 0.5
   above 18.5. The level changes only after the zoom has stayed `MARGIN` (0.15) past the
   midpoint to another level for `SETTLE_MS` (1.5 s). It then takes the level nearest the zoom,
-  so braking to a stop goes from 1 to 0.5 in one move.
-- The drive zoom rides with speed across these levels (18.5 at a stop, 17.3 at 13 m/s, 4.7), and
+  so a walk that comes to a stop goes from 1 to 0.5 in one move.
+- A drive's own views all lie under these levels. A walk's or a ride's zoom rides with speed across
+  them (18.5 at a stop, 17.3 at 13 m/s, 4.7), and
   every new scale places every bubble again, which MapLibre fades in as new symbols. A scale
   that followed the zoom, placed again on each 0.08 of change, did that 19 to 27 times on a
   four-minute town trace (`XLabelScaleTest`: the speed drifting between 4 and 12 m/s with swings
@@ -11088,7 +11108,8 @@ reuses it.
   Everything after the map call is inside one `if (!pipUi)` gate. The map's
   compass and all gestures are off in PiP, because the system's taps on the window reach the map
   as gestures and detach the follow camera. No PiP while a car session is up
-  (`CarBridge.liveState`): the phone's map would render beside the car's. A window already open
+  (`CarBridge.liveState`): the phone's map would render beside the car's. The camera draws the full
+  map's drive small, between the card and the strip (4.7, Framing). A window already open
   when a session starts stays and shows the car card's compact form (10.6). Both PiP layouts name
   the turn by the road it enters (`pipRoad`): `Maneuver.road`, shortened, as the card and the
   voice name it, else the route number. Off the route both lead as the turn card does
@@ -13042,6 +13063,11 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
 | `driveCameraShare` | 0.25 | 0 to 1 | remote+adb | `DriveOptions.kt` | the most a Drive options camera replan's pick may add, as a share of the fastest answer's time; the lesser of this and `driveCameraMaxS` counts |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
+| `driveTurnView` | 1 | switch | remote+adb | `DriveCamera.kt` | 0 keeps the drive camera in its city or fast-road view up to the turn (4.7, Nav camera); read every frame |
+| `driveWide` | 1 | switch | remote+adb | `DriveCamera.kt` | 0 gives a drive the close zoom that follows the speed, the arrow at 72.5 percent and picture-in-picture at the full map's zoom (4.7, Nav camera); read every frame |
+| `driveZoomCity` | 16.05 (`ZOOM_CITY`) | 13 to 19 | remote+adb | `DriveCamera.kt` | the drive camera's city zoom; read every frame |
+| `driveZoomFast` | 15.45 (`ZOOM_FAST`) | 13 to 19 | remote+adb | `DriveCamera.kt` | the drive camera's fast-road zoom; read every frame |
+| `driveZoomTurn` | 16.4 (`ZOOM_TURN`) | 13 to 19 | remote+adb | `DriveCamera.kt` | the drive camera's zoom near the next turn; read every frame |
 | `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
 | `exitEarlyM` | 3200 (`EXIT_EARLY_M`) | 1600 to 5000 | remote+adb | `VoiceDials.kt` | meters before the exit the two-mile line is said |
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
@@ -13297,7 +13323,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnCardGlyphDp` | 16 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
 | `turnCardScale` | 1.3 (`TURN_CARD_SCALE`) | 0.8 to 1.8 | remote+adb | `VelaMapView.kt` | the size of the turn's street callout with a light or stop sign, name and sign included, against the plain blue bubble (4.9, Street callouts); read when the callout is drawn |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
-| `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
+| `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
 | `ukEnglish` | 1 | switch | remote+adb | `RegionRules.kt` | on a phone whose region is GB, English says yards and "a quarter of a mile", the card and the car show yards, and a numbered exit is said as its junction (4.6); 0 says feet and exits as in the US |
 | `unlocatedPlaces` | 1 | switch | remote+adb | `SearchParser.kt` | a business with no address and no country, and a phone or a website, hides its address: no pin, no distance, no Directions (3.2, Shape rules); 0 keeps Google's stand-in point |
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |

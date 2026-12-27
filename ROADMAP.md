@@ -748,9 +748,11 @@ Each says what a check would look at. Take one off the list when it has been see
   3.7, 4.7; issue #1536): a mock drive in Munich on an emulator that missed its exit three times. Not
   yet seen on a drive: turn the view on, leave the route on purpose, and look for the car, the new
   route and the destination all in view.
-- MapLibre 13.8.1 (SPEC 6). Compare labels on a settled map at z13, z15 and z17, then check a
-  drive, satellite, a downloaded region offline and the car screen's map (`MapSnapshotter`).
-  The emulator drew no text and the first phone comparison had tiles still loading.
+- MapLibre 13.8.1 in place of 13.6.1: unit tests, and light, dark and tilted views and 3D buildings on
+  an emulator whose software graphics draw no map text. On a phone, names, shields and place icons
+  were sharp at z13, z15 and z17, with a few other names chosen than before: look again once the map
+  has settled. Check a drive with the arrow, satellite, a downloaded region with the
+  phone offline, and the car screen's map (`MapSnapshotter`).
 - The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
   Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
   emulator, light and dark, with the missing-voice card staying until answered. Check on a phone
@@ -775,8 +777,16 @@ Each says what a check would look at. Take one off the list when it has been see
   the `waterNamesClear` dial): seen on a Pixel 4a in simulated drives over the American River in
   Sacramento. Check that a name does not blink as the road's edge nears it. The
   car screen still draws them under the roads.
-- The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
-  (SPEC 4.7b, 6.4).
+- The browse map's fades in place of hard zoom edges (SPEC 6.3, `ZoomFades`) and the stepped sort
+  keys (SPEC 5.3, `SymbolSort`): draw calls counted on an emulator. On a phone: a slow pinch from
+  z18 to z12 in a dense city with nothing coming or going in one frame, and the frame rate there
+  before and after.
+- The drive camera's three fixed views and the picture-in-picture framing (SPEC 4.7, Nav camera and
+  Framing, dial `driveWide`): unit tests and simulated Davis drives on an emulator. Check on a drive
+  that the change into and out of the turn view reads well at town speed, that the fast-road view
+  comes on once on a ramp, and that the mini map shows the next turn in time.
+- The houses fading over zoom 16.6 to 17.1 under a pinch, and the footprint overlay fading when its
+  gate flips (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles
   (`XLabelPick`, `XLabelScale`), and the turn bubble beside a light moves 32 dp on screen at stop
   zoom (seen on an emulator). With `lightInBubble` off, a bubble flipped at the screen's edge is

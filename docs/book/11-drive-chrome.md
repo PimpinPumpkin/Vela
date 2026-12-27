@@ -230,9 +230,9 @@ the crossing, or further out, up to 105 m, until its anchor is `NAV_XLABEL_CLEAR
 of the route. A spot within 30 m of a drawn light, stop sign or camera is skipped. With less
 than `NAV_XLABEL_MIN_CLEAR_M = 26` m of room the street gets no callout.
 
-Those meters fit the screen at town speed, about zoom 17.5. The drive camera zooms in as the car
-slows, to 18.5 at a stop, where fixed meters would put the bubbles twice as far out on the
-screen and off its sides. So they shrink in three steps (`XLabelScale`): 1 at zoom 17.5, 0.7 at
+Those meters fit the screen up to about zoom 17.5, which covers a drive's own views. A pinch, or a
+walk's zoom of 18.5 at a stop, goes closer, where fixed meters would put the bubbles twice as far
+out on the screen and off its sides. So they shrink in three steps (`XLabelScale`): 1 at zoom 17.5, 0.7 at
 18.0 and 0.5 at 18.5. A new step places every bubble again, and MapLibre fades a moved bubble in
 as if it were new, so the step changes only once the zoom has stayed 0.15 past the midpoint to
 another step for 1.5 seconds, and then goes to the step nearest the zoom. The zoom's ride with
@@ -349,7 +349,7 @@ merged node sits in the middle of the junction.
 - A light, level crossing or hump counts within `SIGNAL_ON_ROUTE_M = 12` m. Orientation is not
   asked, because a node in the middle of a junction is on two roads.
 
-They draw from z15.4, just under the camera's 15.5 floor, above the route line.
+They draw from z15.4, just under the camera's fast-road zoom, above the route line.
 
 Turn arrows (Settings > Navigation, on by default) are short white arrows with a thin dark
 indigo edge drawn inside the blue line through each turn ahead, 30 m before the maneuver point to
@@ -501,10 +501,24 @@ end of a pinch on a Pixel 4a, so that swap sits behind a test dial, off.
 
 ### The camera
 
-The camera follows the arrow, tilted 55 degrees, with the arrow 72.5 percent down the map. Its zoom
-runs from 18.5 at a standstill to 15.8 at 30 m/s. The bearing eases over 1.6 s for a small error and 0.35 s past 25 degrees, so noise in
-the line does not swing the map. A pinch sets a zoom that holds until a pan or Re-center. The
-camera lets go of the map as soon as a second finger touches it, and a pinch zooms at any speed.
+The camera follows the arrow, with the arrow 80 percent down the map in a drive. It has three
+fixed views (`DriveCamera`), matched to Google Maps' on the same simulated drive:
+
+- In town, zoom 16.05, tilted 55 degrees: about a kilometer of road shows ahead of the car.
+- On a fast road, from 81 km/h until the car is back under 61 km/h, zoom 15.45, tilted the same.
+- Near a turn, zoom 16.4 seen nearly from above (25 degrees), so the junction shows its shape. It
+  comes on 20 seconds before the turn, at least 200 and at most 500 m, and stays until the turn is
+  made.
+
+Between changes the zoom holds still. A zoom that follows the speed crosses a whole zoom level at
+every stop and start, and MapLibre lays out every tile in view again each time. On a walk or a ride
+the zoom does follow the speed, from 18.5 at a standstill to 15.8 at 30 m/s, with the arrow 72.5
+percent down.
+
+The bearing eases over 1.6 s for a small error and 0.35 s past 25 degrees, so noise in
+the line does not swing the map. A pinch sets a zoom that holds until a pan or Re-center. The map
+zooms about the arrow, which stays in its place on screen while the camera goes on following the car.
+Zoomed about the fingers, the map would carry the arrow off the screen. A pinch zooms at any speed.
 The zoom gestures are Vela's own (`MapZoomGestures`): the fingers add to a pending zoom the camera
 takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera). With
 "Smooth zoom" off in Settings > Map they are MapLibre's.
@@ -512,16 +526,16 @@ Pinching out flattens the camera, fully by zoom 12.5, and zooming back in past 1
 again: tilted at 55 degrees, a view of a whole city reaches the horizon and stalled the map for
 up to a second on a Pixel 4a.
 
-The frame follows the chrome (`NavFraming`, SPEC 4.7). At the default display and font size
-nothing changes. With a large display size or large text:
+The frame follows the chrome (`NavFraming`, SPEC 4.7). At the default display and font size only the
+arrow rises, to clear the road-name pill and the bar. With a large display size or large text:
 
 - The arrow rises until the road-name pill under it clears the bar, the pill above the bar, or a
   speed box wide enough to reach under the arrow, by 8 dp. It never goes above 55 percent down.
 - The zoom pulls back by how much shorter the map between the turn card and the arrow is than on
   the same phone at its default size. Above 0.8 of the default nothing changes, so a lane strip or
   a "Then" tab at default size leaves the zoom alone. Below 0.6 the pull-back keeps the same
-  stretch of road in view, at most 1.5 levels and never below z15.5, where lights and stop signs
-  still draw. On a 1080 x 2340 px, 420 dpi phone set to 546 dpi with the card capped at a third,
+  stretch of road in view, at most 1.5 levels and never below z15, where the camera still has its
+  whole tilt. On a 1080 x 2340 px, 420 dpi phone set to 546 dpi with the card capped at a third,
   that is about 0.8 levels.
 - The edges are measured where they are drawn, and a change is taken only once it has held for
   400 ms and moved a dp or more, so dragging the bar or a card animating in does not move the
@@ -613,11 +627,11 @@ background priority were each tried there and gained nothing.
 A drive also hides the basemap's road numbers, which every numbered road in view carried, the
 other carriageway's too. The road you drive gets its own shield on the line instead: 350 m into
 each numbered stretch of 900 m or more, then every 1,600 m, none within 300 m of the stretch's end.
-3D buildings, the traffic raster and the transit line accent are off, and trails, bike routes and
-minor place labels go with them. Far tiles that the tilted camera loads at lower detail keep
-their houses: the buildings take tiles from zoom 14 in a drive and fade in from camera zoom 15.5
-to 16. At their usual minimum of 16 they came and went a tile at a time ahead of the car, and a
-step at 16 dropped every house in one frame.
+3D buildings, the traffic layer and the transit line accent are off, and trails, bike routes and
+minor place labels go with them. The houses go too, at the camera's own zooms: they fade in from
+camera zoom 16.6 to 17.1, for a pinch in. They take tiles from zoom 14 in a drive, so the far tiles
+that the tilted camera loads at lower detail keep them. At their usual minimum of 16 they came and
+went a tile at a time ahead of the car.
 
 All of it holds from Start to the end of the drive (`DriveLive`), through a missed turn and the
 reroute that follows, so nothing pops up at the turn where the driver has to look. A pause puts
@@ -688,7 +702,9 @@ Leaving the app during a drive shrinks it to a 3:4 mini map, which Android 13 an
 expand to 9:16. All chrome is behind one `!pipUi`
 gate. "Turn card in the mini map" (on by default) shows the turn card across the top and the time
 left along the bottom. Off, one bar along the bottom carries the road, the distance to the turn
-and the arrival time. Both name the road the turn enters as the card does, "Russell Blvd" rather
+and the arrival time. The map in it is the full screen's drive drawn small: it covers the same
+stretch of road, up to two zoom levels farther out, with the arrow at 55 percent of its size, and
+the arrow and the road ahead stay between the card and the strip (SPEC 4.7, Framing). Both name the road the turn enters as the card does, "Russell Blvd" rather
 than the route number it also carries, which shows only for a road with no name (`pipRoad`).
 Off the route both say "Rerouting", or "No signal" and where the route is, as the turn card does,
 and show no turn. The compass and all gestures are off in the window, because the system's

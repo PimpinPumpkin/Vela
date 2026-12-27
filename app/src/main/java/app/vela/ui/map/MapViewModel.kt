@@ -11735,7 +11735,7 @@ class MapViewModel @Inject constructor(
         // During NAV the layer is served by the per-route corridor set (issue #248): the moving camera
         // crossed the cached box edge constantly, and the refetch churn against sometimes-dead mirrors
         // blinked the icons in and out. While a corridor set is loaded (key set), viewport refreshes
-        // must neither refetch NOR clear it (the nav zoom floor 15.5 sits under CONTROLS_MIN_ZOOM, so
+        // must neither refetch NOR clear it (the nav camera's fast-road zoom sits under CONTROLS_MIN_ZOOM, so
         // the clear branch below would blank the corridor set at highway speed). A FAILED corridor
         // fetch leaves the key unset and this path keeps running as the fallback.
         if (_state.value.navigating && nav.corridorControlsActive) return

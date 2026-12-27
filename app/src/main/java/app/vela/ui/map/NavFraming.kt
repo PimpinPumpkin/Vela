@@ -16,8 +16,8 @@ import kotlin.math.tan
  * Where the drive camera puts the arrow and how far its speed zoom pulls back, from the part of
  * the map the drive's chrome leaves visible (SPEC 4.7, "Framing").
  *
- * At the default display and font size the frame is the old one: the arrow [DEFAULT_PAD] down
- * (72.5 percent of the map) and the speed's zoom. A large display size or large text grows the
+ * At the default display and font size nothing pulls back: the arrow rests [DRIVE_PAD] down in a
+ * drive and [DEFAULT_PAD] down on a walk, and the zoom is the camera's own ([DriveCamera]). A large display size or large text grows the
  * turn card down and the bottom chrome up. The arrow then rises until what hangs under it (the
  * road-name pill) clears the bottom chrome, and the zoom pulls back by how much shorter the map
  * between the card and the arrow is than on the same phone at default size.
@@ -25,6 +25,11 @@ import kotlin.math.tan
 internal object NavFraming {
     /** Camera top padding as a fraction of the map height at default size: the arrow sits 72.5 percent down. */
     const val DEFAULT_PAD = 0.45
+
+    /** The same for a drive held upright and heading-up: 80 percent down, as Google Maps' (80.4
+     *  measured), which leaves the road ahead that much more of the map. What hangs under the arrow
+     *  still has to clear the bottom chrome, so it usually rests a little higher. */
+    const val DRIVE_PAD = 0.6
 
     /** The arrow never rises above this fraction of the map, whatever sits under it. */
     const val MIN_PUCK_FRAC = 0.55
@@ -58,9 +63,28 @@ internal object NavFraming {
     /** The most the zoom pulls back, in zoom levels. */
     const val MAX_ZOOM_OUT = 1.5
 
-    /** The pull-back never takes the camera's own zoom below this. Lights and stop signs draw from
-     *  z15.4 and the minor street callouts from z15.2. */
-    const val ZOOM_FLOOR = 15.5
+    /** The pull-back never takes the camera's own zoom below this: the last zoom at which it has
+     *  its whole tilt (`NAV_TILT_FULL_ZOOM`). */
+    const val ZOOM_FLOOR = 15.0
+
+    /** In picture-in-picture the camera's own zoom goes down to this. */
+    const val PIP_ZOOM_FLOOR = 13.4
+
+    /** The most picture-in-picture pulls back, in zoom levels. */
+    const val PIP_MAX_ZOOM_OUT = 2.0
+
+    /** Picture-in-picture's turn view is this much closer than the full map's at the same scale:
+     *  a junction 100 m off is otherwise 35 dp from the arrow. */
+    const val PIP_TURN_IN = 1.0
+
+    /** The arrow's size in picture-in-picture, of its size on the full map. */
+    const val PIP_ARROW_SCALE = 0.55f
+
+    /** [TURN_MARGIN_DP] for picture-in-picture, which has no turn callout. */
+    const val PIP_TURN_MARGIN_DP = 20.0
+
+    /** An upright phone's map height, dp, for a drive that was never seen full screen. */
+    const val PIP_REF_HEIGHT_DP = 890.0
 
     /** A change in the measured chrome is adopted once it has held this long, so a bar being
      *  dragged or a card animating in does not walk the camera. */
@@ -105,6 +129,7 @@ internal object NavFraming {
         bottomPx: Double,
         belowPuckPx: Double,
         northUp: Boolean = false,
+        restPad: Double = DEFAULT_PAD,
     ): Frame {
         if (mapHeightPx <= 0.0 || density <= 0.0) return DEFAULT
         val h = mapHeightPx
@@ -116,12 +141,12 @@ internal object NavFraming {
             return Frame(2 * y / h - 1, 0.0)
         }
         val lowest = if (bottomPx > 0.0) bottomPx - belowPuckPx - MARGIN_DP * density else h
-        val defaultY = h * (1 + DEFAULT_PAD) / 2
+        val defaultY = h * (1 + restPad) / 2
         val y = min(defaultY, lowest).coerceAtLeast(h * MIN_PUCK_FRAC)
-        val pad = if (y >= defaultY) DEFAULT_PAD else 2 * y / h - 1
+        val pad = if (y >= defaultY) restPad else 2 * y / h - 1
         val aheadDp = (y - topPx.coerceIn(0.0, y)) / density
         val defaultDp = h / (if (defaultDensity > 0.0) defaultDensity else density)
-        val refAheadDp = max(defaultDp * (1 + DEFAULT_PAD) / 2 - REF_TOP_DP, defaultDp * REF_MIN_AHEAD_FRAC)
+        val refAheadDp = max(defaultDp * (1 + restPad) / 2 - REF_TOP_DP, defaultDp * REF_MIN_AHEAD_FRAC)
         return Frame(pad, zoomOffset(aheadDp / refAheadDp))
     }
 
@@ -133,9 +158,19 @@ internal object NavFraming {
         return (w * full).coerceAtLeast(-MAX_ZOOM_OUT)
     }
 
-    /** The speed's zoom pulled back by [offset], not below [ZOOM_FLOOR] on that account. */
-    fun zoom(speedZoom: Double, offset: Double): Double =
-        max(speedZoom + offset, min(speedZoom, ZOOM_FLOOR))
+    /** The speed's zoom pulled back by [offset], not below [floor] on that account. */
+    fun zoom(speedZoom: Double, offset: Double, floor: Double = ZOOM_FLOOR): Double =
+        max(speedZoom + offset, min(speedZoom, floor))
+
+    /**
+     * Zoom levels to pull back in a picture-in-picture window [heightDp] tall so it reaches as far
+     * ahead as the same drive did on a map [fullHeightDp] tall. The camera's distance follows the
+     * map's height, so a window half as tall one level out is the full map drawn at half size.
+     */
+    fun pipZoomOffset(heightDp: Double, fullHeightDp: Double): Double {
+        if (heightDp <= 0.0 || fullHeightDp <= 0.0) return 0.0
+        return log2(heightDp / fullHeightDp).coerceIn(-PIP_MAX_ZOOM_OUT, 0.0)
+    }
 
     /**
      * The top of the bottom chrome under the arrow's column, in px, 0 when nothing is known: the
@@ -531,6 +566,10 @@ internal object NavChromeEdges {
     /** The turn card's bottom edge, its "Then" tab and lanes included. */
     @JvmField var bannerBottomPx = 0
 
+    /** Picture-in-picture's own chrome: the height of what lies across its top and its bottom. */
+    @JvmField var pipTopPx = 0
+    @JvmField var pipBottomPx = 0
+
     @JvmField var speedTopPx = 0
     @JvmField var speedRightPx = 0
 
@@ -612,10 +651,18 @@ internal class NavFramer {
     private val roomAdopted = FloatArray(10) { Float.NaN }
     private var roomSeenAtMs = 0L
 
-    // [map height dp, density x 100, default density x 100, top dp, bottom dp, below-puck dp, north-up x 100, turn bottom dp]
-    private val cur = FloatArray(8)
-    private val seen = FloatArray(8) { Float.NaN }
-    private val adopted = FloatArray(8) { Float.NaN }
+    /** The adopted frame is a picture-in-picture window's. */
+    var pip = false
+        private set
+
+    /** The upright map's height, dp, as last seen full screen; the reach picture-in-picture keeps. */
+    private var fullHeightDp = 0f
+
+    // [map height dp, density x 100, default density x 100, top dp, bottom dp, below-puck dp, north-up x 100, turn bottom dp,
+    // resting pad x 1000, picture-in-picture's full height dp (0 when not in it)]
+    private val cur = FloatArray(10)
+    private val seen = FloatArray(10) { Float.NaN }
+    private val adopted = FloatArray(10) { Float.NaN }
     private var seenAtMs = 0L
     private var adoptedOnce = false
 
@@ -630,6 +677,8 @@ internal class NavFramer {
         belowPuckPx: Float,
         northUp: Boolean = false,
         turnBottomPx: Float = bottomPx,
+        restPad: Double = NavFraming.DEFAULT_PAD,
+        pipOfDp: Float = 0f,
     ): Boolean {
         if (density <= 0f) return false
         cur[0] = mapHeightPx / density
@@ -640,6 +689,8 @@ internal class NavFramer {
         cur[5] = belowPuckPx / density
         cur[6] = if (northUp) 100f else 0f
         cur[7] = turnBottomPx / density
+        cur[8] = (restPad * 1000).toFloat()
+        cur[9] = pipOfDp
         if (differs(cur, seen)) {
             cur.copyInto(seen)
             seenAtMs = nowMs
@@ -648,18 +699,30 @@ internal class NavFramer {
         if (adoptedOnce && nowMs - seenAtMs < NavFraming.SETTLE_MS) return false
         val f = NavFraming.frame(
             mapHeightPx.toDouble(), density.toDouble(), defaultDensity.toDouble(),
-            topPx.toDouble(), bottomPx.toDouble(), belowPuckPx.toDouble(), northUp,
+            topPx.toDouble(), bottomPx.toDouble(), belowPuckPx.toDouble(), northUp, restPad,
         )
+        val offset = if (pipOfDp > 0f) NavFraming.pipZoomOffset((mapHeightPx / density).toDouble(), pipOfDp.toDouble()) else f.zoomOffset
         seen.copyInto(adopted)
         adoptedOnce = true
         epoch++
-        val changed = abs(f.pad - pad) > 1e-6 || abs(f.zoomOffset - zoomOffset) > 1e-6
+        val changed = abs(f.pad - pad) > 1e-6 || abs(offset - zoomOffset) > 1e-6
         pad = f.pad
-        zoomOffset = f.zoomOffset
+        zoomOffset = offset
+        pip = pipOfDp > 0f
         chromeTopPx = topPx.coerceAtLeast(0f).toDouble()
         chromeBottomPx = turnBottomPx.coerceAtLeast(0f).toDouble()
         return changed
     }
+
+    /** The camera's own zoom [z] as this frame shows it: pulled back, not below the floor. */
+    fun zoomed(z: Double): Double = NavFraming.zoom(z, zoomOffset, if (pip) NavFraming.PIP_ZOOM_FLOOR else NavFraming.ZOOM_FLOOR)
+
+    /** The turn view's zoom [z] as this frame shows it, closer in picture-in-picture. */
+    fun turnZoomed(z: Double): Double = zoomed(z) + if (pip) NavFraming.PIP_TURN_IN else 0.0
+
+    /** [NavFraming.tiltAt] for this frame: a picture-in-picture window is the full map drawn small,
+     *  so it takes the tilt the full map has at the zoom it was pulled back from. */
+    fun tiltAt(zoom: Double, wantedDeg: Double): Double = NavFraming.tiltAt(if (pip) zoom - zoomOffset else zoom, wantedDeg)
 
     /**
      * The zoom that puts the next maneuver ([NavTurnTarget]) [NavFraming.TURN_MARGIN_DP] under the
@@ -677,7 +740,7 @@ internal class NavFramer {
         if (d <= 0f || mapHeightPx <= 0) return Double.NaN
         val groundM = from.distanceTo(target)
         val arrowY = mapHeightPx * (1 + pad) / 2
-        val upDp = (arrowY - chromeTopPx) / d - NavFraming.TURN_MARGIN_DP
+        val upDp = (arrowY - chromeTopPx) / d - if (pip) NavFraming.PIP_TURN_MARGIN_DP else NavFraming.TURN_MARGIN_DP
         if (northUp) {
             // From where the arrow is drawn: slid away from the turn by [slideX], [slideY].
             val ay = arrowY + slideY
@@ -695,16 +758,21 @@ internal class NavFramer {
         return NavFraming.withSide(ahead, groundM, from.bearingTo(target) - headingDeg, halfDp, tiltDeg, heightDp, from.lat)
     }
 
-    /** Reads the measured chrome and calls [update]. In landscape (the chrome is a left column) and
-     *  in picture-in-picture nothing covers the arrow's column. */
-    fun track(nowMs: Long, context: android.content.Context, mapWidthPx: Int, mapHeightPx: Int, barTopPx: Float, northUp: Boolean = false): Boolean {
+    /** Reads the measured chrome and calls [update]. In landscape (the chrome is a left column)
+     *  nothing covers the arrow's column; picture-in-picture has its own card and strip. [wide] is
+     *  the drive camera's ([DriveCamera]): the arrow rests lower on an upright map, and
+     *  picture-in-picture zooms out. */
+    fun track(nowMs: Long, context: android.content.Context, mapWidthPx: Int, mapHeightPx: Int, barTopPx: Float, northUp: Boolean = false, wide: Boolean = false): Boolean {
         val dm = context.resources.displayMetrics
         val d = dm.density
         val defaultD = android.util.DisplayMetrics.DENSITY_DEVICE_STABLE / 160f
-        val clear = mapWidthPx > mapHeightPx || app.vela.ui.PipMode.active.value
+        val inPip = app.vela.ui.PipMode.active.value
+        val clear = mapWidthPx > mapHeightPx || inPip
+        if (!clear && d > 0f) fullHeightDp = mapHeightPx / d
         val mode = app.vela.ui.RoadLabel.mode.value
         val pillH = NavChromeEdges.pillHeightPx.toDouble()
-        val bottom = if (clear) 0.0 else NavFraming.bottomEdge(
+        val pipBar = NavChromeEdges.pipBottomPx
+        val bottom = if (inPip) (if (pipBar > 0) (mapHeightPx - pipBar).toDouble() else 0.0) else if (clear) 0.0 else NavFraming.bottomEdge(
             mapWidthPx.toDouble(), d.toDouble(), barTopPx.toDouble(),
             pillAboveBar = mode == app.vela.ui.RoadLabel.BAR,
             pillHeightPx = pillH,
@@ -712,15 +780,18 @@ internal class NavFramer {
             speedRightPx = NavChromeEdges.speedRightPx.toDouble(),
             arrowHalfPx = (NavFraming.ARROW_HALF_PX * app.vela.ui.PuckStyle.phoneScale()).toDouble(),
         )
-        val below = NavFraming.belowPuck(mode == app.vela.ui.RoadLabel.PUCK, pillH)
-        val top = if (clear) 0 else NavChromeEdges.bannerBottomPx
+        val below = if (inPip) NavFraming.ARROW_BELOW_PX * NavFraming.PIP_ARROW_SCALE.toDouble() else NavFraming.belowPuck(mode == app.vela.ui.RoadLabel.PUCK, pillH)
+        val top = if (inPip) NavChromeEdges.pipTopPx else if (clear) 0 else NavChromeEdges.bannerBottomPx
         // North-up the arrow centers between the card and the bar itself: the pill and the speed
         // box sit under a low arrow, and the middle is clear of both.
         val edge = if (northUp && !clear && barTopPx > 0f) barTopPx.toDouble() else bottom
         clearNow = clear
         if (northUp && !clear) trackRoom(nowMs, d, mapWidthPx, mapHeightPx, top, barTopPx, mode, pillH, below)
         // A north-up turn below the arrow is kept above the bar and the pill over it.
-        return update(nowMs, mapHeightPx, d, if (defaultD > 0f) defaultD else d, top.toFloat(), edge.toFloat(), below.toFloat(), northUp, bottom.toFloat())
+        return update(nowMs, mapHeightPx, d, if (defaultD > 0f) defaultD else d, top.toFloat(), edge.toFloat(), below.toFloat(), northUp, bottom.toFloat(),
+            restPad = if (wide && (inPip || !clear)) NavFraming.DRIVE_PAD else NavFraming.DEFAULT_PAD,
+            pipOfDp = if (wide && inPip) (if (fullHeightDp > 0f) fullHeightDp else NavFraming.PIP_REF_HEIGHT_DP.toFloat()) else 0f,
+        )
     }
 
     /** The north-up slide's room ([NavFraming.SlideRoom]) from the measured chrome, adopted after

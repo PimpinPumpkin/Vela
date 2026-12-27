@@ -4121,6 +4121,14 @@ private fun BoxScope.ClassicDirectionsHost(
  *  launch on Android 14, a silently dead screen on 16). */
 @Composable
 private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
+    // What it covers is reported to the drive camera (NavFramer.track), which keeps the arrow and
+    // the road ahead between the two.
+    androidx.compose.runtime.DisposableEffect(pipUi, app.vela.ui.PipTurnCard.on.value) {
+        onDispose {
+            NavChromeEdges.pipTopPx = 0
+            NavChromeEdges.pipBottomPx = 0
+        }
+    }
     if (pipUi && state.navigating && state.maneuverText.isNotEmpty() && app.vela.ui.PipTurnCard.on.value) {
         PipTurnCardOverlay(state)
     } else if (pipUi && state.navigating && state.maneuverText.isNotEmpty()) {
@@ -4139,7 +4147,7 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         val roadOnly = stopLead?.label ?: next?.let { pipRoad(pipShown(it, state)) }
         val secs = state.nav.remainingDuration
         androidx.compose.material3.Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { NavChromeEdges.pipBottomPx = it.height },
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
@@ -4227,12 +4235,12 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
         androidx.compose.material3.Surface(
             // Flush with the window's edges, no margin or rounding (user 2026-10-03): a rounded card
             // inset 4 dp wasted the mini window's width; the window clips its own corners.
-            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { NavChromeEdges.pipTopPx = it.height },
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val glyph = pipGlyph(lead, next)
@@ -4258,7 +4266,7 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                         else roadOnly ?: pipShown(state.maneuverText, state)
                     if (under != null) Text(
                         under,
-                        style = if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = if (roadOnly != null) 1 else 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
@@ -4272,13 +4280,13 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
         // strip read as a different kind of thing under the green card). The arrival clock is
         // formatArrivalClock, which follows the phone's 12/24-hour setting (Clock24).
         androidx.compose.material3.Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { NavChromeEdges.pipBottomPx = it.height },
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             val secs = state.nav.remainingDuration
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 1.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
