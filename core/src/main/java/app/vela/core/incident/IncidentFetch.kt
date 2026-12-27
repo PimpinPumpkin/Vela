@@ -123,7 +123,7 @@ class IncidentFetch(
 
     private fun parse(feed: IncidentFeeds.Feed, url: String, body: String): List<RoadIncident> = when (feed.format) {
         IncidentFeeds.Format.WZDX -> IncidentParsers.wzdx(body, feed.id, null, now())
-        // Omaha's file carries every street permit of the city, most with no lane impact (2,238 of 2,552 current on 2026-12-27): only closures of a lane or the road are shown.
+        // Omaha's file is mostly the city's street permits, most with no lane impact (2,238 of 2,552 current on 2026-12-27): only closures of a lane or the road are shown.
         IncidentFeeds.Format.WZDX_REGISTRY -> IncidentParsers.wzdx(body, feed.id, null, now()).filter { it.kind != IncidentKind.CONSTRUCTION }
         IncidentFeeds.Format.OPEN511 -> IncidentParsers.open511(body, feed.id, null)
         IncidentFeeds.Format.CASTLE -> IncidentParsers.castleRock(url.substringAfterLast('/'), body, feed.id, null)

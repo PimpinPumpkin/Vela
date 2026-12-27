@@ -5869,7 +5869,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   `WZDX_REGISTRY` feeds (such as Omaha's `wzdx-omaha`) resolve their current public URL at runtime from the
   official US Department of Transportation WZDx Feed Registry (`UsdotWzdxRegistry`, cached 24 hours, keeping only
   active `needapikey=false` HTTPS entries so no query token is stored in the codebase; of the Omaha file only
-  records that close a lane or the road are shown, since it also lists every street permit of the city); every other feed is one
+  records that close a lane or the road are shown, since most of it is street permits with no stated effect on the lanes); every other feed is one
   fixed URL cached whole and cut to the view.
 - Formats: WZDx work zones, Open511, Castle Rock 511, Digitraffic, Transport for London, NSW Live Traffic,
   NZTA, DATEX II (v2 and v3 GML), Quebec, Calgary, South Australia, Western
