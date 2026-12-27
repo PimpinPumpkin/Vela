@@ -2044,8 +2044,9 @@ fun MapScreen(
 
             // The place sheet yields while Street View is up - the pano takes the top half and the
             // bottom half must stay pure map (the pose cone), not a sheet.
-            BottomOverlay.PLACE -> PlaceSheet(
-                place = state.selected!!,
+            BottomOverlay.PLACE -> app.vela.data.OtherSiteInfo.filled(state.selected!!).let { shownPlace -> PlaceSheet(
+                place = shownPlace.place,
+                otherSites = shownPlace.credits,
                 resolving = state.tapResolvingFor != null && state.tapResolvingFor == state.selected?.id,
                 unlinked = state.tapUnlinkedFor != null && state.tapUnlinkedFor == state.selected?.id,
                 sheetKey = state.selected!!.id.let { id -> state.sheetAlias?.takeIf { it.first == id }?.second ?: id },
@@ -2109,7 +2110,7 @@ fun MapScreen(
                     .landscapeColumn(landscapeChrome, sidePanelWidthDp)
                     // Live top edge for the layers button's overlap gate (see placeSheetTopPx).
                     .then(sheetEdge.report),
-            )
+            ) }
 
             // Search results as a BOTTOM sheet, Google-style — same detent family as the place
             // sheet (minimized bar ↔ peek ↔ expanded). Reached only when nothing above matched,
@@ -3571,9 +3572,8 @@ private fun ResultPlaceCard(
                 iconOnly = true, // four labeled pills ran off the card
                 onClick = { onActionShare() },
             )
-            // Menu opens the sheet straight onto its Menu tab (Google's
-            // row-level Menu button). Only when menu photos exist.
-            if (app.vela.ui.place.hasMenuPhotos(place)) {
+            // Menu opens the sheet straight onto its Menu tab (Google's row-level Menu button).
+            if (app.vela.ui.place.menuButtonShown(place)) {
                 ResultActionButton(
                     icon = Sym.List,
                     label = stringResource(R.string.place_tab_menu),
@@ -3640,7 +3640,7 @@ private fun ResultsSheet(
                 onActionMenu = { p ->
                     focusManager.clearFocus()
                     onMenuAsk(p.id)
-                    vm.selectPlace(p)
+                    vm.openMenu(p)
                 },
                 modifier = modifier,
               )
@@ -6532,12 +6532,13 @@ private fun PlaceIconDialog(
 
 /**
  * The parking button, above the locate button. A tap with no spot saves one here. A tap with a
- * spot set opens a small menu (Find my car, Move parking here, Earlier spots, Clear). A long
- * press opens the history. A Surface, not a FAB: the FAB's own clickable takes the press and a
- * long press never fires, so the inner Box owns both gestures.
+ * spot set opens a small menu (Find my car, Move parking here, Earlier spots, Parking nearby,
+ * Clear). A long press opens the history with a spot set, and the menu without one, so "Parking
+ * nearby" is there before anything is saved. A Surface, not a FAB: the FAB's own clickable takes
+ * the press and a long press never fires, so the inner Box owns both gestures.
  *
  * By keys the button is a focus stop and OK is the tap. Keys have no long press here, so with no
- * spot set and a history to open, OK asks which (docs/dpad.md, rule 3).
+ * spot set OK opens the menu, which starts with Save parking spot (docs/dpad.md, rule 3).
  */
 @Composable
 private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkTheme: Boolean, chromeLift: androidx.compose.ui.unit.Dp) {
@@ -6556,7 +6557,12 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
     val onTap = { if (parkingSet) showParkingMenu = true else save() }
-    val onOk = { if (!parkingSet && hasHistory) showParkingMenu = true else onTap() }
+    val nearbyItem: @Composable app.vela.ui.VelaMenuScope.() -> Unit = {
+        // Around the middle of the map; nothing is asked before this is picked.
+        item(stringResource(R.string.parking_nearby), Sym.LocalParking) {
+            showParkingMenu = false; app.vela.ui.place.ParkingNearby.at.value = vm.mapMiddle()
+        }
+    }
     // Settings > Map can hide it (issue #626); a saved spot keeps it, the way back to the car.
     if (app.vela.ui.ParkingButton.on.value || parkingSet) {
         Surface(
@@ -6577,13 +6583,13 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
                     .size(48.dp)
                     .onKeyEvent { ev ->
                         val ok = ev.key == androidx.compose.ui.input.key.Key.DirectionCenter || ev.key == androidx.compose.ui.input.key.Key.Enter
-                        if (ok && ev.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) { onOk(); true } else false
+                        if (ok && ev.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) { showParkingMenu = true; true } else false
                     }
                     .focusable()
                     .pointerInput(parkingSet, state.parkingHistory.size) {
                         detectTapGestures(
                             onTap = { onTap() },
-                            onLongPress = { if (hasHistory) showParkingHistory = true },
+                            onLongPress = { if (!parkingSet) showParkingMenu = true else if (hasHistory) showParkingHistory = true },
                         )
                     },
                 contentAlignment = Alignment.Center,
@@ -6615,19 +6621,23 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
                                 showParkingMenu = false; showParkingHistory = true
                             }
                         }
+                        nearbyItem()
                         item(stringResource(R.string.map_parking_clear), Sym.Delete) {
                             showParkingMenu = false
                             vm.clearParkingSpot()
                             Toast.makeText(context, parkingClearedMsg, Toast.LENGTH_SHORT).show()
                         }
                     } else {
-                        // Reached by keys only: the long press's key path.
+                        // The long press's menu, and what OK opens on a key device.
                         item(stringResource(R.string.map_parking_save), Sym.LocalParking) {
                             showParkingMenu = false; save()
                         }
-                        item(stringResource(R.string.parking_history_title), Sym.History) {
-                            showParkingMenu = false; showParkingHistory = true
+                        if (hasHistory) {
+                            item(stringResource(R.string.parking_history_title), Sym.History) {
+                                showParkingMenu = false; showParkingHistory = true
+                            }
                         }
+                        nearbyItem()
                     }
                 }
             }

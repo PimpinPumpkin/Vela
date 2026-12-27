@@ -71,7 +71,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   attributes).
 - Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
   Google's full page.
-- Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
+- Photos by tab and by dish (Latest, Menu, Food and drink), to the end of the gallery, in a viewer to
+  tap, swipe and zoom through, with who took a photo and when. Save one to the phone or share it.
+- A restaurant's menu as text by section with prices, its menu photos and popular dishes, and what people
+  pay per person.
+- Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
+  people usually stay.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the
@@ -84,6 +89,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
+- Open and closed are judged on the place's own clock, so hours read right for a place in another
+  time zone.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
@@ -140,6 +147,22 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
   way" under half a minute), least detour first.
+- A theme park shows the wait at its rides, from ThemeParks.wiki and Queue-Times.
+- "Parking nearby" shows how many spaces are free in many car parks in Germany, Hong Kong and Singapore.
+- Gas stations in Portugal show the prices they report to the state.
+- Gas stations in Italy, France, Austria, Croatia, Slovenia, Denmark, Chile, Mexico, Australia and New
+  Zealand show the prices of the lists there, with who published them.
+- "Parking nearby" shows what a booked stay costs in the US and Canada, the price of an hour in Paris, and
+  the free spaces in Ghent, Basel, Bologna, Nantes and Strasbourg.
+- Gyms of a few chains and many libraries and museums in Europe show how full they are right now.
+- What a place page lacks (a rating, hours, photos, a phone number) can come from other
+  sites, and their reviews stand below Google's: Wanderlog, Yandex Maps, Tripadvisor, KAYAK, Trip.com,
+  Komoot, Fresha, Naver Map and KakaoMap. The page names the site, and each has a switch.
+- Places without a rating can get one from the sites that know them best: Just Eat, Jalan, Caloo,
+  OpenRice, Firmy.cz, GreatSchools, Medicare's stars, OnTheSnow and SafariBookings.
+- A UK takeaway with no menu from Google gets Just Eat's.
+- Catholic churches show their service times, beaches in Australia today's patrol, water and hazards.
+- A sight without photos shows free pictures from Wikimedia Commons, with their authors.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data, and a city, a
@@ -231,7 +254,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   gets them during the drive, usually within 20 seconds.
 - "How much the voice says": Everything, Brief (each turn once, no street name), or Highway exits
   only (quiet in town; speaks for exits, forks and turns taken at speed).
-- A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
+- A bottom bar with time left, distance and arrival time, read in the destination's own time zone
+  with its name when that differs from the phone's ("12:44 AM PST"). Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
 - Drive options at the top of the step list, one row that opens on a tap and names what is set:
@@ -485,6 +509,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   is and when you parked. "Parking history" keeps past spots. When a drive ends, the arrival card
   offers to save the spot too. "Parking button" off hides the button while no spot is saved, and
   the arrival card stops offering it.
+- "Parking nearby", in the parking button's menu, lists the public garages and lots around the
+  middle of the map, with the walk to each and, where OpenStreetMap knows, the number of spaces and
+  whether it costs money. With no spot saved, hold the button for the menu. A car park's page has
+  the same list around it.
 - "Save where I park" (off by default) saves the spot by itself after a drive: when you walk
   away from the car, when Android Auto disconnects, or when you leave Vela at your destination.
   An option adds the car's Bluetooth disconnecting, with Vela closed too.
@@ -672,5 +700,4 @@ These need a Google sign-in or a Vela server, and Vela has neither.
 - Contributing reviews, photos or map edits.
 - Live location sharing and shared arrival times.
 - A timeline of where you have been.
-- Live busyness. Popular times shows the typical week.
 - Syncing saved places between devices through an account.

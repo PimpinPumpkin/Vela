@@ -23,16 +23,31 @@ import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** What the Search step said. [keptNone] is a remembered "this place has no popular times": the asking ends there. */
+internal class SearchAnswer(val details: PlaceDetails? = null, val keptNone: Boolean = false)
+
+/** Asks under [query], and once more under [shortQuery] after a real miss only. */
+internal suspend fun searchWithRetry(
+    query: String,
+    shortQuery: String?,
+    ask: suspend (query: String, retry: Boolean) -> SearchAnswer,
+): SearchAnswer {
+    val first = ask(query, false)
+    if (first.details != null || first.keptNone || shortQuery == null || shortQuery == query) return first
+    return ask(shortQuery, true)
+}
+
 /**
  * Fetches a place's popular-times histogram through a hidden [WebView].
  *
- * When `searchPopularTimes` is on (default off), reads the week from Google Search's result page
+ * When `searchPopularTimes` is on (the default), reads the week, how busy the place is right now
+ * and how long people stay from Google Search's result page
  * (`Calibration.searchPopularTimesUrl`) via a same-origin fetch from a blank google.com document
  * whenever session cookies already exist (skipping the ~35 subresources of the home-page warm and
  * the full Maps warm). Results are cached per feature id for 7 days on disk ([PopularTimesCache],
  * "none" for 1 day), bare addresses and dropped pins are skipped ([PageResourceRules]), and images,
  * fonts and media are never fetched in the hidden view. Falls back to the Maps `tbm=map` fetch when
- * requested with [popularOnly] false.
+ * the Search page has no week.
  */
 @Singleton
 class WebPopularTimesFetcher @Inject constructor(
@@ -57,19 +72,47 @@ class WebPopularTimesFetcher @Inject constructor(
     /** True while running the Search fetch or navigation: skips script bundles and beacons too. */
     @Volatile private var navLean = false
 
-    /** Rich details for [place] (popular times, plus editorial/owner descriptions when [popularOnly]
-     *  is false), or null on failure or when [place] cannot have popular times. */
-    suspend fun fetch(place: Place, popularOnly: Boolean = false): PlaceDetails? {
+    /**
+     * Rich details for [place] (popular times, plus editorial/owner descriptions when [popularOnly]
+     * is false), or null on failure or when [place] cannot have popular times. [wantLive] asks the
+     * Search page again for a kept week without a live value.
+     *
+     * The steps: the Search page for "name address"; after a miss the same page for "name city"
+     * (a suite or a mall's street number can hide the place); then the Maps search in this view.
+     */
+    suspend fun fetch(place: Place, popularOnly: Boolean = false, wantLive: Boolean = false): PlaceDetails? {
         if (place.name.isBlank()) return null
         val searchOn = searchOn()
         if (searchOn && !PageResourceRules.popularPageWanted(place)) return null
         val query = specificQuery(place)
-        val fromSearch = if (searchOn) fetchSearchPage(place, query) else null
-        if (popularOnly) return fromSearch
+        val search = if (searchOn) {
+            searchWithRetry(query, shortSearchQuery(place)) { q, retry -> fetchSearchPage(place, q, wantLive, skipCache = retry) }
+        } else SearchAnswer()
+        val fromSearch = search.details
+        if (popularOnly) {
+            if (fromSearch != null || search.keptNone) return fromSearch
+            return fetchQuery(place, query)?.takeIf { it.popularTimes != null }?.also { keepTimes(place, it) }
+        }
         val d = fetchQuery(place, query)?.let { m ->
             if (m.popularTimes == null && fromSearch != null) m.copy(popularTimes = fromSearch.popularTimes) else m
         } ?: fromSearch
+        if (fromSearch == null) d?.let { keepTimes(place, it) }
         return d
+    }
+
+    /** A week only the Maps search found replaces the "none" the Search page left, or the next open
+     *  would stop at that "none" and show nothing. */
+    private suspend fun keepTimes(place: Place, d: PlaceDetails) {
+        val fid = place.featureId?.takeIf { it.isNotBlank() } ?: return
+        val times = d.popularTimes ?: return
+        withContext(Dispatchers.IO) { cache.put(fid, times) }
+    }
+
+    /** "name city", or null when the address names no city. */
+    private fun shortSearchQuery(place: Place): String? {
+        val parts = place.address?.split(',')?.map { it.trim() }.orEmpty()
+        val city = parts.drop(1).firstOrNull { it.length >= 3 && it.none(Char::isDigit) } ?: return null
+        return "${place.name} $city"
     }
 
     private suspend fun fetchQuery(place: Place, query: String): PlaceDetails? {
@@ -123,7 +166,7 @@ class WebPopularTimesFetcher @Inject constructor(
         ((AppTune.on("popularPageLean", true) && PageResourceRules.skippable(request)) ||
             (navLean && !request.isForMainFrame && PageResourceRules.navNoise(request.url?.host.orEmpty(), request.url?.path.orEmpty())))
 
-    private fun searchOn(): Boolean = AppTune.on("searchPopularTimes", false)
+    private fun searchOn(): Boolean = AppTune.on("searchPopularTimes", true)
 
     override fun configure(view: WebView) {
         val cm = CookieManager.getInstance()
@@ -168,12 +211,13 @@ class WebPopularTimesFetcher @Inject constructor(
         return if (PopularWarmVerdict.shouldRecheck(v, System.currentTimeMillis(), SessionRotation.sessionStarted(context))) null else v
     }
 
-    private suspend fun fetchSearchPage(place: Place, query: String): PlaceDetails? {
+    /** [wantLive]: a kept week without a live value is asked again; a kept "none" still answers. */
+    private suspend fun fetchSearchPage(place: Place, query: String, wantLive: Boolean, skipCache: Boolean): SearchAnswer {
         val fid = place.featureId
-        if (!fid.isNullOrBlank() && !AppTune.localOn("popularCacheSkip")) {
-            withContext(Dispatchers.IO) { cache.get(fid) }?.let { hit ->
+        if (!skipCache && !fid.isNullOrBlank() && !AppTune.localOn("popularCacheSkip")) {
+            withContext(Dispatchers.IO) { cache.get(fid) }?.takeUnless { wantLive && it.times != null && it.times?.live == null }?.let { hit ->
                 Log.i(TAG, "popular: cache ${if (hit.times != null) "times" else "none"}")
-                return hit.times?.let { PlaceDetails(popularTimes = it) }
+                return SearchAnswer(hit.times?.let { PlaceDetails(popularTimes = it) }, keptNone = hit.times == null)
             }
         }
         val hl = WebReviewsFetcher.reviewsHl()
@@ -186,7 +230,7 @@ class WebPopularTimesFetcher @Inject constructor(
                     ensureWarm()
                     evaluate(script(id, url))
                 }
-                val miss = first.isNullOrEmpty() || (!fid.isNullOrBlank() && !first.contains(fid))
+                val miss = first.isNullOrEmpty() || !popularPageMatchesPlace(first, fid)
                 if (!warmBlank || activeVerdict() != null || !miss || AppTune.local("popularBlankWarm") != null) return@session first
                 // Blank warm missed: compare once against the full home-page warm and persist the verdict for a week.
                 Log.i(TAG, "popular: blank warm page not about the place, retrying with the home page")
@@ -207,7 +251,7 @@ class WebPopularTimesFetcher @Inject constructor(
                     Log.i(TAG, "popular: home-page warm gave no page, check left for later")
                     return@session first
                 }
-                val homeBetter = fid.isNullOrBlank() || second.contains(fid)
+                val homeBetter = popularPageMatchesPlace(second, fid)
                 homeRetry = false
                 val decidedNow = System.currentTimeMillis()
                 val decidedSession = SessionRotation.sessionStarted(context)
@@ -222,13 +266,16 @@ class WebPopularTimesFetcher @Inject constructor(
         // A same-origin fetch can return Google's JS-required shell (`enablejs?sei=`); navigating
         // once in the hidden view lets the page's own script pass the check.
         val shell = raw != null && raw.length < 300_000 && raw.contains("enablejs?sei=") && !SearchPopularTimesParser.hasWeek(raw)
-        val navAsk = shell && AppTune.on("popularNav", true) && PageResourceRules.navWanted(place)
+        val navAsk = shell && AppTune.on("popularNav", true) && PageResourceRules.navWanted(place, wantLive)
         val page = if (navAsk) fetchSearchByNavigation(url, fid) ?: raw else raw
-        val aboutPlace = page != null && (fid.isNullOrBlank() || page.contains(fid)) && !(page === raw && shell)
+        val aboutPlace = page != null && popularPageMatchesPlace(page, fid) && !(page === raw && shell)
         val times = if (page.isNullOrEmpty() || !aboutPlace) null else runCatching { SearchPopularTimesParser.parse(page) }.getOrNull()
-        Log.i(TAG, "popular: search page raw=${raw?.length ?: -1} shell=$shell page=${page?.length ?: -1} aboutPlace=$aboutPlace times=${times != null}")
-        if (!fid.isNullOrBlank() && !page.isNullOrEmpty() && aboutPlace) withContext(Dispatchers.IO) { cache.put(fid, times) }
-        return times?.let { PlaceDetails(popularTimes = it) }
+        Log.i(TAG, "popular: search page raw=${raw?.length ?: -1} shell=$shell page=${page?.length ?: -1} aboutPlace=$aboutPlace times=${times != null} live=${times?.live != null}")
+        // A page asked only for its live value and without a week does not turn a kept week into "none".
+        if (!fid.isNullOrBlank() && !page.isNullOrEmpty() && aboutPlace && (times != null || !wantLive)) {
+            withContext(Dispatchers.IO) { cache.put(fid, times) }
+        }
+        return SearchAnswer(times?.let { PlaceDetails(popularTimes = it) })
     }
 
     private suspend fun fetchSearchByNavigation(url: String, fid: String?): String? {
@@ -241,9 +288,9 @@ class WebPopularTimesFetcher @Inject constructor(
                     load(url, id)
                     while (isPending(id) && System.currentTimeMillis() - t0 < NAV_TIMEOUT_MS - 2_000L) {
                         kotlinx.coroutines.delay(400)
-                        evaluate(popularDomScriptOf(id, fid.orEmpty(), final = false))
+                        evaluate(popularDomScriptOf(id, featureIdTokens(fid), final = false))
                     }
-                    if (isPending(id)) evaluate(popularDomScriptOf(id, fid.orEmpty(), final = true))
+                    if (isPending(id)) evaluate(popularDomScriptOf(id, featureIdTokens(fid), final = true))
                 }
             } finally {
                 navLean = false
@@ -290,16 +337,33 @@ class WebPopularTimesFetcher @Inject constructor(
     }
 }
 
+/** The spellings of a place's feature id a Search page can carry: the id itself, the id without
+ *  leading zeros, and the decimal customer id (the second half). */
+internal fun featureIdTokens(fid: String?): List<String> {
+    val raw = fid?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+    val halves = raw.split(':').map { it.removePrefix("0x").trimStart('0').ifEmpty { "0" } }
+    if (halves.size != 2) return listOf(raw)
+    val decimal = halves[1].toULongOrNull(16)?.toString()?.takeIf { it.length >= 6 }
+    return listOfNotNull(raw, "0x${halves[0]}:0x${halves[1]}", decimal).distinct()
+}
+
+/** Whether [page] is about the place with this feature id; always true without one. */
+internal fun popularPageMatchesPlace(page: String, fid: String?): Boolean {
+    val tokens = featureIdTokens(fid)
+    return tokens.isEmpty() || tokens.any { page.contains(it, ignoreCase = true) }
+}
+
 /** Hands the loaded Search document for request [id] over once it holds the popular-times week
- *  ([SearchPopularTimesParser.MARKERS]) and, when given, the place's feature id. */
-internal fun popularDomScriptOf(id: String, fid: String, final: Boolean): String {
+ *  ([SearchPopularTimesParser.MARKERS]) and one of [fidTokens] (any page when there are none). */
+internal fun popularDomScriptOf(id: String, fidTokens: List<String>, final: Boolean): String {
     fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
     return """
         (function(){
           try {
             var h = document.documentElement ? document.documentElement.outerHTML : "";
-            var f = ${q(fid)};
-            var about = f === "" || h.indexOf(f) >= 0;
+            var f = [${fidTokens.joinToString(",") { q(it) }}];
+            var low = h.toLowerCase();
+            var about = f.length === 0 || f.some(function(t){ return low.indexOf(t) >= 0; });
             var ready = document.readyState !== "loading";
             var week = ${SearchPopularTimesParser.MARKERS.joinToString(" || ") { "h.indexOf(" + q(it) + ") >= 0" }};
             if (ready && about && week) { VelaBridge.onResult(${q(id)}, h.slice(0, 2000000)); return; }

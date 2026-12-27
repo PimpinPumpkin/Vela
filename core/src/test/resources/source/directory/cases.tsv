@@ -1,0 +1,35 @@
+#key	files	name	lat	lng	category	address	phone	rating	best	count	phoneDigits	reviews	firstDate	firstStars	photos	facts
+justeat	bypostcode=justeat_dalchini.json|/reviews=justeat_dalchini_reviews.json	Dalchini	51.49268	-3.1715	Indian restaurant	10 MacKintosh Pl, Cardiff CF24 4RQ, United Kingdom		5	5	412		4	2026-12-06	3.5	0	
+justeat	bypostcode=justeat_osaka.json|/reviews=justeat_osaka_reviews.json	Osaka	51.48128	-3.1979	Japanese restaurant	201 Cowbridge Rd E, Cardiff CF11 9AJ, United Kingdom		5	5	312		4	2026-12-20	5	0	
+justeat	bypostcode=justeat_fat_hippo.json|/reviews=justeat_fat_hippo_reviews.json	Fat Hippo Leeds	53.79574	-1.54452	Hamburger restaurant	22 Boar Ln, Leeds LS1 6EA, United Kingdom		4	5	268		4	2026-12-18	1	0	
+firmy	?q==firmy_supreme.html	Supreme dental	49.21143	16.58965	Dentist	Pod kaštany 2288/15, 616 00 Brno-Žabovřesky, Czechia	+420 722 888 700	90	100	7	420722888700	0			0	
+firmy	?q==firmy_syndenta.html	Syndenta	49.19012	16.58282	Dentist	Hlinky 162/92, 603 00 Brno, Czechia	+420 774 543 525	70	100	12	420543242673	0			0	
+firmy	?q==firmy_facku.html	Hostinec u facků	49.55241	17.31663	Restaurant	Olomoucká 35, 779 00 Olomouc, Czechia		88	100	77	420585393084	0			0	
+caloo	hospitals_autocomplete=caloo_find_tokushima.json|detail/1360000036=caloo_tokushima.html	東洋病院	34.08967	134.51577	病院		+81 88-632-7777	4.6	5	5	0886327777	3	2020-11-29	5	0	
+caloo	hospitals_autocomplete=caloo_find_nagoya.json|detail/1232500030=caloo_nagoya.html|detail/1360000036=caloo_tokushima.html	東洋病院	35.11734	136.86	病院		+81 52-383-1155	3	5	3	0523831155	3	2023-08-31	1	0	
+caloo	hospitals_autocomplete=caloo_find_hatsudai.json|detail/1133102740=caloo_hatsudai.html	初台リハビリテーション病院	35.68637	139.68444	病院			3.2	5	3	0353658500	3	2023-07-23	1.5	0	
+jalan	/kw_=jalan_find_bunka.html|/spt_=jalan_bunka.html	京都府京都文化博物館	35.00949	135.76231	博物館	〒604-8183 京都府京都市中京区高倉通三条上る東片町623-1		4.1	5	306	0752220888	0			0	
+jalan	/kw_=jalan_find_rekishi.html|/spt_=jalan_rekishi.html	京都市歴史資料館	35.01915	135.7676	博物館	〒602-0867 京都府京都市上京区寺町通丸太町上る松蔭町138-1		3.2	5	12	0752414312	0			0	
+jalan	/kw_=jalan_find_manga.html|/spt_=jalan_manga.html	京都国際マンガミュージアム	35.0117	135.75918	博物館		+81 75-254-7414	4.1	5	563	0752547414	0			0	
+openrice	v2/search=openrice_fivestars.json	五星餐廳	22.27853	114.17245	Restaurant	110-116 Jaffe Rd, Wan Chai, Hong Kong		3.2	5	31	85223495689	0			2	
+openrice	v2/search=openrice_paklok.json	百樂餐廳	22.27852	114.17236	Restaurant	Jaffe Rd, Wan Chai, Hong Kong		2.9	5	23	85225278800	0			2	
+openrice	v2/search=openrice_yungkee.json	Yung Kee Restaurant	22.28155	114.15565	Cantonese restaurant	32-40 Wellington St, Central, Hong Kong		3.8	5	884	85225221624	0			0	
+greatschools	search.page=greatschools_find_morey.html|/colorado/=greatschools_morey.html	Morey Middle School	39.73765	-104.97706	Middle school	840 E 14th Ave, Denver, CO 80218		3.4	5	38		3	2025-05-29	5	0	
+greatschools	search.page=greatschools_find_compassion.html|/colorado/=greatschools_compassion.html	Compassion Road Academy High School	39.73224	-104.99148	School	1000 Cherokee St, Denver, CO 80204		5	5	2		2	2018-05-07	5	0	
+greatschools	search.page=greatschools_find_polaris.html|/colorado/=greatschools_polaris.html	Polaris At Ebert Elementary School	39.74957	-104.98217	School	410 Park Ave W, Denver, CO 80205		4.2	5	32		3	2026-03-18	1	0	
+cms	xubh-q36u=cms_northwestern.json	Northwestern Memorial Hospital	41.89458	-87.62155	Hospital	251 E Huron St, Chicago, IL 60611	+1 312-926-2000	5	5		3129262000	0			0	
+cms	xubh-q36u=cms_rush.json	Rush University Medical Center	41.87464	-87.66913	Hospital	1653 W Congress Pkwy, Chicago, IL 60612		5	5		3129425000	0			0	
+cms	xubh-q36u=cms_insight.json	Insight Hospital & Medical Center	41.84682	-87.62252	Hospital	2525 S Michigan Ave, Chicago, IL 60616	+1 312-567-2000	1	5		3125672000	0			0	
+cms	4pq5-n9py=cms_nursing.json	Avantara Lincoln Park	41.9252	-87.663	Nursing home	1366 West Fullerton Avenue, Chicago, IL 60614		2	5		7732489300	0			0	
+onthesnow	/reviews=onthesnow_keystone.html	Keystone Resort	39.6069	-105.9497	Ski resort	100 Dercum Square, Keystone, CO 80435		3.7	5	167		3	2026-03-05		0	
+onthesnow	/reviews=onthesnow_whistler.html	Whistler Blackcomb	50.115	-122.9486	Ski resort	4545 Blackcomb Way, Whistler, BC V8E 0X9, Canada		3.7	5	230		3	2026-01-20		0	
+onthesnow	/reviews=onthesnow_vail.html	Vail Ski Resort	39.6061	-106.355	Ski resort	Vail, CO 81657		3.8	5	237		3	2026-02-04		0	
+safaribookings	safaribookings=safaribookings_serengeti.html	Serengeti National Park	-2.3333	34.8333	National park			4.9	5	595		0			0		TZ
+safaribookings	safaribookings=safaribookings_mara.html	Maasai Mara National Reserve	-1.5061	35.1431	National park			4.8	5	534		0			0		KE
+safaribookings	safaribookings=safaribookings_etosha.html	Etosha National Park	-18.8556	16.3293	National park			4.7	5	144		0			0		NA
+masstimes	Churchs=masstimes_newyork.json	Saint Malachy Catholic Church	40.76037	-73.98604	Catholic church	239 W 49th St, New York, NY 10019						0			0	Sunday: 9 AM, 11 AM; Monday: 8 AM; Tuesday: 8 AM; Wednesday: 8 AM; Thursday: 8 AM; Friday: 8 AM; Saturday: 5 PM
+masstimes	Churchs=masstimes_sydney.json	St Mary's Cathedral	-33.87122	151.21334	Cathedral	St Marys Rd, Sydney NSW 2000, Australia						0			0	Sunday: 7 AM, 9 AM, 10:30 AM (Solemn Choral Mass), 6 PM (Youth mass); Saturday: 9 AM, 12 PM, 6 PM (Vigil Mass); Weekdays: 6:45 AM, 1:10 PM, 5:30 PM
+masstimes	Churchs=masstimes_rome.json	Santi Vitale, Valeria, Gervasio e Protasio Martiri	41.89971	12.4909	Catholic church							0			0	Sunday: 9:30 AM (Except August), 11:30 AM (Except August), 4 PM, 6:30 PM; Thursday: 4 PM (Except July and August); Saturday: 8 AM, 6:30 PM; Weekdays: 8 AM (Except August), 6:30 PM
+beachsafe	map/beaches=beachsafe_bondi.json	Bondi Beach	-33.89119	151.27667	Beach							0			0	Patrolled today 6 AM–7 PM; Water 22 °C; Toilets; Parking
+beachsafe	map/beaches=beachsafe_clovelly.json	Clovelly Beach	-33.91362	151.26662	Beach							0			0	Patrolled today 7 AM–7 PM; Water 22 °C; Toilets; Parking
+beachsafe	map/beaches=beachsafe_goldcoast.json	Kurrawa Beach	-28.03121	153.43619	Beach							0			0	Patrolled today 7:30 AM–6:30 PM; Water 27 °C; Hazard: Strong Currents; Toilets; Parking; Dogs allowed
