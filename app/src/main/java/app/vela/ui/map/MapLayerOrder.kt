@@ -48,6 +48,13 @@ object MapLayerOrder {
     const val SATELLITE = "vela-sat"
     const val SATELLITE_ROADS = "vela-sat-roads"
 
+    /** What is placed before every road shield, station sign, landmark picture and place pin, as on Google's map, bottom to top:
+     *  towns, cities, the national capital and countries, each giving way to the ones after it, and over them the search results. */
+    val NAMES_ON_TOP = listOf(
+        "label_town", "vela-gname-town", "label_city", "vela-gname-city", "label_city_capital",
+        "label_country_3", "label_country_2", "label_country_1", MARKERS,
+    )
+
     /** The route line's pieces, each with an outline under it (`<id>-ol`). */
     val ROUTE_PIECES = listOf(
         ROUTE, "vela-route-tail", "vela-route-tail-b", "vela-route-ahead", "vela-route-ahead-b",
@@ -171,6 +178,8 @@ object MapLayerOrder {
         Group("shields", 115, BASEMAP_SHIELDS.toSet()),
         Group("exit numbers", 115, setOf(EXIT_SHIELD)),
         Group("place labels", 120, setOf("airport"), listOf("label_", "place_")),
+        // Where Liberty's style has them, and up to under the location dot once [namesOnTop] has lifted them.
+        Group("big names", 120, NAMES_ON_TOP.toSet() - MARKERS, highest = 183),
         // MapLibre's own, for the annotation API Vela does not use; added with the style.
         Group("MapLibre annotations", 125, prefixes = listOf("org.maplibre.annotations.")),
         Group("house numbers", 130, setOf("vela-housenumber"), listOf("vela-addr-")),
@@ -183,7 +192,7 @@ object MapLayerOrder {
         // Towns, waters, stations and car parks off Google's tiles, on and beside its pins.
         Group("Google's names", 160, prefixes = listOf("vela-gname-")),
         Group("open places", 165, prefixes = listOf("vela-places-")),
-        Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
+        Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start"), highest = 183),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
@@ -309,6 +318,19 @@ object MapLayerOrder {
         if (top < 0) return null
         val move = layers.take(top).filter { it.id in WATER_LABELS }.map { it.id }
         return if (move.isEmpty()) null else WaterLift(layers[top].id, move)
+    }
+
+    /** The layers of [NAMES_ON_TOP] to take out and put back at [to], in this order. */
+    class Raise(val to: Slot, val move: List<String>)
+
+    /** The higher symbol layer places first, so [NAMES_ON_TOP] go up right under the location dot; null when they stand there. */
+    fun namesOnTop(stack: LayerStack): Raise? {
+        val ids = stack.layers.map { it.id }
+        val move = NAMES_ON_TOP.filter { it in ids }
+        val dot = "vela-me-accuracy".takeIf { it in ids }
+        val under = if (dot == null) ids else ids.subList(0, ids.indexOf(dot))
+        if (under.takeLast(move.size) == move) return null
+        return Raise(dot?.let { Slot.Below(it) } ?: Slot.Top, move)
     }
 
     fun hillshade(stack: LayerStack): Slot =
