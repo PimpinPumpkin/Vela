@@ -232,8 +232,8 @@ class OtherSites @Inject constructor(private val places: PlaceSources, private v
             val need = missing(p, photos = wantsPhotos() && !state.value.photosLoading)
             if (need.isEmpty()) SourceLog.skipped("details", p.category, listOf("all=nothing is missing"))
             else details(p, need)
-            // Only Just Eat has menus (food places in the UK), and it is asked only where Google, having fallen short, gave none.
-            if (p.menu.isEmpty() && (p.reviewCount == null || GoogleStanding.limited.value)) details(p, setOf(SourceNeed.MENU))
+            // Only Just Eat has menus (food places in the UK), and it is asked only where Google, off or having fallen short, gave none.
+            if (p.menu.isEmpty() && (GoogleFree.on.value || p.reviewCount == null || GoogleStanding.limited.value)) details(p, setOf(SourceNeed.MENU))
             details(p, setOf(SourceNeed.FACTS)) // no request unless it is a church or an Australian beach
             if (SourceNeed.PHOTOS in need && OtherSiteInfo.of(id)?.details.orEmpty().none { it.photos.isNotEmpty() }) details(p, setOf(SourceNeed.PHOTOS), only = "commons")
             untilTop()
