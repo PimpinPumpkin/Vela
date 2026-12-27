@@ -71,7 +71,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
-- Reviews with reviewers' photos, a star breakdown and the owner's replies. Search them, filter by
+- Reviews with reviewers' photos, a star breakdown and the owner's replies under the business's logo. Search them, filter by
   stars or by what they talk about, and sort by newest, highest or lowest. The original of a
   translated review is one tap away. "All reviews" opens Google's full page.
 - "More" opens a review as a page of its own, with its scores for food, service and the like, the

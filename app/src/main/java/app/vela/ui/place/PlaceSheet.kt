@@ -743,6 +743,7 @@ fun PlaceSheet(
                 oneLine = expandedState.value && !landscapeSheet && tabKeys.size > 1 && tabRowY < bodyY,
                 marked = marked, onSave = if (app.vela.core.search.UnlocatedPlaces.has(place)) null else { { saveMenu = true } }, saveMenu = saveItems,
                 share = { SharePill(place, circle = true) }, onClose = onClose,
+                logo = place.logoUrl.takeIf { landscapeSheet }, // Google draws none beside the name of an upright page
                 modifier = Modifier.pointerInput(singleDetent) {
                     if (!singleDetent) sheetDragGestures(dragBy = { dragSheetBy(it) }, settle = { settleFromVelocity(it) })
                 },

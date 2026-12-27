@@ -686,11 +686,16 @@ private fun OwnerReply(reply: String, review: Review, place: Place, query: Strin
     Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp).height(IntrinsicSize.Min)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(ReviewLook.line(dark)))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(
-                if (place.name.isBlank()) stringResource(R.string.place_review_owner_response) else stringResource(R.string.place_review_owner_name, place.name),
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            review.ownerResponseTime?.let { Text(it, style = ReviewLook.small, color = fine) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OwnerAvatar(place.logoUrl, dark, app.vela.ui.SheetPalette.bg(dark))
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(
+                        if (place.name.isBlank()) stringResource(R.string.place_review_owner_response) else stringResource(R.string.place_review_owner_name, place.name),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    review.ownerResponseTime?.let { Text(it, style = ReviewLook.small, color = fine) }
+                }
+            }
             // On the review's own page the reply is whole too.
             Words(reply, review.ownerResponseOriginal, review.ownerResponseLanguage, query, ink, fine, Modifier.padding(top = 6.dp), startWhole = whole)
         }

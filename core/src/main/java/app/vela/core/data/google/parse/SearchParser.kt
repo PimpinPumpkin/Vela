@@ -309,6 +309,7 @@ object SearchParser {
             actionUrl = field("actionUrl").str()?.takeIf { it.startsWith("http", ignoreCase = true) },
             actionLabel = field("actionLabel").str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 },
             phone = phone,
+            logoUrl = field("logo").str()?.takeIf { it.startsWith("https://") && it.contains("googleusercontent") },
             // Open/closed comes from the STATUS TEXT, matched against the request language's
             // keyword table (parseOpenNow) — the same string the user sees, so the color can
             // never contradict the words. The numeric "status codes" pinned 2026-07-03

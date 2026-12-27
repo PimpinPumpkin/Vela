@@ -85,6 +85,8 @@ data class Place(
     val updates: List<PlaceUpdate> = emptyList(),
     val editorialSummary: String? = null,   // Google's one-line description ("Classic burger chain serving…")
     val ownerDescription: String? = null,   // "From the owner" — the business's own longer blurb
+    /** The business's picture (its logo); a listing without one may link to a picture that answers 404. */
+    val logoUrl: String? = null,
     val popularTimes: PopularTimes? = null, // Google's "popular times" histogram
     val similarPlaces: List<SimilarPlace> = emptyList(), // "People also search for"
     val distanceMeters: Double? = null, // filled when searched relative to a point

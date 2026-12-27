@@ -88,6 +88,7 @@ internal fun Modifier.bleed(h: Dp): Modifier = layout { m, c ->
 internal fun PlaceHeader(
     title: String, place: Place, sheetKey: Any?, parked: Boolean, ink: Color, dark: Boolean, oneLine: Boolean, marked: Boolean,
     onSave: (() -> Unit)?, saveMenu: @Composable () -> Unit, share: @Composable () -> Unit, onClose: () -> Unit, modifier: Modifier,
+    logo: String? = null,
 ) {
     val context = LocalContext.current
     var open by remember(sheetKey) { mutableStateOf(false) }
@@ -112,6 +113,7 @@ internal fun PlaceHeader(
                     detectTapGestures(onTap = { open = !open }, onLongPress = { copyText(context, place.name, R.string.place_name_copied) })
                 },
         )
+        PlaceLogo(logo, ink)
         if (onSave != null) Box {
             PlaceHeaderCircle(
                 if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,

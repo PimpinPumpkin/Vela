@@ -420,6 +420,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `updates` | `[1][122][1]` | business posts: text `[1][0][0][0]`, posted epoch `[2][0]`, link `[4][1]`, link label `[4][2]`, photo `[5][0][0]` |
 | `editorialSummary` | `[1][32][1][1]` | |
 | `ownerDescription` | `[1][154][0][0]` | |
+| `logo` | `[1][157]` | the business's picture, a 44 px URL |
 | `statusRich`, `openStatus` | `[1][203][1][4][0]`, `[1][203][1][8][0]` | status text |
 | `status118` | `[1][118][0][3][1][4][0]` | the first department's status text |
 | `hours203`, `hours118` | `[1][203][0]`, `[1][118][0][3][0]` | weekly hours (3.3) |
@@ -1159,6 +1160,9 @@ the page fills it after load, and a small stub sits beside it.
     whole, large up to 500 characters (`PAGE_LARGE_MAX`), the scores and answers in a box, the photos one
     under another at full width with their number, and the owner's reply. X and Back return to the
     list where it was. The owner's reply still unfolds on the card.
+  - The reply carries the business's picture (`Place.logoUrl`, `logo` `[1][157]`, `OwnerAvatar`), a shop on
+    gray where there is none, with a blue tick. In landscape the same logo stands beside the name in the
+    header; upright, Google draws none there. None with "Load photos" off or photos on tap.
   - The answers are Google's guided questions, in its words and language: `[30]` of a Search review and
     `[2][6]` of a Maps feed review, entries `[id, question, ...]` with the group at `[13]`: 1 is the line
     under the stars, 2 a score at `[11][0]`, 3 a pick at `[2][0]` or `[3][0]` or typed words at `[10]`
