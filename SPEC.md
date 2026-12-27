@@ -10409,6 +10409,10 @@ OpenStreetMap's own station objects decide.
   demand. `TransitOrder.byPreference` applies the route preference the planner lacks.
 - Durations Vela formats itself, the planner's included, use the platform's short units in
   every language but English ("6 h 16 min").
+- A question still being answered is joined, and a non-empty answer is reused for
+  `TRANSIT_MEMO_MS` (2 minutes) while the ends, the time, the vehicles and the preference are the
+  same (`transitTrips`): the mode chip's time and the trip list come from one page load. An empty
+  answer is never kept, so a failed load can be tried again.
 - In the chooser an expanded row frames its legs; with none expanded the camera frames the
   trip's own points (start, stops, destination). With the Google-style picker on, the transit
   tab keeps the classic body under the picker's header.
