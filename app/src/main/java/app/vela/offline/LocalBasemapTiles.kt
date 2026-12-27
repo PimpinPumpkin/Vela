@@ -46,21 +46,30 @@ object LocalBasemapTiles : Interceptor {
         if (installed) return
         installed = true
         runCatching {
+            // Tiles go through the keeper, whose downloads run on a client of their own with these hooks.
+            val tiles = okhttp3.OkHttpClient.Builder()
+                .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
+                .addInterceptor(this)
+                .addInterceptor(StreamedPmtiles) // a streamed archive's tiles, read by Vela, not by MapLibre's PMTiles path
+                // After the local hooks: a tile answered from a file or an archive is not proof of a network.
+                .addInterceptor(app.vela.core.net.NetHealth.interceptor)
+                .addInterceptor(app.vela.diag.NetCount) // after the local hook too: only what reaches the network
+                .addInterceptor(ReleaseRedirects) // a release file's signed address, kept between range reads
+                .eventListenerFactory(app.vela.core.net.NetTimes)
+                .build()
+            TileKeeper.inner = tiles
             app.vela.ui.MemoryPressure.register {
+                TileKeeper.clear()
                 if (app.vela.ui.MemoryPressure.isSevere(it)) PmtilesReader.Archive.clearDirectories()
             }
             org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(
-                okhttp3.OkHttpClient.Builder()
+                tiles.newBuilder()
                     .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
-                    .addInterceptor(this)
-                    .addInterceptor(StreamedPmtiles) // a streamed archive's tiles, read by Vela, not by MapLibre's PMTiles path
-                    // After the local hooks: a tile answered from a file or an archive is not proof of a network.
-                    .addInterceptor(app.vela.core.net.NetHealth.interceptor)
-                    .addInterceptor(app.vela.diag.NetCount) // after the local hook too: only what reaches the network
-                    .addInterceptor(ReleaseRedirects) // a release file's signed address, kept between range reads
+                    .eventListener(TileKeeper.events)
+                    .apply { interceptors().add(0, TileKeeper) }
                     .build(),
             )
-        }.onFailure { installed = false; android.util.Log.w("VelaLocalTiles", "could not install the tile hook: ${it.message}") }
+        }.onFailure { installed = false; android.util.Log.w("VelaLocalTiles", "could not install the tile hook: ${it.javaClass.simpleName}") }
     }
 
     @Volatile private var archives: List<Archive> = emptyList()

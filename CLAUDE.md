@@ -479,6 +479,12 @@ signed file the app fetches at launch (SPEC 11).
 - MapLibre holds every HTTP request, with no timeout, while its connectivity receiver says there
   is no network, a request an interceptor would answer included. `MapLibre.setConnected(true)`
   lifts the hold and `setConnected(null)` hands it back to the receiver.
+- MapLibre cancels every tile request it waits for when the zoom crosses a whole level, and past a
+  source's last level it then asks for the same address again. Tile requests go through
+  `TileKeeper`, which keeps the download. A new hook goes on its inner client, not in front of it.
+- MapLibre asks for a tile again only after an `InterruptedIOException`, a `SocketException` or
+  another connection error (`HttpRequestImpl.getFailureType`). An interceptor that throws a plain
+  `IOException` leaves a hole in the map.
 - A `MapSnapshotter` given a JSON style adds the style builder's sources inside its constructor,
   before its native object exists, and the add throws. Write the source into the JSON.
 - The pmtiles path never cold-fetches a tile two or more levels under the camera. A layer

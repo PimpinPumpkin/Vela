@@ -25,6 +25,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
 - A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
   Both keep zooming after a quick flick, and a touch stops them.
+- Map tiles a zoom has asked for finish downloading while it goes on, so the map is complete sooner
+  when the fingers lift.
 - A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
   "Smooth zoom" off goes back to the older gestures.
 - The map moves at an even rate under your fingers, and the phone speeds up for it at once.
