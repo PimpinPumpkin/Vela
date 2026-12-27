@@ -130,11 +130,14 @@ object GPlaces {
         val world = (1L shl t.z).toDouble()
         // A landmark's drawing on a place, a system's sign on a station; neither on anything else.
         val picture = if (kind != GNameKind.PLACE && kind != GNameKind.STATION) null else GPictures.of(n.type)?.takeIf { it.landmark == (kind == GNameKind.PLACE) }
+        val far = kind == GNameKind.CITY && t.z <= FAR_TILES
         GPlace(
             kind, when (kind) { GNameKind.STATION -> stationLook(n); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> "" },
             oneLine, lines, local.map { it.text.trim() },
             Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + at[1] / t.extent.toDouble()) / world)))), (t.x + at[0] / t.extent.toDouble()) / world * 360 - 180,
-            n.placeId, n.rank, if (kind == GNameKind.CITY) when { 1815 in n.type -> 3; 1817 in n.type -> 4; 1825 in n.type -> 5; else -> 10 } else 0,
+            // Far out every town has nearly one rank; how well known it is (the style's number) says which name gets the room, and the second size is a step smaller.
+            n.placeId, if (far) n.style else n.rank,
+            if (kind != GNameKind.CITY) 0 else if (1815 in n.type) 3 else if (1817 in n.type) (if (far) 5 else 4) else if (1825 in n.type && !far) 5 else 10,
             n.style - 512 * (31 - t.z),
             n.side,
             (31f - n.style / 512f).takeIf { it in 2f..22f } ?: 0f, // outside that the number is no zoom: entries Google does not draw
@@ -142,6 +145,9 @@ object GPlaces {
             picture?.key.orEmpty(),
         )
     }.sortedByDescending { it.rank }
+
+    /** Up to this tile zoom the towns are ranked by their style's number. */
+    const val FAR_TILES = 9
 
     /** Up to this tile zoom Google draws nothing of a place it steps back: 0 of 9 such landmarks of its stills, 14 of 16 of the others. */
     const val BACK_TILES = 13

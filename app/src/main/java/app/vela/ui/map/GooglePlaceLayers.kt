@@ -1,6 +1,7 @@
 package app.vela.ui.map
 
 import app.vela.core.gtiles.GNameKind
+import app.vela.core.gtiles.GPlaces
 import app.vela.core.model.MapLabel
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -66,6 +67,9 @@ internal object GooglePlaceLayers {
     /** The sort key of a place off Google's tiles. Each value costs an icon, a halo and a text draw in every tile and Google's ranks run from
      *  4 to 23, a dozen half steps in one view. Inside a tile the places already stand in the order of their rank; three bands keep it between tiles. */
     fun sortBand(prominence: Double): Double = if (prominence >= 14.0) 0.0 else if (prominence >= 9.0) 1.0 else 2.0
+
+    /** Far out a town's place in line is the zoom Google shows it from, which its far rank holds: the earlier, the sooner placed. */
+    fun townBand(prominence: Double): Double = 31.0 - kotlin.math.floor(prominence * 1000 / 512)
 
     /**
      * Pins go by [MapLabel.from], the zoom from which Google shows each, not by the tile's rank, which follows the kind of place: on 34 stills beside its tiles
@@ -167,6 +171,7 @@ internal object GooglePlaceLayers {
     fun upload(style: Style, ambient: String, markers: List<MapMarker>, indexProp: String, dark: Boolean): Boolean {
         val src = style.getSourceAs<GeoJsonSource>(SRC) ?: return false
         val named = markers.withIndex().filter { it.value.google != null }
+        val far = (GooglePlaces.painted?.z ?: 99) <= GPlaces.FAR_TILES
         val rest = named.filter { isName(it.value.google!!) }
         if (filled || rest.isNotEmpty()) src.setGeoJson(FeatureCollection.fromFeatures(rest.asReversed().map { (i, m) ->
             val l = m.google!!
@@ -175,7 +180,7 @@ internal object GooglePlaceLayers {
                 addStringProperty("name", l.text)
                 if (l.local.isNotEmpty()) addStringProperty("loc", (if (l.text.isEmpty()) "" else "\n") + l.local)
                 addNumberProperty("rank", l.size)
-                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else sortBand(m.prominence))
+                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else if (far && l.kind == GNameKind.CITY.name) townBand(m.prominence) else sortBand(m.prominence))
                 addNumberProperty(indexProp, i)
                 when (l.kind) {
                     GNameKind.STATION.name -> if (l.look == "terminal") addStringProperty("icon", StationBadges.TERMINAL) else {
