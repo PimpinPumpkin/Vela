@@ -5,6 +5,7 @@ import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape as DpadRoundedCornerShape
@@ -52,6 +54,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -148,10 +151,15 @@ fun SearchBar(
                     )
                 }
             } else {
+                // A tap on the glyph opens search as one on the text does (#1382). Touch only: to keys
+                // it would be a second stop for the same field.
                 Icon(
                     Sym.Search,
                     contentDescription = null,
-                    modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+                    modifier = Modifier
+                        .pointerInput(Unit) { detectTapGestures { fieldArmed = true } }
+                        .fillMaxHeight()
+                        .padding(start = 6.dp, end = 4.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
