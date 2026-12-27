@@ -585,7 +585,14 @@ preview for a search or nearby result (`RoutePreviewCarScreen`), record the plac
 recheck to that point asks for the place too. A car destination from the saved places, the
 recents or a navigation intent carries no feature id and is asked for as a point. An open-router snap through Google's course (the via-snap,
 the stops snap and `nameRoute`) ends where Google's line ends, not at the pin, when that end is
-within `DestinationPlaces.END_MAX_M` (400 m) of it (`DestinationPlaces.routeEnd`).
+the place's (`DestinationPlaces.routeEnd`): within `placeEndMaxM` (5 km) of the pin of a
+destination asked for as a place (`isEnd`). A large place's entrance is far from its pin: the route
+to San Francisco's airport ends on its access road, 1,573 m from the pin. While a drive runs on
+Google's line, or on the open router's route along it, its end is the drive's end (`driveEnd`, set
+at the start and by each adopted route, `NavSession.keepDriveEnd`): the open router, the phone's
+router and Valhalla are asked for that point too, so a route that stands in for Google's goes to
+the same door. Dial `placeEnd`, 0 for the pin and for an entrance no farther than `END_MAX_M`
+(400 m).
 `VelaDirections` logs how far Google's line and each returned route end from the pin.
 
 Not reachable without a key or a login. Each was probed and settled:
@@ -1383,7 +1390,8 @@ and lanes. Nothing goes in where any other step starts within 30 m of the point.
 the road the route is on `AHEAD_M` past the point, so a name change in between is its road and no
 rename, else the road Google's words name. It is worded as LineNamer words Google's keeps: "Keep
 left onto US 50", or "Keep left to stay on I 80" when that is the road the car is on
-(`stayOnForks`). Its lanes are the open router's at that junction: the straight-on step's own,
+(`stayOnForks`). A keep with no road at all is a bare "Keep left", said and shown for as long as
+the approach lasts. Its lanes are the open router's at that junction: the straight-on step's own,
 else those of the junction its route passes straight through nearest the point within `LANE_M`
 (200 m, dial `googleKeepFillLaneM`) along the line and within 15 m of it (`Route.passLanes`:
 OSRM's lanes at a step's `intersections[1..]` where at least two are given and some go the route's
@@ -1570,6 +1578,11 @@ Related corrections:
   (`withCarried`), less one to the name already in effect or a repeat within `RENAME_DUP_M`
   (60 m). The road-name pill reads them (`roadLabelAt`): dropped with their step, a road that
   changed its name partway along a stretch kept the old name on the pill for kilometers.
+- Where a stretch gives way to the open route, a step that knows no road of its own there is on
+  the open route's road from that point (`withRoadFrom`, dial `seamRoad`). A stretch that ends on
+  an on-ramp has a ramp step with no name and the freeway's name belongs to the open router's own
+  ramp step: the pill was blank for the length of the freeway, and Google's keep on it was a bare
+  "Keep right" and not "Keep right to stay on I 80".
 - The stitched steps then run `foldSameRoadMerges`, `foldTurnLanes`, `stayOnForks` and
   `exitTowardNext`, so a rule that reads the step before reads it across a seam too: a stretch's
   first step follows the open router's step.
@@ -1918,7 +1931,8 @@ sees that. The same test decides whether `applyTraffic` maps Google's spans by f
   named turns is lost.
 - The public OSRM `/match` caps at 10 coordinates, so it cannot do this job.
 - Refused when an interior via snapped over `VIA_SNAP_MAX_M` (40 m), when the route ends over
-  `SNAP_REACH_M` (500 m) from the destination, or when it is longer than Google's course times
+  `SNAP_REACH_M` (500 m) from the destination and from where Google's line ends at the place
+  (`DestinationPlaces.reaches`), or when it is longer than Google's course times
   `SNAP_LENGTH_SLACK` (1.05) plus `SNAP_LENGTH_SLACK_M` (400 m).
 - Refused on a spur (`RouteGeometry.spurAt`): at least `SPUR_MIN_M` (80 m) of route that
   advances under `SPUR_PROGRESS_FRACTION` (45%) of the distance traveled along Google's line.
@@ -2128,8 +2142,9 @@ step's line names, its road; a step with no road enters no known road. Its ref i
 its own. By route number when both have one, the same route with the same words after the
 number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80; "I 80 Business", "I 80 BUS" and
 "I 80 Frontage Road" are not), and the step's ref is said when it is that route;
-else by name, case and punctuation aside, and the name is said whole. Only the road the step
-itself enters counts: an exit off the road and a later ramp back onto it keep their words.
+else by name, case and punctuation aside, and the name is said whole, or the number both have on
+an Interstate or a named freeway ("I 5" for Westside Freeway, `instructionRoad`). Only the road
+the step itself enters counts: an exit off the road and a later ramp back onto it keep their words.
 `ForkRouteNamesTest`,
 `HybridRouteTest.aStretchThatStartsWithARampOntoTheRoadTheCarIsOnSaysToStayOnIt`,
 `LineNamerTest.aLinkBackOntoTheSameHighwayIsAKeep`.
@@ -2920,6 +2935,11 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   on Android Auto each had registered both providers. Emulator with a test network provider, a
   drive in Davis: the network provider was asked for the drive's whole length before; after, for
   9 s at the start, again 5 s after the GPS went quiet, and let go 5 s after it came back.
+  Android fixes a request's precision when it is made: one made with only approximate location
+  granted stays approximate after precise is granted (Android 13: a fix every 10 minutes, and no
+  drive could follow it). So while precise is not granted the feed reads the grant every
+  `ASK_AGAIN_MS` (3 s) and makes both requests again once it is, and a request the system refused
+  is retried as often. Diagnostics records a refusal and whether precise location is granted.
 - The map's view model collects `updates()` only while something reads its fixes
   (`liveFixesWanted`): the map on screen (`AppVisibility.foreground`), a drive
   (`NavSession.state.navigating`, so a drive started on the car counts), transit guidance, or a
@@ -2954,6 +2974,16 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     its Doppler velocity: the speed's accuracy along the course (0.5 m/s when the fix has none)
     and speed times the course's accuracy across it (8 degrees when none). Acceleration noise is
     `Q_DRIVE` (4), `Q_STOPPED` (0.2) or `Q_REST` (0.02).
+  - In a car at 5 m/s (`POOR_MIN_MPS`) or faster, a fix whose speed is rated `POOR_SPEED_ACC`
+    (0.8 m/s, dial `poorSpeedAcc`) or worse comes from a receiver that lost its grip, under a wide
+    bridge or a deck of ramps. Its course can be 50 degrees out while rated good to 1 to 3. Its
+    velocity noise is the rated one times `POOR_NOISE` (3, dial `poorSpeedNoise`), across the
+    course at least as much as along it, and the model claims no better a position than the fix's
+    accuracy times `POOR_POS` (1, dial `poorSpeedPos`), so the first good fix after it is taken.
+    Without it the model followed such a course off the road, refused the good fixes that
+    disagreed and set off a reroute. Over 54 recorded drives (52,312 fixes) the moving fixes
+    refused fell from 55 to 19, the worst distance from a poor fix to the driven line from 90 to
+    21 m, and good fixes did not move. Slower than 5 m/s the rule gained nothing.
   - A fix past the 99.9 percent chi-square cut (`GATE`, 13.8) from the prediction is not taken:
     guidance steers with the model's position and `fromFix` is false. Moving, the third in a row
     (`MAX_REJECTED`, 2) re-anchors the model on it, and so does one in the first `WARMUP_S`
@@ -3840,7 +3870,7 @@ REROUTE_STUCK_GRACE_MS       5_000   past deadline plus this, a running job is a
 REROUTE_FINISH_RESERVE_MS    4_000   kept from the deadline for naming and adoption
 REROUTE_NAME_SLACK_MS          500   naming gives up this long before the deadline
 REROUTE_SPEAK_MIN_MS        30_000   "Rerouting" is spoken at most this often
-REACH_TOLERANCE_M              500   an adopted route must end this near the destination
+REACH_TOLERANCE_M              500   an adopted route must end this near the destination, or the drive's own end at the place
 BACK_ON_COURSE_HITS              2   consecutive on-route fixes that discard a reroute
 URGENT_OSRM_TIMEOUT_MS       6_000   the one urgent OSRM call
 URGENT_GOOGLE_GRACE_MS       2_500   urgent wait for Google once OSRM answered
@@ -4356,7 +4386,7 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   the drive's own time as before.
 - Different course, with traffic: the road being driven is read from Google's own alternate in
   the same reply that keeps to it (`NavSession.onCourseAlternate`: `GOOGLE_PROVISIONAL`, live
-  traffic, ends within `REACH_TOLERANCE_M` of the destination, starts at the car, not
+  traffic, ends where the drive does (`NavSession.endsAt`), starts at the car, not
   `divergent` from the current route at `SAME_COURSE_M`). Its time recalibrates `etaScale` as a
   same-course candidate's does, its spans replace the current route's ahead of the car as above
   (`from Google's alternate on this road`), and its time is the baseline the candidate is
@@ -7093,7 +7123,15 @@ when the feature ids match. Two requests at most.
 #### Suggestions and addresses
 
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
-  the keyless `/s?tbm=map&suggest=p` call biased to the viewport). Its pb's leading `!2i` is the
+  the keyless `/s?tbm=map&suggest=p` call biased to a point and a window height). The point is the
+  user when they are within 50 km of the view's center (`SuggestFrom.FAR_M`, the distance inside
+  which a submitted search ranks from them too), with the view's height, or at least 20 km
+  (`AROUND_YOU_M`) when they are not in the view. It is the view's center when the user is farther
+  off, and when they dragged the bare map (no place or results open) to it in the last
+  `suggestDragMin` (10) minutes and are not in it. The map keeps the view of the last place opened,
+  and the autocomplete lists a chain's branches around the point it gets: from Davis with the map
+  left over Sacramento, "starbucks" around the view gave four branches 22 to 26 km away, and
+  around the user the one at 0.9 km first. Dial `suggestFromYou` 0 always takes the view. Its pb's leading `!2i` is the
   cursor's place in the text and is always the text's length (`SuggestPb`): Google suggests for
   the text up to the cursor, so a shorter one suggests for the wrong words. It goes out once typing has
   paused for `suggestDebounceMs` (320 ms, 150 to 1,500) and only from `suggestMinChars`
@@ -11275,8 +11313,12 @@ or last chip scrolls the row all the way to that end.
   `HEADING_MAX_OFF_DEG` (135) from the one signed direction. Bearings are only read on a leg
   of `HEADING_CHECK_MIN_M` (300 m) or more. The letter is never taken from the bearing alone:
   a route signed east can run north. A name never gets a letter.
-- "Searching for GPS" sits above the arrow, with bottom center as the fallback before a puck
-  position exists.
+- "Searching for GPS" sits above the arrow (`GpsLostChip`), with bottom center as the fallback
+  before a puck position exists. Guidance takes GPS fixes only, so when no wait can bring one the
+  chip says what to do instead (`GpsLost`, read every 2 s while it shows): "Turn on precise
+  location" while only approximate location is granted, where a tap asks for it, or opens Vela's
+  page in the system settings once Android no longer asks; "Turn on location" while the phone's
+  GPS provider is off, where a tap opens the location setting.
 - Landscape: the turn card and the bar sit in the left column, `NAV_LAND_EDGE_DP` (8 dp) from the
   safe edge. The speed box and the Re-center pill sit just right of the bar's measured right edge
   (`navBarRightPx`). The step list's height floor is 64 dp (200 dp in portrait), so it stops
@@ -13074,10 +13116,15 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `pickedOnLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | one of Google's other routes, picked or leading a drive's answer, is built on its own line as the top route is (4.2, `nameRoute`); 0 snaps the open router through it first |
 | `pinchStartInch` | 0.1 | 0.02 to 0.5 | remote+adb | `MapZoomGestures.kt` | span change, in inches, before a pinch zooms |
 | `placeDictionary` | 1 | switch | remote+adb | `PlaceDictionary.kt` | an English voice speaks with the app's place-name dictionary; 0 restores the voice's own. Read at voice load (9.1) |
+| `placeEnd` | 1 | switch | remote+adb | `DestinationPlaces.kt` | a trip to a Google place ends where Google's route ends, however far from the pin (`placeEndMaxM`), for the drive, its re-checks and its reroutes; 0 for the pin and an entrance within 400 m |
+| `placeEndMaxM` | 5000 | 500 to 30000 | remote+adb | `DestinationPlaces.kt` | the farthest from the pin that Google's end is still the place's |
 | `placeRetryMs` | 2500 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | wait before a place load's second try |
 | `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
 | `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |
 | `placeTries` | 3 | 1 to 5 | remote+adb | `MapViewModel.kt` | tries per place load while Settings retries them |
+| `poorSpeedAcc` | 0.8 (`PositionFilter.POOR_SPEED_ACC`) | 0 (off), else 0.3 to 5 | remote+adb | `PositionFilter.kt` | in a car at 5 m/s or faster, a fix whose speed is rated this many m/s or worse is taken loosely by FreeFused |
+| `poorSpeedNoise` | 3 (`PositionFilter.POOR_NOISE`) | 1 to 10 | remote+adb | `PositionFilter.kt` | times the rated noise such a fix's velocity gets |
+| `poorSpeedPos` | 1 (`PositionFilter.POOR_POS`) | 0 to 3 | remote+adb | `PositionFilter.kt` | times such a fix's accuracy, the best position the model claims on it |
 | `poorStart` | 1 | switch | remote+adb | `PoorStart.kt` | a drive whose route was planned from no fix or a poor one says nothing until a good fix places the car, and plans again at once from a good fix off its line (4.6, Rerouting); 0 starts it as a route planned from a good fix |
 | `poorStartAccM` | 100 (`PoorStart.POOR_ACC_M`) | 50 to 2000 | remote+adb | `PoorStart.kt` | a route planned from a fix wider than this is planned from a poor fix |
 | `poorStartAsks` | 3 (`PoorStart.ASKS`) | 1 to 10 | remote+adb | `PoorStart.kt` | replans a poor start asks before a failed one lets the old route speak |
@@ -13115,6 +13162,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `seamRoad` | 1 | switch | remote+adb | `NamingDials.kt` | where a stretch gives way to the open route, a step with no road is on the open route's road from there |
 | `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |
@@ -13156,6 +13204,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
+| `suggestDragMin` | 10 | 0 to 120 | remote+adb | `MapAskDials.kt` | minutes a view the user dragged the bare map to stays the point the suggestions look around (5.6, Suggestions and addresses) |
+| `suggestFromYou` | 1 | switch | remote+adb | `MapAskDials.kt` | suggestions look around the user within 50 km of the view (`SuggestFrom`, 5.6); 0 looks around the view |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
 | `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |

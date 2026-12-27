@@ -10,7 +10,8 @@ with the whole trip on a line below. Around them:
 - A faster-route offer that settles itself after ten seconds.
 - A step list that opens on the step you are on, with a divider at every stop.
 - The name of the road you are on.
-- A "Searching for GPS" chip above the arrow when the fixes stop.
+- A "Searching for GPS" chip above the arrow when the fixes stop. With only approximate location
+  granted, or the phone's location off, it says to turn that on, and a tap takes you there.
 - A speed-limit badge, and an optional voice that says when you are over the limit.
 - On Android 16, the drive as a live update: a chip in the status bar and a route bar on the lock
   screen.
@@ -529,6 +530,9 @@ corridor is the price: it is not seen as leaving.
 The engine steers by FreeFused, Vela's own fused position (`PositionFilter`). Each GPS fix and
 its Doppler speed and course go through a Kalman filter. It follows the fix without lag and skips a fix that
 leaps away from how the car is moving; three such fixes in a row while moving are taken as real.
+Under a wide bridge or a deck of ramps the receiver can report a course 50 degrees out and rate it
+as good. Its speed rating is what gives it away: from 0.8 m/s of doubt on, a car's fix is taken
+loosely, so a few bad seconds do not carry the arrow off the road and set off a reroute.
 While the car is stopped and the phone at rest it skips every fix that leaps, so a reflection off
 a building at a red light cannot reroute. While you navigate, the dot and the arrow ride the same
 position.
@@ -753,9 +757,10 @@ the answer is the same turn. It stops when the car took the turn after all, when
 took over, or when no answer comes.
 
 The answer is checked before it is driven (`NavSession.driveable`). It must end within
-`REACH_TOLERANCE_M = 500` of the destination. A provisional Google alternate is named first, and
-a route with only Google's short steps loses to a full-stepped one from the same reply. A
-recheck and a stops edit go through the same check.
+`REACH_TOLERANCE_M = 500` of the destination, or of the point Google's route to the place ends at
+(an airport's entrance is far from its pin; chapter 5, "A place as the destination"). A provisional
+Google alternate is named first, and a route with only Google's short steps loses to a full-stepped
+one from the same reply. A recheck and a stops edit go through the same check.
 
 If two moving fixes in a row are back on the original line while the fetch is out, the new route
 is thrown away when it lands.

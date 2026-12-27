@@ -1155,8 +1155,9 @@ object RouteGeometry {
      * carries I 80). By route number when both have one, the road against [onRef], [onName] and
      * each part of them, with the same words after the number ("I 80 West" is I 80, "I 80
      * Business" is not), and [m]'s ref is said when it is that route, else its road. Else by name
-     * ([roadKey]: case and punctuation aside), and the name is said. Null for another road, or
-     * one not known.
+     * ([roadKey]: case and punctuation aside), and the name is said, or the number of an Interstate
+     * or a named freeway as every other line says it ([app.vela.core.nav.instructionRoad]). Null
+     * for another road, or one not known.
      */
     private fun enteredSame(m: Maneuver, onRef: String?, onName: String?): String? {
         fun parts(s: String?) = s.orEmpty().split(';', '/').map { it.trim() }.filter { it.isNotEmpty() }
@@ -1168,7 +1169,10 @@ object RouteGeometry {
             if (route !in onRoutes) return null
             return parts(m.ref).firstOrNull { key(it) == route } ?: name
         }
-        return name.takeIf { roadKey(it)?.equals(roadKey(onName)) == true }
+        if (roadKey(name)?.equals(roadKey(onName)) != true) return null
+        // The same road by name, known by its number ([signedByNumber]): the number both have.
+        val number = parts(m.ref).firstOrNull { r -> key(r)?.let { it in parts(onRef).mapNotNull(::key) } == true }
+        return app.vela.core.nav.instructionRoad(name, number)
     }
 
     /**

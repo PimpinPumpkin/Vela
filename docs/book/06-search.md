@@ -124,8 +124,12 @@ already answered.
 
 #### The autocomplete
 
-The request carries the text, the viewport center and the viewport height as the bias window,
-clamped to 2 to 500 km. `SUGGEST_SPAN_M` (20 km) is the window before the map has a viewport,
+The request carries the text, a point and a window height, clamped to 2 to 500 km. The point is
+you while you are within 50 km of what the map shows (`SuggestFrom`), since the map stays where the
+last place you opened left it, and a chain's branches are listed around the point. It is the middle
+of the map when that is farther off, or when you dragged the map there yourself in the last 10
+minutes and are not on it. The height is the view's, or at least 20 km around you when you are not
+in the view. The switch is `suggestFromYou`. `SUGGEST_SPAN_M` (20 km) is the window before the map has a viewport,
 and a typed address gets at least `ADDRESS_SEARCH_SPAN_M` (40 km). The search endpoint ranks by
 prominence over the whole window, which answers a bare house number with a ZIP code in another
 state. The autocomplete lists nearby houses with that number, mixed with the same number on
@@ -136,7 +140,7 @@ The window is not the only bias. When it holds fewer branches of a chain than th
 rows Google lists, Google fills the rest from around the phone's internet address, ahead of the
 nearest branch. Behind a VPN or a far carrier gateway, "olive garden" typed in Davis, which has
 none, came back with that far area's branches before Sacramento's. Every place row carries its
-location, so `SuggestNearFirst` puts a chain's rows within `suggestNearKm` (80 km) of the view, or
+location, so `SuggestNearFirst` puts a chain's rows within `suggestNearKm` (80 km) of the point, or
 one window height when that is more, ahead of its far ones. A chain is a name two or more rows
 carry, with the rows that only add describing words ("Starbucks Coffee Company" beside
 "Starbucks"). Its rows trade places among the slots they already hold, and Google's order stays

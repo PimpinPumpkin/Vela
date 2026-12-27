@@ -106,6 +106,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
+  They look around where you are, or around the map when you drag it to another area.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before
   the far ones Google adds from around your internet address (a VPN, a far carrier gateway).
@@ -155,7 +156,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   and keeps off farm tracks.
 - A route to a Google place ends at the place's entrance, as Google routes to it, instead of on
   the road nearest its pin. So do a resumed drive and a drive to a search result on the car
-  screen.
+  screen. At an airport that can be far from the pin, and reroutes go to the same
+  entrance.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
