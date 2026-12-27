@@ -8059,21 +8059,7 @@ main roads clear of it; the closer the map, the more every street stands out.
   blue base, darkened and turned, so forests are teal and deserts purple-gray. As the style has it,
   it was a light gray relief over navy land. Classic, Contrast and AMOLED nights draw none.
 
-**In a drive** (`DriveColors`, `DriveGroundEffect`, keyed on `driveLive && navDriveMode`; not on Classic,
-AMOLED or Contrast by night) the ground has one tint and the roads stand farther from it:
-
-| Element | Day | Night |
-| --- | --- | --- |
-| Land, shops, schools, plazas | `#f6f6f2` | `#1f3c5a` from z16.5, `#19324c` to z15 |
-| Woods and parks / grass and fields | `#c6f0c2` / `#d3f3d0` | `#005e72` (far parks `#005266`) / `#004d66` |
-| Water | `#a6dff6` | `#002258`, far `#001a3c` |
-| Motorways | `#7d8ba8` | `#688ac8`, far `#7797c4` |
-| Other roads / service roads | `#abb5c5` / `#9bacbc` | `#657aac`, far `#566b8a` / `#4f6390` |
-| Edges: motorways / others / service roads | `#54638b` / `#969fb0` / `#8593a2` | `#324462` from z16; far `#131b27` / `#06080c` / the far land |
-| Buildings, outline | `#f0eceb`, `#dad7d4` | `#2f4c72`, `#40567b` |
-
-The change is a repaint of the loaded style, no reload. Walks and rides keep the browse colors, and
-so does the car map.
+A drive, a walk and a ride wear the same ground, road and building colors as browsing.
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).
@@ -8656,8 +8642,8 @@ The basemap draws its flat footprints over the roads; 1.2 s after a close level 
 it, where they go on answering taps and show wherever no Google tile lies. The raised 3D buildings
 are not touched.
 
-**Colors** (`AreaInk`) are the map's own (`LightGround`, `DarkGround`, `DriveColors`), so a tile and the
-ground beside it agree. The kinds the map has no layer for were read off Google's map under the same
+**Colors** (`AreaInk`) are the map's own (`LightGround`, `DarkGround`), so a tile and the
+ground beside it agree. A drive takes the same; only shop-street blocks stay plain ground there. The kinds the map has no layer for were read off Google's map under the same
 shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, dry ground `#f5f0e5` and
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.

@@ -3,7 +3,7 @@ package app.vela.ui.map
 import app.vela.core.gtiles.GAreaJson
 
 /**
- * The colors of [GoogleAreas]. What the map already paints takes the map's own values ([DarkGround], [LightGround], [DriveColors]), so a delivered tile and
+ * The colors of [GoogleAreas]. What the map already paints takes the map's own values ([DarkGround], [LightGround]), so a delivered tile and
  * the ground beside it are one color. The kinds the map has no layer for (hospital, airport ground, runway, parking lots, dry ground) were read off Google's
  * map under the same shapes, the most frequent pixel; the light airport, runway and dry ground come from the style sheet of its web map.
  */
@@ -61,19 +61,8 @@ internal object AreaInk {
         else -> one(LightGround.LAND)
     }
 
-    /** A drive has one ground, green, water and buildings. */
-    fun drive(kind: String, dark: Boolean): Ramp {
-        val c = DriveColors.of(dark)
-        return when (kind) {
-            "WOOD", "THICK" -> one(c.grass)
-            "PARK", "CEMETERY", "BARE" -> c.park
-            "PITCH" -> one(if (dark) "#0D4956" else "#A9EAC2")
-            "WATER", GAreaJson.STREAM -> c.water
-            "HOME", "SHOP" -> one(c.building)
-            EDGE_HOME, EDGE_SHOP -> one(c.buildingEdge)
-            else -> c.land
-        }
-    }
+    /** A drive takes the browse map's colors, as Google Maps does; shop-street blocks stay plain ground there. */
+    fun drive(kind: String, dark: Boolean): Ramp = browse(if (kind == "BUSINESS") GAreaJson.BASE else kind, dark)
 
     /** The looks with flat colors of their own (Classic, Black, Contrast by night): four colors, as the caller reads them off the map's layers. */
     fun flat(kind: String, land: String, green: String, water: String, building: String): Ramp = one(when (kind) {

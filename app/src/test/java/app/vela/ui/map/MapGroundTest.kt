@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Modern map colors by zoom: what stands out from what, by day, by night and in a drive. */
+/** The Modern map colors by zoom: what stands out from what, by day and by night. */
 class MapGroundTest {
     private fun rgb(hex: String) = hex.substring(1).toInt(16)
     private fun lin(c: Int): Double = (c / 255.0).let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
@@ -16,7 +16,6 @@ class MapGroundTest {
         LightGround.SERVICE, LightGround.LANE, LightGround.COMMERCIAL,
         DarkGround.MOTORWAY, DarkGround.TRUNK, DarkGround.PRIMARY, DarkGround.MIDDLE, DarkGround.MINOR, DarkGround.SERVICE, DarkGround.RAIL,
         DarkGround.FIELD, DarkGround.COMMERCIAL, DarkGround.BUILDING_FILL, DarkGround.BUILDING_OUTLINE,
-        DriveColors.DARK.land, DriveColors.DARK.water, DriveColors.DARK.park, DriveColors.DARK.motorway, DriveColors.DARK.street, DriveColors.DARK.rail,
     )
 
     @Test fun `every ramp climbs in zoom and holds real colors`() {
@@ -51,19 +50,20 @@ class MapGroundTest {
         }
     }
 
-    @Test fun `streets are easier to see in a drive than on the browse map`() {
-        val z = 16.5f
-        fun inDrive(c: DriveColors) = contrast(Ramps.at(c.street, z), Ramps.at(c.land, z))
-        assertTrue(inDrive(DriveColors.LIGHT) > contrast(Ramps.at(LightGround.STREET, z), rgb(LightGround.LAND)))
-        assertTrue(inDrive(DriveColors.DARK) > contrast(Ramps.at(DarkGround.MINOR, z), rgb(DarkGround.LAND)))
+    @Test fun `a drive's ground is the browse map's`() {
+        for (dark in listOf(true, false)) {
+            val c = DriveColors.of(dark)
+            assertEquals(if (dark) DarkGround.LAND else LightGround.LAND, c.land.single().second)
+            assertEquals(MapGround.buildingFill(dark), c.building)
+        }
     }
 
     @Test fun `footprints come in as the block tint goes`() {
         assertEquals(MapGround.BUILDINGS_FROM, DarkGround.BUILDING_FILL.first().first, 0f)
         assertEquals(rgb(DarkGround.LAND), Ramps.at(DarkGround.COMMERCIAL, MapGround.BUILDINGS_FULL))
         assertEquals(rgb(LightGround.LAND), Ramps.at(LightGround.COMMERCIAL, 17f))
-        assertEquals(DriveColors.DARK.building, MapGround.buildingFill(dark = true, drive = true))
-        assertEquals(LightGround.BUILDING, MapGround.buildingFill(dark = false, drive = false))
+        assertEquals(DarkGround.BUILDING, MapGround.buildingFill(dark = true))
+        assertEquals(LightGround.BUILDING, MapGround.buildingFill(dark = false))
     }
 
     @Test fun `the added ground has its place in the layer order`() {
