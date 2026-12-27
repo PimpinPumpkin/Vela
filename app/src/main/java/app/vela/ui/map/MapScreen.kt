@@ -127,6 +127,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.offset
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.navigationBars
@@ -1702,6 +1703,7 @@ fun MapScreen(
             contentKey = { it.overlay },
             animateContent = { it.overlay.slide },
             animateChange = { from, to -> BottomOverlay.animateChange(from.overlay, to.overlay) },
+            transform = { from, to, slidOff -> listPlaceTransform(from.overlay, to.overlay, slidOff) },
             onBack = if (state.areaPicking || state.pickOnMap != null || state.transitNav != null ||
                 searchOpen || app.vela.ui.place.RoutePanelState.minimized.value || (altsOpen && state.directionsOpen && !state.showSteps && !state.editingStops) ||
                 (mapEngaged && bottomFrame.overlay == BottomOverlay.RESULTS && state.resultsCollapsed)) null else when (bottomFrame.overlay) {
@@ -2972,18 +2974,27 @@ private fun SearchResults(
     }
     // Same fixed sheet gray as the place sheet, not the wallpaper-tinted Material card.
     val dark = isAppInDarkTheme()
+    val pxPerDp = LocalDensity.current.density
+    val gone = app.vela.ui.LocalSheetUnder.current
     Box(modifier) {
     Card(
         // statusBarsPadding caps the sheet's growth below the status bar, so the handle pill
         // never slides under the clock / camera cutout when expanded (user 2026-07-09).
         Modifier.statusBarsPadding().padding(top = 8.dp).coversMap()
             .dimAbove { if (resultsLandscape) 0f else sheetDim(listH.value, peekL, expL) }
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            // The card's own height: what a place picked from the list starts from (SheetHandoff). Nothing for the side panel.
+            .onSizeChanged { app.vela.ui.place.SheetHandoff.listShown(if (resultsLandscape) 0 else it.height, expanded && !collapsed, pxPerDp) },
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark), contentColor = SheetPalette.ink(dark)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
-        Column(Modifier.navigationBarsPadding()) {
+        // Behind a place that rose over the full list, the rows pale into the card's own color.
+        Column(
+            Modifier.navigationBarsPadding().graphicsLayer {
+                if (app.vela.ui.place.SheetHandoff.listFull) alpha = 1f - VelaMotion.STACK_COVER * gone()
+            },
+        ) {
             // Handle, the place sheet's exact grammar for a bottom sheet: TAP steps one
             // detent UP (minimized→peek, peek↔expanded). Drag UP grows a detent, drag
             // DOWN shrinks one (expanded→peek→minimized). No hide button; the minimized
@@ -3591,6 +3602,7 @@ private fun ResultsSheet(
                 onPick = {
                     focusManager.clearFocus()
                     onMenuAsk(null)
+                    app.vela.ui.place.SheetHandoff.arm()
                     vm.selectPlace(it)
                 },
                 onMinimize = vm::collapseResults,
@@ -3620,6 +3632,7 @@ private fun ResultsSheet(
                 onActionMenu = { p ->
                     focusManager.clearFocus()
                     onMenuAsk(p.id)
+                    app.vela.ui.place.SheetHandoff.arm()
                     vm.selectPlace(p)
                 },
                 modifier = modifier,

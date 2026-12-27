@@ -410,7 +410,15 @@ fun PlaceSheet(
         minimized -> minH
         else -> peekH
     }
-    val heightAnim = remember(sheetKey) { Animatable(detentFor(expandedState.value, minimizedState.value)) }
+    // A row picked in a half-height results list: the sheet starts at the list's height and rides to its own (SheetHandoff).
+    val startDensity = LocalDensity.current
+    val listStart = remember(sheetKey) {
+        val px = if (app.vela.ui.PageTransitions.enabled.value && !singleDetent && !landscapeSheet) SheetHandoff.takeStartPx() else 0
+        if (px > 0) px / startDensity.density else 0f
+    }
+    val heightAnim = remember(sheetKey) { Animatable(if (listStart > 0f) listStart else detentFor(expandedState.value, minimizedState.value)) }
+    // The card grows whole: nothing folds until it has arrived or a finger takes it.
+    val growing = remember(sheetKey) { booleanArrayOf(listStart > 0f) }
     // landscapeSheet + screenH in the keys: ROTATING kept the other orientation's pixel height
     // (the effect never re-ran, its keys hadn't changed), so a sheet expanded in portrait came
     // into landscape taller than the landscape cap and sat over the search bar (user 2026-07-23).
@@ -419,6 +427,7 @@ fun PlaceSheet(
         val target = detentFor(expandedState.value, minimizedState.value)
         // Skip when a drag-release settle is already animating to this exact detent.
         if (heightAnim.targetValue != target) heightAnim.ride(target, VelaMotion.STEP_MS)
+        growing[0] = false
     }
     // The user grabbed the map: glide down to the minimized card on a SOFT spring (at the sheets'
     // own pace this unprompted drop reads as a blink). Runs after the state-flip effect
@@ -454,7 +463,7 @@ fun PlaceSheet(
     // nothing to minimize into. (Declared up here because the Card's height layout also
     // reads the fraction: the card floors at the minimized detent while the fold is engaged.)
     val extrasFraction: () -> Float = {
-        if (singleDetent) 1f else ((heightAnim.value - minH) / (peekH - minH)).coerceIn(0f, 1f)
+        if (singleDetent || growing[0]) 1f else ((heightAnim.value - minH) / (peekH - minH)).coerceIn(0f, 1f)
     }
     // Composition gate: extras stay MOUNTED while any part of them shows (so a fold or a
     // partial drag always has content) and unmount only once the sheet settles at the
@@ -478,6 +487,7 @@ fun PlaceSheet(
         settleScope.launch { heightAnim.ride(target) }
     }
     fun dragSheetBy(dyPx: Float) {
+        growing[0] = false
         if (dragFrom[0].isNaN()) dragFrom[0] = heightAnim.value
         val dyDp = with(density) { dyPx.toDp().value }
         settleScope.launch { heightAnim.snapTo((heightAnim.value - dyDp).coerceIn(minH, expH)) }
@@ -658,7 +668,8 @@ fun PlaceSheet(
                             else expandedState.value = !expandedState.value
                         }
                     }
-                    .pointerInput(Unit) {
+                    // Keyed on the place and the screen: the handlers hold this place's height and this screen's stops.
+                    .pointerInput(sheetKey, screenH) {
                         // The handle drags the sheet 1:1 and the release coasts to the nearest
                         // detent on the fling velocity - same physics as dragging the body.
                         sheetDragGestures(dragBy = { dragSheetBy(it) }, settle = { settleFromVelocity(it) })
@@ -685,7 +696,7 @@ fun PlaceSheet(
                     // handle worked (user 2026-07-11). Give the minimized body the handle's own
                     // drag; the key remounts this as a no-op whenever the full body is showing,
                     // handing drags back to the scrollable's nested-scroll path.
-                    .pointerInput(minimizedState.value, singleDetent) {
+                    .pointerInput(minimizedState.value, singleDetent, sheetKey, screenH) {
                         if (!minimizedState.value || singleDetent) return@pointerInput
                         sheetDragGestures(dragBy = { dragSheetBy(it) }, settle = { settleFromVelocity(it) })
                     }
@@ -1687,7 +1698,7 @@ fun DirectionsPanel(
                 // finger basically right on the pull bar"). Inner clickables still win their taps
                 // (a drag claims the pointer only past touch slop), and the scrolling body keeps
                 // its own nested-scroll path since verticalScroll consumes there first.
-                .pointerInput(Unit) {
+                .pointerInput(destinationName, bodyMax) {
                     sheetDragGestures(dragBy = { dragDirBy(it) }, settle = { settleDir(it) })
                 }
                 .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),

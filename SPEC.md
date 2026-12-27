@@ -10744,6 +10744,14 @@ reuses it.
   They are the values Google Maps uses for the same movements, or fitted to screen recordings of it; the dialog and the
   page beside a page are Android's own. Compose's clock follows the system's animator scale, so "Remove animations" makes
   them instant.
+- A place and the results list it comes from (`listPlaceTransform`, `ui/place/SheetHandoff`). They move as one card:
+  a row picked in a half-height list leaves no slide, the place sheet starts at the list's height and rides to its own
+  stop in 150 ms; closed back to the list, its top comes down to the list's while it fades (180 ms). Over a list at its
+  top the place rises in 150 ms while the list shrinks to 95 %, sinks 15 dp and pales behind it, and closing drops the
+  place off the bottom edge in 120 ms as the list comes back. After a Back gesture, which carries the place off itself, the list is simply there. A tap on a pin, and the side panel of a landscape screen,
+  keep the usual slide.
+- A sheet's drag handlers are keyed on what they hold (the place or destination, and the screen's height). Keyed on
+  nothing, the handle of a place sheet that showed another place moved a height nothing drew.
 - The animated value is read in a layout or `graphicsLayer` block, never in composition, so a
   frame re-measures the sheet without recomposing it.
 - A scrollable region with zero scroll range never starts a drag. A minimized card whose content

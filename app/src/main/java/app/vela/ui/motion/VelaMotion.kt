@@ -64,6 +64,14 @@ internal object VelaMotion {
     const val SHEET_FALL_MS = 180
     val SHEET_FALL_EASING: Easing = CubicBezierEasing(0.05f, 0.85f, 0.95f, 1f)
 
+    /** A place over a full-height results list (read): it rises in [STACK_MS]; the list behind shrinks to [STACK_SCALE] from
+     *  its top, sinks [STACK_DROP_DP] and pales by [STACK_COVER]. Closed, the place drops in [LIST_DROP_MS], even (recorded). */
+    const val STACK_MS = STEP_MS
+    const val STACK_SCALE = 0.95f
+    const val STACK_DROP_DP = 15f
+    const val STACK_COVER = 0.7f
+    const val LIST_DROP_MS = 120
+
     /** The bars and cards of a drive and the step list, in on [STANDARD_IN], out on [STANDARD_OUT] (Google). */
     const val BAR_MS = 250
 
