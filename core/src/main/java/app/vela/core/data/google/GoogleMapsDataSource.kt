@@ -901,7 +901,11 @@ class GoogleMapsDataSource @Inject constructor(
             .getOrNull()
     }
 
-    override suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = io {
+    override suspend fun menuGallery(featureId: String, dishes: Boolean) = gallery(featureId, dishes)
+
+    override suspend fun placePhotos(featureId: String) = gallery(featureId, null)
+
+    private suspend fun gallery(featureId: String, dishes: Boolean?): List<app.vela.core.model.Photo> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
         // batchexecute `hspqX` (/MapsPhotoService.ListEntityPhotos) — a keyless POST
         // (no `at` token, just the warmed session cookies). The feature id goes in
@@ -913,9 +917,14 @@ class GoogleMapsDataSource @Inject constructor(
         val cal = calibration.current()
         val inner = cal.photosProto.replace("{FID}", featureId).replace("{COUNT}", PHOTO_COUNT.toString())
             .replace("[1200,1000]", "[${BrowserViewport.width},${BrowserViewport.height}]") // this install's window, not one shared size
-        // JsonPrimitive(...).toString() = the proto as a properly-escaped JSON string literal.
-        val freq = "[[[\"hspqX\",${JsonPrimitive(inner)},null,\"generic\"]]]"
-        runCatching { PhotosParser.parse(post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)) }.getOrDefault(emptyList())
+        val request = if (dishes == null) inner else runCatching {
+            PhotosParser.menuRequest(inner, dishes)
+        }.getOrNull() ?: return@io emptyList()
+        val freq = "[[[\"hspqX\",${JsonPrimitive(request)},null,\"generic\"]]]"
+        runCatching {
+            val raw = post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)
+            if (dishes == null) PhotosParser.parse(raw) else PhotosParser.parseMenu(raw, dishes)
+        }.getOrDefault(emptyList())
     }
 
     /** The last settled answers of [streetView] by point and street (a reopened place, or its sheet

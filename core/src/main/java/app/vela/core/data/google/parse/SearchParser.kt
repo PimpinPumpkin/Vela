@@ -2,6 +2,7 @@ package app.vela.core.data.google.parse
 
 import app.vela.core.config.Calibration
 import app.vela.core.data.CalibrationNeededException
+import app.vela.core.data.MenuPhotos
 import app.vela.core.data.google.arr
 import app.vela.core.data.google.at
 import app.vela.core.data.google.dbl
@@ -14,6 +15,7 @@ import app.vela.core.model.HourBusyness
 import app.vela.core.model.LatLng
 import app.vela.core.model.isAreaOrAddress
 import app.vela.core.model.Place
+import app.vela.core.model.Photo
 import app.vela.core.model.PopularTimes
 import app.vela.core.model.SearchResult
 import app.vela.core.model.SimilarPlace
@@ -295,6 +297,8 @@ object SearchParser {
             placeType = placeTypeOf(field("placeType")),
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
             website = website,
+            menuUrl = menuLink(entry.at(1)),
+            dishPhotos = namedDishes(entry.at(1)),
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a
             // shape change can never render a button that opens garbage.
             actionUrl = field("actionUrl").str()?.takeIf { it.startsWith("http", ignoreCase = true) },
@@ -430,6 +434,42 @@ object SearchParser {
             val items = s.at(2).arr()?.mapNotNull { it.at(1).str()?.ifBlank { null } }.orEmpty()
             if (items.isEmpty()) null else AboutSection(title, items)
         }
+    }
+
+    /** A place preview can include menu details absent from the initial search result. */
+    fun embeddedMenu(raw: String, featureId: String): Pair<String?, List<Photo>>? {
+        val node = runCatching { app.vela.core.data.google.GoogleResponse.parse(raw) }.getOrNull()
+        if (node.at(10).str() != featureId) return null
+        val link = menuLink(node)
+        val dishes = namedDishes(node)
+        return if (link == null && dishes.isEmpty()) null else link to dishes
+    }
+
+    // Field 39 doubles as a services URL. Only use it when the action kind is Menu.
+    // Some listings instead expose a labeled action beside Order and Reserve.
+    internal fun menuLink(node: JsonElement?): String? {
+        if (node.at(146, 0).int() == 9) MenuPhotos.validHttpUrl(node.at(38, 0).str())?.let { return it }
+        return node.at(75, 0).arr()?.firstNotNullOfOrNull { action ->
+            when (action.at(5, 0).str()?.trim()?.lowercase()) {
+                "menu", "view menu", "menu link", "speisekarte", "speisekarte ansehen" ->
+                    MenuPhotos.validHttpUrl(action.at(5, 1, 2, 0).str())
+                else -> null
+            }
+        }
+    }
+
+    /** The type-1 highlights group contains dish records with their own photo lists.
+     *  Never pair a name with the independently ranked Food & drink gallery by position. */
+    internal fun namedDishes(node: JsonElement?): List<Photo> {
+        val group = node.at(120, 4).arr()?.firstOrNull { it.at(0).int() == 1 }
+        return group.at(1).arr().orEmpty().mapNotNull { dish ->
+            val name = dish.at(4).str()?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val url = dish.at(6).arr()?.firstNotNullOfOrNull { photo ->
+                photo.at(6, 0).str()?.takeIf { it.startsWith("https://") &&
+                    runCatching { java.net.URI(it).host?.endsWith(".googleusercontent.com") == true }.getOrDefault(false) }
+            } ?: return@mapNotNull null
+            Photo(url, dishName = name, popular = dish.at(23).arr()?.any { it.at(0).int() == 1 } == true)
+        }.distinctBy { it.url.substringBefore('=') }.take(12)
     }
 
     /** Business photos. Google **gutted the keyless preview** (2026-06: the old ~10-photo

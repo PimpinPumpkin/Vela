@@ -130,6 +130,9 @@ interface MapDataSource {
      *  primary gallery source is the WebView page walk (which has category tags but
      *  NO dates), so this doubles as the DATE side of that join. Best-effort —
      *  empty (→ keep the preview) on failure. */
+    /** Google-tagged menu pages or visitor food photos, requested only from Menu. */
+    suspend fun menuGallery(featureId: String, dishes: Boolean): List<app.vela.core.model.Photo> = emptyList()
+
     suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = emptyList()
 
     /** One gallery page (10 photos) and the cursor for the next; [pageToken] "" = the first page. */
