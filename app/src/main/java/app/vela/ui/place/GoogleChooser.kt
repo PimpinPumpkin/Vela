@@ -341,12 +341,14 @@ fun GoogleStyleDirectionsPanel(
                         // The same words the list of routes gives this route ([routeTimeWord]).
                         val word = if (routes.size > 1) routeTimeWord(isFastest, eta, fastest) else null
                         val label = routeLabelText(extras.label(routes.indexOf(route)))
+                        // A drive's fastest route, and its only one, says what the traffic is like.
+                        val lead = if (currentMode == TravelMode.DRIVE && (word == null || word == RouteTimeWord.FASTEST)) driveLeadText(route) else null
                         Text(
                             when (word) {
-                                RouteTimeWord.FASTEST -> listOfNotNull(stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
+                                RouteTimeWord.FASTEST -> listOfNotNull(lead ?: stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
                                 RouteTimeWord.SLOWER -> listOfNotNull(stringResource(R.string.exp_chooser_slower, formatDuration(eta - fastest)), label, via, tolls).joinToString(" · ")
                                 RouteTimeWord.SAME -> listOfNotNull(stringResource(R.string.exp_chooser_alts_same), label, via, tolls).joinToString(" · ")
-                                null -> listOfNotNull(via, tolls).joinToString(" · ")
+                                null -> listOfNotNull(lead, via, tolls).joinToString(" · ")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = dim,

@@ -159,6 +159,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
 - Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- A drive's time says whether it is the fastest route with the usual traffic, or the best one because
+  of today's traffic.
 - Each drive shows how many traffic lights and stop signs it goes through, which one is shortest or
   has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
   least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the

@@ -125,8 +125,13 @@ object DirectionsParser {
             googleLegSides = runCatching { legSides(route, P) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
             notes = runCatching { notes(summary.atPath(P, "advisories", 9)) }.getOrDefault(emptyList()),
+            routeNote = runCatching { routeNote(route) }.getOrNull(),
         )
     }
+
+    /** The line under a route's headline: `route[15][19]` = `[[2, ["<text>"]]]`. */
+    internal fun routeNote(route: JsonElement): String? =
+        route.at(15).at(19).arr()?.firstNotNullOfOrNull { e -> e.at(1).at(0).str()?.trim()?.takeIf { it.isNotEmpty() } }
 
     /** The words of the notes in [advisories], without the toll note ([tolled]): each is an entry with
      *  its text second. */

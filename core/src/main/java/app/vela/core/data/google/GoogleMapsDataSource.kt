@@ -1844,6 +1844,9 @@ class GoogleMapsDataSource @Inject constructor(
                     else (if (avoidWanted && gTop != null) open.take(1) else open).map {
                         standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
                     }
+                // Google's own line for its top route goes on the route that follows that course.
+                val noted = gTop?.routeNote?.takeIf { hybrid != null || snapWorthIt || !topDivergent }
+                    ?.let { note -> primary.mapIndexed { i, r -> if (i == 0) r.copy(routeNote = note) else r } } ?: primary
                 // ALTERNATES to choose from = Google's OWN alternate routes (the real, traffic-aware ones you
                 // miss). Kept PROVISIONAL: their polyline + live ETA are shown now, but turn-by-turn is named
                 // only when you PICK one to drive ([nameRoute]) — so the picker loads fast and we never snap a
@@ -1865,7 +1868,7 @@ class GoogleMapsDataSource @Inject constructor(
                 // for it, and then showing/sorting that free-flow time is the honest, self-consistent fallback.
                 // Dedupe by path (keeps the fastest of look-alikes) + cap so the picker stays short.
                 dedupeRoutes(
-                    (listOf(primary.first()) + googleAlts + primary.drop(1))
+                    (listOf(noted.first()) + googleAlts + noted.drop(1))
                         .sortedWith(
                             compareBy(
                                 { it.durationInTrafficSeconds ?: it.durationSeconds },

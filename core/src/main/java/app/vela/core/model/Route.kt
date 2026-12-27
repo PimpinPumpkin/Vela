@@ -349,6 +349,9 @@ data class Route(
     /** Google's other remarks on this route, as it words them ("This route includes a ferry.", "Your
      *  destination is in a different time zone."). The toll one is [tolls]. */
     val notes: List<String> = emptyList(),
+    /** Google's own line for the route, "Best route now due to traffic conditions" and the like, in
+     *  the reply's language. Null on a route Google did not describe. */
+    val routeNote: String? = null,
     // See [RouteSource]. Stamped by every constructor; UNKNOWN only for old trip files.
     val source: RouteSource = RouteSource.UNKNOWN,
     /** Local road name -> its Latin alias for the roads this route drives, from data the router had

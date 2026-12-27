@@ -409,7 +409,8 @@ Rows are sorted by the time each row shows (`durationInTrafficSeconds ?: duratio
 the row tagged "Fastest" is the top row. On a tie, a named route goes before a provisional
 one. Another route under a minute slower reads "About the same time", from a minute on "N min
 slower than the fastest route", the same words in the list and under the picked route's time
-(`routeTimeWord`). A route whose sampled points all lie within 150 m of an earlier row is
+(`routeTimeWord`). Under a drive's time the fastest route says what the
+traffic is like, in Google's own words when the reply has them (`DriveRouteNote.kt`). A route whose sampled points all lie within 150 m of an earlier row is
 dropped, and the list stops at `MAX_ROUTES` (4). A "No tolls" route can still join it at the end
 (Avoid tolls, highways and ferries, below).
 

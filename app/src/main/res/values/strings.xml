@@ -144,6 +144,9 @@
     <string name="exp_chooser_fastest">Fastest route now</string>
     <string name="exp_chooser_slower">%1$s slower than the fastest route</string>
     <string name="exp_chooser_via">via %1$s</string>
+    <string name="route_note_fastest">Fastest route</string>
+    <string name="route_note_usual">Fastest route, the usual traffic</string>
+    <string name="route_note_traffic">Best route now due to traffic conditions</string>
     <string name="exp_chooser_options">Route options</string>
     <string name="exp_chooser_more">More options</string>
     <string name="exp_chooser_add_stops">Add stops</string>

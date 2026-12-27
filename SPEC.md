@@ -1950,6 +1950,11 @@ no steps.
 - A route's time beside the fastest one (`GoogleChooser.routeTimeWord`), in the list and under the
   picked route's time alike: under `SAME_TIME_S` (60 s) slower is "About the same time", more is
   "N min slower than the fastest route".
+- Under a drive's time the fastest route, or the only one, says what Google's reply says of it
+  (`Route.routeNote`, `route[15][19]`, copied to the route that follows Google's course). With no
+  such line: "Fastest route" without a live time, "Best route now due to traffic conditions" when
+  the live time is over 1.15 times the usual, else "Fastest route, the usual traffic"
+  (`DriveRouteNote.kt`). The road and the toll note follow it as before.
 
 #### Step fixes on every router's output
 
