@@ -48,7 +48,9 @@ import kotlin.math.sqrt
  * before them survived, so an `N` line's time since its fix still counts from a fix in the file.
  * An `N` line also needs its own position outside every zone, and a `W` line, which has no
  * position but retraces the walk's shape when strung together, needs a kept fix within
- * [EVENT_NEAR_MS]. `RC` lines are dropped: a router's answer runs to the destination.
+ * [EVENT_NEAR_MS]. `RC` lines are dropped: a router's answer runs to the destination. `I` lines
+ * (the car's acceleration and rate of turn each second) are dropped: strung together they
+ * retrace the drive, the trimmed ends included.
  *
  * A `C` line (what a turn card showed) holds no position but names streets, as the spoken lines
  * and the steps do, so it needs both rules: a kept fix within [EVENT_NEAR_MS], as an `S` line, and

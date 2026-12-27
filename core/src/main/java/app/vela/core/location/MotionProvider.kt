@@ -81,6 +81,50 @@ class MotionProvider @Inject constructor(
         awaitClose { sm.unregisterListener(listener) }
     }
 
+    /** One line a second of the phone's motion ([CarMotion]), for a trip's `I` lines. The raw
+     *  accelerometer against the game rotation vector's up, with no magnetometer in it. Closes at
+     *  once without either; the turn is left out without a gyroscope. */
+    fun carMotion(): Flow<String> = callbackFlow {
+        val sm = sensorManager
+        val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val upright = upSensor
+        if (sm == null || accel == null || upright == null) { close(); return@callbackFlow }
+        val motion = CarMotion()
+        val rot = FloatArray(9)
+        val up = FloatArray(3)
+        var haveUp = false
+        var fromNs = 0L
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                when (e.sensor.type) {
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        if (!haveUp) return
+                        if (fromNs == 0L) fromNs = e.timestamp
+                        if (e.timestamp - fromNs >= 1_000_000_000L) {
+                            fromNs = e.timestamp
+                            motion.second()?.let { trySend(it) }
+                        }
+                        motion.accel(e.values, up)
+                    }
+                    Sensor.TYPE_GYROSCOPE -> if (haveUp) {
+                        motion.turn(-Math.toDegrees((up[0] * e.values[0] + up[1] * e.values[1] + up[2] * e.values[2]).toDouble()))
+                    }
+                    else -> {
+                        SensorManager.getRotationMatrixFromVector(rot, e.values)
+                        up[0] = rot[6]; up[1] = rot[7]; up[2] = rot[8]
+                        haveUp = true
+                    }
+                }
+            }
+
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        sm.registerListener(listener, upright, SensorManager.SENSOR_DELAY_UI)
+        sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_GAME)
+        gyroSensor?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        awaitClose { sm.unregisterListener(listener) }
+    }
+
     /** Low-passed world-frame horizontal acceleration `[east, north]` (m/s²). Emits while
      *  collected; unregisters on close. The emitted array is REUSED — read, don't retain. */
     fun worldAccel(): Flow<FloatArray> = callbackFlow {

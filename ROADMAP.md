@@ -1199,7 +1199,10 @@ Each says what a check would look at. Take one off the list when it has been see
 - A drive with no GPS keeps its last speed until the phone's motion sensor reads at rest (SPEC 4.6,
   Tunnels; dials `tunnelHold`, `tunnelMaxM`, `tunnelRestShare`). Checked on outages cut into recorded
   drives and on a mock freeway drive in Davis with the feed cut. To check: a long tunnel ends with the
-  arrow within a few hundred meters of the car, and it waits in a tunnel jam.
+  arrow within a few hundred meters of the car, and it waits in a tunnel jam and creeps on with it.
+- Speed in a tunnel from the accelerometer (SPEC 4.6, Tunnels). The motion of each drive is recorded on
+  canary builds (`I` lines). Next: learn the car's forward direction from the GPS speed, add up the
+  acceleration between stops, and compare it with the kept speed on outages cut into those drives.
 - Blind travel in a tunnel holds short of where the engine says the turn (#745, SPEC 4.6,
   Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
   drive through a tunnel with a turn soon after its end says nothing of the turn until a fix

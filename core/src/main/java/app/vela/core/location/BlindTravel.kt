@@ -22,6 +22,8 @@ class BlindTravel {
     private var speed = 0.0
     /** The speed the car is taken to keep. */
     val speedMps: Double get() = speed
+    /** The speed right now: [speed], or less while the car picks it up again after a stop. */
+    private var rolling = 0.0
     private var blindM = 0.0
 
     /** Whether an estimate is running. */
@@ -53,26 +55,34 @@ class BlindTravel {
         alongM = fromM
         this.capM = capM
         speed = speedMps
+        rolling = speedMps
         blindM = 0.0
         if (hold()) advance(quietS)
     }
 
-    /** [dtS] seconds on: where the car is taken to be, or null while the estimate waits (at rest, at [capM], or past its limit). */
+    /** [dtS] seconds on: where the car is taken to be, at speed 0 while it stands. Null while the
+     *  estimate waits at [capM] or past its limit. */
     fun next(dtS: Double): Guess? {
         if (!running) return null
         if (hold()) {
-            if (atRest) return null
+            val ramp = ramp()
+            if (atRest) {
+                if (ramp > 0.0) rolling = 0.0
+                return Guess(alongM, 0.0)
+            }
+            rolling = if (ramp > 0.0) minOf(speed, rolling + ramp * dtS) else speed
         } else {
             speed *= exp(-dtS / DECAY_S)
             if (speed < MIN_SPEED_MPS) return null
+            rolling = speed
         }
         if (blindM > maxM() || alongM >= capM) return null
         advance(dtS)
-        return Guess(alongM, speed)
+        return Guess(alongM, rolling)
     }
 
     private fun advance(dtS: Double) {
-        val step = minOf(speed * dtS, (capM - alongM).coerceAtLeast(0.0))
+        val step = minOf(rolling * dtS, (capM - alongM).coerceAtLeast(0.0))
         alongM += step
         blindM += step
     }
@@ -113,6 +123,12 @@ class BlindTravel {
         /** The most travel guessed without a fix (dial `tunnelMaxM`). */
         const val MAX_M = 10_000.0
 
+        /** How fast a car that stood picks its speed up again, m/s² (dial `tunnelRampMps2`; 0 gives
+         *  it the whole speed at once). Outages of 120 s from 15 m/s or more with a stop in them, cut
+         *  into 41 recorded drives: off by a median of 338 m, against 448 m at once; with no stop
+         *  in them 193 m against 182 m, from the seconds a moving car reads at rest. */
+        const val RAMP_MPS2 = 1.0
+
         /** With `tunnelHold` off: the speed fades with this time constant and travel stops at [FADE_MAX_M]. */
         const val DECAY_S = 60.0
         const val FADE_MAX_M = 3_000.0
@@ -120,6 +136,7 @@ class BlindTravel {
         /** The speed is kept (dial `tunnelHold`); off, it fades as it did before. */
         fun hold() = CalibrationStore.latest.tune("tunnelHold", 1.0) >= 0.5
         private fun maxM() = if (hold()) CalibrationStore.latest.tune("tunnelMaxM", MAX_M).coerceIn(500.0, 30_000.0) else FADE_MAX_M
+        private fun ramp() = CalibrationStore.latest.tune("tunnelRampMps2", RAMP_MPS2).let { if (it <= 0.0) 0.0 else it.coerceIn(0.2, 5.0) }
         private fun restShare() = CalibrationStore.latest.tune("tunnelRestShare", REST_SHARE).let { if (it <= 0.0) 0.0 else it.coerceIn(0.5, 1.0) }
     }
 }

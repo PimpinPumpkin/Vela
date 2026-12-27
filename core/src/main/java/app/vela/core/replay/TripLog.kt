@@ -44,6 +44,8 @@ import app.vela.core.nav.NavReplay
  *   Empty fields were not passed. A replay feeds the engine these, so it sees what the drive saw.
  * - `W,<t>,<intervalS>,<compassDeg>,<stepLengthM>`: one step of a walk being navigated, as the
  *   dot's FreeFused took it (empty compass: none).
+ * - `I,<t>,<across>,<ahead>,<shake>,<turn>,<axis>`: one second of the phone's motion on a drive
+ *   ([app.vela.core.location.CarMotion]), on canary builds
  * - `RC,<t>,<stage>,<source>,<flags>,<etaS>,<distanceM>,<encoded-polyline>`: one route a router
  *   answered while the drive asked for one (a reroute, a recheck): Google's and the open router's
  *   each, taken or not, so a file says why the route it switched to was the one it got
@@ -55,7 +57,7 @@ import app.vela.core.nav.NavReplay
  *   [app.vela.core.nav.CardFace])
  *
  * A shared copy keeps `N` and `W` lines only beside the fixes it keeps, keeps a `C` line only near a
- * kept fix and when the steps it shows were kept, and leaves `RC` lines out ([TripScrub], which
+ * kept fix and when the steps it shows were kept, and leaves `RC` and `I` lines out ([TripScrub], which
  * drops kinds it does not list).
  *
  * The line kind is told by the first field, so [parsePoints] naturally ignores the non-fix lines
@@ -518,7 +520,7 @@ object TripLog {
                 line.startsWith("N,") -> parseInput(line, if (rp != null) segments.size else segments.size - 1, points.size - 1)?.let { inputs.add(it) }
                 // A card shows a step of the block open when it was written, as an input runs on it.
                 line.startsWith("C,") -> parseCard(line, if (rp != null) segments.size else segments.size - 1)?.let { cards.add(it) }
-                line.startsWith("RC,") || line.startsWith("W,") -> Unit
+                line.startsWith("RC,") || line.startsWith("W,") || line.startsWith("I,") -> Unit
                 line.startsWith("S,") || line.startsWith("J,") || line.startsWith("B,") || line.startsWith("K,") -> {
                     val e = line.split(',', limit = 3)
                     val t = e.getOrNull(1)?.toLongOrNull()

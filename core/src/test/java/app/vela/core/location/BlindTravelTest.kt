@@ -34,10 +34,22 @@ class BlindTravelTest {
         b.run(20)
         b.run(40, still = true)
         assertTrue(b.atRest)
-        assertNull(b.next(1.0))
-        // 24 s to the stop and up to 8 more before the window says so; 10 s on, moving again.
-        val m = b.run(10)!!
-        assertTrue("went on from where it stood: $m", m in 20.0 * 30..20.0 * 43)
+        val stood = b.next(1.0)!!
+        assertEquals("the speed shown is 0", 0.0, stood.speedMps, 0.0)
+        // 24 s to the stop and up to 8 more before the window says so.
+        assertTrue("stood at ${stood.alongM}", stood.alongM in 20.0 * 24..20.0 * 33)
+        // Moving again: 3 s until the window says so, then up from a standstill, 1 m/s a second.
+        assertEquals(stood.alongM + (1..8).sum(), b.run(10)!!, 1.0)
+        assertEquals(20.0, b.run(30)!!.let { b.next(1.0)!!.speedMps }, 0.01)
+    }
+
+    @Test fun `with the ramp off it goes on at the whole speed at once`() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "tunnelRampMps2") 0.0 else null }
+        val b = driven()
+        b.start(0.0, 100_000.0, 20.0, 4.0)
+        b.run(20)
+        val stood = b.run(40, still = true)!!
+        assertEquals(stood + 20.0 * 8, b.run(10)!!, 1.0)
     }
 
     @Test fun `a sensor that reads at rest in a moving car is not believed`() {

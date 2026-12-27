@@ -19,7 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -179,6 +182,15 @@ internal class NavController(
         // Tunnel dead reckoning: keeps nav estimating along the route when GPS drops (see the
         // loop's own comment). Runs for the process lifetime; every tick self-gates on nav state.
         scope.launch { tunnelDeadReckonLoop() }
+        // The car's motion each second in the trip's file (TripLog `I`), on canary builds: what a
+        // tunnel estimate from the accelerometer is checked against (SPEC 4.6, Tunnels).
+        scope.launch {
+            _state.map { it.navigating && !it.replaying && it.travelMode == TravelMode.DRIVE }.distinctUntilChanged().collectLatest { on ->
+                if (on && app.vela.ui.AppTune.on("motionLog", app.vela.core.config.TuneOverride.canaryBuild)) {
+                    app.vela.core.location.MotionProvider(appContext).carMotion().collect { tripStore.note("I", it) }
+                }
+            }
+        }
         // While this controller lives it fills CarBridge, so the car makes no Overpass request of its own.
         scope.launch {
             app.vela.car.CarBridge.phoneControllers.incrementAndGet()
@@ -1314,12 +1326,15 @@ internal class NavController(
             }
             val dt = ((now - drLastMs) / 1000.0).coerceIn(0.5, 3.0)
             drLastMs = now
-            val guess = blind.next(dt) ?: continue // at rest, at the turn or too far: hold position
+            val guess = blind.next(dt) ?: continue // at the turn or too far: hold position
             val drSpeed = guess.speedMps
             val pt = pointAlongPolyline(route.polyline, guess.alongM) ?: continue
             _state.update {
                 it.copy(
-                    myLocation = pt, mySpeed = drSpeed.toFloat(), mySpeedRaw = null,
+                    myLocation = pt, mySpeed = drSpeed.toFloat(),
+                    // Stopped, or picking up speed after it: the arrow's own speed model must hear it,
+                    // or it runs on at the speed it had.
+                    mySpeedRaw = if (drSpeed < blind.speedMps) drSpeed.toFloat() else null,
                     center = pt, myLocationStale = false,
                     navStarved = it.navStarved || sinceFix > MapViewModel.NAV_STARVED_MS,
                 )

@@ -4546,8 +4546,9 @@ point for where the car is. How far the car has gone is `core/location/BlindTrav
 - It keeps the last shown speed, counted from the last fix, and never starts below
   `MIN_SPEED_MPS` (1.5 m/s).
 - It stops while the phone reads at rest: `Stillness.still` in `REST_SHARE` (0.8, dial
-  `tunnelRestShare`) of the last `REST_WINDOW_S` (10) seconds. It goes on at the same speed when
-  the phone moves again.
+  `tunnelRestShare`) of the last `REST_WINDOW_S` (10) seconds, and the speed shown is 0. When the
+  phone moves again the speed climbs from 0 back to the kept one by `RAMP_MPS2` (1 m/s a second,
+  dial `tunnelRampMps2`).
 - The sensor is asked only in a car where it can tell moving from standing: after `CRUISE_MIN_S`
   (20) seconds of fixes at `CRUISE_MPS` (8 m/s) or more on this drive, with at most
   `CRUISE_REST_MAX` (a tenth) of them read at rest. In a car too smooth for it the speed is kept
@@ -4561,7 +4562,13 @@ point for where the car is. How far the car has gone is `core/location/BlindTrav
 Measured on outages cut into 39 recorded drives: after 60 s from 20 m/s or more, the distance is
 off by a median of 83 m (614 m with the fade), after 120 s by 241 m (1,683 m); from 12 to 20 m/s by
 140 m (329 m) and 279 m (877 m). The window reads at rest in 1.5% of the seconds above 8 m/s (12%
-for the raw flag), and in 7% on the worst drive.
+for the raw flag), and in 7% on the worst drive. With a stop in the outage, 120 s from 15 m/s or more
+is off by a median of 338 m (448 m when the whole speed came back at once); with none, by 193 m (182 m).
+
+The speed after a stop is a guess, and so is a speed that changes without a stop. The car's own speed
+from the accelerometer is not used yet: canary builds record its motion on every drive (a trip's `I`
+lines, 4.10) so that such an estimate can be checked on outages cut into ordinary drives. A network
+fix does not move the estimate.
 
 It never passes the next maneuver that asks something of the driver (`NavEngine.nextTurnM`; a change
 of name or a straight-on is passed): it holds `DR_TURN_HOLD_M` (15 m) and the distance at which the
@@ -6113,6 +6120,12 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   input never lands ahead of the route it ran against. A file runs about 600 KB per hour of
   driving, 39 percent of it `N` lines and 3 percent `RC` (a 4-minute Davis mock drive with two
   reroutes, 40 KB).
+- An `I` line is one second of the phone's motion on a drive (`CarMotion`, dial `motionLog`, on in
+  canary builds): `I,<t>,<across>,<ahead>,<shake>,<turn>,<axis>`. The first two are the level
+  acceleration, m/s², along the phone's side (axis `x`, or its top, `y`, when the side stands
+  upright) laid level and square to it, so in a mount they keep one angle to the car; then the standard
+  deviation of the whole acceleration and the rate of turn, degrees per second clockwise. No compass
+  is used. About 150 KB per hour. A shared copy leaves them out: strung together they retrace the drive.
 - A `routing:` note at the start says the units, the avoid switches, Google traffic, rechecks
   and the travel mode.
 - Each route fetch during a drive writes what the routers answered (`TripLines`): a
@@ -13056,6 +13069,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `modeEtaDrive` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the drive time when directions open in another mode |
 | `modeEtaTransit` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the transit time (a hidden Google page load) |
 | `modeEtaWalk` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the walk time |
+| `motionLog` | 1 on canary builds, else 0 | switch | remote+adb | `NavController.kt` | writes the phone's motion each second into a drive's trip file (`I` lines, 4.10); read as a drive starts |
 | `nativeDetails` | 1 | switch | remote+adb | `MapViewModel.kt` | reads a place's details with one request; 0 from the hidden page (3.7) |
 | `nativePlacePhotos` | 1 | switch | remote+adb | `MapViewModel.kt` | reads a place's first photos with one request; 0 from the hidden page |
 | `nativeReviewFeed` | 0 | switch | remote+adb | `MapViewModel.kt`, `GoogleMapsDataSource.kt` | 1 asks Maps' `qv9Egd` review feed when the Reviews tab opens, and after an empty first page from Search (3.7); 0 leaves it out |
@@ -13241,6 +13255,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `tunnelHold` | 1 | switch | remote+adb | `BlindTravel.kt` | with no fix, a drive keeps its last speed until the phone reads at rest (4.6, Tunnels); 0 fades the speed over 60 s and stops at 3 km |
 | `tunnelHoldScaled` | 1 | switch | remote+adb | `NavController.kt` | blind travel in a tunnel holds short of `NavEngine.atTurnM` at its speed as well as 15 m short of the next turn, so it never says that turn or moves the step on (4.6, Tunnels); 0 holds only the 15 m |
 | `tunnelMaxM` | 10000 (`BlindTravel.MAX_M`) | 500 to 30000 | remote+adb | `BlindTravel.kt` | the most meters a drive is carried along its route with no fix |
+| `tunnelRampMps2` | 1 (`BlindTravel.RAMP_MPS2`) | 0.2 to 5; 0 off | remote+adb | `BlindTravel.kt` | how fast a drive with no fix picks its speed up again after a stop, m/s²; 0 gives it the whole speed at once |
 | `tunnelRestShare` | 0.8 (`BlindTravel.REST_SHARE`) | 0.5 to 1; 0 off | remote+adb | `BlindTravel.kt` | share of the last 10 seconds the phone must read at rest for a drive with no fix to count as stopped; 0 never asks the sensor |
 | `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop (6.3, Turn arrows); 0 draws every turn ahead |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
@@ -13564,6 +13579,7 @@ garage). Rounding would protect the ends weakly and destroy the geometry.
   has no position, but steps strung together retrace a walk, so it also needs a kept fix within
   `EVENT_NEAR_MS`. A walk or a location test shares its middle with its steps and dot.
 - `RC` lines are dropped: a router's answer runs to the destination.
+- `I` lines are dropped: a drive's acceleration and turns, strung together, retrace it.
 - A `C` line (what a turn card showed) has no position but names streets, so it needs both the
   spoken line's rule and the step's: a kept fix within `EVENT_NEAR_MS`, the step it shows kept,
   and, when it has a "Then" row, that row's step kept (the phone's skips a roundabout's exit
@@ -13587,7 +13603,7 @@ garage). Rounding would protect the ends weakly and destroy the geometry.
   Each opens on `TripScrub.defaultRadius`: 400 m, or 800 m, the largest, with "Redact places in
   exports" on. Neither opens on 0 m, and neither remembers the last choice. A pill's fill follows
   the pick on the same node, so a choice made with OK keeps the focus.
-- 0 m trims nothing. The one-trip Share sends the trip's file as recorded, `N` and `RC` lines and
+- 0 m trims nothing. The one-trip Share sends the trip's file as recorded, `N`, `I` and `RC` lines and
   both ends included (`MapViewModel.exportTripIntent`, `vela-trip-<stamp>-full.csv`,
   `tripFullFileName`). The batch zip holds each picked trip's full file under that name with its
   nav trace whole beside it (`shareFullTripsZipIntent`). Nothing is left out for being short. The

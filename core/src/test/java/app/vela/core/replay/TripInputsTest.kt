@@ -82,12 +82,14 @@ class TripInputsTest {
             append("META,Davis,1756700000000,$lat,${lng0 + step * (n - 1)},3109\n")
             append(TripLog.encodeRoute(route(n), "start"))
             for (i in 0 until n) { append(fix(i)); append(input(i)) }
+            append("I,1756700100000,0.120,-0.340,0.210,3.10,x\n")
             append("RC,1756700100000," + TripLog.candidatePayload("reroute", "open", emptyList(), route(50, 60)) + "\n")
             append("K,1756700100000,route answers (reroute): open router 1 in 700 ms, google not back, heading 90\n")
         }
         val r = TripScrub.scrub(big)!!
         val out = r.csv
         assertTrue(out.lines().none { it.startsWith("RC,") })
+        assertTrue("a drive's motion retraces it", out.lines().none { it.startsWith("I,") })
         assertTrue("the summary has no position and is kept", out.contains("route answers (reroute)"))
         val p = TripLog.parse(out)
         assertEquals("one input per kept fix", r.fixesAfter, p.inputs.size)
