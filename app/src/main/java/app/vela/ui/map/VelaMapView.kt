@@ -8021,9 +8021,10 @@ private val PLACE_LABEL_LAYERS = listOf(
  *  text is ignored, so they take the one-line form of a two-script name. */
 private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_line_label", "water_name")
 
-/** Big names are placed first and in Google's sizes ([MapLayerOrder.namesOnTop], [GoogleNameSizes]). */
+/** Big names are placed first, in Google's sizes and with its ring far out ([MapLayerOrder.namesOnTop], [GoogleNameSizes], [CityRings]). */
 private fun raiseNames(style: Style) {
     GoogleNameSizes.apply(style)
+    CityRings.apply(style, android.content.res.Resources.getSystem().displayMetrics.density)
     val up = MapLayerOrder.namesOnTop(StyleStack(style)) ?: return
     up.move.forEach { id -> style.getLayer(id)?.let { style.removeLayer(it); style.place(it, up.to) } }
 }
@@ -10231,6 +10232,7 @@ internal fun applyLight(style: StyleLayers) {
         PropertyFactory.fillExtrusionOpacity(1f),
     )
     applyBuilding3dGeometry(style)
+    GoogleNameSizes.ink(style, GoogleNameSizes.INK_LIGHT)
     // Neutralize the tan/yellow landuse fills (residential/commercial/school/…) into
     // the land — Google keeps these flat, not colored blobs.
     // pitch/track keep their OWN color (the sports-field accent set beside the vela-pitch
@@ -10368,6 +10370,7 @@ internal fun applyDark(style: StyleLayers, p: DarkPalette = MODERN_DARK) {
                 layer.setProperties(PropertyFactory.fillColor(p.other), PropertyFactory.fillOpacity(0.5f))
         }
     }
+    if (p === MODERN_DARK) GoogleNameSizes.ink(style, GoogleNameSizes.INK_DARK) // the Contrast look keeps its white
     // Street names in BOLD (Google boldens them): a dedicated pass AFTER the blanket loop so
     // only the road-name layers get the Bold stack, not every label.
     listOf("highway-name-path", "highway-name-minor", "highway-name-major").forEach {
