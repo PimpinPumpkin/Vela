@@ -1262,6 +1262,8 @@ class MapViewModel @Inject constructor(
                     _state.value.myAccuracyM, accM, shownIsGps = prevWasGps, newIsGps = isGps,
                     movedM = prev?.distanceTo(rawHere) ?: 0.0,
                 )
+                // A measured course ends a drive's starting dot sooner (DriveStart).
+                if (isGps) DriveStart.course = DriveStart.measuredCourse(loc.hasBearing(), loc.hasBearingAccuracy(), loc.speed)
                 // Guidance's fused position for this fix (PositionFilter through GuidanceFix, the
                 // filter the car screen's feed shares; while this feed runs, that one stands down),
                 // taken once: the engine steers by it below, and while navigating the dot does too.

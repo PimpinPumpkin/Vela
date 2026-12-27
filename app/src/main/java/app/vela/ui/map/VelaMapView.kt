@@ -4167,6 +4167,7 @@ fun VelaMapView(
                     )
                 }
                 navPuck.drawn = pt // the camera follows this smoothed point, not the raw fix
+                DriveStart.onPuck(style, pt) // returns at once unless a drive has just begun
                 // While the Compose overlay draws the puck the symbol layer is hidden, so the
                 // per-frame source upload is pure waste (review 2026-09-06); dropPuckOverlay
                 // re-feeds it once before the symbol comes back.
@@ -6690,7 +6691,12 @@ fun VelaMapView(
     // A new navigation icon replaces the symbol's image on the loaded style. The picker changes it
     // mid-drive, where a style reload blanked the map and rebuilt every layer.
     val puckImgKey = app.vela.ui.PuckStyle.key()
-    val walkDot = navWalkMode && navMode
+    // A walk's dot, and a drive's until the car has moved (DriveStart). Only for the plain arrow: a chosen icon is itself from the start.
+    val plainArrow = app.vela.ui.PuckStyle.shape.value == app.vela.ui.PuckStyle.SHAPE_ARROW && !app.vela.ui.PuckStyle.whiteDisc()
+    val walkDot = navMode && (navWalkMode || (navDriveMode && !DriveStart.moved.value && plainArrow))
+    LaunchedEffect(navMode, navDriveMode, routePolyline) {
+        if (!navMode) DriveStart.end(styleRef) else if (navDriveMode) DriveStart.begin(routePolyline, myLocation)
+    }
     LaunchedEffect(puckImgKey, walkDot, styleRef) { styleRef?.let { st -> runCatching { st.addImage(NAV_PUCK_IMG, if (walkDot) WalkView.bitmap(density.density) else navPuckBitmap()) } } }
     val puckMesh = if (puckOverlayOn.value && !walkDot) remember(app.vela.ui.PuckStyle.key()) {
         PuckModels.forShape(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
@@ -6712,7 +6718,7 @@ fun VelaMapView(
             }
         }
     } else if (puckOverlayOn.value && walkDot) {
-        WalkDot(puckOverlayX, puckOverlayY, puckOverlaySquash, puckOverlayRot, navNorthUpOn)
+        WalkDot(puckOverlayX, puckOverlayY, puckOverlaySquash, puckOverlayRot, navWalkMode && navNorthUpOn)
     } else if (puckOverlayOn.value) {
         val puckKey = app.vela.ui.PuckStyle.key()
         val puckImg = remember(puckKey) { navPuckBitmap().asImageBitmap() }

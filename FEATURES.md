@@ -184,6 +184,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Walking uses the open foot router, its sidewalks named after their streets from the map, and a
   crossing between two sidewalks is no turn. The dots already walked or ridden past turn gray. A walk started a corner or two along says nothing of
   the corners behind. The map keeps one distance on foot and does not swing with the sidewalk's jogs, and you are a dot, not a car's arrow.
+- A drive starts as a dot too, and becomes the arrow once the car has moved. A gray disc marks where the route began.
   "Count steps on a walk" shows your steps since Start. "Bike routes prefer bike lanes and quiet streets" is on by default.
 - Ride a GPX track: open or share a `.gpx` file with Vela and the trip to its end follows the
   track with spoken turns, drawn solid with the whole track shown in purple and a green pin at

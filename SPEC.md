@@ -5221,6 +5221,10 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
   (`WalkDot`, drawn in the draw phase), in place of the arrow and any chosen vehicle; with north up a
   soft beam shows which way the route goes. On a panned map the disc is the map's own symbol
   (`WalkView.bitmap`).
+- A drive starts with the same dot (`DriveStart`) while the plain arrow is chosen: the arrow comes once the car is 60 m
+  from where it stood, or 10 m when the GPS measured a course, and then stays for the rest of the drive. A gray disc stays
+  where the route began, and from a phone that stood beside the road, 6 to 200 m from the route's first point, small dots
+  lead to it. A drive resumed farther than 200 m from its start has the arrow at once.
 - The drive used to start, and to go to the overview and back, with a cut under a veil: on a Pixel 4a a flight from the overview
   ran at 6 to 20 fps in seconds 2 to 4, a cut at 29 to 59. The flights have not been measured on that phone.
 - The start leaves with the tap (`NavStart.taps`), before the drive exists, aimed at an estimate of the follow camera's pose, when the
