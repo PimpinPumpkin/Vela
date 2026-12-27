@@ -744,6 +744,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### The drive's map
 
+- The full route view stays up through a reroute and a pause, and a paused drive can be panned (SPEC
+  3.7, 4.7; issue #1536): a mock drive in Munich on an emulator that missed its exit three times. Not
+  yet seen on a drive: turn the view on, leave the route on purpose, and look for the car, the new
+  route and the destination all in view.
 - The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
   Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
   emulator, light and dark, with the missing-voice card staying until answered. Check on a phone

@@ -595,7 +595,9 @@ while off the route, with the arrow spinning 89 degrees in a quarter second.
 The overview button is a toggle. It cuts to a fit of the remaining route, and a second press or
 Re-center cuts back and tilts in like a start. Each cut fades off a veil in the map's land color
 over 320 ms (`CUT_FADE_MS`), so the new tiles do not pop. Swiping the turn card or tapping a step
-in the list while the overview is up leaves it for that step, and "tap to resume" goes back to
+in the list while the overview is up leaves it for that step. A reroute does not end it: the car
+stays in the frame while the new route is asked for, and the new route is fitted as it lands. It
+works while the drive is paused too, as does a pan. "Tap to resume" on a previewed step goes back to
 the car. A tap in the step list also drops the list, so the map shows the step. A new route (a
 reroute, a faster route, a stop) ends a preview; the lights and traffic added to the same route
 do not.
