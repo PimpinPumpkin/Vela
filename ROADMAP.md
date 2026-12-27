@@ -432,6 +432,9 @@ Each says what a check would look at. Take one off the list when it has been see
   dial `placeEnd`): unit tests, and a mock drive to Sacramento's airport that missed its freeway
   ramp. Not yet seen on a drive: drive to an airport, leave the route on purpose, and look for a
   new route to the same entrance with Google's traffic on it.
+- The route picker offers the parts of a large destination, such as an airport's terminals (SPEC
+  3.4, dial `placeParts`): unit tests and a release build on a phone, with Sacramento's airport. Not
+  yet seen on a drive: pick Departures and look for a route that ends at that curb.
 - A receiver that loses its grip at speed no longer carries the arrow off the road (SPEC 4.6, dial
   `poorSpeedAcc`): unit tests and a study over 54 recorded drives. Not yet seen on a drive: pass
   under a wide interchange and look for an arrow that stays on the road, with no "Rerouting".

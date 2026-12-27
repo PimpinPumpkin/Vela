@@ -542,6 +542,8 @@ them one at a time.
 | `summaryText` | `summary[1]` | |
 | `spans` | `route[3][5][0]` | `[level, startMeters, lengthMeters]`, congested stretches only |
 | `legEnd`, `legEndSide` | `leg[4]`, `legEnd[3][0][15]` | a leg's end block, its address first, and in it the code of the destination's side: 1 left, 2 right, beside "Destination will be on the left" in the reply's language. A block with no side has null at `[3]` (`DirectionsParser.legSides`, `Route.googleLegSides`; 4.6, Guidance). The live health probe's `directions-arrive-side` asks a Davis fixture trip and fails when no route carries a side |
+| `waypoints`, `parts` | `root[0][0]`, `waypoint[0][11]` | the trip's places in order, and the parts Google lists for the last of them (terminals, garages, a hospital's emergency department), in its order; empty for a place with none, as an arena, a mall or a single terminal |
+| `partName`, `partAddress`, `partFeatureId`, `partPoint` | `part[1][3]`, `part[1][0]`, `part[1][1]`, `part[1][2]` | a part, `[3, [...], token]`; the point is `[_, _, lat, lng]`. One with no name, feature id or point is left out (`DirectionsParser.placeParts`) |
 | `advisories` | `summary[9]` | the route's notes, each `[1, text, ..., [_, _, _, _, [[iconUrl, ...], ...]]]`; null with none. A note whose icon is `.../directions/advisory/svg/toll2.svg` ("This route has tolls.") sets `Route.tolls` `MAY_HAVE_TOLLS` (`DirectionsParser.tolled`, read by the icon so any language works). The live health probe's `directions-tolls` asks a Wilmington, DE to Baltimore trip and fails when no route carries it |
 
 Steps are `<step maneuver='..' meters='..'>` markup strings under the route node. The
@@ -591,6 +593,16 @@ router and Valhalla are asked for that point too, so a route that stands in for 
 the same door. Dial `placeEnd`, 0 for the pin and for an entrance no farther than `END_MAX_M`
 (400 m).
 `VelaDirections` logs how far Google's line and each returned route end from the pin.
+
+The same reply lists the parts of a large place beside the route to it (`parts` above):
+Sacramento's airport has 10 (two terminals, one split into arrivals and departures, rental cars,
+parking, the free waiting area), Los Angeles' 26, Heathrow 10, the UC Davis Medical Center 5
+(its emergency department among them), Disneyland 3. `PlaceParts.found` keeps the last list with
+the destination it belongs to, up to `MAX_PARTS` (40), and the route pickers offer it (10.2, Route
+picker). Offering them sends nothing; picking one asks for the route to that part, by its feature
+id. Two parts can share one point (an arrivals hall above a departures hall), and a destination is
+known by its point, so the later one is moved 3 m north (`apart`). Google goes by the feature id,
+so its route is the same. Dial `placeParts`.
 
 Not reachable without a key or a login. Each was probed and settled:
 
@@ -11355,6 +11367,15 @@ or last chip scrolls the row all the way to that end.
   the picker to the summary, so the map shows the step, and `startNav` clears the previewed
   step.
 - Off: the classic `DirectionsPanel`, which lists every route. Transit always uses it.
+- Under the mode tabs, a row of chips offers the parts of a large destination (`PlacePartsRow`,
+  3.4): an airport's terminals, its garages, in Google's order, scrolling sideways. A tap makes the
+  part the destination (`setDirectionsDestination`) and keeps start, stops and mode; a tap on the
+  picked one goes back to the place. The row stays while the destination is the place or one of its
+  parts (`TripParts.next`), is hidden on a swapped trip, and closing the picker with a part picked
+  returns to the place's own sheet. The part's address line names the place it belongs to, since
+  Google's does not (`PlaceParts.asDestination`). The car screen has no such row.
+- A new destination (a part or any other place) and a swap clear the routes on screen until the new
+  ones arrive, so Start cannot drive the trip that was replaced.
 - The other modes' times on the tabs are fetched in the background when directions open
   (`MapViewModel.prefetchModeEtas`): drive from Google's reply alone (`MapDataSource.driveEta`:
   the fastest of Google's routes in traffic, through the stops when Google's line passes them;
@@ -13078,6 +13099,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `placeDictionary` | 1 | switch | remote+adb | `PlaceDictionary.kt` | an English voice speaks with the app's place-name dictionary; 0 restores the voice's own. Read at voice load (9.1) |
 | `placeEnd` | 1 | switch | remote+adb | `DestinationPlaces.kt` | a trip to a Google place ends where Google's route ends, however far from the pin (`placeEndMaxM`), for the drive, its re-checks and its reroutes; 0 for the pin and an entrance within 400 m |
 | `placeEndMaxM` | 5000 | 500 to 30000 | remote+adb | `DestinationPlaces.kt` | the farthest from the pin that Google's end is still the place's |
+| `placeParts` | 1 | switch | remote+adb | `PlaceParts.kt` | the route picker offers the parts of a large place, such as an airport's terminals (3.4, Parts of a place) |
 | `placeRetryMs` | 2500 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | wait before a place load's second try |
 | `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
 | `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |

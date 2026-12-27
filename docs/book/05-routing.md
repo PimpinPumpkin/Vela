@@ -446,6 +446,12 @@ middle of it, and Google's route ends on its access road, 1,573 m away. The end 
 the drive's end from then on: a re-check or a reroute counts as arriving when it ends within 500 m of
 the pin or of that point, and the open router is sent to the same point when it has to stand in.
 
+An access road is rarely where anyone wants to go. Google's reply for such a place also lists its
+parts: an airport's terminals with their arrivals and departures, its garages and its waiting lot, a
+hospital's emergency department. The route picker shows them as a row of chips under the mode tabs
+(`PlacePartsRow`), and picking one makes that part the destination, so the route ends at its door.
+The list costs no request, because it comes with the route already asked for.
+
 ### Stops
 
 Google is asked for the trip through the stops: `DirectionsPb.withWaypoints` adds one waypoint

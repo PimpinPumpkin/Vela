@@ -158,6 +158,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the road nearest its pin. So do a resumed drive and a drive to a search result on the car
   screen. At an airport that can be far from the pin, and reroutes go to the same
   entrance.
+- At an airport, a hospital or another big place, the route picker offers its parts: terminals with
+  arrivals and departures, garages, the emergency department. Tap one to go there instead.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.

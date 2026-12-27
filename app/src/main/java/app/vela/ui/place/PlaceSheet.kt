@@ -1832,6 +1832,8 @@ fun DirectionsPanel(
                       .nestedScroll(dirConn)
                       .verticalScroll(dirBodyScroll),
               ) {
+            // Which part of a big place to go to, right under the modes (the panel's start is padded).
+            PlacePartsRow(0.dp, Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(10.dp))
             // Scrollable so all four mode pills keep full size on a narrow screen — without this the
             // 4th (Bike) overflowed the row and got clipped to the edge as an icon-only stub.

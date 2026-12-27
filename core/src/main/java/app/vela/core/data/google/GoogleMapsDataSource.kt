@@ -2837,7 +2837,12 @@ class GoogleMapsDataSource @Inject constructor(
         )
         val url = "${cal.directionsEndpoint}&pb=${pb.enc()}"
         val routes = try {
-            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true, heal = "directions")), cal.directionsPaths)
+            val root = GoogleResponse.parse(get(url, refusals = true, heal = "directions"))
+            DirectionsParser.parse(root, cal.directionsPaths).also {
+                if (app.vela.core.data.DestinationPlaces.at(destination) != null) runCatching {
+                    app.vela.core.data.PlaceParts.found(destination, DirectionsParser.placeParts(root, cal.directionsPaths))
+                }
+            }
         } catch (e: CalibrationNeededException) {
             diag.record("drift", "directions parse drift: ${e.message}", url)
             throw e

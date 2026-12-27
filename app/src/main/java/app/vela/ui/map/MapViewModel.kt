@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import app.vela.ui.place.isListing
 import app.vela.ui.place.LinkTrip
+import app.vela.ui.place.TripParts
 import android.content.Context
 import app.vela.R
 import androidx.lifecycle.ViewModel
@@ -4124,6 +4125,20 @@ class MapViewModel @Inject constructor(
 
     init { LinkTrip.find = ::findLinkStop; LinkTrip.pickStart = ::beginPickOrigin }
 
+    // The parts of a big destination (an airport's terminals) come with Google's route to it.
+    init {
+        TripParts.goTo = ::setDirectionsDestination
+        viewModelScope.launch {
+            app.vela.core.data.PlaceParts.latest.collect { found ->
+                val s = _state.value
+                val at = s.selected ?: return@collect
+                // A part's own reply lists nothing or its neighbors: the first list stays.
+                if (found == null || !s.directionsOpen || s.directionsReversed || TripParts.view.value != null) return@collect
+                TripParts.view.value = TripParts.next(null, at, found)
+            }
+        }
+    }
+
     /** "Search for it" on a stop the link named and nothing answered for: the stop search opens
      *  on the link's own words, and the pick lands where the link had the stop ([addStop]). */
     fun findLinkStop(slot: Int) {
@@ -5867,6 +5882,9 @@ class MapViewModel @Inject constructor(
         // Backing out of a link's trip while its places load stops the lookups too.
         linkTripJob?.cancel()
         clearLinkTrip()
+        // Backing out of a trip to one terminal goes back to the airport's own sheet.
+        TripParts.view.value?.takeIf { it.picked != null }?.let { v -> _state.update { it.copy(selected = v.whole) } }
+        TripParts.view.value = null
         autoStartOnRoute = false // backing out of directions cancels a pending auto-start (issue #272)
         destination = null
         routeJob?.cancel() // an in-flight directions fetch must not repopulate the route we're backing out of
@@ -7381,6 +7399,7 @@ class MapViewModel @Inject constructor(
             it.copy(
                 directionsReversed = !it.directionsReversed,
                 directionsWaypoints = it.directionsWaypoints.reversed(),
+                routes = emptyList(), activeRoute = null, flockOnRoute = emptyList(), previewStepIndex = null,
             )
         }
         route(_state.value.travelMode)
@@ -7414,6 +7433,9 @@ class MapViewModel @Inject constructor(
         _state.update {
             it.copy(
                 selected = withListNote(p), pickingDest = false, pickOnMap = null,
+                // The old place's route goes at once, or Start would drive to the place just swapped
+                // out while the new route loads.
+                routes = emptyList(), activeRoute = null, flockOnRoute = emptyList(), previewStepIndex = null,
                 directionsOpen = true, results = emptyList(), query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                 reviews = emptyList(), reviewsLoading = false, reviewsFound = 0, photosLoading = false,
                 loadingDetails = false, placesHere = emptyList(),
@@ -7974,6 +7996,7 @@ class MapViewModel @Inject constructor(
         val origin = (if (s.directionsReversed) place else fromPoint) ?: return
         val dest = (if (s.directionsReversed) fromPoint else place) ?: return
         destination = dest
+        TripParts.view.value = TripParts.next(TripParts.view.value, s.selected!!, app.vela.core.data.PlaceParts.latest.value)?.copy(shown = !s.directionsReversed)
         // A route from the live location keeps how good that fix was: a drive started on a route
         // planned from a poor fix waits for a good one before it speaks (PoorStart).
         routeOriginAccM = when {

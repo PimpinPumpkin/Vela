@@ -294,6 +294,8 @@ fun GoogleStyleDirectionsPanel(
             Column(
                 if (compact) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier,
             ) {
+                // An airport's terminals, a hospital's emergency department: which part to go to.
+                PlacePartsRow(20.dp, Modifier.padding(top = if (compact) 2.dp else 6.dp))
                 Column(Modifier.padding(start = 20.dp, end = 16.dp, top = if (compact) 6.dp else 12.dp)) {
                     // Bike tab: the "Bike share" chip and its trips above the summary, in sight
                     // without opening the options (SPEC 8, Bike share in directions).

@@ -75,6 +75,21 @@ object DirectionsParser {
         return parsed
     }
 
+    /** The parts of the destination the reply lists (an airport's terminals, a hospital's emergency
+     *  department), in Google's order; empty for a place with none ([app.vela.core.data.PlaceParts]). */
+    fun placeParts(root: JsonElement, paths: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<app.vela.core.model.Place> {
+        val end = root.atPath(paths, "waypoints", 0, 0).arr()?.takeIf { it.size >= 2 }?.last()
+        return end.atPath(paths, "parts", 0, 11).arr().orEmpty().mapNotNull { e ->
+            val name = e.atPath(paths, "partName", 1, 3).str()?.trim()?.ifBlank { null } ?: return@mapNotNull null
+            val fid = e.atPath(paths, "partFeatureId", 1, 1).str()?.takeIf { it.startsWith("0x") } ?: return@mapNotNull null
+            val at = coord(e.atPath(paths, "partPoint", 1, 2)) ?: return@mapNotNull null
+            app.vela.core.model.Place(
+                id = "g:" + name.hashCode() + ":" + (at.lat * 1e4).toInt(),
+                name = name, location = at, address = e.atPath(paths, "partAddress", 1, 0).str(), featureId = fid,
+            )
+        }
+    }
+
     private fun parseRoute(route: JsonElement, googleGeometry: List<LatLng>?, P: Map<String, List<Int>>): Route? {
         val summary = route.atPath(P, "summary", 0) ?: return null
         val distance = summary.atPath(P, "distance", 2, 0).dbl() ?: return null

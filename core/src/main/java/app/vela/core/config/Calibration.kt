@@ -382,6 +382,14 @@ data class Calibration(
             // side: 1 left, 2 right (DirectionsParser.legSides).
             "legEnd" to listOf(4),
             "legEndSide" to listOf(3, 0, 15),
+            // The trip's places in order and, in the destination's, the parts Google lists for it
+            // (terminals, garages; DirectionsParser.placeParts).
+            "waypoints" to listOf(0, 0),
+            "parts" to listOf(0, 11),
+            "partName" to listOf(1, 3),
+            "partAddress" to listOf(1, 0),
+            "partFeatureId" to listOf(1, 1),
+            "partPoint" to listOf(1, 2),
         )
 
         const val DEFAULT_SUGGEST_ENDPOINT = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us"
