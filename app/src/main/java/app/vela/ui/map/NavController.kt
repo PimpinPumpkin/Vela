@@ -417,6 +417,7 @@ internal class NavController(
         // while start was slow): ignore Start while a start is already in flight or nav is running.
         if (navStartJob?.isActive == true || _state.value.navigating) return
         host.cancelChooserPrefetch()
+        app.vela.ui.nav.DriveCards.clear() // a demo drive ends without endNav and may have left one
         // Started on the route the picker marked with the leaf: the bar shows it while the drive is on it.
         val marked = _state.value.let { s ->
             app.vela.ui.place.fuelPick(s.routes, s.travelMode, app.vela.ui.place.RouteExtrasShown.byRoute.value, app.vela.ui.EngineType.engine.value)
