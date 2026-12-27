@@ -156,7 +156,7 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
                 Text(
                     card.route?.let { driveLeadText(it) } ?: card.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.6.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Spacer(Modifier.height(15.dp))
