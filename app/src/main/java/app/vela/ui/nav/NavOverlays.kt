@@ -1734,7 +1734,8 @@ fun NavHoldControls(
     // A pick by keypad removes the focused choice with the slide-out, so focus comes back to the
     // button instead of jumping to the turn card.
     val buttonFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val onLeft = slidesRight()
+    val choices: @Composable () -> Unit = {
         VoiceSlideOut(
             open = open,
             muted = muted,
@@ -1742,6 +1743,9 @@ fun NavHoldControls(
             contentColor = navButtonInk(),
             onVoice = onVoice,
         ) { open = false; runCatching { buttonFocus.requestFocus() } }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (!onLeft) choices()
         val shape = app.vela.ui.MapButtonShape.shape()
         Surface(
             // The column's dress; the accent fill says the drive is held.
@@ -1809,6 +1813,7 @@ fun NavHoldControls(
                 }
             }
         }
+        if (onLeft) choices()
     }
 }
 
@@ -1835,7 +1840,8 @@ fun NavVoiceButton(
     // A pick by keypad removes the focused choice with the slide-out, so focus comes back to the
     // button instead of jumping to the turn card.
     val buttonFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val onLeft = slidesRight()
+    val choices: @Composable () -> Unit = {
         VoiceSlideOut(
             open = open,
             muted = muted,
@@ -1843,6 +1849,9 @@ fun NavVoiceButton(
             contentColor = navButtonInk(),
             onVoice = onVoice,
         ) { open = false; runCatching { buttonFocus.requestFocus() } }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (!onLeft) choices()
         NavFab(
             onClick = { open = !open; openedAt = System.currentTimeMillis() },
             modifier = Modifier.focusRequester(buttonFocus),
@@ -1852,8 +1861,15 @@ fun NavVoiceButton(
                 contentDescription = stringResource(R.string.nav_voice_button),
             )
         }
+        if (onLeft) choices()
     }
 }
+
+/** Whether the drive's column is on the left, so its slide-outs open to the right. */
+@Composable
+private fun slidesRight(): Boolean = app.vela.ui.NavButtonsSide.onLeft(
+    LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+)
 
 /** The three voice modes side by side with the current one filled, the way the other apps' sound
  *  menu reads (issue 735), sliding out from the button to its right. A choice sets its mode
@@ -1870,11 +1886,13 @@ private fun VoiceSlideOut(
     // The map credit fades while this row is out: the row runs across its strip (issue #840).
     androidx.compose.runtime.SideEffect { VoiceSlideOutOpen.value = open }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { VoiceSlideOutOpen.value = false } }
+    val onLeft = slidesRight()
+    val edge = if (onLeft) Alignment.Start else Alignment.End
     androidx.compose.animation.AnimatedVisibility(
         visible = open,
-        enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End) +
+        enter = androidx.compose.animation.expandHorizontally(expandFrom = edge) +
             androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End) +
+        exit = androidx.compose.animation.shrinkHorizontally(shrinkTowards = edge) +
             androidx.compose.animation.fadeOut(),
     ) {
         Surface(
@@ -1882,7 +1900,7 @@ private fun VoiceSlideOut(
             color = color,
             contentColor = contentColor,
             shadowElevation = 6.dp,
-            modifier = Modifier.padding(end = 8.dp),
+            modifier = Modifier.padding(start = if (onLeft) 8.dp else 0.dp, end = if (onLeft) 0.dp else 8.dp),
         ) {
             val alertsOnly = app.vela.ui.VoiceAlertsOnly.on.value
             Row {

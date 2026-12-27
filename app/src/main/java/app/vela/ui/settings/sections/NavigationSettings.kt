@@ -437,6 +437,13 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             },
             hint = stringResource(R.string.settings_traffic_lights_hint),
         )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_nav_buttons_left),
+            checked = app.vela.ui.NavButtonsSide.left.value,
+            onCheckedChange = { app.vela.ui.NavButtonsSide.set(context, it) },
+            hint = stringResource(R.string.settings_nav_buttons_left_hint),
+        )
         // Ask before ending a drive (issue #624), off by default.
         GroupDivider()
         ToggleRow(

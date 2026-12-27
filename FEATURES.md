@@ -459,6 +459,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Hide a list on the map: "Show on map" off in its editor takes its pins and lines off the map.
   Opening the list still shows them.
 - "Map buttons" draws the buttons on the map and in a drive round or with square corners.
+- "Drive buttons on the left" moves a drive's buttons and compass to the left (upright phone).
 - Export saved places and lists to a file and import them, or one list on its own from its
   editor. Import also reads GPX, KML and GeoJSON,
   and a list from Google Takeout's Saved folder (one CSV per list) becomes a list of the same name,

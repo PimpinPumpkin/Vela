@@ -166,6 +166,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import app.vela.ui.nav.ArrivalSummary
+import app.vela.ui.navColumnPlace
 import app.vela.ui.nav.ManeuverBanner
 import app.vela.ui.nav.navGlow
 import app.vela.ui.nav.NavControls
@@ -1557,12 +1558,10 @@ fun MapScreen(
                 // Pinned to the right edge they stay where they are; every other child is 56 dp
                 // wide, so nothing else changes. (Keeping the pop-out INSIDE the column's bounds
                 // matters as well: Compose does not hit-test a child drawn outside its parent.)
-                horizontalAlignment = Alignment.End,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    // Landscape: the bar is in the left column, so the buttons go to the bottom edge.
-                    .padding(end = app.vela.ui.nav.NavButtonLook.edge(landscapeChrome), bottom = if (landscapeChrome) 16.dp else navBarClearance)
+                horizontalAlignment = app.vela.ui.navColumnAlignment(landscapeChrome),
+                // The lower right over the bar, or the lower left (Settings > Navigation). Landscape: the bar is in the
+                // left column, so the buttons go to the bottom right edge.
+                modifier = navColumnPlace(landscapeChrome, navBarClearance)
                     .popIn()
                     .onGloballyPositioned { navFabTopPx.intValue = it.boundsInWindow().top.toInt() },
             ) {
@@ -2719,20 +2718,25 @@ private fun BoxScope.NavCorner(
     val barRightPx = if (state.navigating) navBarRightPx.intValue else app.vela.ui.nav.DrivingBar.rightPx.intValue
     val besideStart = with(LocalDensity.current) { barRightPx.toDp() } + 10.dp
     val drivingClearance = with(LocalDensity.current) { app.vela.ui.nav.DrivingBar.heightPx.intValue.toDp() } + 16.dp
+    // The buttons stand above this corner when they are on the left.
+    val cornerAt = Modifier.onGloballyPositioned { app.vela.ui.NavButtonsSide.cornerTop.intValue = it.boundsInWindow().top.toInt() }
     if (navAway) app.vela.ui.nav.NavRecenterPill(
         onClick = onRecenter,
-        modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding()
+        modifier = cornerAt.align(Alignment.BottomStart).navigationBarsPadding()
             .padding(start = if (landscapeChrome) besideStart else 16.dp, bottom = if (landscapeChrome) 16.dp else navBarClearance),
     )
     val drivingBox = drivingBar && state.myLocation != null
-    if (!navAway && app.vela.ui.SpeedDisplay.on.value && (((state.navigating && !state.showSteps && !state.editingStops) && state.mySpeed != null) || movingFree || drivingBox)) {
+    val speedShown = !navAway && app.vela.ui.SpeedDisplay.on.value &&
+        (((state.navigating && !state.showSteps && !state.editingStops) && state.mySpeed != null) || movingFree || drivingBox)
+    androidx.compose.runtime.SideEffect { if (!navAway && !speedShown) app.vela.ui.NavButtonsSide.cornerTop.intValue = 0 }
+    if (speedShown) {
         SpeedWidget(
             speedMps = state.mySpeed,
             limitKmh = postedLimitKmh,
             imperial = Units.imperial.value,
             upcomingLimitKmh = state.upcomingSpeedLimitKmh,
             upcomingDistM = state.upcomingSpeedLimitDistM,
-            modifier = Modifier
+            modifier = cornerAt
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
                 // During nav the box clears the ETA bar; free-driving there is no bar, so it
