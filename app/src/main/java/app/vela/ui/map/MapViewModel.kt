@@ -703,6 +703,12 @@ class MapViewModel @Inject constructor(
         }
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
         warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
+        app.vela.ui.place.PhotoTabs.attach(
+            app.vela.core.data.google.PhotoTabRepository(dataSource),
+            app.vela.core.placedata.MenuSources(app.vela.core.placedata.MenuSources.http(http)),
+        )
+        // A reviewer's photos carry their name into the photo viewer.
+        viewModelScope.launch { _state.map { it.reviews }.distinctUntilChanged { x, y -> x === y }.collect { PhotoCredits.addReviews(it) } }
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
@@ -4975,8 +4981,10 @@ class MapViewModel @Inject constructor(
         // 2026-09-23: the editorial blurb and owner description used to be required too, and most
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
-        val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
-        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
+        // A food place's text menu comes only in the details reply, so one without a menu is not complete.
+        val wantsMenu = p.menu.isEmpty() && app.vela.ui.map.PoiIcons.groupFor(p) == "food"
+        val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2 && !wantsMenu
+        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); loadLiveBarOnly(p); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
         viewModelScope.launch {
             // The details page is a search for "name address" run inside a warmed Google page. Sent
@@ -5014,6 +5022,11 @@ class MapViewModel @Inject constructor(
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
             }
             val native = focused?.takeIf { complete(it) }
+            // The results row's Menu button asked for a menu and the details brought none: look through the photos.
+            if (menuWantedFor == p.featureId && menuWantedFor != null) {
+                val sel = _state.value.selected
+                if (sel?.featureId == p.featureId && sel?.menu.isNullOrEmpty() && !app.vela.ui.place.PhotoTabs.allowed()) loadPhotoCategories() else menuWantedFor = null
+            }
             android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}${(cachedDetails ?: focused)?.atThisPlace?.size?.takeIf { it > 0 }?.let { "; $it at this place" } ?: ""}")
             // The details PAGE is a hidden WebView: its boot alone held the main thread 757 ms on a
             // 4a right after Start (a drive started from the sheet, Perfetto 2026-09-28). Not while
@@ -5027,18 +5040,22 @@ class MapViewModel @Inject constructor(
             val shownWeek = cachedDetails?.popularTimes ?: native?.popularTimes ?: p.popularTimes
             val weekMissing = cachedDetails == null && native != null && shownWeek == null
             val searchWeek = weekMissing && searchWeekOn()
-            val searchTimes = if (searchWeek && pageWanted) {
-                runCatching { webPopularTimes.fetch(p, popularOnly = true) }.getOrNull()?.popularTimes
+            // A week that already shows gets its live bar from the Search page: one more page load for
+            // an open place, at most once in 15 minutes ([liveBarWanted]).
+            val liveAsk = (cachedDetails != null || native != null) && pageWanted && liveBarWanted(p, shownWeek, weekUnknown = weekMissing)
+            val searchTimes = if ((searchWeek || liveAsk) && pageWanted) {
+                runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = liveAsk) }.getOrNull()?.popularTimes
             } else null
             // Details still waiting on a week from the Search page (skipped during a drive or with the
             // route chooser up, failed, or none) are not kept: the next open asks the page again, and
             // the page's own cache holds a real "none" (PopularTimesCache).
             val keep = !(searchWeek && searchTimes == null)
             val d = cachedDetails
-                ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = it) } ?: n }
+                ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = app.vela.core.placedata.PopularLiveMerge.merge(shownWeek, it, System.currentTimeMillis())) } ?: n }
                     ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
                     ?.also { if (fidKey != null && keep) placeCachePut(detailsCache, fidKey, it) }
             if (d != null) mergeDetails(p, d)
+            if (searchTimes != null) mergeDetails(p, app.vela.core.model.PlaceDetails(popularTimes = searchTimes))
             // Only an answer counts: a fetch that failed or was skipped says nothing about charts.
             if (d != null && p.isListing() && !(searchWeek && !pageWanted)) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
             _state.update { st -> if (st.selected?.id != p.id) st else st.copy(loadingDetails = false) }
@@ -5068,13 +5085,38 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** When the Search page was last asked for a place's live bar, by feature id. */
+    private val liveBarAsked = HashMap<String, Long>()
+
+    /** Whether [p], open now and without a fresh live bar, should ask the Search page for one; the ask
+     *  is recorded. Not with "Use less data" or during a drive, and once per place in 15 minutes. */
+    private fun liveBarWanted(p: Place, week: app.vela.core.model.PopularTimes?, weekUnknown: Boolean = false): Boolean {
+        val fid = p.featureId?.takeIf { it.isNotBlank() } ?: return false
+        if (app.vela.core.data.LowDataMode.enabled || _state.value.navigating || !searchWeekOn()) return false
+        val now = System.currentTimeMillis()
+        val open = p.openNow ?: app.vela.core.util.OpeningHours.statusAt(p.hours, app.vela.core.util.PlaceZones.localNow(p))?.open
+        val merge = app.vela.core.placedata.PopularLiveMerge
+        val ok = if (weekUnknown) merge.due(open, now, liveBarAsked[fid]) else merge.wanted(week, open, now, liveBarAsked[fid])
+        if (ok) liveBarAsked[fid] = now
+        return ok
+    }
+
+    /** A place that needs no details fetch but shows a plain week: the live bar alone. */
+    private fun loadLiveBarOnly(p: Place) {
+        if (googleOff() || !liveBarWanted(p, p.popularTimes)) return
+        viewModelScope.launch {
+            val week = runCatching { webPopularTimes.fetch(p, popularOnly = true, wantLive = true) }.getOrNull()?.popularTimes ?: return@launch
+            mergeDetails(p, app.vela.core.model.PlaceDetails(popularTimes = week))
+        }
+    }
+
     /** Fill what the selected place is missing from [d]; the fuller hours list wins. */
     private fun mergeDetails(p: Place, d: app.vela.core.model.PlaceDetails) {
         _state.update { st ->
             val sel = st.selected
             if (sel?.id != p.id) st else st.copy(
                 selected = sel.copy(
-                    popularTimes = sel.popularTimes ?: d.popularTimes,
+                    popularTimes = app.vela.core.placedata.PopularLiveMerge.merge(sel.popularTimes, d.popularTimes, System.currentTimeMillis()),
                     editorialSummary = sel.editorialSummary ?: d.editorialSummary,
                     ownerDescription = sel.ownerDescription ?: d.ownerDescription,
                     // Backfill only what the summary left blank; take the fuller hours list.
@@ -5103,6 +5145,8 @@ class MapViewModel @Inject constructor(
                     // A map label opens on a summary that may lack both (issue #930).
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
+                    menu = sel.menu.ifEmpty { d.menu },
+                    menuHighlights = sel.menuHighlights.ifEmpty { d.menuHighlights },
                 ),
                 // An address's own reply lists the businesses at it ("At this place"), ahead of
                 // the search rows already shown there.
@@ -5164,13 +5208,22 @@ class MapViewModel @Inject constructor(
         if (st.photosLoading) return
         _state.update { it.copy(photosLoading = true) }
         viewModelScope.launch {
-            var page = runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
+            // One page a call: Search's pager gives 20 and runs to the end of the gallery, Maps' gives 10 to 50.
+            val viaSearch = token.startsWith(SEARCH_PHOTO_TOKEN_PREFIX)
+            suspend fun nextPage() = if (viaSearch) {
+                dataSource.searchPhotoPage(fid, token.removePrefix(SEARCH_PHOTO_TOKEN_PREFIX))?.let { pg -> pg.copy(nextToken = pg.nextToken?.let { SEARCH_PHOTO_TOKEN_PREFIX + it }) }
+            } else runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
+            var page = nextPage()
             if (page?.photos.isNullOrEmpty()) { // the same first-answer emptiness as the first page
                 delay(placeRetryWait(1))
                 if (_state.value.selected?.featureId != fid) { _state.update { it.copy(photosLoading = false) }; return@launch }
-                page = runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
+                page = nextPage()
             }
-            android.util.Log.i("VelaPlaceLoad", "photos: next page ${page?.photos?.size ?: -1}${if (page?.photos.isNullOrEmpty()) ", walking the page" else ""}")
+            android.util.Log.i("VelaPlaceLoad", "photos: next page ${page?.photos?.size ?: -1}${if (viaSearch) " (search)" else if (page?.photos.isNullOrEmpty()) ", walking the page" else ""}")
+            if (viaSearch && page?.photos.isNullOrEmpty()) { // the end of Search's gallery
+                _state.update { if (it.selected?.featureId == fid) it.copy(photosLoading = false, photosNextToken = null, morePhotosFor = null) else it.copy(photosLoading = false) }
+                return@launch
+            }
             if (page?.photos.isNullOrEmpty()) {
                 // Asked for more and the RPC will not page: the page walk it is (a tap, not unasked).
                 _state.update { it.copy(photosLoading = false, photosNextToken = null, morePhotosFor = null) }
@@ -5196,6 +5249,16 @@ class MapViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** The first gallery page: Google Search's photo pager (20 photos, to the end of the gallery), and Maps' own only
+     *  when that gives none. Search's cursor carries [SEARCH_PHOTO_TOKEN_PREFIX]. */
+    private suspend fun firstPhotoPage(fid: String): app.vela.core.data.google.parse.PhotoPage? {
+        val viaSearch = dataSource.searchPhotoPage(fid)
+        if (viaSearch != null && viaSearch.photos.isNotEmpty()) {
+            return viaSearch.copy(nextToken = viaSearch.nextToken?.let { SEARCH_PHOTO_TOKEN_PREFIX + it })
+        }
+        return runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
     }
 
     /** The Photos tab's Menu chip: walk the gallery for its categories, on tap only. */
@@ -5244,19 +5307,20 @@ class MapViewModel @Inject constructor(
                 // nearbyPlaces heals too): one short, jittered retry of the ONE request beats
                 // falling through to a whole page load (seen on the 4a: 0 photos, then 10).
                 val cached = placeCacheGet(photoCache, fid, PlaceCacheDials.photosMs())
-                var page = cached ?: runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
+                var page = cached ?: firstPhotoPage(fid)
                 if (placeTries() >= 2 && page?.photos.isNullOrEmpty()) {
                     delay(placeRetryWait(1))
                     if (_state.value.selected?.featureId != fid) return@launch
-                    page = runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
+                    page = firstPhotoPage(fid)
                 }
                 if (placeTries() >= 3 && page?.photos.isNullOrEmpty()) { // a third try, later, before any page load
                     delay(placeRetryWait(2))
                     if (_state.value.selected?.featureId != fid) return@launch
-                    page = runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
+                    page = firstPhotoPage(fid)
                 }
                 val native = page?.photos.orEmpty()
-                if (cached == null && page != null) app.vela.web.GoogleStanding.onPhotoPage(appContext, native.size, page.nextToken != null)
+                // Only Maps' own page says how Google treats this session.
+                if (cached == null && page != null && page.nextToken?.startsWith(SEARCH_PHOTO_TOKEN_PREFIX) != true) app.vela.web.GoogleStanding.onPhotoPage(appContext, native.size, page.nextToken != null)
                 android.util.Log.i("VelaPlaceLoad", "photos: ${if (cached != null) "cache" else "rpc"} ${native.size}${if (native.isEmpty()) ", nothing yet (More photos walks the page)" else ""}")
                 if (native.isEmpty()) {
                     // Three empty answers: keep the search's hero photo and leave the page walk (a whole
@@ -5355,13 +5419,33 @@ class MapViewModel @Inject constructor(
             _state.update { st ->
                 val sel = st.selected
                 if (sel?.featureId == fid) st.copy(
-                    selected = if (gallery.isNotEmpty()) sel.copy(photoUrls = gallery.map { it.url }, photoDates = datesFor(gallery), photoCategories = gallery.map { it.category }) else sel,
+                    // The walk adds to what the photo request already gave: a limited page has only a few.
+                    selected = if (gallery.isNotEmpty()) {
+                        val shown = sel.photoUrls.mapIndexed { i, u -> app.vela.core.model.Photo(u, sel.photoDates.getOrNull(i), sel.photoCategories.getOrNull(i)) }
+                        val all = mergePhotoGallery(shown, gallery.zip(datesFor(gallery)) { ph, d -> ph.copy(postedText = d) })
+                        sel.copy(photoUrls = all.map { it.url }, photoDates = all.map { it.postedText }, photoCategories = all.map { it.category })
+                    } else sel,
                     photosLoading = false,
                     // A first batch that filled up means there is more to walk.
                     morePhotosFor = if (!full && gallery.size >= FIRST_PHOTOS) fid else null,
                 ) else st
             }
+            if (full && menuWantedFor == fid) {
+                menuWantedFor = null
+                val sel = _state.value.selected
+                if (sel?.featureId == fid && sel.menu.isEmpty() && !app.vela.ui.place.hasMenuPhotos(sel)) flashStatus(appContext.getString(R.string.place_no_menu))
+            }
         }
+    }
+
+    /** The feature id whose menu a results row's Menu button asked for ([openMenu]). */
+    @Volatile private var menuWantedFor: String? = null
+
+    /** A results row's Menu button: opens the place on its Menu tab. When its details bring no text menu and Google's
+     *  photo tabs are not to be asked, the gallery is walked for menu photos, and a notice says so when there are none. */
+    fun openMenu(place: Place) {
+        menuWantedFor = place.featureId.takeIf { place.menu.isEmpty() && !app.vela.ui.place.hasMenuPhotos(place) }
+        selectPlace(place)
     }
 
     // PER-PLACE CACHE (2026-09-23): reopening a place within a few hours costs Google nothing.
@@ -5475,8 +5559,8 @@ class MapViewModel @Inject constructor(
      *  feed (`nativeReviewFeed`). Both default 0; the Reviews tab then runs the hidden page. */
     private fun reviewFeedOn(): Boolean = tuneOn("searchReviews", default = false) || tuneOn("nativeReviewFeed", default = false)
 
-    /** Popular times from Google Search's result page when Maps leaves them out (`searchPopularTimes`, default 0). */
-    private fun searchWeekOn(): Boolean = tuneOn("searchPopularTimes", default = false)
+    /** Popular times from Google Search's result page when Maps leaves them out (`searchPopularTimes`, default 1). */
+    private fun searchWeekOn(): Boolean = tuneOn("searchPopularTimes", default = true)
 
     /** What the one-request feed did for the open place. */
     private enum class LightReviews { NONE, PENDING, OK, EMPTY }
