@@ -17,6 +17,7 @@ internal object GoogleNames {
     /** Coarse tiles are drawn from here to [CLOSE], close ones from there on. */
     const val FROM = 13f
     private const val CLOSE = 16f
+    private const val SMALL_DP = 10.5f
     private const val FAR_ID = "vela-gstreet-name-far"
     private const val NEAR_ID = "vela-gstreet-name"
     /** Google's size of letters to the basemap layer whose look it takes. */
@@ -54,7 +55,11 @@ internal object GoogleNames {
             l.setProperties(on)
             // A path's or an alley's name in the ink of the streets', as Google writes it, not in the basemap's path brown.
             val ink = (style.getLayer(if (cls == "service") "highway-name-minor" else like) as? SymbolLayer) ?: b
-            runCatching { l.setProperties(b.textFont, b.textSize, ink.textColor, ink.textHaloColor, ink.textHaloWidth, b.textLetterSpacing) }
+            runCatching {
+                l.setProperties(b.textFont, b.textSize, ink.textColor, ink.textHaloColor, ink.textHaloWidth, b.textLetterSpacing)
+                // Paths, alleys and lanes: Google writes them light and small (13 letters were 69 dp wide on its screen).
+                if (cls == "service") l.setProperties(PropertyFactory.textFont(arrayOf("Roboto Regular")), PropertyFactory.textSize(SMALL_DP), PropertyFactory.textLetterSpacing(0f))
+            }
         }
     }
 

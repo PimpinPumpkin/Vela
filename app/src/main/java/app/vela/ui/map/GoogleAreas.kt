@@ -502,6 +502,7 @@ internal object GoogleAreas {
         if (trailsOff == null && underGoogle(cam.zoom, screen) && GoogleStreets.stands(style)) style.getLayer(TRAILS)?.let {
             trailsOff = it.maxZoom
             it.maxZoom = GoogleStreets.FULL_ZOOM // gone at this zoom too, not only past the next whole one: they are seen beside Google's
+            if (GoogleNames.enabled()) pathNames(style, false)
             Log.i(TAG, "footpaths give way to Google's")
         }
         if (streetsOff.isNotEmpty() || !streetsFill(cam.zoom, screen) || !GoogleStreets.stands(style)) return
@@ -529,8 +530,13 @@ internal object GoogleAreas {
 
     private fun uncoverTrails() {
         val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
-        trailsOff?.let { style.getLayer(TRAILS)?.maxZoom = it }
+        trailsOff?.let { style.getLayer(TRAILS)?.maxZoom = it; pathNames(style, true) }
         trailsOff = null
+    }
+
+    /** The basemap's path names go and come with its footpaths: a whole zoom keeps them on the map after [coverNames] (`maxzoom` just past it). */
+    private fun pathNames(style: Style, shown: Boolean) {
+        (style.getLayer("highway-name-path") as? SymbolLayer)?.setProperties(PropertyFactory.textOpacity(if (shown) 1f else 0f), PropertyFactory.textIgnorePlacement(!shown))
     }
 
     private const val TRAILS = "vela-trails"

@@ -8854,14 +8854,15 @@ streets as mere lines, the basemap's road layers and Vela's paint and pavement e
 zoom in use (`maxzoom`), and come back on the camera step that leaves it. The basemap's footpaths
 (`vela-trails`) would be seen a few meters beside Google's own, so they end at zoom 16 itself once
 Google's close tiles cover the screen, also where a tile has streets as lines only (a park's service
-ways), and come back when the camera zooms out below 16 or leaves the tiles. Their names go with the
-basemap's other names (**Street names**, below). Not in a drive, not on the black or the classic palette. No request of its own.
+ways), and come back when the camera zooms out below 16 or leaves the tiles. The basemap's path names
+(`highway-name-path`) go and come with them; Google's names (**Street names**, below) stand in. Not in a drive, not on the black or the classic palette. No request of its own.
 
 **Street names** (`GStreetNames`, `GoogleNames`, dial `googleStreetNames`, on). From tile zoom 13 the
 tiles mark each place a street's name may stand as a word on a short path. The names are written there
 (a path too short for its letters is run on at both ends, a name is not written again within 200 dp of
 itself in a tile), each in the face, size, ink and halo of the basemap's own name of that class; a
-path's or an alley's takes its ink and halo from the minor streets' names, as Google writes them. The
+path's or an alley's takes its ink and halo from the minor streets' names and is set in Roboto Regular
+at 10.5 dp, as Google writes them. The
 basemap's street name layers end while the level in use fills the screen. Not in a drive. Road numbers
 stay the basemap's.
 
