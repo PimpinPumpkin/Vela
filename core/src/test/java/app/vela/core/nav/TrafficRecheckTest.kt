@@ -68,6 +68,14 @@ class TrafficRecheckTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
+    /** The road being driven, but for a jog 400 m north between x = 1500 and 2100. */
+    private fun jog(fromX: Double) = (0..((1500.0 - fromX) / 10).toInt()).map { at(fromX + it * 10.0, 0.0) } +
+        (1..40).map { at(1500.0, it * 10.0) } + (1..60).map { at(1500.0 + it * 10.0, 400.0) } + (1..40).map { at(2100.0, 400.0 - it * 10.0) } +
+        (1..90).map { at(2100.0 + it * 10.0, 0.0) } + (1..60).map { at(3000.0, it * 10.0) }
+
+    /** What Google said for the re-check being answered, look-alikes included. */
+    private var said: ((fromX: Double) -> List<Route>)? = null
+
     /** Drives the road from x = 0 with [answer] as every re-check's reply until a re-check note
      *  lands; returns the session and the notes. */
     private fun drive(current: Route, answer: (fromX: Double) -> List<Route>): Pair<NavSession, List<String>> =
@@ -85,7 +93,9 @@ class TrafficRecheckTest {
         val asked = java.util.concurrent.atomic.AtomicInteger()
         val data = java.lang.reflect.Proxy.newProxyInstance(MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java)) { _, m, args ->
             if (m.name != "directions") throw AssertionError("unexpected fetch: ${m.name}")
-            answer(asked.getAndIncrement(), ((args[0] as LatLng).lng - lng0) * mPerDegLng)
+            val x = ((args[0] as LatLng).lng - lng0) * mPerDegLng
+            @Suppress("UNCHECKED_CAST") said?.let { (args[12] as MutableList<Route>).addAll(it(x)) }
+            answer(asked.getAndIncrement(), x)
         } as MapDataSource
         val s = NavSession(data, VoiceGuide(ctx).apply { muted = true }, Haptics(ctx), DiagLog(ctx)).apply { replayMode = false }
         val notes = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -173,6 +183,49 @@ class TrafficRecheckTest {
         // would have saved too little to say.
         assertNotNull("$notes", s.state.value.fasterRoute)
         s.stop()
+    }
+
+    @Test fun `a faster route is measured against Google's time for this road in the same reply`() {
+        // The drive's own time left is old: 600 s where Google now says 500 for this very road.
+        val current = route(road(0.0), 600.0, 600.0, RouteSource.GOOGLE_HYBRID)
+        said = { x -> listOf(route(jog(x), 470.0, 470.0, RouteSource.UNKNOWN), route(road(x), 500.0, 500.0, RouteSource.UNKNOWN)) }
+        val (s, notes) = drive(current) { x -> listOf(route(jog(x), 470.0, 470.0, RouteSource.GOOGLE_HYBRID)) }
+        assertNull("$notes", s.state.value.fasterRoute)
+        assertTrue("$notes", notes.any { "candidate saves 30 s" in it && "Google's 500 s for this road in the same reply" in it })
+        s.onLocation(at(s.state.value.nav.traveledM + 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("the time left is Google's: ${s.state.value.remainingDuration}", s.state.value.remainingDuration in 460.0..505.0)
+        s.stop()
+        // A jam on this road now, which the drive's own time knows nothing of: offered.
+        said = { x -> listOf(route(jog(x), 470.0, 470.0, RouteSource.UNKNOWN), route(road(x), 500.0, 700.0, RouteSource.UNKNOWN)) }
+        val (s2, notes2) = drive(current) { x -> listOf(route(jog(x), 470.0, 470.0, RouteSource.GOOGLE_HYBRID)) }
+        assertNotNull("$notes2", s2.state.value.fasterRoute)
+        s2.stop()
+    }
+
+    @Test fun `with no time for this road a lower time on the shared stretch is no saving`() {
+        val current = route(road(0.0), 600.0, 600.0, RouteSource.GOOGLE_HYBRID)
+        val (s, notes) = drive(current) { x -> listOf(route(jog(x), 470.0, 470.0, RouteSource.GOOGLE_HYBRID)) }
+        assertNull("$notes", s.state.value.fasterRoute)
+        assertTrue("$notes", notes.any { "the stretches they do not share" in it })
+        s.stop()
+    }
+
+    @Test fun `a tenth of the time left is enough to offer, and so are five minutes`() {
+        assertTrue(NavSession.enoughSaved(100.0, 1000.0))
+        assertTrue(!NavSession.enoughSaved(99.0, 1000.0))
+        assertTrue("five minutes on a long drive", NavSession.enoughSaved(300.0, 6000.0))
+        assertTrue(!NavSession.enoughSaved(299.0, 6000.0))
+    }
+
+    @Test fun `what two routes do not share is measured in meters and seconds`() {
+        val a = route(road(0.0), 360.0, 720.0, RouteSource.GOOGLE_HYBRID)
+        val b = route(jog(0.0), 440.0, 440.0, RouteSource.GOOGLE_HYBRID)
+        val own = NavSession.apart(a, b, 0.0)
+        assertEquals(550.0, own.meters, 60.0)
+        assertEquals(own.meters / 3600.0 * 720.0, own.seconds, 5.0)
+        assertEquals(0.0, NavSession.apart(a, b, 2200.0).meters, 1.0)
+        assertEquals(0.0, NavSession.apart(a, a, 0.0).seconds, 0.0)
+        assertEquals(1350.0, NavSession.apart(b, a, 0.0).meters, 80.0)
     }
 
     @Test fun `with no alternate on this road the shared stretch takes the way round's traffic`() {

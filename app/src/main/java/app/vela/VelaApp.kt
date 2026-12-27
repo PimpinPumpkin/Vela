@@ -243,6 +243,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.LiveReviews.init(this)
         app.vela.ui.ShowReviews.init(this)
         app.vela.ui.LoadPhotos.init(this)
+        app.vela.ui.AreaPages.init(this) // a page of its own for a city, region or country (SPEC 5.13)
         app.vela.ui.OfflinePlaces.init(this)
         app.vela.ui.ReviewsOnTap.init(this)
         app.vela.ui.PhotosOnTap.init(this)
@@ -281,6 +282,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.offline.OfflineMaps.init(this)
         // Mirrors into the :core flag NavEngine reads (issue #596).
         app.vela.ui.SpokenRoadNames.init(this)
+        app.vela.ui.VoiceOverBluetooth.init(this) // mirrors into BluetoothVoice (issue #1220)
         app.vela.ui.RoadNumbers.init(this) // numbered roads go by their number (issue #836), off by default
         app.vela.ui.SpokenDetail.init(this)
         app.vela.ui.RoutePicker.init(this)

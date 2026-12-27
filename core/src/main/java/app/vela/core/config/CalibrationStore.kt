@@ -273,6 +273,9 @@ class CalibrationStore @Inject constructor(
                 tuning = (o["tuning"] as? JsonObject)?.mapNotNull { (k, v) ->
                     (v as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { k to it }
                 }?.toMap() ?: d.tuning,
+                tuningCanary = (o["tuningCanary"] as? JsonObject)?.mapNotNull { (k, v) ->
+                    (v as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { k to it }
+                }?.toMap() ?: d.tuningCanary,
                 statusClosedWords = wordMap("statusClosedWords"),
                 statusOpenWords = wordMap("statusOpenWords"),
                 transitCategoryWords = wordList("transitCategoryWords"),
@@ -300,6 +303,10 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                areaPageServers = (o["areaPageServers"] as? JsonObject)?.mapNotNull { (id, v) ->
+                    val raw = (v as? JsonPrimitive)?.content?.trim() ?: return@mapNotNull null
+                    (if (raw.isEmpty()) "" else serviceUrl(raw))?.let { id to it }
+                }?.toMap() ?: d.areaPageServers,
             )
         }.getOrNull()
 

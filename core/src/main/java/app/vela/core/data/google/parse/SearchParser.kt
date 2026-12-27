@@ -190,6 +190,25 @@ object SearchParser {
         return entries.ifEmpty { null }
     }
 
+    /** What Google lists "At this place" on an address it answered: the address's own node
+     *  ([address], at `single`) and every business at it ([places], Google's order). `atThisPlace`
+     *  holds lists of place nodes (`[68][0][j]`, 11 at the fixture address), of which a search
+     *  snaps to the first ([atThisPlaceEntries]). */
+    data class AtThisPlace(val address: Place?, val places: List<Place>)
+
+    /** [AtThisPlace] of [root], or null when the reply lists no business at an address. A listed
+     *  node has no address and no country, and its point is the address's: it is never set aside
+     *  as a business hiding its address ([locationHidden]). */
+    fun atThisPlace(root: JsonElement, paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS): AtThisPlace? {
+        val list = root.atPath(pathOf(paths, "atThisPlace")).arr() ?: return null
+        val places = list.flatMap { item -> (item as? JsonArray).orEmpty() }
+            .mapNotNull { node -> toPlace(JsonArray(listOf(JsonNull, node)), null, paths)?.copy(locationHidden = false) }
+            .distinctBy { it.featureId ?: it.id }
+        if (places.isEmpty()) return null
+        val address = root.atPath(pathOf(paths, "single"))?.let { toPlace(JsonArray(listOf(JsonNull, it)), null, paths) }
+        return AtThisPlace(address, places)
+    }
+
     /**
      * A business that hides its address: no address, no country ([region], `[243]`) and a phone
      * number or a website. Google gives it a stand-in point (one sat 600 km out at sea) and its own
@@ -253,7 +272,14 @@ object SearchParser {
             ?.let { addr -> stripNamePrefix(addr, name) }
         val phone = field("phone").str()
         val website = field("website").str()
-        val hidden = locationHidden(address, field("region").str(), phone, website)
+        val areaType = app.vela.core.area.AreaClassifier.decodePlaceType(field("areaType").str())
+        // A country has a website and no address, like a business that hides where it is, but it is where it is.
+        val hidden = locationHidden(address, field("region").str(), phone, website) &&
+            app.vela.core.area.AreaClassifier.classify(areaType, null) == app.vela.core.area.AreaKind.OTHER
+        val summary = field("editorialSummary").str()?.trim()?.ifBlank { null }
+        val areaText = if (summary == null) field("areaDescription").str()?.trim()?.ifBlank { null } else null
+        val hotel = field("hotelBlock")
+        fun hotelField(i: Int) = hotel.at(i).str()?.trim()?.ifBlank { null }
         return Place(
             id = "g:" + name.hashCode() + ":" + (lat * 1e4).toInt(),
             name = name,
@@ -327,12 +353,22 @@ object SearchParser {
                     a.at(0).str()?.endsWith("wheelchair_accessible_entrance") == true
                 } == true
             } == true,
-            editorialSummary = field("editorialSummary").str()?.trim()?.ifBlank { null },
+            editorialSummary = summary ?: areaText,
+            descriptionSourceLabel = areaText?.let { field("areaDescriptionLabel").str()?.trim()?.ifBlank { null } },
+            descriptionSourceUrl = areaText?.let { field("areaDescriptionUrl").str()?.trim()?.takeIf { u -> u.startsWith("http://", true) || u.startsWith("https://", true) } },
+            areaType = areaType,
+            nativeName = field("nativeName").str()?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) },
+            parentLine = field("addressComponents").arr()?.mapNotNull { it.str()?.trim()?.ifBlank { null } }
+                ?.filterNot { it.equals(name, ignoreCase = true) }?.joinToString(", ")?.ifBlank { null },
+            hotelPriceText = hotelField(9) ?: hotelField(37),
+            hotelStarClass = hotelField(6),
+            hotelCheckIn = hotelField(0),
+            hotelCheckOut = hotelField(1),
             ownerDescription = field("ownerDescription").str()?.trim()?.ifBlank { null },
             popularTimes = parsePopularTimes(entry, paths),
             distanceMeters = if (hidden) null else near?.distanceTo(loc),
             locationHidden = hidden,
-        )
+        ).let { app.vela.core.area.AreaClassifier.withInferredType(it) } // no type and no category, but exactly a country's or a state's name
     }
 
     private val SV_THUMB = Regex(

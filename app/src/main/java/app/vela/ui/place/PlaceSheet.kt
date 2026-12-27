@@ -348,10 +348,13 @@ fun PlaceSheet(
     // open-data category, address, phone, website and hours; user 2026-09-22) and Google's
     // listing replaces it in place. Only a section with NOTHING to show yet is a skeleton, and
     // only a section that was a skeleton fades in: text already on screen just updates.
-    val detailsSkeleton = resolving && place.category.isNullOrBlank() && place.hours.isEmpty()
-    val bodySkeleton = resolving && place.address.isNullOrBlank() && place.phone.isNullOrBlank() &&
+    // A city, a region or a country is a page of its own (SPEC 5.13), already while its details are looked up.
+    val areaPlace = remember(place, app.vela.ui.AreaPages.on.value) { app.vela.ui.AreaPages.areaOf(place) }
+    val areaData = areaPlace?.let { AreaSheetHolder.current.value?.takeIf { it.first == place.id }?.second }
+    val detailsSkeleton = areaPlace == null && resolving && place.category.isNullOrBlank() && place.hours.isEmpty()
+    val bodySkeleton = areaPlace == null && resolving && place.address.isNullOrBlank() && place.phone.isNullOrBlank() &&
         place.website.isNullOrBlank() && place.hours.isEmpty()
-    val ratingReveal = rememberReveal(sheetKey, resolving)
+    val ratingReveal = rememberReveal(sheetKey, resolving && areaPlace == null)
     val detailsReveal = rememberReveal(sheetKey, detailsSkeleton)
     val bodyReveal = rememberReveal(sheetKey, bodySkeleton)
     var showListChooser by remember(sheetKey) { mutableStateOf(false) }
@@ -764,7 +767,9 @@ fun PlaceSheet(
             // places layer carries no Google id until the details land, which is exactly the case
             // the slot is for.
             val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
-            if (onShowPhotos != null) {
+            if (areaPlace != null) {
+                // Its photos are part of its page below.
+            } else if (onShowPhotos != null) {
                 FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
                     Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -911,7 +916,7 @@ fun PlaceSheet(
             // worth ~30dp of shove on its own. Hold its line while the details are in flight for a
             // place that will have one (user 2026-09-18); an unrated place never reaches here
             // because the fetch that would have brought a rating has already finished.
-            if (resolving) {
+            if (resolving && areaPlace == null) {
                 SheetSkeleton(dim, listOf(128.dp), height = 16.dp, top = 10.dp)
             } else if (place.rating == null && detailsLoading && !place.category.isNullOrBlank()) {
                 Spacer(Modifier.height(RATING_ROW_DP.dp))
@@ -934,10 +939,14 @@ fun PlaceSheet(
             app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
             if (detailsSkeleton) SheetSkeleton(dim, listOf(196.dp, 150.dp), top = 8.dp)
             else Column(detailsReveal) {
+            // Under an area's name: the name in its own language, then the region and the country it is in.
+            if (areaPlace != null) AreaHeaderFallback.lines(areaPlace, areaData?.place, app.vela.core.area.AreaClassifier.classify(areaPlace)).forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
             // Distance (when the place came from a located search) + price +
             // category on their own line so a long category ("Hamburger restaurant")
             // doesn't wrap mid-word next to the stars; ellipsized if huge.
-            val rest = listOfNotNull(
+            val rest = if (areaPlace != null) emptyList() else listOfNotNull(
                 place.distanceMeters?.let { formatDistance(it) },
                 // The parked car: how long ago, in the phone's words ("2 hours ago").
                 if (isParking) app.vela.ui.ParkingActions.parkedAt?.invoke()?.takeIf { it > 0L }?.let {
@@ -1084,7 +1093,7 @@ fun PlaceSheet(
                 // that is off the bottom of the sheet, so the common case (just take me there)
                 // needed a scroll. Not offered for the parked car, where you are already at the
                 // start of the walk and "Directions" is the useful verb.
-                if (located && onStartNavigation != null && !isParking) {
+                if (located && onStartNavigation != null && !isParking && areaPlace == null) {
                     ActionPill(Sym.Navigation, stringResource(R.string.place_start), onClick = onStartNavigation)
                 }
                 if (isParking) {
@@ -1141,7 +1150,7 @@ fun PlaceSheet(
                 // coverage shows a brief "no Street View here" toast.
                 // Hidden without Google: the imagery is Google's, and a pill that always answers
                 // "no Street View here" is worse than no pill.
-                if (!app.vela.ui.GoogleFree.on.value) {
+                if (!app.vela.ui.GoogleFree.on.value && areaPlace == null) {
                     ActionPill(Sym.Streetview, stringResource(R.string.place_street_view), onClick = onStreetView)
                 }
             }
@@ -1155,7 +1164,8 @@ fun PlaceSheet(
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
             // places, so the unconditional position is safe.
-            PlaceTabs(
+            if (areaPlace != null) AreaSheetBody(areaPlace, areaData, ink, dim, dark, onOpenPlace, onPhotoTap = { galleryStart = it })
+            else PlaceTabs(
                 place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim,
                 onNeedReviews = onNeedReviews, onPanelOverscroll = onPanelOverscroll, onPanelOverscrollEnd = onPanelOverscrollEnd,
                 onPanelEngaged = onPanelEngaged, panelEngaged = reviewsEngaged.value, reviewsLimited = reviewsLimited,
@@ -1167,10 +1177,12 @@ fun PlaceSheet(
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
-            // this location". Tap to open one.
+            // this location". On an address or a point they are the businesses at it,
+            // under Google's "At this place" (AddressBusinesses). Tap to open one.
             if (placesHere.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.place_also_at_location), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
+                val hereTitle = if (!place.isListing() && app.vela.core.search.AddressBusinesses.on()) R.string.place_at_this_place else R.string.place_also_at_location
+                Text(stringResource(hereTitle), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
                 placesHere.forEach { other ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpenPlace(other) }.padding(vertical = 10.dp),
@@ -1422,7 +1434,9 @@ fun PlaceSheet(
     }
 
     galleryStart?.let { start ->
-        PhotoGallery(place.photoUrls, place.photoDates.map { d -> d?.let { context.getString(R.string.place_photo_caption, it) } }, start) { galleryStart = null }
+        val areaPhotos = if (areaPlace != null) VelaAreaHolder.photosFor(place.id) else emptyList()
+        if (areaPhotos.isNotEmpty()) PhotoGallery(areaPhotos, areaPhotos.map { null }, start) { galleryStart = null }
+        else PhotoGallery(place.photoUrls, place.photoDates.map { d -> d?.let { context.getString(R.string.place_photo_caption, it) } }, start) { galleryStart = null }
     }
 
     if (showListChooser) {
@@ -3080,7 +3094,7 @@ fun RouteDetailSheet(
                 }
                 step?.line?.let { LinePill(it) }
                 Text(
-                    title ?: step?.headsign ?: step?.line?.name.orEmpty(),
+                    routeDetailHeader(title, step?.headsign, step?.line?.name),
                     style = MaterialTheme.typography.titleMedium,
                     color = ink,
                     maxLines = 2,
@@ -3479,6 +3493,16 @@ private fun BikeShareTripSummary(t: TransitItinerary, dim: Color) {
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/** The stop list's title beside the line pill: the board's "line · headsign" without the line
+ *  name the pill already shows, else the run's headsign, else the line name. */
+internal fun routeDetailHeader(title: String?, headsign: String?, pillName: String?): String {
+    val t = title ?: headsign ?: pillName.orEmpty()
+    if (pillName.isNullOrBlank()) return t
+    val rest = t.removePrefix("$pillName · ")
+    if (rest != t) return rest
+    return if (t == pillName && !headsign.isNullOrBlank()) headsign else t
 }
 
 /** A color-filled line badge (e.g. a blue "Amtrak Thruway"), mirroring Google's
