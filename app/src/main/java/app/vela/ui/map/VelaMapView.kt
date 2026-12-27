@@ -2118,13 +2118,13 @@ fun VelaMapView(
             classic && darkTheme -> "#383d45" // == applyClassicDark building
             classic -> "#dde1e7"              // == applyClassicLight building
             contrast && darkTheme -> CONTRAST_DARK.building
-            else -> MapGround.buildingFill(darkTheme, driveLive && navDriveMode)
+            else -> MapGround.buildingFill(darkTheme)
         }
         val line = when {
             classic && darkTheme -> "#464c56"
             contrast && darkTheme -> CONTRAST_DARK.buildingLine
             classic -> "#c4c9d1"
-            else -> MapGround.buildingEdge(darkTheme, driveLive && navDriveMode)
+            else -> MapGround.buildingEdge(darkTheme)
         }
         val below = runCatching { MapLayerOrder.buildingOverlay(StyleStack(style)) }.getOrNull() ?: MapLayerOrder.Slot.Top // beneath OSM buildings so they win wherever OSM has them
         prefetchStreamed(buildingOverlays)
@@ -2238,7 +2238,6 @@ fun VelaMapView(
     // The exit callout's one feature (or none). Cheap enough to push on every change of the
     // maneuver; the layer itself is built with the rest of the nav labels.
     // Houses in a drive's far, lower-detail tiles (applyBuildingFloor).
-    DriveGroundEffect(styleRef, darkTheme, amoled, drive = driveLive && navDriveMode)
     LaunchedEffect(driveLive, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         navBuildingFloor = driveLive
@@ -6037,7 +6036,7 @@ fun VelaMapView(
                 // takes only the look-independent passes.
                 when {
                     !applyKeylessTheme -> tuneMapTiler(style, darkTheme)
-                    painted -> applyMapTheme(StyleHost(style), darkTheme, amoled, drive = driveLive && navDriveMode)
+                    painted -> applyMapTheme(StyleHost(style), darkTheme, amoled)
                     else -> applyLookTheme(StyleHost(style), darkTheme)
                 }
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
@@ -9970,30 +9969,15 @@ private fun widenStreets(style: StyleLayers) {
  *  divided road do not run together. Colors and zooms are [MapGround]'s. Dial `roadEdge` 0 turns them off. */
 private fun roadEdgesOn() = app.vela.ui.AppTune.value("roadEdge", 1.0) > 0.0
 
-/** The Modern look's ground by zoom, for browsing or a drive ([MapGround]); the other looks keep their palette's flat colors. */
-private fun paintGround(style: StyleLayers, dark: Boolean, amoled: Boolean, drive: Boolean) {
-    if (modernGround(dark, amoled)) MapGround.paint(style, dark, drive, edges = roadEdgesOn() && !app.vela.ui.MapColors.contrast())
+/** The Modern look's ground by zoom ([MapGround]), for browsing and a drive alike; the other looks keep their palette's flat colors. */
+private fun paintGround(style: StyleLayers, dark: Boolean, amoled: Boolean) {
+    if (modernGround(dark, amoled)) MapGround.paint(style, dark, edges = roadEdgesOn() && !app.vela.ui.MapColors.contrast())
     else MapGround.plain(style, dark || amoled)
 }
 
 /** Whether [MapGround]'s colors are the ones in use: Modern, and Contrast by day. */
 private fun modernGround(dark: Boolean, amoled: Boolean): Boolean =
     !amoled && !app.vela.ui.MapColors.classic() && !(dark && app.vela.ui.MapColors.contrast())
-
-/** A drive's start and end change the ground's colors on the loaded style, with no reload. */
-@Composable
-private fun DriveGroundEffect(styleRef: Style?, dark: Boolean, amoled: Boolean, drive: Boolean) {
-    LaunchedEffect(drive, styleRef) {
-        // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
-        val style = styleRef?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
-        // Only a style painted as the Vela look has Vela's ground layers.
-        if (style.getLayer(MapGround.FAR_LAYER) == null || !modernGround(dark, amoled)) return@LaunchedEffect
-        runCatching {
-            paintGround(StyleHost(style), dark, amoled, drive)
-            syncOnewayTwins(StyleHost(style))
-        }
-    }
-}
 
 /** The per-theme colors of Vela's own symbol and dot layers, on every look. */
 private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Boolean) {
@@ -10048,7 +10032,7 @@ private fun applyWaterLabels(style: StyleLayers, dark: Boolean) {
     if (!dark) l.setProperties(PropertyFactory.textHaloColor("#ffffff"))
 }
 
-internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = false, drive: Boolean = false) {
+internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = false) {
     val basemapSource = basemapSrc(style) ?: return
     // Two compiled color sets, picked in Settings -> Appearance (MapColors): "modern" is the
     // Google-app pixel-sampled palette, "classic" the archived pre-sample look (SPEC 6.2md).
@@ -10064,7 +10048,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     }
     applyWaterLabels(style, dark || amoled)
     widenStreets(style)
-    paintGround(style, dark, amoled, drive)
+    paintGround(style, dark, amoled)
     // Country and city names in the reader's language (issue #598). Here rather than in the four
     // palette functions: the text does not change with the colors, and a language change recreates
     // the activity, which reloads the style and runs this again.

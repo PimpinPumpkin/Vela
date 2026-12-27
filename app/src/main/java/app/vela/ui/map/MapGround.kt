@@ -152,48 +152,27 @@ internal object DarkGround {
 }
 
 /**
- * The map's colors while driving. A drive looks at the road and not at the blocks, so the land has one tint, streets and freeway
- * stand farther from it than on the browse map, and by night everything is a step lighter: the browse map's dark streets are hard
- * to make out from a mount. Seen from far (the overview, a low zoom) the night land gets darker and the streets grayer.
+ * The ground under a drive, for what paints areas of its own on top of it (the pull requests with Google's areas use it).
+ * Google Maps drives on the browse map's colors, so these are the browse map's.
  */
 internal class DriveColors(
-    val land: Ramp, val wood: String, val grass: String, val park: Ramp, val water: Ramp,
-    val motorway: Ramp, val street: Ramp, val service: String,
-    val building: String, val buildingEdge: String,
-    val edgeMotorway: Ramp, val edgeStreet: Ramp, val edgeService: Ramp, val rail: Ramp,
+    val land: Ramp, val grass: String, val park: Ramp, val water: Ramp, val building: String, val buildingEdge: String,
 ) {
     companion object {
         private fun flat(hex: String): Ramp = listOf(0f to hex)
-
-        val LIGHT = DriveColors(
-            land = flat("#F6F6F2"), wood = "#C6F0C2", grass = "#D3F3D0", park = flat("#C6F0C2"), water = flat("#A6DFF6"),
-            motorway = flat("#7D8BA8"), street = flat("#ABB5C5"), service = "#9BACBC",
-            building = "#F0ECEB", buildingEdge = "#DAD7D4",
-            edgeMotorway = flat("#54638B"), edgeStreet = flat("#969FB0"), edgeService = flat("#8593A2"), rail = flat("#BBBBBB"),
-        )
-        const val FAR_LAND = "#19324C"
-        /** The far colors hold up to [NEAR], the close ones from [CLOSE]. */
-        const val NEAR = 15f
-        const val CLOSE = 16.5f
-        private const val CLOSE_EDGE = "#324462"
-        val DARK = DriveColors(
-            land = listOf(NEAR to FAR_LAND, CLOSE to "#1F3C5A"), wood = "#005E72", grass = "#004D66",
-            park = listOf(NEAR to "#005266", CLOSE to "#005E72"), water = listOf(NEAR to "#001A3C", CLOSE to "#002258"),
-            motorway = listOf(13f to "#7797C4", 16f to "#688AC8"), street = listOf(13f to "#566B8A", 15.5f to "#657AAC"), service = "#4F6390",
-            building = "#2F4C72", buildingEdge = "#40567B",
-            edgeMotorway = listOf(NEAR to DarkGround.EDGE_HIGHWAY, 16f to CLOSE_EDGE), edgeStreet = listOf(NEAR to DarkGround.EDGE_STREET, 16f to CLOSE_EDGE),
-            edgeService = listOf(NEAR to FAR_LAND, 16f to CLOSE_EDGE), rail = listOf(NEAR to "#001A3C", CLOSE to "#BBBBBB"),
-        )
-
-        fun of(dark: Boolean) = if (dark) DARK else LIGHT
+        fun of(dark: Boolean) = if (dark) {
+            DriveColors(flat(DarkGround.LAND), DarkGround.WOOD, flat(DarkGround.PARK), flat(DarkGround.WATER), DarkGround.BUILDING, DarkGround.BUILDING_EDGE)
+        } else {
+            DriveColors(flat(LightGround.LAND), LightGround.FIELD, flat(LightGround.PARK), flat(LightGround.WATER), LightGround.BUILDING, LightGround.BUILDING_EDGE)
+        }
     }
 }
 
 /**
- * Paints the Modern look's ground: land, water, greens, blocks, roads with their edges, rails and footprints, by zoom, for the
- * browse map or a drive. [applyMapTheme] runs [paint] after the palette function, and a drive's start and end run it again on
- * the loaded style. Every call sets every color it owns, so the order of calls never leaves a mix. Classic, Contrast by night and
- * AMOLED call [plain], which puts Vela's extra ground layers away.
+ * Paints the Modern look's ground: land, water, greens, blocks, roads with their edges, rails and footprints, by zoom. A drive
+ * wears the same colors. [applyMapTheme] runs [paint] after the palette function. Every call sets every color it owns, so the
+ * order of calls never leaves a mix. Classic, Contrast by night and AMOLED call [plain], which puts Vela's extra ground layers
+ * away.
  */
 internal object MapGround {
     /** Footprints start here ([applyBuildingFloor]) and have their full color at [BUILDINGS_FULL]. */
@@ -237,17 +216,13 @@ internal object MapGround {
     private fun both(cls: String) = listOf("road_$cls", "bridge_$cls")
 
     /** The footprints' fill and outline, for the open-data footprints beside the basemap's. */
-    fun buildingFill(dark: Boolean, drive: Boolean): String = if (drive) DriveColors.of(dark).building else if (dark) DarkGround.BUILDING else LightGround.BUILDING
-    fun buildingEdge(dark: Boolean, drive: Boolean): String = if (drive) DriveColors.of(dark).buildingEdge else if (dark) DarkGround.BUILDING_EDGE else LightGround.BUILDING_EDGE
-
-    fun paint(style: StyleLayers, dark: Boolean, drive: Boolean, edges: Boolean) {
-        if (drive) drive(style, dark, edges) else browse(style, dark, edges)
-    }
+    fun buildingFill(dark: Boolean): String = if (dark) DarkGround.BUILDING else LightGround.BUILDING
+    fun buildingEdge(dark: Boolean): String = if (dark) DarkGround.BUILDING_EDGE else LightGround.BUILDING_EDGE
 
     /** A look with colors of its own: Vela's extra ground goes away and the far picture is the style's by day, none by night. */
     fun plain(style: StyleLayers, dark: Boolean) {
         LAYERS.forEach { style.getLayer(it)?.setProperties(PropertyFactory.visibility(Property.NONE)) }
-        far(style, dark = dark, tinted = false, drive = false)
+        far(style, dark = dark, tinted = false)
         ties(style, null)
     }
 
@@ -289,7 +264,7 @@ internal object MapGround {
         }
     }
 
-    private fun browse(style: StyleLayers, dark: Boolean, edges: Boolean) {
+    fun paint(style: StyleLayers, dark: Boolean, edges: Boolean) {
         val r = Ramps
         val land = r.color(if (dark) DarkGround.LAND else LightGround.LAND)
         style.getLayer("background")?.setProperties(PropertyFactory.backgroundColor(land))
@@ -318,11 +293,11 @@ internal object MapGround {
         roads(style, dark)
         lines(style, TUNNELS, r.color(if (dark) DarkGround.TUNNEL else LightGround.TUNNEL))
         lines(style, TUNNEL_EDGES, r.color(if (dark) DarkGround.TUNNEL_EDGE else LightGround.TUNNEL_EDGE))
-        browseEdges(style, dark, land, edges)
+        edges(style, dark, land, edges)
         rails(style, dark)
         if (dark) footprints(style, r.expression(DarkGround.BUILDING_FILL), r.expression(DarkGround.BUILDING_OUTLINE), DarkGround.BUILDING, DarkGround.BUILDING_EDGE)
         else footprints(style, r.color(LightGround.BUILDING), r.color(LightGround.BUILDING_EDGE), LightGround.BUILDING, LightGround.BUILDING_EDGE)
-        far(style, dark, tinted = dark, drive = false)
+        far(style, dark, tinted = dark)
     }
 
     private fun roads(style: StyleLayers, dark: Boolean) {
@@ -345,9 +320,9 @@ internal object MapGround {
         }
     }
 
-    /** The browse map's road edges: a hairline that comes in with the road's size, so a wide view keeps clean lines. Service
+    /** The road edges: a hairline that comes in with the road's size, so a wide view keeps clean lines. Service
      *  roads have none: an edge round a 2 dp alley is all edge. */
-    private fun browseEdges(style: StyleLayers, dark: Boolean, land: Expression, on: Boolean) {
+    private fun edges(style: StyleLayers, dark: Boolean, land: Expression, on: Boolean) {
         val street = if (dark) DarkGround.EDGE_STREET else LightGround.EDGE_STREET
         val highway = if (dark) DarkGround.EDGE_HIGHWAY else LightGround.EDGE_HIGHWAY
         fun edge(ids: List<String>, color: Expression, vararg opacity: Pair<Float, Float>) = ids.forEach {
@@ -366,49 +341,7 @@ internal object MapGround {
         edge(EDGE_SERVICES, land)
     }
 
-    private fun drive(style: StyleLayers, dark: Boolean, edges: Boolean) {
-        val c = DriveColors.of(dark)
-        val r = Ramps
-        val land = r.expression(c.land)
-        style.getLayer("background")?.setProperties(PropertyFactory.backgroundColor(r.color(c.land.last().second)))
-        water(style, r.expression(c.water))
-        fill(style, "park", r.expression(c.park))
-        for (id in listOf("landcover_wood", "vela-wetland")) fill(style, id, r.color(c.wood))
-        fill(style, "landcover_grass", r.color(c.grass))
-        fields(style, r.color(c.grass), land)
-        // One ground: no shop, school or plaza tint. Parks and sports ground stay green.
-        style.getLayer("vela-campus")?.setProperties(PropertyFactory.visibility(Property.NONE))
-        fill(style, "vela-commercial", land)
-        if (dark) {
-            style.getLayer("vela-plaza")?.setProperties(PropertyFactory.fillColor(land))
-            PITCHES.forEach { fill(style, it, r.color("#0D4956")) }
-            areas(style) { land }
-        }
-        lines(style, MOTORWAYS, r.expression(c.motorway))
-        lines(style, TRUNKS + MIDDLES + LINKS + MINORS, r.expression(c.street))
-        lines(style, SERVICES, r.color(c.service))
-        lines(style, TUNNELS, r.color(if (dark) DarkGround.TUNNEL else LightGround.TUNNEL))
-        lines(style, TUNNEL_EDGES, r.color(if (dark) DarkGround.TUNNEL_EDGE else LightGround.TUNNEL_EDGE))
-        fun edge(ids: List<String>, color: Ramp, opacity: Expression = Expression.literal(1f)) = ids.forEach {
-            style.getLayer(it)?.setProperties(PropertyFactory.lineColor(if (edges) r.expression(color) else land), PropertyFactory.lineOpacity(opacity))
-        }
-        edge(EDGE_MOTORWAYS, c.edgeMotorway)
-        edge(EDGE_TRUNKS + EDGE_MIDDLES, c.edgeStreet)
-        // In the overview a dark edge round a one pixel line would swallow the line.
-        edge(EDGE_MINORS, c.edgeStreet, Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(13f, 0f), Expression.stop(14f, 1f)))
-        edge(EDGE_SERVICES, c.edgeService)
-        lines(style, RAILS, r.expression(c.rail))
-        RAILS.forEach {
-            style.getLayer(it)?.setProperties(
-                PropertyFactory.lineWidth(Expression.interpolate(Expression.exponential(1.4f), Expression.zoom(), Expression.stop(14f, 0.4f), Expression.stop(15f, 0.75f), Expression.stop(20f, 2f))),
-            )
-        }
-        ties(style, null)
-        footprints(style, r.color(c.building), r.color(c.buildingEdge), c.building, c.buildingEdge)
-        far(style, dark, tinted = false, drive = true)
-    }
-
-    /** Railways on the browse map: a thin line with wide cross ties, so a yard of several tracks reads as one band. */
+    /** Railways: a thin line with wide cross ties, so a yard of several tracks reads as one band. */
     private fun rails(style: StyleLayers, dark: Boolean) {
         lines(style, RAILS, if (dark) Ramps.expression(DarkGround.RAIL) else Ramps.color(LightGround.RAIL))
         RAILS.forEach {
@@ -438,16 +371,15 @@ internal object MapGround {
      * The ground far out. The tiles hold no land cover under zoom 7, but the style's Natural Earth picture (zoom 0 to 6) has
      * green forests and tan dry land. By day it draws as the style has it. On the dark map it is a light gray relief over navy
      * land, so there it is laid on thinly, turned and darkened, over a blue base ([tinted]): forests are teal, deserts
-     * purple-gray. A drive has its own far land instead, and the other night looks plain land.
+     * purple-gray. The other night looks have plain land.
      */
-    private fun far(style: StyleLayers, dark: Boolean, tinted: Boolean, drive: Boolean) {
+    private fun far(style: StyleLayers, dark: Boolean, tinted: Boolean) {
         fun fade(from: Float, top: Float, to: Float) =
             Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(from, top), Expression.stop(to, 0f))
-        val base = tinted || drive && dark
         style.getLayer(FAR_LAYER)?.setProperties(
-            PropertyFactory.visibility(if (base) Property.VISIBLE else Property.NONE),
-            PropertyFactory.backgroundColor(if (tinted) Ramps.expression(listOf(4f to "#1A2C4E", 7f to "#123356")) else Ramps.color(DriveColors.FAR_LAND)),
-            PropertyFactory.backgroundOpacity(if (tinted) fade(7f, 1f, 9f) else fade(DriveColors.NEAR, 1f, DriveColors.CLOSE)),
+            PropertyFactory.visibility(if (tinted) Property.VISIBLE else Property.NONE),
+            PropertyFactory.backgroundColor(Ramps.expression(listOf(4f to "#1A2C4E", 7f to "#123356"))),
+            PropertyFactory.backgroundOpacity(fade(7f, 1f, 9f)),
         )
         val picture = style.getLayer("natural_earth") as? RasterLayer ?: return
         picture.maxZoom = if (tinted) 9f else 7f

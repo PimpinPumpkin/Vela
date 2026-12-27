@@ -8007,21 +8007,7 @@ main roads clear of it; the closer the map, the more every street stands out.
   blue base, darkened and turned, so forests are teal and deserts purple-gray. As the style has it,
   it was a light gray relief over navy land. Classic, Contrast and AMOLED nights draw none.
 
-**In a drive** (`DriveColors`, `DriveGroundEffect`, keyed on `driveLive && navDriveMode`; not on Classic,
-AMOLED or Contrast by night) the ground has one tint and the roads stand farther from it:
-
-| Element | Day | Night |
-| --- | --- | --- |
-| Land, shops, schools, plazas | `#f6f6f2` | `#1f3c5a` from z16.5, `#19324c` to z15 |
-| Woods and parks / grass and fields | `#c6f0c2` / `#d3f3d0` | `#005e72` (far parks `#005266`) / `#004d66` |
-| Water | `#a6dff6` | `#002258`, far `#001a3c` |
-| Motorways | `#7d8ba8` | `#688ac8`, far `#7797c4` |
-| Other roads / service roads | `#abb5c5` / `#9bacbc` | `#657aac`, far `#566b8a` / `#4f6390` |
-| Edges: motorways / others / service roads | `#54638b` / `#969fb0` / `#8593a2` | `#324462` from z16; far `#131b27` / `#06080c` / the far land |
-| Buildings, outline | `#f0eceb`, `#dad7d4` | `#2f4c72`, `#40567b` |
-
-The change is a repaint of the loaded style, no reload. Walks and rides keep the browse colors, and
-so does the car map.
+A drive, a walk and a ride wear the same ground, road and building colors as browsing.
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).
