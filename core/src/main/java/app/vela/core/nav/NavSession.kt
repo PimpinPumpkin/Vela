@@ -385,6 +385,8 @@ class NavSession @Inject constructor(
         // The arrival says its side whichever router made the route (NavEngine.withArrivalSide).
         @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination, addressAt)
         this.destination = destination
+        app.vela.core.data.DestinationPlaces.driveOver()
+        keepDriveEnd(route)
         this.addressAt = addressAt
         this.mode = mode
         walkStartPending = mode == TravelMode.WALK && WalkDials.startPass()
@@ -645,6 +647,7 @@ class NavSession @Inject constructor(
         rerouteDeadlineMs = REROUTE_FETCH_TIMEOUT_MS
         voice.stop()
         destination = null
+        app.vela.core.data.DestinationPlaces.driveOver()
         synchronized(stopLock) { stops = emptyList(); stopMarks = emptyList(); passedStops = 0; planRoute = null; markedPins.clear() }
         _state.value = State()
     }
@@ -757,6 +760,7 @@ class NavSession @Inject constructor(
                 passedStops = 0
                 planRoute = r
             }
+            keepDriveEnd(r)
             lastSwapReason = swapReason
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
@@ -1380,6 +1384,7 @@ class NavSession @Inject constructor(
             planRoute = faster
             stops to stopMarks
         }
+        keepDriveEnd(faster)
         lastRecheckMs = SystemClock.elapsedRealtime()
         etaScale = 1.0 // the accepted route carries fresh traffic
         _state.update {
@@ -1545,6 +1550,7 @@ class NavSession @Inject constructor(
             passedStops = 0
             planRoute = candidate
         }
+        keepDriveEnd(candidate)
         // A re-check's route does not start the reroute cooldown: it lands only on a line the car
         // is on, so a deviation right after it is real. It held a needed reroute back 8 s on a
         // real drive.
@@ -1678,8 +1684,17 @@ class NavSession @Inject constructor(
             val googleSaid = ArrayList<Route>()
             val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, googleSaid = googleSaid, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighwaysNow, avoidFerries = RoutingPrefs.avoidFerriesNow) }.getOrNull()
                 .orEmpty()
-            val candidate = replies.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
-                ?: run { note("recheck: no usable candidate"); return@launch }
+            // Google can offer another of a large place's entrances on the way; a re-check is for the
+            // one this drive ends at, or for any while the drive runs on another router's route.
+            val anyEnd = app.vela.core.data.DestinationPlaces.driveEnd(dest) == null
+            fun fits(r: Route) = if (anyEnd) r.reachesPlace(dest) else r.reaches(dest)
+            val here = replies.filter(::fits)
+            val candidate = here.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf(::fits)
+                ?: run {
+                    val off = replies.mapNotNull { it.polyline.lastOrNull()?.distanceTo(dest) }.minOrNull()
+                    note("recheck: no usable candidate" + if (here.isEmpty() && off != null) ", ${replies.size} route(s) end ${off.toInt()} m or more from the destination" else "")
+                    return@launch
+                }
             if (gen != sessionGen) return@launch // session ended/restarted while fetching
             // The waypointed directions call falls back to a DIRECT origin→dest route when the via
             // routing fails — that route passes reaches(dest) but skips the stops, and it reads minutes
@@ -2314,6 +2329,7 @@ class NavSession @Inject constructor(
                 passedStops = 0
                 planRoute = r
             }
+            keepDriveEnd(r)
             if (keptStops.isNotEmpty() && marks.any { it == null }) {
                 voice.speak(app.vela.core.i18n.NavStringsRegistry.current().stopsNotIncluded())
                 note("reroute missing ${marks.count { it == null }}/${keptStops.size} stops")
@@ -2461,7 +2477,7 @@ class NavSession @Inject constructor(
             .getOrNull()?.let { routes ->
                 val ordered = rank?.let { runCatching { it(routes) }.getOrNull() } ?: routes
                 driveable(ordered, from, dest, nameWithinMs = nameWithinMs().coerceAtLeast(0L), departBearingDeg = heading)
-            }?.takeIf { it.reaches(dest) }
+            }?.takeIf { it.reachesPlace(dest) }
     }
 
     /** Whether [car], going [heading], is on [route] past its step [k], within [TOOK_TURN_M] of
@@ -2665,13 +2681,36 @@ class NavSession @Inject constructor(
     }
 
     /** Does this route actually END near [dest]? A route whose last point is far from the destination is
-     *  truncated or wrong; swapping to it mid-nav is the "10 min away / wrong final step" bug. */
-    private fun Route.reaches(dest: LatLng) =
-        polyline.lastOrNull()?.let { it.distanceTo(dest) <= REACH_TOLERANCE_M } ?: false
+     *  truncated or wrong; swapping to it mid-nav is the "10 min away / wrong final step" bug. A place
+     *  is reached where Google ends its route, which for an airport is far from the pin. */
+    private fun Route.reaches(dest: LatLng) = endsAt(polyline.lastOrNull(), dest)
+
+    /** [reaches] for a reroute's answer: Google's own route to a place ends at the place, also at
+     *  another of its entrances than the route the car just left. */
+    private fun Route.reachesPlace(dest: LatLng) =
+        reaches(dest) || endsAsGoogle(this) && app.vela.core.data.DestinationPlaces.reaches(polyline.lastOrNull(), polyline, dest, REACH_TOLERANCE_M)
+
+    /** The route being driven is [r]: where Google's line ends at a place is where the drive ends
+     *  ([app.vela.core.data.DestinationPlaces.driveEnd]). Any other router's route changes nothing. */
+    private fun keepDriveEnd(r: Route) {
+        val dest = destination ?: return
+        if (endsAsGoogle(r)) app.vela.core.data.DestinationPlaces.driveEndsAt(dest, r.polyline.lastOrNull())
+    }
 
     // Public for destinationDisplay (callers build the arrive-step lines before start());
     // the tuning constants stay implementation detail by convention.
     companion object {
+        /** Whether a route to [dest] ends at [last]: near it, or near where Google's line of the
+         *  drive ends at the place ([app.vela.core.data.DestinationPlaces.driveEnd]). */
+        internal fun endsAt(last: LatLng?, dest: LatLng): Boolean = last != null &&
+            (last.distanceTo(dest) <= REACH_TOLERANCE_M ||
+                app.vela.core.data.DestinationPlaces.driveEnd(dest)?.let { last.distanceTo(it) <= REACH_TOLERANCE_M } == true)
+
+        /** Whether [r] runs to the end of Google's line: its own line, or the open router's route
+         *  along it ([app.vela.core.data.DestinationPlaces.routeEnd]). */
+        internal fun endsAsGoogle(r: Route): Boolean =
+            r.source.name.startsWith("GOOGLE_") || r.source == app.vela.core.model.RouteSource.OSRM_VIA_SNAP
+
         /** The whole minutes a faster route's saving of [seconds] is said as: rounded, as the
          *  phone's card, the car's button and the auto-accept threshold read it, and at least 1. */
         fun savedMinutes(seconds: Double): Int = Math.round(seconds / 60.0).toInt().coerceAtLeast(1)
@@ -2861,7 +2900,7 @@ class NavSession @Inject constructor(
          */
         fun onCourseAlternate(replies: List<Route>, current: Route, car: LatLng, dest: LatLng): Route? = replies.firstOrNull { alt ->
             alt.source == app.vela.core.model.RouteSource.GOOGLE_PROVISIONAL && alt.hasLiveTraffic &&
-                alt.polyline.size >= 2 && alt.polyline.last().distanceTo(dest) <= REACH_TOLERANCE_M &&
+                alt.polyline.size >= 2 && endsAt(alt.polyline.last(), dest) &&
                 startsAtCar(alt.polyline, car) &&
                 !app.vela.core.data.RouteGeometry.divergent(current, alt, SAME_COURSE_M)
         }
@@ -2870,7 +2909,7 @@ class NavSession @Inject constructor(
          *  traffic, from the car to [dest], neither line leaving the other for more than
          *  [DRIVEN_APART_M]. The fastest of them when Google gave two. */
         fun drivenRoad(said: List<Route>, current: Route, traveledM: Double, car: LatLng, dest: LatLng): Route? = said.filter { r ->
-            r.hasLiveTraffic && r.polyline.size >= 2 && r.polyline.last().distanceTo(dest) <= REACH_TOLERANCE_M && startsAtCar(r.polyline, car) &&
+            r.hasLiveTraffic && r.polyline.size >= 2 && endsAt(r.polyline.last(), dest) && startsAtCar(r.polyline, car) &&
                 apart(r, current, 0.0).meters <= DRIVEN_APART_M && apart(current, r, traveledM).meters <= DRIVEN_APART_M
         }.minByOrNull { it.durationInTrafficSeconds ?: Double.MAX_VALUE }
 

@@ -582,7 +582,14 @@ preview for a search or nearby result (`RoutePreviewCarScreen`), record the plac
 recheck to that point asks for the place too. A car destination from the saved places, the
 recents or a navigation intent carries no feature id and is asked for as a point. An open-router snap through Google's course (the via-snap,
 the stops snap and `nameRoute`) ends where Google's line ends, not at the pin, when that end is
-within `DestinationPlaces.END_MAX_M` (400 m) of it (`DestinationPlaces.routeEnd`).
+the place's (`DestinationPlaces.routeEnd`): within `placeEndMaxM` (5 km) of the pin of a
+destination asked for as a place (`isEnd`). A large place's entrance is far from its pin: the route
+to San Francisco's airport ends on its access road, 1,573 m from the pin. While a drive runs on
+Google's line, or on the open router's route along it, its end is the drive's end (`driveEnd`, set
+at the start and by each adopted route, `NavSession.keepDriveEnd`): the open router, the phone's
+router and Valhalla are asked for that point too, so a route that stands in for Google's goes to
+the same door. Dial `placeEnd`, 0 for the pin and for an entrance no farther than `END_MAX_M`
+(400 m).
 `VelaDirections` logs how far Google's line and each returned route end from the pin.
 
 Not reachable without a key or a login. Each was probed and settled:
@@ -1914,7 +1921,8 @@ sees that. The same test decides whether `applyTraffic` maps Google's spans by f
   named turns is lost.
 - The public OSRM `/match` caps at 10 coordinates, so it cannot do this job.
 - Refused when an interior via snapped over `VIA_SNAP_MAX_M` (40 m), when the route ends over
-  `SNAP_REACH_M` (500 m) from the destination, or when it is longer than Google's course times
+  `SNAP_REACH_M` (500 m) from the destination and from where Google's line ends at the place
+  (`DestinationPlaces.reaches`), or when it is longer than Google's course times
   `SNAP_LENGTH_SLACK` (1.05) plus `SNAP_LENGTH_SLACK_M` (400 m).
 - Refused on a spur (`RouteGeometry.spurAt`): at least `SPUR_MIN_M` (80 m) of route that
   advances under `SPUR_PROGRESS_FRACTION` (45%) of the distance traveled along Google's line.
@@ -3835,7 +3843,7 @@ REROUTE_STUCK_GRACE_MS       5_000   past deadline plus this, a running job is a
 REROUTE_FINISH_RESERVE_MS    4_000   kept from the deadline for naming and adoption
 REROUTE_NAME_SLACK_MS          500   naming gives up this long before the deadline
 REROUTE_SPEAK_MIN_MS        30_000   "Rerouting" is spoken at most this often
-REACH_TOLERANCE_M              500   an adopted route must end this near the destination
+REACH_TOLERANCE_M              500   an adopted route must end this near the destination, or the drive's own end at the place
 BACK_ON_COURSE_HITS              2   consecutive on-route fixes that discard a reroute
 URGENT_OSRM_TIMEOUT_MS       6_000   the one urgent OSRM call
 URGENT_GOOGLE_GRACE_MS       2_500   urgent wait for Google once OSRM answered
@@ -4351,7 +4359,7 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   the drive's own time as before.
 - Different course, with traffic: the road being driven is read from Google's own alternate in
   the same reply that keeps to it (`NavSession.onCourseAlternate`: `GOOGLE_PROVISIONAL`, live
-  traffic, ends within `REACH_TOLERANCE_M` of the destination, starts at the car, not
+  traffic, ends where the drive does (`NavSession.endsAt`), starts at the car, not
   `divergent` from the current route at `SAME_COURSE_M`). Its time recalibrates `etaScale` as a
   same-course candidate's does, its spans replace the current route's ahead of the car as above
   (`from Google's alternate on this road`), and its time is the baseline the candidate is
@@ -13046,6 +13054,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
 | `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `puckPassByHeading` | 1 | switch | remote+adb | `VelaMapView.kt` | a fix against the nearest pass of a street the route drives both ways is drawn on the pass that runs its way (4.7, the drawn arrow); 0 frees the arrow as for a wrong turn |
+| `placeEnd` | 1 | switch | remote+adb | `DestinationPlaces.kt` | a trip to a Google place ends where Google's route ends, however far from the pin (`placeEndMaxM`), for the drive, its re-checks and its reroutes; 0 for the pin and an entrance within 400 m |
+| `placeEndMaxM` | 5000 | 500 to 30000 | remote+adb | `DestinationPlaces.kt` | the farthest from the pin that Google's end is still the place's |
 | `puckPassTieM` | 8 (`PUCK_PASS_TIE_M`) | 0 to 30 | remote+adb | `VelaMapView.kt` | how much farther than the nearest point the pass that runs the car's way may be |
 | `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
 | `quickZoomPerHeight` | 4 | 1 to 10 | remote+adb | `MapZoomGestures.kt` | one-finger zoom levels per map height of drag |

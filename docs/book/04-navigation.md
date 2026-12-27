@@ -753,9 +753,10 @@ the answer is the same turn. It stops when the car took the turn after all, when
 took over, or when no answer comes.
 
 The answer is checked before it is driven (`NavSession.driveable`). It must end within
-`REACH_TOLERANCE_M = 500` of the destination. A provisional Google alternate is named first, and
-a route with only Google's short steps loses to a full-stepped one from the same reply. A
-recheck and a stops edit go through the same check.
+`REACH_TOLERANCE_M = 500` of the destination, or of the point Google's route to the place ends at
+(an airport's entrance is far from its pin; chapter 5, "A place as the destination"). A provisional
+Google alternate is named first, and a route with only Google's short steps loses to a full-stepped
+one from the same reply. A recheck and a stops edit go through the same check.
 
 If two moving fixes in a row are back on the original line while the fetch is out, the new route
 is thrown away when it lands.

@@ -439,7 +439,12 @@ end moved by 0 to 123 m. Reroutes and rechecks to the same point ask the same wa
 (`DestinationPlaces`), and so does a drive resumed after the app was closed. On the car screen,
 a destination from the saved places, the recents or a navigation link carries no Google id and
 is asked for as a point. A route made by snapping the open router to Google's course ends where
-Google's line ends, at the entrance, when that is within 400 m of the pin.
+Google's line ends, at the entrance, up to 5 km from the pin.
+
+That distance is for places with a lot of ground. The pin of San Francisco's airport is in the
+middle of it, and Google's route ends on its access road, 1,573 m away. The end of Google's line is
+the drive's end from then on: a re-check or a reroute counts as arriving when it ends within 500 m of
+the pin or of that point, and the open router is sent to the same point when it has to stand in.
 
 ### Stops
 
