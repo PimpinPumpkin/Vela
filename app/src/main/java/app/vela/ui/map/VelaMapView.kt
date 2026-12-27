@@ -688,6 +688,24 @@ private fun hideOpenTwins(map: MapLibreMap, style: Style, pois: List<MapMarker>,
  *  poi tiers follow (user drive 2026-09-16: every business along the route drew, labels sat on
  *  the road, and the frame rate fell apart on an off-ramp). Set by the nav declutter effect. */
 private var placesNavFuelOnly = false
+
+/** A drive whose map is moved or zoomed by hand ([namesByHand]): read by what a drive hides. */
+private var driveByHand = false
+
+/**
+ * A drive's map moved or zoomed by hand reads like Google's: street names along the streets (down to
+ * zoom 13.5, the small streets' own floor) in place of the drive's name bubbles, neighborhoods and
+ * parks. [on] false puts the drive's own rule back, as Re-center does.
+ */
+private fun namesByHand(style: Style, on: Boolean) {
+    fun show(id: String, shown: Boolean) {
+        style.getLayer(id)?.setProperties(PropertyFactory.visibility(if (shown) Property.VISIBLE else Property.NONE))
+    }
+    ROAD_LABEL_LAYERS.forEach { show(it, on) }
+    listOf(NAV_ROADLABEL_LAYER, NAV_ROADLABEL_MINOR_LAYER, NAV_ROADLABEL_FADE_LAYER).forEach { show(it, !on) }
+    listOf("label_other", "label_village").forEach { show(it, on) }
+    applyOpenPlacesHidden(style)
+}
 /** Drive nav with "tap places while driving" on: the layer widens from fuel-only to the groups you
  *  would actually divert for, so there is something to tap. Still no dots and still the icon budget. */
 private var placesNavDriveSet = false
@@ -749,7 +767,7 @@ private fun applyOpenPlacesHidden(style: Style) {
     else Expression.not(Expression.`in`(Expression.coalesce(Expression.get("group"), Expression.literal("")), Expression.literal(MapViewModel.CIVIC_GROUPS.toTypedArray<Any>())))
     val idFilter: Expression? = listOfNotNull(byId, civic).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     val fuel = Expression.eq(Expression.get("group"), Expression.literal("fuel"))
-    val modeFilter = when {
+    val driveSet = when {
         // In nav the same block budget is too generous: at speed every icon is placement work on a
         // moving camera, so the drive set takes only the best few per block (user 2026-09-17: the 4a
         // dropped frames with the tap-places set on).
@@ -760,6 +778,8 @@ private fun applyOpenPlacesHidden(style: Style) {
         placesNavFuelOnly -> fuel
         else -> null
     }
+    // A drive's map moved by hand names its parks as well.
+    val modeFilter = driveSet?.let { if (driveByHand) Expression.any(it, Expression.eq(Expression.get("group"), Expression.literal("park"))) else it }
     val iconFilter = listOfNotNull(idFilter, modeFilter)
         .let { if (it.isEmpty()) Expression.literal(true) else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     runCatching {
@@ -1137,7 +1157,9 @@ fun VelaMapView(
     val drawRemove = rememberUpdatedState(onDrawRemove)
     val addrLabelTap = rememberUpdatedState(onAddressLabelTap)
     val navPanned = rememberUpdatedState(onNavPanned)
-    val zoomOverride = rememberUpdatedState(onNavZoomOverride)
+    // A pinch holds the drive's camera at its own zoom: with a pan, the map is moved by hand.
+    val navPinched = remember { mutableStateOf(false) }
+    val zoomOverride = rememberUpdatedState<(Boolean) -> Unit> { navPinched.value = it; onNavZoomOverride(it) }
     val puckScreenCb = rememberUpdatedState(onPuckScreen)
     // Last reported puck screen position, so the label is not re-laid-out 60x a second: the
     // follow camera holds the puck at essentially ONE screen spot, so this fires a handful of
@@ -2051,6 +2073,12 @@ fun VelaMapView(
         }
         // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
         runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
+    }
+    val movedByHand = driveLive && navDriveMode && (!navFollowing || navPinched.value)
+    LaunchedEffect(movedByHand, styleRef) {
+        driveByHand = movedByHand
+        val style = styleRef ?: return@LaunchedEffect
+        if (driveLive && navDriveMode) runCatching { namesByHand(style, movedByHand) }
     }
 
     // Open building-footprint overlays (Microsoft, ODbL — PMTiles): render each region's footprints in a fill
@@ -3514,6 +3542,7 @@ fun VelaMapView(
             if (st != null && st === hiddenOn && st.isFullyLoaded) hiddenForOverview.forEach { id ->
                 runCatching { st.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE)) }
             }
+            if (st != null && st.isFullyLoaded && navModeHolder.value && !driveByHand) runCatching { namesByHand(st, false) }
         }
     }
 
@@ -8373,7 +8402,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     // Every look's road names: Fiord and Black name theirs highway_name_*, and kept up they drew
     // each street twice beside its bubble.
     ROAD_LABEL_LAYERS.forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.visibility(if (on) Property.NONE else Property.VISIBLE))
+        style.getLayer(it)?.setProperties(PropertyFactory.visibility(if (on && !driveByHand) Property.NONE else Property.VISIBLE))
     }
     if (!on) {
         ids.forEach { (style.getLayer(it) as? SymbolLayer)?.setProperties(PropertyFactory.visibility(Property.NONE)) }
@@ -8629,7 +8658,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     }
     ids.forEach {
         (style.getLayer(it) as? SymbolLayer)?.setProperties(
-            PropertyFactory.visibility(Property.VISIBLE),
+            PropertyFactory.visibility(if (driveByHand) Property.NONE else Property.VISIBLE),
             PropertyFactory.textColor(if (dark) "#e8eaed" else "#202124"),
         )
     }

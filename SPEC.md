@@ -5279,6 +5279,9 @@ for far tiles (4.7b, Tile level of detail) and the heat cap.
   names and places come back. Resume puts it back.
 - The route line, the arrow, the cross-street bubbles' progress and the camera stay on
   `navMode`.
+- **Moved or zoomed by hand** (a pan, the step list, a pinch) a drive's map reads like Google
+  Maps': street names along the streets (the small ones down to zoom 13.5) in place of the name
+  bubbles, neighborhood names, and parks among the places. Re-center puts the drive's rule back.
 
 #### Camera-idle work
 

@@ -305,6 +305,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Pause holds the drive with no rerouting, voice or offers, and the map follows you as it does
   with no route. "Pause button on the navigation bar" moves it.
 - An overview button fits the rest of the route, and Re-center returns to the drive.
+- Move or zoom the map in a drive and it names the streets, neighborhoods and parks again, as
+  Google Maps does. Re-center puts the drive's quiet map back.
 - The compass switches heading-up and north-up. "Start drives north-up" sets the default, and
   "Keep north up" holds every drive north-up.
 - "Navigation icon" is an arrow, a car, a UFO, a pirate ship or a rubber duck, with "Arrow size" and
