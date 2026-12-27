@@ -267,6 +267,8 @@ data class SearchResult(
     /** The list keeps Google's order (a name, `SearchKind.keepsGoogleOrder`); false when it is
      *  ranked nearest first, or not Google's. */
     val nameOrder: Boolean = false,
+    /** Later result pages not asked for yet (a name search: `app.vela.core.search.SearchPaging`). */
+    val laterPages: Int = 0,
     /** Places whose location Google hides ([Place.locationHidden]). They are kept out of [places],
      *  so nothing that takes a result as a pin, a destination or a stop gets one; the search list
      *  shows them after the rest. */

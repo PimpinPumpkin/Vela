@@ -6784,7 +6784,10 @@ when the feature ids match. Two requests at most.
 
 ### 5.6 Search and results
 
-- A query runs three pages of 20 over the viewport window. When the user is inside the window
+- A query runs three pages of 20 over the viewport window. A submitted search for a NAME (one that
+  keeps Google's order, below) asks only page one when it is full; the other two are asked when the
+  list is scrolled to within a screen of its end (`SearchPaging`, `SearchResult.laterPages`). A kind
+  of place and a chain get all three at once. When the user is inside the window
   and it is over 1.5 times `NEARBY_SPAN_M` (2.5 km), or no window size is known, one extra page
   runs over a 2.5 km window around the user. It leads the list for a kind of place or a chain and
   follows Google's pages for a name (below). Not when Google answers with an area or an address
@@ -6832,7 +6835,7 @@ when the feature ids match. Two requests at most.
   the town and "More results" asks the next pages over the view, so neither finds the town again.
 - A name match "near you" that replaces a far view's results must not be permanently closed and
   must be within `HOME_NAME_MAX_M` (40 km) of the user.
-- The "more results" row pulls the next three pages. It goes when a pull adds fewer than five or
+- The "more results" row pulls the next three pages (a name's pages two and three come by themselves on scroll). It goes when a pull adds fewer than five or
   the query changes.
 - "Search this area" keeps the results inside the view, padded by 10% per side
   (`AreaNarrow.PAD`), or the whole answer when none fall inside. A list the pan minimized stays

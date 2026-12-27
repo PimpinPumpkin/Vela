@@ -119,7 +119,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Include places opening soon" makes Open now also keep places that open in the next 30 minutes.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
-- "Search this area" after a pan, and "More results" at the end of the list.
+- "Search this area" after a pan, and "More results" at the end of the list. A search for a name
+  asks Google for its later pages only when you scroll to them.
 - Closing a result returns the map to where the results were. Tapping a result's pin keeps your
   zoom and moves the map only if the pin would be hidden, as in Google Maps. "Zoom in on a tapped
   result" zooms in instead.

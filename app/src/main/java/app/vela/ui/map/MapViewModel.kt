@@ -180,6 +180,8 @@ data class MapUiState(
     // null when the list came from somewhere else or is exhausted. Compared against [query].
     val resultsMoreQuery: String? = null,
     val resultsLoadingMore: Boolean = false,
+    /** Result pages of a name search left for the list's scroll; with [resultsMoreQuery] set. */
+    val resultsLaterPages: Int = 0,
     /** The row under the results is "Show other locations" (a name search that landed on one
      *  place), not "More results". */
     val resultsBranches: Boolean = false,
@@ -2856,8 +2858,11 @@ class MapViewModel @Inject constructor(
         if (s.resultsLoadingMore || s.resultsMoreQuery != q || s.query != q) return
         _state.update { it.copy(resultsLoadingMore = true) }
         moreJob?.cancel()
+        // A name search's own later pages, or the next three after the first three.
+        val later = s.resultsLaterPages
+        val pages = if (later > 0) later else 3
         moreJob = viewModelScope.launch {
-            val asked = runCatching { dataSource.searchMore(q, near, spanM, rankBias(near), moreFromPage) }
+            val asked = runCatching { dataSource.searchMore(q, near, spanM, rankBias(near), moreFromPage, pages) }
             // Google refusing search: the row stays for a later try and a card says why.
             val refused = asked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException
             val got = asked.getOrDefault(emptyList())
@@ -2865,10 +2870,14 @@ class MapViewModel @Inject constructor(
             val key = { p: Place -> p.featureId ?: "${p.name.lowercase()}|${(p.location.lat * 2000).toInt()}|${(p.location.lng * 2000).toInt()}" }
             val seen = have.map(key).toHashSet()
             val fresh = got.filter { seen.add(key(it)) }
-            if (!refused) moreFromPage += 3
+            if (!refused) moreFromPage += pages
             _state.update {
                 if (it.query != q) it.copy(resultsLoadingMore = false)
-                else it.copy(results = it.results + shownFromYou(it, fresh), resultsLoadingMore = false, resultsMoreQuery = if (fresh.size >= 5 || refused) q else null)
+                // After the later pages the row stays only for a full list, as after three pages at once.
+                else it.copy(
+                    results = it.results + shownFromYou(it, fresh), resultsLoadingMore = false, resultsLaterPages = 0,
+                    resultsMoreQuery = q.takeIf { _ -> refused || (if (later > 0) it.results.size + fresh.size >= 40 else fresh.size >= 5) },
+                )
             }
             if (refused && _state.value.query == q) showStatus(appContext.getString(R.string.mapvm_google_refused))
         }
@@ -3412,7 +3421,7 @@ class MapViewModel @Inject constructor(
                 // card says why. The Open now wording means nothing to it: it gets the plain words.
                 var refused = false
                 val google = if (app.vela.ui.GoogleFree.on.value) null else try {
-                    unlessLinkDown { dataSource.search(q, near, spanM, rankFrom = rankBias(near)) }
+                    unlessLinkDown { dataSource.searchSubmitted(q, near, spanM, rankFrom = rankBias(near)) }
                 } catch (e: app.vela.core.data.google.GoogleRefusedException) {
                     refused = true
                     null
@@ -3537,12 +3546,13 @@ class MapViewModel @Inject constructor(
                             // The mark was set as the search started; a chip turned off meanwhile stays off.
                             openNowAuto = if (soon == null) it.openNowAuto else it.openNowAuto.takeIf { soon.kept > 0 },
                             // Three full pages back = the window holds more; offer the next three.
-                            resultsMoreQuery = if (!refused && (asked.places.size >= 40 || res.focus != null)) q else null, resultsLoadingMore = false,
+                            resultsMoreQuery = if (!refused && (asked.places.size >= 40 || res.focus != null || res.laterPages > 0)) q else null, resultsLoadingMore = false,
+                            resultsLaterPages = if (refused) 0 else res.laterPages,
                             resultsBranches = res.focus != null, resultsBranchesLoaded = false,
                         )
                     }
                     if (refused) showStatus(appContext.getString(R.string.mapvm_google_refused_open))
-                    moreSearch = Triple(q, near, spanM); moreFromPage = 3; branchFocus = res.focus; branchStripped = res.strippedFocus
+                    moreSearch = Triple(q, near, spanM); moreFromPage = if (res.laterPages > 0) 1 else 3; branchFocus = res.focus; branchStripped = res.strippedFocus
                     // "Navigate to X": the top hit is the destination, straight into the chooser.
                     if (openDirectionsOnResult) {
                         openDirectionsOnResult = false
