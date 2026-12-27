@@ -63,9 +63,7 @@ internal object CardArrows {
             "M45.65,57.65L45.65,20A16.7,16.7 0 0 0 12.25,20L12.25,40.5" to 6.7f,
             "M3.6,33L12.25,41.65L20.9,33" to 6.7f,
         ),
-        filled = listOf(
-            ,
-        ),
+        filled = emptyList(),
         round = true,
     )
     /** Straight on: the turn's head over one stem. */
