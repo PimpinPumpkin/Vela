@@ -68,8 +68,9 @@ internal object GooglePlaceLayers {
      *  4 to 23, a dozen half steps in one view. Inside a tile the places already stand in the order of their rank; three bands keep it between tiles. */
     fun sortBand(prominence: Double): Double = if (prominence >= 14.0) 0.0 else if (prominence >= 9.0) 1.0 else 2.0
 
-    /** Far out a town's place in line is the zoom Google shows it from, which its far rank holds: the earlier, the sooner placed. */
-    fun townBand(prominence: Double): Double = 31.0 - kotlin.math.floor(prominence * 1000 / 512)
+    /** A town's place in line: the larger one is placed first. Far out it is the zoom Google shows it from, which its far rank holds, the
+     *  earlier the sooner; nearer, its size (3 large to 10 small), since the near ranks put a suburb over its city. */
+    fun townOrder(size: Int, prominence: Double, far: Boolean): Double = if (far) 31.0 - kotlin.math.floor(prominence * 1000 / 512) else size.toDouble()
 
     /**
      * Pins go by [MapLabel.from], the zoom from which Google shows each, not by the tile's rank, which follows the kind of place: on 34 stills beside its tiles
@@ -180,7 +181,7 @@ internal object GooglePlaceLayers {
                 addStringProperty("name", l.text)
                 if (l.local.isNotEmpty()) addStringProperty("loc", (if (l.text.isEmpty()) "" else "\n") + l.local)
                 addNumberProperty("rank", l.size)
-                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else if (far && l.kind == GNameKind.CITY.name) townBand(m.prominence) else sortBand(m.prominence))
+                addNumberProperty("sort", if (isLandmark(l)) landmarkSort(l.from) else if (l.kind == GNameKind.CITY.name) townOrder(l.size, m.prominence, far) else sortBand(m.prominence))
                 addNumberProperty(indexProp, i)
                 when (l.kind) {
                     GNameKind.STATION.name -> if (l.look == "terminal") addStringProperty("icon", StationBadges.TERMINAL) else {
