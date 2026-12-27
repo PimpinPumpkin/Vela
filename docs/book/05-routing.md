@@ -56,6 +56,22 @@ come from open data. `GoogleMapsDataSource.directions` runs the request and `Hyb
 the pieces (`hybridOn`). A Google alternate you pick and each leg of a trip with stops are built
 the same way (below).
 
+### The line first, the turns after
+
+Google's answer has everything the map and the list show: the lines, the times, the traffic. Putting
+the turns together takes as long again, and once held the whole route back. So the line and the time
+are drawn as Google's answer lands (`Route.early`, dial `earlyRoute`), and the finished route takes
+their place about a second later, on the same line and with the same time. Until then there is no
+step list to open, and Start waits for the turns. With Google off, the open router's answer is shown
+the same way.
+
+The map does not wait for the route either. As directions open it flies to the trip's two ends and
+its stops, so the tiles are being fetched while the route is, and it moves again only when the route
+needs another picture (`TripFit`).
+
+Two things a trip used to wait for now come after it: the address of a bare point in a link, and
+the check for a way without tolls, which is one request to Google and no longer a second whole route.
+
 ### A turn Google takes that OpenStreetMap bans
 
 Google sometimes takes a turn that a sign forbids and OpenStreetMap records as banned (issue

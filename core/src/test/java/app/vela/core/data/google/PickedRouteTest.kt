@@ -225,7 +225,58 @@ class PickedRouteTest {
         assertTrue(r.onSideStreet())
     }
 
+    private fun fetch(source: GoogleMapsDataSource, urgent: Boolean = false, early: ((List<Route>) -> Unit)?) = runBlocking {
+        source.directions(
+            origin, destination, TravelMode.DRIVE, emptyList(),
+            avoidTolls = false, avoidHighways = false, avoidFerries = false, urgent = urgent,
+            departBearingDeg = null, budgetMs = null, behind = emptyList(), turnRound = null, early = early,
+        )
+    }
+
+    @Test fun `google's routes are handed over once, as the finished list will have them`() {
+        val shown = java.util.Collections.synchronizedList(mutableListOf<List<Route>>())
+        val finished = fetch(source()) { shown.add(it) }
+        val early = shown.single()
+        assertTrue(early.all { it.early && it.provisional && it.source == RouteSource.GOOGLE_PROVISIONAL })
+        assertEquals(finished.size, early.size)
+        // The same times in the same order, so nothing on the list moves when the turns come.
+        assertEquals(finished.map { it.durationInTrafficSeconds }, early.map { it.durationInTrafficSeconds })
+        assertEquals(googleOther.size, early[1].polyline.size)
+        assertTrue(finished.none { it.early })
+    }
+
+    @Test fun `nothing is handed over early on a reroute or with the dial off`() {
+        var shown = 0
+        fetch(source(), urgent = true) { shown++ }
+        assertEquals(0, shown)
+        fetch(source("earlyRoute" to 0.0)) { shown++ }
+        assertEquals(0, shown)
+    }
+
+    @Test fun `the toll check is one request to google and builds nothing`() {
+        val source = source()
+        val line = runBlocking { source.tollFreeLine(origin, destination, emptyList(), avoidHighways = false, avoidFerries = false) }!!
+        assertTrue(line.provisional)
+        assertFalse(line.early)
+        assertEquals(googleTop.size, line.polyline.size)
+        assertEquals(0, openAsks.get())
+        app.vela.core.data.NoGoogle.enabled = true
+        try {
+            assertEquals(null, runBlocking { source.tollFreeLine(origin, destination, emptyList(), avoidHighways = false, avoidFerries = false) })
+        } finally { app.vela.core.data.NoGoogle.enabled = false }
+    }
+
+    @Test fun `the fetch's log line names each step's wait and when the route was shown`() {
+        var t = 100L
+        val laps = GoogleMapsDataSource.Laps { t }
+        t = 350; laps.lap("open router")
+        t = 400; laps.note("shown")
+        t = 900; laps.lap("google", " (asked 300)")
+        assertEquals("open router 250, google 550 (asked 300), 800 ms in all, shown at 300", laps.toString())
+    }
+
     @Test fun `the dial defaults on`() {
+        assertTrue(DirectionsDials.earlyRoute(app.vela.core.config.Calibration.DEFAULT))
         assertTrue(DirectionsDials.pickedOnLine(app.vela.core.config.Calibration.DEFAULT))
         assertFalse(DirectionsDials.pickedOnLine(app.vela.core.config.Calibration.DEFAULT.copy(tuning = mapOf("pickedOnLine" to 0.0))))
     }

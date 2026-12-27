@@ -3728,6 +3728,8 @@ private fun MapSurface(
     val nonTransitRouteUp = (state.directionsOpen || state.navigating) &&
         state.travelMode != app.vela.core.model.TravelMode.TRANSIT && state.activeRoute != null
     val transitTrip = transitTripUp(state)
+    val navFree = state.navigating && (state.navPaused || state.nav.offRoute)
+    val navFollowing = !state.navCameraDetached && state.previewStepIndex == null
     VelaMapView(
         styleUri = mapStyleUri,
         myLocation = state.myLocation,
@@ -3782,11 +3784,7 @@ private fun MapSurface(
             else -> null
         },
         transitNavLeg = state.transitNav?.stepIndex,
-        tripEndpoints = if (state.transitNav == null && state.directionsOpen && !state.navigating && !state.replaying &&
-            state.travelMode == app.vela.core.model.TravelMode.TRANSIT && state.transitPreview == null) {
-            listOfNotNull(state.directionsOrigin?.location ?: state.myLocation) +
-                state.directionsWaypoints.map { it.location } + listOfNotNull(state.selected?.location)
-        } else emptyList(),
+        tripEndpoints = TripFit.ends(state),
         // Grayed, tappable alternates (Google-style) — only off-nav, with a chooser up.
         alternates = if (state.navigating) emptyList() else run {
             val activeIdx = state.routes.indexOf(state.activeRoute)
@@ -3837,7 +3835,7 @@ private fun MapSurface(
         // wrong turn), draw the way a drive with no route does (SPEC 4.6, Pause; 4.7): the dot and
         // the follow camera of the bare map, smooth between fixes, where the car is. An arrow held
         // to the route stayed at the corner while the car drove on.
-        navMode = state.navigating && !state.navPaused && !state.nav.offRoute,
+        navMode = state.navigating && !navFree,
         navDriveMode = state.travelMode == app.vela.core.model.TravelMode.DRIVE,
         navLabelExclude = navLabelExclude,
         navUpcomingRoads = navUpcomingRoads,
@@ -3846,7 +3844,7 @@ private fun MapSurface(
         // to keep re-pointing the camera at the puck while a banner swipe was trying to fly to
         // the previewed turn - the two fought at 60 fps (user 2026-07-14). The puck itself
         // keeps updating either way; only the camera steps aside.
-        navFollowing = !state.navCameraDetached && state.previewStepIndex == null,
+        navFollowing = navFollowing,
         navNorthUp = state.navNorthUp,
         // The compass below the nav card is the heading-up/north-up toggle during a drive
         // (a reorient-to-north tap would be overridden by the follow a frame later anyway).
@@ -3873,8 +3871,8 @@ private fun MapSurface(
         // to look at (Google does the same): the results sheet to its bar, the place sheet to
         // its minimized card. The bar / a drag brings them back.
         // A start view that is not the phone's position holds the map until the locate button.
-        driveFollowing = (driveFollowing && !state.startHold) || (state.navigating && (state.navPaused || state.nav.offRoute) && !state.navCameraDetached),
-        navFreeDrawn = state.navigating && (state.navPaused || state.nav.offRoute),
+        driveFollowing = (driveFollowing && !state.startHold) || (navFree && navFollowing),
+        navFreeDrawn = navFree,
         onMapTap = onMapTap,
         onUserPan = onUserPan,
         onScaleChanged = { metersPerPixelState.value = it },
@@ -4063,7 +4061,7 @@ private fun BoxScope.ClassicDirectionsHost(
         onSelectRoute = vm::selectRoute,
         onStartNav = onStartNav,
         minimizeTick = dirPanTick,
-        onSteps = if (state.activeRoute != null) vm::openSteps else null,
+        onSteps = if (state.activeRoute?.early == false) vm::openSteps else null,
         onSearchAlongRoute = vm::searchAlongRoute,
         onWalkDirections = vm::walkDirections,
         onStartTransit = vm::startTransitNav,

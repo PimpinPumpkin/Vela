@@ -24,6 +24,7 @@ object RoadNameTileSource {
     // Short: a tile is tens of kilobytes, and the route is waiting on this with a deadline of its own.
     private val http = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(4, TimeUnit.SECONDS)
+        .eventListenerFactory(app.vela.core.net.NetTimes)
         .build()
     @Volatile private var template: String? = null
     @Volatile private var templateAt = 0L

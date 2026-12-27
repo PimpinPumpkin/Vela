@@ -823,8 +823,6 @@ private fun applyOpenPlacesHidden(style: Style) {
 // the poi tiers so OSM FILLS IN what Overture lacks instead of doubling what it has. Recomputed
 // on camera idle by osmFillIn; applyPoiTierFilters folds it into the tier filters.
 private var osmPoiExclude: List<String> = emptyList()
-private val osmFillHandler = android.os.Handler(android.os.Looper.getMainLooper())
-private val osmFillPending = arrayOfNulls<Runnable>(1)
 private var lastControlsVis: String? = null // identity-gate the traffic-control visibility flips
 private val lastRouteProgress = floatArrayOf(0f) // held so a momentary gap never redraws the line un-driven
 private var lastProgressKey: String? = null // which line that held fraction belongs to
@@ -1713,8 +1711,7 @@ fun VelaMapView(
     val startFramed = remember { openZoom != null && cameraTarget != null }
     var lastCameraTarget by remember { mutableStateOf<LatLng?>(if (startFramed) cameraTarget else null) }
     var lastInsetPx by remember { mutableStateOf(if (startFramed) 0 else -1) }
-    var lastFittedRouteKey by remember { mutableStateOf<Int?>(null) }
-    var lastFittedTransitKey by remember { mutableStateOf<Int?>(null) }
+    val tripFit = remember { TripFit() }
     // Whole-trip coords for the chooser fit; during transit NAV the fit narrows to the guided
     // leg's own coords (falling back to the whole trip when a leg carries no geometry).
     val transitPrevCoords = remember(transitPreview, transitNavLeg) {
@@ -3236,8 +3233,8 @@ fun VelaMapView(
     // driveFollowing so it only spins while the user is actually being followed; a pan drops the
     // flag and this relaunches into the reset branch, handing the source back to applyData.
     LaunchedEffect(navMode, driveFollowing) {
+        browsePanDropped[0] = false
         if (navMode || !driveFollowing) {
-            browsePanDropped[0] = false
             browseBeam[0] = Float.NaN   // applyData paints the raw fix again once we're not following
             browseCam[0] = Double.NaN
             browseDot[0] = Double.NaN; browseDot[2] = 0.0; browseDot[3] = 0.0
@@ -3251,7 +3248,6 @@ fun VelaMapView(
             browseFlying[0] = false // whatever canceled the follow also canceled the flight (onCancel), but never leak
             return@LaunchedEffect
         }
-        browsePanDropped[0] = false
         // A drive drawn free (paused, or off its route) hands over heading-up at the drive's speed. Started north-up, the map
         // turned to north and back while the slow speed average caught up (SPEC 4.6, Pause).
         if (navFreeHolder.value) {
@@ -3588,12 +3584,10 @@ fun VelaMapView(
             // route's, which framed the end of the new one.
             val me = myLocationHolder.value
             val fromM = (if (navPuck.engaged || me == null) navPuck.progressM else progressAlong(routePolyline, me) * cum.last()).coerceIn(0.0, cum.last())
-            val b = MLLatLngBounds.Builder()
-            if (!navPuck.engaged && me != null) b.include(MLLatLng(me.lat, me.lng))
             val p0 = pointAtMeters(routePolyline, cum, fromM)
-            b.include(MLLatLng(p0.lat, p0.lng))
-            for (i in RouteProjection.segmentEnd(cum, fromM) until routePolyline.size) b.include(MLLatLng(routePolyline[i].lat, routePolyline[i].lng))
-            b.include(MLLatLng(routePolyline.last().lat, routePolyline.last().lng))
+            val remaining = routePolyline.subList(RouteProjection.segmentEnd(cum, fromM), routePolyline.size)
+            var bounds = TripFit.boxOf(remaining).include(MLLatLng(p0.lat, p0.lng))
+            if (!navPuck.engaged && me != null) bounds = bounds.include(MLLatLng(me.lat, me.lng))
             // What the fit keeps clear. Portrait: the turn card above, the bar below, the route bar
             // strip at the left, the button column at the right. Landscape: the turn card and the
             // bar are a column down the LEFT side, so the whole column is kept clear and the top
@@ -3612,7 +3606,7 @@ fun VelaMapView(
                 runCatching {
                     map.moveCamera(
                         CameraUpdateFactory.newLatLngBounds(
-                            b.build(), 0.0, 0.0,
+                            bounds, 0.0, 0.0,
                             pad[0], pad[1], pad[2], pad[3],
                         ),
                     )
@@ -3633,7 +3627,7 @@ fun VelaMapView(
                 val dens = context.resources.displayMetrics.density
                 map.animateCamera(
                     CameraUpdateFactory.newLatLngBounds(
-                        b.build(), 0.0, 0.0,
+                        bounds, 0.0, 0.0,
                         pad[0], pad[1], pad[2], pad[3],
                     ),
                     animMs,
@@ -5180,6 +5174,12 @@ fun VelaMapView(
                     false
                 }
                 map.addOnMapClickListener { handleTap(it) }
+                fun userPannedMap() {
+                    // Paused and off-route navigation detach through navPanned, not a browse pan.
+                    browsePanDropped[0] = !navFreeHolder.value && !app.vela.ui.PipMode.active.value
+                    userPannedHand[0] = true
+                    userPan.value()
+                }
                 // Only flag camera settling when the user dragged the map (not
                 // our own programmatic framing) → drives "Search this area".
                 map.addOnCameraMoveStartedListener { reason ->
@@ -5196,9 +5196,7 @@ fun VelaMapView(
                     // the ordering the nav listener already relies on. gestureMove stays set
                     // either way so "Search this area" still keys off a zoom change.
                     if (gestureMove[0] && !scaling[0] && !shoving[0] && twoFingerMove[0] == 0f) {
-                        browsePanDropped[0] = true
-                        userPannedHand[0] = true
-                        userPan.value()
+                        userPannedMap()
                     }
                 }
                 // Tell a PAN from a PINCH during nav (the move-started reason can't): a pan
@@ -5228,7 +5226,7 @@ fun VelaMapView(
                             twoFingerMove[1] += kotlin.math.hypot(detector.lastDistanceX, detector.lastDistanceY)
                             if (twoFingerMove[1] < TWO_FINGER_PAN_DP * context.resources.displayMetrics.density) return
                             twoFingerMove[0] = 0f
-                            if (!navModeHolder.value) { browsePanDropped[0] = true; userPannedHand[0] = true; userPan.value() }
+                            if (!navModeHolder.value) userPannedMap()
                         }
                         if ((navModeHolder.value || navFreeHolder.value) && !scaling[0] && !shoving[0]) {
                             overviewLive[0] = false
@@ -5244,7 +5242,7 @@ fun VelaMapView(
                 val turnEnded = booleanArrayOf(false)
                 map.addOnRotateListener(object : MapLibreMap.OnRotateListener {
                     override fun onRotateBegin(detector: org.maplibre.android.gestures.RotateGestureDetector) {
-                        if (!navModeHolder.value) { browsePanDropped[0] = true; userPannedHand[0] = true; userPan.value() }
+                        if (!navModeHolder.value) userPannedMap()
                     }
                     override fun onRotate(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
                     // Checked once the camera rests (the idle listener below), because the
@@ -5304,9 +5302,8 @@ fun VelaMapView(
                 // Self-reference holder so a time-blocked call can schedule a deferred retry of the
                 // gate itself (a val lambda can't name itself).
                 val idleEvents = intArrayOf(0) // camera-idle callbacks, counted for the VelaFps line
-                val idleWork = arrayOfNulls<() -> Unit>(1)
-                val idleTrail = arrayOfNulls<Runnable>(1)
-                val idleWorkAt = longArrayOf(0L)
+                lateinit var idleWork: Runnable
+                var idleWorkAt = 0L
                 val ovlGateRef = arrayOfNulls<() -> Unit>(1)
                 val ovlRetryPending = booleanArrayOf(false)
                 val runOvlGate = {
@@ -5507,20 +5504,14 @@ fun VelaMapView(
                     // below (the view model's viewport pass reads region files on the main thread,
                     // the overlay gate lists every layer) runs at most once per IDLE_WORK_GAP_MS
                     // while the camera keeps moving, and once IDLE_WORK_TRAIL_MS after it stops.
-                    idleTrail[0]?.let { mv.removeCallbacks(it) }
-                    val sinceWork = android.os.SystemClock.elapsedRealtime() - idleWorkAt[0]
-                    if (sinceWork < IDLE_WORK_GAP_MS) {
-                        val trail = Runnable { idleTrail[0] = null; idleWork[0]?.invoke() }
-                        idleTrail[0] = trail
-                        mv.postDelayed(trail, IDLE_WORK_TRAIL_MS)
-                        return
-                    }
-                    idleWork[0]?.invoke()
+                    mv.removeCallbacks(idleWork)
+                    if (android.os.SystemClock.elapsedRealtime() - idleWorkAt < IDLE_WORK_GAP_MS) {
+                        mv.postDelayed(idleWork, IDLE_WORK_TRAIL_MS)
+                    } else idleWork.run()
                 }
-                map.addOnCameraIdleListener { onCameraRest() }
-                dpadHolder.value?.onMoveEnd = { onCameraRest() }
-                idleWork[0] = {
-                    idleWorkAt[0] = android.os.SystemClock.elapsedRealtime()
+                idleWork = Runnable {
+                    if (mv.isDestroyed) return@Runnable
+                    idleWorkAt = android.os.SystemClock.elapsedRealtime()
                     // Keep the VM's "area you're viewing" current so the offline
                     // download can be triggered from Settings, not a map FAB.
                     val b = map.projection.visibleRegion.latLngBounds
@@ -5586,8 +5577,9 @@ fun VelaMapView(
                     }
                     warmPending[0] = warmRun
                     warmHandler.postDelayed(warmRun, 2500)
-                    Unit
                 }
+                map.addOnCameraIdleListener { onCameraRest() }
+                dpadHolder.value?.onMoveEnd = { onCameraRest() }
                 // A finished render means tiles may have arrived after the camera stopped - the
                 // verdict could be stale. ONLY mark dirty here (never probe): this event can fire
                 // per frame, and probing from it is what froze the P4a. The next camera-idle tick
@@ -5772,33 +5764,32 @@ fun VelaMapView(
                     }
                     bisectHandler.postDelayed(poll, 2000)
                 }
+                val fill = object : Runnable {
+                    override fun run() {
+                        if (mv.isDestroyed) return
+                        val sinceMove = android.os.SystemClock.uptimeMillis() - lastCameraMoveMs[0]
+                        if (scaling[0] || twoDown[0] || sinceMove < 900L) {
+                            mv.postDelayed(this, (950L - sinceMove).coerceAtLeast(350L))
+                            return
+                        }
+                        map.getStyle()?.let { st -> if (st.isFullyLoaded) osmFillIn(map, st) }
+                    }
+                }
+                var firstRender = true
                 mv.addOnDidBecomeIdleListener {
-                    // First finished render = the GL surface survived init: clear the crash
-                    // sentinel and decay the counter (texture_render itself is untouched, so an
-                    // engaged fallback keeps carrying the device on future launches).
-                    val prefs = context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
-                    if (prefs.getBoolean("map_init_inflight", false)) {
-                        prefs.edit().putBoolean("map_init_inflight", false).putInt("map_init_crashes", 0).apply()
+                    // The GL surface survived init. Leave any texture fallback engaged.
+                    if (firstRender) {
+                        firstRender = false
+                        context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
+                            .edit().putBoolean("map_init_inflight", false).putInt("map_init_crashes", 0).apply()
                     }
                     ovlRenderSettled[0] = true
                     // Only tiles that landed can change the verdict of a view. The puck alone redraws
                     // a still map every frame, and each redraw ends in this event.
                     if (ovlGate.tilesLanded()) ovlDirty[0] = true
                     runOvlGate()
-                    osmFillPending[0]?.let { osmFillHandler.removeCallbacks(it) }
-                    lateinit var fill: Runnable
-                    fill = Runnable {
-                        osmFillPending[0] = null
-                        val sinceMove = android.os.SystemClock.uptimeMillis() - lastCameraMoveMs[0]
-                        if (scaling[0] || twoDown[0] || sinceMove < 900L) {
-                            osmFillPending[0] = fill
-                            osmFillHandler.postDelayed(fill, (950L - sinceMove).coerceAtLeast(350L))
-                            return@Runnable
-                        }
-                        map.getStyle()?.let { st -> if (st.isFullyLoaded) osmFillIn(map, st) }
-                    }
-                    osmFillPending[0] = fill
-                    osmFillHandler.postDelayed(fill, 950)
+                    mv.removeCallbacks(fill)
+                    mv.postDelayed(fill, 950)
                 }
                 map.addOnCameraMoveListener {
                     lastCameraMoveMs[0] = android.os.SystemClock.uptimeMillis()
@@ -6434,6 +6425,8 @@ fun VelaMapView(
             val cp = map.cameraPosition
             cp.target?.let { t -> ResultCamera.View(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
         }
+        val tripLine = if (routePolyline.size >= 2) routePolyline else transitFitCoords
+        if (tripLine.size < 2 && !navMode) tripFit.reset()
         when {
             // A recenter TAP always wins — even if we're already on the target (the
             // `target != lastCameraTarget` guard below used to swallow it after a manual pan) or a
@@ -6588,69 +6581,25 @@ fun VelaMapView(
                 }
             }
 
-            // Keyed on the insets too, not just the geometry: minimizing the chooser shrinks the
-            // bottom inset, and re-running the fit then re-frames the route CLOSER over the freed
-            // map (user 2026-07-14); the top-card measurement landing a frame late corrects the
-            // same way instead of leaving a fit that ignored it.
-            // AUDIT FIX 2 (2026-07-15): this branch stays MATCHED during nav but its body is a
-            // no-op swallow - once the nav camera detached (Overview tap, a mid-drive pan), the
-            // nav follow branch above stopped matching and evaluation fell through HERE, whose
-            // key always mismatches in nav (the chooser insets are gone), so the next ~1 Hz
-            // recomposition fired an uninvited 800 ms whole-route flight: mid-drive pans got
-            // yanked to a route overview, reroutes-while-detached teleported the view, and the
-            // Overview tap raced its own dedicated fit (two flights, loser canceled mid-air) -
-            // the "intermittent" transition hitch. Matched-but-swallowed (not !navMode on the
-            // condition) so the branches BELOW stay unreachable during nav, same pattern as the
-            // nav follow branch's own pre-engage swallow.
-            // A drive drawn free (paused, off its route) is a drive too: followed, the branch below
-            // has it, and with the camera taken (a pan, the overview) nothing here may move it.
-            routePolyline.size >= 2 && !(navFreeDrawn && driveFollowing) &&
-                (navMode || navFreeDrawn || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
-                if (!navMode && !navFreeDrawn) { // in-nav framing is owned by the follow ticker + navOverviewTick
-                    lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
-                    val builder = MLLatLngBounds.Builder()
-                    routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
-                    // Reserve room at the bottom for the directions panel AND at the top for the
-                    // endpoints card, so the route's start/end frame in the VISIBLE strip between
-                    // them instead of hiding behind either (user 2026-07-14).
-                    val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
-                    val bounds = builder.build()
-                    // A continental trip fit zooms out until nothing has context; past ~12 degrees
-                    // of span, frame the DESTINATION area instead - the end point is the part worth
-                    // seeing (user 2026-07-14), and the route line still leads off-screen toward it.
-                    val huge = bounds.latitudeSpan > 12.0 || bounds.longitudeSpan > 14.0
-                    runCatching {
-                        if (huge) {
-                            val end = routePolyline.last()
-                            flightDepth[0]++
-                            map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0), 800, flightCb(),
-                            )
-                            return@runCatching
-                        }
-                        flightDepth[0]++
-                        map.animateCamera(
-                            CameraUpdateFactory.newLatLngBounds(bounds, fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
-                        )
-                    }
-                }
-            }
+            // Keep the camera detached during a pan or overview, including a paused or off-route drive.
+            // A free drive that is still following falls through to its own camera below.
+            routePolyline.size >= 2 && (navMode || (navFreeDrawn && !driveFollowing)) -> Unit
 
-            // Transit itinerary preview fit (issue #233): frame the expanded row's legs in the
-            // visible strip between the endpoints card and the chooser, once per (itinerary,
-            // insets) - the same grammar as the route fit above. routePolyline is empty in
-            // transit mode, so the branches never compete.
-            transitFitCoords.size >= 2 &&
-                (transitFitCoords.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraTopInsetPx) != lastFittedTransitKey -> {
-                lastFittedTransitKey = transitFitCoords.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraTopInsetPx
-                val builder = MLLatLngBounds.Builder()
-                transitFitCoords.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
+            !navFreeDrawn && tripFit.moves(tripLine, cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx) -> {
+                val tripBox = tripFit.framed ?: return@AndroidView
+                // The place's own fly-to is spent, or the next pass would fly in on it.
+                lastCameraTarget = cameraTarget ?: lastCameraTarget
+                // Room at the bottom for the chooser and at the top for the endpoints card, so the
+                // trip sits in the strip between them.
                 val fp = fitPaddingBeside(map.width.toInt(), map.height.toInt(), cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, 140, mapButtonsPx)
                 runCatching {
                     flightDepth[0]++
-                    map.animateCamera(
-                        CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 800, flightCb(),
-                    )
+                    // A continental trip has no context at the zoom that fits it: past about 12
+                    // degrees its end is framed, with the line leading off the screen.
+                    val end = tripLine.last()
+                    val update = if (tripBox.latitudeSpan > 12.0 || tripBox.longitudeSpan > 14.0) CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0)
+                    else CameraUpdateFactory.newLatLngBounds(tripBox, fp[0], fp[1], fp[2], fp[3])
+                    map.animateCamera(update, TripFit.FLIGHT_MS, flightCb())
                 }
             }
 

@@ -48,6 +48,11 @@ object DirectionsDials {
      *  out with Google's abbreviated steps. */
     fun lineNamedFallback(c: Calibration = CalibrationStore.latest): Boolean = c.dial("lineNamedFallback", 1.0) >= 0.5
 
+    /** Switch `earlyRoute`, on: a planning fetch hands the screen the first whole answer (Google's
+     *  routes, or the open router's with Google off) while the turns are still being put together
+     *  ([app.vela.core.model.Route.early]); off, nothing is drawn until they are. */
+    fun earlyRoute(c: Calibration = CalibrationStore.latest): Boolean = c.dial("earlyRoute", 1.0) >= 0.5
+
     /** Switch `pickedOnLine`, on: one of Google's other routes, picked from the list or leading a
      *  drive's answer, is built on its own line the way the top route is (`nameRoute`); off, the
      *  open router is snapped through 12 points of it first. */

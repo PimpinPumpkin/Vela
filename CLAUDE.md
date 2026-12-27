@@ -701,7 +701,9 @@ signed file the app fetches at launch (SPEC 11).
   zoom once a second (`VelaFps`), which is how to tell whether a pinch zoomed.
 - Log tags worth knowing: `VelaDirections`, `VelaSteps`, `VelaCapture` and `VelaSpeak` (set to
   DEBUG; `VelaSpeak` prints every spoken line and every line prepared ahead (`prepare:`), names
-  included, so only on a test phone), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
+  included, so only on a test phone), `VelaTiles` (set to DEBUG: every tile download with its level,
+  size and time), `VelaTraffic` (set to DEBUG: every traffic tile made, with its level and times), `VelaNet` (set to
+  DEBUG: every request's time and where it went, no address), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
   `VelaUpdate`, `VelaWeb`, `VelaSession`,
   `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
   `VelaCookies` (`setprop debug.vela.tune.cookieLog 1`: each Google request's cookies by count,

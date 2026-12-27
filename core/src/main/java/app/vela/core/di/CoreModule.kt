@@ -35,6 +35,7 @@ object CoreModule {
             // First, so it sees every response including the Cronet ones: proof the internet answered.
             .addInterceptor(app.vela.core.net.NetHealth.interceptor)
             .addInterceptor(app.vela.core.net.GoogleTransport.hook)
+            .eventListenerFactory(app.vela.core.net.NetTimes)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS) // bound a single hung scrape so it can't stall a fan-out
