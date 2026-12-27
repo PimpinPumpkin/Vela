@@ -214,6 +214,8 @@ class StopAlertsTest {
 
     private class Server(val file: ByteArray, val ranges: Boolean) : GtfsZipTables.Source {
         var sent = 0
+        var tag: String? = null
+        override fun version(url: String) = tag
         override fun range(url: String, range: String, max: Int): Pair<Long, ByteArray> {
             check(ranges)
             val (a, b) = range.split('-')
@@ -221,6 +223,36 @@ class StopAlertsTest {
             return file.size.toLong() to file.copyOfRange(from, if (a.isEmpty()) file.size else minOf(file.size, b.toInt() + 1)).also { sent += it.size }
         }
         override fun stream(url: String): InputStream = ByteArrayInputStream(file)
+    }
+
+    private fun stopsZip(text: String) = ByteArrayOutputStream().also { o ->
+        ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("stops.txt")); z.write(text.toByteArray()); z.closeEntry() }
+    }.toByteArray()
+
+    @Test fun aCountrysStopsAreReadFromAFileAndFetchedAgainOnlyForANewVersion() {
+        val rows = StringBuilder("stop_id,stop_name,stop_lat,stop_lon\n")
+        for (i in 0 until 700_000) rows.append("s").append(i).append(",Stop ").append(i).append(',').append(i / 1000.0).append(",-121.74\n")
+        val server = Server(stopsZip(rows.toString()), ranges = true).also { it.tag = "v1" }
+        val root = kotlin.io.path.createTempDirectory("gtfs").toFile()
+        try {
+            val index = GtfsZipTables.index("https://x", server, root)
+            assertEquals(setOf("s500"), index.stopsAt(null, 0.5, -121.74))
+            assertEquals(listOf("Stop 699999"), index.find(listOf("s699999", "nowhere")).values.map { it.name })
+            val sent = server.sent
+            assertEquals("Stop 7", GtfsZipTables.index("https://x", server, root).stop("s7")?.name)
+            assertEquals(sent, server.sent)
+            server.tag = "v2"
+            GtfsZipTables.index("https://x", server, root)
+            assertTrue(server.sent > sent)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun aTableTooBigForThePhoneIsNotFetched() {
+        val server = Server(stopsZip("stop_id\n" + "x".repeat(GtfsIndex.MAX_TABLE)), ranges = true)
+        assertTrue(runCatching { GtfsZipTables.index("https://big", server) }.isFailure)
+        assertTrue("sent ${server.sent}", server.sent < 100_000)
     }
 
     @Test fun theTablesComeOutOfAZipByRangesAndElseFromItsStart() {

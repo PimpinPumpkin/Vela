@@ -6,6 +6,7 @@ import app.vela.core.data.transit.ServiceAlerts.Alert
 import app.vela.core.data.transit.ServiceAlerts.Selector
 import app.vela.core.model.LatLng
 import app.vela.core.net.GoogleUsage
+import app.vela.core.net.PlainStream
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -121,6 +122,8 @@ class StopAlerts(
             out[id] = was?.copy(alerts = (was.alerts + a).distinctBy { it.header to it.body }) ?: OnMap(id, title, line, lat, lng, listOf(a))
         }
         for ((inForce, index) in ready(AlertFeeds.meeting(south, west, north, east, feeds, moved()), language, googleOff, now)) {
+            // One pass over the schedule's stops for every stop the alerts name.
+            index.find(inForce.flatMap { a -> a.selectors.mapNotNull { it.stopId } })
             for (a in inForce) for (sel in a.selectors) {
                 val st = sel.stopId?.takeIf { sel.tripId == null }?.let(index::stop) ?: continue
                 if (st.lat in south..north && st.lng in west..east && out.size < MAX_SIGNS) add("s|" + st.id, st.name, false, st.lat, st.lng, a)
@@ -174,8 +177,14 @@ class StopAlerts(
 /** Downloads for [StopAlerts], under Vela's own name and with a size limit. Throws on any failure. */
 internal class AlertHttp(private val http: OkHttpClient) : GtfsZipTables.Source {
     private fun open(url: String, range: String? = null) = http.newCall(
-        Request.Builder().url(url).header("User-Agent", VelaConfig.VELA_UA).apply { if (range != null) header("Range", range) }.build(),
+        // Past the Google transport, which reads a whole body into memory: these are read as they come.
+        Request.Builder().url(url).header("User-Agent", VelaConfig.VELA_UA).tag(PlainStream::class.java, PlainStream)
+            .apply { if (range != null) header("Range", range) }.build(),
     ).execute()
+
+    override fun version(url: String): String? = http.newCall(
+        Request.Builder().url(url).head().header("User-Agent", VelaConfig.VELA_UA).tag(PlainStream::class.java, PlainStream).build(),
+    ).execute().use { r -> if (r.isSuccessful) r.header("ETag") ?: r.header("Last-Modified") else null }
 
     fun bytes(url: String, max: Int = 6 * 1024 * 1024): ByteArray = open(url).use { r ->
         check(r.isSuccessful) { "HTTP ${r.code}" }
