@@ -181,7 +181,7 @@ class MapLayerOrderTest {
             return this
         }
 
-        fun preview(): Model { top("vela-route-bubbles", "symbol"); return this }
+        fun preview(): Model { above(MapLayerOrder.ROUTE_LIGHTS, "symbol", MapLayerOrder.CONTROLS); above(MapLayerOrder.ROUTE_DOOR, "symbol", "vela-route-dash"); top("vela-route-bubbles", "symbol"); return this }
 
         fun drive(): Model {
             // ensureNavRoadLabels: the exit and turn callouts, the street callouts, the fade.
