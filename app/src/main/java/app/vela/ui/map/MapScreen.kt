@@ -2619,11 +2619,14 @@ fun MapScreen(
  *  tried first and vanished into the dark map's road fill). */
 private const val ROUTE_PAUSED_COLOR = "#9C8AD6"
 
-/** The route line's base color: free-flow blue, whatever the route's overall delay. Live traffic
- *  paints only the stretches Google reports as slow (`Route.trafficSpans`), so a route with none is
- *  blue end to end, as Google draws it. The overall delay colors the time left, not the line. */
-@Suppress("UNUSED_PARAMETER")
-private fun routeTrafficColor(route: app.vela.core.model.Route?): String = "#1F6FEB"
+/** The route line's base color, as Google's: in a drive violet by day and cyan at night, on the
+ *  directions preview indigo by day and a brighter cyan at night, whatever the route's overall delay.
+ *  Live traffic paints only the stretches Google reports as slow (`Route.trafficSpans`); the overall
+ *  delay colors the time left, not the line. */
+internal fun routeTrafficColor(dark: Boolean, navigating: Boolean): String = when {
+    dark -> if (navigating) "#02CAE4" else "#01E8FF"
+    else -> if (navigating) "#3B0DD9" else "#4710FB"
+}
 
 /** Per-segment live traffic as (startFraction, endFraction, level) along the route,
  *  converting Google's meter offsets to fractions of the route length — drives the
@@ -3829,7 +3832,7 @@ private fun MapSurface(
         routePolyline = state.activeRoute?.let { it.drawPolyline ?: it.polyline }.let { p -> remember(p) { if (p == null) emptyList() else app.vela.core.nav.RouteSmoothing.roundBends(app.vela.core.nav.RouteSmoothing.removeZigzags(app.vela.core.nav.RouteSmoothing.straightenCircles(p))) } },
         // A PAUSED drive draws its line in slate (user 2026-09-21): the map should say the
         // guidance is on hold without reading the bar. Traffic spans keep their colors.
-        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
+        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(mapDark, state.navigating),
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
         // Paused: one color end to end, no traffic colors over the lavender.

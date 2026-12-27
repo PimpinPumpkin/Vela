@@ -5549,8 +5549,9 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 
 #### Colors
 
-- The line is free-flow blue except where a traffic span colors it, as Google draws it and as the
-  car map does. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors the time
+- The phone's line is, where no traffic span colors it, violet `#3B0DD9` in a drive by day and cyan `#02CAE4` at
+  night, indigo `#4710FB` and `#01E8FF` on the directions preview (`routeTrafficColor`), Google's colors. The car
+  map's stays blue. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors the time
   left in the bar, never the line, so a trip with no slow stretch reported is never amber end to
   end.
 - A piece takes its base color from the route, not from whether the piece has a span
@@ -8370,8 +8371,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   `applyRouteLineWidth`), keyed on the setting and the style alone; layers made later read the
   pick themselves. A line's width is paint. The arrowheads' icon size is layout and changes
   only with the pick.
-- Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0e326a` by day,
-  `#061a45` at night, `ROUTE_OUTLINE_DP` (1.25 dp) a side from z14, down to 0.5 dp at z11. All
+- Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0E0158` by day,
+  `#065A80` at night, `ROUTE_OUTLINE_DP` (1.25 dp) a side from z14, down to 0.5 dp at z11. All
   outlines sit below the lowest piece, so an outline's round cap never crosses a fill. Alternates
   sit below the outlines.
 - `Style.routeSet` copies each piece's visibility and opacity to its outline. The outline's

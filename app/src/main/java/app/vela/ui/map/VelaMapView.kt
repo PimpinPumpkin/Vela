@@ -4495,11 +4495,11 @@ fun VelaMapView(
                             else
                                 ((cutHi[ac] - a0) / (a1 - a0) - 1.5 / 256.0).toFloat().coerceIn(0f, 0.999f)
                             style.routeSet(aheadLayerOf(s),
-                                PropertyFactory.lineGradient(routeGradient(pa, gInt, remap(a0, a1), driven, spans.isNotEmpty())),
+                                PropertyFactory.lineGradient(routeGradient(pa, gInt, remap(a0, a1), driven)),
                                 outline = routeOutlineGradient(pa, darkHolder.value),
                             )
                             if (a1 < total - 1.0) style.routeSet(tailLayerOf(s),
-                                PropertyFactory.lineGradient(routeGradient(0f, gInt, remap(a1, total), routeHasSpans = spans.isNotEmpty())),
+                                PropertyFactory.lineGradient(routeGradient(0f, gInt, remap(a1, total))),
                                 outline = routeOutlineGradient(0f, darkHolder.value),
                             )
                         }
@@ -4539,7 +4539,7 @@ fun VelaMapView(
                         val c1 = cutHi[s]
                         val pc = if (c1 - c0 <= 1.0) 0f else ((prog - c0) / (c1 - c0)).toFloat().coerceIn(0.0001f, 0.9999f)
                         style.routeSet(cutLayerOf(s),
-                            PropertyFactory.lineGradient(routeGradient(pc, gInt, remap(c0, c1), driven, spans.isNotEmpty(), soft = NAV_CUT_SOFT)),
+                            PropertyFactory.lineGradient(routeGradient(pc, gInt, remap(c0, c1), driven, soft = NAV_CUT_SOFT)),
                             outline = routeOutlineGradient(pc, darkHolder.value, soft = NAV_CUT_SOFT),
                         )
                     }
@@ -11287,11 +11287,6 @@ private fun routeGradient(
     routeInt: Int,
     spans: List<Triple<Float, Float, Int>>,
     driven: Int = ROUTE_DRIVEN, // TRANSPARENT when the "road behind you" trail is off
-    // Whether the ROUTE carries traffic spans, which a piece of it may not: a piece with no span
-    // of its own is free-flowing road, not a route without traffic data. Judged by the piece
-    // alone, the 400 m under the car drew in the trip's overall traffic color (amber on a trip
-    // running a little slow) wherever no span touched it, beside a blue line ahead.
-    routeHasSpans: Boolean = spans.isNotEmpty(),
     // Half the width, as a fraction of the piece, of a ramp at the cut instead of a hard edge
     // (0: hard). MapLibre bakes a line gradient into 256 texels, so a hard cut can only sit on a
     // texel's edge and moved in texel-long jumps (1.6 m on the 400 m cut piece), which read as a
@@ -11299,13 +11294,12 @@ private fun routeGradient(
     // texel it covers a little every frame, so the edge glides and still looks hard.
     soft: Float = 0f,
 ): Expression {
-    val freeflow = if (!routeHasSpans) routeInt else ROUTE_FREEFLOW
     // Color AT fraction f (half-open: a stop at b colors [b, next)). Driven part is gray
     // STRICTLY BEFORE p (p == 0 preview paints no gray nub), so the cut lands exactly at p.
     fun colorAt(f: Float): Int {
         if (p > 0f && f < p) return driven
         for ((s, e, lvl) in spans) if (f >= s && f < e) return trafficLevelColor(lvl)
-        return freeflow
+        return routeInt
     }
     if (soft > 0f && p > 0f && p < 1f) {
         val lo = (p - soft).coerceAtLeast(0f)
@@ -12628,8 +12622,8 @@ internal fun fitPaddingBeside(
  *  One outline layer sits under the whole route group per piece ([ROUTE_OUTLINE_SUFFIX]), so an
  *  outline never crosses a fill. */
 private const val ROUTE_OUTLINE_SUFFIX = "-ol"
-private const val ROUTE_OUTLINE_LIGHT = "#0e326a"
-private const val ROUTE_OUTLINE_DARK = "#061a45"
+private const val ROUTE_OUTLINE_LIGHT = "#0E0158"
+private const val ROUTE_OUTLINE_DARK = "#065A80"
 /** Each side of the outline, dp. */
 private const val ROUTE_OUTLINE_DP = 1.25
 private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
