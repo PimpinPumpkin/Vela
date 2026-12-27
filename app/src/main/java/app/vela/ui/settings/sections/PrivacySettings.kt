@@ -51,6 +51,13 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                     onCheckedChange = { app.vela.ui.GoogleFree.setResolveLinks(context, it) },
                     hint = stringResource(R.string.settings_google_free_links_hint),
                 )
+                app.vela.ui.settings.GroupDivider()
+                app.vela.ui.settings.ToggleRow(
+                    label = stringResource(R.string.settings_bing_driving_times),
+                    checked = app.vela.ui.BingDrivingTimes.on.value,
+                    onCheckedChange = { app.vela.ui.BingDrivingTimes.set(context, it) },
+                    hint = stringResource(R.string.settings_bing_driving_times_hint),
+                )
             }
         }
         // With Google on: everything it is used for, switch by switch. The same rows sit on
