@@ -748,6 +748,9 @@ Each says what a check would look at. Take one off the list when it has been see
   3.7, 4.7; issue #1536): a mock drive in Munich on an emulator that missed its exit three times. Not
   yet seen on a drive: turn the view on, leave the route on purpose, and look for the car, the new
   route and the destination all in view.
+- MapLibre 13.8.1 (SPEC 6). Compare labels on a settled map at z13, z15 and z17, then check a
+  drive, satellite, a downloaded region offline and the car screen's map (`MapSnapshotter`).
+  The emulator drew no text and the first phone comparison had tiles still loading.
 - The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
   Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
   emulator, light and dark, with the missing-voice card staying until answered. Check on a phone

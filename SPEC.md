@@ -89,7 +89,7 @@ Two Gradle modules.
 - `:core` is the UI-agnostic extractor: data sources, parsers, routers, the navigation engine,
   offline stores, remote config, diagnostics. No MapLibre type and no Android UI type appears
   in it; coordinates convert at the view boundary. Compile-time switches are in `VelaConfig`.
-- `:app` is the Compose UI, MapLibre Native 13.6.1, the foreground navigation service, the
+- `:app` is the Compose UI, MapLibre Native 13.8.1, the foreground navigation service, the
   Android Auto service and the six hidden WebView pages. Root package `app.vela`,
   application class `VelaApp`.
 
@@ -5411,7 +5411,7 @@ runs at most once per `IDLE_WORK_GAP_MS` (1 s) while the camera moves, plus once
 
 #### Tile level of detail
 
-MapLibre 13.6.1 (OpenGL artifact). `setTileLodPitchThreshold(30 degrees)`,
+MapLibre 13.8.1 (OpenGL artifact). `setTileLodPitchThreshold(30 degrees)`,
 `setTileLodMinRadius(1)`, `setTileLodScale(6)`, zoom shift 0, set once at map creation: above
 the threshold, tiles away from the view point load at lower zoom. The engine's default of 60
 degrees never engages at the drive's 55. Zoom strokes over a tilted drive view in San Francisco
@@ -7986,8 +7986,10 @@ prices under the Open Government Licence v3.0.
 
 ## 6. Map rendering
 
-The engine is MapLibre Native Android 13.6.1, artifact `android-sdk-opengl`. The plain
-`android-sdk` artifact is Vulkan since 13.0.0.
+Vela uses MapLibre Native Android 13.8.1 (`android-sdk-opengl`). The plain `android-sdk` uses
+Vulkan since 13.0.0. With the per-frame symbol checks off (`MLN_SYMBOL_GUARDS`), a pinch in
+San Francisco took 52% less engine time per frame at z17 and 33% less at z14 than on 13.6.1
+(Android 16 emulator, one run each, graphics driver excluded).
 
 ### 6.1 Basemap and fonts
 
@@ -8248,7 +8250,7 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   its source is not tiled. A layer that must stay live while invisible draws at 0.004
   (`ROUTE_PENDING_OPACITY`).
 - On a source that is tiled anyway, a visible layer at opacity 0 still has its geometry built in
-  every tile in its zoom range (MapLibre 13.6.1 hands a tile every layer of its source whose
+  every tile in its zoom range (MapLibre 13.8.1 hands a tile every layer of its source whose
   visibility is not none, whatever the opacity), so showing it again is a paint change. The 3D
   buildings' tilt gate rests on this (6.2).
 - A visibility or filter change re-lays out every tile of the layer's source, also when the
@@ -13638,7 +13640,7 @@ and in `location-guard.yml`.
 ## 15. Build, release and distribution
 
 - Toolchain: AGP 9.4.1 (Kotlin built in, no `kotlin-android` plugin), Kotlin 2.4.20, KSP 2.3.12,
-  Gradle 9.8.0, Hilt 2.60.1, OkHttp 5.5.0, MapLibre 13.6.1, Compose, Java 17, compileSdk 37 in
+  Gradle 9.8.0, Hilt 2.60.1, OkHttp 5.5.0, MapLibre 13.8.1, Compose, Java 17, compileSdk 37 in
   every module, targetSdk 35, minSdk 26, a version catalog, R8 in the `release` build type. The
   root `build.gradle.kts` pins the build tools' own libraries, none of which is in the app. CI
   validates the Gradle wrapper jar.
