@@ -1148,7 +1148,7 @@
     <string name="settings_google_uses">What Google is used for</string>
     <string name="settings_google_uses_hint">Turn one off and Vela stops asking Google for it. Each switch is also on its own page.</string>
     <string name="settings_place_sources">Fill missing place details from</string>
-    <string name="settings_place_sources_hint">When you open a place, Vela also asks these companies about it and fills in what Google leaves empty: hours, phone, website, menu link, rating, photos with Google off. The page says where each part came from. Each one you leave on sees your IP address and which place you opened. With Google off they also see what you search for. Apple Maps also gets what you type in the search box, from three letters on, to suggest places.</string>
+    <string name="settings_place_sources_hint">When you open a place, Vela also asks these companies about it and fills in what Google leaves empty: hours, phone, website, menu link, rating, photos with Google off. The page says where each part came from. Each one you leave on sees your IP address and which place you opened. With Google off they also see what you search for. Apple Maps also gets what you type in the search box, from three letters on, to suggest places, and with Google off the start and end of a drive you plan, for its live time.</string>
     <string name="settings_place_source_apple">Apple Maps</string>
     <string name="settings_place_source_bing">Bing Maps</string>
     <string name="settings_place_source_duck">DuckDuckGo</string>

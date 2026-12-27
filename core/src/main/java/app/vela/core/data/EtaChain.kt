@@ -1,7 +1,7 @@
 package app.vela.core.data
 
 /** Who answered a travel-time lookup. */
-enum class EtaSource(val label: String) { BING("bing"), GOOGLE("google"), OFFLINE("offline") }
+enum class EtaSource(val label: String) { APPLE("apple"), BING("bing"), GOOGLE("google"), OFFLINE("offline") }
 
 /** A source's two times: the live (with traffic) seconds and the typical (no traffic) seconds when it has them. */
 data class EtaTimes(val live: Double, val typical: Double?) {

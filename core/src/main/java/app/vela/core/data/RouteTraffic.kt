@@ -75,6 +75,8 @@ object RouteTraffic {
  */
 class RouteTrafficSource(
     private val bing: TripFetch?,
+    /** Asked first; Bing is asked when it gives nothing. */
+    private val apple: TripFetch? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private class Entry(val trip: TrafficTrip?, val expiresMs: Long)
@@ -89,8 +91,8 @@ class RouteTrafficSource(
         synchronized(cache) { cache[key]?.takeIf { it.expiresMs > now } }?.let { return it.trip }
         val straight = origin.distanceTo(dest)
         var got: TrafficTrip? = null
-        val f = bing
-        if (f != null) {
+        for (f in listOfNotNull(apple, bing)) {
+            if (got != null) break
             requests++
             val t = withTimeoutOrNull(RouteTraffic.SOURCE_TIMEOUT_MS) {
                 try { f.fetch(origin, dest) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }

@@ -1568,7 +1568,7 @@ class MapViewModel @Inject constructor(
     }
 
     private var suggestJob: Job? = null
-    private val appleSuggest = app.vela.core.placedata.AppleSuggest()
+    private val appleSuggest = app.vela.core.placedata.AppleSuggest.shared
 
     /** Apple's rows for [term], asked beside Google: null with the Apple Maps switch off, offline, on low data or with no point to search near. */
     private fun kotlinx.coroutines.CoroutineScope.askApple(term: String, near: LatLng?): kotlinx.coroutines.Deferred<app.vela.core.placedata.AppleSuggest.Answer?>? {

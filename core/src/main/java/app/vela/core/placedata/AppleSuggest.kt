@@ -54,6 +54,16 @@ class AppleSuggest(
         return parse(body)
     }
 
+    /** Apple's live driving time and road length for one trip. */
+    class Drive(val seconds: Double, val meters: Double?)
+
+    /** The live time from [origin] to [dest] (`/v1/etas`), null past [MAX_DRIVE_M] or without a usable answer. */
+    suspend fun drive(origin: LatLng, dest: LatLng): Drive? {
+        if (origin.distanceTo(dest) > MAX_DRIVE_M) return null
+        val body = authorized("$API/v1/etas?origin=${degrees(origin)}&destinations=${degrees(dest)}&transportType=Automobile") ?: return null
+        return parseDrive(body)
+    }
+
     /** One GET with the token, taken first when there is none. */
     private suspend fun authorized(url: String): String? {
         val pass = token() ?: return null
@@ -137,6 +147,18 @@ class AppleSuggest(
         private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 
         private fun degrees(p: LatLng) = String.format(Locale.US, "%.5f,%.5f", p.lat, p.lng)
+
+        /** A trip longer than this as the crow flies is not asked. */
+        const val MAX_DRIVE_M = 400_000.0
+
+        /** One token for the app: the suggestions and the drive times share it. */
+        val shared: AppleSuggest by lazy { AppleSuggest() }
+
+        fun parseDrive(body: String): Drive? {
+            val e = runCatching { json.parseToJsonElement(body) }.getOrNull().obj()?.get("etas").arr()?.firstOrNull().obj() ?: return null
+            val seconds = e["expectedTravelTimeSeconds"].num()?.takeIf { it > 0.0 } ?: return null
+            return Drive(seconds, e["distanceMeters"].num()?.takeIf { it > 0.0 })
+        }
 
         fun parse(body: String): Answer? {
             val results = runCatching { json.parseToJsonElement(body) }.getOrNull().obj()?.get("results").arr() ?: return null

@@ -201,9 +201,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
 - A warning when the destination or a stop closes around your arrival.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.
-- With "Use Vela without Google" on, a direct planned drive asks Bing Maps once for its live
-  driving time ("Driving times from Bing" in Settings > Privacy, on by default) and scales the
-  open router's route list so live traffic times and colors still show.
+- With "Use Vela without Google" on, a direct planned drive asks Apple Maps once for its live
+  driving time (the Apple Maps switch in Settings > Privacy), or Bing Maps when Apple gives none
+  ("Driving times from Bing", on by default), and scales the open router's route list so live
+  traffic times and colors still show.
 
 ## Navigation
 

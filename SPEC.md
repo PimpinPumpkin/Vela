@@ -2274,12 +2274,14 @@ counted differently, a turn the other way, a step missing, an exit without its n
 Latin names swapped in). `WorldRulesTest` holds the country rules that need no network: shields,
 units, roundabout direction and English route numbers abroad.
 
-#### Live driving times without Google (Bing)
+#### Live driving times without Google (Apple Maps, Bing)
 
 When "Use Vela without Google" is on, a direct online driving plan (no stops, not under
-`LowDataMode`, Settings > Privacy > "Driving times from Bing" on, `bingEtaOff` 0) asks Bing Maps
-once beside the open router (`RouteListTraffic`, `BingEtaFetch`, `core/data/BingEta`,
-`core/data/RouteTraffic`):
+`LowDataMode`) asks for one live time beside the open router (`RouteListTraffic`,
+`core/data/RouteTraffic`): Apple Maps first (the Apple Maps switch in Settings > Privacy, dial
+`appleEta`; `AppleSuggest.drive`, `/v1/etas`, the token the suggestions use, under Vela's own name,
+not past 400 km in a straight line), then Bing when Apple gives nothing (Settings > Privacy >
+"Driving times from Bing" on, `bingEtaOff` 0; `BingEtaFetch`, `core/data/BingEta`):
 
 - `BingEtaFetch` reads the anonymous `sessionKey` from `https://www.bing.com/maps` into memory
   (refetched after HTTP 401 or 403, at most once per `BingEta.KEY_REFETCH_MIN_MS` = 1 hour, never
@@ -2291,7 +2293,7 @@ once beside the open router (`RouteListTraffic`, `BingEtaFetch`, `core/data/Bing
   impossible travel times (faster than 180 km/h over the straight line, or slower than 3 times
   15 km/h over the straight line, never refusing a short hop under 30 minutes).
 - `MapViewModel.route` waits at most `RouteListTraffic.WAIT_MS` (2.5 s) after the open router
-  finishes. `RouteTraffic.apply` matches Bing's `travelDistance` to the closest open route within
+  finishes. `RouteTraffic.apply` matches the source's road length to the closest open route within
   `MATCH_TOLERANCE` (25%, else the first route), computes `liveSeconds / freeFlowSeconds` capped
   at `MAX_RATIO` (3.0), and sets `durationInTrafficSeconds = durationSeconds * ratio` on every
   online alternative (on-device offline routes keep their plain time). The existing
@@ -12933,6 +12935,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientSlimRefetch` | 1 | switch | remote+adb | `FanoutDials.kt` | the one refetch of a cold session's stripped pool |
 | `ambientTerms` | 15 | 1 to 15 | remote+adb | `FanoutDials.kt` | cap on the nearby-places fan-out's category searches; keeps places, school, park first (cap 8 = the lean set) |
 | `ambientZoomDelta` | 0.8 | 0.3 to 3 | remote+adb | `MapAskDials.kt` | a zoom change this large asks again |
+| `appleEta` | 1 | switch | remote+adb | `RouteListTraffic.kt` | the live driving time comes from Apple Maps first when Google is off (4.2); 0 does not ask Apple |
 | `applePlacesOff` | 0 | switch | remote+adb | `PlaceSources.kt` | no request to Apple Maps for place details (5.9) |
 | `appleSuggest` | 1 | switch | remote+adb | `MapViewModel.kt` | Apple Maps' suggestions while typing (5.9); 0 asks none |
 | `arriveAheadDeg` | 35 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line, its direction over the last 8 m, has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
