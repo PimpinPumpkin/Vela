@@ -143,11 +143,14 @@ object GPlaces {
         // The mark of a terminal stands without a name too; its page brings it.
         val oneLine = title(lines, n.plain, n.hidden) ?: if (TERMINALS in n.type) "Terminal" else return@mapNotNull null
         val world = (1L shl t.z).toDouble()
+        val far = kind == GNameKind.CITY && t.z <= FAR_TILES
         GPlace(
             kind, when (kind) { GNameKind.STATION -> RAIL.getValue(n.type.last { it in RAIL }); GNameKind.PLACE, GNameKind.AREA -> lookOf(n.type); else -> "" },
             oneLine, lines, local.map { it.text.trim() },
             Math.toDegrees(atan(sinh(PI * (1 - 2 * (t.y + at[1] / t.extent.toDouble()) / world)))), (t.x + at[0] / t.extent.toDouble()) / world * 360 - 180,
-            n.placeId, n.rank, if (kind == GNameKind.CITY) when { 1815 in n.type -> 3; 1817 in n.type -> 4; 1825 in n.type -> 5; else -> 10 } else 0,
+            // Far out every town has nearly one rank; how well known it is (the style's number) says which name gets the room, and the second size is a step smaller.
+            n.placeId, if (far) n.style else n.rank,
+            if (kind != GNameKind.CITY) 0 else if (1815 in n.type) 3 else if (1817 in n.type) (if (far) 5 else 4) else if (1825 in n.type && !far) 5 else 10,
             n.style - 512 * (31 - t.z),
             n.side,
             // A station's sign begins where a stop's would; for every other name a number outside the range is no zoom: entries Google does not draw.
@@ -155,6 +158,9 @@ object GPlaces {
             n.back && kind == GNameKind.PLACE,
         )
     }.sortedByDescending { it.rank }
+
+    /** Up to this tile zoom the towns are ranked by their style's number. */
+    const val FAR_TILES = 9
 
     /** Up to this tile zoom Google draws nothing of a place it steps back: 0 of 9 such landmarks of its stills, 14 of 16 of the others. */
     const val BACK_TILES = 13
