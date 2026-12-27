@@ -225,6 +225,9 @@ class ForkRouteNamesTest {
         // By route number however it is written, and the ref is what is said.
         val numbered = RouteGeometry.stayOnForks(keepSteps(ManeuverType.FORK_LEFT, "I-80", ref = "I 80", onName = "Interstate 80"))[2]
         assertEquals("Keep left to stay on I 80", numbered.instruction)
+        // One name on both, on a freeway known by its number: the number, as the ramp onto it said.
+        val byNumber = RouteGeometry.stayOnForks(keepSteps(ManeuverType.FORK_LEFT, "Westside Freeway", ref = "I 5", onName = "Westside Freeway", onRef = "I 5"))[2]
+        assertEquals("Keep left to stay on I 5", byNumber.instruction)
         // The road entered is the one the line names: a ref beside another name is not read, as
         // the tile namer gives a step the ref of the highway it leaves.
         val street = keepSteps(ManeuverType.FORK_LEFT, "Mace Boulevard", ref = "I 80", onName = "Interstate 80")

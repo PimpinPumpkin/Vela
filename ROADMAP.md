@@ -438,6 +438,9 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Steps and names
 
+- Past an on-ramp, the pill names the freeway and Google's keep on it says "Keep right to stay on
+  I 80" (SPEC 4.2, dial `seamRoad`): unit tests. Not yet heard on a drive: join a freeway where
+  Google says to keep to one side further on, and look for the road's name on the card.
 - A road that bends into a new name with no other road there, or eases onto one with nothing
   going on ahead, is not said as a turn (SPEC 4.2, dials `renameCurveOnly`, `renameSlightQuiet`):
   unit tests, the naming study on the stored Google lines (seven steps change, each a slight bend

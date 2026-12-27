@@ -1386,7 +1386,8 @@ and lanes. Nothing goes in where any other step starts within 30 m of the point.
 the road the route is on `AHEAD_M` past the point, so a name change in between is its road and no
 rename, else the road Google's words name. It is worded as LineNamer words Google's keeps: "Keep
 left onto US 50", or "Keep left to stay on I 80" when that is the road the car is on
-(`stayOnForks`). Its lanes are the open router's at that junction: the straight-on step's own,
+(`stayOnForks`). A keep with no road at all is a bare "Keep left", said and shown for as long as
+the approach lasts. Its lanes are the open router's at that junction: the straight-on step's own,
 else those of the junction its route passes straight through nearest the point within `LANE_M`
 (200 m, dial `googleKeepFillLaneM`) along the line and within 15 m of it (`Route.passLanes`:
 OSRM's lanes at a step's `intersections[1..]` where at least two are given and some go the route's
@@ -1573,6 +1574,11 @@ Related corrections:
   (`withCarried`), less one to the name already in effect or a repeat within `RENAME_DUP_M`
   (60 m). The road-name pill reads them (`roadLabelAt`): dropped with their step, a road that
   changed its name partway along a stretch kept the old name on the pill for kilometers.
+- Where a stretch gives way to the open route, a step that knows no road of its own there is on
+  the open route's road from that point (`withRoadFrom`, dial `seamRoad`). A stretch that ends on
+  an on-ramp has a ramp step with no name and the freeway's name belongs to the open router's own
+  ramp step: the pill was blank for the length of the freeway, and Google's keep on it was a bare
+  "Keep right" and not "Keep right to stay on I 80".
 - The stitched steps then run `foldSameRoadMerges`, `foldTurnLanes`, `stayOnForks` and
   `exitTowardNext`, so a rule that reads the step before reads it across a seam too: a stretch's
   first step follows the open router's step.
@@ -2132,8 +2138,9 @@ step's line names, its road; a step with no road enters no known road. Its ref i
 its own. By route number when both have one, the same route with the same words after the
 number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80; "I 80 Business", "I 80 BUS" and
 "I 80 Frontage Road" are not), and the step's ref is said when it is that route;
-else by name, case and punctuation aside, and the name is said whole. Only the road the step
-itself enters counts: an exit off the road and a later ramp back onto it keep their words.
+else by name, case and punctuation aside, and the name is said whole, or the number both have on
+an Interstate or a named freeway ("I 5" for Westside Freeway, `instructionRoad`). Only the road
+the step itself enters counts: an exit off the road and a later ramp back onto it keep their words.
 `ForkRouteNamesTest`,
 `HybridRouteTest.aStretchThatStartsWithARampOntoTheRoadTheCarIsOnSaysToStayOnIt`,
 `LineNamerTest.aLinkBackOntoTheSameHighwayIsAKeep`.
@@ -2957,13 +2964,6 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     its Doppler velocity: the speed's accuracy along the course (0.5 m/s when the fix has none)
     and speed times the course's accuracy across it (8 degrees when none). Acceleration noise is
     `Q_DRIVE` (4), `Q_STOPPED` (0.2) or `Q_REST` (0.02).
-  - A fix past the 99.9 percent chi-square cut (`GATE`, 13.8) from the prediction is not taken:
-    guidance steers with the model's position and `fromFix` is false. Moving, the third in a row
-    (`MAX_REJECTED`, 2) re-anchors the model on it, and so does one in the first `WARMUP_S`
-    (30 s) after the model starts, so a bad first fix in a garage does not pin it.
-  - Stopped means a Doppler speed under `REST_MPS` (0.5 m/s) at both ends of the interval. Stopped
-    with the phone at rest (`Stillness`), the velocity is set to zero before predicting, without
-    the pull on the position a velocity correction makes, and no fix that leaps is ever taken: a
   - In a car at 5 m/s (`POOR_MIN_MPS`) or faster, a fix whose speed is rated `POOR_SPEED_ACC`
     (0.8 m/s, dial `poorSpeedAcc`) or worse comes from a receiver that lost its grip, under a wide
     bridge or a deck of ramps. Its course can be 50 degrees out while rated good to 1 to 3. Its
@@ -2974,6 +2974,13 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     disagreed and set off a reroute. Over 54 recorded drives (52,312 fixes) the moving fixes
     refused fell from 55 to 19, the worst distance from a poor fix to the driven line from 90 to
     21 m, and good fixes did not move. Slower than 5 m/s the rule gained nothing.
+  - A fix past the 99.9 percent chi-square cut (`GATE`, 13.8) from the prediction is not taken:
+    guidance steers with the model's position and `fromFix` is false. Moving, the third in a row
+    (`MAX_REJECTED`, 2) re-anchors the model on it, and so does one in the first `WARMUP_S`
+    (30 s) after the model starts, so a bad first fix in a garage does not pin it.
+  - Stopped means a Doppler speed under `REST_MPS` (0.5 m/s) at both ends of the interval. Stopped
+    with the phone at rest (`Stillness`), the velocity is set to zero before predicting, without
+    the pull on the position a velocity correction makes, and no fix that leaps is ever taken: a
     reflection off a building at a red light is the GPS, not the car. Stopped by the Doppler
     alone, `MAX_REJECTED_STOPPED` (20) in a row give way. The accelerometer alone is not trusted:
     it reads at rest while a car creeps at walking pace.
@@ -13047,10 +13054,15 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `pickedOnLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | one of Google's other routes, picked or leading a drive's answer, is built on its own line as the top route is (4.2, `nameRoute`); 0 snaps the open router through it first |
 | `pinchStartInch` | 0.1 | 0.02 to 0.5 | remote+adb | `MapZoomGestures.kt` | span change, in inches, before a pinch zooms |
 | `placeDictionary` | 1 | switch | remote+adb | `PlaceDictionary.kt` | an English voice speaks with the app's place-name dictionary; 0 restores the voice's own. Read at voice load (9.1) |
+| `placeEnd` | 1 | switch | remote+adb | `DestinationPlaces.kt` | a trip to a Google place ends where Google's route ends, however far from the pin (`placeEndMaxM`), for the drive, its re-checks and its reroutes; 0 for the pin and an entrance within 400 m |
+| `placeEndMaxM` | 5000 | 500 to 30000 | remote+adb | `DestinationPlaces.kt` | the farthest from the pin that Google's end is still the place's |
 | `placeRetryMs` | 2500 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | wait before a place load's second try |
 | `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
 | `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |
 | `placeTries` | 3 | 1 to 5 | remote+adb | `MapViewModel.kt` | tries per place load while Settings retries them |
+| `poorSpeedAcc` | 0.8 (`PositionFilter.POOR_SPEED_ACC`) | 0 (off), else 0.3 to 5 | remote+adb | `PositionFilter.kt` | in a car at 5 m/s or faster, a fix whose speed is rated this many m/s or worse is taken loosely by FreeFused |
+| `poorSpeedNoise` | 3 (`PositionFilter.POOR_NOISE`) | 1 to 10 | remote+adb | `PositionFilter.kt` | times the rated noise such a fix's velocity gets |
+| `poorSpeedPos` | 1 (`PositionFilter.POOR_POS`) | 0 to 3 | remote+adb | `PositionFilter.kt` | times such a fix's accuracy, the best position the model claims on it |
 | `poorStart` | 1 | switch | remote+adb | `PoorStart.kt` | a drive whose route was planned from no fix or a poor one says nothing until a good fix places the car, and plans again at once from a good fix off its line (4.6, Rerouting); 0 starts it as a route planned from a good fix |
 | `poorStartAccM` | 100 (`PoorStart.POOR_ACC_M`) | 50 to 2000 | remote+adb | `PoorStart.kt` | a route planned from a fix wider than this is planned from a poor fix |
 | `poorStartAsks` | 3 (`PoorStart.ASKS`) | 1 to 10 | remote+adb | `PoorStart.kt` | replans a poor start asks before a failed one lets the old route speak |
@@ -13060,15 +13072,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `popularBlankWarm` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | warms the popular-times WebView with a blank google.com document when session cookies already exist instead of loading the home page (3.7) |
 | `popularCacheSkip` | 0 | switch | adb-only | `WebPopularTimesFetcher.kt` | skips reading and writing `PopularTimesCache`, for cold popular-times runs |
 | `popularNav` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | navigates the hidden WebView to the Search URL when the same-origin `fetch` returns a JavaScript-required shell (3.7); 0 stops after the shell |
-| `poorSpeedAcc` | 0.8 (`PositionFilter.POOR_SPEED_ACC`) | 0 (off), else 0.3 to 5 | remote+adb | `PositionFilter.kt` | in a car at 5 m/s or faster, a fix whose speed is rated this many m/s or worse is taken loosely by FreeFused |
-| `poorSpeedNoise` | 3 (`PositionFilter.POOR_NOISE`) | 1 to 10 | remote+adb | `PositionFilter.kt` | times the rated noise such a fix's velocity gets |
-| `poorSpeedPos` | 1 (`PositionFilter.POOR_POS`) | 0 to 3 | remote+adb | `PositionFilter.kt` | times such a fix's accuracy, the best position the model claims on it |
 | `popularPageLean` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | skips images, fonts and media inside the hidden popular-times WebView (`PageResourceRules`); 0 loads every subresource |
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
 | `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `puckPassByHeading` | 1 | switch | remote+adb | `VelaMapView.kt` | a fix against the nearest pass of a street the route drives both ways is drawn on the pass that runs its way (4.7, the drawn arrow); 0 frees the arrow as for a wrong turn |
-| `placeEnd` | 1 | switch | remote+adb | `DestinationPlaces.kt` | a trip to a Google place ends where Google's route ends, however far from the pin (`placeEndMaxM`), for the drive, its re-checks and its reroutes; 0 for the pin and an entrance within 400 m |
-| `placeEndMaxM` | 5000 | 500 to 30000 | remote+adb | `DestinationPlaces.kt` | the farthest from the pin that Google's end is still the place's |
 | `puckPassTieM` | 8 (`PUCK_PASS_TIE_M`) | 0 to 30 | remote+adb | `VelaMapView.kt` | how much farther than the nearest point the pass that runs the car's way may be |
 | `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
 | `quickZoomPerHeight` | 4 | 1 to 10 | remote+adb | `MapZoomGestures.kt` | one-finger zoom levels per map height of drag |
@@ -13093,6 +13100,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `seamRoad` | 1 | switch | remote+adb | `NamingDials.kt` | where a stretch gives way to the open route, a step with no road is on the open route's road from there |
 | `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |

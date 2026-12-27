@@ -32,6 +32,10 @@ object NamingDials {
      *  it was built. */
     fun googleKeepFill(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleKeepFill", 1.0) >= 0.5
 
+    /** Where a stretch gives way to the open route, a step with no road of its own is on the open
+     *  route's road from there ([HybridRoute.stitch]). Switch `seamRoad`, on by default. */
+    fun seamRoad(c: Calibration = CalibrationStore.latest): Boolean = c.dial("seamRoad", 1.0) >= 0.5
+
     /** How far past Google's point a name change, or a straight-on step, belongs to the keep, in
      *  meters. Dial `googleKeepFillAheadM`, 0 to 400. */
     fun googleKeepFillAheadM(c: Calibration = CalibrationStore.latest): Double =

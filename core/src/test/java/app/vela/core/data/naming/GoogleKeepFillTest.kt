@@ -224,4 +224,36 @@ class GoogleKeepFillTest {
         assertSame(route, GoogleKeepFill.fill(route, google(keepLeft.copy(at = at(30.0)))).route)
         assertFalse(GoogleKeepFill.fill(route, google(keepLeft)).route === route)
     }
+
+    /** An on-ramp inside a stretch: its step has no road, and the freeway after it is the open
+     *  route's. Google's bare keep on that freeway 1.1 km on. */
+    private fun onRamp(): Route {
+        val stretch = HybridRoute.Stretch(0.0, 500.0)
+        val named = listOf(
+            Maneuver(ManeuverType.DEPART, "Head north", at(0.0), 100.0, 5.0),
+            Maneuver(ManeuverType.RAMP_RIGHT, "Take the ramp on the right toward I 80 East", at(100.0), 400.0, 20.0),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", at(500.0), 0.0, 0.0),
+        )
+        val open = Route(
+            line, listOf(RouteLeg(total, total / 30.0, null, listOf(
+                Maneuver(ManeuverType.DEPART, "Head north", at(0.0), 100.0, 5.0),
+                Maneuver(ManeuverType.RAMP_RIGHT, "Take the ramp on the right toward I 80 East", at(100.0), total - 100.0, 90.0, road = "I 80", ref = "I 80"),
+                arrive,
+            ))), total, total / 30.0, null, source = RouteSource.OSRM, passLanes = listOf(ramps),
+        )
+        val bare = keepLeft.copy(left = false, kind = StepKind.SLIGHT)
+        val g = google(bare)
+        return GoogleKeepFill.fill(HybridRoute.stitch(g, open, listOf(stretch to named))!!, g).route
+    }
+
+    @Test fun aKeepPastAnOnRampSaysTheFreewayTheCarIsOn() {
+        val ms = onRamp().maneuvers
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.RAMP_RIGHT, ManeuverType.KEEP_RIGHT, ManeuverType.ARRIVE), ms.map { it.type })
+        assertEquals("I 80", ms[1].roadAt(450.0).second)
+        assertEquals("on the ramp itself the car is on no road yet", null, ms[1].roadAt(300.0).second)
+        assertEquals("Keep right to stay on I 80", ms[2].instruction)
+        assertEquals("Keep right", ms[2].instructionNoRoad)
+        TuneOverride.reader = { key -> if (key == "seamRoad") 0.0 else null }
+        assertEquals("Keep right", onRamp().maneuvers[2].instruction)
+    }
 }
