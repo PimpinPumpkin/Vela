@@ -574,7 +574,8 @@ private var lastAppliedFlock: List<app.vela.core.data.AlprCamera>? = null
 private var lastAppliedSpeedCams: List<app.vela.core.data.SpeedCamera>? = null
 private var lastAppliedTransitStops: List<app.vela.core.data.transit.Transitous.MapStop>? = null
 private var lastStopStations: GooglePlaces.Shown? = null
-private var lastStopRows: List<String?> = emptyList()
+private var lastStopRows: List<app.vela.core.model.MapLabel?> = emptyList()
+private var lastStopDark = false
 
 /** One saved place drawn on the browse map (issue #171): its list's icon key + color. */
 data class SavedPin(val lat: Double, val lng: Double, val icon: String, val color: Long, val iconUrl: String? = null, val name: String = "")
@@ -11945,7 +11946,7 @@ private fun applyData(
     }
 
     // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler.
-    applyTransitStops(style, transitStops)
+    applyTransitStops(style, transitStops, dark)
     // While the canonical layer has coverage here, hide the basemap's own OSM bus icons (class
     // "bus" in poi_transit) so the same stop can't draw twice at slightly different corners;
     // rail/airport stay basemap. Original filter captured once per style load and restored when
@@ -12504,21 +12505,26 @@ internal fun speedCamBitmap(): Bitmap {
 }
 
 /** Uploads the stop layer's points when the stops change, or the rows of marks they wear: Google's stations come with its tiles, which may be read after the stops. */
-private fun applyTransitStops(style: Style, transitStops: List<app.vela.core.data.transit.Transitous.MapStop>) {
+private fun applyTransitStops(style: Style, transitStops: List<app.vela.core.data.transit.Transitous.MapStop>, dark: Boolean) {
     val stations = GooglePlaces.painted
     val fresh = transitStops != lastAppliedTransitStops
-    if (!fresh && stations === lastStopStations) return
+    // Google's signs have a picture of their own by night.
+    if (!fresh && stations === lastStopStations && dark == lastStopDark) return
     lastStopStations = stations
-    val rows = StationBadges.rows(transitStops, stations?.places.orEmpty())
-    if (!fresh && rows == lastStopRows) return
-    rows.filterNotNull().distinct().forEach { StationBadges.ensure(style, it) }
+    val rows = StationBadges.worn(transitStops, stations?.places.orEmpty(), signs = GooglePictures.on())
+    if (!fresh && rows == lastStopRows && dark == lastStopDark) return
+    lastStopDark = dark
+    rows.filterNotNull().map { it.look }.distinct().forEach { StationBadges.ensure(style, it) }
     val stopsFc = FeatureCollection.fromFeatures(
         transitStops.mapIndexed { i, st ->
             Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat)).apply {
                 addNumberProperty(TRANSIT_STOP_INDEX_PROP, i)
                 addStringProperty("name", st.name)
                 addStringProperty("kind", stopKind(st.modes))
-                rows[i]?.let { addStringProperty("st", it) }
+                rows[i]?.let { label ->
+                    addStringProperty("st", label.look)
+                    if (StationBadges.signed(label)) addStringProperty("sign", GooglePictures.sign(style, label, dark) { StationBadges.row(label.look, it) })
+                }
             }
         },
     )
@@ -12537,7 +12543,7 @@ private fun applyTransitStops(style: Style, transitStops: List<app.vela.core.dat
 private fun transitStopSize(sc: Float): Expression {
     // A row of operators' marks is drawn at its own size.
     fun bySize(bus: Float, station: Float) = Expression.switchCase(
-        Expression.has("st"), Expression.literal(sc),
+        Expression.has("st"), Expression.literal(sc), // Google's sign too, which has a row's "st" beside it
         Expression.match(
             Expression.get("kind"), Expression.literal(bus * sc),
             Expression.stop("train", station * sc), Expression.stop("metro", station * sc),

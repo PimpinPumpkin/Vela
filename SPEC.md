@@ -8878,7 +8878,8 @@ the placement order, the tile's lines the label: the app's language, then the pl
   address the first time one is on the map and kept in the app's files; none is in the app. A landmark
   stands in the areas' layer with its name under it; a sign takes the place of Vela's plain station
   badge (the marks Vela draws itself stay), at 20, 20, 24 and 33 px (1.74 px a dp) over the four zoom steps of
-  the rows. Vela's own stop badge still wins beside a mapped rail stop.
+  the rows. Vela's own stop badge still wins beside a mapped rail stop, and wears that station's sign
+  (`StationBadges.worn`), as it wears a station's operators' marks.
 - **Making room.** Inside the rectangle of the complete tiles, made a screen larger, the open places, the
   basemap's points, stations and parking lots are filtered out with `within`; their sources hold
   nothing else, so no road is laid out again. The basemap's town, neighborhood, lake and airport layers go off by

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import app.vela.core.data.transit.Transitous
 import app.vela.core.gtiles.GNameKind
 import app.vela.core.model.LatLng
+import app.vela.core.model.MapLabel
 import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
 import org.maplibre.android.maps.Style
@@ -33,33 +34,44 @@ internal object StationBadges {
 
     fun has(look: String): Boolean = look.split('+').all { it in SIGNS || it in ART }
 
+    /** Whether [label]'s station takes Google's sign for its system: it has a picture, and Vela only the plain badge for it
+     *  (the marks Vela draws itself, and rows of several, stay). */
+    fun signed(label: MapLabel): Boolean = label.pic.isNotEmpty() && '+' !in label.look && !label.look.startsWith("mark-")
+
     /**
      * The row each stop of [stops] wears on the stop layer, null for its plain badge. A station of Google's in [places] is not drawn beside such a
      * stop ([GooglePlaces.withoutDoubles]), so where it has operators' marks a rail stop near it takes them. Google lists a tube station and the
      * railway station over it apart, and either can lie nearer to the other's stop: a row with a railway's mark goes to a train stop and any other
      * to a metro stop where one is in reach, the nearest pairs first.
      */
-    fun rows(stops: List<Transitous.MapStop>, places: List<Place>): List<String?> {
+    fun rows(stops: List<Transitous.MapStop>, places: List<Place>): List<String?> = worn(stops, places, signs = false).map { it?.look }
+
+    /** [rows] as the station's whole label, and with [signs] also the stations that wear only Google's sign ([signed]). */
+    fun worn(stops: List<Transitous.MapStop>, places: List<Place>, signs: Boolean): List<MapLabel?> {
         val kinds = stops.map { stopKind(it.modes) }
-        class Near(val station: Int, val stop: Int, val look: String, val otherKind: Boolean, val m: Double)
+        class Near(val station: Int, val stop: Int, val label: MapLabel, val otherKind: Boolean, val m: Double)
         val near = places.flatMapIndexed { i, p ->
-            val look = p.mapLabel?.takeIf { it.kind == GNameKind.STATION.name && "mark-" in it.look && has(it.look) }?.look
+            val label = p.mapLabel?.takeIf { it.kind == GNameKind.STATION.name && has(it.look) && ("mark-" in it.look || signs && signed(it)) }
                 ?: return@flatMapIndexed emptyList()
-            val wants = if (look.split('+').any { it in RAILWAYS }) "train" else "metro"
+            val wants = if (label.look.split('+').any { it in RAILWAYS }) "train" else "metro"
             stops.indices.filter { kinds[it] != "bus" }
-                .map { Near(i, it, look, kinds[it] != wants, p.location.distanceTo(LatLng(stops[it].lat, stops[it].lon))) }
+                .map { Near(i, it, label, kinds[it] != wants, p.location.distanceTo(LatLng(stops[it].lat, stops[it].lon))) }
                 .filter { it.m < GooglePlaces.STATION_TWIN_M }
         }
-        val out = MutableList<String?>(stops.size) { null }
+        val out = MutableList<MapLabel?>(stops.size) { null }
         val placed = HashSet<Int>()
-        for (n in near.sortedWith(compareBy({ it.otherKind }, { it.m }))) if (out[n.stop] == null && placed.add(n.station)) out[n.stop] = n.look
+        for (n in near.sortedWith(compareBy({ it.otherKind }, { it.m }))) if (out[n.stop] == null && placed.add(n.station)) out[n.stop] = n.label
         return out
     }
     private val RAILWAYS = setOf("mark-rail", "mark-overground", "mark-elizabeth", "mark-jr", "mark-amtrak", "train")
 
-    /** `icon-image` of the stop layer: a feature's row, else [plain]. That layer begins at zoom 15, the rows' last step. */
-    fun stopImage(plain: Expression): Expression =
-        Expression.switchCase(Expression.has("st"), Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@3")), plain)
+    /** `icon-image` of the stop layer: Google's sign where a feature has one, else its row, else [plain]. That layer begins at
+     *  zoom 15, the rows' last step. */
+    fun stopImage(plain: Expression): Expression = Expression.switchCase(
+        Expression.has("sign"), Expression.concat(Expression.get("sign"), Expression.literal("@3")),
+        Expression.has("st"), Expression.concat(Expression.literal(PREFIX), Expression.get("st"), Expression.literal("@3")),
+        plain,
+    )
 
     /** A mark on its own square of [size] units: colors and SVG paths, the lowest first. */
     private class Art(val size: Float, val paint: List<Pair<Int, String>>)

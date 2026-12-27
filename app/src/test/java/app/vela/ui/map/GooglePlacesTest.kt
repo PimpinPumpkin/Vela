@@ -110,6 +110,14 @@ class GooglePlacesTest {
         assertEquals("a plain station leaves the badges", listOf(null, null, null), StationBadges.rows(stops, listOf(plain)))
     }
 
+    @Test fun aStopTakesGooglesSignOfTheStationBesideIt() {
+        fun station(look: String, pic: String) = GooglePlaces.placeOf(g("Powell St", "0xb:0xc", GNameKind.STATION, look)).let { it.copy(mapLabel = it.mapLabel!!.copy(pic = pic)) }
+        val stop = listOf(Transitous.MapStop(name = "Near", lat = 10.0002, lon = 20.0, modes = listOf("SUBWAY")))
+        assertEquals(listOf("subway"), StationBadges.worn(stop, listOf(station("subway", "sign-a")), signs = true).map { it?.look })
+        assertEquals("not without the pictures", listOf(null), StationBadges.worn(stop, listOf(station("subway", "sign-a")), signs = false))
+        assertEquals("a plain station has no sign", listOf(null), StationBadges.worn(stop, listOf(station("subway", "")), signs = true))
+    }
+
     /** King's Cross as Google's tiles list it, the tube station first as in the zoom 16 tiles, beside the stop icons of Transitous. The tube station
      *  is 30 m from the railway's icon and 64 m from its own. */
     @Test fun eachStationAtAnInterchangeDressesItsOwnStop() {
