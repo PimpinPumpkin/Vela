@@ -2123,7 +2123,7 @@ class GoogleMapsDataSource @Inject constructor(
                 ?: hybridOrNull(online = false))
             // A street the map names in a script other than Latin takes Google's Latin name for a
             // reader who cannot read it (GoogleLatinNames).
-            ?.let { app.vela.core.data.naming.GoogleLatinNames.add(it, g) }
+            ?.let { app.vela.core.nav.FirstCard.headed(app.vela.core.data.naming.GoogleLatinNames.add(it, g), g) }
             // A keep of Google's that no stretch's naming gave a step (a freeway split the map
             // draws as ramps off a main line that runs straight on) goes in at Google's point.
             // Anything it throws costs the keeps, never the route.
@@ -2546,7 +2546,8 @@ class GoogleMapsDataSource @Inject constructor(
         val signed = app.vela.core.data.naming.HybridRoute.numberRoute(calibrated, g.exitSigns)
         // And a street the map names in a script other than Latin takes Google's Latin name for
         // a reader who cannot read it (GoogleLatinNames).
-        val headed = app.vela.core.data.naming.GoogleLatinNames.add(app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames), g)
+        // Its first card says the cross street Google's first step heads for (FirstCard).
+        val headed = app.vela.core.nav.FirstCard.headed(app.vela.core.data.naming.GoogleLatinNames.add(app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames), g), g)
         return headed.copy(
             durationInTrafficSeconds = calibrated.durationSeconds * factor,
             // Google's per-leg times belong to its course too, stretched like its typical.

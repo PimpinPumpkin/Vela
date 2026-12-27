@@ -344,6 +344,16 @@ fun signedHeading(maneuvers: List<app.vela.core.model.Maneuver>, k: Int, ref: St
 fun roadLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean = false): String? =
     roadLabelAt(maneuvers, stepIndex, toNextM, orNext) { text, _ -> text }
 
+/** The number of the road being driven with its letter, whatever the road is called; null with none. For a road that is entered as a
+ *  freeway is ([CardRoad.byNumber]) and so goes by its number on the road pill too. */
+fun refLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double): String? {
+    val m = maneuvers.getOrNull(stepIndex - 1) ?: return null
+    val at = m.distanceMeters - toNextM
+    val ref = m.roadAt(at).second ?: return null
+    val google = m.shieldRefAt(at)?.let { parseRouteRef(it).direction }
+    return roadLabel(null, ref, signedHeading(maneuvers, stepIndex - 1, ref) ?: google)
+}
+
 /** [show] also receives whether the selected label came from a route number. */
 fun <T : Any> roadLabelAt(
     maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean,

@@ -203,8 +203,14 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   screen the street word that closes a name is abbreviated as a sign does it ("Court St",
   "W Covell Blvd", "Supreme Court Dr"); the voice says it in full, and says highway numbers as
   drivers do ("I two eighty", "US one oh one").
-- Short turn text where there is little room: Android Auto's turn card and next-step strip and the
-  phone's "Then" tab say "Exit 72B toward CA 113 N". English for now.
+- Short turn text where there is little room: Android Auto's turn card and next-step strip
+  say "Exit 72B toward CA 113 N". English for now.
+- The turn card follows your finger: swipe to see the steps ahead, tap to see the coming turn on the
+  map and tap again to go back. Before you set off it says which way to go ("toward 4th St").
+- The turn card keeps the route number of the sign you followed onto a merge (both, when two routes
+  share the sign), shows "I 80 EAST" when you
+  start on a freeway, and names the last street when the fork to it has no name.
+- The microphone on the turn card finds a stop along the route by voice or says your arrival time.
 - "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
   distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
   every turn.
@@ -293,7 +299,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the part you have driven over disappears under the car. On a trip with stops they show the turns
   to the next stop; the next leg's appear when you reach it.
 - "Current road name" goes above the bottom bar, under the arrow, inside the bar, or off. A
-  freeway shows its number, with the compass direction when the signs give one ("I 80 E").
+  freeway shows its number, with the compass direction when the signs give one ("I 80 E"), and a
+  ramp or connector with no name shows "Ramp".
 - Directions and the voice name an Interstate or a named freeway by its number ("Merge onto
   I 80"), as Google's do, and a numbered road through a town by its street.
 - "Road numbers first" puts the number on every road that has one, on the road name, the car
