@@ -87,6 +87,9 @@ data class Place(
     // nearest-pano + facing heuristics (which mis-pick on set-back geocodes: alley panos, offset yaw).
     val svPanoId: String? = null,
     val svYawDeg: Double? = null,
+    /** The picture of a suggestion row (a country's flag), from Google's autocomplete. Never saved. */
+    @kotlinx.serialization.Transient
+    val suggestImage: String? = null,
     val featureId: String? = null,      // Google feature id "0x..:0x.." → reviews RPC
     val placeId: String? = null,        // "ChIJ..." place id (for deep links)
     val about: List<AboutSection> = emptyList(),

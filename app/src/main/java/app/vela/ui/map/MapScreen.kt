@@ -4531,6 +4531,7 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
             vm.pickLocalSuggestion(it)
         },
         querySuggestions = state.querySuggestions,
+        queryImages = state.queryImages,
         onPickQuery = {
             focusManager.clearFocus()
             vm.searchRecent(it)
@@ -4803,6 +4804,7 @@ private fun SearchEntryContent(
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
     querySuggestions: List<String> = emptyList(),
+    queryImages: Map<String, String> = emptyMap(),
     onPickQuery: (String) -> Unit = {},
     onFillQuery: (String) -> Unit = {},
     onRemoveLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
@@ -4898,6 +4900,7 @@ private fun SearchEntryContent(
                 var menuOpen by remember(p.id) { mutableStateOf(false) }
                 SuggestionRow(
                     icon = Sym.Search,
+                    leading = suggestLead(p, metersTo(p.location)),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = p.name,
                     typed = typed,
@@ -4933,6 +4936,7 @@ private fun SearchEntryContent(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = q,
                     typed = typed,
+                    leading = queryImages[q]?.takeIf { suggestPicturesOn() }?.let { url -> { SuggestPicture(url, null, null) } },
                     onClick = { onPickQuery(q) },
                     onFill = { onFillQuery(q) },
                 )

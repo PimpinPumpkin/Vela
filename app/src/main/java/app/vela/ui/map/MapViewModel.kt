@@ -203,6 +203,8 @@ data class MapUiState(
     // Matches from the user's OWN recents + lists (issue #180), shown above the network suggestions
     // as they type, instant and offline.
     val localSuggestions: List<LocalSuggestion> = emptyList(),
+    /** The picture of a query row (a brand's logo), by the row's text. */
+    val queryImages: Map<String, String> = emptyMap(),
     val selected: Place? = null,
     /** Id of the tapped placeholder whose Google lookup is still in flight: the sheet shows its
      *  loading skeleton while [selected] still has this id. */
@@ -1710,6 +1712,7 @@ class MapViewModel @Inject constructor(
             val suggestSpan = if (app.vela.core.util.AddressQuery.parse(term) != null) maxOf(spanM0 ?: 0.0, ADDRESS_SEARCH_SPAN_M) else spanM0
             val autoAsked = runCatching { dataSource.suggest(term, near, suggestSpan) }
             val auto = autoAsked.getOrNull()
+            if (auto != null) _state.update { it.copy(queryImages = auto.queryImages) }
             if (auto != null && (auto.places.isNotEmpty() || auto.queries.isNotEmpty())) {
                 val localAddrs = localDeferred?.await().orEmpty()
                 photonDeferred?.cancel()

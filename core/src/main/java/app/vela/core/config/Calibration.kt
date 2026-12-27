@@ -403,6 +403,10 @@ data class Calibration(
             "lng2" to listOf(13, 0, 3, 3),
             "featureId" to listOf(13, 0, 0),
             "kind" to listOf(3),
+            // A row's picture (a brand's logo, a country's flag), Google's mark of a named area, the ISO country code.
+            "image" to listOf(24, 6, 0),
+            "areaFlag" to listOf(13, 0, 4),
+            "iso" to listOf(34),
         )
 
         const val DEFAULT_REVEAL_ENDPOINT = "https://www.google.com/maps/preview/reveal?authuser=0&hl=en&gl=us"

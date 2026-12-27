@@ -277,7 +277,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Session cookies | `GET /maps?hl=en&gl=us` (`sessionWarmUrl`), once per session before the first data call: at launch and after a new session (`GoogleSession.ensure`) |
 | Search | `GET /search?tbm=map&authuser=0&hl=en&gl=us&q=<q>&pb=<SearchPb>` |
 | Ambient places | the search endpoint, one request per category term (5.4) |
-| Autocomplete | `GET /s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us&pb=<suggestPb>&q=<q>&tch=1&ech=<n>` (`suggest`, `SuggestParser`) |
+| Autocomplete | `GET /s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us&pb=<suggestPb>&q=<q>&tch=1&ech=<n>` (`suggest`, `SuggestParser`). Each row also gives its picture (`image`, 24/6/0), a named-area mark (`areaFlag`, 13/0/4) and an ISO code (`iso`, 34): a country or a region is typed as that area, a country row shows its flag and no distance, and the row named exactly the typed text leads, areas first. Pictures follow the photo settings |
 | Driving line, traffic, alternates | `GET /maps/preview/directions?authuser=0&hl=en&gl=us&pb=<DirectionsPb>` (4.1) |
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |

@@ -509,7 +509,7 @@ class GoogleMapsDataSource @Inject constructor(
         // A chain's branches near the view lead its far ones, which Google fills from around the
         // requesting address (SuggestNearFirst).
         val places = if (SuggestNearFirst.on(cal)) SuggestNearFirst.order(query, parsed.places, at, SuggestNearFirst.radiusM(spanM, cal), cal) else parsed.places
-        SuggestResult(places, parsed.queries)
+        SuggestResult(places, parsed.queries, parsed.queryImages)
     }
 
     /** Pages [fromPage] onward of the same query, for the results list's "More results" row
