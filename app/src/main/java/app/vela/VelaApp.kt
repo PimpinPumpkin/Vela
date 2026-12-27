@@ -247,6 +247,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.ReviewsOnTap.init(this)
         app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
+        app.vela.ui.BingStreetPref.init(this) // street pictures from Bing, on by default
         app.vela.ui.OtherLocationsAuto.init(this)
         app.vela.ui.OpenNowDefault.init(this) // kinds of places start with Open now on, off by default (issue #1027)
         app.vela.ui.ResultTapZoom.init(this) // a tapped result pin zooms in, on by default (issue #1003)
@@ -276,6 +277,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.FasterRouteAuto.init(this)
         app.vela.ui.RegionUpdates.init(this)
         app.vela.ui.BuildingOverlay.init(this)
+        app.vela.ui.FeedSwitches.init(this)
+        app.vela.data.OtherSiteSwitches.init(this)
         app.vela.ui.BuildingDebug.init(this)
         app.vela.ui.MapPoiPrefs.init(this)
         app.vela.offline.OfflineMaps.init(this)

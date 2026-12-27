@@ -56,6 +56,28 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+### Live numbers
+
+Some cards have a number that is only true now: the wait at a theme park's rides, the free spaces in a
+car park, the price at a gas station in Portugal. They come from feeds that are published for others to
+use, and each asks to be named, so its name stands under the numbers and is a link. They are asked when
+you open the card, and a number that is too old is not shown. Each feed has a switch in Settings >
+Places > "Live numbers" (SPEC 5.14).
+
+More places have such a number from other sites: how full a gym or a library is, fuel prices in ten more
+countries, free spaces and prices of car parks. They follow the same rules, and the page names the site
+(SPEC 5.16).
+
+### What other sites add
+
+Sometimes Google's page of a place has no rating, no hours or no photos. Vela then asks other sites, two
+at most, and takes only what is missing. A small line says who gave what, as in "KAYAK: rating, photos".
+Their reviews stand below Google's, under each site's name.
+
+A site must have the very same place: the name, and the spot, the street or the phone. If it refuses, it
+is left alone for a while and never asked to make an exception. Each site has a switch in Settings >
+Places > "Other sites" (SPEC 5.15).
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the
@@ -94,6 +116,12 @@ these also needs the car to have stood still after the drive and a fix under two
 within 25 m of where it stopped. When Vela was away for more than two minutes and comes back
 over 25 m from the stop, it forgets both the drive and the stop, because what the car did in
 the gap is unknown. Fixes from the simulated location never count.
+
+"Parking nearby" in the P button's menu (hold the button when no spot is saved) lists the public
+garages and lots around the middle of the map, and a car park's own page has the same list around
+it. The list comes from OpenStreetMap when you open it. Lots for customers or residents, parking
+along a street, park and rides, and lots with neither a name nor a fee stay out. Where nothing but
+one free lot with a name is near, the list is empty, since that lot is almost always a shop's.
 
 "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which works with
 Vela closed. It asks for Nearby devices, to tell a car from headphones, and for location all the
