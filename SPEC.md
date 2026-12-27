@@ -9940,7 +9940,7 @@ OpenStreetMap's own station objects decide.
   feeds a view). An alert for a whole agency has no sign. A tap opens the alerts. 
 - Nothing is asked with "Use less data" (`LowDataMode`), and a stop page asks nothing before its board is in,
   since the board names the lines.
-- `alert_feeds.json` lists 385 GTFS-Realtime alert feeds that need no key, from the Mobility Database
+- `alert_feeds.json` lists 386 GTFS-Realtime alert feeds that need no key, from the Mobility Database
   (Apache 2.0) and Transitous' feed list (CC0), each with the box its schedule covers. `AlertFeeds.at` takes
   the ones whose box holds the stop, the smallest first, at most three. `scripts/check-alert-feeds.py` asks
   every feed and with `--write` drops the dead ones.
@@ -9951,8 +9951,11 @@ OpenStreetMap's own station objects decide.
   cache, and fetches them again only when the server's ETag or date changes (asked once a day). A table of over
   60 MB unpacked is not fetched. Stops are read from the file row by row, so a country's schedule is never held
   in memory. These requests stay off the Google transport, which holds a whole reply in memory. The Dutch feed
-  reads OVapi's own schedule. gtfs.de's German feed is not in the list: its message is 10 MB of mostly trip
-  updates, over the 6 MB an alert feed is read up to. A failed feed or
+  reads OVapi's own schedule. gtfs.de's German message (CC BY 4.0) is 10 MB,
+  almost all trip updates and notices about single runs, with the notices about stops at its very end (18 of them,
+  the last 11 KB, on 2026-12-27). Its row asks for the last 128 KB only (`"t"`, a byte range), and reads the whole
+  entities in them; its stop ids are those of gtfs.de's own schedule. If the publisher changes that order, the
+  stop notices are missed, not misread. A failed feed or
   schedule is left alone for 10 minutes. A feed whose schedule has no stop within 40 m of the page (150 m
   under the same name) gives nothing, so agencies whose areas overlap never lend each other alerts.
 - `AlertMatcher`: one selector must match in full, so a route and a stop together mean "this line at this

@@ -84,10 +84,13 @@ class StopAlerts(
     private val moved: () -> Map<String, String> = { CalibrationStore.latest.transitAlertFeeds },
     private val feedBytes: (String) -> ByteArray,
     private val schedule: (String) -> GtfsIndex,
+    /** The last bytes of a feed that is read from its end ([AlertFeeds.Feed.tail]). */
+    private val feedEnd: (String, Int) -> ByteArray = { url, _ -> feedBytes(url) },
 ) {
     constructor(http: OkHttpClient) : this(
         feedBytes = { url -> AlertHttp(http).bytes(url) },
         schedule = { url -> GtfsZipTables.index(url, AlertHttp(http)) },
+        feedEnd = { url, n -> AlertHttp(http).range(url, "-$n", n).second },
     )
 
     private class Kept<T : Any>(val value: T?, val at: Long)
@@ -138,7 +141,10 @@ class StopAlerts(
     /** The first [MAX_FEEDS] of [of] with an alert in force at [atSec], each with its schedule. */
     private fun ready(of: List<AlertFeeds.Feed>, language: String, googleOff: Boolean, atSec: Long): List<Pair<List<Alert>, GtfsIndex>> =
         of.filter { it.scheduleUrl.isNotEmpty() && !(googleOff && onGoogle(it.scheduleUrl)) }.take(MAX_FEEDS).mapNotNull { f ->
-            val inForce = kept(alerts, f.url + "|" + language, TTL_MS) { ServiceAlerts.parse(feedBytes(f.url), language) }.orEmpty().filter { it.activeAt(atSec) }
+            val inForce = kept(alerts, f.url + "|" + language, TTL_MS) {
+                val message = if (f.tail > 0) checkNotNull(ServiceAlerts.wholeEnd(feedEnd(f.url, f.tail))) { "no whole entity" } else feedBytes(f.url)
+                ServiceAlerts.parse(message, language)
+            }.orEmpty().filter { it.activeAt(atSec) }
             if (inForce.isEmpty()) return@mapNotNull null
             inForce to (kept(schedules, f.scheduleUrl, DAY_MS) { schedule(f.scheduleUrl) } ?: return@mapNotNull null)
         }

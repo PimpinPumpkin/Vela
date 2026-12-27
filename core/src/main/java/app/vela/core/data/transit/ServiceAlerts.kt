@@ -53,6 +53,38 @@ object ServiceAlerts {
         return out
     }
 
+    /**
+     * A message of the whole entities at the end of [tail], the last bytes of a GTFS-Realtime message, which begin
+     * somewhere inside an entity. For a feed whose alerts stand at its end (gtfs.de: trip updates first, then alerts
+     * about single runs, then the ones about stops). Null when no run of entities ends where the bytes end.
+     */
+    fun wholeEnd(tail: ByteArray): ByteArray? {
+        val start = tail.indices.firstOrNull { entitiesFrom(tail, it) >= 2 } ?: return null
+        // An empty header: the real one is at the message's start.
+        return byteArrayOf(0x0a, 0) + tail.copyOfRange(start, tail.size)
+    }
+
+    /** How many entities, each starting with its id, run from [at] to exactly the end of [b]; 0 when they do not. */
+    private fun entitiesFrom(b: ByteArray, at: Int): Int {
+        var i = at
+        var n = 0
+        while (i < b.size) {
+            if (b[i++].toInt() != 0x12) return 0
+            var length = 0
+            var shift = 0
+            do {
+                if (i >= b.size || shift > 21) return 0
+                val c = b[i++].toInt()
+                length = length or ((c and 0x7f) shl shift)
+                shift += 7
+            } while (c and 0x80 != 0)
+            if (length < 2 || length > b.size - i || b[i].toInt() != 0x0a) return 0
+            i += length
+            n++
+        }
+        return n
+    }
+
     private fun entity(e: ProtoReader, language: String): Alert? {
         var id = ""
         var deleted = false

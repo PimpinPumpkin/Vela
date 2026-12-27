@@ -153,6 +153,19 @@ class StopAlertsTest {
         assertTrue(AlertFeeds.parse("""[{"id":"x","u":"http://a","b":[0,0,1,1]},{"id":"y","u":"https://a","b":[2,0,1,1]}]""").isEmpty())
     }
 
+    @Test fun aFeedThatEndsWithItsAlertsIsReadFromTheEndOnly() {
+        val whole = AlertBytes.feed(0L, alert("early", AlertBytes.sel(route = "22")), alert("line", AlertBytes.sel(route = "22")), alert("stop", AlertBytes.sel(stop = "101")))
+        val end = whole.copyOfRange(20, whole.size) // begins inside the first entity
+        val s = StopAlerts(
+            listOf(feed("a").copy(tail = end.size)), { clock }, { emptyMap() },
+            { error("the whole message is not asked for") }, { index }, { u, n -> asked += "$u last $n"; end },
+        )
+        assertEquals(listOf("stop", "line"), s.elm5())
+        assertEquals(listOf("https://a.example.org/alerts last ${end.size}"), asked)
+        assertNull(ServiceAlerts.wholeEnd(ByteArray(500) { 7 }))
+        assertEquals(131072, AlertFeeds.shipped.first { it.id == "mdb-3101" }.tail)
+    }
+
     @Test fun aLabelNamesItsRoute() {
         assertEquals(listOf("22-1"), index.routesNamed("Route 22").map { it.id })
         assertEquals(listOf("22-1"), index.routesNamed("22 Downtown/Campus").map { it.id })

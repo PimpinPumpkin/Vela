@@ -20,6 +20,8 @@ object AlertFeeds {
         /** The schedule the alerts' route and stop ids belong to; empty when none is known. */
         val scheduleUrl: String,
         val south: Double, val west: Double, val north: Double, val east: Double,
+        /** Over 0: the feed's alerts stand at the end of a long message, and only this many of its last bytes are asked for. */
+        val tail: Int = 0,
     ) {
         fun contains(lat: Double, lng: Double) = lat in south..north && lng in west..east
         fun meets(s: Double, w: Double, n: Double, e: Double) = s <= north && n >= south && w <= east && e >= west
@@ -40,7 +42,8 @@ object AlertFeeds {
             fun s(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
             val b = (o["b"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.takeIf(Double::isFinite) }.orEmpty()
             if (b.size != 4 || b[2] < b[0] || b[3] < b[1] || !s("u").startsWith("https://")) return@mapNotNull null
-            Feed(s("id"), s("p"), s("c"), s("u"), s("s").takeIf { it.startsWith("https://") }.orEmpty(), b[0], b[1], b[2], b[3])
+            val tail = s("t").toIntOrNull()?.coerceIn(0, 1 shl 20) ?: 0
+            Feed(s("id"), s("p"), s("c"), s("u"), s("s").takeIf { it.startsWith("https://") }.orEmpty(), b[0], b[1], b[2], b[3], tail)
         }
     }
 
