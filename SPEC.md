@@ -1199,6 +1199,10 @@ the page fills it after load, and a small stub sits beside it.
   cards stand two to a row, 8 dp from the edges and from each other, and a 10 dp band parts the sections.
   The section chips are 32 dp high with no fill but the chosen one's, over a line, and look the same pinned.
   On Overview the price row and the menu's link are one card group, and "See the menu" shows only with a tab.
+- Services tab (`ServicesTab`): a listing's menu on a place that serves no food (a hospital's or a salon's
+  services, `menuPlaceServesFood` says no) stands under its own "Services" tab where the Menu tab would be:
+  the section chips and the sections as the Menu tab draws them. It reads only what the details reply
+  already holds.
 - Overview shows the menu too, after popular times (`OverviewMenu`): the first menu photo, up to eight
   dishes, "See the menu", and what people pay per person with the number of answers and, on a tap, how
   they split. That price comes from the Search page read for popular times.

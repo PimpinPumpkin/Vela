@@ -3998,6 +3998,8 @@ private fun PlaceTabs(
     val tabs = buildList {
         add("Overview")
         if (!resolving && menuTabVisible(hasTextMenu, hasMenuPhotos, selectedKey == "Menu", menuComing)) add("Menu")
+        // A listing's menu on a place that serves no food is its list of services (a hospital, a salon).
+        if (!resolving && !menuServes && place.menu.isNotEmpty()) add("Services")
         if (!resolving && hasReviews) add("Reviews")
         // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
         // row never re-spaces itself when the photos land.
@@ -4094,6 +4096,7 @@ private fun PlaceTabs(
                     }
                 }
                 "Updates" -> UpdatesSection(place.updates, ink, dim, title = false)
+                "Services" -> ServicesTab(place)
                 "Menu" -> if (place.menu.isNotEmpty() || menuIndices.isEmpty() || menuTabHasContent(place, menuEntry)) {
                     var open by remember(place.id) { mutableStateOf<Pair<List<String>, Int>?>(null) }
                     MenuTab(place, ink, dim) { urls, i -> open = urls to i }
@@ -4958,6 +4961,7 @@ private fun PlaceTabRow(
                 "Photos" -> stringResource(R.string.place_tab_photos)
                 "Updates" -> stringResource(R.string.place_updates)
                 "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
+                "Services" -> stringResource(R.string.place_tab_services)
                 else -> key
             }
             Tab(selected = i == selected, onClick = { onSelect(key) }, text = { Text(label, maxLines = 1, softWrap = false) })

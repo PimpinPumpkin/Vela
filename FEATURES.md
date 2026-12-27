@@ -75,6 +75,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   tap, swipe and zoom through, with who took a photo and when. Save one to the phone or share it.
 - A restaurant's menu as text by section with prices, its menu photos and popular dishes, and what people
   pay per person.
+- A hospital's or a salon's list of services, on its own Services tab.
 - Popular times by day and hour, how busy the place is right now ("Busier than usual"), and how long
   people usually stay.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.

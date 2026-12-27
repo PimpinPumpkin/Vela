@@ -279,3 +279,24 @@ internal fun MenuTab(
         }
     }
 }
+
+/** The Services tab: the listing's list of services, its section chips over the sections as the Menu tab draws them.
+ *  Only what the place's details reply already holds; nothing is asked for. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun ServicesTab(place: Place) {
+    val dark = isAppInDarkTheme()
+    val scope = rememberCoroutineScope()
+    val pin = LocalSectionPin.current
+    var selected by remember(place.id) { mutableIntStateOf(0) }
+    val sections = place.menu
+    val sectionAt = remember(sections) { sections.map { BringIntoViewRequester() } }
+    Column(Modifier.fillMaxWidth()) {
+        SectionChipRow(sections.map { it.title }, selected, dark, pin, Modifier.pageBleed(16.dp)) { i ->
+            selected = i
+            scope.launch { sectionAt[i].bringIntoView() }
+        }
+        MenuSectionsBlock(sections, sectionAt, dark, place.id, pin)
+        Spacer(Modifier.height(16.dp))
+    }
+}
