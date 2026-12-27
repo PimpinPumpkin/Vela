@@ -5802,38 +5802,30 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   only with Lights and stop signs in directions on and in a language that has a light phrase
   (4.6, Guidance), so the sign does too. The `lightInBubble` dial at 0 turns it off: the bubble is
   the plain one, the map keeps the sign, and the bubble moves off it as off any other furniture.
-- That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`): a white callout holds
-  the sign in a square tile at the tail's end, over the corner it marks, and the blue pill with the
-  name beside it. A bubble reaching right has its tail and tile on the left, one reaching left on
-  the right (`turnTileLeft`), whatever the language. Measured on Google's night drive frames (1080
-  px wide, density 2.625), against its 86 px pill: the sign 14 px from the frame's edge and 8 px
-  from the pill, and 7 px of frame around the pill. Vela keeps its own pill (`TURN_CARD_PILL_DP`,
-  19 dp, the plain bubble's blue body, 50 px at density 2.625) and takes those ratios: 3 dp from
-  the frame's edge, 2 dp from the pill, 2 dp of frame. The sign is the map's own artwork
+- That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`), measured on its drive on a moto g (720 px
+  wide, 1.75 px a dp): a box 37 dp high with 15 dp corners, whose lower corner on the turn's side grows into a slanted
+  tail (out 5.5 dp and down 4.9 dp to the tip), the blue panel with the name inset 2 dp, 12.2 dp from the box's edge,
+  and past it a 36 dp tile with the sign, over the corner it marks. A bubble reaching right has its tail and tile on
+  the left, one reaching left on the right (`turnTileLeft`), whatever the language. The sign is the map's own artwork
   (`drawTrafficLight`, `drawStopSign`) with Google's rings, which the map's icons do not have:
   Google's light has a white ring about 5 px wide around its 57 px housing (0.09 of it) inside a
   near-black line about 1.75 px wide (0.03), and its stop sign a white ring about 5 px wide around
   its 55 px red field (0.09) inside a dark red line about 2.5 px wide (0.04). Vela's light housing
   and stop field are 16 dp (`TURN_CARD_GLYPH_DP`, 0.84 of the pill; `turnCardGlyphDp` tries another
-  size over adb) with rings in those proportions on top, so the whole sign is about 20 dp, and the
-  tile is as wide as the outlined stop sign, a light standing in its middle. The pill and name are
-  the plain bubble's: its fill and ink, bold 13.5 dp, at most 12 em a line, 8 dp corners. The whole
-  callout, name, sign, gaps and tail, is then drawn `TURN_CARD_SCALE` (1.3) times those sizes
-  (dial `turnCardScale`), so the light's housing is about 21 dp, Google's 57 px at density 2.625.
-  At 1 the sign was too small to read at a glance. The shadow's room and the tail tip's place do
-  not scale, so the layer's offsets still put the tip on the corner. The frame
-  is white on a light map and `#E8F0FE` on a dark one, with Google's faint dark rim: a shadow of
+  size over adb) with rings in those proportions on top, so the whole sign is about 20 dp. The name is in the system's
+  medium face, 16.8 dp, at most 12 em a line. Every size is given at `TURN_CARD_SCALE` (1.3, dial `turnCardScale`). The
+  shadow's room does not scale, so the layer's offsets still put the tip on the corner. The frame
+  is white on a light map and `#E6F8FD` on a dark one, with Google's faint dark rim: a shadow of
   black at 50%, blurred 3 dp and 1.5 dp down (`TURN_CARD_SHADOW_DP`). Beside Google's frame the map
   is about 12% darker at the top and sides and 37% darker under it, fading out over about 13 px
   below and 4 px elsewhere. The name stays the street the turn enters: Google's turn bubbles name
   it with no "at", and its one "at" bubble on that drive named a U-turn's cross street.
 - The whole bubble is one image drawn for the turn and for each side it reaches
   (`vela-nav-turn-card-<side>`) and shown on `NAV_TURN_CARD_LAYER`, above the plain bubble's
-  layer, which leaves that feature out. Its tail's tip is `NAV_TURN_TAIL_DP` (9 dp) in from the
-  tile's end, inside `TURN_CARD_SHADOW_ROOM_DP` (7 dp) of clear room the image keeps for the shadow,
-  and the layer offsets it by both, so the tip lands on the corner. The room check takes the
-  callout's width without that room. Android lays
-  out the name in the system's bold face (the plain bubble's is the map's Noto Sans Bold), with
+  layer, which leaves that feature out. Its tail's tip is the image's lower corner on that side, inside
+  `TURN_CARD_SHADOW_ROOM_DP` (7 dp) of clear room the image keeps for the shadow, and the layer offsets it by that room,
+  so the tip lands on the corner. The room check takes the callout's width without that room. Android lays
+  out the name in the system's medium face (the plain bubble's is the map's Noto Sans Bold), with
   balanced line breaks in the app language's direction, so a right-to-left or Persian name reads
   as it does elsewhere in the app. A bubble over its tail puts the tile where the app language
   starts reading.

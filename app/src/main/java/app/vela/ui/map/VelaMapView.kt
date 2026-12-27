@@ -2289,7 +2289,7 @@ fun VelaMapView(
             val glyph = (app.vela.ui.AppTune.local("turnCardGlyphDp") ?: TURN_CARD_GLYPH_DP.toDouble()).coerceIn(10.0, TURN_CARD_GLYPH_MAX_DP.toDouble()).toFloat()
             // The whole callout, name included, at the turnCardScale dial (TURN_CARD_SCALE).
             val scale = app.vela.ui.AppTune.value("turnCardScale", TURN_CARD_SCALE.toDouble()).coerceIn(TURN_CARD_SCALE_MIN.toDouble(), TURN_CARD_SCALE_MAX.toDouble()).toFloat()
-            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph, scale)
+            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, glyph, scale)
             cardW = bmp.width - 2 * TURN_CARD_SHADOW_ROOM_DP * d
             val id = "$NAV_TURN_CARD_IMG-$side"
             style.addImage(id, bmp)
@@ -8508,8 +8508,8 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
         )
     }
     // The bubble of a turn at a light or a stop sign: one drawn image (turnCardBitmap), its tail's
-    // tip on the corner, NAV_TURN_TAIL_DP in from the end it reaches from, inside the clear room the
-    // image keeps for its shadow (TURN_CARD_SHADOW_ROOM_DP).
+    // tip on the corner: the image's lower corner on that side, inside the clear room it keeps for its
+    // shadow (TURN_CARD_SHADOW_ROOM_DP).
     if (style.getLayer(NAV_TURN_CARD_LAYER) == null) {
         style.addLayer(
             SymbolLayer(NAV_TURN_CARD_LAYER, NAV_TURN_SRC).withProperties(
@@ -8519,15 +8519,14 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                 PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconAnchor(
                     Expression.match(
-                        Expression.get("side"), Expression.literal(Property.ICON_ANCHOR_BOTTOM),
-                        Expression.stop(TurnCallout.RIGHT, Property.ICON_ANCHOR_BOTTOM_LEFT), Expression.stop(TurnCallout.LEFT, Property.ICON_ANCHOR_BOTTOM_RIGHT),
+                        Expression.get("side"), Expression.literal(Property.ICON_ANCHOR_BOTTOM_LEFT),
+                        Expression.stop(TurnCallout.LEFT, Property.ICON_ANCHOR_BOTTOM_RIGHT),
                     ),
                 ),
                 PropertyFactory.iconOffset(
                     Expression.match(
-                        Expression.get("side"), Expression.literal(arrayOf(0f, TURN_CARD_SHADOW_ROOM_DP)),
-                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP), TURN_CARD_SHADOW_ROOM_DP))),
-                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP, TURN_CARD_SHADOW_ROOM_DP))),
+                        Expression.get("side"), Expression.literal(arrayOf(-TURN_CARD_SHADOW_ROOM_DP, TURN_CARD_SHADOW_ROOM_DP)),
+                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(TURN_CARD_SHADOW_ROOM_DP, TURN_CARD_SHADOW_ROOM_DP))),
                     ),
                 ),
                 PropertyFactory.iconAllowOverlap(true),

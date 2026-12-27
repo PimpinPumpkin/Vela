@@ -13,40 +13,41 @@ import android.text.TextPaint
 import kotlin.math.ceil
 
 // The turn bubble of a turn at a light or a stop sign (SPEC 4.9, Street callouts), laid out the way
-// Google Maps lays out its own: a white callout with the tail, a square tile at the tail's end that
-// holds the light or stop sign, and the blue street pill beside it. Google's ratios, measured on
-// its night drive frames (1080 px wide, density 2.625) and applied to Vela's pill: the frame's edge
-// 0.16 of the pill from the sign (14 px on an 86 px pill), the pill 0.09 of it past the sign (8 px),
-// and the frame 0.08 of it around the pill (7 px). A soft dark shadow rims the frame: the map beside
-// it is about 12% darker at the top and sides and 37% darker under it, fading out over about 13 px
-// below and 4 px elsewhere. Google rings both signs in white and outlines the ring: the light's
+// Google Maps lays out its own: a rounded box with a slanted tail from its lower corner, the blue street
+// panel, and a tile past it that holds the light or stop sign. Google rings both signs in white and outlines the ring: the light's
 // 57 px housing has a white ring about 5 px wide (0.09 of it) inside a near-black line about 1.75
 // px wide (0.03), and the stop sign's 55 px red field a white ring about 5 px wide (0.09) inside a
 // dark red line about 2.5 px wide (0.04). The bubble draws the map's own art with the same rings.
 
-/** The blue pill's height for one line: the plain turn bubble's blue body (50 px at density 2.625
- *  on the emulator), so a bubble keeps its pill when its turn has a light. */
-internal const val TURN_CARD_PILL_DP = 19f
-/** The light's dark housing or the stop sign's red field, 0.84 of the pill. The white ring and
- *  its outline come on top, so the whole sign is about 20 dp, 1.05 of the pill. */
+/** The light's dark housing or the stop sign's red field. The white ring and its outline come on top, so the whole sign
+ *  is about 20 dp. */
 internal const val TURN_CARD_GLYPH_DP = 16f
 /** The largest the `turnCardGlyphDp` dial makes it: the outlined stop sign, 1.26 times as tall,
- *  still fits the 23 dp callout. */
+ *  still fits the callout. */
 internal const val TURN_CARD_GLYPH_MAX_DP = 18f
-/** The callout of a turn at a light or a stop sign is drawn this much larger than the plain blue
- *  bubble, name and sign included, so the sign reads at a glance: its light housing is then about
- *  21 dp, the 57 px of Google's at density 2.625. The `turnCardScale` dial sets it. */
+/** The size the callout's measures are given at: the sign is drawn this much larger than [TURN_CARD_GLYPH_DP], so its light
+ *  housing is about 21 dp, the 57 px of Google's at density 2.625. The `turnCardScale` dial sets another. */
 internal const val TURN_CARD_SCALE = 1.3f
 internal const val TURN_CARD_SCALE_MIN = 0.8f
 internal const val TURN_CARD_SCALE_MAX = 1.8f
-private const val TURN_CARD_EDGE_GAP_DP = 3f
-private const val TURN_CARD_PILL_GAP_DP = 2f
-private const val TURN_CARD_MARGIN_DP = 2f
-/** The name's padding inside the pill, each side. */
-private const val TURN_CARD_PAD_DP = 7f
-private const val TURN_CARD_PILL_R_DP = 8f
-/** How far the tail reaches under the callout. */
-private const val TURN_CARD_TAIL_DP = 7f
+// The callout's measures, dp at [TURN_CARD_SCALE], read off Google's drive bubble at a light on a moto g (1.75 px a dp).
+/** The box's height for a name on one line, and its corner. */
+private const val TURN_CARD_HEIGHT_DP = 37f
+private const val TURN_CARD_RADIUS_DP = 15f
+/** The frame left round the name's panel. */
+private const val TURN_CARD_EDGE_DP = 2f
+/** From the box's edge to the name. */
+private const val TURN_CARD_SIDE_DP = 12.2f
+private const val TURN_CARD_TEXT_DP = 16.8f
+/** The sign's tile past the name's panel, and the sign's middle from where the panel ends. */
+private const val TURN_CARD_TILE_DP = 36f
+private const val TURN_CARD_SIGN_DP = 16f
+// The tail grows out of the box's lower corner on the turn's side: it leaves the side this far up, reaches this far out and
+// down to its tip, and meets the bottom this far in.
+private const val TAIL_SIDE_DP = 8.8f
+private const val TAIL_OUT_DP = 5.5f
+private const val TAIL_DOWN_DP = 4.9f
+private const val TAIL_FOOT_DP = 7.7f
 /** The frame's shadow, Google's faint dark rim: black at [TURN_CARD_SHADOW_ALPHA], blurred
  *  [TURN_CARD_SHADOW_DP], [TURN_CARD_SHADOW_DY_DP] down, so it is darkest under the callout. */
 private const val TURN_CARD_SHADOW_DP = 3f
@@ -62,28 +63,43 @@ internal fun turnBubbleFill(dark: Boolean): Int = (if (dark) 0xFF70DCFF else 0xF
 /** The street name on it. */
 internal fun turnBubbleInk(dark: Boolean): Int = (if (dark) 0xFF013747 else 0xFFFFFFFF).toInt()
 
+/** The box of [width] by [height] px with the tail at its lower left, its corners and tail at [k] px a dp. The tail's tip is
+ *  [TAIL_OUT_DP] left of the box and [TAIL_DOWN_DP] under it. */
+private fun turnCardOutline(width: Float, height: Float, k: Float): Path {
+    val r = TURN_CARD_RADIUS_DP * k
+    fun corner(cx: Float, cy: Float) = RectF(cx - r, cy - r, cx + r, cy + r)
+    return Path().apply {
+        moveTo(TAIL_FOOT_DP * k, height)
+        arcTo(corner(width - r, height - r), 90f, -90f)
+        arcTo(corner(width - r, r), 0f, -90f)
+        arcTo(corner(r, r), 270f, -90f)
+        lineTo(0f, height - TAIL_SIDE_DP * k)
+        lineTo(-TAIL_OUT_DP * k, height + TAIL_DOWN_DP * k)
+        close()
+    }
+}
+
 /**
  * The whole bubble for a turn at [control] ([TurnCallout.LIGHT] or [TurnCallout.STOP]) onto
- * [label], reaching to [side] of its tail, as one image at density [d]. The sign is [glyphDp] dp
- * tall in a tile at the tail's end ([turnTileLeft]); the tail's tip is [tailDp] dp in from that end (the map anchors
- * it there), or under the middle for [TurnCallout.CENTER]. The name is the plain bubble's
- * ([turnBubbleFill], [turnBubbleInk]), bold, [textDp] dp, centered, broken into balanced lines past [maxEm] em, in the app language's
- * direction ([rtl]). The frame is white on a light map and a pale blue on a
- * dark one ([dark]), with a soft dark shadow around it. The image keeps
- * [TURN_CARD_SHADOW_ROOM_DP] of clear room on every side for the shadow. Every size of the callout
- * itself (pill, name, sign, gaps, tail) is multiplied by [scale]; the room and the tip's place are
- * not.
+ * [label], as one image at density [d], laid out as Google Maps' own: a rounded box whose lower corner on the turn's side
+ * grows into a slanted tail, the name's panel ([turnBubbleFill], [turnBubbleInk]) and, at the tail's end ([turnTileLeft]),
+ * the sign, [glyphDp] dp tall in a tile. The tail is at the lower left, or at the lower right for [TurnCallout.LEFT], and
+ * its tip is that corner of the image inside the shadow's room, where the map anchors it. The name is centered, broken into
+ * balanced lines past [maxEm] em of [textDp], in the app language's direction ([rtl]). The frame is white on a light map
+ * and a pale blue on a dark one ([dark]), with a soft dark shadow around it. The image keeps [TURN_CARD_SHADOW_ROOM_DP] of
+ * clear room on every side for the shadow. Every size of the callout itself is multiplied by [scale]; the room is not.
  */
 internal fun turnCardBitmap(
     label: String, control: String, side: String, rtl: Boolean, dark: Boolean, d: Float,
-    textDp: Float, maxEm: Float, tailDp: Float, glyphDp: Float = TURN_CARD_GLYPH_DP, scale: Float = 1f,
+    textDp: Float, maxEm: Float, glyphDp: Float = TURN_CARD_GLYPH_DP, scale: Float = 1f,
 ): Bitmap {
-    // The callout's body at [scale]; the shadow's room and the tail tip's place stay at [d], so the
-    // layer's offsets still put the tip on the corner.
+    // The sign at [scale]; the callout's measures are given at [TURN_CARD_SCALE], so they go by the two's ratio.
     val s = d * scale
-    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.DEFAULT_BOLD
-        textSize = textDp * s
+    val k = s / TURN_CARD_SCALE
+    // Linear and subpixel text: the letters' widths are the font's own, not rounded to whole pixels.
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = TURN_CARD_TEXT_DP * k
         color = turnBubbleInk(dark)
     }
     val wrapW = ceil(minOf(paint.measureText(label), maxEm * textDp * s)).toInt().coerceAtLeast(1)
@@ -95,34 +111,27 @@ internal fun turnCardBitmap(
         .build()
     val textW = ceil((0 until text.lineCount).maxOf { text.getLineWidth(it) })
     val lineH = text.height.toFloat() / text.lineCount
-    val pillH = TURN_CARD_PILL_DP * s + (text.lineCount - 1) * lineH
-    val pillW = textW + 2 * TURN_CARD_PAD_DP * s
-    val m = TURN_CARD_MARGIN_DP * s
     val glyph = glyphDp * s
-    // The sign's square is as wide as the outlined stop sign; a light stands in its middle.
-    val box = glyph * STOP_OUTLINED / STOP_FIELD
-    val tileW = (TURN_CARD_EDGE_GAP_DP + TURN_CARD_PILL_GAP_DP) * s + box
+    val edge = TURN_CARD_EDGE_DP * k
+    val boxH = TURN_CARD_HEIGHT_DP * k + (text.lineCount - 1) * lineH
+    val pillW = textW + 2 * (TURN_CARD_SIDE_DP - TURN_CARD_EDGE_DP) * k
+    val tileW = TURN_CARD_TILE_DP * k
+    val boxW = edge + pillW + tileW
     val room = TURN_CARD_SHADOW_ROOM_DP * d
-    val frame = RectF(room, room, room + tileW + pillW + m, room + pillH + 2 * m)
-    val tip = frame.bottom + TURN_CARD_TAIL_DP * s
-    val w = ceil(frame.right + room).toInt()
-    val h = ceil(tip + room).toInt()
+    val out = TAIL_OUT_DP * k
+    val w = ceil(2 * room + out + boxW).toInt()
+    val h = ceil(2 * room + boxH + TAIL_DOWN_DP * k).toInt()
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
+    val right = side != TurnCallout.LEFT
+    val boxX = if (right) room + out else room
+    val boxY = h - room - boxH - TAIL_DOWN_DP * k
+    val frame = RectF(boxX, boxY, boxX + boxW, boxY + boxH)
 
-    // The callout and its tail, one path so the shadow runs around both.
-    val r = TURN_CARD_PILL_R_DP * s
-    val outline = Path().apply { addRoundRect(frame, r + m, r + m, Path.Direction.CW) }
-    val base = frame.bottom - 2 * s
-    val tail = Path().apply {
-        when (side) {
-            TurnCallout.RIGHT -> { val x = frame.left + tailDp * d; moveTo(x, base); lineTo(x + 9 * s, base); lineTo(x, tip) }
-            TurnCallout.LEFT -> { val x = frame.right - tailDp * d; moveTo(x - 9 * s, base); lineTo(x, base); lineTo(x, tip) }
-            else -> { val x = frame.centerX(); moveTo(x - 5.5f * s, base); lineTo(x + 5.5f * s, base); lineTo(x, tip) }
-        }
-        close()
-    }
-    outline.op(tail, Path.Op.UNION)
+    // The box and its tail, one path so the shadow runs around both.
+    val outline = turnCardOutline(boxW, boxH, k)
+    if (!right) outline.transform(android.graphics.Matrix().apply { setScale(-1f, 1f, boxW / 2, 0f) })
+    outline.offset(boxX, boxY)
     c.drawPath(
         outline,
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -133,27 +142,28 @@ internal fun turnCardBitmap(
 
     // The pill and the name, centered in it.
     val tileLeft = turnTileLeft(side, rtl)
-    val pillX = if (tileLeft) frame.left + tileW else frame.left + m
-    val pill = RectF(pillX, frame.top + m, pillX + pillW, frame.top + m + pillH)
-    c.drawRoundRect(pill, minOf(r, pillH / 2), minOf(r, pillH / 2), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = turnBubbleFill(dark) })
+    val pillX = if (tileLeft) frame.left + tileW else frame.left + edge
+    val pill = RectF(pillX, frame.top + edge, pillX + pillW, frame.bottom - edge)
+    val r = (TURN_CARD_RADIUS_DP - TURN_CARD_EDGE_DP) * k
+    c.drawRoundRect(pill, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = turnBubbleFill(dark) })
     c.save()
-    c.translate(pill.left + TURN_CARD_PAD_DP * s + (textW - text.width) / 2f, pill.top + (pillH - text.height) / 2f)
+    c.translate(pill.centerX() - text.width / 2f, pill.centerY() - text.height / 2f)
     text.draw(c)
     c.restore()
 
-    // The sign, centered on a square as wide as it is tall, the edge gap from the frame's end.
-    val cx = if (tileLeft) frame.left + TURN_CARD_EDGE_GAP_DP * s + box / 2 else frame.right - TURN_CARD_EDGE_GAP_DP * s - box / 2
+    // The sign, in its tile past the panel's end.
+    val cx = if (tileLeft) pill.left - TURN_CARD_SIGN_DP * k else pill.right + TURN_CARD_SIGN_DP * k
     val cy = frame.centerY()
     c.save()
     if (control == TurnCallout.LIGHT) {
-        val k = glyph / LIGHT_HOUSING
-        c.translate(cx - LIGHT_ART_W * k / 2, cy - LIGHT_ART_H * k / 2)
-        c.scale(k, k)
+        val a = glyph / LIGHT_HOUSING
+        c.translate(cx - LIGHT_ART_W * a / 2, cy - LIGHT_ART_H * a / 2)
+        c.scale(a, a)
         drawTrafficLight(c, LIGHT_CARD_RING, LIGHT_CARD_LINE)
     } else {
-        val k = glyph / STOP_FIELD
-        c.translate(cx - STOP_ART * k / 2, cy - STOP_ART * k / 2)
-        c.scale(k, k)
+        val a = glyph / STOP_FIELD
+        c.translate(cx - STOP_ART * a / 2, cy - STOP_ART * a / 2)
+        c.scale(a, a)
         drawStopSign(c, STOP_CARD_RING, STOP_CARD_LINE)
     }
     c.restore()
