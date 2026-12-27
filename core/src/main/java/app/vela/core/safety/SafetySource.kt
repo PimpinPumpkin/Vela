@@ -11,6 +11,9 @@ import kotlinx.serialization.json.doubleOrNull
 import java.net.URLEncoder
 import java.time.LocalDate
 
+/** Thrown by [SafetySource.load] for a point outside the area the source covers: a miss of that cell, not a failure of the source. */
+class OutsideCoverage : Exception()
+
 /** One feed of offences. Nothing here is specific to a city: [SafetyProfiles] maps places to sources. */
 interface SafetySource {
     /** Short id used in the cache key and the assessment ("uk-police"). */

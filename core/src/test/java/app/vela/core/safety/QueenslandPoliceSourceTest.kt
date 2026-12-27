@@ -87,7 +87,7 @@ class QueenslandPoliceSourceTest {
 
     @Test fun `outside divisions, short series and failures return null cleanly`() = runBlocking {
         val outside = Site(division = "")
-        assertNull(QueenslandPoliceSource(SafetyFetcher(outside)).load(req(-28.18, 153.54)))
+        assertTrue(runCatching { QueenslandPoliceSource(SafetyFetcher(outside)).load(req(-29.052, 152.02)) }.exceptionOrNull() is OutsideCoverage)
         assertEquals(1, outside.asked.size)
 
         val short = Site("BRISBANE CITY", numbersJson(months = 6), divRatesJson(months = 6), stateRatesJson(months = 6))
@@ -95,6 +95,19 @@ class QueenslandPoliceSourceTest {
 
         val broken = Site("BRISBANE CITY", "not json", divRatesJson(), stateRatesJson())
         assertNull(QueenslandPoliceSource(SafetyFetcher(broken)).load(req(-27.4705, 153.0260)))
+    }
+
+    @Test fun `a point in no division does not hold back the source`() = runBlocking {
+        val site = Site("BRISBANE CITY", numbersJson(), divRatesJson(), stateRatesJson())
+        var inside = false
+        val http = SafetyHttp { url, headers, body ->
+            if ("QPS_Divisions_RO" in url && !inside) SafetyReply(200, """{"features":[]}""") else site.get(url, headers, body)
+        }
+        val repo = SafetyRepository(mapOf("au-qld-qps" to QueenslandPoliceSource(SafetyFetcher(http))), today = { LocalDate.of(2026, 12, 15) })
+        assertNull(repo.layerData(-29.06, 152.01, -29.04, 152.03))
+        repo.assess(LatLng(-29.052, 152.02))
+        inside = true
+        assertNotNull(repo.layerData(-27.48, 153.02, -27.46, 153.04))
     }
 
     @Test fun `queensland cities route to au-qld while nsw border towns stay on nsw`() {

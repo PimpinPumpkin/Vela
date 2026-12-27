@@ -22,7 +22,8 @@ import kotlin.math.roundToInt
  * published months, so the period advances automatically every month as QPS publishes new figures.
  * Division residents come from QPS's own `all_offences` count and per-100,000 rate over those same
  * 12 months, and the reference is QPS's statewide per-100,000 rate (divided by 100 for per-1,000),
- * cached in memory for [CACHE_MS]. Any failure returns null cleanly.
+ * cached in memory for [CACHE_MS]. Any failure returns null cleanly. A point the boundary service puts in no
+ * division (at sea, or across the state border inside the profile's boxes) throws [OutsideCoverage].
  */
 class QueenslandPoliceSource(
     private val fetcher: SafetyFetcher,
@@ -114,7 +115,8 @@ class QueenslandPoliceSource(
             "$BOUNDARIES/query?geometry=${f(lng)},${f(lat)}&geometryType=esriGeometryPoint&inSR=4326" +
                 "&spatialRel=esriSpatialRelIntersects&outFields=NAME&returnGeometry=false&f=json",
         ) ?: return null
-        val hit = (parseObject(body)?.get("features") as? JsonArray)?.firstOrNull() as? JsonObject
+        val features = parseObject(body)?.get("features") as? JsonArray ?: return null
+        val hit = features.ifEmpty { throw OutsideCoverage() }.first() as? JsonObject
         return (hit?.get("attributes") as? JsonObject)?.s("NAME")?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
     }
 

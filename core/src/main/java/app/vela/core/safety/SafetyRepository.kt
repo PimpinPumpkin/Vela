@@ -375,6 +375,8 @@ class SafetyRepository(
             source.load(req)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: OutsideCoverage) {
+            return Pair(olderAnswer(profile, k, 0), "no-local-data")
         } catch (e: Exception) {
             null
         } ?: return Pair(olderAnswer(profile, k, 0), "no-data")
@@ -582,6 +584,8 @@ class SafetyRepository(
             source.load(SafetyRequest(center, window, halfDiagM))
         } catch (e: CancellationException) {
             throw e
+        } catch (e: OutsideCoverage) {
+            return null
         } catch (e: Exception) {
             null
         }
