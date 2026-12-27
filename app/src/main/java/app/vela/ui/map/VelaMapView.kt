@@ -801,6 +801,11 @@ private var lastAppliedAlternates: List<Pair<Int, List<LatLng>>>? = null
 private var lastAppliedAltColor: String? = null
 private var lastAppliedMe: LatLng? = null
 private var lastAppliedMeBearing: Float? = null
+/** Set while no frame loop draws the dot (not in a drive, the map not following), so a new fix glides ([DotGlide]). */
+private var dotGlides = false
+private var dotGlide: android.animation.ValueAnimator? = null
+private var dotGlideAt: LatLng? = null // where the gliding dot is now
+private var dotGlideBearing = 0f
 private var lastAppliedPreview: LatLng? = null
 private var previewApplied = false // distinguishes "never applied" from "applied null"
 private var lastRouteMode = -1     // 0=dashed 1=browse 2=nav; transition one-shots key off this
@@ -1310,6 +1315,7 @@ fun VelaMapView(
     val snapUse = remember { doubleArrayOf(1.0, Double.NaN) }
     val compassHeadingHolder = rememberUpdatedState(compassHeading) // device facing, for the beam
     val driveFollowingHolder = rememberUpdatedState(driveFollowing)
+    dotGlides = !navMode && !driveFollowing
     val navFreeHolder = rememberUpdatedState(navFreeDrawn)
     val browseCam = remember { doubleArrayOf(Double.NaN, Double.NaN) } // eased free-drive camera [lat,lng]; NaN = re-seed
     // Where the follow ticker last drew the dot [lat,lng] (NaN = not yet), the offset it carries
@@ -11337,6 +11343,29 @@ private fun pointAtMeters(poly: List<LatLng>, cum: DoubleArray, meters: Double):
     return LatLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t) to bearingDeg(a, b)
 }
 
+/** Moves the dot from where it is drawn now to [to] over [ms]. */
+private fun glideDot(style: Style, start: LatLng, to: LatLng, bearing: Float, ms: Int) {
+    val from = dotGlideAt?.takeIf { dotGlide != null } ?: start
+    dotGlide?.cancel()
+    dotGlideBearing = bearing
+    val lngTo = DotGlide.nearLng(to.lng, from.lng)
+    val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
+    anim.duration = ms.toLong()
+    anim.interpolator = android.view.animation.LinearInterpolator()
+    anim.addUpdateListener { a ->
+        val f = DotGlide.progress(a.animatedFraction.toDouble(), ms)
+        val at = LatLng(from.lat + (to.lat - from.lat) * f, DotGlide.nearLng(from.lng + (lngTo - from.lng) * f, 0.0))
+        dotGlideAt = at
+        // A style that was replaced under the glide takes nothing more.
+        if (!style.isFullyLoaded || !dotGlides) a.cancel() else runCatching { setMeSource(style, at, dotGlideBearing) }
+    }
+    anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: android.animation.Animator) { if (dotGlide === anim) dotGlide = null }
+    })
+    dotGlide = anim
+    anim.start()
+}
+
 /** Push a single point + heading into the location source (the puck/dot reads `bearing`). */
 private fun setMeSource(style: Style, p: LatLng, bearing: Float) {
     style.getSourceAs<GeoJsonSource>(ME_SRC)?.setGeoJson(
@@ -12178,16 +12207,25 @@ private fun applyData(
         // pair is genuinely a no-op; a nav→browse transition always differs and repaints.
         val meBrg = bearing ?: 0f
         if (me != lastAppliedMe || meBrg != lastAppliedMeBearing) {
-            val meFc = if (me != null) {
-                FeatureCollection.fromFeature(
-                    Feature.fromGeometry(Point.fromLngLat(me.lng, me.lat)).apply {
-                        addNumberProperty("bearing", meBrg)
-                    },
-                )
-            } else {
-                FeatureCollection.fromFeatures(emptyList<Feature>())
+            val old = lastAppliedMe
+            val moved = me != old
+            val glideMs = if (!dotGlides || me == null || old == null || !moved) 0 else {
+                val density = context.resources.displayMetrics.density
+                val a = map.projection.toScreenLocation(MLLatLng(old.lat, old.lng))
+                val b = map.projection.toScreenLocation(MLLatLng(me.lat, me.lng))
+                DotGlide.ms(kotlin.math.hypot(b.x - a.x, b.y - a.y) / density.toDouble(), minOf(map.width, map.height) / density.toDouble())
             }
-            style.getSourceAs<GeoJsonSource>(ME_SRC)?.setGeoJson(meFc)
+            if (me == null) {
+                dotGlide?.cancel()
+                style.getSourceAs<GeoJsonSource>(ME_SRC)?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+            } else if (glideMs > 0 && old != null) {
+                glideDot(style, old, me, meBrg, glideMs)
+            } else if (!moved && dotGlide != null) {
+                dotGlideBearing = meBrg // the compass turned under a glide: the next frame draws it
+            } else {
+                dotGlide?.cancel()
+                setMeSource(style, me, meBrg)
+            }
             lastAppliedMe = me
             lastAppliedMeBearing = meBrg
         }

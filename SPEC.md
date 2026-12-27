@@ -5128,6 +5128,8 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   while the follow glides back in from where a gesture left it (`browseSeeking`, until the camera
   is within `SEEK_DONE_M` (3 m) of the fix). Drawn at the eased position then, it jumped to the
   screen's center and rode back with the map.
+- While the map is not following, a new fix glides the dot from where it is drawn (`DotGlide`): 500 ms at a steady
+  pace under 100 dp on screen, 1 s eased at both ends under the screen's shorter side, at once beyond that.
 - A switch between the two carries the gap over and fades it out over `DOT_HANDOFF_TAU_S`
   (0.25 s); a gap over `DOT_HANDOFF_MAX_M` (30 m) is a jump and is not carried. Switching
   outright moved the dot by up to 3 m, 40 px at z20, at the start and end of each pinch.

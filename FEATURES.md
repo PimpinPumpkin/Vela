@@ -45,7 +45,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Traffic lights, stop signs, railway crossings and speed humps show at close zoom.
 - "House numbers" sets how far out numbers show. "Fill missing buildings" draws buildings the map
   lacks.
-- A blue dot with a heading cone, or a wide circle when the fix is approximate.
+- A blue dot with a heading cone, or a wide circle when the fix is approximate. It glides from fix to fix.
 - When the phone runs hot during a drive, the map draws at 30 frames a second to leave room for
   the voice.
 - Driving with no route, the map turns heading-up and shows your speed and the limit. "Turn the
