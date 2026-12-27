@@ -4808,7 +4808,7 @@ private fun SearchEntryContent(
         ) {
             if (assigning != null) AssignBanner(assigning, onCancelAssign)
             if (pickingStop) PickStopBanner(onCancelPickStop)
-            localSuggestions.forEach { s ->
+            val ownRow: @Composable (app.vela.ui.map.LocalSuggestion) -> Unit = { s ->
                 // Menu state is keyed on the suggestion so a keystroke that rebuilds the list
                 // closes any open menu instead of leaving it stranded on a different row.
                 var menuOpen by remember(s) { mutableStateOf(false) }
@@ -4848,6 +4848,7 @@ private fun SearchEntryContent(
                 )
                 Divider()
             }
+            localSuggestions.forEach { if (!it.below) ownRow(it) }
             suggestions.forEach { p ->
                 var menuOpen by remember(p.id) { mutableStateOf(false) }
                 SuggestionRow(
@@ -4877,6 +4878,7 @@ private fun SearchEntryContent(
                 )
                 Divider()
             }
+            localSuggestions.forEach { if (it.below) ownRow(it) }
             // Bare query rows from the autocomplete ("Starbucks", "cvs pharmacy hours"): a
             // search, not a place, so a plain search icon and no overflow menu.
             querySuggestions.forEach { q ->

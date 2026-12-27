@@ -108,6 +108,8 @@ data class LocalSuggestion(
     val badge: String? = null,
     /** CONTACT rows: the contact's thumbnail content: URI, if they have a photo. */
     val photoUri: String? = null,
+    /** Listed under the network's suggestions: a far branch of a chain with one near ([FarHistory]). */
+    val below: Boolean = false,
 ) {
     // CONTACT rows (issue #243) carry the contact's postal address as [query]. Picking one
     // geocodes that address and opens the result under the CONTACT'S name (see
@@ -1749,7 +1751,7 @@ class MapViewModel @Inject constructor(
                     val deduped = (addrLead + searched + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } } + own.after).filterNot {
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
-                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3)) }
+                    _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3), localSuggestions = farHistoryBelow(it.localSuggestions, deduped)) }
                 }
                 return@launch
             }
@@ -1813,7 +1815,7 @@ class MapViewModel @Inject constructor(
                 val deduped = (addrLead + ranked).filterNot {
                     nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                 }
-                _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = emptyList()) }
+                _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = emptyList(), localSuggestions = farHistoryBelow(it.localSuggestions, deduped)) }
             }
         }
     }
@@ -1873,7 +1875,18 @@ class MapViewModel @Inject constructor(
         listStore.lists().flatMap { it.places }.forEach { addPlace(LocalSuggestion.Kind.SAVED_PLACE, it.toPlace(), removable = false) }
         savedStore.saved().forEach { addPlace(LocalSuggestion.Kind.SAVED_PLACE, it.toPlace(), removable = false) }
 
-        return out.take(6)
+        // By the suggestions still on screen, so a row does not jump up and back at each key.
+        return farHistoryBelow(out.take(6), _state.value.suggestions)
+    }
+
+    /** [rows] with each recent place marked by whether it lists under [suggestions]. */
+    private fun farHistoryBelow(rows: List<LocalSuggestion>, suggestions: List<Place>): List<LocalSuggestion> {
+        val you = _state.value.myLocation
+        val farKm = SuggestDials.pastFarKm()
+        return rows.map { r ->
+            val past = r.place?.takeIf { r.kind == LocalSuggestion.Kind.RECENT_PLACE } ?: return@map r
+            r.copy(below = app.vela.core.search.FarHistory.goesBelow(past, suggestions, you, farKm))
+        }
     }
 
     /** Open (place-backed) or re-run (recent query) a local suggestion tapped in the search page. */

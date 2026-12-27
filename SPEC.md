@@ -7147,6 +7147,10 @@ when the feature ids match. Two requests at most.
 
 #### Suggestions and addresses
 
+- The user's own rows (`MapViewModel.localMatches`, up to six) list above the network's. A recently
+  viewed place more than 15 km off (`FarHistory`, dial `suggestPastFarKm`) lists below them while
+  they hold a branch of its chain within 15 km. A saved place, a recent place with no number in its
+  address (a town) and a recent search never move.
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
   the keyless `/s?tbm=map&suggest=p` call biased to a point and a window height). The point is the
   user when they are within 50 km of the view's center (`SuggestFrom.FAR_M`, the distance inside
@@ -13275,6 +13279,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
 | `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |
 | `suggestNearSpans` | 1 (`SuggestNearFirst.NEAR_SPANS`) | 0 to 5 | remote+adb | `SuggestNearFirst.kt` | window heights from the view's center a row is also near, when that is more than `suggestNearKm` |
+| `suggestPastFarKm` | 15 (`FarHistory.FAR_KM`) | 0 to 200 | remote+adb | `MapAskDials.kt` | km; a recently viewed place farther than this lists under the suggestions while they hold a branch of its chain nearer than this; 0 turns it off |
 | `synthThreads` | 2 | 1 to 4 | adb-only | `PiperSynth.kt` | speech synthesis threads; read at engine load |
 | `takeoutGapMs` | 400 | 250 to 5000 | remote+adb | `MapAskDials.kt` | gap between two Google lookups of a Takeout import |
 | `tileGoogleKeepClearM` | 150 (`LineNamer.GOOGLE_KEEP_CLEAR_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters from every other step of the tiles such a keep must be |

@@ -197,7 +197,9 @@ shared the block. At most eight rows show, with no query rows.
 
 `localMatches()` returns up to six rows: up to three recent searches containing the text, up to
 three contacts whose name contains it, then recently viewed places, list places and saved places
-matched on name or address. Network rows that repeat one of these are dropped. The match is on
+matched on name or address. They list above the network's rows, except a recently viewed place
+more than 15 km away (`FarHistory.FAR_KM`) when the network's rows hold a branch of the same chain
+within 15 km: that one lists below them. A saved place always stays on top. Network rows that repeat one of these are dropped. The match is on
 feature id and on name plus location rounded to about 5 m, since saved and recent places carry
 no feature id.
 
