@@ -6037,6 +6037,7 @@ fun VelaMapView(
                 ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
                 ensureTopography(style, topographyOn)
+                raiseNames(style)
             }
         } else {
             styleRef?.let {
@@ -8064,6 +8065,13 @@ private val PLACE_LABEL_LAYERS = listOf(
 /** The labels of [PLACE_LABEL_LAYERS] that Liberty places along a line: a line break in their
  *  text is ignored, so they take the one-line form of a two-script name. */
 private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_line_label", "water_name")
+
+/** Big names are placed first and in Google's sizes ([MapLayerOrder.namesOnTop], [GoogleNameSizes]). */
+private fun raiseNames(style: Style) {
+    GoogleNameSizes.apply(style)
+    val up = MapLayerOrder.namesOnTop(StyleStack(style)) ?: return
+    up.move.forEach { id -> style.getLayer(id)?.let { style.removeLayer(it); style.place(it, up.to) } }
+}
 
 /**
  * Water names draw under the roads and the route, as Google draws them: a road or bridge crossing

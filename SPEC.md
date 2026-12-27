@@ -8230,6 +8230,11 @@ the offline map) and those of Bright, Positron, Fiord and Black. The table is th
 for the order, and this section does not repeat it. A group may span levels where the looks
 disagree and nothing on the map shows it (flat building footprints never overlap a road).
 
+- Country, capital, city and town names are placed before every road shield, station sign, landmark picture and place pin, as
+  on Google's map: once a style has loaded, `raiseNames` lifts them (`MapLayerOrder.NAMES_ON_TOP`, the basemap's and those off
+  Google's tiles) to right under the location dot, with the search results' pins over them. A town gives way to a city, a city to
+  the capital and to a country, and of two basemap cities the larger is placed first. City and capital names take Google's sizes
+  (`GoogleNameSizes`), and city and town names end at map zoom 15.
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
   `StyleStack` and `place`, `CarStyle` runs `waterSink` and `traffic` over the car style's
@@ -8840,7 +8845,7 @@ the placement order, the tile's lines the label: the app's language, then the pl
   cemeteries, libraries, stadiums, event venues, aquariums, zoos, airports and ferry terminals got a
   look of their own. A pin of the rarer kinds is drawn when a map first needs it.
 - **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the face of the
-  basemap's own names, towns and neighborhoods in the sizes Google's app writes them (`GoogleNameSizes`); parks and plazas; stations, piers, cable cars and airport terminals with a badge
+  basemap's own names, cities, towns and neighborhoods in the sizes Google's app writes them (`GoogleNameSizes`); parks and plazas; stations, piers, cable cars and airport terminals with a badge
   (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. A station shows the marks
   of its operators and the plain square in one row, in the tile's order (`GPlaces.stationLook`, by the
   letter style of the pictures before its name): National Rail, London Underground, Overground and
