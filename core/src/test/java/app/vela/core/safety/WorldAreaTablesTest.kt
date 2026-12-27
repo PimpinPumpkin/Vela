@@ -375,7 +375,7 @@ class WorldAreaTablesTest {
         assertEquals(setOf(SafetyCategory.VIOLENCE, SafetyCategory.ROBBERY, SafetyCategory.VEHICLE, SafetyCategory.THEFT_PERSON), darwin.tracked)
         assertEquals("Alice Springs police region", (src.load(req(LatLng(-23.698, 133.8807))) as AreaData).areaName)
         assertEquals("au-nt", SafetyProfiles.at(LatLng(-12.4634, 130.8456))?.id)
-        assertEquals(null, SafetyProfiles.at(LatLng(-27.47, 153.03))?.id)
+        assertEquals("au-qld", SafetyProfiles.at(LatLng(-27.47, 153.03))?.id)
     }
 
     @Test fun `uruguay departments carry census residents and montevideo resolves ahead of brazil`() = runBlocking {

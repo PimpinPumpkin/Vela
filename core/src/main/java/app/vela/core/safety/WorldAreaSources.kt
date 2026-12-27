@@ -21,6 +21,12 @@ object WorldAreaProfiles {
             listOf(b(-39.2, 141.1, -37.6, 150.05), b(-37.6, 141.1, -36.15, 147.9), b(-36.15, 141.1, -35.4, 143.5)),
             "au-vic-csa", fixedBaseline = true,
         ),
+        // Queensland in two boxes that stay north of the New South Wales coastal border (Byron Bay and Tweed stay with nsw).
+        SafetyProfile(
+            "au-qld", "Queensland", 5_580_000,
+            listOf(b(-28.16, 138.0, -10.0, 154.0), b(-29.2, 138.0, -28.16, 152.1)),
+            "au-qld-qps", fixedBaseline = true,
+        ),
         // The ACT sits inside the New South Wales box; its suburb outlines come first and a place outside them goes to the New South Wales source.
         SafetyProfile("au-act", "Australian Capital Territory", 450_000, AreaTables.load("au_act_suburbs.json").outlineBoxes(0.003), "au-act", fixedBaseline = true),
     )
@@ -93,6 +99,7 @@ object WorldAreaSources {
             "au-vic-csa", "Crime Statistics Agency Victoria, recorded offences by local government area (CC BY 4.0); ABS ASGS 2021 boundaries",
             "au_vic_lga.json", AreaUnit.MUNICIPALITY, AreaTableSource.australiaLga(setOf("2")), fetcher,
         ),
+        QueenslandPoliceSource(fetcher),
         AreaTableSource(
             "jp-prefecture", "National Police Agency recorded offences by prefecture via the e-Stat Statistics Dashboard; GSI reverse geocoder",
             "jp_prefectures.json", AreaUnit.REGION, AreaTableSource.JAPAN_PREFECTURE, fetcher,

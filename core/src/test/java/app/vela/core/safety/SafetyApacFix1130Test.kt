@@ -173,12 +173,12 @@ class SafetyApacFix1130Test {
         assertEquals(listOf(listOf("42", "C")), ApacXlsx.sheetRows(bytes))
     }
 
-    // Northern NSW towns route to nsw; Queensland cities do not.
+    // Northern NSW towns route to nsw; Queensland cities route to au-qld.
     @Test fun `r10 byron and tweed route to nsw`() {
         assertEquals("nsw", SafetyProfiles.at(LatLng(-28.64, 153.61))!!.id)
         assertEquals("nsw", SafetyProfiles.at(LatLng(-28.18, 153.54))!!.id)
-        assertEquals(null, SafetyProfiles.at(LatLng(-27.99, 153.53))?.id)
-        assertEquals(null, SafetyProfiles.at(LatLng(-27.47, 153.03))?.id)
-        assertEquals(null, SafetyProfiles.at(LatLng(-28.55, 150.31))?.id) // Goondiwindi, on the Queensland side of the border
+        assertEquals("au-qld", SafetyProfiles.at(LatLng(-27.99, 153.53))?.id)
+        assertEquals("au-qld", SafetyProfiles.at(LatLng(-27.47, 153.03))?.id)
+        assertEquals("au-qld", SafetyProfiles.at(LatLng(-28.55, 150.31))?.id) // Goondiwindi, on the Queensland side of the border
     }
 }

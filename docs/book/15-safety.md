@@ -34,6 +34,11 @@ disclaimer. A route card shows the same row for its destination. **Settings > Pl
   there is opened, the phone reads the police's monthly workbook (3.7 MB) and asks the state's boundary service for the district
   (`WaPoliceSource`). The parsed year stays in memory for a week and the answer on the phone for 30 days. Only the residents of the
   15 districts are in the code, from the Australian Bureau of Statistics (CC BY 4.0).
+- **Queensland by police division.** When a place in Queensland is opened, the phone asks Queensland's public division boundary
+  service (`QPS_Divisions_RO`) for its police division (over 330 divisions) and reads the newest 12 published months live from the
+  Queensland Police Service's keyless monthly statistics API (`stats.mypolice.qld.gov.au`, CC BY 4.0) via `QueenslandPoliceSource`.
+  Division residents come from QPS's own count-to-rate ratio over those 12 months and the reference is the statewide rate, both
+  cached in memory for a week so figures stay current every month without bundling a static table.
 - **Scotland by council area .** Police Scotland's open workbook of recorded crime by ward, summed to the 32 council areas for April 2024 to March 2025
   (violence, robbery and vehicle theft), against the Scottish rate, with the ONS mid-2024 residents and the council outlines bundled (139 KB gzipped). Glasgow, Edinburgh and Aberdeen read their
   council; a point within 600 m of an outline edge reads the nearest council. The page words it as "council area level".

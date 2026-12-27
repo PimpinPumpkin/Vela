@@ -63,10 +63,11 @@ class AustraliaSaTest {
         assertEquals(2, http.urls.size) // one lookup per ask (the suburb is only known after it), the answer itself is built once
     }
 
-    @Test fun `south australia has its own profile and queensland has none`() {
+    @Test fun `south australia and queensland each have their own profile`() {
         assertEquals("au-sa", SafetyProfiles.at(adelaide)?.id)
-        assertEquals(null, SafetyProfiles.at(LatLng(-27.47, 153.03))?.id)
+        assertEquals("au-qld", SafetyProfiles.at(LatLng(-27.47, 153.03))?.id)
         assertTrue(SafetySources.default(SafetyFetcher(Http { null })).containsKey("au-sa-police"))
+        assertTrue(SafetySources.default(SafetyFetcher(Http { null })).containsKey("au-qld-qps"))
     }
 
     @Test fun `the mapper reads the SA police labels as the table builder did`() {

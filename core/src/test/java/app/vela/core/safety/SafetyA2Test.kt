@@ -144,7 +144,7 @@ class SafetyAreaExposureTest {
 class SafetyProfilesA2Test {
     @Test fun `the new places are covered and a place outside every box is not`() {
         assertEquals("vancouver", SafetyProfiles.at(LatLng(49.28, -123.12))?.sourceId)
-        assertNull(SafetyProfiles.at(LatLng(-27.47, 153.03))) // Brisbane: no live source, the bundled city row answers
+        assertEquals("au-qld-qps", SafetyProfiles.at(LatLng(-27.47, 153.03))?.sourceId) // Brisbane: Queensland LGA open-data table
         assertEquals("nl-cbs", SafetyProfiles.at(LatLng(52.37, 4.90))?.sourceId)
         assertEquals("crimemapping", SafetyProfiles.at(LatLng(32.72, -117.16))?.sourceId)
         assertTrue(SafetyProfiles.byId("ewni")!!.placeBaseline)
