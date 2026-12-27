@@ -1405,10 +1405,15 @@
     <string name="crowd_full">%1$d%% full</string>
     <string name="crowd_wait">Wait about %1$d min</string>
     <string name="charger_title">Plugs right now</string>
+    <string name="charger_plugs_title">Plugs</string>
     <!-- "J1772, 6.6 kW": the plug and its power -->
     <string name="charger_plug">%1$s, %2$s kW</string>
     <!-- "3 of 4 free" -->
     <string name="charger_free">%1$d of %2$d free</string>
+    <plurals name="charger_count">
+        <item quantity="one">%1$d plug</item>
+        <item quantity="other">%1$d plugs</item>
+    </plurals>
     <string name="settings_live_numbers">Live numbers</string>
     <string name="source_affluences" translatable="false">Affluences</string>
     <string name="source_affluences_hint">Libraries, museums and pools in western Europe: how full, or how long the line is.</string>

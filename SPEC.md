@@ -8039,8 +8039,14 @@ rules and pauses of 5.15 and 5.16: 74 of 82 stations around five cities of North
 - The post is the station's when the street and number agree, or when the company's name stands in the
   place's name within 60 m; then every post of that company at that address counts.
 - The card has a line per plug and power, "3 of 4 free", counted over the plugs that say either free or in
-  use; a station whose plugs say neither has no card. ChargePoint and the time stand below.
-- `ChargerSourcesTest`.
+  use; a station whose plugs say neither has no live card. ChargePoint and the time stand below.
+- When ChargePoint has no live plug status for a charging station (other networks, ChargePoint switched off,
+  or outside North America and western Europe), `OsmChargers` queries OpenStreetMap via `OverpassEndpoints`
+  for `amenity=charging_station` within 75 m (same mirror failover, cooldown and `overpassOff` rules, skipped
+  under `LowDataMode`, cached per ~55 m cell while the app runs and cleared with history). Recognized
+  `socket:*` and `socket:*:output` tags are shown once without polling under "Plugs" (for example
+  "NACS, 250 kW" and "16 plugs"), credited to OpenStreetMap.
+- `ChargerSourcesTest`, `OsmChargersTest`.
 
 ## 6. Map rendering
 

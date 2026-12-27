@@ -4,7 +4,9 @@ import android.content.Context
 import app.vela.core.config.Calibration
 import app.vela.core.config.CalibrationStore
 import app.vela.core.data.LowDataMode
+import app.vela.core.data.OsmChargers
 import app.vela.core.model.LatLng
+import app.vela.core.model.Place
 import app.vela.core.source.SourceText.at
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -36,9 +38,10 @@ class LiveSources internal constructor(
     dir: File,
     internal val now: () -> Long = System::currentTimeMillis,
     private val calibration: () -> Calibration = { CalibrationStore.latest },
+    internal val osmChargers: (Place) -> ChargerNow? = { null },
 ) {
     @Inject constructor(@ApplicationContext context: Context, client: OkHttpClient) :
-        this(OkHttpSourceHttp(client, 6L * 1024 * 1024), File(context.filesDir, "place_sources"))
+        this(OkHttpSourceHttp(client, 6L * 1024 * 1024), File(context.filesDir, "place_sources"), osmChargers = { OsmChargers.fetch(client, it) })
 
     private val kept = KeptReplies(File(dir, "live"))
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -46,7 +49,7 @@ class LiveSources internal constructor(
     init { SourceHealth.keepIn(File(dir, "health")) } // the same record as PlaceSources
 
     /** Forgets every kept reply (Settings, "clear data"). */
-    fun clear() = kept.clear()
+    fun clear() { kept.clear(); OsmChargers.clear() }
 
     /** The compiled rules of [key] with the calibration's on top; an address on a host the app was not built for is not taken over. */
     internal fun rules(key: String): SourceRules {

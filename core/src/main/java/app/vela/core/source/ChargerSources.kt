@@ -1,5 +1,6 @@
 package app.vela.core.source
 
+import app.vela.core.data.LowDataMode
 import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
 import app.vela.core.source.SourceText.at
@@ -24,46 +25,52 @@ internal object ChargerDefaults {
     )
 }
 
-/** Plugs of one kind at a station: [free] of [known] that say whether they are free. */
+/** Plugs of one kind at a station: [free] of [known] when [ChargerNow.live], or [known] total plugs (0 when only presence is tagged) when static. */
 data class ChargerPlugs(val plug: String, val kw: Double, val free: Int, val known: Int)
 
-class ChargerNow(val label: String, val plugs: List<ChargerPlugs>, val atMs: Long)
+class ChargerNow(val label: String, val plugs: List<ChargerPlugs>, val atMs: Long, val live: Boolean = true)
+
+/** Whether [place]'s category is an EV charging station. */
+internal fun LiveSources.isChargerPlace(place: Place): Boolean =
+    rules("chargepoint").list("kinds").any { place.category?.contains(it, ignoreCase = true) == true }
 
 /** Whether [place] is a charging station that may be asked about: nothing is sent. */
-fun LiveSources.hasCharger(place: Place, enabled: (String) -> Boolean): Boolean = rules("chargepoint").let { r ->
-    serves("chargepoint", place.location, enabled) && r.list("kinds").any { place.category?.contains(it, ignoreCase = true) == true }
-}
+fun LiveSources.hasCharger(place: Place, enabled: (String) -> Boolean): Boolean =
+    serves("chargepoint", place.location, enabled) && isChargerPlace(place)
 
-/** The plugs of the charging station [place] by their state now, or null: not known there, or no plug says whether it is free. */
+/** The plugs of the charging station [place]: live availability from ChargePoint when known, else static plug types and power from OpenStreetMap. */
 suspend fun LiveSources.charger(place: Place, enabled: (String) -> Boolean): ChargerNow? = withContext(Dispatchers.IO) {
-    if (!hasCharger(place, enabled)) return@withContext null
-    ask("chargepoint", place.category) {
-        val r = rules
-        reply(url("url", place.location), KEEP_MS) { body, at ->
-            val top = SourceText.json(body)
-            if (top.at("station_list") == null) return@reply null
-            val near = (top.at(r.text("rows")) as? JsonArray).orEmpty().mapNotNull { s -> LiveText.point(s, r)?.distanceTo(place.location)?.let { s to it } }
-                .filter { it.second <= r.number("meters", 60L) }.sortedBy { it.second }
-            // At this street and number, or this company's post on this spot; then every post the company has at that address.
-            val mine = near.firstOrNull { (s, _) ->
-                PlaceMatcher.sameStreet(place.address, s.text(r.text("address"))) || listOf(s.text(r.text("network"))?.substringBefore(" Network"), s.text(r.text("name"))).any {
-                    it != null && PlaceMatcher.normalizeName(it).let { n -> n.length > 3 && n in PlaceMatcher.normalizeName(place.name) }
+    if (LowDataMode.enabled || !isChargerPlace(place)) return@withContext null
+    if (serves("chargepoint", place.location, enabled)) {
+        ask("chargepoint", place.category) {
+            val r = rules
+            reply(url("url", place.location), KEEP_MS) { body, at ->
+                val top = SourceText.json(body)
+                if (top.at("station_list") == null) return@reply null
+                val near = (top.at(r.text("rows")) as? JsonArray).orEmpty().mapNotNull { s -> LiveText.point(s, r)?.distanceTo(place.location)?.let { s to it } }
+                    .filter { it.second <= r.number("meters", 60L) }.sortedBy { it.second }
+                // At this street and number, or this company's post on this spot; then every post the company has at that address.
+                val mine = near.firstOrNull { (s, _) ->
+                    PlaceMatcher.sameStreet(place.address, s.text(r.text("address"))) || listOf(s.text(r.text("network"))?.substringBefore(" Network"), s.text(r.text("name"))).any {
+                        it != null && PlaceMatcher.normalizeName(it).let { n -> n.length > 3 && n in PlaceMatcher.normalizeName(place.name) }
+                    }
+                }?.first
+                val posts = near.map { it.first }.filter { mine != null && it.text(r.text("address")) == mine.text(r.text("address")) && it.text(r.text("network")) == mine.text(r.text("network")) }
+                val plugs = posts.flatMap { s ->
+                    s.rows(r.text("ports")).map { p ->
+                        val kind = LiveText.plain(p, r.text("kind"))
+                        val plug = r.list("kinds2").firstOrNull { it.substringBefore('=') == kind }?.substringAfter('=') ?: s.text(r.text("level")) ?: "AC"
+                        (plug to (p.number(r.text("kw")) ?: 0.0)) to p.text(r.text("state"))
+                    }
+                }.groupBy({ it.first }, { it.second }).mapNotNull { (plug, states) ->
+                    val known = states.filter { it == r.text("free") || it == r.text("taken") }
+                    if (known.isEmpty()) null else ChargerPlugs(plug.first, plug.second, known.count { it == r.text("free") }, known.size)
                 }
-            }?.first
-            val posts = near.map { it.first }.filter { mine != null && it.text(r.text("address")) == mine.text(r.text("address")) && it.text(r.text("network")) == mine.text(r.text("network")) }
-            val plugs = posts.flatMap { s ->
-                s.rows(r.text("ports")).map { p ->
-                    val kind = LiveText.plain(p, r.text("kind"))
-                    val plug = r.list("kinds2").firstOrNull { it.substringBefore('=') == kind }?.substringAfter('=') ?: s.text(r.text("level")) ?: "AC"
-                    (plug to (p.number(r.text("kw")) ?: 0.0)) to p.text(r.text("state"))
-                }
-            }.groupBy({ it.first }, { it.second }).mapNotNull { (plug, states) ->
-                val known = states.filter { it == r.text("free") || it == r.text("taken") }
-                if (known.isEmpty()) null else ChargerPlugs(plug.first, plug.second, known.count { it == r.text("free") }, known.size)
-            }
-            listOf(ChargerNow(r.text("label"), plugs, at).takeIf { plugs.isNotEmpty() && now() - at < FRESH_MS })
-        }?.first()
+                listOf(ChargerNow(r.text("label"), plugs, at).takeIf { plugs.isNotEmpty() && now() - at < FRESH_MS })
+            }?.first()
+        }?.let { return@withContext it }
     }
+    osmChargers(place)
 }
 
 private const val KEEP_MS = 55_000L

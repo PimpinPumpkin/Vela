@@ -54,7 +54,8 @@ Finder file ([chapter 2](02-data-and-rebakes.md#uk-fuel-prices)): the nearest fo
 price. A forecourt whose last report is over 21 days old shows none, and nothing shows at all
 once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). Google's keyless replies carry only a
-charging station's type; which plugs are free comes from ChargePoint, where it knows the station
+charging station's type; which plugs are free comes from ChargePoint where it knows the station,
+and connector types, power and plug counts come from OpenStreetMap worldwide otherwise
 (SPEC 5.20). There is no price.
 
 ### Live numbers
