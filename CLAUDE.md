@@ -183,6 +183,8 @@ screen silently stops recomposing.
   holder object (`RouteActions`, `SavedActions`, `ShapeActions`, `MapFloaters`, `NavCorner`).
 - After any edit to it, build debug and release, install the release build, and read logcat
   for `VerifyError`.
+- No method may pass 10,000 code units in the release APK, or the phone never compiles it. CI checks
+  this with `scripts/check-method-size.py` (SPEC 15, Method size).
 
 ## Releases
 
