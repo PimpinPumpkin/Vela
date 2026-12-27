@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import app.vela.core.model.AboutSection
 
 /**
- * Whether wheelchair access shows: the results' "Accessible" filter and the accessibility lines on a place page.
+ * Whether wheelchair access shows: the results' "Accessible" filter, the checks on a result card and the lines on a place page.
  * On unless switched off (Settings > Places).
  */
 object ShowAccessibility {

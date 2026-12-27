@@ -189,7 +189,7 @@
     <string name="settings_show_reviews_hint">Off = place pages show no reviews, and Vela never fetches them.</string>
     <string name="settings_load_photos">Load photos</string>
     <string name="settings_show_accessibility">Wheelchair accessibility</string>
-    <string name="settings_show_accessibility_hint">Shows wheelchair access on a place page and offers it as a filter of the results.</string>
+    <string name="settings_show_accessibility_hint">Shows wheelchair access on result cards and place pages, and offers it as a filter of the results.</string>
     <string name="settings_load_photos_hint">Off = place pages show no photos, and nothing gets downloaded for them. Saves data.</string>
     <string name="settings_hide_adult">Hide adult categories</string>
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>

@@ -3499,7 +3499,10 @@ private fun ResultPlaceCard(
         }
                     // Google-style service checks ("✓ Dine-in · ✓ Takeout · ✓ Delivery")
                     // under the hours, from the About fetch.
-                    val checks = remember(place.id, place.about) { app.vela.ui.place.attributeHighlights(place.about).take(3) }
+                    val wheelchair = app.vela.ui.ShowAccessibility.on.value
+                    val checks = remember(place.id, place.about, wheelchair) {
+                        app.vela.ui.place.attributeHighlights(if (wheelchair) place.about else app.vela.ui.ShowAccessibility.without(place.about)).take(3)
+                    }
                     if (checks.isNotEmpty()) {
                         // One line, cut with an ellipsis: three long ones ran off the card.
                         Text(
