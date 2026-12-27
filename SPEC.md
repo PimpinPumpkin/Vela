@@ -4267,7 +4267,7 @@ takes. A tap on either takes it.
   was 30, and some more in a town with many turns. With "Use less data" it stays at 120 s. A walk
   asks down to 100 m from its end, for its other ways alone.
 - **The bubble** (`DriveAlternatesEffect`) is Google's in a drive: dark blue in a light blue edge at
-  night, pale blue in a white edge by day, 13.5 dp words in Google Sans, one line 38.5 dp high and two
+  night, pale blue in a white edge by day, 14.5 dp words in Google Sans, one line 38.5 dp high and two
   56.5 dp. On a tilted map it is drawn larger by as much as the map draws far symbols smaller
   (`drawnSize`), so it shows at one size. From MapLibre zoom 15.9 it has two lines, the street the
   route takes past the split over the difference (`LiveAlternates.roadPast`, from the route's own

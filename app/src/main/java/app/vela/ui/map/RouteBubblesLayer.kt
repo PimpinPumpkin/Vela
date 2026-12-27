@@ -347,7 +347,7 @@ internal object RouteBubblesLayer {
     private const val LEAF_GREEN = 0xFF188038.toInt()
 
     /** Google Maps 26.44's bubble of another route in a drive. */
-    private const val DRIVE_TEXT_DP = 13.5f
+    private const val DRIVE_TEXT_DP = 14.5f
     private const val DRIVE_BODY_DP = 38.5f
     private const val DRIVE_LINE_DP = 18f
     private const val DRIVE_PAD_DP = 12f

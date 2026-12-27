@@ -7,7 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.vela.R
 import app.vela.core.model.LatLng
 import app.vela.core.nav.LiveAlternates
@@ -59,6 +62,7 @@ internal fun driveAlternateLines(): List<Pair<Int, List<LatLng>>> {
 @androidx.annotation.DoNotInline // the map's own function is over the size Android compiles: R8 would put this into it
 internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Boolean, following: () -> Boolean, car: LatLng?, dark: Boolean, obstacles: (MapLibreMap, Float) -> List<PxBox>) {
     val context = LocalContext.current
+    val view = LocalView.current
     val shown = DriveAlternates.shown.value.takeIf { driving && !app.vela.ui.PipMode.active.value && it != null && it.others.isNotEmpty() }
     val carNow by rememberUpdatedState(car)
     val taken by rememberUpdatedState(obstacles)
@@ -115,10 +119,12 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
             last = cam
             lastMs = nowMs
             if (m.width > 0f && m.height > 0f) runCatching {
-                val visible = PxBox(EDGE_DP * d, TOP_DP * d, m.width - EDGE_DP * d, m.height - BOTTOM_DP * d)
+                // The bottom bar, the speed box and the buttons stand on the system's bar under the map.
+                val under = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+                val visible = PxBox(EDGE_DP * d, TOP_DP * d, m.width - EDGE_DP * d, m.height - under - BOTTOM_DP * d)
                 val boxes = taken(m, d).toMutableList()
-                boxes += PxBox(0f, m.height - SPEED_TOP_DP * d, SPEED_RIGHT_DP * d, m.height.toFloat())
-                boxes += PxBox(m.width - BUTTONS_DP * d, m.height - BUTTONS_TOP_DP * d, m.width.toFloat(), m.height.toFloat())
+                boxes += PxBox(0f, m.height - under - SPEED_TOP_DP * d, SPEED_RIGHT_DP * d, m.height.toFloat())
+                boxes += PxBox(m.width - BUTTONS_DP * d, m.height - under - BUTTONS_TOP_DP * d, m.width.toFloat(), m.height.toFloat())
                 fun px(p: LatLng): Px = m.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(p.lat, p.lng)).let { Px(it.x, it.y) }
                 carNow?.let(::px)?.let { boxes += PxBox(it.x - CAR_DP * d, it.y - CAR_DP * d, it.x + CAR_DP * d, it.y + CAR_DP * d) }
                 var changed = first || rangeChanged
