@@ -72,7 +72,7 @@ internal object OfflinePhotoTranslate {
                 val lines = OfflineOcrMath.readingOrder(found.lines)
                 val tRead = android.os.SystemClock.elapsedRealtime()
                 // The country writes in a script no installed pack reads, and most of the print stayed unread: offer its pack.
-                if (OfflineScriptText.mostlyUnread(found.boxes, lines.map { it.text })) {
+                if (OfflineScriptText.mostlyUnread(found.boxes, lines.map { it.text to it.confidence })) {
                     PhotoNotices.unreadScript(OfflinePhotoAddon.manifest, installed, OfflineCountryLanguages.of(country), target)?.let {
                         notice.value = it
                         return@withContext PhotoTranslateResult.NeedsDownload
