@@ -65,7 +65,8 @@ for along the road ahead, to add as a stop.
 The card leads with where you are going and is laid out the way Google's is, at Google's text
 sizes: green by day and teal at night, and a swiped-ahead step on Google's gray with no "Then"
 tab, no "Preview" line and no shield for the road the car is on. With Material You colors on, the card takes the wallpaper's colors. It has a large arrow on the left, drawn at the size and weight of Google's (at an arrival a pin,
-with a road beside it when the side of the destination is known; the step list has its own arrows), then the distance, the exit tab
+with a road beside it when the side of the destination is known; at a fork a Y, and at an exit that
+turns off a bent arrow, the road not taken drawn faint; the step list has its own arrows), then the distance, the exit tab
 and shields on a row of their own, and the place in large type. A turn shows the road ("W Covell Blvd", the "Blvd" smaller) and one small line for
 what follows it ("toward Downtown"). "Turn right onto" is not shown; the arrow says it. An exit
 or a ramp shows the exit tab ("4A" in an outlined box with an arrow to the exit's side) and the

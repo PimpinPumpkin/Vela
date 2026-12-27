@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -152,6 +153,8 @@ fun ManeuverBanner(
     destAddress: String? = null,
     // The side of the road the destination is on at an arrival ("left" / "right"), for its picture.
     arriveSide: String? = null,
+    // How far the route's line turns across a ramp or fork step (RampBend): picks the Y or the bent arrow.
+    exitBendDeg: Double? = null,
     // Approach gate for lane arrows AND the compound "then" row — speed-scaled by the caller
     // (max(800 m, v×30 s)): a 75 mph exit needs the lanes ~1 km out, a city turn at 800 m.
     laneShowM: Double = LANE_SHOW_M,
@@ -341,21 +344,26 @@ fun ManeuverBanner(
                                 .graphicsLayer { rotationZ = angle },
                         )
                     } else Icon(
-                        if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else cardArrow(type, arriveSide),
+                        if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else cardArrow(type, arriveSide, rampShape(type, text, signs.any { it.isExit }, exitBendDeg)),
                         // In the glance layout the arrow stands for the verb the card no longer
                         // writes, so a screen reader hears the whole instruction from it.
                         contentDescription = if (glance || !showInstructionText) full else null,
-                        // Google's arrow is centered 44 dp in from the card's corner both ways.
-                        modifier = (if (!compact && !isRoundabout(type)) Modifier.offset(x = 2.dp, y = (-4).dp) else Modifier).size(
-                            when {
-                                compact -> 36.dp
-                                fullArrow -> 72.dp
-                                else -> 54.dp
-                            },
-                        ),
+                        // Google's arrow is centered 44 dp in from the card's corner both ways. Its 72 dp box takes 64 dp of
+                        // the card's height, so a card with one line under the arrow is as high as Google's.
+                        modifier = if (!compact && !isRoundabout(type)) {
+                            Modifier.offset(x = 2.dp).size(width = 72.dp, height = 64.dp).requiredSize(72.dp)
+                        } else {
+                            Modifier.size(
+                                when {
+                                    compact -> 36.dp
+                                    fullArrow -> 72.dp
+                                    else -> 54.dp
+                                },
+                            )
+                        },
                     )
                 }
-                Spacer(Modifier.width(if (compact) 10.dp else if (fullArrow) 10.dp else 16.dp)) // the words 88 dp from the edge
+                Spacer(Modifier.width(if (compact) 10.dp else if (fullArrow) 8.dp else 14.dp)) // the words 86 dp from the edge
                 Column(Modifier.weight(1f).then(swap)) {
                     // The first card has no distance: nothing is counted yet.
                     if (firstLine == null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -511,7 +519,7 @@ fun ManeuverBanner(
                     // A card arrow's 42 dp box holds its own gap to the word.
                     Spacer(Modifier.width(if (compact || isRoundabout(nextType)) 10.dp else 0.dp))
                     Icon(
-                        if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else cardArrow(nextType),
+                        if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else cardArrow(nextType, ramp = rampShape(nextType, nextText)),
                         contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),
                         modifier = Modifier.size(if (compact) 24.dp else if (isRoundabout(nextType)) 34.dp else 42.dp),
                     )

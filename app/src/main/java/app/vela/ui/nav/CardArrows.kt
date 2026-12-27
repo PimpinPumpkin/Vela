@@ -15,18 +15,24 @@ import app.vela.core.model.ManeuverType
  * Google's is in them. Coordinates are those pixels from the ink's top left corner; each arrow sits in the middle of a
  * square of 72 dp, the card's arrow size, so there it has the measured size and elsewhere it scales as a whole.
  *
- * The step list, the notification and the car keep [maneuverIcon]; which maneuver gets which picture is the same table
- * ([maneuverGlyph]). A roundabout stays the drawing made from its own geometry.
+ * The step list, the notification and the car keep [maneuverIcon]. Which maneuver gets which picture starts from the same table
+ * ([maneuverGlyph]); only the card parts a ramp, fork or keep from a slight turn ([rampShape]), as Google's card does, with the
+ * road not taken at half strength. A roundabout stays the drawing made from its own geometry.
  */
 internal object CardArrows {
     private class Shape(
         val w: Float, val h: Float, val stroked: List<Pair<String, Float>>, val filled: List<String>, val round: Boolean = false,
-        // Where Google's card puts it off the middle of the box, in the same pixels (the U-turn and the arrival with a road).
+        // Where Google's card puts it off the middle of the box, in the same pixels; [mirrorDx] for the mirrored arrow.
         val dx: Float = 0f, val dy: Float = 0f,
+        // The road not taken, at half strength, under the arrow.
+        val faintStroked: List<Pair<String, Float>> = emptyList(), val faintFilled: List<String> = emptyList(),
+        val mirrorDx: Float = dx,
     )
 
     /** 72 dp at 1.75 px to a dp. */
     private const val BOX = 126f
+    /** The strength of the road not taken. */
+    private const val FAINT = 0.5f
 
     /** A left turn: 74 x 66 px. */
     private val TURN = Shape(
@@ -91,17 +97,47 @@ internal object CardArrows {
             "M18.4,60h9.2V67h-9.2Z",
         ),
     )
-    /** A merge: two legs into one stem, 46 x 66 px, a 10 px stroke. */
+    /** A merge: two legs into one stem, 47 x 67 px, a 10 px stroke. */
     private val MERGE = Shape(
-        46f, 67f,
+        47f, 67f,
         stroked = listOf(
-            "M23,7.1L23,30" to 10f,
-            "M23,28C23,42 5,47 5,62L5,67" to 10f,
-            "M23,28C23,42 41,47 41,62L41,67" to 10f,
+            "M23.5,7.1L23.5,30" to 10f,
+            "M23.5,28C23.5,42 5.5,47 5.5,62L5.5,67" to 10f,
+            "M23.5,28C23.5,42 41.5,47 41.5,62L41.5,67" to 10f,
         ),
         filled = listOf(
-            "M24.41,1.44Q23.00,0.03 21.59,1.44L3.17,19.86Q1.76,21.27 3.17,22.69L7.41,26.93Q8.83,28.34 10.24,26.93L23.00,14.17L35.76,26.93Q37.17,28.34 38.59,26.93L42.83,22.69Q44.24,21.27 42.83,19.86Z",
+            "M24.91,1.44Q23.50,0.03 22.09,1.44L1.37,22.16Q-0.04,23.57 1.37,24.99L5.61,29.23Q7.03,30.64 8.44,29.23L23.50,14.17L38.56,29.23Q39.97,30.64 41.39,29.23L45.63,24.99Q47.04,23.57 45.63,22.16Z",
         ),
+    )
+    /** A Y fork to the left, the other branch at half strength: a keep, a fork or an exit where the road runs on; 61 x 68 px. */
+    private val FORK = Shape(
+        61f, 68f,
+        stroked = listOf(
+            "M4.6,4.6L22.7,22.7Q35.6,35.6 35.6,53.8L35.6,68" to 9.2f,
+        ),
+        filled = listOf(
+            "M0.00,2.00Q0.00,0.00 2.00,0.00L32.00,0.00Q34.00,0.00 34.00,2.00L34.00,7.20Q34.00,9.20 32.00,9.20L9.20,9.20L9.20,32.00Q9.20,34.00 7.20,34.00L2.00,34.00Q0.00,34.00 0.00,32.00Z",
+        ),
+        faintStroked = listOf(
+            "M35.6,53.8Q35.6,35.6 48.5,22.7L57.5,13.7" to 9.2f,
+        ),
+        faintFilled = emptyList(),
+        dx = 0.5f, mirrorDx = -0.5f,
+    )
+    /** An exit that turns off, to the right: the bent arrow beside the road that goes on, at half strength; 66 x 70 px. */
+    private val EXIT = Shape(
+        66f, 70f,
+        stroked = listOf(
+            "M4.6,70L4.6,60C4.6,38 23,27 57.5,16.8" to 9.4f,
+        ),
+        filled = listOf(
+            "M65.66,16.29Q66.61,14.53 64.89,13.50L43.48,0.78Q41.76,-0.24 40.73,1.47L37.95,6.10Q36.92,7.82 38.63,8.85L53.79,18.07L44.51,35.70Q43.58,37.47 45.35,38.41L50.11,40.95Q51.88,41.89 52.82,40.13Z",
+        ),
+        faintStroked = emptyList(),
+        faintFilled = listOf(
+            "M0,2H9V70H0Z",
+        ),
+        dx = 3f, dy = -1f, mirrorDx = -3f,
     )
     /** The arrival, destination on the left: the pin with a road beside it, 82 x 75 px. */
     private val DEST = Shape(
@@ -136,6 +172,10 @@ internal object CardArrows {
     val Straight: ImageVector by lazy { STRAIGHT.vector("Straight") }
     val Depart: ImageVector by lazy { DEPART.vector("Depart") }
     val Merge: ImageVector by lazy { MERGE.vector("Merge") }
+    val ForkLeft: ImageVector by lazy { FORK.vector("ForkLeft") }
+    val ForkRight: ImageVector by lazy { FORK.vector("ForkRight", mirror = true) }
+    val ExitRight: ImageVector by lazy { EXIT.vector("ExitRight") }
+    val ExitLeft: ImageVector by lazy { EXIT.vector("ExitLeft", mirror = true) }
     val DestinationLeft: ImageVector by lazy { DEST.vector("DestinationLeft") }
     val DestinationRight: ImageVector by lazy { DEST.vector("DestinationRight", mirror = true) }
     val Destination: ImageVector by lazy { PIN.vector("Destination") }
@@ -143,7 +183,11 @@ internal object CardArrows {
     private fun Shape.vector(name: String, mirror: Boolean = false): ImageVector {
         val ink = SolidColor(Color.Black) // Icon()'s tint colors the whole vector
         val b = ImageVector.Builder("CardArrows.$name", 72.dp, 72.dp, BOX, BOX)
-            .addGroup(scaleX = if (mirror) -1f else 1f, pivotX = w / 2f, translationX = (BOX - w) / 2f + dx, translationY = (BOX - h) / 2f + dy)
+            .addGroup(scaleX = if (mirror) -1f else 1f, pivotX = w / 2f, translationX = (BOX - w) / 2f + (if (mirror) mirrorDx else dx), translationY = (BOX - h) / 2f + dy)
+        for ((d, width) in faintStroked) {
+            b.addPath(addPathNodes(d), stroke = ink, strokeAlpha = FAINT, strokeLineWidth = width, strokeLineCap = StrokeCap.Butt)
+        }
+        for (d in faintFilled) b.addPath(addPathNodes(d), fill = ink, fillAlpha = FAINT)
         for ((d, width) in stroked) {
             b.addPath(
                 addPathNodes(d), stroke = ink, strokeLineWidth = width,
@@ -156,9 +200,32 @@ internal object CardArrows {
     }
 }
 
+/** Which of Google's three arrows a ramp, fork or keep wears on the card: the thin diagonal of an entrance ramp, the bent arrow
+ *  beside the road that goes on, or the Y. */
+internal enum class RampShape { DIAGONAL, BENT, FORK }
+
+private val FORKS = setOf(ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT)
+private val EXIT_WORD = Regex("""\bexit\b""", RegexOption.IGNORE_CASE)
+
+/** A fork or keep is the Y where the route's line runs on ([app.vela.core.nav.RampBend], [bendDeg]), else the bent arrow. A ramp
+ *  that is an exit ([exitSign], or the step says "exit") goes by the same rule, "Take the ramp ..." is the Y, and a ramp onto a
+ *  road ("merge onto ...") the diagonal. Every other maneuver, a slight turn among them, has no such choice. */
+internal fun rampShape(type: ManeuverType, text: String?, exitSign: Boolean = false, bendDeg: Double? = null): RampShape {
+    val runsOn = app.vela.core.nav.RampBend.isFork(bendDeg)
+    if (type in FORKS) return if (runsOn) RampShape.FORK else RampShape.BENT
+    if (type != ManeuverType.RAMP_LEFT && type != ManeuverType.RAMP_RIGHT) return RampShape.DIAGONAL
+    val exit = exitSign || (text != null && EXIT_WORD.containsMatchIn(text))
+    val takeRamp = text != null && text.trimStart().startsWith("Take the ramp", ignoreCase = true) && !text.contains("merge onto", ignoreCase = true)
+    return when {
+        exit -> if (runsOn) RampShape.FORK else RampShape.BENT
+        takeRamp -> RampShape.FORK
+        else -> RampShape.DIAGONAL
+    }
+}
+
 /** The card's arrow for [type]. [arriveSide] is [app.vela.core.model.Maneuver.side]: the side the destination is on at an
- *  arrival; when it is not known the pin stands alone. */
-internal fun cardArrow(type: ManeuverType, arriveSide: String? = null): ImageVector = when (maneuverGlyph(type)) {
+ *  arrival; when it is not known the pin stands alone. [ramp] is [rampShape] of the step. */
+internal fun cardArrow(type: ManeuverType, arriveSide: String? = null, ramp: RampShape = rampShape(type, null)): ImageVector = when (maneuverGlyph(type)) {
     ManeuverGlyph.ORIGIN -> CardArrows.Depart
     ManeuverGlyph.FLAG -> when (arriveSide) {
         "left" -> CardArrows.DestinationLeft
@@ -167,8 +234,16 @@ internal fun cardArrow(type: ManeuverType, arriveSide: String? = null): ImageVec
     }
     ManeuverGlyph.LEFT -> CardArrows.TurnLeft
     ManeuverGlyph.RIGHT -> CardArrows.TurnRight
-    ManeuverGlyph.SLIGHT_LEFT -> CardArrows.SlightLeft
-    ManeuverGlyph.SLIGHT_RIGHT -> CardArrows.SlightRight
+    ManeuverGlyph.SLIGHT_LEFT -> when (ramp) {
+        RampShape.DIAGONAL -> CardArrows.SlightLeft
+        RampShape.BENT -> CardArrows.ExitLeft
+        RampShape.FORK -> CardArrows.ForkLeft
+    }
+    ManeuverGlyph.SLIGHT_RIGHT -> when (ramp) {
+        RampShape.DIAGONAL -> CardArrows.SlightRight
+        RampShape.BENT -> CardArrows.ExitRight
+        RampShape.FORK -> CardArrows.ForkRight
+    }
     ManeuverGlyph.SHARP_LEFT -> CardArrows.SharpLeft
     ManeuverGlyph.SHARP_RIGHT -> CardArrows.SharpRight
     ManeuverGlyph.UTURN -> CardArrows.UTurn

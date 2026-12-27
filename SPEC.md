@@ -11008,7 +11008,7 @@ or last chip scrolls the row all the way to that end.
   (3) lines.
 - Glance layout (`TurnCardText.of`, `core/nav`): when the step can be taken apart, the card is
   placed as Google's card is (compared step by step on a Davis to Sacramento route, 2026-11-25):
-  a 72 dp glyph near the card's edge (6 dp start padding, 10 dp gap, so the words begin at 88 dp; the
+  a 72 dp glyph near the card's edge (6 dp start padding, 8 dp gap, so the words begin at 86 dp; the
   sentence layout's arrow has the same box, a roundabout's drawing there stays 54 dp), then
   a column of the distance (25 sp, regular weight) with the current road's shield beside it (not on a
   swiped-ahead step, whose card is about a turn down the road: `currentShield`), the chips
@@ -11055,12 +11055,18 @@ or last chip scrolls the row all the way to that end.
   and the strip.
 - The card's arrow and the "Then" tab's come from `CardArrows` (`cardArrow`), Vela's own drawings at
   the sizes of Google's card: a 9.2 px stroke at 1.75 px to a dp, a head of two arms at 45 degrees,
-  a turn 74 x 66 px in the 72 dp box. Which maneuver gets which picture is `maneuverGlyph`'s table,
-  so ramps, forks and keeps wear the slight arrow. A merge is two legs into one stem, a U-turn a
+  a turn 74 x 66 px in the 72 dp box. Which maneuver gets which picture starts from `maneuverGlyph`'s
+  table; the card alone parts ramps, forks and keeps from a slight turn (`rampShape`): a fork or keep
+  is a Y where the route's line runs on (`RampBend`, the heading 30 m before the point to 90 m past
+  it turns under 7 degrees), else a bent arrow beside a straight road; an exit (an exit tab, or "exit"
+  in the step) the same way; "Take the ramp ..." the Y; a ramp onto a road the thin diagonal. The road
+  not taken is drawn at half strength. The "Then" tab follows the same rule without the line. A merge
+  is two legs into one stem, a U-turn a
   thinner arrow with round ends. An arrival is a pin with a road beside it, on the side
   `Maneuver.side` names, and the pin alone when the side is unknown, the "Then" tab's arrival too.
   A drive's first step is the straight arrow with a dashed tail. The arrow's center is 44 dp in
-  from the card's left and top edges, as Google's, under a written sentence too; the "Then" tab's
+  from the card's left and top edges, as Google's, under a written sentence too; its 72 dp box takes
+  64 dp of the card's height, so a card with one line is as high as Google's; the "Then" tab's
   arrow has a 42 dp box. A roundabout keeps the drawing made from its geometry. The step list, the notification and
   the car keep `maneuverIcon`, where the first step is `HeadToward` in `StepsSheet.kt`.
   The lane strip under a preview is #474747 (`NavPreviewStrip`), under the live card black at 22

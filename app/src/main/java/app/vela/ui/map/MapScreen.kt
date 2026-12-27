@@ -4406,6 +4406,12 @@ private fun BoxScope.NavTurnBanner(
     // Show the previewed step when swiping ahead, else the live maneuver.
     val shownIdx = (state.previewStepIndex ?: liveStep).coerceIn(0, (mans?.lastIndex ?: 0).coerceAtLeast(0))
     val shown = mans?.getOrNull(shownIdx)
+    // How the route's line turns across a ramp or fork: the card's arrow is a Y where it runs on, bent where it turns off.
+    val line = state.activeRoute?.polyline
+    val lineCum = remember(line) { line?.takeIf { it.size > 1 }?.let { app.vela.core.nav.RouteProjection.cumulative(it) } }
+    val exitBend = remember(lineCum, shown?.location) {
+        if (line != null && lineCum != null && shown != null) app.vela.core.nav.RampBend.bendAt(line, lineCum, shown.location) else null
+    }
     // A roundabout's own EXIT step is not a "then", nor a step to swipe to: it repeats the same
     // roundabout. The "then" is the maneuver after it, at the combined distance (CardSteps).
     val nextIdx = mans?.let { app.vela.core.nav.CardSteps.next(it, shownIdx) } ?: (shownIdx + 1)
@@ -4496,6 +4502,7 @@ private fun BoxScope.NavTurnBanner(
         destName = state.arrivedLabel.takeIf { !stopCard && shownIdx == mans?.lastIndex },
         destAddress = state.navDestAddress.takeIf { !stopCard && shownIdx == mans?.lastIndex },
         arriveSide = shown?.side,
+        exitBendDeg = exitBend,
         laneShowM = cardLaneShow,
         previewing = previewing,
         mayBeBanned = cardBanned,
