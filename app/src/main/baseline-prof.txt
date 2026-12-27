@@ -1,0 +1,10 @@
+# Compiled when the app is installed, beside what the recorded profile lists
+# (app/src/release/generated/baselineProfiles, a start, a pan and the settings). A recording on an
+# emulator with no route and no search leaves out the first route, search and drive after every
+# update, which ran interpreted.
+HPLapp/vela/**;->**(**)**
+HPLkotlinx/serialization/json/**;->**(**)**
+HPLokio/**;->**(**)**
+HPLokhttp3/**;->**(**)**
+HPLkotlinx/coroutines/**;->**(**)**
+HPLorg/maplibre/**;->**(**)**

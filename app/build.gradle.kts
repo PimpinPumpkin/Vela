@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -321,8 +322,41 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+/**
+ * The baseline profile once more, at the path where Android's own runtime looks for it when it
+ * installs an app (`assets/art-profile/baseline.prof`, read by the ART module of Android 16 and up).
+ * An app from outside Google Play is otherwise installed uncompiled and runs interpreted until the
+ * phone's overnight compile, after every update. The file is the one the plugin makes for a side
+ * file (`.dm`) for Android 12 and up; the copy it packs itself (`assets/dexopt`) is another format
+ * and only the profile library reads it.
+ */
+abstract class EmbedInstallProfile : DefaultTask() {
+    @get:org.gradle.api.tasks.InputFiles
+    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    abstract val sideFiles: ConfigurableFileCollection
+
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun embed() {
+        val side = sideFiles.asFileTree.files.singleOrNull { it.parentFile.name == "0" && it.name.endsWith(".dm") }
+            ?: error("no install profile for Android 12 and up among ${sideFiles.asFileTree.files}")
+        val out = assets.get().dir("art-profile").asFile.apply { mkdirs() }.resolve("baseline.prof")
+        ZipFile(side).use { z -> z.getInputStream(z.getEntry("primary.prof")).use { i -> out.outputStream().use { i.copyTo(it) } } }
+    }
+}
+
 // The chip digit on each per-chip APK's versionCode (see `splits` in android {}).
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val embed = tasks.register<EmbedInstallProfile>("embed${name}InstallProfile") {
+            sideFiles.from(layout.buildDirectory.dir("intermediates/dex_metadata_directory/${variant.name}/compile${name}ArtProfile"))
+            dependsOn("compile${name}ArtProfile")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(embed, EmbedInstallProfile::assets)
+    }
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val abi = output.filters
