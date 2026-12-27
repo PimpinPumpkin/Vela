@@ -380,9 +380,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Bridge openings" in the Netherlands says when a movable bridge on your route is open, or due
   to open as you reach it. From NDW's open road data. On by default.
 - "Waze crowd alerts" draws live police, accident, road hazard (with dedicated pothole badge),
-  traffic jam, and closure reports from Waze (automatic guest session or optional email sign-in via
-  Insights tiles) across the map, route chooser, road-ahead bar, and Android Auto, with real-time
-  polling, category filters, and per-category spoken navigation warnings. Map display and road-closure
+  traffic jam, and closure reports from Waze via read-only S2 grid tile queries with an automatic
+  guest session and random app-generated install ID (or optional email sign-in, with no GPS trail
+  or driving telemetry) across the map, route chooser, road-ahead bar, and Android Auto, with real-time
+  polling, category filters, and per-category spoken navigation warnings. Turning off "Live Waze alerts"
+  or enabling "Use Vela without Google" stops all requests to Waze. Map display and road-closure
   voice warnings are on by default; other spoken alert categories are off by default. An opt-in
   "Evade police" setting, route chip, and mid-drive option (off by default) re-ranks alternates,
   tries side streets and upstream exits around reported police stops, and offers live bypass
@@ -507,8 +509,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   The same page asks whether to route around plate cameras and warn near them, and shows the
   badge the map uses for them; the camera settings show their badges too.
 - Settings > Privacy has every switch that decides what Google is asked, in one list.
-- "Use Vela without Google" stops every request to Google. Reviews, photos, live traffic and Street
-  View go away.
+- "Use Vela without Google" stops every request to Google and Waze. Reviews, photos, live traffic,
+  live Waze crowd alerts and Street View go away.
 - "Open shared Google Maps links" still lets a short link resolve when Google is off.
 - With "Place icons on the map" on Vela data, panning sends nothing to Google where Vela has place
   data.

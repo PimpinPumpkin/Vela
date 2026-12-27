@@ -144,7 +144,7 @@
     <string name="settings_waze_alerts_title">Waze crowd alerts</string>
     <string name="settings_waze_alerts_subtitle">Police, accidents, road hazards and traffic</string>
     <string name="settings_waze_alerts_master">Live Waze alerts</string>
-    <string name="settings_waze_alerts_master_hint">Crowdsourced reports from Waze drivers. On by default.</string>
+    <string name="settings_waze_alerts_master_hint">Crowdsourced reports from Waze drivers. Fetches viewed map and route S2 grid tiles using an automatic guest session and persistent random install ID, with no GPS trail or driving telemetry. Turn off to stop all Waze requests. On by default.</string>
     <string name="settings_waze_categories_group">Alert categories to display</string>
     <string name="settings_waze_police">Police reports</string>
     <string name="settings_waze_police_hint">Live police presence and speed traps reported by drivers on Waze.</string>
@@ -171,7 +171,7 @@
     <string name="settings_waze_warn_jams_hint">Says \"Traffic jam ahead\" during navigation.</string>
     <string name="settings_waze_account_group">Waze account</string>
     <string name="settings_waze_account_signed_out">Automatic guest session. Connects automatically when alerts load, or sign in with email below.</string>
-    <string name="settings_waze_account_guest_active">Guest session active. Live alerts load automatically without an account.</string>
+    <string name="settings_waze_account_guest_active">Guest session active (local install ID kept until app data is cleared; no GPS trail or telemetry). Live alerts load automatically without an account.</string>
     <string name="settings_waze_account_signed_in">Signed in as %1$s</string>
     <string name="settings_waze_sign_in">Sign in with email</string>
     <string name="settings_waze_sign_out">Sign out</string>
@@ -574,7 +574,7 @@
     <string name="settings_clear_history_done">History cleared</string>
     <string name="settings_privacy_button">What data Google receives</string>
     <string name="settings_google_free">Use Vela without Google</string>
-    <string name="settings_google_free_hint">Nothing is sent to Google. Search uses OpenStreetMap and your downloaded regions, places on the map come from Vela\'s own data, and routes come from the open router with no live traffic. You lose reviews, photos, Google\'s opening hours, live arrival times, Street View and the satellite close-ups. Transit directions come from the open planner. Downloaded regions still work fully offline.</string>
+    <string name="settings_google_free_hint">Nothing is sent to Google or Waze. Search uses OpenStreetMap and your downloaded regions, places on the map come from Vela\'s own data, and routes come from the open router with no live traffic. You lose reviews, photos, Google\'s opening hours, live arrival times, live Waze crowd alerts, Street View and the satellite close-ups. Transit directions come from the open planner. Downloaded regions still work fully offline.</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_diagnostics_hint">Off by default. When on, Vela keeps a short local log you can export and hand to a developer. Nothing is uploaded, and turning it off wipes the log.</string>
     <string name="settings_share_diagnostics">Share diagnostics</string>
@@ -1001,7 +1001,7 @@
     <string name="welcome_google_off_gives">Open data only. No reviews, photos or live traffic.</string>
     <string name="welcome_google_off_sends">Nothing is sent to Google.</string>
     <string name="welcome_waze_title">Waze crowd alerts</string>
-    <string name="welcome_waze_intro">Police, accidents, hazards and traffic reported by Waze drivers. Uses an automatic guest session, or sign in with your Waze email.</string>
+    <string name="welcome_waze_intro">Police, accidents, hazards and traffic reported by Waze drivers. Requests viewed map grid areas using an automatic guest session and random install ID (no GPS trail or telemetry), or sign in with your Waze email. Turn off to stop all Waze requests.</string>
     <string name="welcome_waze_enable">Show live Waze alerts</string>
     <string name="whatsnew_title">What\'s new in %1$s</string> <!-- format -->
     <string name="whatsnew_got_it">Got it</string>

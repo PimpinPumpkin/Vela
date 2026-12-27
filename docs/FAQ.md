@@ -38,6 +38,7 @@ type, address, and often phone and hours).
 | Reroutes while driving | The same as planning, with a short deadline; the phone's own data when there is no signal | Yes, your current position (as long as Google is on) | Yes |
 | Speed limits, traffic lights, stop signs, level crossings | OpenStreetMap, baked per region: the lights, signs and crossings in a small file per region, the limits streamed online and in a downloaded region offline | Never | Lights, signs and crossings once their region's file is on the phone; limits with a downloaded region |
 | Surveillance and speed cameras | OpenStreetMap and DeFlock, bundled or baked | Never | Yes |
+| Live road alerts (police, accidents, hazards, closures, jams) | Waze (`InsightsServingExternal`), read-only S2 grid tile queries with an automatic guest session and app-generated install ID (no GPS trail or driving telemetry) | Google-owned; off when "Use Vela without Google" or "Live Waze alerts" is off | No |
 | Fuel prices on gas stations | US: Google, in the search reply. UK: the government's Fuel Finder data, from a file Vela hosts | US: as part of the search. UK: never | UK: the last file downloaded |
 | Transit departures | Transitous, an open GTFS service; the stop's Google page where Transitous has no coverage | Only for that fallback | The last board seen at a stop, marked with its time |
 | Transit directions | Google; Transitous' own planner when Google is off, has nothing, or has only a walk | Yes, unless Google is off | No |
@@ -67,7 +68,7 @@ links"** under the same setting to refuse those links instead. Shared lists can'
 Google either way.
 
 What you lose: reviews, photos, Google's opening hours, live traffic and routes that know
-about it, Street View, Google's transit directions (the open planner still answers), the
+about it, live Waze crowd alerts and Evade police (fixed plate cameras and speed cameras still work), Street View, Google's transit directions (the open planner still answers), the
 satellite close-ups, and the businesses only Google knows about.
 
 Closing that gap takes servers Vela does not run yet: its own router and geocoder, and a source

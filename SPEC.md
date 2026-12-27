@@ -132,6 +132,8 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   through the open sources.
 - A shared list is refused (`importList` returns null): its places exist only on Google's
   servers.
+- Waze crowd alerts (`WazePoliceAlerts`, `WazeInsightsClient`) and Evade police are disabled; no
+  requests are sent to Waze hosts.
 
 ### 2.2 Module tree
 
@@ -5819,9 +5821,14 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   nothing.
 - Crowdsourced road alerts (`WazePoliceAlerts` + `WazeInsightsClient`, on by default, pref `waze_alerts_master_on`):
   viewport queries resolve the regional Waze gRPC gateway (`wig-am.waze.com`, `wig-il.waze.com`, or
-  `wig-row.waze.com`) via `ConfigurationDiscoveryService/GetEnvironmentDiscovery` on `mobile.wazeapis.com`,
-  then call `waze.insightsserving.InsightsServingExternal/getInsightsTile` by S2 level-10 cell token with
-  `Authorization: Waze <token>` from `com.waze.auth.AuthService/getToken`. When no Waze account is signed
+  `wig-row.waze.com`) via `ConfigurationDiscoveryService/GetEnvironmentDiscovery` on `mobile.wazeapis.com`
+  using the midpoint lat/lng (`* 1e6`) cached per `2°` bucket, then call
+  `waze.insightsserving.InsightsServingExternal/getInsightsTile` by S2 level-10 cell token with
+  `Authorization: Waze <token>` from `com.waze.auth.AuthService/getToken`. Every gRPC and `rt.waze.com`
+  call carries a random app-generated `installId` UUID (`INSTALLATION-ID` / `ClientInfo` field 17,
+  persisted in `vela_waze_auth` and kept across `clear()` until app data is cleared) and a per-process
+  `sessionUuid` (field 26); no GPS breadcrumbs, driving speed, search queries, or report submissions
+  are sent. When no Waze account is signed
   in, Vela provisions a local guest account on `https://rt.waze.com/rtserver/distrib/command` (`Register`
   element `2219`, `isGuest = true`) automatically; users can also sign in with their own Waze email via a
   one-time inbox verification code (`VerifyEmailRequest` -> `CompleteVerifyEmailRequest` ->

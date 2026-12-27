@@ -62,12 +62,16 @@ remote settings can replace the servers, change that minute or turn Overpass off
 ([SPEC 11](../../SPEC.md#community-services)).
 
 Waze crowd alerts come from Waze's regional mobile gRPC `InsightsServingExternal/getInsightsTile`
-endpoints (`WazeInsightsClient`, discovered per region via `GetEnvironmentDiscovery`) using an automatic
-guest session or optional email-verified Waze account (available on first-run setup under "Use Google"
-and in Settings > Waze crowd alerts), covering
+endpoints (`WazeInsightsClient`, discovered per `2°` bucket via `GetEnvironmentDiscovery` using the
+box midpoint) using an automatic guest session or optional email-verified Waze account (available on
+first-run setup under "Use Google" and in Settings > Waze crowd alerts), covering
 police, accidents, hazards, closures, and jams in the view (polled every 45 s while visible or
 navigating) or along the active route corridor (refreshed every 60 s). The browse map draws from zoom 7
-(zoom 6 when a route is active) and declutters same-category badges within 45 m.
+(zoom 6 when a route is active) and declutters same-category badges within 45 m. Requests carry a
+persistent random `installId` UUID (`vela_waze_auth`, retained across `clear()` until app data is
+cleared), a per-process `sessionUuid`, and S2 level-10 cell tokens, with no GPS breadcrumbs, driving
+speed, or report submissions; turning off Live Waze alerts or enabling Use Vela without Google stops
+all Waze requests while keeping offline plate and speed cameras working.
 
 Plate camera counts and alerts make no request. Each try of the side-street pass is a full
 directions request to the open router and to Google, so it is off by default and capped at six

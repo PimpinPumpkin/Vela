@@ -575,6 +575,8 @@ page shorter. With it on:
   close zooms: where Esri's imagery ends early (often z17 or z18 outside towns), its last level
   is stretched instead.
 - A shared Google Maps list cannot open, because its places exist only on Google's servers.
+- Waze crowd alerts and Evade police stop completely, because Waze is Google-owned; no requests go
+  to Waze hosts while the switch is on.
 
 The calibration fetch (GitHub), the basemap, the open routers, Transitous, cameras, road
 features and everything offline are unaffected.
