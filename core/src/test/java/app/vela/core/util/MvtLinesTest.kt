@@ -41,4 +41,9 @@ class MvtLinesTest {
     @Test fun anotherLayerIsNotRead() {
         assertEquals(0, MvtLines.decode(tile("roads"), 1, 0, 0, "maxspeed").size)
     }
+
+    @Test fun onlyTheLinesAskedForAreRead() {
+        assertEquals(1, MvtLines.decodeRaw(tile("maxspeed"), "maxspeed") { it["lanes"] == "2" }.size)
+        assertEquals(0, MvtLines.decodeRaw(tile("maxspeed"), "maxspeed") { it["lanes"] == "3" }.size)
+    }
 }
