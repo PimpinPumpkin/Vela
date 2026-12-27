@@ -24,9 +24,9 @@ object ShowAccessibility {
 
     private fun mentions(text: String): Boolean = text.lowercase().let { t -> WORDS.any { it in t } }
 
-    /** [about] without what is about wheelchair access, emptied groups dropped. */
-    fun without(about: List<AboutSection>): List<AboutSection> = about.filterNot { mentions(it.title) }
-        .map { s -> s.copy(items = s.items.filterNot(::mentions)) }
+    /** [about] without the lines about wheelchair access, emptied groups dropped. Other lines of an Accessibility
+     *  group (a hearing loop) stay. */
+    fun without(about: List<AboutSection>): List<AboutSection> = about.map { s -> s.copy(items = s.items.filterNot(::mentions)) }
         .filter { it.items.isNotEmpty() }
 
     private const val KEY = "show_accessibility"
