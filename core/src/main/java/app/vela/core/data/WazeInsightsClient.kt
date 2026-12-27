@@ -20,9 +20,7 @@ import java.util.zip.GZIPInputStream
  * `WEATHER`) from Waze mobile gRPC `InsightsServingExternal/getInsightsTile`.
  *
  * Authentication and routing flow matches Waze Android (`com.waze` 5.30.5.0):
- * 1. Automatic guest account provisioning (`Register` command on `rt.waze.com`), or optional user
- *    sign-in via Email + 6-digit inbox code (`VerifyEmailRequest` -> `CompleteVerifyEmailRequest`
- *    -> `RegisterConnect`).
+ * 1. Automatic guest account provisioning (`Register` command on `rt.waze.com`).
  * 2. `ConfigurationDiscoveryService/GetEnvironmentDiscovery` maps coordinates to the active Waze
  *    shard (`wig-am.waze.com`, `wig-il.waze.com`, or `wig-row.waze.com`).
  * 3. `com.waze.auth.AuthService/getToken` on the shard returns `Authorization: Waze <token>`.
@@ -60,13 +58,6 @@ object WazeInsightsClient {
 
     data class AuthResult(
         val ok: Boolean,
-        val error: String? = null,
-    )
-
-    data class EmailCodeChallenge(
-        val ok: Boolean,
-        val verificationToken: String = "",
-        val pinDigits: Int = 6,
         val error: String? = null,
     )
 
@@ -168,111 +159,9 @@ object WazeInsightsClient {
         tileCache.clear()
     }
 
-    /** Sends a 6-digit verification PIN code to [email] via Waze `VerifyEmailRequest`. */
-    fun requestEmailCode(baseHttp: OkHttpClient, email: String): EmailCodeChallenge {
-        val clean = email.trim()
-        if (clean.isBlank() || '@' !in clean || '.' !in clean) {
-            return EmailCodeChallenge(ok = false, error = "Enter a valid email address")
-        }
-        val http = client(baseHttp)
-        val reqMsg = encodeVerifyEmailRequest(clean)
-
-        return runCatching {
-            val raw = postDistribCommand(http, 2452, reqMsg)
-                ?: return EmailCodeChallenge(ok = false, error = "Waze server unreachable")
-            val parsed = parseVerifyEmailResponse(raw)
-            if (parsed.verificationToken.isNotBlank() && !parsed.hasStatusError) {
-                EmailCodeChallenge(
-                    ok = true,
-                    verificationToken = parsed.verificationToken,
-                    pinDigits = parsed.pinDigits.coerceIn(4, 8),
-                )
-            } else {
-                val msg = parsed.errorMessage ?: mapVerifyEmailFailure(parsed.failureType)
-                EmailCodeChallenge(ok = false, error = msg)
-            }
-        }.getOrElse { EmailCodeChallenge(ok = false, error = it.message ?: "Request failed") }
-    }
-
-    /**
-     * Completes email verification with [verificationToken] and [pinCode] from the user's inbox,
-     * exchanges the resulting registration token for Waze account credentials, and fetches an
-     * initial auth token.
-     */
-    fun completeEmailSignIn(
-        baseHttp: OkHttpClient,
-        verificationToken: String,
-        pinCode: String,
-    ): AuthResult {
-        val cleanPin = pinCode.trim()
-        if (verificationToken.isBlank() || cleanPin.isBlank()) {
-            return AuthResult(false, "Verification code required")
-        }
-        val http = client(baseHttp)
-        return runCatching {
-            val completeReq = encodeCompleteVerifyEmailRequest(verificationToken, cleanPin)
-            val completeRaw = postDistribCommand(http, 2469, completeReq)
-                ?: return AuthResult(false, "Waze server unreachable")
-            val cv = parseCompleteVerifyEmailResponse(completeRaw)
-            if (cv.hasStatusError || cv.registrationToken.isBlank()) {
-                val msg = cv.errorMessage ?: mapCompleteVerifyFailure(cv.failureType)
-                lastError = msg
-                return AuthResult(false, msg)
-            }
-
-            val rcReq = ProtoWriter().apply {
-                writeString(1, "email")
-                writeString(2, cv.registrationToken)
-                writeVarint(4, 1L) // RETURN_WAZE_ACCOUNT
-                writeMessage(8) {
-                    writeVarint(1, 0L)
-                    writeVarint(2, 0L)
-                }
-                writeVarint(9, 1L) // uid_enabled
-                writeVarint(10, 1L) // AccessTokenType.AS_IS
-            }.toByteArray()
-            val rcRaw = postDistribCommand(http, 2233, rcReq)
-                ?: return AuthResult(false, "Waze server unreachable")
-            val rc = parseRegisterConnectResponse(rcRaw)
-            val resolvedUser = rc.userName.ifBlank { cv.email }
-            if (resolvedUser.isBlank() || (rc.token.isBlank() && rc.password.isBlank())) {
-                val msg = rc.errorMessage ?: "Could not sign in with verified email"
-                lastError = msg
-                return AuthResult(false, msg)
-            }
-
-            synchronized(lock) {
-                username = resolvedUser
-                password = rc.password
-                refreshToken = rc.token
-                accessToken = ""
-                accessTokenExpiryMs = 0L
-                sessionId = ""
-                serverSessionId = ""
-                isGuest = false
-                lastError = null
-                tileCache.clear()
-                hostTokenCache.clear()
-            }
-
-            val tokResult = fetchAccessToken(http, host = HOST_ROW, forceRefresh = true)
-            if (!tokResult.ok) {
-                lastError = tokResult.error
-                return AuthResult(false, tokResult.error ?: "Authentication failed")
-            }
-            lastError = null
-            notifySession()
-            AuthResult(true, null)
-        }.getOrElse {
-            val msg = it.message ?: "Verification failed"
-            lastError = msg
-            AuthResult(false, msg)
-        }
-    }
-
     /**
      * Fetches alerts covering [south, west, north, east] via S2 level-10 `getInsightsTile` calls.
-     * Automatically provisions a local guest session when no Waze account is configured.
+     * Automatically provisions a local guest session when no credentials exist yet.
      * Returns `null` on auth/network failure (so callers do not cache), or a list when tiles
      * succeed.
      */
@@ -612,21 +501,6 @@ object WazeInsightsClient {
         writeVarint(28, System.currentTimeMillis())
     }.toByteArray()
 
-    internal fun encodeVerifyEmailRequest(email: String): ByteArray = ProtoWriter().apply {
-        writeString(3, email)
-        writeString(6, "WAZE_UID")
-        writeVarint(9, 0L) // track_email_link = false
-        writeVarint(10, 1L) // require_pin_code = true
-        writeVarint(11, 1L) // use_new_error_scheme = true
-    }.toByteArray()
-
-    internal fun encodeCompleteVerifyEmailRequest(verificationToken: String, pinCode: String): ByteArray = ProtoWriter().apply {
-        writeString(1, verificationToken)
-        // Omit email_token (field 2) when verifying via PIN; proto2 hasEmailToken() must be false.
-        writeString(3, pinCode)
-        writeVarint(4, 1L) // use_new_error_scheme
-    }.toByteArray()
-
     internal fun encodeGetInsightsTileRequest(s2Token: String): ByteArray = ProtoWriter().apply {
         writeMessage(1) {
             writeString(1, s2Token)
@@ -693,125 +567,6 @@ object WazeInsightsClient {
         return RegisterParsed(user, pass, tok, errMsg)
     }
 
-    internal data class VerifyEmailParsed(
-        val verificationToken: String = "",
-        val pinDigits: Int = 6,
-        val failureType: Int? = null,
-        val hasStatusError: Boolean = false,
-        val errorMessage: String? = null,
-    )
-
-    internal fun parseVerifyEmailResponse(bytes: ByteArray): VerifyEmailParsed {
-        var token = ""
-        var digits = 6
-        var failureType: Int? = null
-        var hasStatusError = false
-        var errMsg: String? = null
-        forEachElement(bytes) { elemField, elemReader ->
-            when (elemField) {
-                2453 -> {
-                    while (elemReader.hasMore()) {
-                        val (vf, vw) = elemReader.key()
-                        when {
-                            vf == 1 && vw == 2 -> {
-                                val (bad, msg) = parseLinqmapStatus(elemReader.subReader())
-                                if (bad) hasStatusError = true
-                                if (msg != null && errMsg == null) errMsg = msg
-                            }
-                            vf == 2 && vw == 0 -> failureType = elemReader.varint().toInt()
-                            vf == 6 && vw == 2 -> token = elemReader.string()
-                            vf == 8 && vw == 0 -> digits = elemReader.varint().toInt()
-                            else -> elemReader.skip(vw)
-                        }
-                    }
-                }
-                2003 -> errMsg = parseErrorElement(elemReader) ?: errMsg
-                32766 -> errMsg = parseBridgeErrorMessage(elemReader) ?: errMsg
-                else -> return@forEachElement false
-            }
-            true
-        }
-        return VerifyEmailParsed(token, digits, failureType, hasStatusError, errMsg)
-    }
-
-    internal data class CompleteVerifyParsed(
-        val email: String = "",
-        val registrationToken: String = "",
-        val failureType: Int? = null,
-        val hasStatusError: Boolean = false,
-        val errorMessage: String? = null,
-    )
-
-    internal fun parseCompleteVerifyEmailResponse(bytes: ByteArray): CompleteVerifyParsed {
-        var email = ""
-        var regToken = ""
-        var failureType: Int? = null
-        var hasStatusError = false
-        var errMsg: String? = null
-        forEachElement(bytes) { elemField, elemReader ->
-            when (elemField) {
-                2470 -> {
-                    while (elemReader.hasMore()) {
-                        val (cf, cw) = elemReader.key()
-                        when {
-                            cf == 1 && cw == 2 -> {
-                                val (bad, msg) = parseLinqmapStatus(elemReader.subReader())
-                                if (bad) hasStatusError = true
-                                if (msg != null && errMsg == null) errMsg = msg
-                            }
-                            cf == 2 && cw == 0 -> failureType = elemReader.varint().toInt()
-                            cf == 4 && cw == 2 -> email = elemReader.string()
-                            cf == 7 && cw == 2 -> regToken = elemReader.string()
-                            else -> elemReader.skip(cw)
-                        }
-                    }
-                }
-                2003 -> errMsg = parseErrorElement(elemReader) ?: errMsg
-                32766 -> errMsg = parseBridgeErrorMessage(elemReader) ?: errMsg
-                else -> return@forEachElement false
-            }
-            true
-        }
-        return CompleteVerifyParsed(email, regToken, failureType, hasStatusError, errMsg)
-    }
-
-    internal data class RegisterConnectParsed(
-        val userName: String = "",
-        val password: String = "",
-        val email: String = "",
-        val token: String = "",
-        val errorMessage: String? = null,
-    )
-
-    internal fun parseRegisterConnectResponse(bytes: ByteArray): RegisterConnectParsed {
-        var user = ""
-        var pass = ""
-        var email = ""
-        var tok = ""
-        var errMsg: String? = null
-        forEachElement(bytes) { elemField, elemReader ->
-            when (elemField) {
-                2448 -> {
-                    while (elemReader.hasMore()) {
-                        val (rf, rw) = elemReader.key()
-                        when {
-                            rf == 1 && rw == 2 -> user = elemReader.string()
-                            rf == 2 && rw == 2 -> pass = elemReader.string()
-                            rf == 7 && rw == 2 -> email = elemReader.string()
-                            rf == 10 && rw == 2 -> tok = elemReader.string()
-                            else -> elemReader.skip(rw)
-                        }
-                    }
-                }
-                2003 -> errMsg = parseErrorElement(elemReader) ?: errMsg
-                32766 -> errMsg = parseBridgeErrorMessage(elemReader) ?: errMsg
-                else -> return@forEachElement false
-            }
-            true
-        }
-        return RegisterConnectParsed(user, pass, email, tok, errMsg)
-    }
-
     private inline fun forEachElement(bytes: ByteArray, onElem: (Int, ProtoReader) -> Boolean) {
         val batch = ProtoReader(bytes)
         while (batch.hasMore()) {
@@ -833,20 +588,6 @@ object WazeInsightsClient {
                 batch.skip(w)
             }
         }
-    }
-
-    private fun parseLinqmapStatus(r: ProtoReader): Pair<Boolean, String?> {
-        var code = 0
-        var msg: String? = null
-        while (r.hasMore()) {
-            val (f, w) = r.key()
-            when {
-                f == 1 && w == 0 -> code = r.varint().toInt()
-                f == 2 && w == 2 -> msg = r.string().takeIf { it.isNotBlank() }
-                else -> r.skip(w)
-            }
-        }
-        return (code != 0) to msg
     }
 
     private fun parseErrorElement(r: ProtoReader): String? {
@@ -895,20 +636,6 @@ object WazeInsightsClient {
             }
         }
         return listOfNotNull(title, body).joinToString(": ").ifBlank { null }
-    }
-
-    private fun mapVerifyEmailFailure(code: Int?): String = when (code) {
-        1 -> "Invalid email address"
-        4 -> "Too many verification attempts. Try again later."
-        else -> "Could not send verification email"
-    }
-
-    private fun mapCompleteVerifyFailure(code: Int?): String = when (code) {
-        3 -> "Incorrect verification code"
-        8 -> "Verification code expired. Request a new one."
-        2 -> "Too many attempts. Try again later."
-        0, 7 -> "Verification session expired. Send a new code."
-        else -> "Verification failed"
     }
 
     internal data class TokenParsed(

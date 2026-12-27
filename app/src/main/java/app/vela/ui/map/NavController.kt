@@ -1629,11 +1629,9 @@ internal class NavController(
             return
         }
         val alerts = withContext(Dispatchers.IO) {
-            val list = runCatching {
+            runCatching {
                 app.vela.core.data.WazePoliceAlerts.fetchAlongCorridor(http, poly)?.filter { it.category() in allowed }
             }.getOrNull()
-            withContext(Dispatchers.Main) { app.vela.ui.WazeAlertsPrefs.syncStatusFromClient() }
-            list
         } ?: run {
             android.util.Log.i("VelaWazePolice", "route corridor waze fetch FAILED")
             return

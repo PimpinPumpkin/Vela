@@ -130,7 +130,6 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
                         SettingsSection.BACKUP -> BackupSettingsScreen(onBack = toHub)
                         SettingsSection.ABOUT -> AboutSettingsScreen(vm, onBack = toHub)
                         SettingsSection.WAZE_ALERTS -> WazeAlertsSettingsScreen(
-                            vm = vm,
                             onBack = toHub,
                             onOpenAlertDistances = { navController.navigate(SettingsSection.ALERT_DISTANCES.route) { launchSingleTop = true } },
                         )

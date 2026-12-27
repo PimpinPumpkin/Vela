@@ -126,45 +126,4 @@ class WazeInsightsClientTest {
         assertEquals("pw123", parsed.password)
         assertEquals("CN+tok", parsed.token)
     }
-
-    @Test fun `parseVerifyEmailResponse and RegisterConnect decode tokens`() {
-        val okStatus = varintField(1, 0L)
-        val ve = tag(1, 2, okStatus) + strField(6, "ver-tok-1") + varintField(8, 6L)
-        val veParsed = WazeInsightsClient.parseVerifyEmailResponse(tag(1001, 2, tag(2453, 2, ve)))
-        assertEquals("ver-tok-1", veParsed.verificationToken)
-        assertEquals(6, veParsed.pinDigits)
-        assertEquals(null, veParsed.failureType)
-
-        val cve = tag(1, 2, okStatus) + strField(4, "u@example.com") + strField(7, "reg-tok-9")
-        val cveParsed = WazeInsightsClient.parseCompleteVerifyEmailResponse(tag(1001, 2, tag(2470, 2, cve)))
-        assertEquals("u@example.com", cveParsed.email)
-        assertEquals("reg-tok-9", cveParsed.registrationToken)
-
-        val rcs = strField(1, "wazer_real") + strField(2, "secret") + strField(7, "u@example.com") + strField(10, "CN+real")
-        val rcParsed = WazeInsightsClient.parseRegisterConnectResponse(tag(1001, 2, tag(2448, 2, rcs)))
-        assertEquals("wazer_real", rcParsed.userName)
-        assertEquals("CN+real", rcParsed.token)
-    }
-
-    @Test fun `encodeCompleteVerifyEmailRequest omits field 2 email_token`() {
-        val bytes = WazeInsightsClient.encodeCompleteVerifyEmailRequest("ver-tok-1", "123456")
-        val expected = strField(1, "ver-tok-1") + strField(3, "123456") + varintField(4, 1L)
-        assertArrayEquals(expected, bytes)
-
-        val veBytes = WazeInsightsClient.encodeVerifyEmailRequest("user@example.com")
-        val expectedVe = strField(3, "user@example.com") +
-            strField(6, "WAZE_UID") +
-            varintField(9, 0L) +
-            varintField(10, 1L) +
-            varintField(11, 1L)
-        assertArrayEquals(expectedVe, veBytes)
-    }
-
-    @Test fun `parseCompleteVerifyEmailResponse accepts status OK even when failure_type 0 is serialized`() {
-        val okStatus = varintField(1, 0L)
-        val cve = tag(1, 2, okStatus) + varintField(2, 0L) + strField(4, "u@example.com") + strField(7, "reg-tok-9")
-        val parsed = WazeInsightsClient.parseCompleteVerifyEmailResponse(tag(1001, 2, tag(2470, 2, cve)))
-        assertEquals(false, parsed.hasStatusError)
-        assertEquals("reg-tok-9", parsed.registrationToken)
-    }
 }

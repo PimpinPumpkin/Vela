@@ -525,7 +525,7 @@ it again without new evidence.
   web endpoint added `hideUserReportsAndWazers: true` on `www.waze.com/live-map/` and
   `embed.waze.com/iframe` alongside reCAPTCHA Enterprise scoring, so Vela switched to Waze's
   regional `InsightsServingExternal/getInsightsTile` gRPC endpoints (`WazeInsightsClient`) using
-  automatic guest provisioning (`Register` command `2219`) or optional verified email sign-in.
+  automatic guest provisioning (`Register` command `2219`, no user login).
   Official government feeds remain, one region at a time (ROADMAP).
 - Live busyness ("busier than usual"). Stripped from every anonymous reply. The typical-week
   bars are all that arrives.

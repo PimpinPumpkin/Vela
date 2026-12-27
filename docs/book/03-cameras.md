@@ -63,8 +63,8 @@ remote settings can replace the servers, change that minute or turn Overpass off
 
 Waze crowd alerts come from Waze's regional mobile gRPC `InsightsServingExternal/getInsightsTile`
 endpoints (`WazeInsightsClient`, discovered per `2°` bucket via `GetEnvironmentDiscovery` using the
-box midpoint) using an automatic guest session or optional email-verified Waze account (available on
-first-run setup under "Use Google" and in Settings > Waze crowd alerts), covering
+box midpoint) using an automatic guest session with no user login (toggled on first-run setup under
+"Use Google" and in Settings > Waze crowd alerts), covering
 police, accidents, hazards, closures, and jams in the view (polled every 45 s while visible or
 navigating) or along the active route corridor (refreshed every 60 s). The browse map draws from zoom 7
 (zoom 6 when a route is active) and declutters same-category badges within 45 m. Requests carry a

@@ -208,14 +208,10 @@ class RoutePreviewCarScreen(
             } else null
             if (box != null && from != null) {
                 val alerts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val list = runCatching {
+                    runCatching {
                         app.vela.core.data.WazePoliceAlerts.fetchInBox(deps.http, box[0], box[1], box[2], box[3])
                             ?.filter { !it.isExpired() && it.category() in allowed }
                     }.getOrNull()
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        app.vela.ui.WazeAlertsPrefs.syncStatusFromClient()
-                    }
-                    list
                 }.orEmpty()
                 app.vela.car.CarBridge.wazePolice.value = alerts
                 var budget = app.vela.core.nav.CameraDetour.MAX_REQUESTS

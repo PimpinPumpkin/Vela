@@ -69,7 +69,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
 | Posted speed limits | Downloaded `.obf` routing region offline, or streamed `maxspeed-overlays` PMTiles online (`StreamedSpeedLimit`) | No | With a downloaded `.obf` region |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
-| Road alerts (police, accidents, hazards, closures, jams) | Waze Insights tile gRPC (`InsightsServingExternal/getInsightsTile` via automatic guest or optional verified Waze email), map display on by default | No | No |
+| Road alerts (police, accidents, hazards, closures, jams) | Waze Insights tile gRPC (`InsightsServingExternal/getInsightsTile` via automatic guest session), map display on by default | No | No |
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
 | Bridge openings (Netherlands) | NDW open data, `planningsfeed_brugopeningen` | No | No |
 | Transit boards and stop icons | Transitous (open GTFS + GTFS-Realtime); a Google-listed stop Transitous does not cover falls back to the stop's Google page | Only as the fallback | Last board seen, cached areas |
@@ -5828,12 +5828,9 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   call carries a random app-generated `installId` UUID (`INSTALLATION-ID` / `ClientInfo` field 17,
   persisted in `vela_waze_auth` and kept across `clear()` until app data is cleared) and a per-process
   `sessionUuid` (field 26); no GPS breadcrumbs, driving speed, search queries, or report submissions
-  are sent. When no Waze account is signed
-  in, Vela provisions a local guest account on `https://rt.waze.com/rtserver/distrib/command` (`Register`
-  element `2219`, `isGuest = true`) automatically; users can also sign in with their own Waze email via a
-  one-time inbox verification code (`VerifyEmailRequest` -> `CompleteVerifyEmailRequest` ->
-  `RegisterConnect`) under Settings > Waze crowd alerts (30 s per-cell cache, credentials kept in
-  `vela_waze_auth` and excluded from `SettingsBackup`). Alerts cover police
+  are sent. Vela provisions a local guest account on `https://rt.waze.com/rtserver/distrib/command`
+  (`Register` element `2219`, `isGuest = true`) automatically, with no user login (30 s per-cell cache,
+  credentials kept in `vela_waze_auth` and excluded from `SettingsBackup`). Alerts cover police
   (splitting camera subtypes), accidents (`ACCIDENT` and `CRASH`), road hazards (including weather,
   blocked lanes, animals, construction, and dedicated pothole matching), road closures, and traffic jams.
   Disabled when `GoogleFree` is on. A zoom floor of `MIN_ZOOM` (z7.0 browsing, z6.0 with an active
@@ -13258,9 +13255,8 @@ Regressing one of these blocks a release.
   (`MapViewModel.TRIP_AUTO_CLEAR`), both on, written on Continue; the second shows only while
   the first is on.
 - While "Use Google" is selected on the same page, `WazeChoices` offers "Show live Waze alerts"
-  (on by default, written to `WazeAlertsPrefs.masterOn` on Continue) plus an optional "Sign in
-  with email" button opening `WazeEmailSignInDialog` (automatic guest remains the default when
-  signed out; "No Google" disables Waze alerts via `NoGoogle`). Installs from before it keep `trip_recording_on` as it was and read
+  (on by default, written to `WazeAlertsPrefs.masterOn` on Continue; "No Google" disables Waze alerts
+  via `NoGoogle`). Installs from before it keep `trip_recording_on` as it was and read
   `trip_auto_clear` as off, so no saved drive is deleted on update. With it on,
   `TripStore.pruneExpired` deletes drives whose file was last written more than
   `TripRetention.KEEP_DAYS` (30) days ago, never the one recording, at launch

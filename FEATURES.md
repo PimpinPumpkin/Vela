@@ -381,8 +381,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   to open as you reach it. From NDW's open road data. On by default.
 - "Waze crowd alerts" draws live police, accident, road hazard (with dedicated pothole badge),
   traffic jam, and closure reports from Waze via read-only S2 grid tile queries with an automatic
-  guest session and random app-generated install ID (or optional email sign-in, with no GPS trail
-  or driving telemetry) across the map, route chooser, road-ahead bar, and Android Auto, with real-time
+  guest session and random app-generated install ID (no user login, no GPS trail, and no driving
+  telemetry) across the map, route chooser, road-ahead bar, and Android Auto, with real-time
   polling, category filters, and per-category spoken navigation warnings. Turning off "Live Waze alerts"
   or enabling "Use Vela without Google" stops all requests to Waze. Map display and road-closure
   voice warnings are on by default; other spoken alert categories are off by default. An opt-in

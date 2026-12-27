@@ -11886,39 +11886,6 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    suspend fun requestWazeEmailCode(email: String): app.vela.core.data.WazeInsightsClient.EmailCodeChallenge =
-        withContext(Dispatchers.IO) {
-            app.vela.core.data.WazeInsightsClient.requestEmailCode(http, email).also {
-                android.util.Log.d(
-                    "VelaWazeAuth",
-                    "requestEmailCode ok=${it.ok} digits=${it.pinDigits} tokLen=${it.verificationToken.length} err=${it.error}",
-                )
-            }
-        }
-
-    suspend fun completeWazeEmailSignIn(
-        verificationToken: String,
-        pinCode: String,
-    ): app.vela.core.data.WazeInsightsClient.AuthResult =
-        withContext(Dispatchers.IO) {
-            val res = app.vela.core.data.WazeInsightsClient.completeEmailSignIn(http, verificationToken, pinCode)
-            android.util.Log.d(
-                "VelaWazeAuth",
-                "completeEmailSignIn ok=${res.ok} userLen=${app.vela.core.data.WazeInsightsClient.username.length} err=${res.error}",
-            )
-            withContext(Dispatchers.Main) {
-                app.vela.ui.WazeAlertsPrefs.syncStatusFromClient()
-                if (res.ok) refreshWazePoliceNow()
-            }
-            res
-        }
-
-    fun signOutWaze() {
-        app.vela.ui.WazeAlertsPrefs.clearAccount(appContext)
-        _state.update { it.copy(wazePolice = emptyList()) }
-        refreshWazePoliceNow()
-    }
-
     private suspend fun fetchWazeAlertsFiltered(
         s: Double,
         w: Double,
@@ -11926,11 +11893,9 @@ class MapViewModel @Inject constructor(
         e: Double,
         allowed: Set<app.vela.core.data.WazeAlertCategory>,
     ): List<app.vela.core.data.WazePoliceAlert>? = withContext(Dispatchers.IO) {
-        val alerts = runCatching {
+        runCatching {
             app.vela.core.data.WazePoliceAlerts.fetchInBox(http, s, w, n, e)?.filter { it.category() in allowed }
         }.getOrNull()
-        withContext(Dispatchers.Main) { app.vela.ui.WazeAlertsPrefs.syncStatusFromClient() }
-        alerts
     }
 
     private fun mergeWazeAlerts(

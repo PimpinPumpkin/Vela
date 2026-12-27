@@ -7,14 +7,10 @@ import app.vela.core.data.WazeInsightsClient
 
 /**
  * Preferences for crowdsourced incident reports from Waze.
- * Supports granular toggles for individual alert categories, spoken warnings, and Waze account session.
+ * Supports granular toggles for individual alert categories and spoken warnings.
  */
 object WazeAlertsPrefs {
     val masterOn = mutableStateOf(true)
-    val wazeSignedIn = mutableStateOf(false)
-    val wazeIsGuest = mutableStateOf(false)
-    val wazeUsername = mutableStateOf("")
-    val wazeLastError = mutableStateOf<String?>(null)
 
     // Category toggles
     val policeOn = mutableStateOf(true)
@@ -48,26 +44,30 @@ object WazeAlertsPrefs {
         jamsWarnOn.value = p.getBoolean(KEY_JAMS_WARN, false)
 
         val auth = authPrefs(context)
-        WazeInsightsClient.configure(
-            username = auth.getString(KEY_WAZE_USER, "") ?: "",
-            password = auth.getString(KEY_WAZE_PASS, "") ?: "",
-            refreshToken = auth.getString(KEY_WAZE_REFRESH, "") ?: "",
-            accessToken = auth.getString(KEY_WAZE_TOKEN, "") ?: "",
-            accessTokenExpiryMs = auth.getLong(KEY_WAZE_TOKEN_EXP, 0L),
-            sessionId = auth.getString(KEY_WAZE_SID, "") ?: "",
-            serverSessionId = auth.getString(KEY_WAZE_SSID, "") ?: "",
-            installId = auth.getString(KEY_WAZE_INSTALL, "") ?: "",
-            isGuest = auth.getBoolean(KEY_WAZE_IS_GUEST, false),
-        )
+        val installId = auth.getString(KEY_WAZE_INSTALL, "") ?: ""
+        if (auth.getBoolean(KEY_WAZE_IS_GUEST, false)) {
+            WazeInsightsClient.configure(
+                username = auth.getString(KEY_WAZE_USER, "") ?: "",
+                password = auth.getString(KEY_WAZE_PASS, "") ?: "",
+                refreshToken = auth.getString(KEY_WAZE_REFRESH, "") ?: "",
+                accessToken = auth.getString(KEY_WAZE_TOKEN, "") ?: "",
+                accessTokenExpiryMs = auth.getLong(KEY_WAZE_TOKEN_EXP, 0L),
+                sessionId = auth.getString(KEY_WAZE_SID, "") ?: "",
+                serverSessionId = auth.getString(KEY_WAZE_SSID, "") ?: "",
+                installId = installId,
+                isGuest = true,
+            )
+        } else {
+            if (auth.all.keys.any { it != KEY_WAZE_INSTALL }) {
+                val ed = auth.edit().clear()
+                if (installId.isNotBlank()) ed.putString(KEY_WAZE_INSTALL, installId)
+                ed.apply()
+            }
+            if (installId.isNotBlank()) {
+                WazeInsightsClient.configure(username = "", password = "", installId = installId, isGuest = false)
+            }
+        }
         WazeInsightsClient.onSessionChanged = { snap -> persistSnapshot(context, snap) }
-        syncStatusFromClient()
-    }
-
-    fun syncStatusFromClient() {
-        wazeSignedIn.value = WazeInsightsClient.hasCredentials() && !WazeInsightsClient.isGuest
-        wazeIsGuest.value = WazeInsightsClient.hasCredentials() && WazeInsightsClient.isGuest
-        wazeUsername.value = WazeInsightsClient.username
-        wazeLastError.value = WazeInsightsClient.lastError
     }
 
     fun persistSnapshot(context: Context, snap: WazeInsightsClient.SessionSnapshot = WazeInsightsClient.snapshot()) {
@@ -82,13 +82,6 @@ object WazeAlertsPrefs {
             .putString(KEY_WAZE_INSTALL, snap.installId)
             .putBoolean(KEY_WAZE_IS_GUEST, snap.isGuest)
             .apply()
-        syncStatusFromClient()
-    }
-
-    fun clearAccount(context: Context) {
-        WazeInsightsClient.clear()
-        authPrefs(context).edit().clear().apply()
-        syncStatusFromClient()
     }
 
     fun setMaster(context: Context, value: Boolean) {

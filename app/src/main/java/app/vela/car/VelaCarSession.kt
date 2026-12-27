@@ -249,11 +249,9 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             return
         }
         val alerts = withContext(Dispatchers.IO) {
-            val list = runCatching {
+            runCatching {
                 app.vela.core.data.WazePoliceAlerts.fetchAlongCorridor(deps.http, poly)?.filter { it.category() in allowed }
             }.getOrNull()
-            withContext(Dispatchers.Main) { app.vela.ui.WazeAlertsPrefs.syncStatusFromClient() }
-            list
         } ?: return
         carWazeLastFetchMs = System.currentTimeMillis()
         val projected = withContext(Dispatchers.Default) {
