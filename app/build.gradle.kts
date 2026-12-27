@@ -302,6 +302,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg) // the transit networks' signs (LineBadges)
 
     // MapLibre Native — the renderer. Only the app module touches it; :core
     // stays UI-agnostic.

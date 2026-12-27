@@ -1035,6 +1035,7 @@
     <string name="transit_min_late">%1$d min late</string>
     <string name="transit_min_early">%1$d min early</string>
     <string name="place_transit_route">Route</string>
+    <string name="place_transit_options">Options</string>
     <string name="place_transit_fewer_transfers">Fewer transfers</string>
     <string name="place_transit_less_walking">Less walking</string>
     <string name="place_transit_bus">Bus</string>

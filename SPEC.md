@@ -6710,7 +6710,9 @@ Density is decided by rank, not by collision. The named numbers are dials (11.5)
   Google's extras lose collision to the open icons.
 - Route preview: the basemap tiers, the open layer, transit icons, stop badges and saved pins
   all hide. The destination draws as its own pin with its name; the flag pin marks only a trip
-  ending at "your location".
+  ending at "your location". A transit trip on the map, picked in the chooser or guided, hides the
+  same (`applyData`'s `previewing`), and the Google places, the traffic controls, the plate and
+  speed cameras and the highlighted lines of other routes with them (`transitTripUp`).
 - Drive navigation: the open layer is fuel only, with no dots, hidden for the first
   `NAV_PLACES_HOLD_MS` (7 s). With "Tap places while driving" on it shows `fuel` and `food` with
   `frank` <= `NAV_DRIVE_BLOCK_TOP` (2).
@@ -10393,7 +10395,26 @@ OpenStreetMap's own station objects decide.
   `BadgeContrast.MIN_RATIO` (1.7, WCAG's contrast formula) against the sheet or an inset row of
   the theme (a white or pale yellow line on the light sheet, a navy or black one on the dark
   sheet), it gets a 1 dp outline in the theme's secondary text color at 70% (issue #888).
-- Mode comes from icon filenames only: mode words in nearby text also occur in place names.
+- A badge row is a list of entries tagged by their first number: 1 a walk, 4 a vehicle icon, 5 a
+  line, 9 a change to the next part of the trip, 10 "or this line". A vehicle icon stands until the
+  next one. `TransitParser.badgeRides` reads the lines that can be taken for each ride this way.
+  When their count and names match the ridden legs, each ride is one `TransitLine`: its colors are
+  the ridden line's, its `name` lists every line, and `choices` holds each with its own color,
+  mode and icon. A row that does not match is clustered by position (`mergeAlternativeLines`).
+- A network's own icon has its country in front (`de-sbahn.png`, `us-ny-mta/A.png`), and the entry
+  carries its address. `networkIcon` is the network's, `lineIcon` a line's whose icon is all its
+  name. Only a `.svg` on `maps.gstatic.com` is taken. The picture loads through the image loader,
+  which keeps it on disk; it is not in the repository, since the signs are trademarks. Until it is
+  in, and for a generic icon, the mode's glyph shows (for `lineIcon`, the name in a badge).
+- `TripLines` draws a trip's lines as Google Maps does. Each ride is a mark and its lines; lines
+  that share a vehicle are joined in one badge with a slanted cut between their colors, and the
+  mark comes again where the vehicle changes. A folded card has one row: every ride keeps its mark,
+  then each gets its first line, then each one more in turn, and what does not fit is left out
+  (`fitLines`). An opened card wraps and shows all. At most 5 rides are drawn, then "+N". A white
+  line is drawn light gray (`#E8EAED`).
+- Mode comes from icon filenames only: mode words in nearby text also occur in place names. A
+  network's own icon counts: `de-sbahn` and `de-db` are trains; `metro`, `underground` and `bart`
+  a subway. A leg is a walk only when it has no icon but a walk's.
 - A ridden leg in Japan has no generic vehicle icon. Its operator icon's path decides:
   `shinkansen` a train, `metro` or `subway` a subway, `jp2ltr` or `jp-jr` a train, any other a
   generic ride, never a walk.
@@ -10413,12 +10434,51 @@ OpenStreetMap's own station objects decide.
   `TRANSIT_MEMO_MS` (2 minutes) while the ends, the time, the vehicles and the preference are the
   same (`transitTrips`): the mode chip's time and the trip list come from one page load. An empty
   answer is never kept, so a failed load can be tried again.
-- In the chooser an expanded row frames its legs; with none expanded the camera frames the
-  trip's own points (start, stops, destination). With the Google-style picker on, the transit
-  tab keeps the classic body under the picker's header.
+- The chooser picks a trip as soon as the list is in: the first that rides something, else the
+  first (`TransitOrder.pick`), in the order the source gave. The picked trip is drawn and framed,
+  and the list renders flat divider-separated rows with compact line badges and bold duration on
+  top, the time window and live status on the second line, and frequency plus boarding station on
+  the third (no Start button on the list). Tapping any trip in the list draws that trip on the map
+  and opens its dedicated route detail view (`transitDetail` in `MapUiState`), replacing the list,
+  mode tabs, filter menus and top endpoints card until closed or backed out of. While the list
+  loads the camera frames the trip's own points, as in every mode (10.2, Framing a trip). With the
+  Google-style picker on, the transit tab keeps the classic body under the picker's header.
+- The transit route detail view (`TransitTimeline`) shows the trip's full `TripLines` summary and a
+  close button in its header, a sticky bottom bar with the Start button on the left and arrival
+  time plus duration on the right (the same Start bar shows when the detail sheet is minimized),
+  and a vertical timeline in the body: an origin node (`TransitTimelinePlan.showOriginRow`), dotted
+  walk legs that expand to turn-by-turn walk steps, bold colored vertical ride bars in each line's
+  color topped by a circular vehicle or network badge at the boarding station with the line pill,
+  headsign and departure time, an expandable intermediate stops section with dots marked along the
+  colored bar, a hollow alighting dot at the bar's rounded end, a red destination pin, service
+  alerts and tickets/agency info. In portrait the detail body rests at 46% of screen height and
+  drags up to 78% (since the top endpoints card is hidden) or down to its minimized Start bar.
+- Active transit guidance (`TransitNavSheet`) stays in the same draggable vertical timeline sheet
+  with live GPS tracking from `TransitProgress.ridePosition`: completed legs and passed stops dim
+  along the colored bar, the active ride opens its stop list with a live location dot moving along
+  the bar at or between stations, and `TransitProgress.locateForwardLeg` catches up onto a later
+  ride if GPS returns mid-trip. The bottom bar puts End (or Done) on the left and arrival time plus
+  duration on the right, with no manual Back/Next stepper; dismissing slides the sheet off-screen
+  before clearing `transitNav` so browse-map controls never appear over the exiting timeline. One
+  stop before alighting, the foreground `TransitGuideService` heads-up notification and voice alert
+  warn the rider to get off.
+- The drawn trip names its stops (`vela-transit-prev-names`) and carries each ride's line name on a
+  pill in the line's color at the middle of its path (`vela-transit-prev-badges`), both placed
+  before every other label (`MapLayerOrder.transitTrip`). The stops to get on and off at are named
+  at every zoom, the ones a ride passes from z12 for rail and z14 for a bus
+  (`TRANSIT_PREV_PASS_RAIL_ZOOM`, `TRANSIT_PREV_PASS_BUS_ZOOM`). Rail names place before bus names.
+  Two stops of one name within `TRANSIT_PREV_SAME_STOP_M` (400 m) share a label: a transfer. A
+  name goes on the side of its stop toward the middle of the trip (`vela-transit-prev-names-e` for
+  the right half), since the camera frames the trip and a name pointing out of it is cut off.
+- In portrait the transit body rests at `TRANSIT_REST_SHARE` (0.3) of the screen's height, under
+  the 0.58 the other modes open to, so the drawn trip shows above it. A pull up opens it to the
+  full height and a pull down folds it to its bar: a flick goes to the next height its way, a slow
+  release to the nearest (`directionsDetent`). The time and the options are one row of two menus
+  (`MenuChip`): the time chip shows the pick, a date chip joins it for "Depart at" and "Arrive by",
+  and the options chip names the vehicles and the route preference that are set.
 - The preview draws a ride along its real path where one is known, else straight lines through
   its stops, and a walk along the open router's foot route between its two ends, else a straight
-  line. Paths are looked up when a trip is expanded (the walks first, at most four of 40 m or more,
+  line. Paths are looked up when a trip is picked (the walks first, at most four of 40 m or more,
   then at most five rides; never offline or on a constrained link) and held in
   `ui/map/TransitShapes`. A walk's path starts and ends at the leg's own ends (the trip's start or
   end, or the stop), joined to where the router's line begins and ends. `Transitous.legShape` takes the open

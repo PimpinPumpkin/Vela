@@ -353,9 +353,17 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Trips with departure and arrival times, lines in agency colors, walks, a countdown and live
   delays.
-- Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
-  or less walking.
-- Expand a trip for each leg's stops, times, alerts and fare, drawn on the map along its real track.
+- The best trip is picked and drawn on the map along its real track as soon as the list is in. Tap
+  another to draw that one.
+- When several lines make the same ride, each shows in its own color behind the sign of its
+  network: the S-Bahn's S, the U-Bahn's U, the Underground's roundel, or the vehicle's icon.
+- Tap a trip to open its route detail view: a vertical timeline with dotted walks, colored bars for
+  each ride with its network badge, expandable stops along the bar, live departure times, alerts,
+  fare and a Start button at the bottom.
+- A trip on the map stands alone: its lines with their badges, the names of its stops and the place
+  you are going to, with places, other stops and cameras out of the way.
+- One menu for Leave now, Depart at, Arrive by and Last available, and one for preferred vehicles,
+  fewer transfers or less walking. The sheet rests low, with the trip in sight on the map above it.
 - A walk leg expands to turn-by-turn walking directions.
 - Start a trip for a leg-by-leg guide that speaks each leg and moves on at its end. It keeps going
   in a pocket, with the leg and the stops left in a notification and a heads-up at the stop before

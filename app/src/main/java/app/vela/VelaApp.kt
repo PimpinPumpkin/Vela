@@ -46,6 +46,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // A picture on disk is served as it is: Google's photo URLs name one fixed image, and with
         // HTTP freshness rules every reopen and repeated tile went back to Google.
         .respectCacheHeaders(false)
+        .components { add(coil.decode.SvgDecoder.Factory()) }
         .memoryCache {
             coil.memory.MemoryCache.Builder(this)
                 .maxSizeBytes(if (app.vela.ui.MemoryPressure.lowRam) 16 * 1024 * 1024 else 48 * 1024 * 1024)

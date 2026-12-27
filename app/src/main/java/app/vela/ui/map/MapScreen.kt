@@ -114,8 +114,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.calculateTargetValue
-import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -172,6 +170,8 @@ import app.vela.ui.StatusText
 import app.vela.ui.Traffic
 import app.vela.ui.place.DirectionsPanel
 import app.vela.ui.place.PlaceSheet
+import app.vela.ui.place.SheetRelease
+import app.vela.ui.place.panelSpring
 import app.vela.ui.place.atWidth
 import app.vela.ui.place.sheetDragGestures
 import app.vela.ui.search.SearchBar
@@ -719,6 +719,7 @@ fun MapScreen(
             state.navigating && state.results.isNotEmpty() -> vm.clearSearch()
             state.navigating && navSearchOpen -> { navSearchOpen = false; focusManager.clearFocus() }
             state.navigating -> confirmEndNav = true
+            state.transitDetail != null -> vm.closeTransitDetail()
             state.directionsOpen || state.activeRoute != null || state.routes.isNotEmpty() ||
                 state.transit.isNotEmpty() || state.transitLoading -> vm.clearRoute()
             state.selected != null -> vm.clearSelection()
@@ -1391,9 +1392,10 @@ fun MapScreen(
                     // Directions mode: the search bar swaps for the Google-style endpoints card
                     // (origin / stops / destination, swap, back) — the rows that used to sit in
                     // the bottom chooser. Hidden while the search overlay is up (picking an
-                    // origin/stop runs the normal search page) and while the steps preview or
-                    // stops editor own the screen.
-                    if (state.directionsOpen && !searchOpen && state.pickOnMap == null && !state.showSteps && !state.editingStops) {
+                    // origin/stop runs the normal search page), while a transit trip's detail view
+                    // owns the sheet, and while the steps preview or stops editor own the screen.
+                    LaunchedEffect(state.transitDetail != null) { if (state.transitDetail != null) topCardBottomPx = 0 }
+                    if (state.directionsOpen && state.transitDetail == null && !searchOpen && state.pickOnMap == null && !state.showSteps && !state.editingStops) {
                         app.vela.ui.place.RouteTopCard(
                             // Landscape: capped to the side-panel width and start-aligned, so the
                             // card sits ABOVE the chooser in the left column instead of spanning
@@ -2134,18 +2136,12 @@ fun MapScreen(
 
         }
 
-        // Transit step-by-step guidance (Moovit-style) — a BOTTOM PANE since 2026-08-08 (issue
-        // #232): the map above it shows the drawn itinerary with the camera framing the guided leg.
-        app.vela.ui.SheetTransition(
-            targetState = state.transitNav,
-            contentKey = { it != null },
-            animateContent = { it != null },
-            onBack = if (state.transitNav != null && !state.areaPicking) vm::endTransitNav else null,
-        ) { tn ->
-            if (tn != null) app.vela.ui.place.TransitNavSheet(
+        // Transit live guidance: stays in the same vertical timeline sheet and slides smoothly
+        // off-screen before clearing state.transitNav so browse-map buttons never pop on top.
+        state.transitNav?.let { tn ->
+            app.vela.ui.place.TransitNavSheet(
                 nav = tn,
-                onNext = vm::advanceTransitNav,
-                onBack = vm::backTransitNav,
+                myLocation = state.myLocation,
                 onEnd = vm::endTransitNav,
                 onWalkDirections = vm::walkDirections,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -2376,7 +2372,7 @@ fun MapScreen(
             // and a map-style button beside a route list is noise.
             // Not in driving mode either (issue #727): the mode's X is the way back to this button.
             if (app.vela.ui.LayersButton.on.value && !searchOpen && !state.directionsOpen && !state.areaPicking &&
-                !state.navigating && !state.replaying && !app.vela.ui.DrivingMode.on.value &&
+                !state.navigating && state.transitNav == null && !state.replaying && !app.vela.ui.DrivingMode.on.value &&
                 (!resultsShown || landscapeChrome) &&
                 clearOfPlaceSheet
             ) {
@@ -2612,7 +2608,7 @@ private fun displayedPlaces(state: MapUiState): List<Place> = when {
  *  replay own the map. Used by BOTH the marker upload and the tap handler, so the
  *  AMBIENT_INDEX_PROP a tap reports always indexes THIS list. */
 private fun ambientShownOf(state: MapUiState): List<Place> =
-    if (state.results.isEmpty() && !state.navigating && !state.replaying && state.activeRoute == null) {
+    if (!transitTripUp(state) && state.results.isEmpty() && !state.navigating && !state.replaying && state.activeRoute == null) {
         val sel = state.selected
         val shown = if (sel == null) state.ambientPois else state.ambientPois.filterNot {
             it.name.equals(sel.name, ignoreCase = true) && it.location.distanceTo(sel.location) < 150.0
@@ -2622,6 +2618,14 @@ private fun ambientShownOf(state: MapUiState): List<Place> =
     } else {
         emptyList()
     }
+
+/** A transit trip owns the map: picked in the chooser, or guided. Like a drive's route preview it
+ *  stands alone, and the drive's own marks (signals, cameras) and the other lines go too. */
+private fun transitTripUp(state: MapUiState): Boolean = state.transitNav != null ||
+    (
+        state.directionsOpen && !state.navigating && !state.replaying && state.transitPreview != null &&
+            state.travelMode == app.vela.core.model.TravelMode.TRANSIT
+        )
 
 // The layer's icon size and collision order read the prominence each place was PAINTED with, the
 // same value the view model ranked and capped on (AmbientStability), so a refined pool cannot
@@ -2802,17 +2806,15 @@ private fun SearchResults(
     val resultsLandscape = LocalConfiguration.current.screenWidthDp > screenH
     val expL = if (resultsLandscape) minOf(screenH * 0.82f, maxOf(screenH - 104f, screenH * 0.55f)) else screenH * 0.82f
     val listH = remember { Animatable(if (collapsed) 0f else if (expanded) expL else peekL) }
-    val resultsSettleSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
     // Dropping to the bar GLIDES on a soft spring — at the settle stiffness the pan-triggered
     // drop read as an abrupt blink (user 2026-07-10). Growing keeps the quicker settle so taps
     // feel responsive.
     val resultsGlideSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 140f) }
-    val resultsDecay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
     // expL/peekL in the keys via screenH: rotation kept the other orientation's height (same
     // stale-geometry trap the place sheet had - user 2026-07-23), so re-snap on a geometry change.
     LaunchedEffect(collapsed, expanded, screenH) {
         val target = if (collapsed) 0f else if (expanded) expL else peekL
-        if (listH.targetValue != target) listH.animateTo(target, if (target == 0f) resultsGlideSpec else resultsSettleSpec)
+        if (listH.targetValue != target) listH.animateTo(target, if (target == 0f) resultsGlideSpec else panelSpring)
     }
     // Map grabbed: glide the OPEN list down to zero and only then flip collapsed — the same
     // order the drag path uses. Flipping first unmounts the list mid-drop (the visible "pop").
@@ -2838,22 +2840,8 @@ private fun SearchResults(
         sheetScope.launch { listH.snapTo((listH.value - dyDp).coerceIn(0f, expL)) }
     }
     fun settleList(velocityPxPerSec: Float) {
-        val vDp = with(density) { velocityPxPerSec.toDp().value }
-        val naturalEnd = resultsDecay.calculateTargetValue(listH.value, -vDp)
-        // Flick = commit at least one detent in the flick's direction (the place sheet's
-        // grammar; the pure projection made short flicks feel dead - user 2026-07-11).
-        val detents = listOf(0f, peekL, expL)
-        val target = when {
-            vDp < -app.vela.ui.place.FLING_COMMIT_DPS -> {
-                val up = detents.filter { it > listH.value + 1f }
-                maxOf(up.minOrNull() ?: expL, up.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: expL)
-            }
-            vDp > app.vela.ui.place.FLING_COMMIT_DPS -> {
-                val down = detents.filter { it < listH.value - 1f }
-                minOf(down.maxOrNull() ?: 0f, down.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: 0f)
-            }
-            else -> detents.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: peekL
-        }
+        val release = SheetRelease(listH, velocityPxPerSec, density.density)
+        val target = release.target(0f, peekL, expL)
         sheetScope.launch {
             // States first for peek/expanded so everything keyed on them stays honest; the
             // MINIMIZED flip waits until the list has ridden down to zero (see above).
@@ -2861,18 +2849,7 @@ private fun SearchResults(
                 if (isCollapsed.value) expand.value()
                 setExpanded.value(target == expL)
             }
-            val towardTarget = (naturalEnd - listH.value) * (target - listH.value) > 0f
-            if (towardTarget && kotlin.math.abs(naturalEnd - listH.value) >= kotlin.math.abs(target - listH.value)) {
-                try {
-                    listH.updateBounds(lowerBound = minOf(listH.value, target), upperBound = maxOf(listH.value, target))
-                    listH.animateDecay(-vDp, resultsDecay)
-                } finally {
-                    listH.updateBounds(lowerBound = null, upperBound = null)
-                }
-                if (kotlin.math.abs(listH.value - target) > 0.5f) listH.animateTo(target, resultsSettleSpec)
-            } else {
-                listH.animateTo(target, resultsSettleSpec, initialVelocity = -vDp)
-            }
+            release.animateTo(target)
             if (target == 0f && !isCollapsed.value) minimize.value()
         }
     }
@@ -3745,6 +3722,7 @@ private fun MapSurface(
     // orange and red read as traffic (user 2026-10-02).
     val nonTransitRouteUp = (state.directionsOpen || state.navigating) &&
         state.travelMode != app.vela.core.model.TravelMode.TRANSIT && state.activeRoute != null
+    val transitTrip = transitTripUp(state)
     VelaMapView(
         styleUri = mapStyleUri,
         myLocation = state.myLocation,
@@ -3906,12 +3884,12 @@ private fun MapSurface(
         // DirectionsParser.parseTrafficSpans); the whole-map overlay stays off unless
         // the user explicitly enables it in Settings → Map.
         trafficOn = Traffic.on.value,
-        transitOn = app.vela.ui.TransitLayer.on.value && !nonTransitRouteUp,
+        transitOn = app.vela.ui.TransitLayer.on.value && !nonTransitRouteUp && !transitTrip,
         transitMetro = app.vela.ui.TransitLayer.metro.value,
         transitTrains = app.vela.ui.TransitLayer.trains.value,
         // Off while a non-transit route is on screen (chooser or drive): in a big city the colored
         // rail lines buried the route, and their orange and red read as traffic (user 2026-10-02).
-        transitLines = if (nonTransitRouteUp) emptyList() else state.transitLines,
+        transitLines = if (nonTransitRouteUp || transitTrip) emptyList() else state.transitLines,
         satelliteOn = app.vela.ui.SatelliteLayer.on.value,
         satDeep = state.satDeep,
         topographyOn = app.vela.ui.Topography.on.value,
@@ -4000,9 +3978,9 @@ private fun MapSurface(
         onRoadLimitKmh = vm::onOverlayRoadLimit,
         speedOverlayOn = speedOverlayArmed, // motion-armed with hysteresis - NEVER on the parked browse map
 
-        trafficControls = state.trafficControls,
-        flockCameras = state.flockCameras,
-        speedCameras = state.speedCameras,
+        trafficControls = if (transitTrip) emptyList() else state.trafficControls,
+        flockCameras = if (transitTrip) emptyList() else state.flockCameras,
+        speedCameras = if (transitTrip) emptyList() else state.speedCameras,
         // Hide the tapped stop's own badge while it is selected - the red selected-place pin
         // drops at the same coordinate and the two bus glyphs stacked read as a glitch
         // (user 2026-07-13). Structural list equality keeps the identity gate quiet.
@@ -4052,10 +4030,15 @@ private fun BoxScope.ClassicDirectionsHost(
     onTopPx: (Int) -> Unit,
 ) {
     val ctx = LocalContext.current
+    val originLabel = if (state.directionsReversed) (state.selected?.name ?: stringResource(R.string.mapscreen_place))
+    else (state.directionsOrigin?.name ?: stringResource(R.string.mapscreen_your_location))
+    val originIsMe = !state.directionsReversed && state.directionsOrigin == null
     val destLabel = if (state.directionsReversed) (state.directionsOrigin?.name ?: stringResource(R.string.mapscreen_your_location))
     else (state.selected?.name ?: stringResource(R.string.mapscreen_destination))
     DirectionsPanel(
         onShowTraffic = if (app.vela.ui.RouteTrafficOnTap.on.value && !state.routeTrafficRequested && !app.vela.ui.GoogleFree.on.value && state.travelMode != app.vela.core.model.TravelMode.WALK) vm::requestRouteTraffic else null,
+        originName = originLabel,
+        originIsMe = originIsMe,
         destinationName = destLabel,
         currentMode = state.travelMode,
         routes = state.routes,
@@ -4079,7 +4062,10 @@ private fun BoxScope.ClassicDirectionsHost(
         onSearchAlongRoute = vm::searchAlongRoute,
         onWalkDirections = vm::walkDirections,
         onStartTransit = vm::startTransitNav,
-        onTransitPreview = vm::onTransitRowExpanded,
+        transitPicked = state.transitPreview,
+        transitDetail = state.transitDetail,
+        onOpenTransitDetail = vm::openTransitDetail,
+        onCloseTransitDetail = vm::closeTransitDetail,
         onTimeSelected = vm::setDirectionsTime,
         transitPrefer = state.transitPrefer,
         onTransitPrefer = vm::setTransitPrefer,

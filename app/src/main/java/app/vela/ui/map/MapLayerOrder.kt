@@ -406,6 +406,9 @@ object MapLayerOrder {
 
     fun transitLabels(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
 
+    /** A drawn transit trip's stop names and line badges: over every label, so they are placed first. */
+    fun transitTrip(): Slot = Slot.Top
+
     /** The imagery: above the roads and buildings, where the basemap's geometry ends. */
     fun satellite(stack: LayerStack): Slot =
         stack.topIn(GEOMETRY)?.let { Slot.Above(it) }

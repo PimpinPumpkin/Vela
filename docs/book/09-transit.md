@@ -11,13 +11,22 @@ and its buttons: stops already passed are gray, live times are green or red, can
 struck through. Tap a stop there to open its board.
 
 Directions in transit mode list trips with their times, lines and walks. A trip's card shows
-its first four lines and a count of the rest. Chips set the time
-(Leave now, Depart at, Arrive by, Last available), the vehicles to prefer, and fewer transfers
-or less walking. When no trip is found the list says so, and nothing else covers the map. A picked time is kept while the sheet is swiped down and back, until its time
-has passed or another destination is chosen. Expanding a trip draws it on the map, and it stays
-expanded while the sheet is swiped down and back. Starting it opens a pane that guides you
-leg by leg, speaks each one and moves on when you reach a leg's end; the last card's button
-reads Done and closes the pane.
+its first four lines and a count of the rest. Two menus over the list set the time (Leave now,
+Depart at, Arrive by, Last available) and the options: the vehicles to prefer, and fewer
+transfers or less walking. The sheet rests low enough to leave the trip on the map in sight;
+pull it up for the whole list. When no trip is found the list says so, and nothing else covers
+the map. A picked time is kept while the sheet is swiped down and back, until its time
+has passed or another destination is chosen. The best trip is picked by itself and drawn on the
+map. Tapping any trip in the list draws that trip and opens its dedicated route detail view, hiding
+the top endpoints card so the map stays clear above a vertical timeline: dotted walk legs that
+expand to turn-by-turn steps, thick colored vertical bars for each ride topped by its network or
+vehicle badge, expandable intermediate stops marked along the bar, a hollow dot where you get off,
+a destination pin and a sticky Start bar at the bottom. Closing it or pressing Back returns to the
+trip list. Starting a trip from the detail view stays in the same vertical timeline sheet: completed legs and
+passed stops dim as GPS moves through the trip, a live location dot rides along the colored bar
+between stations, legs advance automatically (including catching up if GPS returns mid-ride), and
+the foreground notification and voice prompt warn you one stop before you get off. Drag the sheet
+up to read the whole trip or down to peek the map, and tap End (or Done on arrival) to close it.
 
 "Highlight transit lines" draws rail lines in their own colors. With no connection, a stop whose
 board you opened before still shows it, marked with when it was last seen.
@@ -460,8 +469,13 @@ The address is the calibration field `transitPageUrl`.
 - The vehicle type comes from icon file names only, because a stop name can contain "bus". Where
   a leg has only an operator icon, as in Japan, its path decides: JR and the lettered lines are
   trains, a `metro` or `subway` operator is a subway.
-- Interchangeable lines on one direct ride (S1, S11, S12) merge into one badge, so the trip does
-  not read as two transfers.
+- Interchangeable lines on one direct ride (S1, S11, S12) are one badge with each line in its own
+  color, so the trip does not read as two transfers. The reply marks them: entry 10 between two
+  lines means "or", entry 9 means a change. Where the choice is between kinds of train, a regional
+  train or the S-Bahn, each kind has its own mark and badge. The mark is the network's own sign
+  (the S-Bahn's S, the Underground's roundel, New York's line bullets), loaded from the address in
+  the reply, and Vela's glyph for a vehicle without one. A folded card keeps to one row and leaves
+  out the lines that do not fit, the way Google Maps does. The opened card lists all of them.
 
 A walk leg's steps come from the walk router when the leg is opened.
 
@@ -510,10 +524,18 @@ any station that takes returns will do.
 
 ### The trip on the map
 
-Expanding a trip draws its rides in the agency's color (blue when there is none), its stops as
+The map always has one trip of the list on it. `TransitOrder.pick` takes the first trip that
+rides something when the answer arrives, or the first trip when all of them are walks, and
+opening another card moves the pick there.
+
+The picked trip draws its rides in the agency's color (blue when there is none), its stops as
 ringed white dots and its walks as dotted gray links, under the map labels. A bike-share ride
 draws along its own path, teal when its system gives no color, with dots at its two stations.
-The camera frames the expanded trip's legs, or with none expanded every trip's points. In
+Each ride has its line's badge at its middle. The stops where you get on, change and get off are
+named at every zoom, and the stops a train passes join them from zoom 12, a bus's from zoom 14.
+Everything else steps aside while a trip is drawn, in the chooser and during its guidance: places,
+other stops, signals, cameras and the highlighted lines of other routes.
+The camera frames the picked trip's legs, and the trip's own ends while the list loads. In
 landscape the frame sits beside the side panel, not under it.
 
 The planner's trips carry their own paths. Google's have stops and no track, so a ride first

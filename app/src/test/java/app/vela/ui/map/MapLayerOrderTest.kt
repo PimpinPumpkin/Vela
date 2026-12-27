@@ -236,6 +236,7 @@ class MapLayerOrderTest {
                 paint = MapLayerOrder.Slot.Above("vela-paint-$p")
             }
             for (p in listOf("walk", "ride", "stops")) below("vela-transit-prev-$p", if (p == "stops") "circle" else "line", MapLayerOrder.ROUTE)
+            for (p in listOf("names", "names-e", "badges")) place(L("vela-transit-prev-$p", "symbol"), MapLayerOrder.transitTrip())
             if (has("vela-sat")) above("vela-sat-deep", "raster", "vela-sat")
             return this
         }

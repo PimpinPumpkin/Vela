@@ -974,6 +974,13 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Transit
 
+- The best transit trip picked and drawn by itself (SPEC 8, `TransitOrder.pick`): seen on an
+  emulator in San Francisco. On a phone, and with D-pad focus on the folded card's Start button.
+- A transit trip alone on the map with its stop names and line badges (SPEC 8,
+  `vela-transit-prev-names`): seen on an emulator in San Francisco. On a phone, on the satellite
+  map, and a trip with a change between a train and a bus.
+- The transit sheet's resting height and its two menus (SPEC 8, `TRANSIT_REST_SHARE`): seen on an
+  emulator. On a phone, with large fonts, on a small screen and with a D-pad in both menus.
 - One row per run on a station board that two feeds list (dial `departureTwins`, on; SPEC 8,
   Stops and boards): Prague's main station listed each train twice ("S9 (Os 9129)" and "S9"),
   Vienna's "EC 203" and "IC 203 Danubius". Unit tests. Not yet seen on a phone: Prague's and
