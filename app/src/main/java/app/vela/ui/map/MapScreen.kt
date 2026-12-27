@@ -6819,7 +6819,7 @@ private fun RoadPillText(name: String, drive: Boolean) {
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
     // In a drive Google's smaller, tighter name.
-    val style = if (google) MaterialTheme.typography.labelLarge.copy(fontSize = 15.4.sp, lineHeight = 20.sp, letterSpacing = (-0.045).em)
+    val style = if (google) MaterialTheme.typography.labelLarge.copy(fontSize = 15.4.sp, lineHeight = 20.sp, letterSpacing = (-0.025).em)
         else MaterialTheme.typography.titleMedium
     // Its height (the tallest at this density and font scale) is what the drive camera leaves
     // under the arrow for it.
@@ -6839,7 +6839,7 @@ private fun RoadPillText(name: String, drive: Boolean) {
         modifier = Modifier
             .onSizeChanged { NavChromeEdges.pill(it.height, pillKey); NavChromeEdges.pillWidthPx = it.width }
             .then(if (google) Modifier.background(if (night) ROAD_PILL_BLUE else Color.White) else Modifier)
-            .padding(if (google) PaddingValues(start = 9.5.dp, top = 3.5.dp, end = 10.dp, bottom = 3.5.dp) else PaddingValues(horizontal = 14.dp, vertical = 6.dp)),
+            .padding(if (google) PaddingValues(start = 9.dp, top = 3.5.dp, end = 9.dp, bottom = 3.5.dp) else PaddingValues(horizontal = 14.dp, vertical = 6.dp)),
     )
 }
 

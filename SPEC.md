@@ -5813,7 +5813,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   its 55 px red field (0.09) inside a dark red line about 2.5 px wide (0.04). Vela's light housing
   and stop field are 16 dp (`TURN_CARD_GLYPH_DP`, 0.84 of the pill; `turnCardGlyphDp` tries another
   size over adb) with rings in those proportions on top, so the whole sign is about 20 dp. The name is in the system's
-  medium face, 16.8 dp, at most 12 em a line. Every size is given at `TURN_CARD_SCALE` (1.3, dial `turnCardScale`). The
+  medium face, 17.3 dp, its street word short as Google writes it ("5th St"), at most 12 em a line. Every size is given at `TURN_CARD_SCALE` (1.3, dial `turnCardScale`). The
   shadow's room does not scale, so the layer's offsets still put the tip on the corner. The frame
   is white on a light map and `#E6F8FD` on a dark one, with Google's faint dark rim: a shadow of
   black at 50%, blurred 3 dp and 1.5 dp down (`TURN_CARD_SHADOW_DP`). Beside Google's frame the map

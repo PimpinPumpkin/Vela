@@ -38,7 +38,7 @@ private const val TURN_CARD_RADIUS_DP = 15f
 private const val TURN_CARD_EDGE_DP = 2f
 /** From the box's edge to the name. */
 private const val TURN_CARD_SIDE_DP = 12.2f
-private const val TURN_CARD_TEXT_DP = 16.8f
+private const val TURN_CARD_TEXT_DP = 17.3f
 /** The sign's tile past the name's panel, and the sign's middle from where the panel ends. */
 private const val TURN_CARD_TILE_DP = 36f
 private const val TURN_CARD_SIGN_DP = 16f
