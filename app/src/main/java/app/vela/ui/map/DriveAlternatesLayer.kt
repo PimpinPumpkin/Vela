@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.res.ResourcesCompat
 import app.vela.R
 import app.vela.core.model.LatLng
 import app.vela.core.nav.LiveAlternates
@@ -66,6 +67,7 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
         val m = map ?: return@LaunchedEffect
         val st = style ?: return@LaunchedEffect
         runCatching { walkLines(st, shown?.takeIf { it.onFoot }) }
+        runCatching { driveAlternateWidths(st, shown != null) }
         if (shown == null) {
             runCatching { RouteBubblesLayer.clear(st, SEATS) }
             return@LaunchedEffect
@@ -88,14 +90,16 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
             RouteBubble(i, places[i].spots.firstOrNull()?.at ?: o.route.polyline.first(), otherText(context, o.moreS), selected = false, drive = true)
         }
         val named = plain.map { b -> places[b.index].road?.let { b.copy(label = it, sub = b.label) } ?: b }
-        val plainFaces = plain.map { RouteBubblesLayer.Face(it, d) }
-        val namedFaces = named.map { RouteBubblesLayer.Face(it, d) }
+        val font = runCatching { ResourcesCompat.getFont(context, R.font.google_sans_flex) }.getOrNull()
+        val plainFaces = plain.map { RouteBubblesLayer.Face(it, d, font) }
+        val namedFaces = named.map { RouteBubblesLayer.Face(it, d, font) }
         var bubbles = plain
         var faces = plainFaces
         val states = Array(plain.size) { DriveBubbleState(shown = false, goneAtMs = Long.MIN_VALUE / 2) }
         // Where each stands: its point and its tail's corner, and the zoom it was put there at.
         val fits = arrayOfNulls<Pair<LatLng, TailCorner>>(plain.size)
         val fitZoom = DoubleArray(plain.size)
+        val sizes = FloatArray(plain.size) { 1f }
         var last: CameraPosition? = null
         var lastMs = 0L
         var first = true
@@ -122,6 +126,7 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
                 faces = if (range == BubbleRange.NEAR) namedFaces else plainFaces
                 // Meters in a dp at this zoom, for the lead along the line.
                 val metersPerDp = 78_271.5 * kotlin.math.cos(Math.toRadians(cam.target?.latitude ?: 0.0)) / Math.pow(2.0, cam.zoom)
+                val middleY = cam.target?.let { m.projection.toScreenLocation(it).y } ?: (m.height / 2f)
                 for (i in bubbles.indices) {
                     val place = places[i]
                     if (place.spots.isEmpty()) continue
@@ -146,12 +151,15 @@ internal fun DriveAlternatesEffect(map: MapLibreMap?, style: Style?, driving: Bo
                         fits[i] = to
                         if (next.shown) boxes += to.second.box(px(to.first), faces[i].w.toFloat(), faces[i].h.toFloat())
                     }
+                    fits[i]?.takeIf { states[i].shown }?.let { drawnSize(px(it.first).y, middleY, m.height, cam.tilt) }?.let {
+                        if (it != sizes[i]) { sizes[i] = it; changed = true }
+                    }
                 }
                 if (changed) {
                     first = false
                     RouteBubblesLayer.draw(
                         st, bubbles.indices.filter { states[it].shown && fits[it] != null }
-                            .map { i -> RouteBubblesLayer.Placed(bubbles[i], faces[i], fits[i]!!.first, fits[i]!!.second) },
+                            .map { i -> RouteBubblesLayer.Placed(bubbles[i], faces[i], fits[i]!!.first, fits[i]!!.second, sizes[i]) },
                         dark, SEATS,
                     )
                 }
@@ -169,7 +177,7 @@ private class Place(val spots: List<LiveAlternates.Spot>, val side: Int, val roa
 internal fun otherMinutes(moreS: Double): Int = (abs(moreS) / 60.0).toInt()
 
 private fun otherText(context: android.content.Context, moreS: Double): String = when (val min = otherMinutes(moreS)) {
-    0 -> context.getString(R.string.exp_chooser_alts_same)
+    0 -> context.getString(R.string.route_other_same)
     else -> context.getString(if (moreS < 0) R.string.route_other_faster else R.string.route_other_slower, min)
 }
 

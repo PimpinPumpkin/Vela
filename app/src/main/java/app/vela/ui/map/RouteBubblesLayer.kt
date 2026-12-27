@@ -128,6 +128,7 @@ internal object RouteBubblesLayer {
     const val LAYER = "vela-route-bubbles"
     private const val CORNER_PROP = "corner"
     private const val IMAGE_PROP = "img"
+    private const val SIZE_PROP = "size"
 
     private const val BODY_DP = 28f
     private const val SUB_ROOM_DP = 14f
@@ -158,8 +159,8 @@ internal object RouteBubblesLayer {
     private var imagesOn: Style? = null
     private val images = LinkedHashSet<String>()
 
-    /** A bubble with its place. */
-    class Placed(val bubble: RouteBubble, val face: Face, val at: LatLng, val corner: TailCorner)
+    /** A bubble with its place; [size] makes up for the map drawing far symbols smaller. */
+    class Placed(val bubble: RouteBubble, val face: Face, val at: LatLng, val corner: TailCorner, val size: Float = 1f)
 
     fun apply(
         context: Context, map: MapLibreMap?, style: Style, bubbles: List<RouteBubble>,
@@ -193,6 +194,7 @@ internal object RouteBubblesLayer {
             Feature.fromGeometry(Point.fromLngLat(at.lng, at.lat)).apply {
                 addStringProperty(IMAGE_PROP, id)
                 addStringProperty(CORNER_PROP, corner.name)
+                if (p.size != 1f) addNumberProperty(SIZE_PROP, p.size)
                 addNumberProperty("order", if (b.selected) 1 else 0)
                 addNumberProperty(ALT_INDEX_PROP, b.index)
             }
@@ -210,6 +212,7 @@ internal object RouteBubblesLayer {
 
     private fun layer() = SymbolLayer(LAYER, SRC).withProperties(
         PropertyFactory.iconImage(Expression.get(IMAGE_PROP)),
+        PropertyFactory.iconSize(Expression.coalesce(Expression.get(SIZE_PROP), Expression.literal(1f))),
         PropertyFactory.iconAnchor(
             Expression.match(
                 Expression.get(CORNER_PROP), Expression.literal(Property.ICON_ANCHOR_BOTTOM_RIGHT),
@@ -265,20 +268,21 @@ internal object RouteBubblesLayer {
     }
 
     /** One bubble's words, measured once for its size and drawn for the corner it gets. */
-    internal class Face(private val b: RouteBubble, private val d: Float) {
+    internal class Face(private val b: RouteBubble, private val d: Float, driveFont: Typeface? = null) {
         private val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         private val time = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = if (b.drive) medium else bold
+            typeface = if (b.drive) driveFont ?: Typeface.DEFAULT else bold
             textSize = (if (b.drive) DRIVE_TEXT_DP else TEXT_DP) * d
+            if (b.drive) fontVariationSettings = "'wght' 500"
         }
         private val second = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = SUB_DP * d }
         private val before = if (b.walk) WALK_ROOM_DP * d else 0f
         private val first = before + time.measureText(b.label) + if (b.leaf) LEAF_ROOM_DP * d else 0f
-        private val tail = TAIL_DP * d
+        private val tail = (if (b.drive) DRIVE_TAIL_DP else TAIL_DP) * d
+        private val pad = (if (b.drive) DRIVE_PAD_DP else PAD_DP) * d
         private val body = if (b.drive) (DRIVE_BODY_DP + if (b.sub != null) DRIVE_LINE_DP else 0f) * d
         else (BODY_DP + if (b.sub != null) SUB_ROOM_DP else 0f) * d
-        val w = ceil(tail + maxOf(first, b.sub?.let((if (b.drive) time else second)::measureText) ?: 0f) + 2 * PAD_DP * d).toInt()
+        val w = ceil(tail + maxOf(first, b.sub?.let((if (b.drive) time else second)::measureText) ?: 0f) + 2 * pad).toInt()
         val h = ceil(tail + body).toInt()
 
         fun draw(corner: TailCorner, dark: Boolean): Bitmap {
@@ -314,7 +318,7 @@ internal object RouteBubblesLayer {
             val ink = if (b.drive) (if (dark) WHITE else DRIVE_LIGHT_INK) else if (b.selected) WHITE else INK
             time.color = ink
             second.color = if (b.selected) PICKED_SUB else SUB
-            val x = (if (corner.left) tail else 0f) + PAD_DP * d
+            val x = (if (corner.left) tail else 0f) + pad
             val top = if (corner.top) tail else 0f
             val timeY = top + if (b.sub == null) body / 2f else if (b.drive) (body - DRIVE_LINE_DP * d) / 2f else body * 0.36f
             fun figure(path: String, size: Float, at: Float, tint: Int) {
@@ -343,14 +347,16 @@ internal object RouteBubblesLayer {
     private const val LEAF_GREEN = 0xFF188038.toInt()
 
     /** Google Maps 26.44's bubble of another route in a drive. */
-    private const val DRIVE_TEXT_DP = 14.5f
-    private const val DRIVE_BODY_DP = 34f
-    private const val DRIVE_LINE_DP = 17f
-    private const val DRIVE_RADIUS_DP = 10f
-    private const val DRIVE_EDGE_DP = 2f
+    private const val DRIVE_TEXT_DP = 13.5f
+    private const val DRIVE_BODY_DP = 38.5f
+    private const val DRIVE_LINE_DP = 18f
+    private const val DRIVE_PAD_DP = 12f
+    private const val DRIVE_TAIL_DP = 6.5f
+    private const val DRIVE_RADIUS_DP = 13f
+    private const val DRIVE_EDGE_DP = 2.3f
     private const val DRIVE_DARK = 0xFF395C93.toInt()
     private const val DRIVE_DARK_EDGE = 0xFFACD7FE.toInt()
-    private const val DRIVE_LIGHT = 0xFFD2E3FC.toInt()
-    private const val DRIVE_LIGHT_EDGE = 0xFF669DF6.toInt()
-    private const val DRIVE_LIGHT_INK = 0xFF174EA6.toInt()
+    private const val DRIVE_LIGHT = 0xFFC7D9FF.toInt()
+    private const val DRIVE_LIGHT_EDGE = WHITE
+    private const val DRIVE_LIGHT_INK = 0xFF070068.toInt()
 }

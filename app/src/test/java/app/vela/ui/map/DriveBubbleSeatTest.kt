@@ -95,6 +95,12 @@ class DriveBubbleSeatTest {
         assertEquals("shared points last", setOf(0, 1), order.takeLast(2).toSet())
     }
 
+    @Test fun `it is drawn larger where a tilted map draws it smaller`() {
+        assertEquals(1f, drawnSize(400f, 1300f, 1600f, 0.0), 0f)
+        assertEquals(1.2f, drawnSize(500f, 1300f, 1600f, 45.0), 0.01f)
+        assertEquals(1f, drawnSize(1300f, 1300f, 1600f, 45.0), 0f)
+    }
+
     @Test fun `on a map moved by hand it comes and moves at once`() {
         var s = DriveBubbleState(shown = false, goneAtMs = 0)
         s = s.next(good = true, moves = true, nowMs = 100, free = true)

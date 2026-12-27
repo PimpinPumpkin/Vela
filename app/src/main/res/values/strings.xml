@@ -1731,6 +1731,7 @@
     <!-- On another route's bubble during a drive, against the route being driven. -->
     <string name="route_other_slower">%1$d min slower</string>
     <string name="route_other_faster">%1$d min faster</string>
+    <string name="route_other_same">Similar ETA</string>
     <string name="mapvm_start_from_here">Starting from where you are</string>
     <string name="place_busy_not">Not busy</string>
     <string name="place_busy_not_too">Not too busy</string>

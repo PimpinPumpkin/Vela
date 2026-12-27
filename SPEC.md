@@ -4239,7 +4239,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 
 The other ways to the destination stay on the map while driving or walking (`LiveAlternates`,
 pure; `NavSession.State.alternates`): up to `MAX` (2), each as a second line under the driven one
-(at night `#448BBE` in a `#00237C` edge) with a bubble that says how much longer or shorter it
+(at night `#448BBE` in a `#00237C` edge; 9.2 dp with the edge from
+MapLibre zoom 13, 5.3 dp from 11.7 out) with a bubble that says how much longer or shorter it
 takes. A tap on either takes it.
 
 - **Which.** From the picker's list when the drive starts (`start(offered = )`), then from every
@@ -4266,7 +4267,9 @@ takes. A tap on either takes it.
   was 30, and some more in a town with many turns. With "Use less data" it stays at 120 s. A walk
   asks down to 100 m from its end, for its other ways alone.
 - **The bubble** (`DriveAlternatesEffect`) is Google's in a drive: dark blue in a light blue edge at
-  night, pale blue by day, 14.5 dp words. From MapLibre zoom 15.9 it has two lines, the street the
+  night, pale blue in a white edge by day, 13.5 dp words in Google Sans, one line 38.5 dp high and two
+  56.5 dp. On a tilted map it is drawn larger by as much as the map draws far symbols smaller
+  (`drawnSize`), so it shows at one size. From MapLibre zoom 15.9 it has two lines, the street the
   route takes past the split over the difference (`LiveAlternates.roadPast`, from the route's own
   steps; one line where they name none). Farther out it says the difference alone.
 - **Where.** On the part of its line that shows (`LiveAlternates.spots`, `spotOrder`): close in

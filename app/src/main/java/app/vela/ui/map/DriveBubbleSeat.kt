@@ -33,6 +33,18 @@ internal fun bubbleRange(zoom: Double): BubbleRange = when {
 }
 
 /**
+ * How much larger a drive bubble is drawn at screen height [y], so that it shows at its own size: a
+ * tilted map draws a symbol beyond the middle smaller (half plus half of the camera's distance to
+ * the middle over its distance to the point). [middleY] is where the camera looks, [tiltDeg] its
+ * tilt, [height] the map's. In steps of a twentieth, so the map is not written for every small move.
+ */
+internal fun drawnSize(y: Float, middleY: Float, height: Float, tiltDeg: Double): Float {
+    if (height <= 0f) return 1f
+    val drawn = 1.0 - (middleY - y) * kotlin.math.tan(Math.toRadians(tiltDeg)) / (3.0 * height)
+    return (kotlin.math.round(20.0 / drawn.coerceIn(0.6, 1.5)) / 20.0).toFloat()
+}
+
+/**
  * The order a drive bubble tries its line's points in: those [onScreen], the nearest to [leadM]
  * meters past the split first ([pastM] per point), never past the middle of what is on the screen.
  * Far out ([leadM] without end) the points where no other alternate runs ([own]) come first.
