@@ -152,11 +152,11 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
                 } else {
                     Icon(SymOutlined.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(35.dp))
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(13.dp))
                 Text(
                     card.route?.let { driveLeadText(it) } ?: card.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.6.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                 )
             }
             Spacer(Modifier.height(15.dp))
@@ -222,11 +222,12 @@ private fun CardButton(
         border = border,
     ) {
         Row(face.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            // The arrow comes at its own size and has no margin of its own inside the box.
-            val arrow = icon === ContinueArrow
-            Icon(icon, contentDescription = null, tint = ink, modifier = if (arrow) Modifier else Modifier.size(20.dp))
-            Spacer(Modifier.width(if (arrow) 11.5.dp else 7.25.dp))
-            Text(label, fontSize = 17.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            // Every glyph in a 20 dp box, the arrow at its own narrower size: that centers the pair as Google does.
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = ink, modifier = if (icon === ContinueArrow) Modifier else Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontSize = 17.sp, letterSpacing = (-0.2).sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
