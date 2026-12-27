@@ -108,7 +108,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   They look around where you are, or around the map when you drag it to another area.
   A typed house address suggests the house near the map first, even where Google's autocomplete
-  lists only houses of that number in other towns. A chain's branches near the map come before
+  lists only houses of that number in other towns. A chain's branches come nearest first, ahead of
   the far ones Google adds from around your internet address (a VPN, a far carrier gateway).
 - Results as pins and cards with rating, distance from you (wherever the map is), open status,
   photos and action buttons. A card's Share sends the name, the address and a Google Maps link as

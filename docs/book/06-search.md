@@ -141,13 +141,17 @@ rows Google lists, Google fills the rest from around the phone's internet addres
 nearest branch. Behind a VPN or a far carrier gateway, "olive garden" typed in Davis, which has
 none, came back with that far area's branches before Sacramento's. Every place row carries its
 location, so `SuggestNearFirst` puts a chain's rows within `suggestNearKm` (80 km) of the point, or
-one window height when that is more, ahead of its far ones. A chain is a name two or more rows
-carry, with the rows that only add describing words ("Starbucks Coffee Company" beside
-"Starbucks"). Its rows trade places among the slots they already hold, and Google's order stays
-within the near and within the far. Rows of other names do not move, so "san francisco" typed
+one window height when that is more, ahead of its far ones, the nearest first. Google's own order is
+not by distance: "starbucks" from midtown Sacramento listed branches at 22, 19, 1.5 and 0.8 km. A
+chain is a name two or more rows carry, with the rows that only add describing words ("Starbucks
+Coffee Company" beside "Starbucks") and a row that is the typed name itself ("Bank of America"
+beside two "Bank of America Financial Center"). Its rows trade places among the slots they already
+hold. The far ones keep Google's order, rows within 300 m of each other are one site and keep it
+too, and a town of that name stays in its slot. Rows of other names do not move, so "san francisco" typed
 from Davis keeps the city ahead of a nearer business with those words in its name. When the query
 names its place ("starbucks near davis", an address, or "starbucks davis" whose rows are in
-Davis) Google's order stands. The switch is `suggestNearFirst`.
+Davis) Google's order stands. The switches are `suggestNearFirst` for the whole rule and
+`suggestNearest` for the order by distance.
 
 A suggestion with a location is a place row. One without is a query row ("Starbucks", "cvs
 pharmacy hours"), and tapping it runs that text as a search. So is a row Google marks as a

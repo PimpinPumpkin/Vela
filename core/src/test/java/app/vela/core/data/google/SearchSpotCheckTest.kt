@@ -131,6 +131,13 @@ class SearchSpotCheckTest {
         Case("chain-2", "chipotle", At.davis,
             enter = Want("a Davis Chipotle first", At.davis.at, 4.0, top = 1, name = re("chipotle")),
             suggest = Want("a Davis Chipotle first", At.davis.at, 4.0, top = 1, name = re("chipotle"))),
+        // Google lists the next town's branches first here.
+        Case("chain-next-town", "starbucks", At.midtown,
+            enter = Want("a Midtown Starbucks first", At.midtown.at, 2.0, top = 1, name = re("starbucks")),
+            suggest = Want("a Midtown Starbucks first", At.midtown.at, 2.0, top = 1, name = re("starbucks"))),
+        Case("chain-next-town-2", "bank of america", At.midtown,
+            enter = Want("a Sacramento branch first", At.midtown.at, 5.0, top = 1, name = re("bank of america")),
+            suggest = Want("a Sacramento branch first", At.midtown.at, 5.0, top = 1, name = re("bank of america"))),
         Case("chain-none-in-town", "olive garden", At.davis, spanM = 20_000.0, parityKm = 60.0,
             enter = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden")),
             suggest = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden"))),
