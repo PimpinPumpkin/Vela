@@ -1261,7 +1261,7 @@ fun MapScreen(
         // and until the ticker has reported a puck position.
         val roadLabelMode = app.vela.ui.RoadLabel.mode.value
         if (state.navigating && !pipUi && state.previewStepIndex == null && roadLabelMode != app.vela.ui.RoadLabel.OFF && roadLabelMode != app.vela.ui.RoadLabel.IN_BAR) {
-            val onRoad = navRoadLabel(state)
+            val onRoad = navRoadLabel(state, context)
             // Composition reads only "do we have a position"; the value itself is read in layout.
             val havePuck = puckScreen.have.value
             // It gives way while the camera is away from the car: above the bar the Re-center
@@ -1767,7 +1767,7 @@ fun MapScreen(
                         traffic = state.etaTraffic,
                         showListButton = false,
                         handleUp = false,
-                        roadName = barRoadName(state),
+                        roadName = barRoadName(state, context),
                         // The sheet wears the bar's own top, so the control has to stay in the
                         // same place when the list is open.
                         onPause = if (navPauseInBar) vm::toggleNavPause else null,
@@ -1878,7 +1878,7 @@ fun MapScreen(
                         vm.openSteps()
                     },
                     maxLift = stepsListMax,
-                    roadName = barRoadName(state),
+                    roadName = barRoadName(state, context),
                     // The rows that show under the figures while the bar is pulled up: the same
                     // StepRow the sheet draws, at the same padding, so nothing moves at the swap.
                     // It starts at the current step (the sheet opens scrolled there), dividers included.
@@ -4490,6 +4490,7 @@ private fun BoxScope.NavTurnBanner(
         type = cardType,
         roundabout = shown?.roundabout.takeIf { toTrack == null && !stopCard && first == null },
         ref = cardRef,
+        extraRef = if (cardRef == null) null else mans?.let { app.vela.core.nav.CardRoad.mergeExtraRef(it, shownIdx) },
         road = cardRoad,
         laneHint = cardLaneHint,
         lanes = cardLanes,
@@ -7072,18 +7073,35 @@ private fun routeBubblesFor(
  *  the road it leads onto, the one the next instruction names. The pill used to vanish the moment
  *  a ramp began (user 2026-09-23), which is exactly when the driver wants to know where the lane
  *  is taking them. Name or number, and the compass letter, are `roadLabelAt`'s choice. */
-private fun navRoadLabel(state: MapUiState): String? {
+private fun navRoadLabel(state: MapUiState, context: android.content.Context?): String? {
     val mans = state.activeRoute?.maneuvers ?: return null
-    return app.vela.core.nav.roadLabelAt(mans, state.nav.stepIndex, state.nav.distanceToNextManeuver, orNext = true)
+    val i = state.nav.stepIndex
+    val toNext = state.nav.distanceToNextManeuver
+    val leg = mans.getOrNull(i - 1)
+    if (leg != null) {
+        // A road entered as a freeway is goes by its number, as the card's shield does.
+        if (app.vela.core.nav.CardRoad.driven(mans, i - 1, leg.distanceMeters - toNext) != null) {
+            app.vela.core.nav.refLabelAt(mans, i, toNext)?.let { return it }
+        }
+        app.vela.core.nav.roadLabelAt(mans, i, toNext)?.let { return it }
+        // An unnamed link (on-ramp, off-ramp, connector) is "Ramp", as on Google's pill.
+        if (leg.type in LINK_TYPES || mans.getOrNull(i)?.type in LINK_TYPES) return context?.getString(R.string.nav_ramp_pill) ?: "Ramp"
+    }
+    return app.vela.core.nav.roadLabelAt(mans, i, toNext, orNext = true)
 }
+
+private val LINK_TYPES = setOf(
+    app.vela.core.model.ManeuverType.RAMP_LEFT, app.vela.core.model.ManeuverType.RAMP_RIGHT, app.vela.core.model.ManeuverType.MERGE,
+    app.vela.core.model.ManeuverType.FORK_LEFT, app.vela.core.model.ManeuverType.FORK_RIGHT,
+)
 
 /** The road you are on, for the "Inside the bottom bar" road-name placement (issue #553), or null
  *  when that placement is not chosen or there is nothing to show. Same source as the floating
  *  pill, the same name-or-number choice, and shortened as the pill shortens it ("W Covell Blvd"). */
-internal fun barRoadName(state: MapUiState): String? {
+internal fun barRoadName(state: MapUiState, context: android.content.Context? = null): String? {
     if (app.vela.ui.RoadLabel.mode.value != app.vela.ui.RoadLabel.IN_BAR) return null
     if (!state.navigating || state.previewStepIndex != null) return null
-    val road = navRoadLabel(state) ?: return null
+    val road = navRoadLabel(state, context) ?: return null
     val shown = if (state.roadNameLatin.isEmpty()) road
     else app.vela.core.voice.SpokenScript.forDisplay(road, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
     return app.vela.core.util.RoadNameShort.shorten(shown)

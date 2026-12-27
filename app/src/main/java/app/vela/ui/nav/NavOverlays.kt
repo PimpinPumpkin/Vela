@@ -145,6 +145,7 @@ fun ManeuverBanner(
     nextRoundabout: app.vela.core.model.RoundaboutGeometry? = null,
     nextRef: String? = null,
     currentRef: String? = null, // highway ref of the road being driven -> persistent shield chip
+    extraRef: String? = null, // a second route on the same sign as [ref]
     nextDistanceMeters: Double? = null,
     // Destination lines for the ARRIVE step (name + address, either may be blank — offline
     // routing can have only a street, an address, or nothing but the tapped coordinates).
@@ -277,7 +278,10 @@ fun ManeuverBanner(
         // harmless if a monster sign ellipsizes it (user-agreed design 2026-07-16).
         val headline = strings.spokenSign(full)
         val rest = if (headline.length < full.length) full.substring(headline.length).trim(':', ' ') else ""
-        val signs = app.vela.core.nav.TurnCard.signs(text, ref, type, currentRef, rerouting)
+        val signs = app.vela.core.nav.TurnCard.signs(text, ref, type, currentRef, rerouting).let { had ->
+            val extra = extraRef?.takeUnless { e -> rerouting || had.any { !it.isExit && routeKey(it.label) == routeKey(e) } }
+            if (extra == null) had else had + Sign(isExit = false, label = extra)
+        }
         // Glance layout, placed as Google's card places it: the arrow, then the distance on top,
         // the exit tab and shields on their own row (with the sign's streets beside them), and ONE
         // large line for where you are going: the road entered, or the sign's towns. The verb is

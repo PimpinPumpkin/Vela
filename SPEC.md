@@ -1555,6 +1555,10 @@ Related corrections:
   (`withCarried`), less one to the name already in effect or a repeat within `RENAME_DUP_M`
   (60 m). The road-name pill reads them (`roadLabelAt`): dropped with their step, a road that
   changed its name partway along a stretch kept the old name on the pill for kilometers.
+- The pill (`navRoadLabel`) takes the number of a road entered as a freeway is (`CardRoad.driven`,
+  `refLabelAt`), says "Ramp" on an unnamed leg beside a ramp, merge or fork, and only then names the
+  road the next turn enters. A merge's card adds the second route of the sign it took its number from
+  (`CardRoad.mergeExtraRef`).
 - The stitched steps then run `foldSameRoadMerges`, `foldTurnLanes`, `stayOnForks` and
   `exitTowardNext`, so a rule that reads the step before reads it across a seam too: a stretch's
   first step follows the open router's step.

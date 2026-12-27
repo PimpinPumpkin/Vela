@@ -63,7 +63,9 @@ Some steps need help from their neighbors ([`CardRoad`](../../core/src/main/java
 onto a road whose step names no number: the card keeps the 301 on it. A last fork that names nothing
 gets the street of the address you are going to, and its card stays until you are nearly there. If you
 start on a freeway the first card is its sign, "I 80 EAST". A street with a name shows no county
-number, and the road you are on shows a shield when people call it by its number.
+number, and the road you are on shows a shield when people call it by its number; the road pill
+follows the same rule. Where the sign that led to a merge has two routes, both stand on the card. An
+unnamed ramp or connector reads "Ramp" on the pill.
 
 The microphone on the card is voice search. It answers "what is my ETA", and anything else is looked
 for along the road ahead, to add as a stop.

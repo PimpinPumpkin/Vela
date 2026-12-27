@@ -54,6 +54,16 @@ object CardRoad {
         return route.uppercase() + if (way.isEmpty()) "" else " " + way.first().uppercase()
     }
 
+    /** The second route of the sign a merge takes its number from ("99 North, 70"): it shares the sign, so it stands beside the first,
+     *  as a bare number. Null for a sign with one route. */
+    fun mergeExtraRef(steps: List<Maneuver>, i: Int, strings: NavStrings = NavStringsRegistry.current()): String? {
+        val first = mergeRef(steps, i, strings) ?: return null
+        val sign = steps.getOrNull(i - 1)?.let { strings.signDestination(it.instruction) } ?: return null
+        return sign.split(',', ';', '/').drop(1).map { it.trim() }.filterNot { STREET.containsMatchIn(it) }
+            .firstNotNullOfOrNull { BRANCH.find(it)?.groupValues?.get(1)?.uppercase() }
+            ?.takeUnless { first == it || first.startsWith("$it ") }
+    }
+
     /** Whether the road ([name], [ref]) of the leg that starts at step [i] goes by its number: an Interstate, a road with no name, and a
      *  named one entered as a freeway is (over a ramp, a merge, a fork). A street that also carries a number goes by its name. */
     fun byNumber(steps: List<Maneuver>, i: Int, name: String?, ref: String?): Boolean {
