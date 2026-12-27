@@ -27,8 +27,8 @@ object SpeechLeadIn {
 
     /** [BLUETOOTH_MS] when navigation speech is routed to a Bluetooth output (on Android 13 and
      *  up, the device the system would use for it; before that, any Bluetooth output connected),
-     *  else [MS]. */
-    fun ms(context: Context): Long = if (bluetoothOut(context)) BLUETOOTH_MS else MS
+     *  else [MS]. [MS] while [BluetoothVoice] steers the voice to the phone's own output. */
+    fun ms(context: Context): Long = if (BluetoothVoice.device(context) == null && bluetoothOut(context)) BLUETOOTH_MS else MS
 
     private fun bluetoothOut(context: Context): Boolean = runCatching {
         val am = context.getSystemService(AudioManager::class.java) ?: return false

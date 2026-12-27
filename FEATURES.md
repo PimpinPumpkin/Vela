@@ -71,8 +71,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
-- Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
-  Google's full page.
+- Reviews with reviewers' photos, a star breakdown and the owner's replies. Search them, filter by
+  stars or by what they talk about, and sort by newest, highest or lowest. The original of a
+  translated review is one tap away. "All reviews" opens Google's full page.
+- "More" opens a review as a page of its own, with its scores for food, service and the like, the
+  answers about the visit and its photos in full width. Filter by the price or the meal reviewers named.
+- The Overview quotes two reviews and shows the first two.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
@@ -80,8 +84,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
   the search box, or tap it in any app. Every place shows at once while it is looked up, and the
   route comes once; a place that cannot be found is named on the card.
-- "People also search for" and "Also at this location" rows open related places. A saved pin or
-  address reopens as itself, with the businesses at that spot under "Also at this location".
+- "People also search for" and "Also at this location" rows open related places. An address
+  found by search lists the businesses Google has at it under "At this place", and a saved pin or
+  address reopens as itself with the businesses at that spot under the same heading.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
@@ -89,6 +94,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
   UK station's last report is.
+- "Fill missing details from Bing" (on by default) adds the hours, phone, website, address or
+  rating a place page lacks, with or without Google, and the page names the source.
+- "Reviews from other sites" (on by default) lists Yelp, Tripadvisor and hotel site reviews
+  with Google's, up to 15 per site, each with a link to the whole review.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos
@@ -334,10 +343,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   while turning.
 - "Lights and stop signs in directions" adds spoken landmarks near a turn: "at the light, turn
   right", "at the stop sign, turn left" (from further out "at the next stop sign"), and "go past
-  this light, then turn left" when one light comes just before a turn with none of its own, and
-  puts the light or stop sign in the turn's street callout. On by default, in English, and "go
-  past this light" in a few other languages. A turn into a parking lot names no stop sign. A walk
-  says no lights or stop signs.
+  this light, then turn left" when one light comes just before a turn with none of its own. On by
+  default, in English, and "go past this light" in a few other languages. A turn into a parking
+  lot names no stop sign. A walk says no lights or stop signs.
+- Creek and river names show during a drive where your route does not cover them.
 
 ## Transit
 
@@ -429,6 +438,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Guidance volume", "Voice speed" and "Test voice". The Vela voice is leveled to a standard
   loudness, and the volume setting scales from there. Louder and Loudest also raise a voice
   from the phone, such as Google's or Samsung's.
+- "Play voice over Bluetooth", on by default. Off, directions and their chimes play from the phone
+  while a car or headset is connected over Bluetooth, for a car whose radio is not on its Bluetooth
+  source. Calls and Android Auto are left alone.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
 - English voices say about 3,500 place names the local way. A street name in another script takes

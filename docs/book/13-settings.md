@@ -25,7 +25,8 @@ Settings opens over the map as a list of fourteen pages with a search field abov
   faster routes taken automatically (the least saving, and whether smaller ones are still
   offered), what a link from another app does, bridge openings, cameras
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
-- Voice: spoken directions, street names, the voice library, speed and volume.
+- Voice: spoken directions, street names, the voice library, speed and volume, and whether the
+  voice plays over Bluetooth.
 - Android Auto: "Car screen", the switches that change only the car screen (lane guidance, the
   road ahead bar, your speed), and "Show the map on the phone too"
   ([chapter 10](10-android-auto.md)). A setting that changes the phone and the car together stays
@@ -39,7 +40,8 @@ Settings opens over the map as a list of fourteen pages with a search field abov
 - Offline maps: area and region downloads, automatic updates, storage
   ([chapter 8](08-offline.md)).
 - Privacy: "Use Vela without Google", every switch for what Google is used for in one list, the
-  Google session, the request counter, Google Maps links, Clear history
+  Google session, "Fill missing details from Bing", "Reviews from other sites", the request counter, Google Maps links, Clear
+  history
   ([chapter 7](07-talking-to-google.md)).
 - Performance: what loads ahead of time, how the map is drawn.
 - Diagnostics: diagnostics export, saved trips, a location test, the gyroscope-turned arrow, the

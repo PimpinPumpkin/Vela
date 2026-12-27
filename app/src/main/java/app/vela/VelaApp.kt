@@ -247,6 +247,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.ReviewsOnTap.init(this)
         app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
+        app.vela.ui.BingReviewsPref.init(this) // reviews from other sites through Bing, on by default
+        app.vela.ui.BingDetailsPref.init(this) // missing place details from Bing, on by default
         app.vela.ui.OtherLocationsAuto.init(this)
         app.vela.ui.OpenNowDefault.init(this) // kinds of places start with Open now on, off by default (issue #1027)
         app.vela.ui.ResultTapZoom.init(this) // a tapped result pin zooms in, on by default (issue #1003)
@@ -281,6 +283,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.offline.OfflineMaps.init(this)
         // Mirrors into the :core flag NavEngine reads (issue #596).
         app.vela.ui.SpokenRoadNames.init(this)
+        app.vela.ui.VoiceOverBluetooth.init(this) // mirrors into BluetoothVoice (issue #1220)
         app.vela.ui.RoadNumbers.init(this) // numbered roads go by their number (issue #836), off by default
         app.vela.ui.SpokenDetail.init(this)
         app.vela.ui.RoutePicker.init(this)

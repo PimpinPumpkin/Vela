@@ -103,6 +103,23 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                 )
             }
         }
+        // Another company than Google, so its own switch, shown with Google on or off.
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup {
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_bing_details),
+                checked = app.vela.ui.BingDetailsPref.on.value,
+                onCheckedChange = { app.vela.ui.BingDetailsPref.set(context, it) },
+                hint = stringResource(R.string.settings_bing_details_hint),
+            )
+            app.vela.ui.settings.GroupDivider()
+            app.vela.ui.settings.ToggleRow(
+                label = stringResource(R.string.settings_bing_reviews),
+                checked = app.vela.ui.BingReviewsPref.on.value,
+                onCheckedChange = { app.vela.ui.BingReviewsPref.set(context, it) },
+                hint = stringResource(R.string.settings_bing_reviews_hint),
+            )
+        }
         MapsLinksGroup()
         Spacer(Modifier.height(8.dp))
         GoogleUsageGroup()
