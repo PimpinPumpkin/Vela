@@ -85,12 +85,13 @@ object OfflineScriptText {
     const val MIN_READABLE_SHARE = 0.6f
 
     /**
-     * True when the base reader made words of few of the [boxes] it found. A line with two letters or more counts as
-     * words; a figure by itself counts neither way.
+     * True when the base reader made words of few of the [boxes] it found, from its lines (text to confidence). A line
+     * with two letters or more that it is sure of counts as words: of print in a script it cannot write it makes letters
+     * too, without being sure of them. A figure by itself counts neither way.
      */
-    fun mostlyUnread(boxes: Int, texts: List<String>): Boolean {
-        val words = texts.count { text -> text.count { it.isLetter() } >= 2 }
-        val figures = texts.count { text -> text.count { it.isLetter() } < 2 && text.any { it.isDigit() } }
+    fun mostlyUnread(boxes: Int, lines: List<Pair<String, Float>>): Boolean {
+        val words = lines.count { (text, confidence) -> confidence >= SURE && text.count { it.isLetter() } >= 2 }
+        val figures = lines.count { (text, _) -> text.count { it.isLetter() } < 2 && text.any { it.isDigit() } }
         return boxes - figures > 0 && words < MIN_READABLE_SHARE * (boxes - figures)
     }
 

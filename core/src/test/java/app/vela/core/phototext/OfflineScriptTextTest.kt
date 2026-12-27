@@ -99,11 +99,15 @@ class OfflineScriptTextTest {
     }
 
     @Test fun aPhotoCountsAsUnreadWhenFewOfItsBoxesGaveWords() {
-        assertTrue(OfflineScriptText.mostlyUnread(17, List(8) { "350 P" }))
-        assertTrue(OfflineScriptText.mostlyUnread(17, listOf("TARHT", "RIOT") + List(7) { "240" }))
-        assertFalse(OfflineScriptText.mostlyUnread(17, List(9) { "Steak frites" } + List(8) { "8,50" }))
+        fun sure(vararg lines: List<String>) = lines.flatMap { it }.map { it to 0.95f }
+        assertTrue(OfflineScriptText.mostlyUnread(17, sure(List(8) { "350 P" })))
+        assertTrue(OfflineScriptText.mostlyUnread(17, sure(listOf("TARHT", "RIOT"), List(7) { "240" })))
+        assertFalse(OfflineScriptText.mostlyUnread(17, sure(List(9) { "Steak frites" }, List(8) { "8,50" })))
         assertFalse(OfflineScriptText.mostlyUnread(0, emptyList()))
-        assertFalse(OfflineScriptText.mostlyUnread(3, listOf("1", "2", "3")))
+        assertFalse(OfflineScriptText.mostlyUnread(3, sure(listOf("1", "2", "3"))))
+        // What the base reader makes of a dark Tamil menu: letters it is not sure of.
+        val garbled = List(8) { "M51 61ML" to 0.64f } + List(7) { "220" to 0.9f }
+        assertTrue(OfflineScriptText.mostlyUnread(17, garbled))
     }
 
     @Test fun theCountrysPackIsOfferedUntilItsReaderIsThere() {

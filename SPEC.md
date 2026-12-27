@@ -1201,7 +1201,7 @@ the page fills it after load, and a small stub sits beside it.
     place of ₽, ฿ or ₹ beside a figure becomes that mark again. Persian letters read in their Arabic form are changed
     back before translating. On a right-to-left line a price is left at the end where it is printed.
   - A press offers the country's pack when that country writes in a script no installed pack reads and the base reader
-    made words of under 60% of the boxes that are no bare figure (`PhotoNotices.unreadScript`).
+    made words it is sure of (0.8) of under 60% of the boxes that are no bare figure (`PhotoNotices.unreadScript`).
   - Not offered: Hebrew, Bengali, Gujarati and Malayalam (no PP-OCR reader), Vietnamese (no reader writes its
     accents), Urdu (15 of 40 dish names read whole on five rendered menus) and Kannada (0 of 40).
   - An app in another language than English goes through English: the pack into English, then the pack from English
