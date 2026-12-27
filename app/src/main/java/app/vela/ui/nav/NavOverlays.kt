@@ -288,6 +288,9 @@ fun ManeuverBanner(
         // keep the sentence layout.
         val parts = app.vela.core.nav.TurnCard.textParts(full, road, type, rerouting, signs, strings)
         val glance = parts != null
+        // The card's arrows have their measured size in a 72 dp box, so they get that box under the sentence too (a merge,
+        // the first step, the arrival); the words start at 88 dp either way. A roundabout's own drawing stays as it was.
+        val fullArrow = glance || (!rerouting && !isRoundabout(type))
         // The road you're ON, as its stylized shield - persistent for the whole stretch (user
         // 2026-07-16: on the TOP card, and always, not only when a maneuver mentions the route).
         // Skipped when the upcoming maneuver's own chips already show the same route, while
@@ -301,7 +304,7 @@ fun ManeuverBanner(
         // text starts where Google's does.
         val padStart = when {
             compact -> 12.dp
-            glance -> 6.dp
+            fullArrow -> 6.dp
             else -> 18.dp
         }
         Column {
@@ -345,13 +348,13 @@ fun ManeuverBanner(
                         modifier = Modifier.size(
                             when {
                                 compact -> 36.dp
-                                glance -> 72.dp // Google's arrow, beside two lines of text
+                                fullArrow -> 72.dp
                                 else -> 54.dp
                             },
                         ),
                     )
                 }
-                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 10.dp else 16.dp)) // the words 88 dp from the edge
+                Spacer(Modifier.width(if (compact) 10.dp else if (fullArrow) 10.dp else 16.dp)) // the words 88 dp from the edge
                 Column(Modifier.weight(1f).then(swap)) {
                     // The first card has no distance: nothing is counted yet.
                     if (firstLine == null) Row(verticalAlignment = Alignment.CenterVertically) {
