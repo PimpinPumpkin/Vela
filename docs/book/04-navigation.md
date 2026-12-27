@@ -529,6 +529,9 @@ corridor is the price: it is not seen as leaving.
 The engine steers by FreeFused, Vela's own fused position (`PositionFilter`). Each GPS fix and
 its Doppler speed and course go through a Kalman filter. It follows the fix without lag and skips a fix that
 leaps away from how the car is moving; three such fixes in a row while moving are taken as real.
+Under a wide bridge or a deck of ramps the receiver can report a course 50 degrees out and rate it
+as good. Its speed rating is what gives it away: from 0.8 m/s of doubt on, a car's fix is taken
+loosely, so a few bad seconds do not carry the arrow off the road and set off a reroute.
 While the car is stopped and the phone at rest it skips every fix that leaps, so a reflection off
 a building at a red light cannot reroute. While you navigate, the dot and the arrow ride the same
 position.

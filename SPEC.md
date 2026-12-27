@@ -2964,6 +2964,16 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   - Stopped means a Doppler speed under `REST_MPS` (0.5 m/s) at both ends of the interval. Stopped
     with the phone at rest (`Stillness`), the velocity is set to zero before predicting, without
     the pull on the position a velocity correction makes, and no fix that leaps is ever taken: a
+  - In a car at 5 m/s (`POOR_MIN_MPS`) or faster, a fix whose speed is rated `POOR_SPEED_ACC`
+    (0.8 m/s, dial `poorSpeedAcc`) or worse comes from a receiver that lost its grip, under a wide
+    bridge or a deck of ramps. Its course can be 50 degrees out while rated good to 1 to 3. Its
+    velocity noise is the rated one times `POOR_NOISE` (3, dial `poorSpeedNoise`), across the
+    course at least as much as along it, and the model claims no better a position than the fix's
+    accuracy times `POOR_POS` (1, dial `poorSpeedPos`), so the first good fix after it is taken.
+    Without it the model followed such a course off the road, refused the good fixes that
+    disagreed and set off a reroute. Over 54 recorded drives (52,312 fixes) the moving fixes
+    refused fell from 55 to 19, the worst distance from a poor fix to the driven line from 90 to
+    21 m, and good fixes did not move. Slower than 5 m/s the rule gained nothing.
     reflection off a building at a red light is the GPS, not the car. Stopped by the Doppler
     alone, `MAX_REJECTED_STOPPED` (20) in a row give way. The accelerometer alone is not trusted:
     it reads at rest while a car creeps at walking pace.
@@ -13050,6 +13060,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `popularBlankWarm` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | warms the popular-times WebView with a blank google.com document when session cookies already exist instead of loading the home page (3.7) |
 | `popularCacheSkip` | 0 | switch | adb-only | `WebPopularTimesFetcher.kt` | skips reading and writing `PopularTimesCache`, for cold popular-times runs |
 | `popularNav` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | navigates the hidden WebView to the Search URL when the same-origin `fetch` returns a JavaScript-required shell (3.7); 0 stops after the shell |
+| `poorSpeedAcc` | 0.8 (`PositionFilter.POOR_SPEED_ACC`) | 0 (off), else 0.3 to 5 | remote+adb | `PositionFilter.kt` | in a car at 5 m/s or faster, a fix whose speed is rated this many m/s or worse is taken loosely by FreeFused |
+| `poorSpeedNoise` | 3 (`PositionFilter.POOR_NOISE`) | 1 to 10 | remote+adb | `PositionFilter.kt` | times the rated noise such a fix's velocity gets |
+| `poorSpeedPos` | 1 (`PositionFilter.POOR_POS`) | 0 to 3 | remote+adb | `PositionFilter.kt` | times such a fix's accuracy, the best position the model claims on it |
 | `popularPageLean` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | skips images, fonts and media inside the hidden popular-times WebView (`PageResourceRules`); 0 loads every subresource |
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
 | `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |

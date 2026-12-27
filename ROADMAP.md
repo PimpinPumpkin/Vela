@@ -427,6 +427,14 @@ Each says what a check would look at. Take one off the list when it has been see
   (SPEC 4.6, dials `healSameRoads`, `startRecheck`): unit tests. Not yet seen on a drive: leave a
   lot by another exit than the route's and look for the right first turn within half a minute, with
   no "Rerouting".
+- A drive to a place whose entrance is far from its pin, such as an airport, keeps Google's route
+  through re-checks and reroutes, and an open router's stand-in ends at the same door (SPEC 3.4,
+  dial `placeEnd`): unit tests, and a mock drive to Sacramento's airport that missed its freeway
+  ramp. Not yet seen on a drive: drive to an airport, leave the route on purpose, and look for a
+  new route to the same entrance with Google's traffic on it.
+- A receiver that loses its grip at speed no longer carries the arrow off the road (SPEC 4.6, dial
+  `poorSpeedAcc`): unit tests and a study over 54 recorded drives. Not yet seen on a drive: pass
+  under a wide interchange and look for an arrow that stays on the road, with no "Rerouting".
 
 #### Steps and names
 

@@ -184,4 +184,35 @@ class PositionFilterTest {
             assertTrue("at rest $last", last < 1.0)
         }
     }
+
+    /** North at 30 m/s; for six fixes the receiver loses its grip: the course swings west by up to
+     *  50 degrees, rated good to 1, the fixes slide 45 m west and only the speed accuracy says so. */
+    private fun lostGrip(speedAcc: Double, f: PositionFilter = PositionFilter()): Pair<Double, Boolean> {
+        fun PositionFilter.at(p: LatLng, t: Int, v: Double, course: Double, acc: Double, sAcc: Double) =
+            update(p, t.toDouble(), acc, v, sAcc, (course + 360) % 360, 1.0, false)
+        for (t in 0..19) f.at(at(0.0, 30.0 * t), t, 30.0, 0.0, 3.5, 0.4)
+        val west = listOf(6.0, 12.0, 15.0, 27.0, 40.0, 31.0); val course = listOf(-26.0, -24.0, -27.0, -43.0, -53.0, -29.0)
+        var worst = 0.0
+        for (k in 0..5) worst = maxOf(worst, -eastOf(f.at(at(-west[k], 30.0 * (20 + k)), 20 + k, 30.0, course[k], 14.0, speedAcc).position))
+        val back = f.at(at(-11.0, 780.0), 26, 29.0, 0.0, 8.0, 0.4)
+        return maxOf(worst, -eastOf(back.position)) to back.accepted
+    }
+    private fun eastOf(p: LatLng) = (p.lng - o.lng) * 111_320.0 * cos(Math.toRadians(o.lat))
+
+    @Test
+    fun aReceiverThatLostItsGripDoesNotCarryTheCarOffTheRoad() {
+        val (rated, believed) = lostGrip(2.0)
+        assertTrue("$rated m off", rated < 45.0)
+        assertTrue(believed)
+        // The same fixes with the speed rated good are followed: only the rating tells them apart.
+        val (unrated, _) = lostGrip(0.4)
+        assertTrue("$unrated m off", unrated > 70.0)
+    }
+
+    @Test
+    fun theRuleIsForACarAtSpeedAndHasAnOffSwitch() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "poorSpeedAcc") 0.0 else null }
+        try { assertTrue(lostGrip(2.0).first > 70.0) } finally { app.vela.core.config.TuneOverride.reader = null }
+        assertTrue(lostGrip(2.0, PositionFilter(app.vela.core.model.TravelMode.BICYCLE)).first > 45.0)
+    }
 }
