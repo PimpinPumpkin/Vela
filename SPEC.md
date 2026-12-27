@@ -11001,12 +11001,16 @@ reuses it.
     brings the screen up too.
   - The map: `powerSaving` is in the style key, so the mode loads a style of its own.
     `PowerSavingMap.apply` runs last over it: a black background, each road's fill in #303030 at its
-    width on the ground (a street 11.5 m, one half of a divided road narrower), and every layer that
-    `keeps` does not name hidden. It also takes out a `vela-far-ground` layer where the style has one,
+    width on the ground (a street 11.5 m, one half of a divided road narrower; the drive's map draws
+    those halves on `-1w` layers of their own, which stay), and every layer that `keeps` does not name hidden. It also takes out a `vela-far-ground` layer where the style has one,
     the mark by which colors by zoom know a map to repaint for a drive. `PowerSavingMapEffect`
-    hides them again every 2 s, since other effects can show one. The route is #DBDBDB with a
-    #525252 edge, no traffic colors, #707070 behind the car; the turn's bubble is gray with a white edge and the name alone; the car is a light arrow
-    on a dark disc whatever icon is chosen. `vela-ms-*` stays, or the posted limit cannot be read.
+    hides them again every 2 s, since other effects can show one. The route is #DBDBDB, 14 dp wide at
+    every zoom with 1.7 dp of #525252 edge each side, no traffic colors, #707070 behind the car whatever "Road behind you"
+    says; the turn arrow is as wide as the route with its edge, the white in it as wide as the route's fill. The turn's bubble is
+    gray with a white edge and the name alone, written short at 17 dp in a larger box, always beside its corner (a name too long
+    for the room ends in an ellipsis). The car is a light arrow on a dark disc 83 dp across (times the arrow size setting)
+    whatever icon is chosen, and in portrait it sits 78% down the screen (`PowerSavingMap.PAD`), with no zoom pull-back for the
+    chrome. `vela-ms-*` stays, or the posted limit cannot be read.
     Satellite, terrain, traffic and transit are off in it.
   - For the panel, as Google's screen does it, both taken back with the screen (`PanelCare`): the window asks for 30 Hz
     (`preferredRefreshRate`, Android 10 and up; a screen without that rate takes the nearest it has), and a chosen display
@@ -11023,7 +11027,7 @@ reuses it.
     keep the road. Off the route it says what the turn card says (`CardSteps.offLine`).
   - The bottom: "Power saving mode is on" for 5 s, the time left, the distance and the arrival, and
     the speed over its unit with the posted limit as the region's sign beside it (the number red over
-    the limit). "--" until the car has moved.
+    the limit). Until the car has moved the speed reads 0 and no limit stands beside it.
   - Leaving the app from it opens no picture-in-picture window.
   - "Lower map frame rate" (`PowerSaving.frameRate`: off, while navigating, always) caps the normal
     map at the same 15 a second.

@@ -30,13 +30,31 @@ internal object PowerSavingMap {
     const val BUBBLE = 0xFF474747.toInt()
     const val BUBBLE_EDGE = 0xFFFFFFFF.toInt()
 
+    // Measured on Google's screen, on a 720 px wide phone at 1.75 px a dp. They are the same at every zoom and speed.
+    /** The route stripe, and its gray edge on each side, dp. */
+    const val ROUTE_DP = 14.0
+    const val ROUTE_EDGE_DP = 1.7
+    /** The turn arrow on the route is as wide as the stripe, edge and all; its head's icon size. */
+    const val ARROW_HEAD = 2.2
+    /** The turn bubble: its name's size, and how much larger than the drive's its box, tail and margins are. */
+    const val BUBBLE_TEXT_DP = 17f
+    const val BUBBLE_SCALE = 1.45f
+    /** The widest name the bubble writes, dp, and what it takes of the room between its corner and the screen's edge beside the name:
+     *  its margins and the gap to the edge, less the part that reaches back past the tail. */
+    const val BUBBLE_MAX_DP = 180f
+    const val BUBBLE_BESIDE_DP = 13f
+    /** A name this short is written whole ("Russell Blvd"), even where the bubble then meets the screen's edge. */
+    private const val WHOLE_NAME = 12
+    /** Camera top padding as a fraction of the height, in portrait: the arrow sits 78 percent down, lower than on the map. */
+    const val PAD = 0.554
+
     /** Between two steps of the drive's loop: the map draws no more often. */
     const val TICK_MS = 60L
     /** The same while the car stands: nothing moves, so nothing is drawn. */
     const val STOPPED_TICK_MS = 1000L
 
-    /** The base map's road fills. */
-    val ROADS = Regex("^(road|bridge|tunnel)_(motorway|motorway_link|service_track|link|minor|street|secondary_tertiary|trunk_primary)$")
+    /** The base map's road fills, and the twin layers their one-way pieces are drawn on ([ONEWAY_TWIN]). */
+    val ROADS = Regex("^(road|bridge|tunnel)_(motorway|motorway_link|service_track|link|minor|street|secondary_tertiary|trunk_primary)($ONEWAY_TWIN)?$")
 
     /** What stays besides [ROADS]: the route pieces with their outlines, the car, the turn's bubble and arrow, the main streets' names,
      *  and the posted limits' layers, which are read and not seen. */
@@ -57,6 +75,28 @@ internal object PowerSavingMap {
         }
     }
 
+    /** The width on the ground the road layer [id] draws, meters: of its two-way pieces and of its one-way ones. A one-way twin holds
+     *  only one-way pieces, and the layer it was split from ([split]) only the others. Null for a layer that is no road fill. */
+    fun layerWidthsM(id: String, split: Boolean, alley: Boolean = false): Pair<Double, Double>? {
+        val m = ROADS.matchEntire(id) ?: return null
+        val kind = m.groupValues[2]
+        val two = roadWidthM(kind, alley = alley)
+        val one = roadWidthM(kind, oneway = true, alley = alley)
+        return when {
+            m.groupValues[3].isNotEmpty() -> one to one
+            split -> two to two
+            else -> two to one
+        }
+    }
+
+    /** [name] as the bubble writes it in [room] px: whole, or a long one cut short with an ellipsis, as Google's does. */
+    fun fitName(name: String, room: Float, width: (String) -> Float): String {
+        if (width(name) <= room || name.length <= WHOLE_NAME) return name
+        var n = name.length - 1
+        while (n > WHOLE_NAME - 1 && width(name.take(n).trimEnd() + "\u2026") > room) n--
+        return name.take(n).trimEnd() + "\u2026"
+    }
+
     /** [meters] on the ground in dp at [zoom] and [latDeg]. */
     fun groundDp(meters: Double, zoom: Double, latDeg: Double): Double =
         meters * Math.pow(2.0, zoom) / (78271.517 * Math.cos(Math.toRadians(latDeg.coerceIn(-80.0, 80.0))))
@@ -69,13 +109,15 @@ internal object PowerSavingMap {
         style.getLayer("background")?.setProperties(PropertyFactory.backgroundColor("#000000"))
         val oneway = Expression.neq(Expression.coalesce(Expression.get("oneway"), Expression.literal(0)), Expression.literal(0))
         for (l in style.layers) {
-            val kind = ROADS.matchEntire(l.id)?.groupValues?.get(2) ?: continue
+            val split = style.getLayer(l.id + ONEWAY_TWIN) != null
+            val (two, one) = layerWidthsM(l.id, split) ?: continue
+            val service = ROADS.matchEntire(l.id)?.groupValues?.get(2) == "service_track"
             fun widthAt(zoom: Double): Expression {
-                fun dp(one: Boolean = false, alley: Boolean = false) = Expression.literal(groundDp(roadWidthM(kind, one, alley), zoom, latDeg).toFloat())
+                fun dp(meters: Double) = Expression.literal(groundDp(meters, zoom, latDeg).toFloat())
                 return when {
-                    kind == "service_track" -> Expression.match(Expression.get("service"), dp(), Expression.stop("alley", dp(alley = true)))
-                    roadWidthM(kind, oneway = true) == roadWidthM(kind) -> dp()
-                    else -> Expression.switchCase(oneway, dp(one = true), dp())
+                    service -> Expression.match(Expression.get("service"), dp(two), Expression.stop("alley", dp(layerWidthsM(l.id, split, alley = true)!!.first)))
+                    one == two -> dp(two)
+                    else -> Expression.switchCase(oneway, dp(one), dp(two))
                 }
             }
             runCatching {
@@ -102,7 +144,7 @@ internal object PowerSavingMap {
     }
 
     /** The car: a light arrow on a near-black disc, whatever icon is chosen for the normal view. */
-    fun puck(scale: Float = app.vela.ui.PuckStyle.phoneScale()): Bitmap {
+    fun puck(scale: Float = app.vela.ui.PuckStyle.scale() * android.content.res.Resources.getSystem().displayMetrics.density / 1.75f): Bitmap {
         val size = (202 * scale).toInt()
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)

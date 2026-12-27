@@ -740,8 +740,9 @@ buttons. The map draws at most 15 times a second, and hardly at all at a red lig
 - On a long stretch the card says which road to stay on and how far, to the next exit that matters.
   A fork that keeps you on the same road does not count.
 
-The map is not a second map: it is the drive's own, with a black style (`PowerSavingMap`), so the
-camera, the arrow and the turn's bubble are where they are on the normal screen. It asks the display
+The map is not a second map: it is the drive's own, with a black style (`PowerSavingMap`). The route
+is a narrower stripe than on the normal screen, the arrow is larger and sits lower, and the road
+behind it shows gray, as on Google Maps' screen. It asks the display
 for 30 Hz, and against burn-in the whole picture moves by a pixel a minute, a few pixels each way, both
 as Google Maps does on its screen. Its battery drain with the cable out has not been measured.
 

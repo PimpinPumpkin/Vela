@@ -86,7 +86,10 @@ private const val ROUTE_LAYER = MapLayerOrder.ROUTE
 // every zoom and read THIN at nav zooms next to Google's fat stripe (user 2026-07-15). Values are
 // Google-eyeballed: browse ~unchanged, street-level noticeably wider. Widened again at street zoom
 // with the roads (2026-10-03): at the old 11-17 px it sat inside a real-width street like a pencil line.
-private fun routeWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f)
+private fun routeWidth(f: Double = routeLineScale()): Expression =
+    if (PowerSavingMap.style) savingWidth(PowerSavingMap.ROUTE_DP * f) else realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f)
+/** A width of the power saving screen: one figure for every zoom. */
+private fun savingWidth(dp: Double): Expression = Expression.literal(dp.toFloat())
 private val ROUTE_BASE_STOPS = floatArrayOf(10f, 7f, 14f, 11.2f, 15f, 11.5f, 16f, 11f, 17.5f, 17f, 18.5f, 20.4f)
 // The stripe in meters from street zoom in (2026-10-03, "the blue line is thinner than the road"):
 // at the old pixel curve it was half a real-width arterial at nav zoom. 8.5 m (10 m until the owner
@@ -2275,8 +2278,12 @@ fun VelaMapView(
             src = style.getSourceAs<GeoJsonSource>(NAV_TURN_SRC)
         }
         if (src == null) return@LaunchedEffect
-        // The power saving map draws no lights and stop signs, so its bubble has the name alone.
-        val c = navTurnCallout.takeIf { navMode }?.let { if (PowerSavingMap.style) TurnCallout(it.at, it.label, it.side) else it }
+        // The power saving map draws no lights and stop signs, so its bubble has the name alone, its street word short as Google's.
+        // It always stands beside the corner, never over it: the route and the turn arrow run through the point.
+        val c = navTurnCallout.takeIf { navMode }?.let {
+            if (!PowerSavingMap.style) it
+            else TurnCallout(it.at, app.vela.core.util.RoadNameShort.shorten(it.label), if (it.side == TurnCallout.CENTER) TurnCallout.RIGHT else it.side)
+        }
         val d = context.resources.displayMetrics.density
         // A turn at a light or a stop sign: the whole bubble is one image with the sign in a tile
         // at the tail's end (turnCardBitmap), drawn again when the bubble changes sides.
@@ -2294,13 +2301,13 @@ fun VelaMapView(
             style.addImage(id, bmp)
             return id
         }
-        fun upload(side: String?) {
+        fun upload(side: String?, name: String = c?.label.orEmpty()) {
             val card = if (c == null || side == null) null else card(side)
             src.setGeoJson(
                 if (c == null || side == null) FeatureCollection.fromFeatures(emptyList())
                 else FeatureCollection.fromFeature(
                     Feature.fromGeometry(Point.fromLngLat(c.at.lng, c.at.lat)).apply {
-                        addStringProperty("name", c.label)
+                        addStringProperty("name", name)
                         addStringProperty("side", side)
                         card?.let { addStringProperty(NAV_TURN_CARD_PROP, it) }
                     },
@@ -2336,6 +2343,19 @@ fun VelaMapView(
         // turn near the right edge had its street name cut off). One point feature, re-sent
         // only when the side changes.
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
+        if (PowerSavingMap.style) {
+            // Google keeps its bubble outside the bend and cuts a long name short, so there is no change of side here.
+            val paint = android.graphics.Paint().apply { textSize = PowerSavingMap.BUBBLE_TEXT_DP * d }
+            var written = c.label
+            while (true) {
+                kotlinx.coroutines.delay(NAV_TURN_SIDE_TICK_MS)
+                MapHidden.awaitShown(mapLifecycle)
+                val x = runCatching { mapRef?.projection?.toScreenLocation(org.maplibre.android.geometry.LatLng(c.at.lat, c.at.lng))?.x }.getOrNull() ?: continue
+                val room = (if (c.side == TurnCallout.LEFT) x else mapView.width - x) - PowerSavingMap.BUBBLE_BESIDE_DP * d
+                val fitted = PowerSavingMap.fitName(c.label, minOf(room, PowerSavingMap.BUBBLE_MAX_DP * d), paint::measureText)
+                if (fitted != written) { written = fitted; runCatching { upload(c.side, fitted) } }
+            }
+        }
         val bubbleW = if (cardW > 0f) cardW else run {
             val p = android.graphics.Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = NAV_TURN_TEXT_DP * d }
             minOf(p.measureText(c.label), NAV_TURN_MAX_EM * NAV_TURN_TEXT_DP * d) + NAV_TURN_BUBBLE_PAD_DP * d
@@ -4023,14 +4043,16 @@ fun VelaMapView(
                     // the chrome leaves visible. Change-gated inside: a new frame only when the
                     // measured chrome moved a dp or more and held still.
                     navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value)
-                    val navPad = navPuck.framer.pad
+                    // The power saving screen has a place of its own for the arrow, whatever the framing measured.
+                    val savingFrame = savingHolder.value && !navNorthUpHolder.value && cam.height > cam.width
+                    val navPad = if (savingFrame) PowerSavingMap.PAD else navPuck.framer.pad
                     // Tilt: north-up = flat; else a shove-set override wins over the 55 default.
                     val tiltWanted = when {
                         navNorthUpHolder.value -> 0.0
                         !navUserTilt[0].isNaN() -> navUserTilt[0]
                         else -> 55.0
                     }
-                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
+                    val speedZoom = NavFraming.zoom(18.5 - (navZoomSpeed[0] / 30f) * (18.5 - 15.8), if (savingFrame) 0.0 else navPuck.framer.zoomOffset) // even closer default (user 2026-07-15, was 18.0-15.5); speed still zooms out
                     // MapLibre holds the pitch under a ceiling set by the top padding (SPEC 4.7, Tilt):
                     // the camera then sits below the eased target. The turn framing takes the tilt
                     // the camera really holds, or it zooms in for ground the rows never reach.
@@ -7809,7 +7831,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
     val w = (46 * d).toInt()
     val body = 26 * d
     val h = (body + 7 * d).toInt() // + tail
-    val r = 8 * d
+    val r = (if (blue && PowerSavingMap.style) 9 else 8) * d
     val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val inset = 0.8f * d
@@ -7839,7 +7861,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
     }
     val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.1f * d
+        strokeWidth = if (blue && PowerSavingMap.style) 1.5f * d else 1.1f * d
         color = when {
             green -> 0xFFE8F5EC.toInt()
             blue -> if (PowerSavingMap.style) PowerSavingMap.BUBBLE_EDGE else 0xFFE8F0FE.toInt()
@@ -8487,35 +8509,48 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     }
     // The blue twin, for the street the next turn enters (user 2026-10-02), and its two side-tailed
     // forms (TurnCallout.side), which stretch only on the far side of the tail.
+    val saving = PowerSavingMap.style
+    val td = if (saving) d * PowerSavingMap.BUBBLE_SCALE else d
+    val textDp = if (saving) PowerSavingMap.BUBBLE_TEXT_DP else NAV_TURN_TEXT_DP
+    // The text's margin inside the box: across and down.
+    val padX = if (saving) 11 * d else 6 * d
+    val padY = if (saving) 8 * d else 3 * d
+    val tr = (if (saving) 9 else 8) * td
+    val tcx = 23 * td
+    val tw = (46 * td).toInt()
+    val tbody = 26 * td
     style.addImage(
-        NAV_TURN_BUBBLE_IMG, navBubbleBitmap(dark, d, blue = true),
+        NAV_TURN_BUBBLE_IMG, navBubbleBitmap(dark, td, blue = true),
         listOf(
-            org.maplibre.android.maps.ImageStretches(r + d, cx - 7 * d),
-            org.maplibre.android.maps.ImageStretches(cx + 7 * d, w - r - d),
+            org.maplibre.android.maps.ImageStretches(tr + td, tcx - 7 * td),
+            org.maplibre.android.maps.ImageStretches(tcx + 7 * td, tw - tr - td),
         ),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, body - r - d)),
-        org.maplibre.android.maps.ImageContent(6 * d, 3 * d, w - 6 * d, body - 3 * d),
+        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tbody - tr - td)),
+        org.maplibre.android.maps.ImageContent(padX, padY, tw - padX, tbody - padY),
     )
-    val tailX = NAV_TURN_TAIL_DP * d
+    val tailX = NAV_TURN_TAIL_DP * td
     style.addImage(
-        NAV_TURN_BUBBLE_R_IMG, navBubbleBitmap(dark, d, blue = true, tail = -1),
-        listOf(org.maplibre.android.maps.ImageStretches(tailX + 11 * d, w - r - d)),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, body - r - d)),
-        org.maplibre.android.maps.ImageContent(6 * d, 3 * d, w - 6 * d, body - 3 * d),
+        NAV_TURN_BUBBLE_R_IMG, navBubbleBitmap(dark, td, blue = true, tail = -1),
+        listOf(org.maplibre.android.maps.ImageStretches(tailX + 11 * td, tw - tr - td)),
+        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tbody - tr - td)),
+        org.maplibre.android.maps.ImageContent(padX, padY, tw - padX, tbody - padY),
     )
     style.addImage(
-        NAV_TURN_BUBBLE_L_IMG, navBubbleBitmap(dark, d, blue = true, tail = 1),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, w - tailX - 11 * d)),
-        listOf(org.maplibre.android.maps.ImageStretches(r + d, body - r - d)),
-        org.maplibre.android.maps.ImageContent(6 * d, 3 * d, w - 6 * d, body - 3 * d),
+        NAV_TURN_BUBBLE_L_IMG, navBubbleBitmap(dark, td, blue = true, tail = 1),
+        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tw - tailX - 11 * td)),
+        listOf(org.maplibre.android.maps.ImageStretches(tr + td, tbody - tr - td)),
+        org.maplibre.android.maps.ImageContent(padX, padY, tw - padX, tbody - padY),
     )
+    // The tail's tip from the text's anchor, in ems of the name: across and down.
+    val tipX = if (saving) 0.12f else 0.22f
+    val tipY = if (saving) 1.1f else 0.9f
     if (style.getSource(NAV_TURN_SRC) == null) style.addSource(GeoJsonSource(NAV_TURN_SRC))
     if (style.getLayer(NAV_TURN_LAYER) == null) {
         style.addLayer(
             SymbolLayer(NAV_TURN_LAYER, NAV_TURN_SRC).withProperties(
                 PropertyFactory.textField(Expression.get("name")),
-                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                PropertyFactory.textSize(NAV_TURN_TEXT_DP),
+                PropertyFactory.textFont(arrayOf(if (saving) "Noto Sans Regular" else "Noto Sans Bold")),
+                PropertyFactory.textSize(textDp),
                 PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
@@ -8539,9 +8574,9 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                 ),
                 PropertyFactory.textOffset(
                     Expression.match(
-                        Expression.get("side"), Expression.literal(arrayOf(0f, -0.9f)),
-                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-0.22f, -0.9f))),
-                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(0.22f, -0.9f))),
+                        Expression.get("side"), Expression.literal(arrayOf(0f, -tipY)),
+                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-tipX, -tipY))),
+                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(tipX, -tipY))),
                     ),
                 ),
                 PropertyFactory.textMaxWidth(NAV_TURN_MAX_EM),
@@ -8716,10 +8751,11 @@ private const val TURN_ARROW_HEAD_PAD_DP = 1f
 private const val TURN_ARROW_HEAD_TUCK_DP = 1f
 
 private fun turnArrowScaled(f: Double) = FloatArray(ROUTE_BASE_STOPS.size) { i -> if (i % 2 == 1) (ROUTE_BASE_STOPS[i] * f).toFloat() else ROUTE_BASE_STOPS[i] }
-private fun turnArrowCasingWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
-private fun turnArrowBodyWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
+private fun turnArrowCasingWidth(f: Double = routeLineScale()) = if (PowerSavingMap.style) savingWidth((PowerSavingMap.ROUTE_DP + 2 * PowerSavingMap.ROUTE_EDGE_DP) * f) else realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
+private fun turnArrowBodyWidth(f: Double = routeLineScale()) = if (PowerSavingMap.style) savingWidth(PowerSavingMap.ROUTE_DP * f) else realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
 /** The head's icon size by zoom: the shaft's dark width over [TURN_ARROW_REF_DP], so the head keeps its proportions. */
 private fun turnArrowHeadSize(f: Double = routeLineScale()): Expression {
+    if (PowerSavingMap.style) return Expression.literal((PowerSavingMap.ARROW_HEAD * f).toFloat())
     val stops = (28..40).map { it / 2.0 }.map { z ->
         val c = f * realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
         Expression.stop(z.toFloat(), (c / TURN_ARROW_REF_DP).toFloat())
@@ -9908,7 +9944,7 @@ private fun fadeOverlay(style: Style, ids: List<String>, hide: Boolean, view: an
  * with a step at the tile's edge (user drive 2026-12-02). Dial `onewayTwins` 0 for the old single
  * layer. Where a layer cannot be added (the car's snapshotter) the old expression stays.
  */
-private const val ONEWAY_TWIN = "-1w"
+internal const val ONEWAY_TWIN = "-1w"
 
 private fun onewayTwinsOn() = (app.vela.ui.AppTune.local("onewayTwins") ?: 1.0) > 0.0
 
@@ -11334,8 +11370,8 @@ private fun trafficLevelColor(level: Int): Int = when {
 }
 
 /** The route line's driven part: gray with "Road behind you" on ([app.vela.ui.RouteTrail]), clear
- *  with it off. */
-internal fun drivenColor(trailOn: Boolean): Int = if (trailOn) routeDriven() else android.graphics.Color.TRANSPARENT
+ *  with it off. The power saving screen draws it either way, as Google's does. */
+internal fun drivenColor(trailOn: Boolean): Int = if (trailOn || PowerSavingMap.style) routeDriven() else android.graphics.Color.TRANSPARENT
 private fun routeDriven(): Int = if (PowerSavingMap.style) PowerSavingMap.DRIVEN else ROUTE_DRIVEN
 
 /**
@@ -12709,9 +12745,11 @@ private const val ROUTE_OUTLINE_LIGHT = "#0e326a"
 private const val ROUTE_OUTLINE_DARK = "#061a45"
 /** Each side of the outline, dp. */
 private const val ROUTE_OUTLINE_DP = 1.25
-private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
-    -2.0 * ROUTE_OUTLINE_DP * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
-}
+private fun routeOutlineWidth(f: Double = routeLineScale()): Expression =
+    if (PowerSavingMap.style) savingWidth((PowerSavingMap.ROUTE_DP + 2 * PowerSavingMap.ROUTE_EDGE_DP) * f)
+    else realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
+        -2.0 * ROUTE_OUTLINE_DP * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
+    }
 /** Transparent before [p] (the driven part), the outline color after it. */
 private fun routeOutlineGradient(p: Float, dark: Boolean, soft: Float = 0f): Expression =
     if (p >= 1f) Expression.step(Expression.lineProgress(), Expression.color(android.graphics.Color.TRANSPARENT),

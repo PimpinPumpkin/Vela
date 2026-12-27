@@ -34,10 +34,10 @@ class PowerSavingScreenTest {
         assertEquals(11, burnInRoom(1604, 720))
     }
 
-    @Test fun theSpeedIsDashedOnlyBeforeTheCarHasMoved() {
-        assertTrue(speedDashed(moved = false, speedMps = null))
-        assertTrue(speedDashed(moved = false, speedMps = 0.39f))
-        assertFalse(speedDashed(moved = false, speedMps = 1.2f))
-        assertFalse(speedDashed(moved = true, speedMps = 0f)) // a red light reads 0
+    @Test fun theLimitWaitsUntilTheCarHasMoved() {
+        assertTrue(beforeMoving(moved = false, speedMps = null))
+        assertTrue(beforeMoving(moved = false, speedMps = 0.39f))
+        assertFalse(beforeMoving(moved = false, speedMps = 1.2f))
+        assertFalse(beforeMoving(moved = true, speedMps = 0f)) // a red light keeps it
     }
 }

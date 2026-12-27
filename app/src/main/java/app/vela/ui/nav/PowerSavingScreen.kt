@@ -131,8 +131,9 @@ internal fun nameAndTail(name: String): Pair<String, String> {
 /** Whether the screen shows now: chosen, a drive runs, and not in the mini map. */
 internal fun powerSavingShows(navigating: Boolean): Boolean = PowerSaving.active.value && navigating && !app.vela.ui.PipMode.active.value
 
-/** Before the car has moved the speed reads "--", with no limit beside it. Under 0.4 m/s is the noise of the fix. */
-internal fun speedDashed(moved: Boolean, speedMps: Float?): Boolean = !moved && (speedMps ?: 0f) < 0.4f
+/** Before the car has moved no limit stands beside the speed, which reads 0 as on Google's screen. Under 0.4 m/s is the noise of the
+ *  fix. */
+internal fun beforeMoving(moved: Boolean, speedMps: Float?): Boolean = !moved && (speedMps ?: 0f) < 0.4f
 
 /** What Google's screen asks the panel for. A screen without it takes the nearest it has, often 60. */
 private const val PANEL_HZ = 30f
@@ -340,7 +341,7 @@ private fun StepGlyph(m: Maneuver, sizeDp: Int) = Icon(
 @Composable
 private fun TurnRow(m: Maneuver, text: String, toTurn: Double, currentRef: String?) {
     Row(Modifier.heightIn(min = 90.dp).padding(end = 16.dp, top = 11.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(85.dp).padding(start = 17.dp)) { StepGlyph(m, 52) }
+        Box(Modifier.width(85.dp).padding(start = 5.dp)) { StepGlyph(m, 72) }
         Column {
             // The start ("Head north") has no distance.
             if (m.type != ManeuverType.DEPART && toTurn >= 1.0) Text(formatDistance(toTurn), fontSize = 24.sp, maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
@@ -409,8 +410,8 @@ private fun BoxScope.BottomPart(state: MapUiState) {
     var note by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(NOTE_MS); note = false }
     Column(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black).navigationBarsPadding().padding(top = 14.4.dp, bottom = 8.6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.9.dp),
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black).navigationBarsPadding().padding(top = 14.4.dp, bottom = 6.9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.6.dp),
     ) {
         // Beside the speed boxes, which stand on the panel's left end.
         if (note) Text(
@@ -433,7 +434,7 @@ private const val NOTE_MS = 5_000L
  *  Over the limit the number is red. No animation: the screen draws as little as it can. */
 @Composable
 private fun SpeedBoxes(speedMps: Float?, limitKmh: Double?, moved: Boolean, modifier: Modifier) {
-    val dashed = speedDashed(moved, speedMps)
+    val still = beforeMoving(moved, speedMps)
     val (value, unit) = formatSpeed((speedMps ?: 0f).let { if (it < 0.4f) 0f else it })
     val limit = limitKmh?.let { formatSpeedLimit(it).first }
     val imperial = app.vela.ui.Units.imperial.value
@@ -443,11 +444,11 @@ private fun SpeedBoxes(speedMps: Float?, limitKmh: Double?, moved: Boolean, modi
             Modifier.size(62.dp).background(Color.Black, box).border(1.5.dp, SpeedEdge, box),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            val over = limit != null && !dashed && value > limit
-            Text(if (dashed) "--" else "$value", color = if (over) Color(0xFFF28B82) else Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            val over = limit != null && !still && value > limit
+            Text("$value", color = if (over) Color(0xFFF28B82) else Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(unit, color = SpeedUnit, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
-        if (limit == null || dashed) return@Row
+        if (limit == null || still) return@Row
         if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
             val sign = RoundedCornerShape(6.dp)
             Column(
