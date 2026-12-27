@@ -185,7 +185,8 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
                 )
             }
             val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            Spacer(Modifier.height(maxOf(inset, 16.dp)))
+            // A gesture strip is room enough to stand in; a button bar is not, so the margin goes above it.
+            Spacer(Modifier.height(if (inset > 24.dp) inset + 16.dp else maxOf(inset, 16.dp)))
         }
     }
 }
