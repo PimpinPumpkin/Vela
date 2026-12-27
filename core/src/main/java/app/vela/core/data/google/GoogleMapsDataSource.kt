@@ -284,7 +284,11 @@ class GoogleMapsDataSource @Inject constructor(
      * Null keeps the search as asked.
      */
     private suspend fun trailingTown(query: String, page: List<Place>, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, cal: app.vela.core.config.Calibration, lang: String?): Town? {
-        val split = app.vela.core.search.TrailingTown.split(query, page, cal) ?: return null
+        val rows = page.takeIf { app.vela.core.search.TrailingTown.split(query, it, cal) != null }
+            ?: if (app.vela.core.search.TrailingTown.suggest(cal) && app.vela.core.search.TrailingTown.mayFollowChain(query, page, cal)) {
+                runCatching { suggest(query, near, spanMeters, lang) }.getOrNull()?.places.orEmpty()
+            } else emptyList()
+        val split = app.vela.core.search.TrailingTown.split(query, rows, cal) ?: return null
         val anchor = rankFrom ?: near ?: DEFAULT_VIEWPORT
         val hereM = app.vela.core.search.TrailingTown.hereKm(cal) * 1000.0
         if (split.hits.any { it.location.distanceTo(anchor) <= hereM }) return null

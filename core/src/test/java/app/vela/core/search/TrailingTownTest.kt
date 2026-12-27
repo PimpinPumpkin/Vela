@@ -34,6 +34,21 @@ class TrailingTownTest {
         assertEquals("San Francisco, CA", s.lookup)
     }
 
+    @Test fun `a chain and words no result places is asked about`() {
+        // Page one of "starbucks san francisco" over Davis on 2026-12-27: no branch there.
+        val here = starbucksPage.take(5)
+        assertNull(TrailingTown.split("starbucks san francisco", here))
+        assertTrue(TrailingTown.mayFollowChain("starbucks san francisco", here))
+        assertTrue(TrailingTown.mayFollowChain("burger king fresno", List(3) { p("Burger King", "${it} G St, Davis, CA 95616", davis) }))
+        // The autocomplete's one branch says what the words are.
+        val row = listOf(p("Starbucks", "Van Ness Avenue, San Francisco, CA", sf))
+        assertEquals("starbucks", TrailingTown.split("starbucks san francisco", row)!!.what)
+        // Words that ask about the chain, the bare name, a kind of place and a named place are not.
+        for (q in listOf("starbucks", "starbucks open now", "starbucks coffee", "starbucks near san francisco", "coffee san francisco", "starbucks near the old town hall", "starbucks old town city hall")) {
+            assertFalse(q, TrailingTown.mayFollowChain(q, here))
+        }
+    }
+
     @Test fun `a town after a kind of place`() {
         val page = listOf(
             p("Pizza Supreme Being", "1325 14th St, Sacramento, CA 95814", sacramento),

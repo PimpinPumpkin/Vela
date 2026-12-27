@@ -6880,9 +6880,9 @@ when the feature ids match. Two requests at most.
   `brandFirst`), each group nearest first: "starbucks" from Davis answered with a café at 0.2 km
   ahead of the Starbucks at 0.9 km, and "navigate to starbucks" takes the first row. The branches
   are the ones the name filter of a search along the route keeps (`QueryNameFilter`, below), so a
-  kind of place is left as it is. When the filter keeps the whole list and three or more results
-  share a name, describing words aside, that the query starts with ("starbucks open now"), that name
-  is used.
+  kind of place is left as it is. When the filter keeps the whole list, the name three or more results
+  share (`ChainName`) is used if the query starts with it ("starbucks open now") or is one or two
+  letters off it ("starbuks": two in a name of 8 letters or more, one from 6, none in a shorter one).
 - A misspelled name can come back with no place and Google's spelling in `echo` ("nepture oyster"
   read as "neptune oyster"). The search is asked once more with that spelling, over the same window,
   as Google's site does. Most misspellings ("starbuks") already come back with places and are left
@@ -6911,7 +6911,12 @@ when the feature ids match. Two requests at most.
   postal code or an address within `trailingTownKm` (50 km) of a result there. Not when a result
   there is within `trailingTownHereKm` (5 km) of the user (or the view's center): the user is in
   that town and the search stays around them. A town found that way costs the lookup and the
-  town's pages on top of page one and the nearby page. Missed: a town Google writes after a ward
+  town's pages on top of page one and the nearby page. Google can answer a chain and a far town with
+  the branches around the window alone ("starbucks san francisco" over Davis, 2026-12-27). When page
+  one is a chain's (`ChainName`), the query is its name and up to `trailingTownWords` more words, not
+  all of them describing, and no result is in a town of those words, the autocomplete is asked for the
+  whole query and its rows are read the same way (switch `trailingTownSuggest`): it held a branch on
+  Van Ness Avenue, San Francisco. Missed: a town Google writes after a ward
   ("Chiyoda City, Tokyo") or in another script. The Open now chip's search puts its words after
   the town and "More results" asks the next pages over the view, so neither finds the town again.
 - A name match "near you" that replaces a far view's results must not be permanently closed and
@@ -13261,6 +13266,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `trailingTownHits` | 1 (`TrailingTown.MIN_HITS`) | 1 to 20 | remote+adb | `TrailingTown.kt` | results of page one whose address town is the trailing words, needed to read them as a town |
 | `trailingTownKm` | 50 (`TrailingTown.TOWN_KM`) | 5 to 300 | remote+adb | `TrailingTown.kt` | the town Google answers the lookup with must be this close to one of those results |
 | `trailingTownNameShare` | 0.25 (`TrailingTown.NAME_SHARE`) | 0 to 1 | remote+adb | `TrailingTown.kt` | at this share of page one's names carrying the trailing words they are part of a name, not a town; 0 never reads a town |
+| `trailingTownSuggest` | 1 | switch | remote+adb | `TrailingTown.kt` | a chain's name with words after it that page one does not place is looked up in the autocomplete (5.6) |
 | `trailingTownWords` | 3 (`TrailingTown.MAX_WORDS`) | 1 to 4 | remote+adb | `TrailingTown.kt` | the most words a trailing town may have |
 | `transitAppLanguage` | 1 | switch | remote+adb | `WebDirectionsFetcher.kt` | transit directions in the app's language; 0 in English |
 | `transitHl` | unset | text | adb-only | `WebDirectionsFetcher.kt` | forces one language for transit directions |

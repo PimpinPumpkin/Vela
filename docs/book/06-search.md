@@ -276,8 +276,10 @@ Online, one search is up to four requests:
   pizza", "san francisco soup company") is never looked at. The town is then looked up as its
   results' addresses write it ("San Francisco, CA"), and the search runs over it as for "near",
   unless a result in it is within 5 km of you, which means you are in that town already. The Open
-  now chip's reworded search and "More results" still ask around the view. The switch is
-  `trailingTown`; the thresholds are dials (SPEC 11.5).
+  now chip's reworded search and "More results" still ask around the view. When Google answers a
+  chain and a far town with the branches near you alone, the autocomplete is asked for the same
+  words, and its branch at an address in that town is the evidence (`trailingTownSuggest`). The
+  switch is `trailingTown`; the thresholds are dials (SPEC 11.5).
 
 Google corrects most misspellings itself ("starbuks" comes back as Starbucks). Some come back
 with no place and only the corrected query at `root[0][0]` ("nepture oyster" read as "neptune
@@ -293,7 +295,8 @@ then the nearer Flor de cafe, as Google's site does.
 Google pads a chain's list with other places of its kind: "starbucks" from Davis held a café 0.2 km
 away, nearer than any Starbucks. `BrandFirst` puts the chain's own branches first, then the rest,
 each nearest first, so the top row is the chain. It counts for more than the look of the list, since
-"navigate to starbucks" takes the first row. The switch is `brandFirst`.
+"navigate to starbucks" takes the first row. A name a letter off ("starbuks") or with words after it
+("starbucks open now") is read as the one three or more results share. The switch is `brandFirst`.
 
 Two steps follow with no request:
 
