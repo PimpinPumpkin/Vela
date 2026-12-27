@@ -171,7 +171,8 @@ internal object GoogleAreas {
         if (far.under.isEmpty() && close.under.isEmpty() && streetsOff.isEmpty() && trailsOff == null) return
         val cam = map.cameraPosition
         val screen = screenOf(map, cam)
-        if (streetsOff.isNotEmpty() && !streetsFill(cam.zoom, screen) || trailsOff != null && !closeFills(cam.zoom, screen)) uncoverStreets()
+        if (streetsOff.isNotEmpty() && !streetsFill(cam.zoom, screen)) uncoverStreets()
+        if (trailsOff != null && !underGoogle(cam.zoom, screen)) uncoverTrails()
         for (s in listOf(close, far)) if (s.under.isNotEmpty() && !hides(s, cam.zoom, screen)) uncover(s, further = cam.zoom < s.zoom)
     }
 
@@ -182,7 +183,7 @@ internal object GoogleAreas {
         this.dark = dark; this.amoled = amoled
         if (drive) { uncover(close, further = false); uncover(far, further = false) }
         for (side in listOf(far, close)) for (g in Group.entries) style.getLayer(side.id(g))?.let { color(style, it, g) }
-        if (drive || !GoogleStreets.enabled(amoled)) { uncoverStreets(); GoogleStreets.lower(style, houseLayers()) }
+        if (drive || !GoogleStreets.enabled(amoled)) { uncoverStreets(); uncoverTrails(); GoogleStreets.lower(style, houseLayers()) }
         GoogleStreets.paint(style, dark, amoled, drive)
     }
 
@@ -482,25 +483,22 @@ internal object GoogleAreas {
 
     private fun houseLayers() = listOf(close.id(Group.HOUSE), close.id(Group.EDGE))
 
-    /** The basemap's footpaths while they are switched off, their own highest zoom. Google's tiles have their own, a few meters off: these give way
-     *  also where the basemap's roads stay because a tile has streets as lines only (a park's service ways). */
-    private var trailsOff: Float? = null
-
-    /** The close level is the one this zoom asks for and has no gap on the screen. */
-    private fun closeFills(zoom: Double, screen: GoogleAreasPlan.Box?) =
-        screen != null && zoom >= GoogleStreets.FULL_ZOOM && close.z == GoogleAreasPlan.tileZoom(zoom) && close.box?.contains(screen) == true
-
-    /** As [closeFills], and all of it has pavement. */
-    private fun streetsFill(zoom: Double, screen: GoogleAreasPlan.Box?) = !lined && closeFills(zoom, screen)
+    /** The close level is the one this zoom asks for, has pavement and has no gap on the screen. */
+    private fun streetsFill(zoom: Double, screen: GoogleAreasPlan.Box?) =
+        screen != null && !lined && zoom >= GoogleStreets.FULL_ZOOM && close.z == GoogleAreasPlan.tileZoom(zoom) && close.box?.contains(screen) == true
 
     /** At rest, once Google's are drawn: what lies under them ends just past the whole zoom in use. */
     private fun coverStreets(map: MapLibreMap, style: Style) {
         if (finger || drive || !GoogleStreets.enabled(amoled) || SystemClock.uptimeMillis() < close.drawnAt) return
         val cam = map.cameraPosition
-        if (!closeFills(cam.zoom, screenOf(map, cam)) || !GoogleStreets.stands(style)) return
+        val screen = screenOf(map, cam)
+        if (trailsOff == null && underGoogle(cam.zoom, screen) && GoogleStreets.stands(style)) style.getLayer(TRAILS)?.let {
+            trailsOff = it.maxZoom
+            it.maxZoom = GoogleStreets.FULL_ZOOM // gone at this zoom too, not only past the next whole one: they are seen beside Google's
+            Log.i(TAG, "footpaths give way to Google's")
+        }
+        if (streetsOff.isNotEmpty() || !streetsFill(cam.zoom, screen) || !GoogleStreets.stands(style)) return
         val off = floor(cam.zoom).toFloat() + 0.001f
-        if (trailsOff == null) style.getLayer(TRAILS)?.takeIf { it.maxZoom > cam.zoom }?.let { trailsOff = it.maxZoom; it.maxZoom = off; Log.i(TAG, "footpaths give way, streets as lines only: $lined") }
-        if (lined || streetsOff.isNotEmpty()) return
         for (l in style.layers) if (GoogleStreets.hides(l.id) && l.maxZoom > cam.zoom) {
             streetsOff[l.id] = l.maxZoom
             l.maxZoom = off
@@ -511,6 +509,19 @@ internal object GoogleAreas {
         val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
         for ((id, z) in streetsOff) style.getLayer(id)?.maxZoom = z
         streetsOff.clear()
+    }
+
+    // ---- the basemap's footpaths: Google's tiles have their own, a few meters off (main thread) -------------------------------------------
+
+    /** While they are switched off, their own highest zoom. */
+    private var trailsOff: Float? = null
+
+    /** Google's close tiles cover the screen, at whatever zoom from theirs on. Streets as lines only (a park's service ways) make no difference. */
+    private fun underGoogle(zoom: Double, screen: GoogleAreasPlan.Box?) =
+        screen != null && zoom >= GoogleStreets.FULL_ZOOM && close.box?.contains(screen) == true
+
+    private fun uncoverTrails() {
+        val style = styleRef?.get()?.takeIf { it.isFullyLoaded } ?: return
         trailsOff?.let { style.getLayer(TRAILS)?.maxZoom = it }
         trailsOff = null
     }
@@ -530,6 +541,7 @@ internal object GoogleAreas {
     private fun drop(style: Style) {
         if (far.tiles.isEmpty() && close.tiles.isEmpty()) return
         uncover(close, further = false); uncover(far, further = false)
+        uncoverTrails()
         GoogleStreets.lower(style, houseLayers())
         GoogleStreets.drop(style)
         far.clear(); close.clear()

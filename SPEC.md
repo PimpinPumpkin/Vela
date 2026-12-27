@@ -8852,8 +8852,9 @@ paint, by level, with Google's colors by day and night; the house outlines lie o
 ground and under raised ones. At rest, when the close level fills the screen and no tile of it has
 streets as mere lines, the basemap's road layers and Vela's paint and pavement end just past the whole
 zoom in use (`maxzoom`), and come back on the camera step that leaves it. The basemap's footpaths
-(`vela-trails`) end the same way, also where a tile has streets as lines only (a park's service ways):
-the tiles draw Google's own footpaths, which would lie a few meters beside them. Not in a drive, not on the
+(`vela-trails`) would be seen a few meters beside Google's own, so they end at zoom 16 itself once
+Google's close tiles cover the screen, also where a tile has streets as lines only (a park's service
+ways), and come back when the camera zooms out below 16 or leaves the tiles. Not in a drive, not on the
 black or the classic palette. No request of its own.
 
 **Which tiles** (`GoogleAreasPlan`). 450 ms after the camera rests, never under a finger, one request
