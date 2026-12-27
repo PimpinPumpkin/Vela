@@ -78,6 +78,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
   the search box, or tap it in any app. Every place shows at once while it is looked up, and the
   route comes once; a place that cannot be found is named on the card.
+- A city, a region or a country opens as a page made for it: photos, a short description, when to visit with the climate and
+  the crowds of each month, hotels with prices, sights, the weather now and facts ("City and country pages", Settings > Places).
 - "People also search for" and "Also at this location" rows open related places. An address
   found by search lists the businesses Google has at it under "At this place", and a saved pin or
   address reopens as itself with the businesses at that spot under the same heading.
@@ -105,7 +107,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   postal code or an address shows alone, as on Google's site.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
-- Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
+- Suggestions as you type, your own recent and saved places first, each with its distance. A row's arrow fills the box.
+  Countries show their flag and brands their logo, and a country or city typed in full is first.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before
   the far ones Google adds from around your internet address (a VPN, a far carrier gateway).

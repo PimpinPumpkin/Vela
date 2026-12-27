@@ -18,7 +18,7 @@ import app.vela.core.model.TravelMode
  * also means a future Overture/OSM source, or a self-hosted backend (the
  * Piped-for-Vela idea), is a drop-in.
  */
-data class SuggestResult(val places: List<Place>, val queries: List<String>)
+data class SuggestResult(val places: List<Place>, val queries: List<String>, val queryImages: Map<String, String> = emptyMap())
 
 /** What a reroute's routers offered beside the route the answer leads with
  *  ([MapDataSource.directions], [RouteGeometry.forwardPick]). */

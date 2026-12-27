@@ -1,5 +1,8 @@
 package app.vela.core.data.google
 
+import app.vela.core.area.AreaContinents
+import app.vela.core.area.AreaNames
+import app.vela.core.area.Continents
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import kotlinx.serialization.json.JsonArray
@@ -24,7 +27,12 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object SuggestParser {
     /** What a suggestion row resolves to: a place with a location, or a bare query string. */
-    data class Result(val places: List<Place>, val queries: List<String>)
+    data class Result(
+        val places: List<Place>,
+        val queries: List<String>,
+        /** The picture of a query row (a brand's logo), by the row's text. A place row carries its own in [Place.suggestImage]. */
+        val queryImages: Map<String, String> = emptyMap(),
+    )
 
     // Shape (positional, 2026-09-22): the body is {"c":0,"d":")]}'\n<json>"} followed by a
     // comment-style tail (slash-star, two quotes, star-slash); <json> is
@@ -44,6 +52,8 @@ object SuggestParser {
         val rows = root.at(*p("rows")) as? JsonArray ?: return Result(emptyList(), emptyList())
         val places = ArrayList<Place>()
         val queries = ArrayList<String>()
+        val queryImages = HashMap<String, String>()
+        val areaFlags = ArrayList<Boolean>() // per place row: Google marks it a named area (country, city, neighborhood)
         for (row in rows) {
             val block = (row as? JsonArray)?.firstOrNull { el ->
                 el is JsonArray && (el.firstOrNull() as? JsonArray)?.firstOrNull() is JsonPrimitive
@@ -55,23 +65,56 @@ object SuggestParser {
             val lng = block.at(*p("lng")).num() ?: block.at(*p("lng2")).num()
             val fid = block.at(*p("featureId")).str()?.takeIf { FEATURE_ID.matches(it) }
             val kind = block.at(*p("kind")).num()?.toInt()
+            val image = block.at(*p("image")).str()?.takeIf { it.startsWith("https://") }
             if (lat == null || lng == null || (fid == null && kind != null && kind != PLACE_KIND)) {
                 queries.add(title)
+                if (image != null) queryImages[title] = image
                 continue
             }
+            // The row's ISO country code says which of two same names it is: with no second line, the name of that country is
+            // the country ("Georgia" with GE), and a state's name under another code is the state ("Georgia" with US).
+            val iso = block.at(*p("iso")).str()?.takeIf { it.length == 2 }
+            val line = secondary?.takeIf { it != primary }
+            val named = if (iso == null || line != null) null
+                else if (Continents.isoOf(primary) == iso) "country"
+                else AreaNames.typeOf(primary, null)?.takeIf { it != "country" }
+            val area = (block.at(*p("areaFlag")).num() ?: 0.0) >= 1.0
+            areaFlags.add(area)
             places.add(
                 Place(
                     id = fid ?: "suggest:${"%.5f".format(lat)},${"%.5f".format(lng)}",
                     name = primary,
                     location = LatLng(lat, lng),
-                    // "See locations" is a hint on a query row, never an address.
-                    address = secondary?.takeIf { it != primary },
+                    // "See locations" is a hint on a query row, never an address. A region's row with no second line reads its
+                    // country, as Google's list does ("Georgia / USA").
+                    address = line ?: if (named != null && named != "country") iso?.let(::countryLine) else null,
                     featureId = fid,
+                    // A named area by Google's mark whose kind no name tells ("Hong Kong") is a country (or the continent it names): a tap opens the area.
+                    areaType = named ?: (AreaContinents.typeOf(primary) ?: "country").takeIf { area && line == null },
+                    countryCode = iso,
+                    suggestImage = image,
                 ),
             )
         }
-        return Result(places, queries)
+        return Result(exactNameLead(root.at(0, 0).str().orEmpty(), places, areaFlags), queries, queryImages)
     }
+
+    /**
+     * The place a typed name IS goes first: a reply built around the view can lead with a local business that carries the
+     * name of a city or a country. A named area called exactly [typed] leads, then any other row called exactly that; the
+     * rest keep the reply's order.
+     */
+    internal fun exactNameLead(typed: String, places: List<Place>, areaFlags: List<Boolean>): List<Place> {
+        fun norm(s: String) = NON_WORD.replace(s.lowercase(), "")
+        val t = norm(typed)
+        if (t.isEmpty()) return places
+        return places.indices.sortedBy { if (norm(places[it].name) != t) 2 else if (areaFlags.getOrNull(it) == true) 0 else 1 }.map { places[it] }
+    }
+
+    private fun countryLine(iso: String): String =
+        if (iso == "US") "USA" else java.util.Locale("", iso).getDisplayCountry(java.util.Locale.ENGLISH).ifBlank { iso }
+
+    private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
 
     /** The `d` string out of the `{"c":0,"d":"..."}` envelope, with the anti-hijack prefix
      *  still on it (GoogleResponse.parse strips that). Only the FIRST object is read: after the

@@ -27,6 +27,9 @@ data class SavedPlace(
     /** The place's Google feature id when it had one, so a listing starred before its details
      *  loaded can be looked up when it is opened from Saved. Defaulted, so older payloads decode. */
     val featureId: String? = null,
+    /** Google's type of a city, region or country ([Place.areaType]), so one saved or opened lately opens
+     *  as that area again and not as a business of the same name. Null for everything else. */
+    val areaType: String? = null,
 ) {
     val location: LatLng get() = LatLng(lat, lng)
 
@@ -94,7 +97,7 @@ data class SavedPlace(
      *  a point. A contact's label on a business's address has another name and is not. */
     fun isStarOf(p: Place): Boolean = bare && id == p.id && name == p.name
 
-    fun toPlace(): Place = Place(id = id, name = name, location = location, address = address, featureId = featureId)
+    fun toPlace(): Place = Place(id = id, name = name, location = location, address = address, featureId = featureId, areaType = areaType)
 
     companion object {
         private val NUMBER_FIRST = Regex("""^\d+[A-Za-z]?(-\d+)?\s+\p{L}""")
@@ -103,7 +106,8 @@ data class SavedPlace(
         /** A house number at the start or the end of [s], with letters on the other side. */
         fun isStreetLine(s: String): Boolean = NUMBER_FIRST.containsMatchIn(s) || NUMBER_LAST.containsMatchIn(s)
 
-        fun of(p: Place) = SavedPlace(p.id, p.name, p.location.lat, p.location.lng, p.address, featureId = p.featureId)
+        fun of(p: Place) = SavedPlace(p.id, p.name, p.location.lat, p.location.lng, p.address, featureId = p.featureId,
+            areaType = p.areaType?.takeIf { app.vela.core.area.AreaClassifier.classify(it, null) != app.vela.core.area.AreaKind.OTHER })
     }
 }
 
