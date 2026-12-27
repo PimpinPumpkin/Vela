@@ -21,6 +21,8 @@ import app.vela.core.model.ManeuverType
 internal object CardArrows {
     private class Shape(
         val w: Float, val h: Float, val stroked: List<Pair<String, Float>>, val filled: List<String>, val round: Boolean = false,
+        // Where Google's card puts it off the middle of the box, in the same pixels (the U-turn and the arrival with a road).
+        val dx: Float = 0f, val dy: Float = 0f,
     )
 
     /** 72 dp at 1.75 px to a dp. */
@@ -65,6 +67,7 @@ internal object CardArrows {
         ),
         filled = emptyList(),
         round = true,
+        dx = -6f, dy = 5f,
     )
     /** Straight on: the turn's head over one stem. */
     private val STRAIGHT = Shape(
@@ -110,6 +113,7 @@ internal object CardArrows {
             "M17,22.5a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0Z",
             "M46,37H70L80,75H30L37,56ZM52.4,37V44.6H59.9V37ZM52.4,52.4V60H59.9V52.4ZM52.4,67V75H59.9V67Z",
         ),
+        dx = -1f, dy = -4f,
     )
     /** The arrival when the side is not known: the pin alone, 60 x 75 px. */
     private val PIN = Shape(
@@ -139,7 +143,7 @@ internal object CardArrows {
     private fun Shape.vector(name: String, mirror: Boolean = false): ImageVector {
         val ink = SolidColor(Color.Black) // Icon()'s tint colors the whole vector
         val b = ImageVector.Builder("CardArrows.$name", 72.dp, 72.dp, BOX, BOX)
-            .addGroup(scaleX = if (mirror) -1f else 1f, pivotX = w / 2f, translationX = (BOX - w) / 2f, translationY = (BOX - h) / 2f)
+            .addGroup(scaleX = if (mirror) -1f else 1f, pivotX = w / 2f, translationX = (BOX - w) / 2f + dx, translationY = (BOX - h) / 2f + dy)
         for ((d, width) in stroked) {
             b.addPath(
                 addPathNodes(d), stroke = ink, strokeLineWidth = width,
