@@ -164,6 +164,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         }
         app.vela.ui.Clock24.refresh(this) // the 12/24-hour clock setting (issue #357); MainActivity refreshes it on resume
         app.vela.core.data.transit.Transitous.durationFormatter = { secs -> app.vela.ui.formatDuration(secs.toDouble()) }
+        app.vela.core.nav.ViaRoads.joiner = { a, b -> getString(R.string.route_two_roads, a, b) }
         app.vela.core.i18n.DelayText.formatter = { min ->
             if (min > 0) getString(R.string.transit_min_late, min) else getString(R.string.transit_min_early, -min)
         }

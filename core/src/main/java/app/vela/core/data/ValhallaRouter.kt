@@ -951,7 +951,7 @@ object ValhallaRouter {
             distanceMeters = dist,
             durationSeconds = dur,
             durationInTrafficSeconds = null,
-            summary = maneuvers.filter { it.road != null }.maxByOrNull { it.distanceMeters }?.road,
+            summary = app.vela.core.nav.ViaRoads.of(maneuvers),
         )
     }
 

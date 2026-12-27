@@ -312,7 +312,8 @@ ones before it have no answer:
    nothing goes on. With the switch off the point never reaches Google.
 3. The downloaded address packs (`OfflineAddressStore.reverseHit`, below). A house-number
    answer ends the search.
-4. Nominatim (`nominatimReverse`).
+4. Nominatim (`nominatimReverse`). Its parts are written as the country writes an address
+   (`AddressForm`: "Unter den Linden 77, 10117 Berlin", "Davis, CA 95616", "London SW1A 2AA").
 
 Offline (the app's `offlineNow()`) only 1 and 3 are asked. A pack answer that names only the
 street is used when Nominatim is not asked or has nothing; online, Nominatim's answer wins, since
@@ -443,7 +444,11 @@ Shape rules:
   country, so it is never read as a business hiding its address.
 - A list reply carries no popular times. The details request (3.7) returns them.
   `PopularTimesParser` takes rating, count, hours, address and the other backfill fields only
-  from the entry whose feature id matches, and `mergeDetails` fills blank fields only.
+  from the entry whose feature id matches, and `mergeDetails` fills blank fields only. The one
+  replacement is the name: the reply's longer name takes over from a row's short one that is its
+  first words ("Hotel Fasano", `PlaceNaming.fuller`), not for a saved place.
+- A route from an open router is named by its longest road, and by the second longest with it when
+  that is a fifth of the way or more ("via 4th St and F St", `ViaRoads`).
 - The status text is `statusRich`, else `status118`, else `openStatus`, and the hours come from
   the same block. `[203]` is the main entity's schedule and `[118]` a department's. Mixing them
   reports a department's closing time against the store's hours.

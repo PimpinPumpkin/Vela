@@ -642,6 +642,12 @@ the on-phone route) it shows one time from the route's own. Leave now shows the 
 the usual range of the trip's time. A time already past becomes the next five-minute mark from
 now, and a message says so. A toll is priced for the leaving time (above).
 
+### What a route is named by
+
+The card's "via" line is Google's own name for its routes. A route from an open router (OSRM,
+Valhalla) is named by its longest road, and by the second longest with it when that carries a fifth
+of the way or more, in the order they are driven (`ViaRoads`).
+
 ### Reroutes
 
 A reroute during a drive is the same decision under a deadline: one try per source, 1.5 s for

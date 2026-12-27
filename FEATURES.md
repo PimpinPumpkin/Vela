@@ -150,6 +150,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Routes
 
 - Directions by car, foot, bike or transit, from where you are or any start you pick.
+- A route without Google's own name is named by one or two roads ("via 4th St and F St"), and a
+  dropped pin's address from OpenStreetMap is written as its country writes it.
 - A drive follows Google's route, which knows traffic and closures, with or without stops. Street
   names, lanes and exits come from open data. With Google off the route comes from open routers,
   and keeps off farm tracks.

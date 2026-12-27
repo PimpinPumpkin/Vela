@@ -789,10 +789,12 @@ class GoogleMapsDataSource @Inject constructor(
             val root = Json.parseToJsonElement(getNominatim(url)).jsonObject
             val addr = root["address"]?.jsonObject ?: return@runCatching null
             fun str(k: String): String? = (addr[k] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
-            val street = listOfNotNull(str("house_number"), str("road")).joinToString(" ").ifBlank { null }
+            // Written as the country writes it ("Unter den Linden 77, 10117 Berlin", "Davis, CA 95616").
+            val country = str("country_code")?.lowercase()
+            val street = app.vela.core.data.AddressForm.street(country, str("house_number"), str("road"))
             val city = str("city") ?: str("town") ?: str("village") ?: str("hamlet") ?: str("suburb")
-            val regionPost = listOfNotNull(str("state"), str("postcode")).joinToString(" ").ifBlank { null }
-            val addressLine = listOfNotNull(street, city, regionPost).joinToString(", ")
+            val locality = app.vela.core.data.AddressForm.locality(country, city, str("state"), str("ISO3166-2-lvl4"), str("postcode"))
+            val addressLine = listOfNotNull(street, locality).joinToString(", ")
                 .ifBlank { (root["display_name"] as? JsonPrimitive)?.content }
             // The house the lookup matched, for the arrival's side when the point is on the road.
             val matched = runCatching {
