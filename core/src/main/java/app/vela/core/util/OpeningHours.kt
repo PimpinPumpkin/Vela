@@ -69,6 +69,10 @@ object OpeningHours {
         return null
     }
 
+    /** Each day's open ranges from the same lines, minutes from that day's midnight (a close past
+     *  midnight is over 1440; a closed day is an empty list). Null when the lines do not parse. */
+    fun week(hours: List<String>): Map<DayOfWeek, List<Pair<Int, Int>>>? = parse(hours)?.takeIf { it.isNotEmpty() }
+
     private const val DAY = 1440
 
     /** "Monday: 6 AM–1 AM" lines → DayOfWeek → intervals (minutes; a past-midnight close is `close+1440`).

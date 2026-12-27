@@ -1,0 +1,180 @@
+package app.vela.ui.nav
+
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.vela.R
+import app.vela.ui.dpadHighlight
+import app.vela.ui.icons.Sym
+import app.vela.ui.map.coversMap
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** A card a drive opens in place of the bottom bar (SPEC 4.4). [shownAtMs] is set when it is first
+ *  drawn, so a card hidden by another sheet and drawn again does not count down from the start. */
+internal class DriveCard(val title: String, val standMs: Long, val onExit: () -> Unit) {
+    var shownAtMs = 0L
+}
+
+/** The card on screen, if any. Written by the nav controller and read by [NavControls]: a holder
+ *  and not parameters, because the bar is called from MapScreen, which takes no more. */
+internal object DriveCards {
+    val shown = mutableStateOf<DriveCard?>(null)
+
+    fun show(card: DriveCard) { shown.value = card }
+    fun dismiss(card: DriveCard) { if (shown.value === card) shown.value = null }
+    fun clear() { shown.value = null }
+}
+
+/** The closed-place card stands this long; the button fills over the first [FILL_SHARE] of it. */
+internal const val CLOSED_CARD_MS = 6_000L
+private const val FILL_SHARE = 0.6f
+private const val CARD_IN_MS = 100
+private const val CARD_OUT_MS = 80
+
+/** How much of the stay button is filled [goneMs] after a card that stands [standMs] appeared. */
+internal fun cardFill(goneMs: Long, standMs: Long): Float = (goneMs / (standMs * FILL_SHARE)).coerceIn(0f, 1f)
+
+@Composable
+internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
+    val look = navBarLook()
+    val themed = app.vela.ui.theme.wallpaperColorsInUse()
+    val scheme = MaterialTheme.colorScheme
+    val filled = if (themed) scheme.primary else if (look.onDark) Color(0xFF89CED9) else Color(0xFF00696F)
+    val rest = if (themed) scheme.primary.copy(alpha = 0.6f) else if (look.onDark) Color(0xFF57B8CA) else Color(0xFF007B8B)
+    val onStay = if (themed) scheme.onPrimary else if (look.onDark) Color(0xFF012031) else Color.White
+    val red = if (look.onDark) Color(0xFFED615A) else Color(0xFFD93025)
+
+    val enter = remember(card) { Animatable(if (card.shownAtMs == 0L) 0f else 1f) }
+    val fill = remember(card) { mutableFloatStateOf(0f) }
+    LaunchedEffect(card) {
+        if (card.shownAtMs == 0L) card.shownAtMs = SystemClock.elapsedRealtime()
+        launch { enter.animateTo(1f, tween(CARD_IN_MS)) }
+        // By the clock, not an animation: with animations switched off the card still stands as long.
+        fun gone() = SystemClock.elapsedRealtime() - card.shownAtMs
+        while (fill.floatValue < 1f) withFrameMillis { fill.floatValue = cardFill(gone(), card.standMs) }
+        delay((card.standMs - gone()).coerceAtLeast(0L))
+        enter.animateTo(0f, tween(CARD_OUT_MS, easing = LinearEasing))
+        DriveCards.dismiss(card)
+    }
+
+    Surface(
+        modifier = modifier
+            .coversMap() // docs/dpad.md, map keys
+            .fillMaxWidth()
+            .graphicsLayer { translationY = (1f - enter.value) * size.height },
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        color = look.bg,
+        contentColor = look.ink,
+        shadowElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 7.dp)) {
+            Row {
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    Icon(Sym.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(32.dp))
+                }
+                Spacer(Modifier.width(13.dp))
+                Text(
+                    card.title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Spacer(Modifier.height(13.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(29.dp)) {
+                CardButton(
+                    label = stringResource(R.string.nav_card_continue),
+                    icon = Sym.Navigation,
+                    ink = onStay,
+                    iconInk = onStay,
+                    onClick = { DriveCards.dismiss(card) },
+                    modifier = Modifier.weight(1f),
+                    face = Modifier.drawBehind {
+                        drawRect(rest)
+                        drawRect(filled, size = Size(size.width * fill.floatValue, size.height))
+                    },
+                )
+                val exit = if (look.onDark) Color(0xFFE93F2B) else Color(0xFFD93025)
+                CardButton(
+                    label = stringResource(R.string.nav_card_exit),
+                    icon = Sym.Close,
+                    ink = exit,
+                    iconInk = exit,
+                    border = BorderStroke(1.dp, look.ink),
+                    onClick = { DriveCards.dismiss(card); card.onExit() },
+                    modifier = Modifier.weight(1f),
+                    face = Modifier.background(Color.Transparent),
+                )
+            }
+            val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            Spacer(Modifier.height(maxOf(inset, 15.dp)))
+        }
+    }
+}
+
+/** One of the card's two pills, Google's size: 52 dp tall, the glyph before the word. */
+@Composable
+private fun CardButton(
+    label: String,
+    icon: ImageVector,
+    ink: Color,
+    iconInk: Color,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    face: Modifier,
+    border: BorderStroke? = null,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(52.dp).dpadHighlight(CircleShape),
+        shape = CircleShape,
+        color = Color.Transparent,
+        contentColor = ink,
+        border = border,
+    ) {
+        Row(face.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = iconInk, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+}

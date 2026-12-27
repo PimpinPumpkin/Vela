@@ -2800,12 +2800,34 @@ and a stop that jumped the queue could not be undone without it. The tapped-plac
 "adds N min" prices the drive with the place last too. The planning pick (`beginPickStop`) is
 not used during a drive, because the search page is never drawn then.
 
-Closing-soon warning (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
-checked at its own arrival, then the destination. Only the first place that closes within 60
-minutes after arrival, or before it, is spoken. A stop's arrival (`stopArrivals`) is Google's
-time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the
-trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
-drive is checked on the replanned route, waited for up to 20 s.
+Closed-place card (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
+checked at its own arrival, then the destination; only the first problem gets a card, which is
+also spoken and sent to the car. A stop's arrival (`stopArrivals`) is Google's time for the legs
+up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the trip's time less the
+time beyond the stop's mark (`secondsBeyond`). A stop added during the drive is checked on the
+replanned route, waited for up to 20 s.
+
+`ArrivalHours.check` (core) decides, on the place's own clock (`PlaceZones.localNow`):
+
+| Card | When |
+|---|---|
+| "<place> is permanently closed", "is temporarily closed" | Google marks the place so |
+| "<place> closes at 9:00 PM and you arrive around 8:40 PM" | open on arrival, less than 60 minutes left |
+| "<place> closes at 9:00 PM, before you arrive around 9:10 PM" | it closes between now and the arrival |
+| "<place> is closed today" | arrival today, and today has no opening hours |
+| "<place> is closed now" | closed now and still closed on arrival, otherwise |
+| no card | open on arrival (also when it opens on the way), or hours unknown |
+
+The weekly hours answer (`OpeningHours.week`: holiday lines, ranges past midnight, round-the-clock
+days joined). Lines that do not parse (another language) or a week missing a day fall back to
+Google's status text (`ClosingTime`), which can name a closing or an opening but not "today".
+A status that says closed during hours the week calls open wins (a closure the week does not
+show), unless the opening it names has just passed (the status was read before the doors opened).
+
+The card (`DriveCard`, `DriveCards`) stands in place of the bottom bar, which `NavControls` draws
+again when it goes, so the buttons above the bar rise with it. Continue fills from left to right
+for 3.6 s and the card leaves after 6 s, or at once on Continue; Exit ends the drive. Moving the
+map does not stop the count. It slides in over 100 ms and out over 80 ms.
 
 #### Drive options
 

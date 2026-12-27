@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import android.content.Context
 import app.vela.R
+import app.vela.core.data.ArrivalHours
 import app.vela.core.data.MapDataSource
 import app.vela.core.location.LocationProvider
 import app.vela.core.model.LatLng
@@ -436,12 +437,11 @@ internal class NavController(
         }
     }
 
-    /** Warn at nav start when the trip reaches a place within an hour of its closing, or after it,
-     *  so nobody drives forty minutes to a place that locks its doors on arrival. Checks every stop
-     *  still ahead (issue #606), then the destination; one warning, the earliest problem first,
-     *  flashed, spoken and sent to the car. Closing time comes from the place's own localized status
-     *  text ([app.vela.core.data.ClosingTime]); no parsable status, no warning. */
-    private fun maybeWarnClosingSoon(route: app.vela.core.model.Route) {
+    /** A card at nav start when the trip reaches a place while it is closed, or within an hour of its
+     *  closing, so nobody drives forty minutes to a place that locks its doors on arrival. Checks every
+     *  stop still ahead (issue #606), then the destination; one card, the earliest problem first,
+     *  also spoken and sent to the car. No known hours, no card ([app.vela.core.data.ArrivalHours]). */
+    private suspend fun maybeWarnClosingSoon(route: app.vela.core.model.Route) {
         for ((stop, eta) in stopArrivals(route, _state.value.directionsWaypoints)) {
             closingMessage(stop, eta)?.let { warnClosing(it); return }
         }
@@ -471,7 +471,6 @@ internal class NavController(
     /** A stop added during the drive (issue #606): once the replanned route is in, the stop's place
      *  along it gives its arrival, and the same check runs on it. Waits up to 20 s for the new route. */
     private fun warnClosingForAddedStop(p: Place) {
-        if (p.statusText.isNullOrBlank()) return
         val before = navSession.state.value.route
         scope.launch {
             val fresh = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
@@ -482,31 +481,30 @@ internal class NavController(
         }
     }
 
-    /** "X closes at 9:00 PM and you arrive around 8:40 PM" when [p] closes within an hour of an
-     *  arrival [etaSec] from now, or before it; null otherwise or when its hours are unknown. */
-    private fun closingMessage(p: Place, etaSec: Double): String? {
-        val closing = app.vela.core.data.ClosingTime.closingMinuteOfDay(p.statusText, p.openNow) ?: return null
-        // The closing is a time on the place's own clock, so "now" is read there too: the place's zone, else the
-        // destination's, else the phone's.
-        val here = app.vela.core.util.PlaceZones.localDateTime(p)
-            ?: app.vela.core.util.ArrivalClock.destination?.localDateTime(System.currentTimeMillis())
-            ?: java.time.LocalDateTime.now()
-        val nowMin = here.hour * 60 + here.minute
-        // A closing that reads EARLIER than now is past midnight ("Closes 1 AM" seen at 11 PM).
-        val closeAbs = if (closing < nowMin) closing + 24 * 60 else closing
-        val arriveMin = nowMin + (etaSec / 60.0).toInt()
-        val gap = closeAbs - arriveMin
-        if (gap >= 60) return null
-        return appContext.getString(
-            if (gap < 0) R.string.mapvm_closing_before_arrival else R.string.mapvm_closing_soon,
-            p.name,
-            formatMinuteOfDay(closeAbs % 1440),
-            formatMinuteOfDay(arriveMin % 1440),
-        )
+    /** What to say about [p] reached [etaSec] from now, on the place's own clock, or null. */
+    private suspend fun closingMessage(p: Place, etaSec: Double): String? {
+        // Off the main thread: a place no reply described is looked up in the country outlines, a file
+        // read the first time.
+        val found = withContext(Dispatchers.Default) {
+            app.vela.core.data.ArrivalHours.check(p, app.vela.core.util.PlaceZones.localNow(p), etaSec)
+        } ?: return null
+        val name = p.name
+        return when (found.kind) {
+            ArrivalHours.Kind.CLOSED_TODAY -> appContext.getString(R.string.nav_card_closed_today, name)
+            ArrivalHours.Kind.CLOSED_NOW -> appContext.getString(R.string.nav_card_closed_now, name)
+            ArrivalHours.Kind.PERMANENTLY_CLOSED -> appContext.getString(R.string.nav_card_permanently_closed, name)
+            ArrivalHours.Kind.TEMPORARILY_CLOSED -> appContext.getString(R.string.nav_card_temporarily_closed, name)
+            ArrivalHours.Kind.CLOSES_BEFORE_ARRIVAL, ArrivalHours.Kind.CLOSES_SOON -> appContext.getString(
+                if (found.kind == ArrivalHours.Kind.CLOSES_SOON) R.string.mapvm_closing_soon else R.string.mapvm_closing_before_arrival,
+                name,
+                formatMinuteOfDay(found.closeMinute ?: return null),
+                formatMinuteOfDay(found.arriveMinute),
+            )
+        }
     }
 
     private fun warnClosing(msg: String) {
-        host.flashStatus(msg, 15_000L)
+        app.vela.ui.nav.DriveCards.show(app.vela.ui.nav.DriveCard(msg, app.vela.ui.nav.CLOSED_CARD_MS, ::stopNav))
         voice.speak(msg)
         app.vela.car.CarBridge.toast(msg)
     }
@@ -795,6 +793,7 @@ internal class NavController(
     private fun endNav() {
         NavigationService.stop(appContext)
         app.vela.core.util.ArrivalClock.destination = null
+        app.vela.ui.nav.DriveCards.clear()
         navSession.stop()
         app.vela.core.data.TrackRide.clear() // a GPX track's ride is over (see clearRoute)
         val recorded = tripStore.finishTrip() // close + persist the recorded trip (drops too-short ones)
