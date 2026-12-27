@@ -21,6 +21,11 @@ fun interface InspectionHttp {
     suspend fun get(url: String): String?
 }
 
+/** A file as it stands on the server, for the one authority that publishes its list as a spreadsheet. */
+interface InspectionBytes {
+    suspend fun bytes(url: String, maxBytes: Long): ByteArray?
+}
+
 /** A form or JSON POST, for the few search sites that have no GET query. Same body rules as [InspectionHttp.get]. */
 interface InspectionForm {
 
@@ -68,7 +73,10 @@ class OkInspectionHttp(
     private val client: OkHttpClient = defaultClient(),
     private val maxBytes: Long = MAX_BYTES,
     private val backoff: HostBackoff = HostBackoff(),
-) : InspectionHttp, InspectionForm, InspectionLargeGet {
+) : InspectionHttp, InspectionForm, InspectionLargeGet, InspectionBytes {
+    // Latin-1 maps every byte to one character and back, so the file comes through unchanged.
+    override suspend fun bytes(url: String, maxBytes: Long): ByteArray? = send(url, null, null, maxBytes, raw = true)?.toByteArray(Charsets.ISO_8859_1)
+
     override suspend fun get(url: String): String? = send(url, null, null)
 
     override suspend fun getWith(url: String, headers: Map<String, String>): String? = send(url, null, null, extra = headers)
@@ -87,7 +95,7 @@ class OkInspectionHttp(
         null
     }
 
-    private suspend fun send(url: String, postBody: String?, contentType: String?, cap: Long = maxBytes, extra: Map<String, String> = emptyMap()): String? {
+    private suspend fun send(url: String, postBody: String?, contentType: String?, cap: Long = maxBytes, extra: Map<String, String> = emptyMap(), raw: Boolean = false): String? {
         val at = OpenServiceDials.openDataUrl(url) ?: throw InspectionFetchException("stopped by the remote settings")
         val host = at.substringAfter("://").substringBefore('/').lowercase()
         if (backoff.blocked(host)) throw InspectionFetchException("backoff $host")
@@ -116,7 +124,7 @@ class OkInspectionHttp(
                                     val body = resp.body ?: return@use InspectionFetchException("no body")
                                     val src = body.source()
                                     src.request(cap)
-                                    decodeBody(src.readByteArray(minOf(src.buffer.size, cap)), body.contentType()?.charset())
+                                    decodeBody(src.readByteArray(minOf(src.buffer.size, cap)), if (raw) Charsets.ISO_8859_1 else body.contentType()?.charset())
                                 }
                             }
                         }

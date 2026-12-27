@@ -94,7 +94,7 @@ object FoodInspectionNotes {
 
     private val repository: FoodInspections by lazy {
         FoodInspections(
-            FoodInspections.catalog(SafetyFetcher(OkHttpSafetyHttp(maxBytes = 2L * 1024 * 1024)), OkInspectionHttp()),
+            FoodInspections.catalog(SafetyFetcher(OkHttpSafetyHttp(maxBytes = 2L * 1024 * 1024)), OkInspectionHttp(), cacheDir),
             InspectionCache(cacheDir),
             // the version of a test copy never changes: a miss of the copy before it would hide what the new one finds for a day
             "${app.vela.BuildConfig.VERSION_NAME}/${app.vela.BuildConfig.VERSION_CODE}/$installedAt",

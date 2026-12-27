@@ -479,15 +479,16 @@ class FoodInspections(private val sources: List<FoodInspectionSource>, private v
         private const val SLOW_MS = 20_000L
         private const val AGAIN_MS = 60_000L
 
-        fun catalog(fetcher: SafetyFetcher, http: InspectionHttp = OkInspectionHttp()): List<FoodInspectionSource> = all(fetcher, http).filter { it.id !in InspectionOff.reasons }
+        fun catalog(fetcher: SafetyFetcher, http: InspectionHttp = OkInspectionHttp(), lists: java.io.File? = null): List<FoodInspectionSource> = all(fetcher, http, lists).filter { it.id !in InspectionOff.reasons }
 
         /** Every source in the code, switched off or not (the tests read this). */
-        internal fun all(fetcher: SafetyFetcher, http: InspectionHttp): List<FoodInspectionSource> =
+        internal fun all(fetcher: SafetyFetcher, http: InspectionHttp, lists: java.io.File? = null): List<FoodInspectionSource> =
             listOf(
                 UkFsaSource(fetcher), NycSource(fetcher), ChicagoSource(fetcher), TorontoSource(fetcher), SanFranciscoSource(fetcher), AustinSource(fetcher),
             ) +
                 genericInspectionSources(http) + // official feeds read by the generic readers (InspectionAuthorities.kt)
                 listedSources() + indicSources() + // lists that ship in the app (InspectionListed.kt, InspectionIndic.kt)
+                GeorgiaSource(http, lists) + // Georgia's yearly files, read from the agency (InspectionGeorgia.kt)
                 hyg2Sources(http) + // Durham, Grand Erie, Vancouver Coastal, Windsor-Essex, Interior Health and Eastern Ontario (InspectionOntarioBc.kt); the authorities' own portals come before the Pass or Fail aggregator
                 listOf(PassOrFailSource(http), OpenWarningSource(http), OivakarttaSource(http), TaiwanHygieneSource(), TaiwanNationalHygieneSource(), NswPenaltySource(), SfaSafeSource(http), FehdSuspensionSource(http)) +
                 europeInspectionSources(http) + // Stockholm, Linkoping and the bundled enforcement lists (InspectionEurope.kt)
