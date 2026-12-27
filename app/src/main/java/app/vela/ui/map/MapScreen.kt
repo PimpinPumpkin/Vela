@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
@@ -163,6 +164,7 @@ import app.vela.ui.formatDuration
 import app.vela.ui.Units
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.vela.ui.nav.ArrivalSummary
 import app.vela.ui.nav.ManeuverBanner
@@ -6797,6 +6799,15 @@ internal val navFabTopPx = androidx.compose.runtime.mutableIntStateOf(0)
 /** The drive pill as Google's: this blue under white text on a dark map, white under blue text on a light one. */
 private val ROAD_PILL_BLUE = Color(0xFF1052F6)
 private val ROAD_PILL_INK = Color(0xFF0F53FF)
+/** Google's weight for the drive pill's name on a dark map, between Medium and SemiBold, on the bundled variable face. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val PILL_FLEX_550 = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(
+        app.vela.R.font.google_sans_flex,
+        weight = FontWeight(550),
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(550)),
+    ),
+)
 
 /** The road name in the floating pill: street words shortened as a sign does it (issue #837),
  *  the text shrunk to 80 percent before it is cut with an ellipsis. In a [drive] the pill has Google's
@@ -6807,7 +6818,9 @@ private fun RoadPillText(name: String, drive: Boolean) {
     val night = app.vela.ui.theme.isMapDark()
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    val style = MaterialTheme.typography.titleMedium
+    // In a drive Google's smaller, tighter name.
+    val style = if (google) MaterialTheme.typography.labelLarge.copy(fontSize = 15.4.sp, lineHeight = 20.sp, letterSpacing = (-0.045).em)
+        else MaterialTheme.typography.titleMedium
     // Its height (the tallest at this density and font scale) is what the drive camera leaves
     // under the arrow for it.
     val dens = LocalDensity.current
@@ -6816,7 +6829,8 @@ private fun RoadPillText(name: String, drive: Boolean) {
         text,
         style = style,
         fontSize = style.fontSize * scale.floatValue,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = if (!google) FontWeight.SemiBold else if (night) FontWeight(550) else FontWeight.Medium,
+        fontFamily = if (google && night && app.vela.ui.AppFont.builtin.value) PILL_FLEX_550 else null,
         color = if (!google) MaterialTheme.colorScheme.primary else if (night) Color.White else ROAD_PILL_INK,
         maxLines = 1,
         softWrap = false,
@@ -6825,7 +6839,7 @@ private fun RoadPillText(name: String, drive: Boolean) {
         modifier = Modifier
             .onSizeChanged { NavChromeEdges.pill(it.height, pillKey); NavChromeEdges.pillWidthPx = it.width }
             .then(if (google) Modifier.background(if (night) ROAD_PILL_BLUE else Color.White) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(if (google) PaddingValues(start = 9.5.dp, top = 3.5.dp, end = 10.dp, bottom = 3.5.dp) else PaddingValues(horizontal = 14.dp, vertical = 6.dp)),
     )
 }
 

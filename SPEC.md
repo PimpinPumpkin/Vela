@@ -11088,7 +11088,10 @@ or last chip scrolls the row all the way to that end.
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row, `barRoadName`, shortened as the pill is) and `OFF`.
   In a drive the pill has Google's colors, by the map's theme: deep blue `#1052F6` with white text on a
-  dark map, white with blue text `#0F53FF` on a light one. AMOLED keeps its black.
+  dark map, white with blue text `#0F53FF` on a light one. AMOLED keeps its black. In a drive its name is also Google's
+  size (15.4 sp, set tight) in a lower pill.
+- In a drive the route stripe has Google's widths (`DRIVE_ROUTE_STOPS`): 11 dp at z16, 13.3 dp from z17, a 2.3 dp edge
+  a side, and one 4.5 m lane from about z18. The directions preview and the browse map keep the wider stripe.
 - What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
   renames (`Maneuver.roadAt`). A rename with no name and the same route number as the road in
   effect is a piece the map data has only by its number, and the name stays: the router calls
