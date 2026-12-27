@@ -8839,8 +8839,8 @@ the placement order, the tile's lines the label: the app's language, then the pl
   open data's places wear the same signs; fire stations, police, post offices, cash machines,
   cemeteries, libraries, stadiums, event venues, aquariums, zoos, airports and ferry terminals got a
   look of their own. A pin of the rarer kinds is drawn when a map first needs it.
-- **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the type of the
-  basemap's own names; parks and plazas; stations, piers, cable cars and airport terminals with a badge
+- **Names without a pin** (`GooglePlaceLayers`): towns, neighborhoods, water and islands in the face of the
+  basemap's own names, towns and neighborhoods in the sizes Google's app writes them (`GoogleNameSizes`); parks and plazas; stations, piers, cable cars and airport terminals with a badge
   (`StationBadges`; piers and most terminals from tile zoom 15) and car parks. A station shows the marks
   of its operators and the plain square in one row, in the tile's order (`GPlaces.stationLook`, by the
   letter style of the pictures before its name): National Rail, London Underground, Overground and
