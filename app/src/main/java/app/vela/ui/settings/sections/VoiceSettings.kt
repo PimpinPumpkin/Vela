@@ -230,6 +230,14 @@ internal fun VoiceSettingsScreen(vm: MapViewModel, onBack: () -> Unit, openLibra
                 }
             }
             Hint(stringResource(R.string.settings_voice_volume_hint))
+            // Where the voice plays (issue #1220, BluetoothVoice): beside how loud it is.
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_voice_bluetooth),
+                checked = app.vela.ui.VoiceOverBluetooth.on.value,
+                onCheckedChange = { app.vela.ui.VoiceOverBluetooth.set(context, it) },
+                hint = stringResource(R.string.settings_voice_bluetooth_hint),
+            )
             }
         }
 

@@ -1,5 +1,6 @@
 package app.vela.core.location
 
+import app.vela.core.config.CalibrationStore
 import app.vela.core.model.LatLng
 import app.vela.core.model.TravelMode
 import kotlin.math.cos
@@ -21,6 +22,11 @@ import kotlin.math.sqrt
  * way a low-pass does. After a gap (a tunnel) the model's uncertainty has grown with the gap and
  * the first fix back is taken. While moving, [MAX_REJECTED] fixes in a row that all disagree
  * re-anchor on the last, so a model that is wrong cannot hold out against the GPS for long.
+ *
+ * A receiver that loses its grip (under a wide bridge, a sign gantry, a deck of ramps) says so in
+ * its speed accuracy and in nothing else: its course can be 50 degrees out while it is rated good
+ * to 1. Such a fix's velocity is taken loosely and the model claims no more than the fix does
+ * ([poorSpeed]), so the first good fix after it is believed.
  *
  * The speed is precise along the course and the course is not: a Doppler velocity's noise is
  * the speed's accuracy along the course and speed times the course's accuracy across it, so the
@@ -151,10 +157,23 @@ class PositionFilter(mode: TravelMode = TravelMode.DRIVE) {
             correct(0, y, s)
             accepted = true
         }
+        // The errors of such a stretch run one way for seconds, so averaging them proves nothing.
+        if (poorSpeed(speedMps, speedAccMps)) {
+            val v = (acc * poorPos()).let { it * it }
+            if (p[0] < v) p[0] = v
+            if (p[5] < v) p[5] = v
+        }
         // GPS errors run on from one fix to the next, so the model never claims better than a meter.
         if (p[0] < PPP_FLOOR) p[0] = PPP_FLOOR
         if (p[5] < PPP_FLOOR) p[5] = PPP_FLOOR
         return Out(LatLng(lat, lng), accepted, sigma())
+    }
+
+    /** A drive's fix at [POOR_MIN_MPS] or faster whose speed the receiver rates [POOR_SPEED_ACC] or worse. */
+    private fun poorSpeed(speedMps: Double?, speedAccMps: Double?): Boolean {
+        if (mode != TravelMode.DRIVE || speedMps == null || speedAccMps == null || speedMps < POOR_MIN_MPS) return false
+        val from = poorFrom()
+        return from > 0.0 && speedAccMps >= from
     }
 
     private fun sigma() = sqrt((p[0] + p[5]) / 2)
@@ -230,13 +249,14 @@ class PositionFilter(mode: TravelMode = TravelMode.DRIVE) {
     /** The Doppler velocity as a measurement (east, north) with its 2x2 noise, or null. */
     private fun doppler(speedMps: Double?, speedAccMps: Double?, bearingDeg: Double?, bearingAccDeg: Double?, acc: Double): Pair<DoubleArray, DoubleArray>? {
         val sp = speedMps ?: return null
-        val along = (speedAccMps ?: DEFAULT_SPEED_ACC).coerceIn(MIN_SPEED_ACC, MAX_SPEED_ACC)
+        val along = (speedAccMps ?: DEFAULT_SPEED_ACC).coerceIn(MIN_SPEED_ACC, MAX_SPEED_ACC) * (if (poorSpeed(sp, speedAccMps)) poorNoise() else 1.0)
         if (sp < REST_MPS) return doubleArrayOf(0.0, 0.0) to doubleArrayOf(along * along, 0.0, 0.0, along * along)
         // A wide fix under walking-to-crawl speed says nothing about its course (issue #818).
         val b = bearingDeg?.takeIf { acc <= Stillness.ACC_TRUST_M || sp >= Stillness.SLOW_MPS } ?: return null
         val r = Math.toRadians(b)
         val ue = sin(r); val un = cos(r) // along the course
         val cross = (sp * Math.toRadians((bearingAccDeg ?: DEFAULT_BEARING_ACC_DEG).coerceAtLeast(1.0))).coerceIn(MIN_SPEED_ACC, MAX_CROSS_ACC)
+            .let { if (poorSpeed(sp, speedAccMps)) max(it, along) else it } // the course is no better than the speed
         val a2 = along * along; val c2 = cross * cross
         // R = a2 u u' + c2 w w', with w = (un, -ue) across the course.
         val ree = a2 * ue * ue + c2 * un * un
@@ -362,6 +382,23 @@ class PositionFilter(mode: TravelMode = TravelMode.DRIVE) {
 
         /** The most a car's speed changes in a second (m/s^2), braking or turning hard. */
         const val MAX_ACCEL_MPS2 = 8.0
+
+        /** A speed rated this many m/s or worse is a receiver that lost its grip (dial `poorSpeedAcc`,
+         *  0 turns the rule off). Over 54 recorded drives 1 moving fix in 45 was; good ones are 0.2 to 0.6. */
+        const val POOR_SPEED_ACC = 0.8
+
+        /** ...from this pace on. Slower, such a fix is common and the rule gained nothing. */
+        const val POOR_MIN_MPS = 5.0
+
+        /** Its velocity noise is the rated one times this, across the course too (dial `poorSpeedNoise`). */
+        const val POOR_NOISE = 3.0
+
+        /** The model claims no better a position than the fix's accuracy times this (dial `poorSpeedPos`). */
+        const val POOR_POS = 1.0
+
+        private fun poorFrom() = CalibrationStore.latest.tune("poorSpeedAcc", POOR_SPEED_ACC).let { if (it <= 0.0) 0.0 else it.coerceIn(0.3, 5.0) }
+        private fun poorNoise() = CalibrationStore.latest.tune("poorSpeedNoise", POOR_NOISE).coerceIn(1.0, 10.0)
+        private fun poorPos() = CalibrationStore.latest.tune("poorSpeedPos", POOR_POS).coerceIn(0.0, 3.0)
 
         /** A gap longer than this (seconds) starts the model over from the next fix. */
         const val RESEED_S = 120.0

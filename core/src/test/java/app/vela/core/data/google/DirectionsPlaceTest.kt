@@ -59,7 +59,7 @@ class DirectionsPlaceTest {
         assertEquals("a bare point keeps the pin", store, DestinationPlaces.routeEnd(line, store))
         DestinationPlaces.remember(store, "Target", "0x1:0x2")
         assertEquals(entrance, DestinationPlaces.routeEnd(line, store))
-        val far = LatLng(store.lat - 0.01, store.lng) // 1.1 km off: not this place's entrance
+        val far = LatLng(store.lat - 0.06, store.lng) // 6.7 km off: a line cut short, not this place's entrance
         assertEquals(store, DestinationPlaces.routeEnd(listOf(davis, far), store))
         assertEquals(store, DestinationPlaces.routeEnd(null, store))
     }

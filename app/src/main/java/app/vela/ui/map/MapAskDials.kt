@@ -55,6 +55,7 @@ object AmbientDials {
 object SuggestDials {
     const val DEBOUNCE_MS = 320L
     const val MIN_CHARS = 2
+    const val DRAG_MIN = 10.0
 
     /** Google's autocomplete is asked once typing pauses this long. Dial `suggestDebounceMs`, 150 to 1500. */
     fun debounceMs(t: TuneRead = AppTune::value): Long = t.dial("suggestDebounceMs", DEBOUNCE_MS.toDouble()).coerceIn(150.0, 1500.0).toLong()
@@ -62,6 +63,13 @@ object SuggestDials {
     /** ...and only from this many characters. Dial `suggestMinChars`, 2 to 5. Matches in the
      *  phone's own history and lists start at 2 whatever it says. */
     fun minChars(t: TuneRead = AppTune::value): Int = t.dial("suggestMinChars", MIN_CHARS.toDouble()).toInt().coerceIn(2, 5)
+
+    /** Suggestions look around the user, not the view the map was left at ([SuggestFrom]). Dial
+     *  `suggestFromYou`, 0 looks around the view. */
+    fun fromYou(t: TuneRead = AppTune::value): Boolean = t.switch("suggestFromYou", true)
+
+    /** ...unless the user dragged the map there this recently. Dial `suggestDragMin`, 0 to 120 minutes. */
+    fun dragMs(t: TuneRead = AppTune::value): Long = (t.dial("suggestDragMin", DRAG_MIN).coerceIn(0.0, 120.0) * 60_000).toLong()
 }
 
 /** The other travel modes' times fetched when directions open (`MapViewModel.prefetchModeEtas`). */

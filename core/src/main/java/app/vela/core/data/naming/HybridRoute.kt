@@ -572,6 +572,18 @@ object HybridRoute {
             kept += x
         }
         if (kept.size < 2 || kept.first().man.type != ManeuverType.DEPART || kept.last().man.type != ManeuverType.ARRIVE) return null
+        // Where a stretch gives way to the open route the car is on the open route's road, whichever
+        // step the stretch ended on ([withRoadFrom]).
+        val openGrid by lazy { RouteGeometry.SegmentGrid(openLine, openCum) }
+        val ends = if (!NamingDials.seamRoad()) emptyList() else named.mapNotNull { (s, _) ->
+            val at = s.toM + SEAM_PAST_M
+            if (at >= total) return@mapNotNull null
+            val along = openGrid.along(pointAt(g, cum, at), SNAP_M) ?: return@mapNotNull null
+            var o = 0.0
+            val on = openMs.firstOrNull { m -> (along < o + m.distanceMeters).also { if (!it) o += m.distanceMeters } } ?: return@mapNotNull null
+            val (road, ref) = on.roadAt(along - o)
+            if (road.isNullOrBlank() && ref.isNullOrBlank()) null else at to app.vela.core.model.RoadRename(0.0, road, ref)
+        }
         val dur = google.durationSeconds
         val out = kept.mapIndexed { k, x ->
             val from = if (k == 0) 0.0 else x.m // the first step starts the line, whatever it is
@@ -583,7 +595,7 @@ object HybridRoute {
                 // A name change the open router placed farther along its own leg than this leg now
                 // runs is dropped; a carried one inside this leg is added.
                 renames = withCarried(x.man, len, carried.filter { it.first >= from && it.first < from + len }.map { (at, r) -> r.copy(atMeters = at - from) }),
-            )
+            ).let { m -> ends.filter { it.first >= from && it.first < from + len }.fold(m) { a, (at, r) -> withRoadFrom(a, at - from, r) } }
         }
         // Across the seam between the two sources, the rule each applies inside its own steps: a
         // plain turn onto the road the step before has just named is said without the name
@@ -792,6 +804,19 @@ object HybridRoute {
             }
         }
         return null
+    }
+
+    /** Past a stretch's end this far the open route's road is read ([stitch]). */
+    private const val SEAM_PAST_M = 1.0
+
+    /** [m] on the road [r] from [atM] on, when it knows no road of its own there. A stretch that ends on
+     *  an on-ramp has a ramp step with no name, and the freeway after it is the open route's: with
+     *  no road the pill was blank for the length of the freeway and a keep on it had nothing to stay
+     *  on ("Keep right"). */
+    private fun withRoadFrom(m: Maneuver, atM: Double, r: app.vela.core.model.RoadRename): Maneuver {
+        val (road, ref) = m.roadAt(atM)
+        if (!road.isNullOrBlank() || !ref.isNullOrBlank()) return m
+        return m.copy(renames = (m.renames + r.copy(atMeters = atM)).sortedBy { it.atMeters })
     }
 
     /** [m]'s renames inside [len], with [extra] added in order. A rename to the name already in

@@ -78,8 +78,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
   the search box, or tap it in any app. Every place shows at once while it is looked up, and the
   route comes once; a place that cannot be found is named on the card.
-- "People also search for" and "Also at this location" rows open related places. A saved pin or
-  address reopens as itself, with the businesses at that spot under "Also at this location".
+- "People also search for" and "Also at this location" rows open related places. An address
+  found by search lists the businesses Google has at it under "At this place", and a saved pin or
+  address reopens as itself with the businesses at that spot under the same heading.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
@@ -105,6 +106,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
+  They look around where you are, or around the map when you drag it to another area.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before
   the far ones Google adds from around your internet address (a VPN, a far carrier gateway).
@@ -154,7 +156,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   and keeps off farm tracks.
 - A route to a Google place ends at the place's entrance, as Google routes to it, instead of on
   the road nearest its pin. So do a resumed drive and a drive to a search result on the car
-  screen.
+  screen. At an airport that can be far from the pin, and reroutes go to the same
+  entrance.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
@@ -332,10 +335,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   while turning.
 - "Lights and stop signs in directions" adds spoken landmarks near a turn: "at the light, turn
   right", "at the stop sign, turn left" (from further out "at the next stop sign"), and "go past
-  this light, then turn left" when one light comes just before a turn with none of its own, and
-  puts the light or stop sign in the turn's street callout. On by default, in English, and "go
-  past this light" in a few other languages. A turn into a parking lot names no stop sign. A walk
-  says no lights or stop signs.
+  this light, then turn left" when one light comes just before a turn with none of its own. On by
+  default, in English, and "go past this light" in a few other languages. A turn into a parking
+  lot names no stop sign. A walk says no lights or stop signs.
+- Creek and river names show during a drive where your route does not cover them.
 
 ## Transit
 
@@ -427,6 +430,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Guidance volume", "Voice speed" and "Test voice". The Vela voice is leveled to a standard
   loudness, and the volume setting scales from there. Louder and Loudest also raise a voice
   from the phone, such as Google's or Samsung's.
+- "Play voice over Bluetooth", on by default. Off, directions and their chimes play from the phone
+  while a car or headset is connected over Bluetooth, for a car whose radio is not on its Bluetooth
+  source. Calls and Android Auto are left alone.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
 - English voices say about 3,500 place names the local way. A street name in another script takes

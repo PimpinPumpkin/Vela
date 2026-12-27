@@ -41,7 +41,7 @@ logged-out browser's. They are not tied to an account.
 | Service | When | What it gets |
 |---|---|---|
 | **Vela's own place data** (GitHub releases) | browsing the map with "Vela data", and a search answered without Google where no region is downloaded | your IP, and which byte ranges of a file you read, which implies your rough map area |
-| **google.com** (autocomplete) | as you type in the search box, each time you pause, from the second character (the remote settings can move this to the fifth, never earlier) | your IP, the text so far, the map view (center and span), and a cookie that lasts only while Vela runs. When the map shows somewhere 50 km or more from you, a second request centered on your position |
+| **google.com** (autocomplete) | as you type in the search box, each time you pause, from the second character (the remote settings can move this to the fifth, never earlier) | your IP, the text so far, the point to look around and a span, and a cookie that lasts only while Vela runs. The point is your position, or the middle of the map when you dragged it elsewhere or it shows somewhere 50 km or more from you. In that last case a second request can go out centered on your position |
 | **google.com** (search) | every search you submit; a tap on a place on the map; a house address you type, when none of the autocomplete's suggestions is that address near the map, at the same pause as the autocomplete; a search along a route; importing a Google Takeout list | your IP, the query (for a tap, the place's name), the map view (for a tap, the tapped spot). When you search from inside the view, a second request over about 2.5 km around your position so nearby places rank first. A search along a route asks around the route's middle, or on a route over 25 km up to ten views 20 km apart along it. A Takeout import searches each place's name near where its Google id puts it, one place at a time. The same short-lived cookie |
 | **google.com** (places on the map) | with "Place icons on the map" on **Both** (one request after you stop panning) or **Google** (as you pan), and on **Vela data** where Vela has no place data for the view | your IP, the map area |
 | **google.com** (place details, photos, reviews) | opening a place | your IP, the place's name and address or Google's id for it, and the Google session cookie (below). Photos and reviewers' pictures load from Google's image hosts (`googleusercontent.com`, `ggpht.com`) |
@@ -164,11 +164,11 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
 Settings > Performance > "Load all photos and reviews" (off by default) makes every place you
 open walk its whole gallery and up to 50 reviews, which means more page loads.
 
-Two remote settings, both off, take reviews and popular times from Google Search instead: the
-reviews 20 at a time from Search's review feed, and the week from a hidden `google.com/search`
-page for the place. They send the same things as the Maps pages: the place's name and address or
-Google's id for it, and the session cookie. Popular times read that way are kept on the phone for
-7 days (1 day for a place with none) and deleted by Android's Clear cache, "Clear history" and
+Two remote settings take reviews and popular times from Google Search instead: the reviews 20 at
+a time from Search's review feed (on), and the week from a hidden `google.com/search` page for
+the place (on in canary builds, off in the others). They send the same things as the Maps pages:
+the place's name and address or Google's id for it, and the session cookie. Popular times read
+that way are kept on the phone for 7 days (1 day for a place with none) and deleted by Android's Clear cache, "Clear history" and
 "Clear map cache".
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but

@@ -1622,53 +1622,7 @@ fun MapScreen(
         }
         if (state.navigating && state.results.isEmpty() && !state.showSteps && !state.editingStops) NavButtons()
 
-        // "Searching for GPS" chip — the banner distance/ETA freeze silently on signal loss
-        // (tunnel, garage, Location toggled off); a confident-looking frozen arrow with no hint
-        // it's stale was the audit's "GPS loss is completely invisible" finding. The dot/puck
-        // already grays via the same flag.
-        @Composable @DoNotInline fun GpsLostChip() {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                shadowElevation = 4.dp,
-                // Pinned ABOVE the arrow (user 2026-09-18). The dot is the thing that has gone
-                // gray, so the message belongs on it rather than in a band at the bottom of the
-                // screen, where the mute pop-out and the speed widget were already sitting. The
-                // road-name pill takes the space under the arrow, so this one goes over it.
-                // Bottom center stays the fallback for the frames before a puck position exists
-                // (a detached camera, the first fix of a drive).
-                modifier = if (puckScreen.have.value) Modifier
-                    .widthIn(max = 260.dp)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        layout(placeable.width, placeable.height) {
-                            val at = puckScreen.at.value ?: Offset(constraints.maxWidth / 2f, 0f)
-                            val margin = 8.dp.roundToPx()
-                            val maxX = (constraints.maxWidth - placeable.width - margin)
-                                .coerceAtLeast(margin)
-                            placeable.place(
-                                (at.x - placeable.width / 2f).roundToInt().coerceIn(margin, maxX),
-                                (at.y - PUCK_LABEL_GAP_PX - placeable.height).roundToInt()
-                                    .coerceAtLeast(margin),
-                            )
-                        }
-                    }
-                else Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = navBarClearance + 68.dp, start = 90.dp, end = 90.dp),
-            ) {
-                Text(
-                    stringResource(R.string.nav_gps_lost),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
-            }
-        }
-        if (state.navigating && (state.myLocationStale || state.navStarved)) GpsLostChip()
+        GpsLostChip(state, puckScreen, navBarClearance)
 
         // Unified speed readout (Google-style), bottom-left while MOVING - during nav AND during a
         // free-drive (browsing without a route, moving on the clean map). Always shows the current
@@ -4050,10 +4004,7 @@ private fun MapSurface(
                 if (state.roadNameLatin.isEmpty()) r
                 else app.vela.core.voice.SpokenScript.forDisplay(r, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
             }
-            turnCalloutFor(
-                state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex), state.activeRoute?.polyline.orEmpty(), label,
-                state.trafficControls, state.flockCameras,
-            )
+            turnCalloutFor(state.activeRoute, state.nav.stepIndex, label, state.trafficControls, state.flockCameras)
         },
         inNavOverview = state.inNavOverview,
         navShields = remember(state.activeRoute, state.navigating, state.travelMode) {

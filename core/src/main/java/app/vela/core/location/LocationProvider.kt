@@ -206,21 +206,10 @@ class LocationProvider @Inject constructor(
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             }
             val hasNetwork = mgr.allProviders.contains(LocationManager.NETWORK_PROVIDER)
-            val check = object : Runnable {
-                override fun run() {
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    gate.update(now)
-                    val want = gate.on && hasNetwork
-                    if (want != netAsked) {
-                        netAsked = want
-                        if (want) runCatching {
-                            mgr.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, minIntervalMs, minDistanceM, netListener, Looper.getMainLooper())
-                        } else mgr.removeUpdates(netListener)
-                    }
-                    main.removeCallbacks(this)
-                    gate.nextCheckMs()?.let { at -> main.postDelayed(this, (at - now).coerceAtLeast(0L)) }
-                }
-            }
+            val hasGps = mgr.allProviders.contains(LocationManager.GPS_PROVIDER)
+            var gpsAsked = false
+            var askedPrecise = hasPrecise()
+            lateinit var check: Runnable
             val listener = object : LocationListener {
                 override fun onLocationChanged(loc: Location) {
                     deliver(loc)
@@ -235,19 +224,54 @@ class LocationProvider @Inject constructor(
                 @Deprecated("Deprecated in Java")
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             }
-            val active = PROVIDERS.filter { mgr.allProviders.contains(it) }
+            // One provider's request, true when the system took it. The system fixes a request's
+            // precision when it is made: one made with only approximate location granted stays
+            // approximate (a fix every 10 minutes, moved by up to a couple of kilometers) after
+            // precise is granted, and some versions refuse the GPS then. Every collector shares
+            // this feed, so both requests are made again once precise is granted, and a refused
+            // one is retried.
+            var refusedLogged = false
+            fun ask(provider: String, to: LocationListener): Boolean = runCatching {
+                mgr.requestLocationUpdates(provider, minIntervalMs, minDistanceM, to, Looper.getMainLooper())
+            }.onFailure {
+                if (!refusedLogged) {
+                    refusedLogged = true
+                    diag.record("location", "$provider refused: ${it.javaClass.simpleName}", "precise=${hasPrecise()}")
+                }
+            }.isSuccess
+            check = Runnable {
+                val now = android.os.SystemClock.elapsedRealtime()
+                gate.update(now)
+                val precise = hasPrecise()
+                if (precise != askedPrecise) {
+                    askedPrecise = precise
+                    if (gpsAsked) mgr.removeUpdates(listener)
+                    if (netAsked) mgr.removeUpdates(netListener)
+                    gpsAsked = false
+                    netAsked = false
+                }
+                if (hasGps && !gpsAsked) gpsAsked = ask(LocationManager.GPS_PROVIDER, listener)
+                val want = gate.on && hasNetwork
+                if (want != netAsked) {
+                    netAsked = want && ask(LocationManager.NETWORK_PROVIDER, netListener)
+                    if (!want) mgr.removeUpdates(netListener)
+                }
+                main.removeCallbacks(check)
+                val refused = (hasGps && !gpsAsked) || (want && !netAsked)
+                val next = gate.nextCheckMs()?.let { (it - now).coerceAtLeast(0L) }
+                listOfNotNull(next, ASK_AGAIN_MS.takeIf { refused || !precise }).minOrNull()?.let { main.postDelayed(check, it) }
+            }
             diag.record(
                 "location",
                 "providers: " + PROVIDERS.joinToString(" ") { p ->
                     if (!mgr.allProviders.contains(p)) "$p=absent"
                     else "$p=" + (if (runCatching { mgr.isProviderEnabled(p) }.getOrDefault(false)) "on" else "off")
                 },
-                "all: ${mgr.allProviders.joinToString(",")}",
+                "all: ${mgr.allProviders.joinToString(",")} precise=${hasPrecise()}",
             )
-            if (LocationManager.GPS_PROVIDER in active) runCatching {
-                mgr.requestLocationUpdates(LocationManager.GPS_PROVIDER, minIntervalMs, minDistanceM, listener, Looper.getMainLooper())
-            }
-            main.post(check) // the network provider as the gate starts: asked, until the GPS settles
+            // The GPS, and the network provider as the gate starts: asked, until the GPS settles.
+            // Run now on the main looper, where every collector of the shared feed starts it.
+            if (Looper.myLooper() == Looper.getMainLooper()) check.run() else main.post(check)
             // The satellites' signal strength while the updates run (GnssSignal): it tells a fix
             // under open sky from one through a roof, which the fix's own accuracy does not.
             val gnss = object : android.location.GnssStatus.Callback() {
@@ -328,6 +352,10 @@ class LocationProvider @Inject constructor(
         context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
+    /** Precise location is granted, without which the system refuses the GPS. */
+    private fun hasPrecise(): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     /** Fixes can arrive: a permission is granted and a provider is switched on, or a position is
      *  being simulated. */
     fun canLocate(): Boolean = pinned != null ||
@@ -346,6 +374,8 @@ class LocationProvider @Inject constructor(
             android.Manifest.permission.ACCESS_FINE_LOCATION,
             android.Manifest.permission.ACCESS_COARSE_LOCATION,
         )
+        /** How often a refused provider is asked again, and the grant read while it is approximate. */
+        const val ASK_AGAIN_MS = 3_000L
         const val CACHE_EVERY_MS = 60_000L
         const val CACHE_MOVE_M = 100f
         const val KEY_LAT = "last_lat"

@@ -1661,9 +1661,9 @@ class MapViewModel @Inject constructor(
         }
         suggestJob = viewModelScope.launch {
             delay(SuggestDials.debounceMs()) // only fire once typing pauses (dial `suggestDebounceMs`)
-            val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) // suggestions near the viewport, like search
-            val vp0 = viewport
-            val spanM0 = vp0?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
+            val from = suggestWindow() // around the user, or a view dragged to by hand
+            val near = from.at
+            val spanM0 = from.spanM
             // ADDRESS queries ("123 main st") get a parallel Photon (OSM) lookup: it honors the
             // location bias properly, which is where Google's keyless suggest falls down. The two
             // fetches race concurrently; Photon's nearby addresses lead, Google's places follow.
@@ -2893,10 +2893,29 @@ class MapViewModel @Inject constructor(
     private fun shownFromYou(st: MapUiState, places: List<Place>): List<Place> =
         app.vela.core.search.ShownDistance.of(places, app.vela.core.search.ShownDistance.from(st.myLocation, st.myLocationStale))
 
+    /** Where the bare map was last dragged to, and when ([SuggestFrom.byHand]). */
+    private var draggedTo: LatLng? = null
+    private var draggedAtMs = 0L
+
+    /** The point and window the suggestions are asked for ([SuggestFrom]). */
+    private fun suggestWindow(): SuggestFrom.Window {
+        val vp = viewport
+        val span = vp?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
+        val view = plausibleBias(mapCenter)
+        val you = plausibleBias(_state.value.myLocation)
+        val inView = vp != null && you != null && you.lat in vp[0]..vp[2] && you.lng in vp[1]..vp[3]
+        val byHand = SuggestFrom.byHand(view, span, draggedTo, android.os.SystemClock.elapsedRealtime() - draggedAtMs, SuggestDials.dragMs())
+        return SuggestFrom.window(view, span, you, inView, byHand, SuggestDials.fromYou())
+    }
+
     /** Map settled after a user pan: offer "Search this area" while results show. */
     fun onCameraIdle(center: LatLng) {
         mapCenter = center
         idleTarget = center
+        if (_state.value.selected == null && _state.value.results.isEmpty()) {
+            draggedTo = center
+            draggedAtMs = android.os.SystemClock.elapsedRealtime()
+        }
         maybeOfferRouting()
         if (_state.value.results.isNotEmpty() && _state.value.selected == null) {
             _state.update { it.copy(showSearchThisArea = true) }
@@ -4295,7 +4314,7 @@ class MapViewModel @Inject constructor(
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
                 // A business that hides its address leaves the map where it is: its point is a stand-in.
                 selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
-                placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
+                placesHere = placesAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
                 // (the along-route / pick-origin / pick-stop flows early-return above).
@@ -5024,7 +5043,7 @@ class MapViewModel @Inject constructor(
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
             }
             val native = focused?.takeIf { complete(it) }
-            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}")
+            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}${(cachedDetails ?: focused)?.atThisPlace?.size?.takeIf { it > 0 }?.let { "; $it at this place" } ?: ""}")
             // The details PAGE is a hidden WebView: its boot alone held the main thread 757 ms on a
             // 4a right after Start (a drive started from the sheet, Perfetto 2026-09-28). Not while
             // navigating; the sheet is behind the drive by then. Not with the route chooser up
@@ -5114,6 +5133,9 @@ class MapViewModel @Inject constructor(
                     category = sel.category ?: d.category,
                     temporarilyClosed = sel.temporarilyClosed || d.temporarilyClosed,
                 ),
+                // An address's own reply lists the businesses at it ("At this place"), ahead of
+                // the search rows already shown there.
+                placesHere = if (d.atThisPlace.isNotEmpty() && !sel.isListing()) app.vela.core.search.AddressBusinesses.merge(d.atThisPlace, st.placesHere) else st.placesHere,
             )
         }
         // A star put on this very sheet (same id, same name) before its details loaded was kept
@@ -6563,6 +6585,12 @@ class MapViewModel @Inject constructor(
             .trim()
             .takeIf { it.isNotBlank() }
     }
+
+    /** The listings under [place] on its sheet, from [rows]: for a house address the businesses
+     *  at it ("At this place", `AddressBusinesses.inResults`), else [othersAt]. */
+    private fun placesAt(place: Place, rows: List<Place>): List<Place> =
+        (if (app.vela.core.search.AddressBusinesses.on()) app.vela.core.search.AddressBusinesses.inResults(place, rows) else null)
+            ?: othersAt(place, rows)
 
     /** Other Google listings genuinely AT [place]'s address — same street line (the
      *  common case), or, when an address is missing, the same building footprint

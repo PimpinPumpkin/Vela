@@ -1,5 +1,6 @@
 package app.vela.core.data
 
+import app.vela.core.config.CalibrationStore
 import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
 
@@ -36,20 +37,48 @@ object DestinationPlaces {
         remember(at, listOfNotNull(name, address).filter { it.isNotBlank() }.joinToString(", "), fid)
     }
 
-    @Synchronized fun clear() = refs.clear()
+    @Synchronized fun clear() { refs.clear(); drive = null }
 
-    /** Google's end of a place route this far from the pin or less is the place's entrance. */
+    /** Without the rule ([endOn]), Google's end this far from the pin or less is the place's entrance. */
     const val END_MAX_M = 400.0
+
+    private fun endOn() = CalibrationStore.latest.tune("placeEnd", 1.0) >= 0.5
+    private fun endMaxM() = CalibrationStore.latest.tune("placeEndMaxM", 5_000.0).coerceIn(500.0, 30_000.0)
+
+    /**
+     * Whether [end], the last point of Google's line, is where a trip to the place at
+     * [destination] ends. Google drives a place asked for as a place to its entrance, and a large
+     * one's is far from its pin: the route to San Francisco's airport ends on its access road,
+     * 1,573 m from the pin. False for a destination that was not asked for as a place.
+     */
+    fun isEnd(end: LatLng?, destination: LatLng): Boolean =
+        end != null && at(destination) != null && end.distanceTo(destination) <= if (endOn()) endMaxM() else END_MAX_M
 
     /**
      * Where an open-router route that follows Google's [line] to [destination] must end: Google's
-     * own last point when [destination] was asked for as a place, else [destination]. The snap
+     * own last point when that is the place's entrance ([isEnd]), else [destination]. The snap
      * that names Google's course ran its last leg to the pin, so a route Google ended at the front
      * of a large store ended on the road behind it.
      */
-    fun routeEnd(line: List<LatLng>?, destination: LatLng): LatLng {
-        if (at(destination) == null) return destination
-        val end = line?.lastOrNull() ?: return destination
-        return if (end.distanceTo(destination) <= END_MAX_M) end else destination
-    }
+    fun routeEnd(line: List<LatLng>?, destination: LatLng): LatLng = line?.lastOrNull()?.takeIf { isEnd(it, destination) } ?: destination
+
+    /** Whether a route ending at [last], built along Google's [line], reaches [destination]: within
+     *  [withinM] of it, or of where Google's line ends at the place ([isEnd]). */
+    fun reaches(last: LatLng?, line: List<LatLng>?, destination: LatLng, withinM: Double): Boolean = last != null &&
+        (last.distanceTo(destination) <= withinM || endOn() && line?.lastOrNull()?.let { isEnd(it, destination) && last.distanceTo(it) <= withinM } == true)
+
+    /** The place being driven to and where Google's route to it ends, while a drive is on. */
+    private var drive: Pair<LatLng, LatLng>? = null
+
+    /** The drive to [destination] runs on Google's line, which ends at [end]. */
+    @Synchronized fun driveEndsAt(destination: LatLng, end: LatLng?) { if (isEnd(end, destination)) drive = destination to end!! }
+
+    /** The drive is over, or goes somewhere else. */
+    @Synchronized fun driveOver() { drive = null }
+
+    /** Where Google's route to [destination] ends on the drive under way, or null. The open router and
+     *  the phone's are asked for this point too, so a route of theirs that stands in for Google's
+     *  goes to the same door. */
+    @Synchronized fun driveEnd(destination: LatLng): LatLng? =
+        drive?.takeIf { endOn() && it.first.distanceTo(destination) <= SAME_POINT_M }?.second
 }
