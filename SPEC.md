@@ -8260,6 +8260,10 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   the capital and to a country, and of two basemap cities the larger is placed first. Up to tile zoom 9 the towns off Google's tiles
   are ordered by the number of their letter style, how well known each is, since their tile ranks are nearly equal there; nearer, by size, since there a suburb can rank over its city. City and capital names take Google's sizes
   (`GoogleNameSizes`), and city and town names end at map zoom 15.
+  A large city keeps one size from Google's zoom 11 to 13. By day city, town and village names are `#2F3034`, by night `#F0F2F5`
+  (the Vela look's default colors; Classic, Contrast and the other looks keep theirs), as measured on stored stills of Google's app.
+  Under map zoom 8 (Google's 9) each city and town carries Google's ring on its point with the name to its right, a dot in a double
+  ring for a national capital (`CityRings`); off Google's tiles the capital is the type number 1812.
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
   `StyleStack` and `place`, `CarStyle` runs `waterSink` and `traffic` over the car style's

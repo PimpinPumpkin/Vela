@@ -29,8 +29,16 @@ class GoogleNameSizesTest {
     @Test fun `a city's size goes by its rank and the zoom`() {
         assertEquals(listOf(18f, 18f, 15f, 12f, 12f), listOf(3, 4, 5, 6, 10).map { city(7f, it) })
         assertEquals(listOf(26f, 15.7f, 15.5f, 12f), listOf(1, 4, 5, 12).map { city(10f, it) })
-        assertEquals(23.3f, city(12f, 3))
+        assertEquals("a large city keeps its size from Google's zoom 11 to 13", listOf(26f, 26f), listOf(city(10f, 3), city(12f, 3)))
         assertEquals(27f, at(plain(GoogleNameSizes.capital().toArray()) as List<*>, 10f))
+    }
+
+    @Test fun `a ring's name starts beside it, whatever its size`() {
+        for (sp in listOf(12f, 26f)) {
+            val (x, y) = CityRings.offset(6.9f, sp)
+            assertEquals(6.9f / 2 + 4f, x * sp, 0.001f)
+            assertEquals(0.8f, y * sp, 0.001f)
+        }
     }
 
     @Test fun `of two towns off Google's tiles the larger is placed first`() {
