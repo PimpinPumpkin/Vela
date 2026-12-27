@@ -267,7 +267,54 @@ internal fun OverviewSimilarHotels(place: Place, dark: Boolean, onOpenPlace: (Pl
         Modifier.bleed(20.dp).fillMaxWidth().padding(top = 17.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { hotels.forEach { h -> SimilarHotelCard(h, dark) { onOpenPlace(h.asPlace()) } } }
+    app.vela.ui.SearchActions.moreHotels?.let { more ->
+        // Google's words alone in a 48 dp row under the cards: a search for the hotels around this one.
+        Box(
+            Modifier.padding(top = 3.dp).fillMaxWidth().height(48.dp).clip(CircleShape).dpadHighlight(CircleShape).clickable(onClick = more),
+            contentAlignment = Alignment.Center,
+        ) { Text(stringResource(R.string.hotel_more_hotels), style = PlaceType.button, color = PlaceLook.accent(dark)) }
+    }
 }
+
+/**
+ * Google's last row, "About data sources": one rounded row with the teal words. Google's opens a help page about its listings; Vela
+ * opens a short note of its own saying where its data comes from, with a button to that help page.
+ */
+@Composable
+internal fun OverviewDataSources(place: Place) {
+    val dark = isAppInDarkTheme()
+    val context = LocalContext.current
+    var open by remember(place.id) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(PlaceLook.CARD_CORNER)
+    Text(
+        stringResource(R.string.place_data_sources), style = PlaceType.button, color = PlaceLook.accent(dark),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PlaceLook.CARD_INSET).padding(top = PlaceLook.CARD_GAP).clip(shape).background(PlaceLook.card(dark))
+            .dpadHighlight(shape).clickable { open = true }.height(48.dp).padding(start = 20.dp, end = 16.dp, top = 14.dp),
+    )
+    if (!open) return
+    val google = !app.vela.ui.GoogleFree.on.value
+    val link = google && !app.vela.ui.HideExternalLinks.on.value
+    app.vela.ui.VelaDialog(
+        onDismissRequest = { open = false },
+        title = stringResource(R.string.place_data_sources),
+        confirmText = stringResource(if (link) R.string.place_data_sources_help else R.string.place_close),
+        onConfirm = {
+            open = false
+            if (link) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GOOGLE_SOURCES_HELP_URL))) }
+        },
+        dismissText = stringResource(R.string.place_close),
+        onDismiss = { open = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(if (google) R.string.place_data_sources_body else R.string.place_data_sources_body_free))
+            if (google) Text(stringResource(R.string.place_data_sources_map))
+            if (link) Text(stringResource(R.string.place_data_sources_link))
+        }
+    }
+}
+
+/** Google's help article behind its own "About data sources" row. */
+internal const val GOOGLE_SOURCES_HELP_URL = "https://support.google.com/local-listings/answer/9851099"
 
 @Composable
 private fun SimilarHotelCard(h: SimilarHotel, dark: Boolean, onOpen: () -> Unit) {

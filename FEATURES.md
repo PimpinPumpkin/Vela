@@ -75,7 +75,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's full page.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - A foreign name or address can be listened to, and stands in its own script too, to show to a driver.
-- "Find a table", customer parking, a hotel's amenities and similar hotels nearby.
+- "Find a table", customer parking, a hotel's amenities and similar hotels nearby, with a search for more.
+- "About data sources" at the end of a place's page says where its details come from.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the

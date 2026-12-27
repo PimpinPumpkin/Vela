@@ -10776,6 +10776,9 @@ reuses it.
   country `[183][1][6]`; a lot or garage of the place `[100][1]`, else named in About; a hotel's amenities
   `[64][2]` and the hotels near it `[35][29][0]`; "LGBTQ+ friendly" `[196][3]`. A list's reply has fewer of
   them than the place's own, and what is known is kept.
+  - Under the similar hotels, "More hotels" searches for the hotels around the open one (`SearchActions.moreHotels`).
+  - The Overview ends in "About data sources" (`OverviewDataSources`): a note saying where the place's details and
+    the map come from, with a button to Google's help article (none with Google off or with external links hidden).
   - A name or an address in a language other than the reader's has a speaker (`PlaceSpeaker`): the phone's
     own voice in the main language of the country, or a notice when it has none.
 - Nothing above the place sheet's action pills moves after the first frame. The photo strip and

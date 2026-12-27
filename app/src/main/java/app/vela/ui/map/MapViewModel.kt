@@ -2674,7 +2674,15 @@ class MapViewModel @Inject constructor(
     }
     /** The user's search while the list shows the "open now" wording of it, else null. */
     private var openNowBase: String? = null
-    init { app.vela.ui.SearchActions.openNow = ::searchOpenNow }
+    init { app.vela.ui.SearchActions.openNow = ::searchOpenNow; app.vela.ui.SearchActions.moreHotels = ::searchMoreHotels }
+
+    /** The hotels around the open one, as a search. */
+    private fun searchMoreHotels() {
+        val p = _state.value.selected ?: return
+        clearSelection()
+        _state.update { it.copy(query = "hotels") }
+        runSearch("hotels", p.location)
+    }
 
     /** The words the "Open now on by default" setting asks for [q] (#1027). */
     private fun openNowAsked(q: String): String =

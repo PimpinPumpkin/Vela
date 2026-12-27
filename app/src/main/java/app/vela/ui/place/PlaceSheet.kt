@@ -1167,6 +1167,7 @@ fun PlaceSheet(
                     }
                 }
             }
+            OverviewDataSources(place)
                 },
             ) {
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
