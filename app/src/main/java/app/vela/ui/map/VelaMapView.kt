@@ -2855,6 +2855,7 @@ fun VelaMapView(
         }
     }
     RouteLineWidthSync(styleRef)
+    SignalLightSync(styleRef, day = !darkTheme && !navMode)
     LaunchedEffect(shapeDraft, drawDots, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureShapeDraft(style, shapeDraft, drawDots.orEmpty()) }.onFailure { android.util.Log.w("VelaShapes", "draft: ${it.message}") }
@@ -6547,9 +6548,16 @@ fun VelaMapView(
     }
 }
 
+/** The map's traffic light by day is white; at night and on a drive it keeps the dark housing. */
+@Composable
+private fun SignalLightSync(style: Style?, day: Boolean) {
+    LaunchedEffect(style, day) { runCatching { style?.addImage(SIGNAL_IMG, trafficLightBitmap(day)) } }
+}
+
 /** [painted] is whether the style that loaded is painted as the Vela look (the look, or the
  *  Liberty asset standing in for one offline). */
 private fun ensureLayers(style: Style, painted: Boolean) {
+    OnewayArrowDensity.apply(style)
     // Kill the style light: MapLibre lights fill-extrusion faces toward white (default
     // intensity 0.5), so at z16+ the building-3d tops rendered ~40% brighter than the
     // palette (#1c3b69 became #2e5590) while Google keeps buildings the SAME color at
@@ -12421,9 +12429,9 @@ private fun uploadControls(style: Style, trafficControls: List<app.vela.core.dat
 
 /** A small traffic-light housing (white-rimmed dark rounded rect + red/amber/green dots) for the
  *  map-drawn signal layer. Sized to read as a recognizable stoplight at a ~0.55 icon scale, z16+. */
-internal fun trafficLightBitmap(): Bitmap {
+internal fun trafficLightBitmap(day: Boolean = false): Bitmap {
     val bmp = Bitmap.createBitmap(LIGHT_ART_W, LIGHT_ART_H, Bitmap.Config.ARGB_8888)
-    drawTrafficLight(Canvas(bmp))
+    drawTrafficLight(Canvas(bmp), day = day)
     return bmp
 }
 

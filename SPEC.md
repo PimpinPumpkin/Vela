@@ -5285,6 +5285,12 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
   a driving trip, so their sources request no tiles: seconds 4 to 6 ran 16/7/23 fps shown and
   29/45/50 hidden. A style reload mid-hold rebuilds through `applyOpenPlacesHidden`.
 - Drive navigation hides every look's one-way arrows (`MapLayerOrder.ONE_WAY_ARROWS`).
+- How many one-way arrows the map draws is decided per street piece (`OnewayArrowDensity`): at zoom 16 every 6th piece
+  by OSM way id carries one, at 17 every 4th, at 18 every 2nd, from 19 every piece, and motorway and trunk pieces always;
+  along one piece they stand 450, 350, 300 and 250 dp apart. Downtown, where the basemap cuts a street into pieces of
+  about 50 m, every piece had an arrow before.
+- The map's traffic light by day is a white housing in a gray rim. At night and on a drive it keeps
+  the dark housing.
 - The voice speaks at `PiperSynth.SPEAK_PRIORITY` (nice 8, foreground group). At the default
   priority it held the map at 2 to 30 fps; `BACKGROUND` puts a prompt ten seconds out. An
   imminent-turn prompt and the opener (`interrupt = true`) keep the default. No prompt is
