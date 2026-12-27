@@ -67,6 +67,10 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
             hint = stringResource(R.string.settings_topography_hint),
         )
         GroupDivider()
+        if (!app.vela.ui.GoogleFree.on.value) {
+            GoogleMapDetailRow()
+            GroupDivider()
+        }
         ToggleRow(
             label = stringResource(R.string.settings_layers_button),
             checked = app.vela.ui.LayersButton.on.value,
@@ -126,6 +130,13 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
             checked = app.vela.ui.BuildingOverlay.on.value,
             onCheckedChange = { app.vela.ui.BuildingOverlay.set(context, it) },
             hint = stringResource(R.string.settings_building_overlay_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_place_outline),
+            checked = app.vela.ui.PlaceOutline.on.value,
+            onCheckedChange = { app.vela.ui.PlaceOutline.set(context, it) },
+            hint = stringResource(R.string.settings_place_outline_hint),
         )
         GroupDivider()
         StartViewRows(homeSet)

@@ -69,6 +69,9 @@ data class Calibration(
     // map) and the satellite close-ups past Esri's last level.
     val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
     val satelliteTileUrl: String = DEFAULT_SATELLITE_TILES,
+    // Google's plain vector tiles, many in one request ({BPB}, built by GTileRequest): land, water,
+    // buildings, places and names under and over Vela's own roads (SPEC 3.9).
+    val mapTilesUrl: String = DEFAULT_MAP_TILES,
     // Pages the hidden WebViews load. [transitPageUrl]: Google's transit directions ({ORIGIN} and
     // {DESTINATION} as "lat,lng", {DATA} the `!4m` block, {HL}). [placePageUrl]: a place's own page
     // ({CID} {HL}) for photos, reviews and departure boards. [cidPageUrl]: the page a `?cid=` link
@@ -206,6 +209,9 @@ data class Calibration(
     val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
     val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
     val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
+    // Replacements for the servers a city's or a country's page asks (SPEC 5.13), by host: another
+    // https server, or "" to ask that one nothing.
+    val areaPageServers: Map<String, String> = emptyMap(),
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:
@@ -235,7 +241,7 @@ data class Calibration(
         get() = listOf(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
-            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
+            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, mapTilesUrl, transitPageUrl, placePageUrl,
             cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
         )
 
@@ -312,6 +318,7 @@ data class Calibration(
             "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
                 "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
         const val DEFAULT_SATELLITE_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+        const val DEFAULT_MAP_TILES = "https://www.google.com/maps/vt/proto?bpb={BPB}&authuser=0"
         const val DEFAULT_TRANSIT_PAGE = "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}&gl=us"
         const val DEFAULT_PLACE_PAGE = "https://www.google.com/maps?cid={CID}&hl={HL}&gl=us"
         const val DEFAULT_CID_PAGE = "https://www.google.com/maps?cid={CID}&hl=en"
@@ -332,6 +339,7 @@ data class Calibration(
             "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
             "trafficTileUrl" to listOf("{z}", "{x}", "{y}"),
             "satelliteTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "mapTilesUrl" to listOf("{BPB}"),
             "transitPageUrl" to listOf("{ORIGIN}", "{DESTINATION}", "{DATA}", "{HL}"),
             "placePageUrl" to listOf("{CID}", "{HL}"),
             "cidPageUrl" to listOf("{CID}"),
@@ -481,6 +489,17 @@ data class Calibration(
             // serving…"; [32][0][1] is the shorter category subtitle) and the
             // owner-written "From the owner" blurb ([154][0][0]).
             "editorialSummary" to listOf(1, 32, 1, 1),
+            // A city's, region's or country's text from another site (Wikipedia), its link and the
+            // site's name. Google's own one-liner wins when a place has both.
+            "areaDescription" to listOf(1, 44, 2, 0, 0),
+            "areaDescriptionUrl" to listOf(1, 44, 2, 1, 1, 0),
+            "areaDescriptionLabel" to listOf(1, 44, 2, 1, 1, 1),
+            // The place's type marker: base64, decodes to a token such as "locality" or "country".
+            "areaType" to listOf(1, 209),
+            // The name in the place's own language, where it differs ("Ísland").
+            "nativeName" to listOf(1, 101),
+            // A hotel's night: price at [9] or [37], star class at [6], the two dates at [0] and [1].
+            "hotelBlock" to listOf(1, 35),
             "ownerDescription" to listOf(1, 154, 0, 0),
             "openStatus" to listOf(1, 203, 1, 8, 0),
             "statusRich" to listOf(1, 203, 1, 4, 0),

@@ -336,6 +336,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_live_traffic to SettingsSection.MAP,
     R.string.settings_transit_layer to SettingsSection.MAP,
     R.string.settings_topography to SettingsSection.MAP,
+    R.string.settings_google_map_detail to SettingsSection.MAP,
     R.string.settings_layers_button to SettingsSection.MAP,
     R.string.settings_transit_lines_metro to SettingsSection.MAP,
     R.string.settings_transit_lines_trains to SettingsSection.MAP,
@@ -360,6 +361,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_flock_nav_voice to SettingsSection.NAVIGATION,
     R.string.settings_buildings_3d to SettingsSection.MAP,
     R.string.settings_building_overlay to SettingsSection.MAP,
+    R.string.settings_place_outline to SettingsSection.MAP,
     R.string.settings_map_places to SettingsSection.PLACES,
     R.string.settings_show_pois to SettingsSection.PLACES,
     R.string.settings_places_source_open to SettingsSection.PLACES,
@@ -390,6 +392,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_route_traffic_on_tap to SettingsSection.PRIVACY,
     R.string.settings_read_all_reviews to SettingsSection.PLACES,
     R.string.settings_load_photos to SettingsSection.PLACES,
+    R.string.settings_area_pages to SettingsSection.PLACES,
     R.string.settings_hide_adult to SettingsSection.PLACES,
     R.string.settings_hide_external_links to SettingsSection.PLACES,
     // Navigation

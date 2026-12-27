@@ -243,6 +243,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.LiveReviews.init(this)
         app.vela.ui.ShowReviews.init(this)
         app.vela.ui.LoadPhotos.init(this)
+        app.vela.ui.AreaPages.init(this) // a page of its own for a city, region or country (SPEC 5.13)
         app.vela.ui.OfflinePlaces.init(this)
         app.vela.ui.ReviewsOnTap.init(this)
         app.vela.ui.PhotosOnTap.init(this)
@@ -255,6 +256,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.HideAdult.init(this)
         app.vela.ui.HideExternalLinks.init(this)
         app.vela.ui.GoogleFree.init(this) // "Use Vela without Google": mirrors into the :core NoGoogle flag
+        app.vela.ui.GoogleMapDetail.init(this, http) // "Detailed map from Google": its switch and its tiles
         app.vela.ui.Buildings3d.init(this)
         app.vela.ui.RouteTrail.init(this)
         app.vela.ui.RouteLineWidth.init(this) // route line thickness, Normal by default (issue #1125)
@@ -276,6 +278,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.FasterRouteAuto.init(this)
         app.vela.ui.RegionUpdates.init(this)
         app.vela.ui.BuildingOverlay.init(this)
+        app.vela.ui.PlaceOutline.init(this)
+        app.vela.core.data.footprint.AreaOutlineCache.dir = java.io.File(cacheDir, "area-outlines")
         app.vela.ui.BuildingDebug.init(this)
         app.vela.ui.MapPoiPrefs.init(this)
         app.vela.offline.OfflineMaps.init(this)

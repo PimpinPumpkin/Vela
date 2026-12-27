@@ -15,6 +15,11 @@ class NominatimGate(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) {
+    companion object {
+        /** The app's one line: every Nominatim request of the process waits its turn in it. */
+        val app = NominatimGate()
+    }
+
     private val line = Mutex()
     /** When the last lookup started, on [clock]. Read and written under [line] only. */
     private var lastStart: Long? = null

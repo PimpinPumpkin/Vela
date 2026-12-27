@@ -833,7 +833,6 @@
     <string name="settings_places_source_open">Vela-gegevens</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Allebei</string>
-    <string name="settings_places_source_open_hint">De symbolen komen uit Vela\'s eigen gegevens. Kaartverschuivingen vragen nooit iets aan Google en werkt offline.</string>
     <string name="settings_places_source_google_hint">De symbolen komen van Google. Elke kaartverschuiving stuurt je positie naar Google en er wordt niets offline getekend.</string>
     <string name="settings_places_source_both_hint">Vela\'s symbolen, plus de extra\'s van Google nadat je bent gestopt met schuiven.</string>
     <string name="settings_places_source_more">Meer info</string>
@@ -1379,7 +1378,6 @@
     <string name="welcome_cameras_avoid">Eromheen rijden</string>
     <string name="welcome_google_intro">U kunt dit later in de instellingen wijzigen, of slechts delen ervan uitschakelen.</string>
     <string name="welcome_google_on_gives">Beoordelingen, foto’s, live verkeer en Street View.</string>
-    <string name="welcome_google_on_sends">Zoekopdrachten en routes gaan naar Google, zonder account.</string>
     <string name="welcome_google_off_gives">Alleen open data. Geen beoordelingen, foto\'s of actuele verkeersinformatie.</string>
     <string name="welcome_google_off_sends">Er wordt niets naar google verstuurd.</string>
     <string name="settings_voice_mode_on">Aan</string>

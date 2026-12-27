@@ -7,6 +7,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
+  and campuses have their own tint, and railways have cross ties. In a drive the ground is plainer and
+  the roads stand out more, by day and by night.
+- "Detailed map from Google" draws land, parks, water, airports, parking lots, borders and building shapes from
+  Google's map under Vela's own roads. Areas are kept for 30 days. Off, offline or without Google the
+  map is OpenStreetMap's alone.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
@@ -21,6 +27,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A dropped pin, a tapped house number or a building takes the street Google's own dropped-pin card
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
+- The place you open is marked on the map: its building, the border of a park, a town, a region or a
+  country, or the line of a street. A building cut by the edge of a map tile is filled whole, and a
+  mall or a hotel is left as it is. Where Google's map is drawn, the building is filled in Google's own
+  shape. "Outline the open place" turns it off.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
 - A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
@@ -78,6 +88,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
   the search box, or tap it in any app. Every place shows at once while it is looked up, and the
   route comes once; a place that cannot be found is named on the card.
+- A city, a region or a country opens as a page made for it: photos, a short description, when to visit with the climate and
+  the crowds of each month, hotels with prices, sights, the weather now and facts ("City and country pages", Settings > Places).
 - "People also search for" and "Also at this location" rows open related places. An address
   found by search lists the businesses Google has at it under "At this place", and a saved pin or
   address reopens as itself with the businesses at that spot under the same heading.
@@ -502,8 +514,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Use Vela without Google" stops every request to Google. Reviews, photos, live traffic and Street
   View go away.
 - "Open shared Google Maps links" still lets a short link resolve when Google is off.
-- With "Place icons on the map" on Vela data, panning sends nothing to Google where Vela has place
-  data.
+- With "Place icons on the map" on Vela data and "Detailed map from Google" off, panning sends nothing
+  to Google where Vela has place data.
 - "Look up tapped places on Google" off keeps taps to Vela's own data.
 - "Google session" starts a new anonymous session weekly, daily or at every launch.
 - A Google session that Google answers with HTTP 400 is replaced by a new one and the request is

@@ -252,6 +252,7 @@ class CalibrationStore @Inject constructor(
                 searchPopularTimesUrl = template("searchPopularTimesUrl", d.searchPopularTimesUrl),
                 trafficTileUrl = template("trafficTileUrl", d.trafficTileUrl),
                 satelliteTileUrl = template("satelliteTileUrl", d.satelliteTileUrl),
+                mapTilesUrl = template("mapTilesUrl", d.mapTilesUrl),
                 transitPageUrl = template("transitPageUrl", d.transitPageUrl),
                 placePageUrl = template("placePageUrl", d.placePageUrl),
                 cidPageUrl = template("cidPageUrl", d.cidPageUrl),
@@ -303,6 +304,10 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                areaPageServers = (o["areaPageServers"] as? JsonObject)?.mapNotNull { (id, v) ->
+                    val raw = (v as? JsonPrimitive)?.content?.trim() ?: return@mapNotNull null
+                    (if (raw.isEmpty()) "" else serviceUrl(raw))?.let { id to it }
+                }?.toMap() ?: d.areaPageServers,
             )
         }.getOrNull()
 
