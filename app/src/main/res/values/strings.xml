@@ -816,6 +816,7 @@
     <string name="nav_trip_time">Trip time</string>
     <string name="nav_distance">Distance</string>
     <string name="nav_done">Done</string>
+    <string name="nav_restart">Restart</string>
 
     <!-- steps: StepsSheet.kt -->
     <string name="steps_title">Steps</string>

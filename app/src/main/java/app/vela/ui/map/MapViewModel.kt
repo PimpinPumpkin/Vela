@@ -6746,6 +6746,15 @@ class MapViewModel @Inject constructor(
         startNavToSelected()
     }
 
+    /** Guidance to the same place again, from the arrival card: from here, by the way just traveled. */
+    private fun restartNav() {
+        if (_state.value.selected == null) return
+        val mode = _state.value.travelMode
+        nav.stopNav()
+        linkMode = mode
+        startNavToSelected()
+    }
+
     /** Point the routing flag at this trip's traffic choice ([app.vela.ui.RouteTrafficOnTap]). */
     fun syncRouteTraffic() {
         app.vela.core.data.RoutingPrefs.googleTraffic = !app.vela.ui.RouteTrafficOnTap.on.value || _state.value.routeTrafficRequested
@@ -7107,6 +7116,8 @@ class MapViewModel @Inject constructor(
         app.vela.ui.ParkingActions.saveAt = ::saveParkingAt
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.walkOn = ::walkOn
+        app.vela.ui.ParkingActions.restart = ::restartNav
+        app.vela.ui.ParkingActions.destination = { _state.value.selected?.location }
         app.vela.ui.ParkingActions.toTheDoorM = {
             val s = _state.value
             s.selected?.location?.let { to -> s.myLocation?.distanceTo(to) }

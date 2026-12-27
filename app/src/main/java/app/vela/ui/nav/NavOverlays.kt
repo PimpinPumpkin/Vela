@@ -1545,6 +1545,8 @@ fun ArrivalSummary(
                     if (destinationAddress.isNotBlank() && !destinationAddress.equals(destinationLabel, ignoreCase = true)) {
                         Text(destinationAddress, style = MaterialTheme.typography.bodyMedium)
                     }
+                    val spot = androidx.compose.runtime.remember { app.vela.ui.ParkingActions.destination?.invoke() }
+                    if (spot != null) Text(formatSpot(spot), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -1577,6 +1579,15 @@ fun ArrivalSummary(
                     Icon(Sym.DirectionsWalk, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
                     Text(stringResource(R.string.nav_walk_on, formatDistance(door)))
                 }
+            }
+            // The same trip again, from where the car stands.
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.OutlinedButton(
+                onClick = { app.vela.ui.ParkingActions.restart?.invoke() },
+                modifier = Modifier.fillMaxWidth().dpadHighlight(androidx.compose.material3.ButtonDefaults.outlinedShape),
+            ) {
+                Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                Text(stringResource(R.string.nav_restart))
             }
             // Where the drive ended is where the car is: one tap saves it, the same as the map's
             // parking button. Not offered after a walk or a ride, or with that button hidden.

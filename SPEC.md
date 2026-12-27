@@ -7539,6 +7539,8 @@ the shared 12 s timeout cuts it off.
   start picked elsewhere does.
 - A drive that ended over 40 m from its destination (`WALK_ON_M`) offers "Walk the last 350 ft" on its arrival card
   (`ParkingActions.walkOn`): guidance on foot to the same place. The mode picked last stays the default.
+- The arrival card prints the destination's coordinates in degrees, minutes and seconds under its address, and has
+  "Restart" (`ParkingActions.restart`): guidance to the same place again by the same mode.
 - "Save where I park" (Settings > Map, `AutoParking`, pref `auto_parking`, off by default) saves
   the spot by itself, to the same store and history. `ParkWatch` keeps the place the car stood
   still (`STILL_MPS` 0.5 m/s or slower) after a GPS fix at `DRIVING_MPS` (4 m/s) or faster; a fix

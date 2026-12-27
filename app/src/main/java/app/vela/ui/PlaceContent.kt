@@ -245,6 +245,10 @@ object ParkingActions {
     @Volatile var arrivedByCar: (() -> Boolean)? = null
     /** Guides the rest of the way on foot after a drive. */
     @Volatile var walkOn: (() -> Unit)? = null
+    /** Starts guidance to the same place again, from the arrival card. */
+    @Volatile var restart: (() -> Unit)? = null
+    /** The place the trip went to, for the card's coordinates; null when unknown. */
+    @Volatile var destination: (() -> app.vela.core.model.LatLng?)? = null
     /** From here to the place the drive went to, m; null when either is unknown. */
     @Volatile var toTheDoorM: (() -> Double?)? = null
     /** When the current spot was saved, in epoch milliseconds. 0 with none. */
