@@ -521,7 +521,9 @@ fun ManeuverBanner(
                     Icon(
                         if (isRoundabout(nextType)) rememberRoundaboutGlyph(nextRoundabout) else cardArrow(nextType, ramp = rampShape(nextType, nextText)),
                         contentDescription = app.vela.core.nav.TurnCard.thenRow(nextText),
-                        modifier = Modifier.size(if (compact) 24.dp else if (isRoundabout(nextType)) 34.dp else 42.dp),
+                        // Google's arrow sits 3 px of a 720 px phone under the tab's middle.
+                        modifier = (if (compact || isRoundabout(nextType)) Modifier else Modifier.offset(y = 1.7.dp))
+                            .size(if (compact) 24.dp else if (isRoundabout(nextType)) 34.dp else 42.dp),
                     )
                 }
             }

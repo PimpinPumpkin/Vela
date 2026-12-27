@@ -11067,7 +11067,7 @@ or last chip scrolls the row all the way to that end.
   A drive's first step is the straight arrow with a dashed tail. The arrow's center is 44 dp in
   from the card's left and top edges, as Google's, under a written sentence too; its 72 dp box takes
   64 dp of the card's height, so a card with one line is as high as Google's; the "Then" tab's
-  arrow has a 42 dp box. A roundabout keeps the drawing made from its geometry. The step list, the notification and
+  arrow has a 42 dp box and sits 1.7 dp under the tab's middle. A roundabout keeps the drawing made from its geometry. The step list, the notification and
   the car keep `maneuverIcon`, where the first step is `HeadToward` in `StepsSheet.kt`.
   The lane strip under a preview is #474747 (`NavPreviewStrip`), under the live card black at 22
   percent, and the card's unlit lane arrows are #909090.
