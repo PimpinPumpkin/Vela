@@ -1216,7 +1216,10 @@ arrow color replaces the symbol's image (`vela-nav-puck`) on the loaded style an
 The nav Overview button is a toggle. With `inNavOverview` set (by Overview; cleared by
 Re-center, a pan and the end of the drive) a press re-centers instead of fitting again. The fit
 keeps the chrome clear: in portrait the turn card, the bar, the route bar strip and the button
-column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
+column; in landscape the whole left column plus 28 dp, with 12% top and bottom. It stays up while
+the drive is drawn free (`navFreeDrawn`: paused, or off its route until a new one lands), and a new
+route is fitted as it lands. Until the arrow is placed on a new route, and while the drive is drawn
+free, the fit starts from the point of the route nearest the car and takes in the car itself.
 
 ### 3.8 Recalibration procedure
 
@@ -5337,6 +5340,8 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
 - A step previewed from the overview ends it: the camera goes to the step and stays, and
   resuming the preview returns to the car (`MapViewModel.previewStep`). A pan, a pinch,
   Re-center and a preview all stop the refit within a quarter second.
+- A pan takes the camera while the drive is drawn free too, as it does on the route: the follow lets
+  go and Re-center shows. The preview's route fit never runs during a drive, drawn free or not.
 - A step tapped in the step list drops the list (`StepsSheet` dismisses itself), and that close
   keeps the preview (`closeSteps` after a pick). Any other close of the list ends a preview.
 - A route with other steps (a reroute, a faster route, a stop added or removed) ends a preview:

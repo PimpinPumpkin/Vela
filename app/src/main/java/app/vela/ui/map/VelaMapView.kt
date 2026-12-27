@@ -1323,7 +1323,8 @@ fun VelaMapView(
     }
     // The overview also ends without a Re-center tick: a return to the app re-attaches the
     // camera, and a drive can end with the overview up. The loop reads this flag to stop.
-    LaunchedEffect(inNavOverview, navMode) { if (!inNavOverview || !navMode) overviewLive[0] = false }
+    // Not when the drive is only drawn free (paused, or off its route until a new one lands).
+    LaunchedEffect(inNavOverview, navMode, navFreeDrawn) { if (!inNavOverview || (!navMode && !navFreeDrawn)) overviewLive[0] = false }
     remember { MapLibre.getInstance(context).also { app.vela.offline.LocalBasemapTiles.installIntoMapLibre() } }
     // D-pad-only operation (docs/dpad.md): MapLibre's MapView calls requestFocus() on
     // itself and overrides onKeyDown to handle hardware D-pad keys (DPAD_CENTER = zoom in,
@@ -3409,18 +3410,24 @@ fun VelaMapView(
     // keeps refitting arrow-to-destination every few seconds until a pan, a pinch or Re-center
     // ends it (`overviewLive`, cleared by those handlers). Keyed on the polyline too, so a
     // reroute refits the NEW route; a polyline change while the overview is not live is ignored
-    // (the tick is the user's request, the polyline key is not).
+    // (the tick is the user's request, the polyline key is not). Paused or off the route
+    // (`navFreeDrawn`) it stays up, with the car itself in the frame.
     LaunchedEffect(navOverviewTick, routePolyline) {
         val fresh = overviewTickSeen[0] != navOverviewTick
         overviewTickSeen[0] = navOverviewTick
-        if (navOverviewTick == 0 || !navMode || routePolyline.size < 2) return@LaunchedEffect
+        fun driving() = navModeHolder.value || navFreeHolder.value
+        if (navOverviewTick == 0 || !driving() || routePolyline.size < 2) return@LaunchedEffect
         if (!fresh && !overviewLive[0]) return@LaunchedEffect
         val map = mapRef ?: return@LaunchedEffect
         fun fitRemaining(animMs: Int) {
             val cum = routeCum
             if (cum.size != routePolyline.size || cum.isEmpty()) return
-            val fromM = navPuck.progressM.coerceIn(0.0, cum.last())
+            // A new route's arrow is not placed until its first fix: its progress is still the old
+            // route's, which framed the end of the new one.
+            val me = myLocationHolder.value
+            val fromM = (if (navPuck.engaged || me == null) navPuck.progressM else progressAlong(routePolyline, me) * cum.last()).coerceIn(0.0, cum.last())
             val b = MLLatLngBounds.Builder()
+            if (!navPuck.engaged && me != null) b.include(MLLatLng(me.lat, me.lng))
             val (p0, _) = pointAtMeters(routePolyline, cum, fromM)
             b.include(MLLatLng(p0.lat, p0.lng))
             for (i in indexAtMeters(cum, fromM) until routePolyline.size) b.include(MLLatLng(routePolyline[i].lat, routePolyline[i].lng))
@@ -3500,14 +3507,14 @@ fun VelaMapView(
         }
         try {
             fitRemaining(if (fresh) 0 else 700)
-            while (overviewLive[0] && navModeHolder.value) {
+            while (overviewLive[0] && driving()) {
                 // Waits in short steps, so whatever ends the overview gets its layers back at once.
                 var waited = 0
-                while (waited < OVERVIEW_REFIT_MS && overviewLive[0] && navModeHolder.value) {
+                while (waited < OVERVIEW_REFIT_MS && overviewLive[0] && driving()) {
                     kotlinx.coroutines.delay(250)
                     waited += 250
                 }
-                if (!overviewLive[0] || !navModeHolder.value) break
+                if (!overviewLive[0] || !driving()) break
                 if (!MapHidden.now) fitRemaining(600) // a flight nobody can see is frames for nothing
             }
         } finally {
@@ -4968,7 +4975,7 @@ fun VelaMapView(
                             twoFingerMove[0] = 0f
                             if (!navModeHolder.value) userPan.value()
                         }
-                        if (navModeHolder.value && !scaling[0] && !shoving[0]) {
+                        if ((navModeHolder.value || navFreeHolder.value) && !scaling[0] && !shoving[0]) {
                             overviewLive[0] = false
                             navPanned.value()
                             navUserZoom[0] = Double.NaN
@@ -5559,7 +5566,8 @@ fun VelaMapView(
                         // As a finger pan does: the results sheet drops out of the way, which is
                         // also what lets "Search this area" show.
                         if (!navModeHolder.value) userPan.value()
-                        if (navModeHolder.value) {
+                        if (navModeHolder.value || navFreeHolder.value) {
+                            overviewLive[0] = false
                             navPanned.value()
                             navUserZoom[0] = Double.NaN
                             zoomOverride.value(false)
@@ -6296,9 +6304,11 @@ fun VelaMapView(
             // the "intermittent" transition hitch. Matched-but-swallowed (not !navMode on the
             // condition) so the branches BELOW stay unreachable during nav, same pattern as the
             // nav follow branch's own pre-engage swallow.
-            routePolyline.size >= 2 &&
-                (navMode || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
-                if (!navMode) { // in-nav framing is owned by the follow ticker + navOverviewTick
+            // A drive drawn free (paused, off its route) is a drive too: followed, the branch below
+            // has it, and with the camera taken (a pan, the overview) nothing here may move it.
+            routePolyline.size >= 2 && !(navFreeDrawn && driveFollowing) &&
+                (navMode || navFreeDrawn || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
+                if (!navMode && !navFreeDrawn) { // in-nav framing is owned by the follow ticker + navOverviewTick
                     lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
                     val builder = MLLatLngBounds.Builder()
                     routePolyline.forEach { builder.include(MLLatLng(it.lat, it.lng)) }
