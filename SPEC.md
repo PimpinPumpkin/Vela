@@ -5280,8 +5280,15 @@ for far tiles (4.7b, Tile level of detail) and the heat cap.
 - The route line, the arrow, the cross-street bubbles' progress and the camera stay on
   `navMode`.
 - **Moved or zoomed by hand** (a pan, the step list, a pinch) a drive's map reads like Google
-  Maps': street names along the streets (the small ones down to zoom 13.5) in place of the name
-  bubbles, neighborhood names, and parks among the places. Re-center puts the drive's rule back.
+  Maps' (`HandNames.kt`, counted on Google Maps 26.44 in Davis and San Francisco). Parks show
+  among the places. From MapLibre zoom 14 in, the name bubbles stay; farther out they go and
+  neighborhood names and road shields show. Street names are short ("E 8th St"), 11 dp in the
+  app's face, each street once or twice, the second across the route, never on the route, none
+  over another, over a place's name or under the drive's buttons: from zoom 14.5 in only trunk,
+  primary and secondary streets (9 names at most), from 13.5 to 14.5 every named street, those by
+  the route first (18), farther out the main ones (13).
+  They are placed again once the zoom holds still and the view has moved, at most once a second,
+  from the tiles on the screen. Re-center puts the drive's rule back.
 
 #### Camera-idle work
 
