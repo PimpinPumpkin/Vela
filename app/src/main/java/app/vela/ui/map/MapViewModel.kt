@@ -1262,6 +1262,8 @@ class MapViewModel @Inject constructor(
                     _state.value.myAccuracyM, accM, shownIsGps = prevWasGps, newIsGps = isGps,
                     movedM = prev?.distanceTo(rawHere) ?: 0.0,
                 )
+                // A measured course ends a drive's starting dot sooner (DriveStart).
+                if (isGps) DriveStart.course = DriveStart.measuredCourse(loc.hasBearing(), loc.hasBearingAccuracy(), loc.speed)
                 // Guidance's fused position for this fix (PositionFilter through GuidanceFix, the
                 // filter the car screen's feed shares; while this feed runs, that one stands down),
                 // taken once: the engine steers by it below, and while navigating the dot does too.
@@ -5898,6 +5900,7 @@ class MapViewModel @Inject constructor(
      *  overview the preview takes the camera, and resuming goes back to the car. */
     fun previewStep(index: Int) {
         if (_state.value.showSteps) stepPickedInList = true
+        StepAhead.at = _state.value.activeRoute?.maneuvers?.getOrNull(index + 1)?.location
         _state.update {
             if (it.inNavOverview) it.copy(previewStepIndex = index, inNavOverview = false, navCameraDetached = false)
             else it.copy(previewStepIndex = index)
@@ -10281,6 +10284,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.selected != null) clearSelection() // a minimized sheet would hide the mode's chrome
         app.vela.ui.DrivingMode.on.value = true
         app.vela.ui.FollowMe.on.value = true
+        HeadingFollow.leave() // the mode turns the map with the road
         if (_state.value.myLocation != null) recenter()
     }
 
