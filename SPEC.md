@@ -7114,14 +7114,22 @@ when the feature ids match. Two requests at most.
   address when the window holds fewer branches than that: a phone behind a VPN or a far carrier
   gateway sees that area's. "olive garden" over a Davis window of 6 to 60 km listed three
   branches far from every fixture, then Sacramento's (2026-12-11, `SearchSpotCheckTest` case
-  `chain-none-in-town`). Every place row carries a location, so `SuggestNearFirst` (switch
+  `chain-none-in-town`). Nor does it list a chain's rows by distance: from midtown Sacramento over a
+  6 km window, "starbucks" gave branches at 22, 19, 1.5 and 0.8 km, and "bank of america" one at 23 km
+  ahead of one at 1.1 km. The first row was not the nearest of the four in 7 of 28 searches over
+  seven cities (four chains each). Every place row carries a location, so `SuggestNearFirst` (switch
   `suggestNearFirst`) puts a chain's branches near the view first: within `suggestNearKm` (80 km)
   of the view's center, or `suggestNearSpans` (1) window heights when that is more. A chain is a
   normalized name (`PlaceNames.normalized`) two or more place rows carry. Its rows are those of
   that name and those that add only describing words (`PlaceNames.Match.VARIANT`, "Starbucks
   Coffee Company" to "Starbucks"), none of them an area or street word ("Starbucks Plaza" is not
-  one). They are reordered within the slots they hold, near before far, Google's order kept within
-  each. Rows of other names never move, so a far city typed by name stays ahead of a nearer
+  one), and a row that is the typed text itself when the chain's name extends it ("Bank of America"
+  beside two "Bank of America Financial Center"). They are reordered within the slots they hold:
+  the near ones by distance from the point asked from (switch `suggestNearest`, 0 keeps Google's
+  order among them), then the far ones in Google's order, which ranks far places of one name by
+  which is meant. Rows within `SITE_M` (300 m) of each other are one site and keep Google's order in
+  it, so a store stays ahead of its own pharmacy. A row whose second line is only a state or a
+  country is a town and keeps its slot. Rows of other names never move, so a far city typed by name stays ahead of a nearer
   business that shares a word with it. Query rows are a list of their own and stay as they are.
   Nothing moves when the query names its place: "near|in|around <place>", a house address, or a
   trailing town that is a row's address town (`TrailingTown`, with its dials; the switch
@@ -13154,6 +13162,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestDragMin` | 10 | 0 to 120 | remote+adb | `MapAskDials.kt` | minutes a view the user dragged the bare map to stays the point the suggestions look around (5.6, Suggestions and addresses) |
 | `suggestFromYou` | 1 | switch | remote+adb | `MapAskDials.kt` | suggestions look around the user within 50 km of the view (`SuggestFrom`, 5.6); 0 looks around the view |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
+| `suggestNearest` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's near autocomplete rows go by distance (5.6, Suggestions and addresses); 0 keeps Google's order among them |
 | `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
 | `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |
 | `suggestNearSpans` | 1 (`SuggestNearFirst.NEAR_SPANS`) | 0 to 5 | remote+adb | `SuggestNearFirst.kt` | window heights from the view's center a row is also near, when that is more than `suggestNearKm` |

@@ -32,15 +32,52 @@ class SuggestNearFirstTest {
         assertEquals(listOf("sac", "far1", "far2", "far3"), order("olive garden", rows))
     }
 
-    @Test fun `Google's order stays within the near and the far, and other names keep their slots`() {
+    @Test fun `the near go by distance, the far keep Google's order, and other names keep their slots`() {
         val rows = listOf(
             p("far1", "Starbucks", dc),
             p("other", "Starry Night Cafe", dc),
-            p("near1", "Starbucks Coffee Company", davis),
-            p("far2", "Starbucks", dc),
             p("near2", "Starbucks", sacramento),
+            p("far2", "Starbucks", sf),
+            p("near1", "Starbucks Coffee Company", davis),
         )
         assertEquals(listOf("near1", "other", "near2", "far1", "far2"), order("starbucks", rows))
+    }
+
+    @Test fun `the branch down the street leads the next town's`() {
+        // "starbucks" and "bank of america" from midtown Sacramento (2026-12-27).
+        val midtown = LatLng(38.5718, -121.4795)
+        val starbucks = listOf(
+            p("davis22", "Starbucks", LatLng(38.5500, -121.7330), "Research Blvd, Davis, CA"),
+            p("davis19", "Starbucks Coffee Company", LatLng(38.5550, -121.6950), "Mace Boulevard, Davis, CA"),
+            p("l", "Starbucks", LatLng(38.5745, -121.4960), "L Street, Sacramento, CA"),
+            p("n", "Starbucks Coffee Company", LatLng(38.5725, -121.4880), "N Street, Sacramento, CA"),
+        )
+        assertEquals(listOf("n", "l", "davis19", "davis22"), order("starbucks", starbucks, at = midtown))
+        // A bare name leads three rows that carry a longer one: the same chain, as it is what was typed.
+        val bank = listOf(
+            p("davis", "Bank of America (with Drive-thru ATM)", davis, "E Street, Davis, CA"),
+            p("ten", "Bank of America Financial Center", LatLng(38.6370, -121.5000), "Del Paso Road, Sacramento, CA"),
+            p("one", "Bank of America Financial Center", LatLng(38.5650, -121.4700), "Alhambra Boulevard, Sacramento, CA"),
+        )
+        assertEquals(listOf("one", "ten", "davis"), order("bank of america", bank, at = midtown))
+    }
+
+    @Test fun `rows on one site keep Google's order`() {
+        val rows = listOf(
+            p("far", "CVS", LatLng(38.5620, -121.7665), "West Covell Boulevard, Davis, CA"),
+            p("store", "CVS", LatLng(38.5610, -121.7300), "East Covell Boulevard, Davis, CA"),
+            p("pharmacy", "CVS Pharmacy", LatLng(38.5609, -121.7302), "East Covell Boulevard, Davis, CA"),
+        )
+        assertEquals(listOf("store", "pharmacy", "far"), order("cvs", rows))
+    }
+
+    @Test fun `a town keeps its place among places of its name`() {
+        val rows = listOf(
+            p("town", "Davis", sacramento, "CA"),
+            p("b", "Davis", LatLng(38.5600, -121.6000), "Mace Boulevard, Davis, CA"),
+            p("a", "Davis", davis, "G Street, Davis, CA"),
+        )
+        assertEquals(listOf("town", "a", "b"), order("davis", rows))
     }
 
     @Test fun `a far place typed by name stays ahead of a nearer one that shares a word`() {
@@ -64,11 +101,18 @@ class SuggestNearFirstTest {
         assertEquals(listOf("sf", "davis1", "davis2"), order("starbucks", rows, at = sf))
     }
 
-    @Test fun `nothing moves when every row is near or every row is far`() {
-        val far = listOf(p("a", "Olive Garden", dc), p("b", "Olive Garden", dc))
-        assertEquals(listOf("a", "b"), order("olive garden", far))
+    @Test fun `nothing moves when every row is far`() {
+        val far = listOf(p("a", "Paris", dc), p("b", "Paris", sf))
+        assertEquals(listOf("a", "b"), order("paris", far))
+    }
+
+    @Test fun `the nearest dial off keeps Google's order among the near`() {
         val near = listOf(p("a", "Olive Garden", sacramento), p("b", "Olive Garden", davis))
-        assertEquals(listOf("a", "b"), order("olive garden", near))
+        assertEquals(listOf("b", "a"), order("olive garden", near))
+        val off = Calibration.DEFAULT.copy(tuning = mapOf("suggestNearest" to 0.0))
+        assertEquals(listOf("a", "b"), SuggestNearFirst.order("olive garden", near, davis, radius, off).map { it.id })
+        val mixed = listOf(p("far", "Olive Garden", dc)) + near
+        assertEquals(listOf("a", "b", "far"), SuggestNearFirst.order("olive garden", mixed, davis, radius, off).map { it.id })
     }
 
     @Test fun `near is the radius dial, or the window when it is taller`() {

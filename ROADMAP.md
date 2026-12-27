@@ -911,9 +911,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - A town typed last in a search, "starbucks san francisco" (SPEC 5.6, `TrailingTown`): checked by
   `SearchSpotCheckTest` only. On a phone, typed, spoken and from a recent, and from inside the
   named town, where the search stays around the user.
-- A chain's branches near the map ahead of the far ones Google adds to the suggestions (SPEC 5.6,
-  `SuggestNearFirst`): checked by `SearchSpotCheckTest` only. On a phone behind a VPN, and in the
-  car's search.
+- A chain's branches in the suggestions nearest first, ahead of the far ones Google adds (SPEC 5.6,
+  `SuggestNearFirst`, dials `suggestNearFirst` and `suggestNearest`): checked by
+  `SearchSpotCheckTest`. On a phone behind a VPN, and in the car's search.
 - A name search without Google asking Photon beside Vela's own places, Photon's first hit and its
   hits named as typed leading the list (#1151, SPEC 5.6, Without Google, dial `openNameLead`), and
   a far city named as typed opening on its own, framed whole (`OpenFarName`, dials
