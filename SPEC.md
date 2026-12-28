@@ -524,6 +524,16 @@ collapsing a label that repeats itself across a separator to one;
 `OpeningHours` strips the label before it parses the times. Google's live status string stays
 primary, because only it reflects an owner's one-off closure.
 
+A place with other hour sets (Kitchen, Delivery, Drive-through, a store's departments) says "See more
+hours" under "Hours" on the closed card, with an arrow to the right; opening the card lists every set
+with its own status.
+
+The row of the hours card says the live status ("Closed · Opens 11 AM"), and today's hours when Google
+sent none. In the open card a holiday sits under its day's name ("(Christmas Eve)") and not in the times.
+Under the times it says "Holiday hours" when they differ from every regular day or read Closed, else
+"Hours might differ": a holiday beside the regular times is only Google's warning (`HolidayHoursRow`).
+Every clock time in the week shows its minutes, so the column lines up.
+
 ### 3.4 Directions response
 
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
