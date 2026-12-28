@@ -1,0 +1,13 @@
+import json,re
+F=dict(ADAMS=1,ASHLAND=3,BARRON=5,BAYFIELD=7,BROWN=9,BUFFALO=11,BURNETT=13,CALUMET=15,CHIPPEWA=17,CLARK=19,COLUMBIA=21,CRAWFORD=23,DODGE=27,DOOR=29,DOUGLAS=31,DUNN=33,FLORENCE=37,FOREST=41,GRANT=43,GREEN=45,IOWA=49,IRON=51,JACKSON=53,JEFFERSON=55,JUNEAU=57,KENOSHA=59,KEWAUNEE=61,LAFAYETTE=65,LANGLADE=67,LINCOLN=69,MANITOWOC=71,MARATHON=73,MARINETTE=75,MARQUETTE=77,MILWAUKEE=79,MONROE=81,OCONTO=83,ONEIDA=85,OUTAGAMIE=87,OZAUKEE=89,PEPIN=91,PIERCE=93,POLK=95,PORTAGE=97,PRICE=99,RACINE=101,RICHLAND=103,ROCK=105,RUSK=107,SAUK=111,SAWYER=113,SHAWANO=115,SHEBOYGAN=117,TAYLOR=119,TREMPEALEAU=121,VERNON=123,VILAS=125,WALWORTH=127,WASHBURN=129,WASHINGTON=131,WAUKESHA=133,WAUPACA=135,WAUSHARA=137,WINNEBAGO=139,WOOD=141); F.update({'EAU CLAIRE':35,'FOND DU LAC':39,'GREEN LAKE':47,'LA CROSSE':63,'ST CROIX':109})
+CITY={'Appleton':('OUTAGAMIE|WINNEBAGO|CALUMET','appleton'),'City of Franklin':('MILWAUKEE','franklin'),'City of Menasha':('WINNEBAGO|CALUMET','menasha'),'City of Wauwatosa':('MILWAUKEE','wauwatosa'),'De Pere':('BROWN','de pere'),'Environmental Health Consortium - Cudahy, South Milwaukee & St. Francis':('MILWAUKEE','cudahy|south milwaukee|st francis|saint francis'),'Greendale':('MILWAUKEE','greendale'),'Greenfield':('MILWAUKEE','greenfield'),'Hales Corners':('MILWAUKEE','hales corners'),'North Shore':('MILWAUKEE','bayside|brown deer|fox point|glendale|river hills|shorewood|whitefish bay'),'Oak Creek':('MILWAUKEE','oak creek'),'West Allis':('MILWAUKEE|WAUKESHA','west allis'),'West Milwaukee':('MILWAUKEE','west milwaukee'),'Racine':('RACINE','racine')}
+CNT={'Jefferson Watertown':'JEFFERSON|DODGE','Kenosha':'KENOSHA','REHA':'GREEN LAKE|MARQUETTE','Washington':'WASHINGTON|OZAUKEE','State':'BURNETT|CALUMET|COLUMBIA|CRAWFORD|DODGE|DOOR|FOREST|GRANT|GREEN|IOWA|KEWAUNEE|LAFAYETTE|MARINETTE|MONROE|OCONTO|PRICE|RICHLAND|SHAWANO|WALWORTH|WASHBURN'}
+NAME={'State':'Wisconsin Department of Agriculture, Trade and Consumer Protection','REHA':'Rural Environmental Health Alliance (Wisconsin)','City of Milwaukee':'City of Milwaukee Health Department'}
+O=[]
+for n,u,c in json.load(open('wi.json')):
+    if n in('Madison-Dane County','University EHP'): continue
+    p=re.search(r'(?i)/clients/wi(?:/|%5C)(.*?nsf)',u)[1].replace('%5C','/'); cs,city=CITY.get(n,(CNT.get(n,c),''))
+    a=NAME.get(n) or (n+' (Wisconsin health department)' if n in CITY else re.sub(' County$','',n)+' County (Wisconsin health department)')
+    O.append((p,a,' '.join('55%03d'%F[x] for x in cs.split('|')),city))
+O.sort(key=lambda x:(x[3]=='',x[0].startswith('State')))
+open('wi_hs.tsv','w',newline='\n').write(''.join('\t'.join(x)+'\n' for x in O)); print(len(O)); print(*O[:4],*O[-3:],sep='\n')

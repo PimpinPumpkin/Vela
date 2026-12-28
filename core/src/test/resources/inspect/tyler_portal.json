@@ -1,0 +1,371 @@
+{
+"la": {
+"search": [
+{
+"mapAddress": "5804 W MAIN ST \r\nHOUMA, LA 70360",
+"columns": {
+"0": "5804 W MAIN ST \r\nHOUMA, LA 70360",
+"1": "Last Inspection Date: 12-18-2026",
+"2": "Parish: Terrebonne",
+"3": "City: HOUMA"
+},
+"id": "MjA3MDE=",
+"name": "WEST MAIN PIZZA SPAGHETTI HOUSE"
+},
+{
+"mapAddress": "2980 N MARKET ST \r\nSHREVEPORT, LA 71107 ",
+"columns": {
+"0": "2980 N MARKET ST \r\nSHREVEPORT, LA 71107 ",
+"1": "Last Inspection Date: 12-18-2026",
+"2": "Parish: Caddo",
+"3": "City: SHREVEPORT"
+},
+"id": "NzY3OTQ=",
+"name": "PIZZA HUT 316656"
+},
+{
+"mapAddress": "14434 HWY. 44 STE. B \r\nGONZALES, LA 70737",
+"columns": {
+"0": "14434 HWY. 44 STE. B \r\nGONZALES, LA 70737",
+"1": "Last Inspection Date: 12-17-2026",
+"2": "Parish: Ascension",
+"3": "City: GONZALES"
+},
+"id": "NjAwNTg=",
+"name": "NICK'S PIZZA & SUBS, LLC"
+}
+],
+"visits": [
+{
+"inspectionId": 151728709,
+"facilityId": "MjA3MDE=",
+"columns": {
+"0": "12-18-2026",
+"1": "Permit Name: WEST MAIN PIZZA SPAGHETTI HOUSE Restaurant",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Non-Critical Items",
+"75 - non-food contact surfaces clean",
+" - Corrected"
+]
+}
+},
+{
+"inspectionId": 151690326,
+"facilityId": "MjA3MDE=",
+"columns": {
+"0": "08-13-2026",
+"1": "Permit Name: WEST MAIN PIZZA SPAGHETTI HOUSE Restaurant",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Critical Items",
+"33 - toxic labeling",
+" - Corrected"
+],
+"1": [
+"Critical Items",
+"34 - toxic storage",
+" - Corrected"
+],
+"2": [
+"Non-Critical Items",
+"54 - food storage – 6” off floor, dry, covered",
+" - Corrected"
+],
+"3": [
+"Non-Critical Items",
+"54 - food storage – 6” off floor, dry, covered",
+" - Repeat"
+],
+"4": [
+"Non-Critical Items",
+"114 - permits – valid, posted",
+" - Corrected"
+]
+}
+},
+{
+"inspectionId": 151659710,
+"facilityId": "MjA3MDE=",
+"columns": {
+"0": "04-30-2026",
+"1": "Permit Name: WEST MAIN PIZZA SPAGHETTI HOUSE Restaurant",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Non-Critical Items",
+"54 - food storage – 6” off floor, dry, covered",
+" - Corrected"
+]
+}
+},
+{
+"inspectionId": 151625300,
+"facilityId": "MjA3MDE=",
+"columns": {
+"0": "12-17-2025",
+"1": "Permit Name: WEST MAIN PIZZA SPAGHETTI HOUSE Restaurant",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Critical Items",
+"40 - backflow prevention",
+" - Corrected"
+]
+}
+}
+]
+},
+"champaign": {
+"search": [
+{
+"mapAddress": "2012-A TIN CUP RD \r\nMAHOMET, IL 61853",
+"inspectionResult": "Notice Placard: Green",
+"datelastmodified": "Last Inspection Date: 11-26-2025",
+"columns": {
+"0": "2012-A TIN CUP RD \r\nMAHOMET, IL 61853",
+"1": "Last Inspection Date: 11-26-2025",
+"2": "Notice Placard: Green",
+"3": "not bookmarked"
+},
+"id": "MTg=",
+"name": "Filippo's Pizza & Italian Food"
+},
+{
+"mapAddress": "209 N MAIN \r\nPO BOX 282 \r\nST. JOSEPH, IL 61873",
+"inspectionResult": "Notice Placard: Green",
+"datelastmodified": "Last Inspection Date: 11-20-2025",
+"columns": {
+"0": "209 N MAIN \r\nPO BOX 282 \r\nST. JOSEPH, IL 61873",
+"1": "Last Inspection Date: 11-20-2025",
+"2": "Notice Placard: Green",
+"3": "not bookmarked"
+},
+"id": "MzIw",
+"name": "Padano's Pizza Co."
+},
+{
+"mapAddress": "313 N MATTIS AVE \r\nCHAMPAIGN, IL 61821",
+"inspectionResult": "Notice Placard: Green",
+"datelastmodified": "Last Inspection Date: 11-19-2025",
+"columns": {
+"0": "313 N MATTIS AVE \r\nCHAMPAIGN, IL 61821",
+"1": "Last Inspection Date: 11-19-2025",
+"2": "Notice Placard: Green",
+"3": "not bookmarked"
+},
+"id": "NjMx",
+"name": "Garcia's Pizza in a Pan"
+}
+],
+"visits": [
+{
+"inspectionDate": "Inspection Date: 11-26-2025",
+"inspectionId": 342179,
+"inspectionResult": "Notice Placard: Green",
+"facilityId": "MTg=",
+"inspectionPurpose": "Inspection Purpose: Routine",
+"columns": {
+"0": "Inspection Date: 11-26-2025",
+"1": "Notice Placard: Green",
+"2": "Inspection Purpose: Routine"
+},
+"violations": {}
+},
+{
+"inspectionDate": "Inspection Date: 07-24-2025",
+"inspectionId": 341537,
+"inspectionResult": "Notice Placard: Green",
+"facilityId": "MTg=",
+"inspectionPurpose": "Inspection Purpose: Routine",
+"columns": {
+"0": "Inspection Date: 07-24-2025",
+"1": "Notice Placard: Green",
+"2": "Inspection Purpose: Routine"
+},
+"violations": {}
+},
+{
+"inspectionDate": "Inspection Date: 03-05-2025",
+"inspectionId": 339627,
+"inspectionResult": "Notice Placard: Green",
+"facilityId": "MTg=",
+"inspectionPurpose": "Inspection Purpose: Routine",
+"columns": {
+"0": "Inspection Date: 03-05-2025",
+"1": "Notice Placard: Green",
+"2": "Inspection Purpose: Routine"
+},
+"violations": {}
+},
+{
+"inspectionDate": "Inspection Date: 12-04-2024",
+"inspectionId": 339155,
+"inspectionResult": "Notice Placard: Green",
+"facilityId": "MTg=",
+"inspectionPurpose": "Inspection Purpose: Routine",
+"columns": {
+"0": "Inspection Date: 12-04-2024",
+"1": "Notice Placard: Green",
+"2": "Inspection Purpose: Routine"
+},
+"violations": {}
+}
+]
+},
+"brennans": {
+"search": [
+{
+"mapAddress": "417 ROYAL ST \r\nNEW ORLEANS, LA 70130",
+"columns": {
+"0": "417 ROYAL ST \r\nNEW ORLEANS, LA 70130",
+"1": "Last Inspection Date: 08-20-2026",
+"2": "Parish: Orleans",
+"3": "City: NEW ORLEANS"
+},
+"id": "OTM4NjI=",
+"name": "BRENNAN'S"
+}
+],
+"visits": [
+{
+"inspectionId": 151692987,
+"facilityId": "OTM4NjI=",
+"columns": {
+"0": "08-20-2026",
+"1": "Permit Name: BRENNAN'S Prep Kitchen",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Critical Items",
+"14 - food – cold holding",
+" - Corrected"
+],
+"1": [
+"Critical Items",
+"28 - food contact equipment and utensils cleaned",
+" - Corrected"
+],
+"2": [
+"Critical Items",
+"28 - food contact equipment and utensils cleaned",
+" - Repeat"
+]
+}
+},
+{
+"inspectionId": 151692988,
+"facilityId": "OTM4NjI=",
+"columns": {
+"0": "08-20-2026",
+"1": "Permit Name: BRENNAN'S 1st Fl. Kitchen",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"None"
+]
+}
+},
+{
+"inspectionId": 151692989,
+"facilityId": "OTM4NjI=",
+"columns": {
+"0": "08-20-2026",
+"1": "Permit Name: BRENNAN'S 2nd Fl. Kitchen",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Critical Items",
+"14 - food – cold holding",
+" - Corrected"
+],
+"1": [
+"Non-Critical Items",
+"84 - in use utensil storage",
+" - Corrected"
+]
+}
+},
+{
+"inspectionId": 151621541,
+"facilityId": "OTM4NjI=",
+"columns": {
+"0": "12-05-2025",
+"1": "Permit Name: BRENNAN'S 1st Fl. Kitchen",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Critical Items",
+"5 - food – date marking",
+" - Corrected"
+],
+"1": [
+"Critical Items",
+"29 - equipment – heat sanitization",
+" - Corrected"
+],
+"2": [
+"Critical Items",
+"30 - equipment – chemical sanitization-sink set up",
+" - Corrected"
+],
+"3": [
+"Non-Critical Items",
+"49 - label – pack at retail, bulk foods, containers",
+null
+],
+"4": [
+"Non-Critical Items",
+"98 - garbage receptacles",
+null
+]
+}
+},
+{
+"inspectionId": 151621539,
+"facilityId": "OTM4NjI=",
+"columns": {
+"0": "12-05-2025",
+"1": "Permit Name: BRENNAN'S 2nd Fl. Kitchen",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"None"
+]
+}
+},
+{
+"inspectionId": 151621540,
+"facilityId": "OTM4NjI=",
+"columns": {
+"0": "12-05-2025",
+"1": "Permit Name: BRENNAN'S Prep Kitchen",
+"2": "Inspection Purpose: Routine/Renewal"
+},
+"violations": {
+"0": [
+"Critical Items",
+"28 - food contact equipment and utensils cleaned",
+" - Corrected"
+],
+"1": [
+"Non-Critical Items",
+"108 - mechanical/hood ventilation/heat and a/c",
+" - Corrected"
+]
+}
+}
+]
+}
+}
