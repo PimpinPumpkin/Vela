@@ -156,19 +156,20 @@ internal fun turnCardBitmap(
 
 /** The traffic light's artwork, [LIGHT_ART_W] by [LIGHT_ART_H] units from the canvas origin: a dark
  *  housing in a white [ring] (2 units on the map), and with a [line] a near-black outline around the
- *  ring, as Google draws its light. A ring or line past 2 units reaches out of the art's box. */
-internal fun drawTrafficLight(c: Canvas, ring: Float = 2f, line: Float = 0f) {
+ *  ring, as Google draws its light. A ring or line past 2 units reaches out of the art's box. [day]: the light
+ *  by day, a white housing in a gray rim. */
+internal fun drawTrafficLight(c: Canvas, ring: Float = 2f, line: Float = 0f, day: Boolean = false) {
     val w = LIGHT_ART_W
     val h = LIGHT_ART_H
     fun around(by: Float, paint: Paint) = c.drawRoundRect(3f - by, 3f - by, w - 3f + by, h - 3f + by, 6f + by, 6f + by, paint)
     if (line > 0f) around(ring + line, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1C1C22.toInt() })
-    around(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }) // white rim for contrast on any basemap
-    around(0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263238.toInt() }) // dark housing
+    around(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0xFF99A0A7.toInt() else 0xFFFFFFFF.toInt() }) // rim for contrast on any basemap
+    around(0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0xFFFFFFFF.toInt() else 0xFF263238.toInt() }) // housing
     val cx = w / 2f
     val r = 6f
-    c.drawCircle(cx, h * 0.26f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE53935.toInt() })
-    c.drawCircle(cx, h * 0.50f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFB300.toInt() })
-    c.drawCircle(cx, h * 0.74f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF43A047.toInt() })
+    c.drawCircle(cx, h * 0.26f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0xFFE84335.toInt() else 0xFFE53935.toInt() })
+    c.drawCircle(cx, h * 0.50f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0xFFFABD04.toInt() else 0xFFFFB300.toInt() })
+    c.drawCircle(cx, h * 0.74f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0xFF38A953.toInt() else 0xFF43A047.toInt() })
 }
 
 /** The stop sign's artwork, [STOP_ART] units square from the canvas origin: a red field in a white
