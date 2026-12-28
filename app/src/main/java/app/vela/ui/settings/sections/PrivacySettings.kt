@@ -124,6 +124,8 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
         ) { Text(stringResource(R.string.settings_privacy_button)) }
         }
         }
+        TimelineSettings()
+        Spacer(Modifier.height(8.dp))
         // Clear history (issue #425): one row for what used to be spread over three screens
         // (Clear recents on the search page, Clear all under Parking history, trips one at a
         // time under Diagnostics). Confirmed, since it cannot be undone.
