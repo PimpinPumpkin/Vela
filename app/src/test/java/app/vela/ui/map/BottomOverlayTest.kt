@@ -32,6 +32,38 @@ class BottomOverlayTest {
         assertEquals(BottomOverlay.PLACE, overlay(state.copy(directionsOpen = false)))
     }
 
+    @Test fun `the place page stays composed behind the planner for its own place only`() {
+        val open = MapUiState(selected = place)
+        val page = BottomOverlayFrame(open, BottomOverlay.PLACE)
+        fun now(state: MapUiState) = BottomOverlayFrame(state, overlay(state))
+        val planner = open.copy(directionsOpen = true)
+        assertTrue(keptPlacePage.isPage(page))
+        assertFalse(keptPlacePage.isPage(now(planner)))
+        assertTrue(keptPlacePage.stays(page, now(planner)))
+        assertTrue(keptPlacePage.stays(page, now(planner.copy(editingStops = true))))
+        assertFalse(keptPlacePage.stays(page, now(open.copy(selected = null))))
+        assertFalse(keptPlacePage.stays(page, now(planner.copy(selected = place.copy(id = "other")))))
+        val board = BottomOverlayFrame(open.copy(stopDeparturesFor = place.id), BottomOverlay.PLACE)
+        assertFalse(keptPlacePage.stays(board, now(planner)))
+        val drive = now(planner.copy(navigating = true))
+        assertFalse(keptPlacePage.stays(page, drive))
+        assertTrue(keptPlacePage.lingerMs(drive) > 0)
+        assertEquals(0L, keptPlacePage.lingerMs(now(planner)))
+    }
+
+    @Test fun `directions opened without a page compose one once the route stands`() {
+        val planner = MapUiState(selected = place, directionsOpen = true)
+        fun ahead(state: MapUiState) = keptPlacePage.ahead(BottomOverlayFrame(state, overlay(state)))
+        assertNull(ahead(planner))
+        val route = app.vela.core.model.Route(emptyList(), legs = emptyList(), distanceMeters = 1.0, durationSeconds = 1.0, durationInTrafficSeconds = null)
+        val routed = planner.copy(activeRoute = route)
+        val page = ahead(routed)!!
+        assertEquals(BottomOverlay.PLACE, page.overlay)
+        assertEquals(BottomOverlay.PLACE, overlay(page.state))
+        assertNull(ahead(routed.copy(stopDeparturesFor = place.id)))
+        assertNull(ahead(routed.copy(navigating = true)))
+    }
+
     @Test fun `the offline area picker hides a sheet left open and gives it back`() {
         val state = MapUiState(selected = place, areaPicking = true)
         assertEquals(BottomOverlay.NONE, overlay(state))

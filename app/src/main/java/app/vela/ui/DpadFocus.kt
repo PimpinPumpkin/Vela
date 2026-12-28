@@ -145,8 +145,11 @@ fun rememberDpadMode(): Boolean {
 fun rememberDpadAutoFocus(vararg keys: Any?): FocusRequester {
     val fr = remember { FocusRequester() }
     val dpadFirst = rememberDpadFirstDevice()
-    LaunchedEffect(dpadFirst, *keys) {
-        if (dpadFirst) {
+    // A sheet kept unseen takes no focus, and takes it again when it comes back (SheetTransition).
+    val unseen = LocalSheetKept.current
+    val visit = LocalSheetVisit.current
+    LaunchedEffect(dpadFirst, visit, *keys) {
+        if (dpadFirst && !unseen) {
             repeat(20) {
                 if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect
                 kotlinx.coroutines.delay(50)

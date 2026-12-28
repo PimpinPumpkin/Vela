@@ -654,7 +654,7 @@ fun PlaceSheet(
     }
     Card(
         modifier
-            .coversMap() // docs/dpad.md, map keys
+            .then(if (app.vela.ui.LocalSheetKept.current) Modifier else Modifier.coversMap()) // docs/dpad.md, map keys
             .fillMaxWidth()
             .layout { measurable, constraints ->
                 // Layout-phase read (see the note above): recompose-free height animation.

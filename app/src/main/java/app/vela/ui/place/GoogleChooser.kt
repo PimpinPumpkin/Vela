@@ -39,13 +39,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -528,8 +531,9 @@ fun GoogleStyleDirectionsPanel(
                                 // Latin name the route brought for it (Route.roadNamesLatin, SPEC 9.2).
                                 val uiLang = app.vela.ui.AppLocale.effective().language
                                 val latin = route.roadNamesLatin
+                                val stepRows = rememberStepRows(route.maneuvers.size)
                                 Column(Modifier.padding(start = 20.dp, end = 8.dp)) {
-                                    route.maneuvers.forEachIndexed { i, m ->
+                                    route.maneuvers.take(stepRows.intValue).forEachIndexed { i, m ->
                                         legStarts.firstOrNull { it.first == i }?.let { (_, name) -> StopDividerRow(name) }
                                         StepRow(
                                             m = m, active = false, highlighted = false,
@@ -572,6 +576,25 @@ fun GoogleStyleDirectionsPanel(
             }
         }
     }
+}
+
+/** Step rows the expanded sheet has at once: more than it shows before a scroll. */
+private const val FIRST_STEP_ROWS = 8
+
+/**
+ * How many of the route's [count] steps have their row: [FIRST_STEP_ROWS] as the list appears, then one more each frame. All of a long route's rows in one frame
+ * held the main thread for a noticeable moment. A route swapped in under an open list keeps the rows it has, so the scroll position stays.
+ */
+@Composable
+private fun rememberStepRows(count: Int): IntState {
+    val rows = remember { mutableIntStateOf(FIRST_STEP_ROWS) }
+    LaunchedEffect(count) {
+        while (rows.intValue < count) {
+            withFrameNanos { }
+            rows.intValue++
+        }
+    }
+    return rows
 }
 
 /** What a route's time says beside the fastest route's, in the summary and in the list of routes
