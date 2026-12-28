@@ -330,6 +330,9 @@ fun GoogleStyleDirectionsPanel(
                         val tolls = routeTollText(route) ?: route.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) }
                         // The same words the list of routes gives this route ([routeTimeWord]).
                         val word = if (routes.size > 1) routeTimeWord(isFastest, eta, fastest) else null
+                        val onFoot = currentMode == TravelMode.WALK || currentMode == TravelMode.BICYCLE
+                        if (onFoot) FootClimbLine(route.polyline)
+                        if (onFoot && route.stairs) StairsRemark()
                         Text(
                             when (word) {
                                 RouteTimeWord.FASTEST -> listOfNotNull(stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
@@ -476,6 +479,10 @@ fun GoogleStyleDirectionsPanel(
                             },
                     ) {
                         Column(Modifier.nestedScroll(conn).verticalScroll(bodyScroll).padding(top = 12.dp)) {
+                            if (currentMode == TravelMode.WALK || currentMode == TravelMode.BICYCLE) {
+                                FootCautionBanner(currentMode)
+                                FootElevationChart(route.polyline, Modifier.padding(bottom = 4.dp))
+                            }
                             Box(Modifier.padding(horizontal = 16.dp)) {
                                 DepartTimeChooser(route, dim, isTransit = false, onTimeSelected = onTimeSelected)
                             }
@@ -535,6 +542,9 @@ fun GoogleStyleDirectionsPanel(
                                             m = m, active = false, highlighted = false,
                                             romanize = { s -> if (s.isEmpty() || latin.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, latin) },
                                             destName = destName, destAddress = destAddress,
+                                            facing = remember(route, i) { app.vela.ui.nav.stepFacing(route.maneuvers, i) },
+                                            distanceUnder = currentMode == TravelMode.WALK,
+                                            distanceAbove = if (currentMode == TravelMode.BICYCLE) route.maneuvers.getOrNull(i - 1)?.distanceMeters else null,
                                             // The list drops to the summary, or it covers the map
                                             // the step is shown on. Keys go back to the Drive tab.
                                             onClick = {

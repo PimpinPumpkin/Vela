@@ -385,6 +385,7 @@ fun StepsSheet(
                             // The list drops with the pick, or it covers the map the step is
                             // shown on. The preview outlives the close (MapViewModel.closeSteps).
                             onClick = { onStep(i); dismiss() },
+                            facing = remember(maneuvers, i) { stepFacing(maneuvers, i) },
                             modifier = if (i == firstAhead) Modifier.focusRequester(stepsAutoFocus) else Modifier,
                         )
                     }
@@ -431,6 +432,7 @@ fun NavStepsPreview(
                 destName = destName,
                 destAddress = destAddress,
                 onClick = null,
+                facing = remember(maneuvers, i) { stepFacing(maneuvers, i) },
             )
         }
     }
@@ -601,6 +603,9 @@ fun StepRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     passed: Boolean = false,
+    facing: Double? = null, // the way the step goes, for its picture on a walk or ride (StepPicture); null = none
+    distanceUnder: Boolean = false, // a walk's list: the distance stands under the step, beside the rule
+    distanceAbove: Double? = null, // a ride's list: the stretch up to this turn stands over it
 ) {
     val dark = isAppInDarkTheme() || LocalStepsOnDark.current
     val dim = SheetPalette.dim(dark)
@@ -631,6 +636,9 @@ fun StepRow(
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
+                            distanceAbove?.takeIf { it > 0 }?.let {
+                                Text(formatDistance(it), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = ink)
+                            }
                             val continueLabel = stringResource(R.string.steps_continue)
                             Text(
                                 m.instruction.ifEmpty { continueLabel }.let { romanize(it) },
@@ -679,7 +687,7 @@ fun StepRow(
                                 )
                             }
                         }
-                        if (m.distanceMeters > 0) {
+                        if (m.distanceMeters > 0 && !distanceUnder && distanceAbove == null) {
                             Text(
                                 formatDistance(m.distanceMeters),
                                 style = MaterialTheme.typography.bodySmall,
@@ -687,8 +695,16 @@ fun StepRow(
                                 modifier = Modifier.padding(start = 8.dp, end = 8.dp),
                             )
                         }
+                        StepPicture(m, facing)
                     }
-                    HorizontalDivider()
+                    if (distanceUnder && m.distanceMeters > 0) Row(
+                        Modifier.fillMaxWidth().padding(start = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(formatDistance(m.distanceMeters), style = MaterialTheme.typography.bodyMedium, color = dim)
+                        HorizontalDivider(Modifier.weight(1f))
+                    } else HorizontalDivider()
     }
 }
 
