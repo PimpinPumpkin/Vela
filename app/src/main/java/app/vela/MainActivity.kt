@@ -289,10 +289,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        /** Intents that open something on the map. */
+        val MAP_ACTIONS = setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, app.vela.ui.TripShortcut.ACTION)
         val HANDOFF_SCHEMES = setOf("http", "https", "geo", "google.navigation")
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Settings, and the search page while its box holds focus, would cover what the link opens.
+        if (intent?.action in MAP_ACTIONS) {
+            app.vela.ui.AppVisibility.closePages?.invoke()
+            currentFocus?.clearFocus()
+        }
         // A GPX file opened or shared with Vela: ride its track (TrackRide).
         gpxUri(intent)?.let { vm.openGpxFile(it); return }
         when (intent?.action) {

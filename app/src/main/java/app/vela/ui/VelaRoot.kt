@@ -88,7 +88,11 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                 navController.navigate(app.vela.ui.settings.SettingsSection.NAVIGATION.route)
             }
         }
-        onDispose { app.vela.ui.nav.DriveActions.openNavigationSettings = null }
+        app.vela.ui.AppVisibility.closePages = { navController.popBackStack(app.vela.ui.settings.MAP_ROUTE, false) }
+        onDispose {
+            app.vela.ui.nav.DriveActions.openNavigationSettings = null
+            app.vela.ui.AppVisibility.closePages = null
+        }
     }
     // Location permission launcher for onboarding. The map no longer fires the raw system dialog on
     // its own (see MapScreen); this owns the first ask. A grant starts location immediately (coarse-

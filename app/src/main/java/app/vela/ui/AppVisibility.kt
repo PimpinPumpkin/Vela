@@ -15,6 +15,10 @@ object AppVisibility {
     /** Settings drawn over the map (VelaRoot). */
     val settingsOver = MutableStateFlow(false)
 
+    /** Closes Settings, back to the map (set by VelaRoot, which owns the pages). A link, a share or
+     *  a pinned trip from outside calls it. */
+    var closePages: (() -> Unit)? = null
+
     /** What covers the drive's map, as a recorded drive's `view:` note says it: the turn wake's
      *  glance screen, the picture-in-picture window, Settings, or nothing. */
     fun view(settings: Boolean, glance: Boolean, pip: Boolean): String = when {

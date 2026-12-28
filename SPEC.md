@@ -7499,6 +7499,9 @@ when the feature ids match. Two requests at most.
 - A location link's action is a setting (`LinkAction`, `link_action`): show the place
   (default), open the route chooser, or start navigation. Start also applies to directions
   links and passes the precise-location and notification gates.
+- A link, a share or a pinned trip that arrives with the app open first closes Settings
+  (`AppVisibility.closePages`) and takes the focus off the search box, which closes the search page.
+  What it opens is drawn on the map, under both.
 - Directions links open the route chooser on the destination: `maps?saddr=&daddr=[&dirflg=]`
   (the last `to:` place is the destination), `maps/dir/?api=1&destination=&origin=&waypoints=&travelmode=`,
   `maps/dir/A/B/C/@...` (an empty A is "from here") and the `google.navigation:q=|ll=&mode=`
