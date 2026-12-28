@@ -4992,15 +4992,17 @@ private fun SearchEntryContent(
                         // page (where history actually lives) had no long-press. The ⋮ opens the
                         // menu on a plain tap too, so removal works even where long-press doesn't.)
                         var menuOpen by remember(entry.place.id) { mutableStateOf(false) }
+                        val saveOpen = remember(entry.place.id) { mutableStateOf(false) }
                         val p = entry.place.toPlace()
                         // A swipe toward the start drops it from history (issue #748); the ⋮ stays
                         // as the key path.
-                        // Toward the end opens the row's menu, where Add to list is (issue #772).
+                        // Toward the end opens the list picker, as the label behind the row says
+                        // (issues #772 and #1539).
                         // Painted in the page's own color: the theme's surface is gray on the
                         // AMOLED theme and white on the light one, and the rows read as cards.
                         SwipeActionRow(
                             onDelete = { onRemoveRecentPlace(entry.place.id) }, deleteLabel = stringResource(R.string.recent_remove),
-                            onEdit = { menuOpen = true }, editLabel = stringResource(R.string.place_save_to_list), editIcon = SymOutlined.BookmarkBorder,
+                            onEdit = { saveOpen.value = true }, editLabel = stringResource(R.string.place_save_to_list), editIcon = SymOutlined.BookmarkBorder,
                             background = MaterialTheme.colorScheme.background,
                         ) {
                             SuggestionRow(
@@ -5022,6 +5024,7 @@ private fun SearchEntryContent(
                                         onAddToList = { id -> onAddToList(p, id) },
                                         onRemoveFromList = { id -> onRemoveFromList(p, id) },
                                         onCreateWith = { name -> onCreateListWith(p, name) },
+                                        saveOpen = saveOpen,
                                     )
                                 },
                             )
@@ -5557,8 +5560,10 @@ private fun SuggestionOverflow(
     onAddToList: (String) -> Unit,
     onRemoveFromList: (String) -> Unit,
     onCreateWith: (String) -> Unit,
+    /** Whether the list picker is up. A row whose swipe opens the picker holds it. */
+    saveOpen: androidx.compose.runtime.MutableState<Boolean> = remember { mutableStateOf(false) },
 ) {
-    var showSave by remember { mutableStateOf(false) }
+    var showSave by saveOpen
     // Rename, for a row that is in a list (issue #736): the place sheet's menu has it too, but
     // the list's own rows are where people look for it. Same store call as the sheet's.
     val inList = place != null && lists.any { l -> l.places.any { it.matches(place.id, place.featureId) } }

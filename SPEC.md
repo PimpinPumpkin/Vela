@@ -7663,7 +7663,8 @@ the shared 12 s timeout cuts it off.
   history, painted in the theme's `background` like the page itself (the `surface` default is
   gray on the AMOLED theme and white on the light one, and the rows read as cards); Clear recents
   is a `FilledTonalButton` beside the Recent heading. A place row's
-  start to end swipe opens its menu. A query row has no edit, cannot be dragged that way, and
+  start to end swipe opens the list picker (`SaveToListSheet`), as Save to list in its menu does. A
+  query row has no edit, cannot be dragged that way, and
   draws no edit background: the box reports the direction for a moment as it settles.
 
 #### Drawing
