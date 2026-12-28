@@ -1219,6 +1219,7 @@ fun PlaceSheet(
             }
                 },
             ) {
+            StopAlertCards(place, stopDepartures, ink, dim)
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
@@ -2673,6 +2674,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
             val sub = listOfNotNull(t.frequencyText?.let { stringResource(R.string.place_every, it) }, t.distanceText, t.agency).joinToString("  ·  ")
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = dim)
             BikeShareTripSummary(t, dim)
+            if (!expanded) TripAlerts(t, full = false, ink = ink, dim = dim)
         }
         if (expanded) {
             Column(
@@ -2690,6 +2692,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     t.steps.forEach { TransitStepRow(it, ink, dim, onWalkDirections) }
                 }
+                TripAlerts(t, full = true, ink = ink, dim = dim)
                 // Service alerts (detours / info) for the ridden lines.
                 if (t.alerts.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -3096,6 +3099,7 @@ fun RouteDetailSheet(
                     modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
                 )
             }
+            LineAlertCards(step, ink, dim)
             HorizontalDivider(color = SheetPalette.row(dark))
             if (stops.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -20,6 +20,9 @@ import java.io.IOException
  *  The Cronet transport honors it; without Cronet the request keeps the app's session. */
 object AgedSession
 
+/** A request with this tag stays on OkHttp, so its body is read as it arrives (the transport holds a whole one in memory). */
+object PlainStream
+
 object GoogleTransport {
     @Volatile var interceptor: Interceptor? = null
 
@@ -66,7 +69,7 @@ object GoogleTransport {
                 url = if (GoogleUsage.trace != null) request.url.toString() else null,
             )
         }
-        if (t == null || !carries(request.url.host)) return@Interceptor chain.proceed(request)
+        if (t == null || !carries(request.url.host) || request.tag(PlainStream::class.java) != null) return@Interceptor chain.proceed(request)
         try {
             t.intercept(chain)
         } catch (e: IOException) {

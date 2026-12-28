@@ -303,6 +303,10 @@ class CalibrationStore @Inject constructor(
                 osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
                 valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
                 transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
+                transitAlertFeeds = (o["transitAlertFeeds"] as? JsonObject)?.mapNotNull { (id, v) ->
+                    val url = (v as? JsonPrimitive)?.content?.trim() ?: return@mapNotNull null
+                    if (url.isEmpty() || (url.startsWith("https://") && url.length <= 500 && url.all { it.code in 0x21..0x7E })) id to url else null
+                }?.toMap() ?: d.transitAlertFeeds,
             )
         }.getOrNull()
 
