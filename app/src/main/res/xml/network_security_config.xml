@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  All real traffic stays HTTPS-only (the platform default on targetSdk 35). The single exception is
+  All real traffic stays HTTPS-only (the platform default on targetSdk 35). One exception is
   localhost cleartext, so a dev can serve a routing-graph manifest from the workstation over
   `adb reverse` while testing offline routing. No production code talks to localhost.
 -->
@@ -8,5 +8,13 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+    <!-- Traffic cameras whose operator has no https (SPEC 4.9c, tools/cameras/build.py HTTP_HOSTS): New Mexico's road pictures, a
+         border crossing's streams and two mountain views. They are listed by name and carry nothing but the picture. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">ss.nmroads.com</domain>
+        <domain includeSubdomains="false">streaming.neotel.net.mk</domain>
+        <domain includeSubdomains="false">www.raika.it</domain>
+        <domain includeSubdomains="false">www.rolbox.it</domain>
     </domain-config>
 </network-security-config>

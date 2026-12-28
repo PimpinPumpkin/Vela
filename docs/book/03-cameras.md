@@ -182,6 +182,27 @@ The road-ahead bar marks a plate camera within 40 m that passes the facing test,
 camera within 40 m. [SPEC 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts) has the
 remaining thresholds.
 
+### Traffic cameras
+
+A layer of its own, "Traffic cameras" in Layers, shows the cameras road agencies put online so drivers can
+see the road, and live views of cities, beaches, airports and railways. They have nothing to do with plate
+readers, and no alert or route looks at them. The list ships with the app, so showing the pins asks nobody.
+Opening one asks that operator's server for the picture or the live video, and the window names the server.
+
+Pinning a camera is the one thing that keeps asking: while the layer is on and Vela is on screen, it gets
+each new picture and plays them as a time-lapse. Vela learns when the agency puts out a new picture, so it
+asks around that moment and not all the time.
+
+"Browse cameras" lists all of them by country, region and city, or one kind of view worldwide, nearest first.
+With two or more cameras pinned, one screen shows them all at once, live video and time-lapse side by side.
+
+Many streams stop Android's own player, so the video plays in Google's open source ExoPlayer, bundled as a
+library, through a small proxy on the phone. The proxy is also what lets the window say why a camera is
+dark: gone, refused, not answering.
+
+[tools/cameras/README.md](../../tools/cameras/README.md) names the sources and says how to build the list
+again, and [SPEC 4.9c](../../SPEC.md#49c-traffic-cameras) has the zooms and limits.
+
 ## Limits
 
 - Coverage is what volunteers have mapped. A removed camera stays until someone edits OSM. Speed
