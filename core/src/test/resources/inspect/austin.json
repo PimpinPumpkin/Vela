@@ -1,0 +1,82 @@
+[
+ {
+  "restaurant_name": "LORO",
+  "zip_code": "78704-4921",
+  "inspection_date": "2026-11-02T00:00:00.000",
+  "score": "93.000000",
+  "address": "2115 S Lamar Blvd Austin, TX 78704-4921",
+  "facility_id": "11875690",
+  "process_description": "Routine Inspection",
+  "lat": "30.247760",
+  "lng": "-97.771280",
+  "inspectionid": "1532289",
+  "georeferenct": {
+   "type": "Point",
+   "coordinates": [
+    -97.77128,
+    30.24776
+   ]
+  },
+  "inspectionscorecategory": "90+ (Green)"
+ },
+ {
+  "restaurant_name": "Lazy Bones Kava",
+  "zip_code": "78704-5183",
+  "inspection_date": "2026-08-25T00:00:00.000",
+  "score": "93.000000",
+  "address": "2110 S Lamar Blvd Ste A Austin, TX 78704-5183",
+  "facility_id": "12401762",
+  "process_description": "Routine Inspection",
+  "lat": "30.248330",
+  "lng": "-97.771440",
+  "inspectionid": "1529553",
+  "georeferenct": {
+   "type": "Point",
+   "coordinates": [
+    -97.77144,
+    30.24833
+   ]
+  },
+  "inspectionscorecategory": "90+ (Green)"
+ },
+ {
+  "restaurant_name": "Taqueria 10/10",
+  "zip_code": "78704",
+  "inspection_date": "2026-07-15T00:00:00.000",
+  "score": "92.000000",
+  "address": "2110 S LAMAR  BLVD Unit C AUSTIN, TX 78704",
+  "facility_id": "178936",
+  "process_description": "Routine Inspection",
+  "lat": "30.248330",
+  "lng": "-97.771440",
+  "inspectionid": "1527999",
+  "georeferenct": {
+   "type": "Point",
+   "coordinates": [
+    -97.77144,
+    30.24833
+   ]
+  },
+  "inspectionscorecategory": "90+ (Green)"
+ },
+ {
+  "restaurant_name": "Uncle Nicky's 2 LLC",
+  "zip_code": "78704-4948",
+  "inspection_date": "2026-06-03T00:00:00.000",
+  "score": "88.000000",
+  "address": "2121 S Lamar Blvd Austin, TX 78704-4948",
+  "facility_id": "12399715",
+  "process_description": "Routine Inspection",
+  "lat": "30.247600",
+  "lng": "-97.771890",
+  "inspectionid": "1526454",
+  "georeferenct": {
+   "type": "Point",
+   "coordinates": [
+    -97.77189,
+    30.2476
+   ]
+  },
+  "inspectionscorecategory": "70-89 (Yellow)"
+ }
+]
