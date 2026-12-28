@@ -19,6 +19,7 @@ import net.osmand.util.MapUtils
 import org.json.JSONArray
 import java.io.File
 import java.io.RandomAccessFile
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -215,11 +216,8 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
     private var limitCtx: RoutingContext? = null
     private var limitCtxKey = ""
 
-    /** The posted limit (km/h) of the road nearest [lat],[lng] from the installed obf files, or
-     *  null when no file covers the point, no road lies within [LIMIT_SNAP_M], the way carries no
-     *  maxspeed, or it is derestricted (`maxspeed=none`, which OsmAnd stores as
-     *  [RouteDataObject.NONE_MAX_SPEED]; a wrong number on an autobahn is worse than a blank).
-     *  Forward direction, like the GraphHopper lookup: few ways tag a directional limit. */
+    /** The current limit in km/h on the nearest road within [LIMIT_SNAP_M] in the installed files.
+     *  Directional limits use the way's forward direction. */
     override fun currentRoadLimit(lat: Double, lng: Double): Double? {
         val p = LatLng(lat, lng)
         val cands = regions().filter { it.id !in failed && it.covers(p) }.sortedBy { (it.n - it.s) * (it.e - it.w) }
@@ -240,19 +238,9 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                 val seg = RoutePlannerFrontEnd().findRouteSegment(lat, lng, ctx, null) ?: return@synchronized null
                 // distToProj is the SQUARED distance in meters from the point to its projection.
                 if (seg.distToProj > LIMIT_SNAP_M * LIMIT_SNAP_M) return@synchronized null
-                obfKmh(seg.road, true)
+                obfKmh(seg.road, forward = true, at = LocalDateTime.now())
             }
         }.getOrNull()
-    }
-
-    /** The posted limit of [road] in km/h the way it was driven, or null: untagged, derestricted
-     *  (`maxspeed=none`, stored as [RouteDataObject.NONE_MAX_SPEED]), or 150 or more, where a wrong
-     *  number on an autobahn is worse than a blank. One rule for the badge and the route's spans. */
-    private fun obfKmh(road: RouteDataObject, forward: Boolean): Double? {
-        val mps = road.getMaximumSpeed(forward)
-        if (mps <= 0f || mps >= RouteDataObject.NONE_MAX_SPEED - 0.5f) return null
-        val kmh = mps * 3.6
-        return if (kmh < 150.0) kmh else null
     }
 
     /** What the speed-limit lookup sees at a point, for the on-demand harness: which files cover it,
@@ -345,6 +333,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
      *  the online path uses ([OfflinePhrases.phrase]). */
     private fun toRoute(segments: List<RouteSegmentResult>): Route {
         val poly = ArrayList<LatLng>(segments.size * 4)
+        val limitTime = LocalDateTime.now()
         // Each segment's first and last index in [poly] with its limit, turned into meters along
         // the line below, so the spans are measured the way the drive measures progress.
         val segLimits = ArrayList<Triple<Int, Int, Double>>()
@@ -358,7 +347,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                 if (i == seg.endPointIndex) break
                 i += step
             }
-            runCatching { obfKmh(obj, step > 0) }.getOrNull()?.let { segLimits.add(Triple(first, poly.size - 1, it)) }
+            runCatching { obfKmh(obj, step > 0, limitTime) }.getOrNull()?.let { segLimits.add(Triple(first, poly.size - 1, it)) }
         }
         val limitSpans = run {
             val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
@@ -434,6 +423,14 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
     )
 
     internal companion object {
+        internal fun obfKmh(road: RouteDataObject, forward: Boolean, at: LocalDateTime): Double? {
+            OsmMaxspeed.conditionalKmh(road.getValue("maxspeed:conditional"), at)?.let { return it }
+            // OsmAnd uses a sentinel for unrestricted speeds. Leave the badge blank near that value.
+            val mps = road.getMaximumSpeed(forward)
+            if (mps <= 0f || mps >= RouteDataObject.NONE_MAX_SPEED - 0.5f) return null
+            return (mps * 3.6).takeIf { it < 150.0 }
+        }
+
         /** The switch `obfFerry` (SPEC 11.5): a ferry leg is its own step. */
         internal fun ferrySteps(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("obfFerry", 1.0) >= 0.5
 
