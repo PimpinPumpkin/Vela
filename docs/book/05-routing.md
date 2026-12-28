@@ -394,6 +394,13 @@ source answers. If the car is on the open router's own route, or one snapped thr
 Google's line, the recheck also puts it back on Google's line ([chapter 4](04-navigation.md)).
 Every route carries a `RouteSource` tag naming what produced it, and the trip log records it.
 
+### No route across an ocean
+
+Asked for a drive to a place no road reaches, a router still answers: it takes the nearest road it
+knows, even on another continent. Vela checks where a route really starts and ends, that it is not
+shorter than the straight line, and that no car would have to fly. One that fails is dropped, and
+with none left you are told there is no route (`RoutePlausibility`, SPEC 4.1).
+
 ### Alternates and the order of the list
 
 The other rows are mostly Google's own alternates, since those account for traffic. They
