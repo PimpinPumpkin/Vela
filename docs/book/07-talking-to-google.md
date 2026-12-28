@@ -200,7 +200,8 @@ can override only the thing that moved. The bundle carries:
 - Every other Google address: the review feeds (`reviewFeedEndpoint`, `searchReviewsUrl` with
   `searchReviewsPayload`), the Search popular-times page (`searchPopularTimesUrl`), Street View
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
-  traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
+  traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the vector map tiles
+  (`mapTilesUrl`), the hidden pages
   (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
   (`myMapsKmlUrl`, `myMapsViewerUrl`). A template that drops a placeholder the code fills in,
   such as `{PANOID}` or `{z}`, keeps the compiled address.
@@ -528,6 +529,20 @@ only when I tap", "Show reviews" and "Load photos", and "Wait for popular times"
 off gives every piece a single try. The method table is in
 [SPEC 3.7](../../SPEC.md#37-hidden-webview-scrapes). `VelaPlaceLoad` logcat lines say which
 path each piece took.
+
+### Vector map tiles
+
+Google's web map draws from plain vector tiles: ground, water, buildings, streets, places and
+names. `core/gtiles` can ask for them, many in one request, read them and keep them on the phone
+for 30 days. The request carries no cookie, key or account. It needs a format number that Google
+retires every two or three weeks, and the Maps page Vela opens at every start names today's. When
+Google refuses, asking stops for an hour. The details are in SPEC 3.9.
+
+The map draws the ground from them ("Detailed map from Google", on by default): land, parks, water,
+airports, parking lots and building outlines, in Vela's own colors, under Vela's own roads. After
+the map comes to rest one request brings the tiles the view lacks and what the next pan needs, 96 at
+most. Every tile covers its own square and nothing else, so where none lies, offline, or after a
+refusal, OpenStreetMap's ground shows as before. SPEC 6.5 has the layers and colors.
 
 ### The request counter
 

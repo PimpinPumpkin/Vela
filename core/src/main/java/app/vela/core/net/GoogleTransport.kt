@@ -20,6 +20,10 @@ import java.io.IOException
  *  The Cronet transport honors it; without Cronet the request keeps the app's session. */
 object AgedSession
 
+/** Request tag: send this Google request with no cookie of either session, and keep none it sets, so
+ *  the parts of the map someone looks at are not tied to the session their searches run in. */
+object NoSession
+
 object GoogleTransport {
     @Volatile var interceptor: Interceptor? = null
 
