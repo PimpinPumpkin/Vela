@@ -1434,6 +1434,12 @@ fun PlaceSheet(
             onToggle = { listId, add -> if (add) onAddToList(listId) else onRemoveFromList(listId) },
             onCreateWith = { name -> onCreateListWith(name) },
             onDismiss = { showListChooser = false },
+            starred = isSaved, starredCount = app.vela.ui.SavedActions.starredCount(), onToggleStarred = onToggleSave,
+            note = place.savedNote, onNote = onSetNote,
+            entries = containingLists.mapNotNull { l -> l.places.firstOrNull { it.matches(place.id, place.featureId) } },
+            quickSave = app.vela.ui.SavedActions.quickSave(place),
+            onSetIcon = app.vela.ui.SavedActions.setIcon?.let { set -> { icon: String? -> set(place, icon) } },
+            onChooseIcon = onChooseIcon,
         )
     }
     if (showSavedRename) {
@@ -1503,73 +1509,6 @@ internal suspend fun androidx.compose.ui.input.pointer.PointerInputScope.sheetDr
         },
         onDragCancel = { settle(0f) },
     )
-}
-
-/** "Save to list": check the lists this place belongs to; create a new one inline.
- *  internal so the search-suggestion overflow menu (MapScreen, issue #180) reuses it. */
-@Composable
-internal fun SaveToListSheet(
-    lists: List<app.vela.core.model.PlaceList>,
-    containingIds: Set<String>,
-    onToggle: (listId: String, add: Boolean) -> Unit,
-    onCreateWith: (name: String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var creating by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(vertical = 16.dp).widthIn(max = 420.dp)) {
-                Text(
-                    stringResource(R.string.place_save_to_list),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(lists, key = { it.id }) { list ->
-                        val checked = list.id in containingIds
-                        Row(
-                            Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp)).clickable { onToggle(list.id, !checked) }.padding(horizontal = 20.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                if (checked) Sym.Check else Sym.BookmarkBorder,
-                                contentDescription = null,
-                                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(Modifier.width(16.dp))
-                            Text(list.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Text("${list.places.size}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                if (creating) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = newName, onValueChange = { newName = it },
-                            label = { Text(stringResource(R.string.list_name_label)) }, singleLine = true,
-                            modifier = Modifier.weight(1f).dpadFieldEscape(),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Button(onClick = { if (newName.isNotBlank()) { onCreateWith(newName.trim()); newName = ""; creating = false } }, enabled = newName.isNotBlank()) {
-                            Text(stringResource(R.string.list_save))
-                        }
-                    }
-                } else {
-                    TextButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                        Icon(Sym.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.mapscreen_new_list))
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** Edit the owner's note on a place in a list. */
