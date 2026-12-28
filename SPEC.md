@@ -11390,6 +11390,18 @@ or last chip scrolls the row all the way to that end.
   tiles, the turn-ban probes or the lane detail a drive's route build asks for. Dials `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike` and
   `modeEtaTransit` (`ModeEtaDials`, default 1) turn each off; that tab then has a time once it is
   opened.
+- Switching the travel mode (`KeptRoutes`): a tab tap shows what that mode already has in the
+  frame of the tap (routes with their steps, the picked route, the camera counts, or the transit
+  list), so the old line goes and the new one comes together and the sheet does not fall back to
+  a loading state. The walk and bike routes fetched for the tab times are kept whole, and so is
+  the drive when another mode opened first (then asked whole instead of `driveEta`); a tap while
+  one is out joins it. Kept: the last 2 trips, keyed by origin (within 50 m), destination and
+  stops (30 m), avoids, chosen time, transit filters, Google and traffic on or off and a link's
+  dragged points. A change of options or time empties all of it, as do closing directions, Start,
+  "Show traffic" and a memory trim. An answer is stored only under the trip it was asked for.
+  Nothing older than 15 min is shown, and no route of 500 km or more is held. A drive or a transit
+  list older than 2 min is shown and asked again under itself; a drive changes on screen only when
+  a route's minutes or 100 m differ. Low data, offline and a running drive ask nothing ahead.
 - Swap (`swapDirections`) flips `directionsReversed`: the place becomes the start and
   `directionsOrigin` (or your position) the end, so on a swapped trip the End row edits the
   origin. "Choose on map" keeps the end as shown in `pickOnMap` (`shownPick`), so the banner and

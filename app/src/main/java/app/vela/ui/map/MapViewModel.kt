@@ -1574,6 +1574,17 @@ class MapViewModel @Inject constructor(
     // backed out of. Each route() supersedes the previous; a directionsOpen/mode guard is the belt-and-
     // suspenders for the back-out (audit 2026-07-06). Canceled by clearRoute/clearSelection.
     private var routeJob: Job? = null
+    // ---- The mode tabs answer at once (KeptRoutes) ----
+    private val keptRoutes = KeptRoutes { android.os.SystemClock.elapsedRealtime() }
+    private var tripNow: TripKey? = null // the trip route() planned last
+    private var shownAnswer: Pair<TripKey, TravelMode>? = null // whose answer is on the screen
+    private var shownAtMs = 0L // when that answer was fetched
+    private var refreshJob: Job? = null
+    private var keptReleaser: AutoCloseable? = null
+    private val modeAhead = ModeAhead(
+        viewModelScope,
+        { trip, mode -> dataSource.directions(trip.origin, trip.dest, mode, trip.stops, trip.tolls, trip.highways, trip.ferries) },
+    ) { trip, mode, routes -> keptRoutes.put(trip, mode, KeptAnswer(routes, routes.first(), atMs = android.os.SystemClock.elapsedRealtime())) }
     private var modeEtaJob: Job? = null
     private var modeEtaKey: String? = null // the trip the chips currently describe
     private val modeEtaCache = HashMap<String, MutableMap<TravelMode, String>>()
@@ -5879,6 +5890,7 @@ class MapViewModel @Inject constructor(
         destination = null
         routeJob?.cancel() // an in-flight directions fetch must not repopulate the route we're backing out of
         modeEtaJob?.cancel(); modeEtaKey = null
+        dropKept(); tripNow = null
         _state.update {
             it.copy(
                 routes = emptyList(), activeRoute = null, directionsOpen = false, flockOnRoute = emptyList(),
@@ -6779,6 +6791,7 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(routeTrafficRequested = true) }
         syncRouteTraffic()
         modeEtaCache.clear()
+        dropKept()
         route(_state.value.travelMode)
     }
 
@@ -7818,8 +7831,78 @@ class MapViewModel @Inject constructor(
         // the habit IS the setting (user 2026-07-11).
         appContext.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
             .edit().putString("travel_mode", mode.name).apply()
+        keepShown()
         _state.update { it.copy(travelMode = mode) }
-        route(mode)
+        route(mode, tab = true)
+    }
+
+    private fun shown(trip: TripKey, mode: TravelMode, atMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        shownAnswer = trip to mode
+        shownAtMs = atMs
+    }
+
+    /** Before a tab is left: what stands on the screen is that mode's answer, the picked route and the names it has got included. */
+    private fun keepShown() {
+        val s = _state.value
+        val (trip, mode) = shownAnswer ?: return
+        if (mode != s.travelMode || !s.directionsOpen || s.navigating) return
+        if (if (mode == TravelMode.TRANSIT) s.transit.isEmpty() else s.routes.isEmpty()) return
+        val routes = if (mode == TravelMode.TRANSIT) emptyList() else s.routes
+        val list = if (mode == TravelMode.TRANSIT) s.transit else emptyList()
+        keptRoutes.put(trip, mode, KeptAnswer(routes, s.activeRoute, s.flockOnRoute, list, atMs = shownAtMs, seen = true))
+    }
+
+    private fun dropKept() {
+        keptRoutes.clear(); modeAhead.cancelAll(); modeEtaJob?.cancel(); refreshJob?.cancel(); shownAnswer = null
+    }
+
+    private fun holdKeptRoutes() {
+        keptReleaser = app.vela.ui.MemoryPressure.register { level ->
+            if (app.vela.ui.MemoryPressure.isSevere(level)) { keptRoutes.clear(); modeAhead.cancelAll(); modeEtaJob?.cancel() }
+        }
+    }
+
+    /** The kept answer of a mode takes the screen in the frame of the tap; a drive older than [KeptRoutes.STALE_MS] is asked again under it. */
+    private fun showKept(had: KeptAnswer, trip: TripKey, etaKey: String, mode: TravelMode, plan: List<LatLng>?) {
+        val s = _state.value
+        val active = had.active?.takeIf { it in had.routes } ?: had.routes.first()
+        _state.update {
+            it.copy(routes = had.routes, activeRoute = active, flockOnRoute = had.flock, transit = emptyList(), transitLoading = false, status = null)
+        }
+        shown(trip, mode, had.atMs)
+        roadFeaturesJob = viewModelScope.launch(Dispatchers.Default) { runCatching { roadFeaturesCoverRoute(active.polyline) } }
+        shownDuration(had.routes)?.let { publishModeEta(etaKey, mode, formatDuration(it)) }
+        prefetchModeEtas(etaKey, trip.origin, trip.dest, trip.stops, trip.tolls, trip.highways, trip.ferries, s.directionsTimeMode, s.directionsTimeEpochSec, except = mode)
+        if (active.provisional) selectRoute(had.routes.indexOf(active))
+        if (had.flock.isEmpty()) refreshFlockOnRoute(had.routes, cameraRoutePlan.epoch, trip.origin, trip.dest, mode, trip.stops, trip.tolls, trip.highways, trip.ferries)
+        fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
+        // Asked ahead and never shown: the saved routes and the toll-free way have not been offered beside it yet.
+        if (!had.seen && trip.stops.isEmpty() && plan == null) offerSavedRoutes(trip.origin, trip.dest, mode, trip.tolls, trip.highways, trip.ferries, ::stillWanted)
+        if (!had.seen && plan == null && mode == TravelMode.DRIVE && !trip.tolls && app.vela.ui.TollOption.on.value) {
+            offerNoTollRoute(trip.origin, trip.dest, mode, trip.stops, trip.highways, trip.ferries, ::stillWanted)
+        }
+        if (mode != TravelMode.DRIVE || googleOff() || android.os.SystemClock.elapsedRealtime() - had.atMs <= KeptRoutes.STALE_MS) return
+        if (had.routes.any { it.savedName != null || it.tolls == app.vela.core.model.TollNote.NO_TOLLS || it.detourPlan != null }) return
+        refreshJob = viewModelScope.launch {
+            val fresh = runCatching { dataSource.directions(trip.origin, trip.dest, mode, trip.stops, trip.tolls, trip.highways, trip.ferries) }
+                .getOrNull()?.takeIf { it.isNotEmpty() } ?: return@launch
+            ensureActive()
+            val now = _state.value
+            if (!mayLand(trip, shownAnswer?.first, mode, now.travelMode, now.directionsOpen, now.navigating)) {
+                keptRoutes.put(trip, mode, KeptAnswer(fresh, fresh.first(), atMs = android.os.SystemClock.elapsedRealtime()))
+                return@launch
+            }
+            shown(trip, mode)
+            if (sameFigures(now.routes, fresh)) return@launch
+            val was = now.activeRoute?.polyline
+            val pick = fresh.firstOrNull { was != null && app.vela.core.nav.SavedRoutes.sameWay(was, it.polyline) } ?: fresh.first()
+            invalidateCameraPlan()
+            _state.update { it.copy(routes = fresh, activeRoute = pick, flockOnRoute = emptyList()) }
+            roadFeaturesJob = viewModelScope.launch(Dispatchers.Default) { runCatching { roadFeaturesCoverRoute(pick.polyline) } }
+            shownDuration(fresh)?.let { publishModeEta(etaKey, mode, formatDuration(it)) }
+            if (pick.provisional) selectRoute(fresh.indexOf(pick))
+            refreshFlockOnRoute(fresh, cameraRoutePlan.epoch, trip.origin, trip.dest, mode, trip.stops, trip.tolls, trip.highways, trip.ferries)
+        }
     }
 
     /** Mirror the chooser's avoid toggles into [app.vela.core.data.RoutingPrefs] so the nav
@@ -7872,6 +7955,7 @@ class MapViewModel @Inject constructor(
     }
 
     init {
+        holdKeptRoutes()
         app.vela.ui.nav.DriveActions.setAvoid = ::setDriveAvoid
         app.vela.ui.nav.DriveActions.rememberNow = ::rememberDriveOptions
         app.vela.ui.nav.DriveActions.satelliteToggled = ::onSatelliteToggled
@@ -7973,7 +8057,8 @@ class MapViewModel @Inject constructor(
         else if (_state.value.travelMode == TravelMode.BICYCLE) researchBikeShare()
     }
 
-    private fun route(mode: TravelMode) {
+    /** [tab]: a mode tab was tapped, so the answer this trip already has for that mode stands in the frame of the tap. */
+    private fun route(mode: TravelMode, tab: Boolean = false) {
         val s = _state.value
         val place = s.selected?.location ?: return
         // The "from" endpoint: a custom origin if set, else your live location.
@@ -8017,13 +8102,24 @@ class MapViewModel @Inject constructor(
         cancelRouteAlternatives()
         cameraRoutePlan.resetDetourBudget()
         searchBikeShare(origin, dest, mode, s.directionsTimeMode, hasStops = stops.isNotEmpty())
-        if (mode == TravelMode.TRANSIT) { routeTransit(origin, dest, s.directionsTimeMode, s.directionsTimeEpochSec, etaKey); return }
+        val trip = TripKey(
+            origin, dest, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries,
+            "${s.directionsTimeMode}|${s.directionsTimeEpochSec}|${s.transitPrefer.sorted()}|${s.transitRoutePref}|${googleOff()}|${app.vela.core.data.RoutingPrefs.googleTraffic}|${app.vela.core.data.RoutingPrefs.bikeSafe}|${app.vela.ui.FlockRouteAlert.on.value}|${plan?.hashCode()}",
+        )
+        tripNow = trip
+        keptRoutes.open(trip)
+        modeAhead.cancelOthers(trip)
+        refreshJob?.cancel()
+        val had = if (tab) keptRoutes.get(trip, mode) else null
+        if (mode == TravelMode.TRANSIT) { routeTransit(origin, dest, s.directionsTimeMode, s.directionsTimeEpochSec, etaKey, had); return }
+        if (had != null && had.routes.isNotEmpty()) { showKept(had, trip, etaKey, mode, plan); return }
         // Guard: this reply is only applied if directions is still open for the SAME mode (the user hasn't
         // backed out or switched away while it was fetching). Mirrors routeTransit's stale-load guard.
         fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
         routeJob = viewModelScope.launch {
             try {
-                val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                val joined = if (tab && plan == null) modeAhead.find(trip, mode)?.await()?.takeIf { it.isNotEmpty() } else null
+                val routes = joined ?: if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
@@ -8036,6 +8132,7 @@ class MapViewModel @Inject constructor(
                         status = if (routes.isEmpty()) appContext.getString(R.string.mapvm_no_mode_route_found, mode.name.lowercase()) else null,
                     )
                 }
+                shown(trip, mode)
                 // A fetch that found nothing must not leave the Start-pill auto-start armed for
                 // the next, unrelated Directions request.
                 if (routes.isEmpty()) autoStartOnRoute = false
@@ -8671,12 +8768,28 @@ class MapViewModel @Inject constructor(
         return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
     }
 
-    private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, etaKey: String? = null) {
-        _state.update { it.copy(routes = emptyList(), activeRoute = null, transit = emptyList(), transitLoading = true, transitPreview = null, status = null) }
+    private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, etaKey: String? = null, had: KeptAnswer? = null) {
+        // A kept list stands in the frame of the tap; past its two minutes it is asked for again under itself.
+        val kept = had?.transit?.takeIf { it.isNotEmpty() }
+        val trip = tripNow
+        _state.update { it.copy(routes = emptyList(), activeRoute = null, transit = kept.orEmpty(), transitLoading = kept == null, transitPreview = null, status = null) }
+        if (kept != null && trip != null) {
+            shown(trip, TravelMode.TRANSIT, had.atMs)
+            if (android.os.SystemClock.elapsedRealtime() - had.atMs <= KeptRoutes.STALE_MS) {
+                if (etaKey != null) {
+                    kept.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }
+                    val s = _state.value
+                    prefetchModeEtas(etaKey, origin, dest, s.directionsWaypoints.map { it.location }, s.avoidTolls, s.avoidHighways, s.avoidFerries, timeMode, timeEpochSec, except = TravelMode.TRANSIT)
+                }
+                return
+            }
+        }
         val prefer = _state.value.transitPrefer
         val routePref = _state.value.transitRoutePref
         viewModelScope.launch {
             val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref)
+            if (trip != tripNow || kept != null && trips.isEmpty()) return@launch // another trip is up, or the list that stands is the better answer
+            if (_state.value.travelMode == TravelMode.TRANSIT && trip != null) shown(trip, TravelMode.TRANSIT)
             _state.update {
                 if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
                 // No trips is said in the sheet's transit list. No banner: it stayed over the search
@@ -8736,19 +8849,30 @@ class MapViewModel @Inject constructor(
             .filter { it != except && it !in known }
             .filter { it != TravelMode.TRANSIT || app.vela.core.data.RoutingPrefs.googleTraffic || googleOff() } // a Google page load, unless the planner answers
             .filter { ModeEtaDials.on(it) } // a mode's dial can turn its prefetch off
-        if (missing.isEmpty()) return
+        // Walk and bike, and the drive when another mode opened first, are asked for whole: a tap on their tab finds them.
+        val trip = tripNow?.takeIf { modeEtaKey == key && linkPlan == null }
+        val ahead = if (trip == null) emptyList() else modesAskedAhead(
+            except, { it in known || keptRoutes.get(trip, it) != null }, app.vela.core.data.LowDataMode.enabled, offlineNow(), _state.value.navigating, drive = !googleOff(),
+        ).filter { ModeEtaDials.on(it) }
+        val asked = listOf(TravelMode.DRIVE, TravelMode.WALK, TravelMode.BICYCLE, TravelMode.TRANSIT).filter { it in ahead || it in missing } // the drive's time first
+        if (asked.isEmpty()) return
         modeEtaJob = viewModelScope.launch {
-            for (m in missing) {
+            for (m in asked) {
                 if (!_state.value.directionsOpen || modeEtaKey != key) return@launch
                 if (_state.value.travelMode == m) continue // the user tapped it; route() is on it
-                val eta = runCatching {
-                    when (m) {
+                val eta = try {
+                    if (m in ahead) shownDuration(modeAhead.get(trip!!, m).await())?.let { formatDuration(it) }
+                    else when (m) {
                         TravelMode.TRANSIT -> transitTrips(origin, dest, timeMode, timeEpochSec).firstOrNull()?.durationText?.let(::transitChipText)
                         // One number: not the whole route build (the matcher, the tiles, the turn-ban probes).
                         TravelMode.DRIVE -> dataSource.driveEta(origin, dest, stops, avoidTolls, avoidHighways, avoidFerries)?.let { formatDuration(it) }
                         else -> shownDuration(dataSource.directions(origin, dest, m, stops, avoidTolls, avoidHighways, avoidFerries))?.let { formatDuration(it) }
                     }
-                }.getOrNull() ?: continue
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } ?: continue
                 publishModeEta(key, m, eta)
             }
         }
@@ -8955,6 +9079,7 @@ class MapViewModel @Inject constructor(
             route(_state.value.travelMode)
             return
         }
+        dropKept()
         nav.startNav()
     }
     fun stopNav() = nav.stopNav()
@@ -11426,6 +11551,7 @@ class MapViewModel @Inject constructor(
 
     override fun onCleared() {
         app.vela.offline.EngineOnline.hold("phone", false)
+        keptReleaser?.close()
         super.onCleared()
     }
     private var lastBasemapSwapMs = 0L
