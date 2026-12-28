@@ -47,6 +47,20 @@ shows off the route, and a swiped-ahead step has no "Then". Off route the headli
 "Rerouting". In landscape the banner and the bar are a column on the left, or on the right in a
 right-to-left language.
 
+The card moves under the finger (`CardSwipe`). Drag it sideways and let go: the map sets off for the
+next step at once while the new card slides in beside the old one, and you can swipe again before
+it has landed. A tap on the green card shows the coming turn on the map, with its lanes however far
+off it is, and a second tap goes back to the car.
+
+Before you have moved, the card says which way to set off instead of a turn that may be a kilometer
+away ([`FirstCard`](../../core/src/main/java/app/vela/core/nav/FirstCard.kt)): "toward 4th St", the next cross street, when Google's directions
+start with one, else the road you start on, or the first turn's road when that turn is near. The
+first turn is the "Then" under it. It goes after 26 meters. The last step names the place you are
+going to over its street.
+
+The microphone on the card is voice search. It answers "what is my ETA", and anything else is looked
+for along the road ahead, to add as a stop.
+
 The card leads with where you are going and is laid out the way Google's is, at Google's text
 sizes: green by day and teal at night, and a swiped-ahead step on Google's gray with no "Then"
 tab, no "Preview" line and no shield for the road the car is on. With Material You colors on, the card takes the wallpaper's colors. It has a large arrow on the left, then the distance, the exit tab
