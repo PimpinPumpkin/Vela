@@ -1804,4 +1804,6 @@
     <string name="place_at_this_place">În acest loc</string>
     <string name="settings_voice_bluetooth">Redare voce prin Bluetooth</string>
     <string name="settings_voice_bluetooth_hint">Când telefonul este conectat prin Bluetooth la o mașină sau la o pereche de căști, redarea indicațiilor de navigare este oprită. Apelurile și Android Auto nu sunt afectate.</string>
+    <string name="nav_gps_precise">Activează localizarea precisă</string>
+    <string name="nav_gps_off">Activează localizarea</string>
 </resources>
