@@ -298,6 +298,7 @@ object SearchParser {
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a
             // shape change can never render a button that opens garbage.
             actionUrl = field("actionUrl").str()?.takeIf { it.startsWith("http", ignoreCase = true) },
+            actions = parseActions(entry, paths),
             actionLabel = field("actionLabel").str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 },
             phone = phone,
             // Open/closed comes from the STATUS TEXT, matched against the request language's
@@ -383,6 +384,27 @@ object SearchParser {
         }
         return text.count { it == '$' }.takeIf { it in 1..4 }
     }
+
+    /** Every action button Google lists for the place (the "actions" path) with a label and a real
+     *  http(s) link. The same kind and short label counts once. */
+    internal fun parseActions(entry: JsonElement, paths: Map<String, List<Int>>): List<app.vela.core.model.PlaceAction> =
+        entry.atPath(pathOf(paths, "actions")).arr()?.mapNotNull { a ->
+            fun web(e: JsonElement?) = e.str()?.takeIf { it.startsWith("http", ignoreCase = true) }
+            val label = a.at(5, 0).str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 } ?: return@mapNotNull null
+            val url = web(a.at(5, 1, 2, 0)) ?: return@mapNotNull null
+            // The partners under the button, [2][k] = [[domain, _, [logo], name], [_, _, [url]]]: a named one
+            // ("OpenTable") before the venue's own site, which can be listed first without a name.
+            val rows = a.at(2).arr().orEmpty().filter { web(it.at(1, 2, 0)) != null }
+            val partner = rows.firstOrNull { !it.at(0, 3).str().isNullOrBlank() } ?: rows.firstOrNull()
+            app.vela.core.model.PlaceAction(
+                kind = a.at(0).int() ?: 0,
+                label = label,
+                shortLabel = a.at(5, 10).str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 20 },
+                url = url,
+                provider = partner?.at(0, 3).str()?.trim()?.ifBlank { null },
+                directUrl = web(partner?.at(1, 2, 0)),
+            )
+        }.orEmpty().distinctBy { it.kind to (it.shortLabel ?: it.label) }.take(3)
 
     /** Popular-times histogram: `popularTimes` (`[1][84]`) → `[0]` is 7 days, each
      *  `[d][0]`=day-of-week (1=Mon…7=Sun), `[d][1]`=hourly `[hour, occupancy%, …]`.

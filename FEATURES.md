@@ -73,6 +73,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   Google's full page.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
+  The Order or Reserve page opens inside Vela, a partner on it in a browser tab, and closing it is back
+  at the place. A page in another language can be translated where it stands.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the
   points you dragged the route through and its travel mode. Paste one from a desktop browser into
