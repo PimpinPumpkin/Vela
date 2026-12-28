@@ -179,6 +179,7 @@ object MapLayerOrder {
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
+        Group("transit alerts", 182, setOf("vela-transit-alerts")),
         Group("location", 185, setOf("vela-me-accuracy", "vela-me-accuracy-edge", "vela-me-arrow", "vela-me")),
         Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
         Group("car map marks", 190, CAR_MARKS.toSet()),
@@ -339,6 +340,9 @@ object MapLayerOrder {
             ?: topCallout(stack)?.let { Slot.Above(it) }
             ?: stack.firstOf(AMBIENT)?.let { Slot.Below(it) }
             ?: Slot.Top
+
+    /** Service alert signs: right over the stops. */
+    fun transitAlerts(stack: LayerStack): Slot = stack.firstOf(TRANSIT_STOPS)?.let { Slot.Above(it) } ?: Slot.Top
 
     fun osmStations(stack: LayerStack): Slot = stack.firstOf(TRANSIT_STOPS)?.let { Slot.Below(it) } ?: Slot.Top
 

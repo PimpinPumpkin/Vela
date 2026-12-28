@@ -40,6 +40,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   you zoom in; with Google off, Esri's last level is enlarged instead.
 - "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
+- "Transit service alerts" (Settings > Places) shows what the transit agencies say about closures, detours and
+  delays, on stops, lines and trips and as signs on the map with the transit lines. 386 agencies' feeds, no key.
 - "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap
   one for its free docks. The counts come from Transitous and refresh every minute.
 - Traffic lights, stop signs, railway crossings and speed humps show at close zoom.
