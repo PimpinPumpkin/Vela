@@ -25,6 +25,9 @@
 # `opening_hours`, which Overture never has. ATP_RUN=none skips it (also when the pmtiles or
 # tippecanoe-decode binaries are missing); ATP_LOCAL points at a local extract for dev runs.
 set -euo pipefail
+# A ~1.6 km cell of at most this many places is quiet: more of them reach the z14 and z15 tiles. 0 turns that off.
+SPARSE_MAX="${PLACES_SPARSE_MAX:-600}"
+case "$SPARSE_MAX" in ''|*[!0-9]*) echo "PLACES_SPARSE_MAX must be a whole number" >&2; exit 2;; esac
 # The repo root, for files the bake reads beside itself (the generic-word list pinned to
 # core/util/PlaceNames.GENERIC); CI runs the script from the checkout root, a dev may not.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -1258,6 +1261,8 @@ SELECT * EXCLUDE (dup),
   row_number() OVER (PARTITION BY floor(lat / 0.0009), floor(lng * cos(radians(lat)) / 0.0009) ORDER BY prominence DESC, id) AS frank,
   row_number() OVER (PARTITION BY floor(lat / 0.0036), floor(lng * cos(radians(lat)) / 0.0036) ORDER BY prominence DESC, id) AS rank,
   row_number() OVER (PARTITION BY floor(lat / 0.0144), floor(lng * cos(radians(lat)) / 0.0144) ORDER BY prominence DESC, id) AS crank,
+  -- How many places share that ~1.6 km cell: a residential one holds a few hundred, a downtown one thousands.
+  count(*) OVER (PARTITION BY floor(lat / 0.0144), floor(lng * cos(radians(lat)) / 0.0144)) AS ccount,
   -- The ~6.5 km cell's anchors (z11/z12) go to the most FAMOUS landmarks, not the highest category
   -- prior: the prior made a university campus and a library Berlin Mitte's widest-zoom points.
   row_number() OVER (PARTITION BY floor(lat / 0.058), floor(lng * cos(radians(lat)) / 0.058) ORDER BY landmark DESC, coalesce(notab, 1.0) + coalesce(fame, 0) DESC, prominence DESC, id) AS xrank,
@@ -1299,8 +1304,11 @@ CREATE TABLE zooms AS SELECT id, CASE
       -- a dense city nearly every shop scores important: a Shinjuku z16 tile carried 963 places
       -- (Davis: 86) and a pan over it ran 10-14 fps on a 4a. Importance now buys a few places
       -- MORE per cell, never an unlimited number; everything still arrives by z17 (dots).
-      WHEN crank <= 2 OR (prominence >= 5 AND crank <= 6) THEN 14
-      WHEN rank <= 3 OR (prominence >= 4.5 AND rank <= 8) THEN 15
+      -- A QUIET CELL GETS MORE. The budgets are sized for a downtown, and on a residential street they held most
+      -- places back to z16 or z17. In a ~1.6 km cell of at most $SPARSE_MAX places its top 16 reach z14, and the
+      -- top 6 of each ~400 m cell and the best of each ~100 m block reach z15. A dense cell bakes as before.
+      WHEN crank <= 2 OR (prominence >= 5 AND crank <= 6) OR (ccount <= $SPARSE_MAX AND crank <= 16) THEN 14
+      WHEN rank <= 3 OR (prominence >= 4.5 AND rank <= 8) OR (ccount <= $SPARSE_MAX AND (rank <= 6 OR frank = 1)) THEN 15
       WHEN rank <= 12 OR (prominence >= 3.5 AND rank <= 24) THEN 16
       ELSE 17 END AS mz FROM ranked;
 -- LANDMARK REPORT (2026-09-22): nobody can look at every city, so each bake says how its landmarks
@@ -1351,6 +1359,8 @@ COPY (
       'class', COALESCE(upper(substr(replace(category, '_', ' '), 1, 1)) || substr(replace(category, '_', ' '), 2), 'Place'),
       'group', grp, 'icon', 'vela-poi-' || grp, 'prominence', round(prominence, 2), 'confidence', round(COALESCE(confidence, 0.5), 2),
       'rank', rank, 'crank', crank, 'xrank', xrank, 'frank', frank, 'landmark', landmark, 'tenant', tenant,
+      -- 1 in a quiet cell, null (and so not written) anywhere else.
+      'sparse', CASE WHEN ccount <= $SPARSE_MAX THEN 1 END,
       -- 1 = this row is an OSM landmark or building, or the existing row standing for one. Always
       -- written, so the app can tell an archive that knows from one baked before the property.
       'mark', (CASE WHEN id IN (SELECT id FROM marks) OR id IN (SELECT rid FROM markbest) THEN 1 ELSE 0 END),
