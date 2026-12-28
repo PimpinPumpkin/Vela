@@ -292,8 +292,8 @@ adb:
 | Photo viewer | The viewer | Back |
 | Full-screen reviews | The back arrow, then the page once it loads | Back |
 | Street View | The panorama | Back disengages, then leaves full screen, then closes |
-| Settings hub | The Back button, or the row of the page just left | Back, to the map |
-| Settings page | The Back button | Back, to the hub |
+| Settings hub | The X, or the row of the page just left; Left from the X is the search | Back, to the map |
+| Settings page | The Back button, or on a group page the row just left | Back, to its group or the hub |
 | Welcome, then the Google choice page | Get started, then Continue | OK. Back on the choice page returns to Welcome |
 | The first run's "What Google is used for" list | The Back button, as on a Settings page | Back, to the choice page |
 | `VelaDialog` | The dismiss button. Arrows reach confirm | Back |

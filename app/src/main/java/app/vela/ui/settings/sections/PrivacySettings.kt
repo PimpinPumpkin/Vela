@@ -27,7 +27,7 @@ import app.vela.ui.dpadHighlight // D-pad-only operation (docs/dpad.md)
 @Composable
 internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
-    SettingsScaffold(stringResource(R.string.settings_privacy), onBack) { topRow ->
+    SettingsScaffold(stringResource(R.string.settings_location_privacy), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
         PageIntro(stringResource(R.string.settings_data_privacy_hint))
         // The master switch (2026-09-21): one control instead of the four-toggle recipe the FAQ
