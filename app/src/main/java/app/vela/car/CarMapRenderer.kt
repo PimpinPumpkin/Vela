@@ -2394,8 +2394,8 @@ class CarMapRenderer(
     private var puckDrawn = false
 
     /** Bottom-right current-speed badge (km/h or mph per the user's units), plus the posted limit
-     *  to its left when it is known: the US "SPEED LIMIT" sign in miles, the round red-ring sign
-     *  in kilometers, the same choice the phone makes. The number turns red past the limit. Drawn
+     *  to its left when it is known, on the sign of the country driven in: the same choice the phone
+     *  makes. The number turns red past the limit. Drawn
      *  after the arrow, and kept clear of it: where the corner would touch the arrow (a short or
      *  narrow map with the arrow low and to the right), it moves up above the arrow. During a drive
      *  with "Show upcoming speed limit changes" on, the next change and its distance sit left of
@@ -2422,7 +2422,8 @@ class CarMapRenderer(
         val badge = app.vela.ui.CarSpeed.on.value
         val limit = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() }?.takeIf { it > 0 }
         if (!badge && limit == null) return
-        val rectSign = app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)
+        val sign = app.vela.core.nav.RegionRules.speedSign(app.vela.ui.Units.signRegion, imperial)
+        val rectSign = sign != app.vela.core.nav.SpeedSign.RING
         val hw = if (rectSign) 34f * k else 42f * k // the sign's half width and half height
         val hh = if (rectSign) 44f * k else 42f * k
         val cx = vis.right - rad - 27f * k
@@ -2451,8 +2452,13 @@ class CarMapRenderer(
             speedRect.set(lx - hw, cy - hh, lx + hw, cy + hh)
             canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitDisc)
             canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitEdge)
-            canvas.drawText("SPEED", lx, cy - 24f * k, limitWord)
-            canvas.drawText("LIMIT", lx, cy - 10f * k, limitWord)
+            if (sign == app.vela.core.nav.SpeedSign.US) {
+                canvas.drawText("SPEED", lx, cy - 24f * k, limitWord)
+                canvas.drawText("LIMIT", lx, cy - 10f * k, limitWord)
+            } else {
+                limitWord.textSize = 11f * k // the longer word in the same width
+                canvas.drawText("MAXIMUM", lx, cy - 16f * k, limitWord)
+            }
             canvas.drawText(limit.toString(), lx, cy + 30f * k, limitNum)
         } else {
             canvas.drawCircle(lx, cy, hw, limitDisc)

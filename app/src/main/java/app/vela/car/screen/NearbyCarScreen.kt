@@ -155,7 +155,7 @@ class NearbyCarScreen(
         fun driving(): List<QuickCategories.Chip> {
             val all = QuickCategories.all()
             return listOf(
-                app.vela.R.string.cat_gas,
+                app.vela.ui.CategoryQuery.fuelLabel(),
                 app.vela.R.string.cat_ev,
                 app.vela.R.string.cat_restaurants,
                 app.vela.R.string.cat_coffee,
