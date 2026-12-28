@@ -54,7 +54,7 @@ object CardLog {
     ) {
         val off = TurnCard.offLine(offRoute, noSignal, previewing)
         val lanesOn = TurnCard.lanesShown(distanceM, laneShow, previewing, off, lanes, laneHint)
-        val thenOn = TurnCard.thenShown(nextText, nextType, nextDistanceM, distanceM, laneShow, previewing, off)
+        val thenOn = TurnCard.thenShown(type, nextText, nextType, nextDistanceM, distanceM, laneShow, lanesOn, previewing, off)
         val band = TripLog.bandIndex(distanceM)
         val bits = bit(previewing, 0) or bit(offRoute, 1) or bit(noSignal, 2) or bit(track, 3) or bit(banned, 4) or
             bit(lanesOn, 5) or bit(thenOn, 6) or (type.ordinal shl 8)
