@@ -239,6 +239,10 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
   "Continue onto". Google said a turn at six of the seven such corners its own directions passed,
   and at three of the seven that bend under 23 degrees. It is read after the split turns below are
   joined, since a slip lane's second half is "straight" too.
+- The open router gives a step wherever a road leaves the route's road, so "Keep left" was said where
+  one lane exits right and every lane goes on. Where Google's own steps have none within 400 m, and
+  every lane (or most of them, or with no lane data the straightest way out) goes the route's way,
+  the fork has no step. The lanes for a later exit still wait until that road is passed.
 - An exit is taken to be on the usual side: the right where traffic keeps right. One that leaves on
   the other side says so, "Take the exit on the left toward Express Lanes", unless the lanes for it
   are known, which say the same ("Use the left lane to take the exit"). Google words both the same

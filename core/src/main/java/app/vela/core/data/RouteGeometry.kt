@@ -1390,18 +1390,86 @@ object RouteGeometry {
             val m = out.lastOrNull()
             if (m == null || !follows(m, f) || !googleSilent(i)) { out += f; continue }
             onSignedFork?.invoke(m, f)
-            val (road, ref) = m.roadAt(m.distanceMeters)
-            val onto = if ((f.road != null || f.ref != null) && (f.road != road || f.ref != ref)) {
-                listOf(app.vela.core.model.RoadRename(m.distanceMeters, f.road, f.ref, f.refHeading))
-            } else emptyList()
-            out[out.lastIndex] = m.copy(
-                distanceMeters = m.distanceMeters + f.distanceMeters,
-                durationSeconds = m.durationSeconds + f.durationSeconds,
-                renames = m.renames + onto + f.renames.map { it.copy(atMeters = it.atMeters + m.distanceMeters) },
-            )
+            out[out.lastIndex] = foldFork(m, f)
         }
         return out
     }
+
+    /** [m] with the fork [f] after it folded in: its length, time and renames, and a rename onto
+     *  the fork's road where that is not the road [m] ends on, so the steps still tile the line. */
+    private fun foldFork(m: Maneuver, f: Maneuver): Maneuver {
+        val (road, ref) = m.roadAt(m.distanceMeters)
+        val onto = if ((f.road != null || f.ref != null) && (f.road != road || f.ref != ref)) {
+            listOf(app.vela.core.model.RoadRename(m.distanceMeters, f.road, f.ref, f.refHeading))
+        } else emptyList()
+        return m.copy(
+            distanceMeters = m.distanceMeters + f.distanceMeters,
+            durationSeconds = m.durationSeconds + f.durationSeconds,
+            renames = m.renames + onto + f.renames.map { it.copy(atMeters = it.atMeters + m.distanceMeters) },
+        )
+    }
+
+    /**
+     * [route] without the forks and keeps the car only drives on through: Google's own steps have
+     * none there and the route's way is the road going on. The open router gives a step wherever a
+     * road leaves ("Keep left" where one lane exits right), and said, it sounds like a move to make.
+     *
+     * Google has none: no point of its steps ([Route.stepPoints]) within [forkQuietM] along the line
+     * that is nearer to the fork than to another step. A route with no Google steps keeps every fork.
+     * The road goes on: every lane there goes the route's way, or more than half do and the router's
+     * bearings do not say the route bends off ([Maneuver.runsOn]), or, with no lanes, the bearings
+     * say it runs straight on. A fork with an exit number stays, and so does one whose lanes narrow
+     * the lanes of the step before it ([lanesToNextFork]).
+     *
+     * The road that leaves there goes into [Route.diverges], so the lanes for a later exit wait
+     * until it is passed.
+     */
+    fun foldPassedForks(route: Route): Route {
+        if (route.stepPoints.isEmpty() || route.polyline.size < 2 || app.vela.core.config.CalibrationStore.latest.tune("forkQuiet", 1.0) < 0.5) return route
+        fun goesOn(m: Maneuver): Boolean = when {
+            m.type !in STAY_ON_TYPES || app.vela.core.nav.ExitLabel.of(m.instruction) != null -> false
+            m.lanes.isEmpty() -> m.runsOn == true
+            m.lanes.all { it.valid } -> true
+            else -> m.lanes.count { it.valid } * 2 > m.lanes.size && m.runsOn != false
+        }
+        if (route.maneuvers.none(::goesOn)) return route
+        val grid = SegmentGrid(route.polyline, app.vela.core.nav.RouteProjection.cumulative(route.polyline))
+        val google = route.stepPoints.mapNotNull { grid.along(it, FORK_ON_LINE_M) }.ifEmpty { return route }
+        val steps = route.maneuvers.map { grid.along(it.location, FORK_ON_LINE_M) }
+        val placed = steps.filterNotNull()
+        val reach = app.vela.core.config.CalibrationStore.latest.tune("forkQuietM", FORK_QUIET_M).coerceIn(100.0, 1_000.0)
+        fun googleSaysIt(at: Double) = google.any { g ->
+            val d = kotlin.math.abs(g - at)
+            d <= reach && placed.none { kotlin.math.abs(g - it) < d }
+        }
+        val passed = ArrayList<app.vela.core.model.Diverge>()
+        var k = 0
+        val legs = route.legs.map { leg ->
+            val out = ArrayList<Maneuver>(leg.maneuvers.size)
+            for (m in leg.maneuvers) {
+                val at = steps[k++]
+                val prev = out.lastOrNull()
+                val narrows = prev != null && prev.distanceMeters < EXIT_COMPLEX_GAP_M && prev.lanes.any { it.awayFromNext }
+                if (prev == null || at == null || narrows || !goesOn(m) || googleSaysIt(at)) { out += m; continue }
+                onPassedFork?.invoke(prev, m)
+                out[out.lastIndex] = foldFork(prev, m)
+                val leavesLeft = laneSideOf(m.type) == app.vela.core.model.LaneSide.RIGHT
+                if (route.diverges.none { it.freeway && it.left == leavesLeft && it.at.distanceTo(m.location) <= FORK_ON_LINE_M }) {
+                    passed += app.vela.core.model.Diverge(m.location, left = leavesLeft)
+                }
+            }
+            if (out.size == leg.maneuvers.size) leg else leg.copy(maneuvers = out)
+        }
+        return if (legs.indices.all { legs[it] === route.legs[it] }) route else route.copy(legs = legs, diverges = route.diverges + passed)
+    }
+
+    /** How near a fork one of Google's steps is the fork's own ([foldPassedForks]): the window an
+     *  exit of Google's is matched to a step in (`HybridRoute`). */
+    private const val FORK_QUIET_M = 400.0
+    private const val FORK_ON_LINE_M = 40.0
+
+    /** Study hook: each fork [foldPassedForks] dropped, and the step it went into. */
+    @Volatile internal var onPassedFork: ((before: Maneuver, fork: Maneuver) -> Unit)? = null
 
     /** Study hook: each fork [foldSignedForks] folded into the exit before it. */
     @Volatile internal var onSignedFork: ((exit: Maneuver, fork: Maneuver) -> Unit)? = null
@@ -1830,6 +1898,7 @@ object RouteGeometry {
             road = road,
             ref = ref?.substringBefore(";")?.trim(), // first ref → the shield (a road can have name AND ref)
             lanes = lanes,
+            runsOn = if (osrmType(effType, mod) in STAY_ON_TYPES) runsOn(s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject) else null,
         )
     }
 
@@ -2039,6 +2108,23 @@ object RouteGeometry {
         val others = bearings.indices.filter { k -> k != inAt && k != outAt && entry?.getOrNull(k) != false }.map { bearings[it] }
         return rivalWayOn(bearings[inAt] + 180.0, bearings[outAt], others)
     }
+
+    /** Whether the route's way out of junction [ix] (OSRM's `intersections[0]`) is the road running
+     *  straight on: at most [RUNS_ON_DEG] off the way in, with every other road the car may enter at
+     *  least [RUNS_ON_CLEAR_DEG] further off. Null with no bearings or no other road. */
+    internal fun runsOn(ix: JsonObject?): Boolean? {
+        val bearings = ix?.get("bearings")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull ?: return null } ?: return null
+        val inAt = ix["in"]?.jsonPrimitive?.intOrNull ?: return null
+        val outAt = ix["out"]?.jsonPrimitive?.intOrNull ?: return null
+        if (inAt !in bearings.indices || outAt !in bearings.indices) return null
+        val entry = ix["entry"]?.jsonArray?.map { it.jsonPrimitive.booleanOrNull }
+        fun off(k: Int) = kotlin.math.abs(bearingDelta(bearings[inAt] + 180.0, bearings[k]))
+        val others = bearings.indices.filter { k -> k != inAt && k != outAt && entry?.getOrNull(k) != false }
+        if (others.isEmpty()) return null
+        return off(outAt) <= RUNS_ON_DEG && others.all { off(it) >= off(outAt) + RUNS_ON_CLEAR_DEG }
+    }
+    private const val RUNS_ON_DEG = 10.0
+    private const val RUNS_ON_CLEAR_DEG = 8.0
 
     /** Whether one of [others] (the headings, away from the junction, of the roads the car may
      *  enter there other than the route's) leaves within [RIVAL_AHEAD_DEG] of straight on

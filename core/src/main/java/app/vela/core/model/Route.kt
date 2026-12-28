@@ -56,6 +56,10 @@ data class Maneuver(
     // The compass letter ("N") Google's own step signs [ref] with here ("Turn right onto CA-1 N"),
     // which the map data does not carry (HybridRoute.headRefs). Null when no Google step says.
     val refHeading: String? = null,
+    // A fork or keep where the route's way is the road running straight on and every other road the
+    // car may take bends off it, read from the open router's bearings there (RouteGeometry.runsOn).
+    // Null where they are not known. RouteGeometry.foldPassedForks reads it.
+    val runsOn: Boolean? = null,
 ) {
     /** [ref] as the turn card's shield reads it: with [refHeading] after it ("CA 1 N"). */
     val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }
@@ -396,8 +400,9 @@ data class Route(
      *  (`GoogleLatinNames`). Empty for every other router. */
     val stepHeads: List<StepHead> = emptyList(),
     /** The point of every one of Google's steps along [polyline] (read by `DirectionsParser`), for
-     *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
-     *  other router. */
+     *  telling where Google's directions have no step (`HybridRoute.stitch`,
+     *  `RouteGeometry.foldPassedForks`). The open router's route has them too where Google's line
+     *  never leaves it. Empty for every other route. */
     val stepPoints: List<LatLng> = emptyList(),
     /** Google's side of the road for the end of each of its legs, the last one the destination
      *  (read by `DirectionsParser`): "left", "right", "" where Google's reply gives no side, or null

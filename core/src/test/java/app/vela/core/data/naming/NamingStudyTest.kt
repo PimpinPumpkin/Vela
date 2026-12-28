@@ -435,6 +435,7 @@ class NamingStudyTest {
         fun laneMask(ls: List<app.vela.core.model.Lane>) = ls.joinToString("") { if (it.valid) "X" else "." }
         RouteGeometry.onLanesToNext = { a, b, kept -> changed += "lanes to next fork: ${a.type} ${laneMask(a.lanes)} -> ${laneMask(kept)} '${a.instruction}' (then ${b.type} ${laneMask(b.lanes)} '${b.instruction}', ${a.distanceMeters.toInt()} m)" }
         RouteGeometry.onStayOn = { a, b -> changed += "stay on: ${a.type} '${a.instruction}' -> ${b.type} '${b.instruction}' @${"%.5f,%.5f".format(a.location.lat, a.location.lng)}" }
+        RouteGeometry.onPassedFork = { a, b -> changed += "passed fork: ${b.type} lanes=${laneMask(b.lanes)} straight on=${b.runsOn} '${b.instruction}' into '${a.instruction}' (${a.distanceMeters.toInt()} m on) @${"%.5f,%.5f".format(b.location.lat, b.location.lng)}" }
         RouteGeometry.onSignedFork = { a, b -> changed += "fork folded into the exit: '${a.instruction}' <- ${b.type} '${b.instruction}' (${a.distanceMeters.toInt()} m on) @${"%.5f,%.5f".format(b.location.lat, b.location.lng)}" }
         val src = IntArray(3); val audit = IntArray(5); val fitTotals = IntArray(3); val names = IntArray(3); var suspects = 0; var steps = 0; var lanes = 0; var turnsOnStretch = 0
         var googleSteps = 0; var googleMissed = 0; var googleMissedBefore = 0; var keepRoutes = 0; var keepsAdded = 0
@@ -449,7 +450,7 @@ class NamingStudyTest {
             // Google's exits and step names from the same reply, where they were kept beside the line.
             val google = app.vela.core.model.Route(
                 polyline = line, legs = emptyList(), distanceMeters = len, durationSeconds = len / 13.0, durationInTrafficSeconds = null,
-                exitSigns = exitsBeside(f), stepNames = namesBeside(f), stepHeads = headsBeside(f),
+                exitSigns = exitsBeside(f), stepNames = namesBeside(f), stepHeads = headsBeside(f), stepPoints = textsBeside(f).map { it.first },
             )
             Thread.sleep(1100)
             val open = RouteGeometry.route(http, line.first(), line.last(), TravelMode.DRIVE).firstOrNull() ?: continue
@@ -466,6 +467,8 @@ class NamingStudyTest {
                 val checkedOpen = app.vela.core.data.ValhallaRouter.edges(http, open.polyline, timeoutMs = 20_000)
                     ?.let { app.vela.core.data.ValhallaRouter.recheck(open, it, keepUnplaced = true) } ?: open
                 divergeReport(tag, open, checkedOpen, checkedOpen, dv)
+                // The forks the final pass drops (RouteGeometry.foldPassedForks), as on a stitched line.
+                RouteGeometry.foldPassedForks(open.copy(stepPoints = google.stepPoints))
                 continue
             }
             Thread.sleep(600)
@@ -533,6 +536,8 @@ class NamingStudyTest {
             app.vela.core.nav.DrivingSide.leftAt = { if (it.lng < -30) false else null }
             fit.route.maneuvers.zip(RouteGeometry.farSideExits(fit.route).maneuvers).forEach { (x, y) -> if (x != y) notes += "$tag: EXIT SIDE lanes=${laneMask(x.lanes)} '${x.instruction}' -> '${y.instruction}'" }
             app.vela.core.nav.DrivingSide.leftAt = null
+            // The forks the car only drives on through (RouteGeometry.foldPassedForks), the last pass but one.
+            RouteGeometry.foldPassedForks(fit.route)
             // Names, against the road pieces under the whole line.
             if (len <= 180_000.0) {
                 Thread.sleep(600)
@@ -575,6 +580,7 @@ class NamingStudyTest {
         RouteGeometry.onLanesToNext = null
         RouteGeometry.onStayOn = null
         RouteGeometry.onSignedFork = null
+        RouteGeometry.onPassedFork = null
 
         changed.distinct().forEach { println("LINES CHANGED $it") }
     }

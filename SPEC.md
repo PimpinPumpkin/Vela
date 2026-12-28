@@ -2080,6 +2080,22 @@ no steps.
   added; nor is it where an exit in Google's reply within 60 m has the usual side. On 106 fixture
   routes the open router's side was Google's at all 39 exits Google gives one for. 8 of 69 freeway
   exits on random trips in the US fixture cities leave on the left. Dial `exitSide`. `ExitSideTest`.
+- `RouteGeometry.foldPassedForks` drops a fork or keep the car only drives on through, on a finished
+  driving route, before `farSideExits`. The open router gives a step wherever a road leaves, "Keep
+  left toward" where one lane exits right and every lane goes on, and said, it sounds like a move to
+  make. Both must hold. Google's own steps have none there (`Route.stepPoints`): none within
+  `FORK_QUIET_M` (400 m, dial `forkQuietM`) along the line that is nearer to the fork than to another
+  step, so the step Google has for an exit does not count for the fork on its ramp. And the route's
+  way is the road going on: every lane goes that way, or more than half do and the bearings do not
+  say it bends off, or, with no lanes, the bearings say it runs straight on (`Maneuver.runsOn`, from
+  OSRM's `intersections[0]`: at most 10 degrees off the way in, every other road the car may enter at
+  least 8 degrees further off). The fork's length, time and road go to the step before it. It stays
+  when it has an exit number, when its lanes narrowed those of the step within 500 m before it
+  (`lanesToNextFork`), and on a route with no Google steps. The road that leaves there joins
+  `Route.diverges`, so the lanes for a later exit still wait until it is passed. `Route.made` gets
+  `passedForks=<n>`, and the `VelaDirections` log a line. On 60 captured
+  lines (`NamingStudyTest.replayCapturedLines`, "passed fork") it drops 8 of 107 forks. Dial
+  `forkQuiet`. `PassedForkTest`.
 - `RouteGeometry.joinReclass`: a "turn" that is slight or straight, right after a ramp or a fork,
   onto the route number the ramp's sign named (whole words: "I 5" is not "I 580") or onto a
   numbered road OSRM classes as motorway, is a "merge". OSRM labels some freeway connectors'
@@ -13146,6 +13162,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
+| `forkQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt` | a fork Google has no step for, where the road only goes on, has no step (4.2); 0 says every fork the open router gives |
+| `forkQuietM` | 400 (`FORK_QUIET_M`) | 100 to 1000 | remote+adb | `RouteGeometry.kt` | how near a fork one of Google's steps is the fork's own, in meters |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |

@@ -447,6 +447,10 @@ Each says what a check would look at. Take one off the list when it has been see
   "Continue onto") and a trip in Porta Westfalica on a phone, its step list and turn card. Not yet
   heard on a drive: listen for the turn where a street ends at another at a shallow angle, and for a
   slight turn said on a street that only curves.
+- A fork the car only drives on through, where Google has no step, has none (SPEC 4.2, dials
+  `forkQuiet`, `forkQuietM`): unit tests and the naming study on 60 captured Google lines (8 of 107
+  forks go). Not yet heard on a drive: listen for silence where a lane exits and the road goes on,
+  and for "Keep left" or "Keep right" still said where the road splits.
 - An exit that leaves on the unusual side for its country says so, "Take the exit on the left
   toward" (SPEC 4.2, dial `exitSide`): unit tests in 20 languages and the naming study on the stored
   Google lines. Not yet heard on a drive: take a left exit from a freeway and listen for the side,

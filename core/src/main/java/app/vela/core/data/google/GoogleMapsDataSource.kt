@@ -1109,13 +1109,18 @@ class GoogleMapsDataSource @Inject constructor(
     /** [route] with its turns where its line turns ([app.vela.core.nav.StepFit]), before the
      *  last turn's parking-lot word, so the word lands on the turn that enters the lot. A step
      *  dropped or moved there can change which fork comes next, so the lanes kept for it are
-     *  worked out again ([RouteGeometry.lanesToNextFork]). An exit on the unusual side then says
-     *  so ([RouteGeometry.farSideExits]). */
+     *  worked out again ([RouteGeometry.lanesToNextFork]). A fork the car only drives on through
+     *  goes ([RouteGeometry.foldPassedForks]), and an exit on the unusual side says so
+     *  ([RouteGeometry.farSideExits]). */
     private fun onLine(route: Route): Route {
         if (!route.drivable || !route.hasRealSteps || app.vela.core.data.TrackRide.isTrack(route)) return route
         val f = runCatching { app.vela.core.nav.StepFit.fit(route) }.getOrNull() ?: return route
         if (f.changed) runCatching { android.util.Log.i("VelaDirections", "steps on the line: moved ${f.moved}, dropped ${f.dropped}, jogs ${f.jogs}, onto ${f.onto}, flipped ${f.flipped}") }
-        return RouteGeometry.farSideExits(if (f.changed) RouteGeometry.lanesToNextFork(f.route) else f.route)
+        val fitted = if (f.changed) RouteGeometry.lanesToNextFork(f.route) else f.route
+        val quiet = runCatching { RouteGeometry.foldPassedForks(fitted) }.getOrDefault(fitted)
+        val passed = fitted.maneuvers.size - quiet.maneuvers.size
+        if (passed > 0) runCatching { android.util.Log.i("VelaDirections", "forks the road only goes on through, not in Google's steps: $passed") }
+        return RouteGeometry.farSideExits(if (passed > 0) quiet.copy(made = listOf(quiet.made, "passedForks=$passed").filter { it.isNotEmpty() }.joinToString(";")) else quiet)
     }
 
     private suspend fun withLotTurn(route: Route, urgent: Boolean): Route {
@@ -1884,6 +1889,10 @@ class GoogleMapsDataSource @Inject constructor(
                     // with Google having honored the avoid, without the "may still use" note.
                     else (if (avoidWanted && gTop != null) open.take(1) else open).map {
                         standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = if (keepsLead) asideCal else speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
+                    }.mapIndexed { i, r ->
+                        // Google's line never leaves the open router's best: Google's step points are along
+                        // it too, and tell where Google says nothing (RouteGeometry.foldPassedForks).
+                        if (i == 0 && built != null && hybridStretches.isEmpty() && gHyb != null) r.copy(stepPoints = gHyb.stepPoints) else r
                     }
                 // ALTERNATES to choose from = Google's OWN alternate routes (the real, traffic-aware ones you
                 // miss). Kept PROVISIONAL: their polyline + live ETA are shown now, but turn-by-turn is named

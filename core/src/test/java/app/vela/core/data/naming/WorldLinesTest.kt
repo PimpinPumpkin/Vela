@@ -42,8 +42,9 @@ import java.util.concurrent.TimeUnit
  *
  *   ./gradlew :core:testDebugUnitTest --tests '*WorldLinesTest' -DvelaCapture=<folder> --rerun-tasks
  *
- * `-DvelaWorldOnly=dublin-1,m25-1` asks only those. Trips run between airports, stations and city
- * centers of major cities, on their main roads.
+ * `-DvelaWorldOnly=dublin-1,m25-1` asks only those. `-DvelaTrips=<file>` asks the trips in a file
+ * instead (`tripsIn`). Trips run between airports, stations and city centers of major cities, on
+ * their main roads.
  */
 class WorldLinesTest {
     private data class Trip(val name: String, val from: LatLng, val to: LatLng, val what: String)
@@ -75,6 +76,12 @@ class WorldLinesTest {
         Trip("riyadh-1", LatLng(24.7136, 46.6753), LatLng(24.7230, 46.6650), "Central Riyadh, Al Urubah Road to King Fahd Branch Road: Arabic street names"),
     )
 
+    /** Trips from a file, one `name|lat|lng|lat|lng` a line (from, then to). */
+    private fun tripsIn(file: String): List<Trip> = File(file).readLines().filter { it.isNotBlank() }.map { row ->
+        val c = row.split('|')
+        Trip(c[0], LatLng(c[1].toDouble(), c[2].toDouble()), LatLng(c[3].toDouble(), c[4].toDouble()), "")
+    }
+
     private fun calibration(): Calibration {
         val f = listOf(File("../calibration.json"), File("calibration.json")).first { it.exists() }
         return CalibrationStore.parseBundle(f.readText()) ?: error("calibration.json did not parse")
@@ -103,6 +110,7 @@ class WorldLinesTest {
         assumeTrue("set -DvelaCapture=<folder>", out != null)
         out!!.mkdirs()
         val only = System.getProperty("velaWorldOnly")?.split(',')?.map { it.trim() }?.toSet()
+        val asked = (System.getProperty("velaTrips")?.let(::tripsIn) ?: trips).filter { only == null || it.name in only }
         val cal = calibration()
         BrowserViewport.set(1920, 945)
         try {
@@ -111,8 +119,8 @@ class WorldLinesTest {
             val blocks = LinkedHashMap<String, StringBuilder>()
             if (steps.exists()) steps.readLines().filter { it.isNotBlank() }.forEach { row -> blocks.getOrPut(row.substringBefore('|')) { StringBuilder() }.append(row).append('\n') }
             try {
-                for (t in trips.filter { only == null || it.name in only }) {
-                    Thread.sleep(app.vela.core.util.Jitter.around(3_000L))
+                for (t in asked) {
+                    Thread.sleep(app.vela.core.util.Jitter.around(7_000L))
                     val url = "${cal.directionsEndpoint}&pb=${URLEncoder.encode(DirectionsPb.build(t.from, t.to, TravelMode.DRIVE, cal.directionsPb), "UTF-8")}"
                     val body = http.newCall(Request.Builder().url(url).browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER).build()).execute().use { r ->
                         if (r.code == 403 || GoogleRefusal.refused(r.code, r.request.url)) error("refused: HTTP ${r.code}")
@@ -138,7 +146,7 @@ class WorldLinesTest {
                     texts.forEach { println("WORLDCAP   ${it.text}") }
                 }
             } finally {
-                steps.writeText(trips.mapNotNull { blocks[it.name] }.joinToString(""))
+                steps.writeText(((trips + asked).map { it.name } + blocks.keys).distinct().mapNotNull { blocks[it] }.joinToString(""))
             }
         } finally {
             BrowserViewport.set(1024, 768)
