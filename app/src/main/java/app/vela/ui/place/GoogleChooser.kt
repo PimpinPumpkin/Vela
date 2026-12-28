@@ -237,7 +237,7 @@ fun GoogleStyleDirectionsPanel(
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.weight(1f))
                     } else {
-                        val eta = r.durationInTrafficSeconds ?: r.durationSeconds
+                        val eta = r.doorToDoorSeconds
                         Text(
                             buildAnnotatedString {
                                 withStyle(SpanStyle(color = trafficEtaColor(r) ?: ink, fontWeight = FontWeight.Medium, fontSize = 20.sp)) { append(formatDuration(eta)) }
@@ -308,8 +308,8 @@ fun GoogleStyleDirectionsPanel(
                             Text(stringResource(R.string.place_finding_route), style = MaterialTheme.typography.bodyMedium, color = dim)
                         }
                     } else {
-                        val eta = route.durationInTrafficSeconds ?: route.durationSeconds
-                        val fastest = routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds } ?: eta
+                        val eta = route.doorToDoorSeconds
+                        val fastest = routes.minOfOrNull { it.doorToDoorSeconds } ?: eta
                         route.savedName?.let { SavedRouteChip(it, Modifier.padding(bottom = 6.dp)) }
                         Text(
                             buildAnnotatedString {
@@ -319,10 +319,11 @@ fun GoogleStyleDirectionsPanel(
                                 withStyle(SpanStyle(color = dim, fontSize = 18.sp)) { append(" (${formatDistance(route.distanceMeters)})") }
                             },
                         )
+                        app.vela.ui.CarWalkRow(route, dim)
                         Spacer(Modifier.height(2.dp))
                         // "Fastest" belongs to the fastest route only: a near-tie a few seconds slower
                         // rounds to the same minute and used to claim it too.
-                        val isFastest = routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastest } == routes.indexOf(route)
+                        val isFastest = routes.indexOfFirst { it.doorToDoorSeconds == fastest } == routes.indexOf(route)
                         val via = route.summary?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.exp_chooser_via, it) }
                         // The toll note shows on the open route too, as Google's card says it, not only
                         // in the list of other routes.
@@ -347,7 +348,7 @@ fun GoogleStyleDirectionsPanel(
                         }
                         // Why a slower route leads (discussion #676): with "Avoid surveillance cameras"
                         // on, the picker puts a route with fewer cameras first, and said nothing about it.
-                        val fastestCams = flockOnRoute.getOrElse(routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastest }) { 0 }
+                        val fastestCams = flockOnRoute.getOrElse(routes.indexOfFirst { it.doorToDoorSeconds == fastest }) { 0 }
                         if (!isFastest && flockOnRoute.size == routes.size && fastestCams > cams) {
                             val n = fastestCams - cams
                             Text(androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_avoided, n, n), style = MaterialTheme.typography.bodyMedium, color = SheetPalette.TrafficGreen)
@@ -385,7 +386,7 @@ fun GoogleStyleDirectionsPanel(
                 // The alternates pane, over the body: every route with its time, how much longer it is,
                 // its distance, the roads it uses and its camera count. Back returns to the Google view.
                 if (altsOpen && routes.size > 1) {
-                    val fastestEta = routes.minOf { it.durationInTrafficSeconds ?: it.durationSeconds }
+                    val fastestEta = routes.minOf { it.doorToDoorSeconds }
                     Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
                         Row(
                             Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp),
@@ -401,14 +402,14 @@ fun GoogleStyleDirectionsPanel(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        val fastestIdx = routes.indexOfFirst { (it.durationInTrafficSeconds ?: it.durationSeconds) == fastestEta }
+                        val fastestIdx = routes.indexOfFirst { it.doorToDoorSeconds == fastestEta }
                         // With "Avoid surveillance cameras" on, the counts are computed and the app may
                         // already have picked a route that is not the fastest. Say which one has the
                         // fewest, so the choice it made explains itself (user 2026-09-17).
                         val fewestCamIdx = flockOnRoute.takeIf { it.size == routes.size && it.distinct().size > 1 }
                             ?.let { counts -> counts.indices.minByOrNull { counts[it] } }
                         routes.forEachIndexed { i, r ->
-                            val eta = r.durationInTrafficSeconds ?: r.durationSeconds
+                            val eta = r.doorToDoorSeconds
                             val chosen = r === activeRoute
                             val cams = flockOnRoute.getOrElse(i) { 0 }
                             Row(

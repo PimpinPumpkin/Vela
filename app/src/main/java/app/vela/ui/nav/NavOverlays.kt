@@ -1489,6 +1489,9 @@ fun NavBarTop(
     }
 }
 
+/** Nearer than this the drive ended at the door. */
+private const val WALK_ON_M = 40.0
+
 /** Arrival/trip summary shown when nav reaches the destination: a "you've
  *  arrived" card with the trip's total time and distance, and a Done button to
  *  return to the map. */
@@ -1542,6 +1545,8 @@ fun ArrivalSummary(
                     if (destinationAddress.isNotBlank() && !destinationAddress.equals(destinationLabel, ignoreCase = true)) {
                         Text(destinationAddress, style = MaterialTheme.typography.bodyMedium)
                     }
+                    val spot = androidx.compose.runtime.remember { app.vela.ui.ParkingActions.destination?.invoke() }
+                    if (spot != null) Text(formatSpot(spot), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -1562,6 +1567,27 @@ fun ArrivalSummary(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+            // Parked down the street: the rest of the way on foot.
+            val door = androidx.compose.runtime.remember { app.vela.ui.ParkingActions.toTheDoorM?.invoke()?.takeIf { it > WALK_ON_M && app.vela.ui.ParkingActions.arrivedByCar?.invoke() == true } }
+            if (door != null) {
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { app.vela.ui.ParkingActions.walkOn?.invoke() },
+                    modifier = Modifier.fillMaxWidth().dpadHighlight(androidx.compose.material3.ButtonDefaults.outlinedShape),
+                ) {
+                    Icon(Sym.DirectionsWalk, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                    Text(stringResource(R.string.nav_walk_on, formatDistance(door)))
+                }
+            }
+            // The same trip again, from where the car stands.
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.OutlinedButton(
+                onClick = { app.vela.ui.ParkingActions.restart?.invoke() },
+                modifier = Modifier.fillMaxWidth().dpadHighlight(androidx.compose.material3.ButtonDefaults.outlinedShape),
+            ) {
+                Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                Text(stringResource(R.string.nav_restart))
             }
             // Where the drive ended is where the car is: one tap saves it, the same as the map's
             // parking button. Not offered after a walk or a ride, or with that button hidden.
