@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Work around OsmAnd HH prep aborting on a dateline long-road lookup in NZ.
+"""Keep OsmAnd's highway hierarchy (HH) preparation going past a long road it cannot look up.
 
-The base road graph is unchanged. HH preparation skips the unresolved road.
-Route correctness must be checked against the unmodified graph.
+MapCreator throws "Not found long road" and the region gets no HH at all. The patched class skips
+that road and prints a line instead. A region that never reaches the throw bakes as before. The
+road graph itself is unchanged, so routes with HH can be checked against the plain search.
 The upstream source is pinned because its ABI must match our MapCreator release.
 """
 from pathlib import Path
@@ -11,7 +12,6 @@ import subprocess
 import sys
 import tempfile
 from zipfile import ZipFile
-from urllib.request import urlopen
 
 SOURCE = (
     "https://raw.githubusercontent.com/osmandapp/OsmAnd-tools/"
@@ -35,7 +35,8 @@ def main(tool_dir: Path) -> None:
     with ZipFile(dependency) as archive:
         if hashlib.sha256(archive.read(CLASS)).hexdigest() != CLASS_SHA256:
             raise SystemExit("MapCreator HH class does not match the pinned release")
-    raw = urlopen(SOURCE, timeout=45).read()
+    raw = subprocess.run(["curl", "-fsSL", "--retry", "5", "--retry-all-errors", "-m", "60", SOURCE],
+                         check=True, stdout=subprocess.PIPE).stdout
     if hashlib.sha256(raw).hexdigest() != SOURCE_SHA256:
         raise SystemExit("pinned OsmAnd HH source checksum mismatch")
     source = raw.decode()
