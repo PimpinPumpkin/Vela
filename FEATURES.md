@@ -18,6 +18,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Place names" (Default, More, Most) brings place names and icons in one or two zoom levels
   sooner.
 - Tap a place, a house number or a building to open it. Long-press to drop a pin.
+- A tapped place, pin or house number opens in the layout it will keep: gray rows stand where the
+  details land. A pin with no house at its point is titled with its coordinates.
 - A dropped pin, a tapped house number or a building takes the street Google's own dropped-pin card
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
