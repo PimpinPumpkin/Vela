@@ -332,7 +332,6 @@
     <string name="settings_places_source_open">Údaje Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Oboje</string>
-    <string name="settings_places_source_open_hint">Ikony pochádzajú z vlastných údajov Vela. Pri posúvaní mapy sa nikdy nekontaktuje Google a funguje to aj offline.</string>
     <string name="settings_places_source_google_hint">Ikony pochádzajú z Googlu. Pri každom posunutí mapy sa Googlu odošle poloha mapy a offline sa nič nezobrazí.</string>
     <string name="settings_places_source_both_hint">Ikony Vela a k tomu všetko, čo má Google navyše, keď prestanete posúvať mapu.</string>
     <string name="settings_places_source_note">Pri vyhľadávaní alebo ťuknutí na miesto sa otváracie hodiny, recenzie a fotky aj tak načítajú z Googlu, nech zvolíte čokoľvek.</string>
@@ -756,7 +755,6 @@
     <string name="welcome_google_intro">Neskôr to môžete zmeniť v Nastaveniach alebo vypnúť len niektoré časti.</string>
     <string name="welcome_google_on_title">Používať Google</string>
     <string name="welcome_google_on_gives">Recenzie, fotky, aktuálna premávka a Street View.</string>
-    <string name="welcome_google_on_sends">Vyhľadávania a trasy idú do Googlu, bez účtu.</string>
     <string name="welcome_google_off_title">Bez Googlu</string>
     <string name="welcome_google_off_gives">Iba otvorené údaje. Bez recenzií, fotiek a aktuálnej premávky.</string>
     <string name="welcome_google_off_sends">Googlu sa neodosiela nič.</string>
