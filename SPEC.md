@@ -526,6 +526,12 @@ primary, because only it reflects an owner's one-off closure.
 
 ### 3.4 Directions response
 
+A reply of 3,000,000 characters or more (`GoogleResponse.BIG_BODY`), which a drive across a continent
+brings, is read by `PrunedJson`: only the `routes` and `geometries` branches are built, everything
+else is stepped over and reads as null at its own index, and a run of 64 or more integers (the
+coordinates) is one `LongArray`. A test reply of 5.5 million characters holds 4 MB this way and 60 MB as
+a whole tree (`PrunedJsonTest`, on a JVM). Text it does not accept is parsed whole, as every shorter reply is.
+
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
 them one at a time.
 
