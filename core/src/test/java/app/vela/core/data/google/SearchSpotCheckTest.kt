@@ -138,6 +138,11 @@ class SearchSpotCheckTest {
         Case("chain-next-town-2", "bank of america", At.midtown,
             enter = Want("a Sacramento branch first", At.midtown.at, 5.0, top = 1, name = re("bank of america")),
             suggest = Want("a Sacramento branch first", At.midtown.at, 5.0, top = 1, name = re("bank of america"))),
+        // A stadium or an arena named for the chain, which Google lists over the branches.
+        Case("chain-namesake", "chase", At.davis,
+            suggest = Want("a Davis Chase first", At.davis.at, 5.0, top = 1, name = re("chase"))),
+        Case("chain-namesake-2", "state farm", At.davis,
+            suggest = Want("a Davis agent first", At.davis.at, 5.0, top = 1, name = re("state farm"))),
         Case("chain-none-in-town", "olive garden", At.davis, spanM = 20_000.0, parityKm = 60.0,
             enter = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden")),
             suggest = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden"))),
@@ -248,7 +253,8 @@ class SearchSpotCheckTest {
             suggest = Want("a UC Davis place first", At.sacramento.at, 30.0, top = 1, name = re("uc davis|university of california,? davis"))),
         // Short prefixes, typed only. A prominent place in the region may lead; a local one follows.
         Case("prefix-2", "st", At.davis, entered = false, suggest = Want("a Davis place in the top 3", At.davis.at, 10.0)),
-        Case("prefix-3", "sta", At.davis, entered = false, suggest = Want("a Davis place in the top 3", At.davis.at, 10.0)),
+        Case("prefix-3", "sta", At.davis, entered = false, suggest = Want("a Davis place in the top 3", At.davis.at, 10.0),
+            known = "Google answers three letters with one place, Stanford University, and searches for the chains"),
         Case("prefix-4", "star", At.davis, entered = false, suggest = Want("a Davis Starbucks first", At.davis.at, 10.0, top = 1, name = re("starbucks"))),
         Case("prefix-sf", "ferr", At.sf, entered = false, suggest = Want("the Ferry Building first", Spot.ferryBuilding, 1.0, top = 1)),
         // World cities.

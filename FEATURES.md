@@ -113,6 +113,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches come nearest first, ahead of
   the far ones Google adds from around your internet address (a VPN, a far carrier gateway).
+  A stadium or an arena across the country named for the chain lists below its branches near you.
 - Results as pins and cards with rating, distance from you (wherever the map is), open status,
   photos and action buttons. A card's Share sends the name, the address and a Google Maps link as
   text.

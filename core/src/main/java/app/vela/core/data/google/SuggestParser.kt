@@ -23,8 +23,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * so a shifted column keeps parsing.
  */
 object SuggestParser {
-    /** What a suggestion row resolves to: a place with a location, or a bare query string. */
-    data class Result(val places: List<Place>, val queries: List<String>)
+    /** What a suggestion row resolves to: a place with a location, or a bare query string. [chains]
+     *  are the names Google marks as a chain's ("Bank of America" + "See locations"). */
+    data class Result(val places: List<Place>, val queries: List<String>, val chains: List<String> = emptyList())
 
     // Shape (positional, 2026-09-22): the body is {"c":0,"d":")]}'\n<json>"} followed by a
     // comment-style tail (slash-star, two quotes, star-slash); <json> is
@@ -44,6 +45,7 @@ object SuggestParser {
         val rows = root.at(*p("rows")) as? JsonArray ?: return Result(emptyList(), emptyList())
         val places = ArrayList<Place>()
         val queries = ArrayList<String>()
+        val chains = ArrayList<String>()
         for (row in rows) {
             val block = (row as? JsonArray)?.firstOrNull { el ->
                 el is JsonArray && (el.firstOrNull() as? JsonArray)?.firstOrNull() is JsonPrimitive
@@ -55,6 +57,7 @@ object SuggestParser {
             val lng = block.at(*p("lng")).num() ?: block.at(*p("lng2")).num()
             val fid = block.at(*p("featureId")).str()?.takeIf { FEATURE_ID.matches(it) }
             val kind = block.at(*p("kind")).num()?.toInt()
+            if (kind == CHAIN_KIND && fid == null) chains.add(primary)
             if (lat == null || lng == null || (fid == null && kind != null && kind != PLACE_KIND)) {
                 queries.add(title)
                 continue
@@ -70,7 +73,7 @@ object SuggestParser {
                 ),
             )
         }
-        return Result(places, queries)
+        return Result(places, queries, chains)
     }
 
     /** The `d` string out of the `{"c":0,"d":"..."}` envelope, with the anti-hijack prefix
@@ -112,4 +115,5 @@ object SuggestParser {
 
     private val FEATURE_ID = Regex("^0x[0-9a-f]+:0x[0-9a-f]+$")
     private const val PLACE_KIND = 0
+    private const val CHAIN_KIND = 3
 }

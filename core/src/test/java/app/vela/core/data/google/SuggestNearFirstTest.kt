@@ -120,6 +120,60 @@ class SuggestNearFirstTest {
         assertEquals(listOf("a", "b"), order("paris", far))
     }
 
+    private val charlotte = LatLng(35.2258, -80.8528)
+    private val glendale = LatLng(33.5276, -112.2626)
+
+    private fun marked(query: String, rows: List<Place>, vararg chains: String, at: LatLng = davis, c: Calibration = Calibration.DEFAULT) =
+        SuggestNearFirst.order(query, rows, at, radius, c, chains.toList()).map { it.id }
+
+    @Test fun `a far stadium named for the typed chain goes below its branches`() {
+        // "bank of america" from midtown Sacramento (2026-12-28).
+        val midtown = LatLng(38.5718, -121.4795)
+        val bank = listOf(
+            p("stadium", "Bank of America Stadium", charlotte, "South Mint Street, Charlotte, NC"),
+            p("one", "Bank of America Financial Center", LatLng(38.5650, -121.4700), "Alhambra Boulevard, Sacramento, CA"),
+            p("nine", "Bank of America Financial Center", LatLng(38.4950, -121.4400), "Stockton Boulevard, Sacramento, CA"),
+            p("loans", "Mortgage, Bank of America", LatLng(38.5790, -121.5010), "Capitol Mall, Sacramento, CA"),
+        )
+        assertEquals(listOf("one", "nine", "loans", "stadium"), marked("bank of america", bank, "Bank of America", at = midtown))
+        assertEquals(listOf("one", "nine", "loans", "stadium"), marked("bank of am", bank, "Bank of America", at = midtown))
+        // Typed past the chain's name, the stadium is what is asked for.
+        assertEquals("stadium", marked("bank of america st", bank, "Bank of America", at = midtown).first())
+        assertEquals("stadium", marked("bank of america stadium", bank, "Bank of America", at = midtown).first())
+        // Branches with a name of their own each, so no two rows make a chain.
+        val farm = listOf(
+            p("stadium", "State Farm Stadium", glendale, "Glendale, AZ"),
+            p("a", "Jane Doe - State Farm Insurance Agent", davis, "3rd Street, Davis, CA"),
+            p("b", "John Doe - State Farm Insurance Agent", davis, "G Street, Davis, CA"),
+        )
+        assertEquals(listOf("a", "b", "stadium"), marked("state farm", farm, "State Farm"))
+        val off = Calibration.DEFAULT.copy(tuning = mapOf("suggestNamesake" to 0.0))
+        assertEquals(listOf("stadium", "a", "b"), marked("state farm", farm, "State Farm", c = off))
+    }
+
+    @Test fun `the typed text is the chain's name when the mark adds only a kind`() {
+        val rows = listOf(
+            p("arena", "Chase Center", LatLng(37.7680, -122.3877), "Warriors Way, San Francisco, CA"),
+            p("bank", "Chase Bank", davis, "F Street, Davis, CA"),
+        )
+        assertEquals(listOf("bank", "arena"), marked("chase", rows, "Chase Bank"))
+        assertEquals(listOf("arena", "bank"), marked("chase center", rows, "Chase Bank"))
+    }
+
+    @Test fun `a landmark or a town with no chain of its name stays first`() {
+        val gate = listOf(
+            p("park", "Golden Gate Park", sf, "San Francisco, CA"),
+            p("shop", "Golden Gate Donuts", davis, "F Street, Davis, CA"),
+        )
+        assertEquals(listOf("park", "shop"), marked("golden gate", gate))
+        // Google marks two chains for "paris", and the city is not one of them.
+        val paris = listOf(p("city", "Paris", LatLng(48.8566, 2.3522), "France"), p("deli", "Paris Banh Mi - Davis", davis, "2nd Street, Davis, CA"))
+        assertEquals(listOf("city", "deli"), marked("paris", paris, "Paris Baguette", "PARIS BANH MI"))
+        // Nothing near to put ahead of it.
+        val far = listOf(p("park", "Oracle Park", sf, "San Francisco, CA"), p("hq", "Oracle", dc, "K Street NW, DC"))
+        assertEquals(listOf("park", "hq"), marked("oracle", far, "Oracle"))
+    }
+
     @Test fun `the nearest dial off keeps Google's order among the near`() {
         val near = listOf(p("a", "Olive Garden", sacramento), p("b", "Olive Garden", davis))
         assertEquals(listOf("b", "a"), order("olive garden", near))

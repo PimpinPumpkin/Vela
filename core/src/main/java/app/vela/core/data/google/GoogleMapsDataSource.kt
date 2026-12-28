@@ -515,7 +515,7 @@ class GoogleMapsDataSource @Inject constructor(
         diag.record("suggest", "\"$query\" near ${at.lat},${at.lng} span $span → ${parsed.places.size} places, ${parsed.queries.size} queries", url)
         // A chain's branches near the view lead its far ones, which Google fills from around the
         // requesting address (SuggestNearFirst).
-        val places = if (SuggestNearFirst.on(cal)) SuggestNearFirst.order(query, parsed.places, at, SuggestNearFirst.radiusM(spanM, cal), cal) else parsed.places
+        val places = if (SuggestNearFirst.on(cal)) SuggestNearFirst.order(query, parsed.places, at, SuggestNearFirst.radiusM(spanM, cal), cal, parsed.chains) else parsed.places
         SuggestResult(places, parsed.queries)
     }
 

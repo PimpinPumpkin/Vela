@@ -1,6 +1,7 @@
 package app.vela.core.data.google
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,7 @@ class SuggestParserTest {
         assertTrue(r.places.isEmpty())
         assertTrue("Olive Garden near Sacramento, CA" in r.queries)
         assertEquals(5, r.queries.size)
+        assertTrue(r.chains.toString(), "Olive Garden" in r.chains)
     }
 
     @Test fun `a search near a place runs as a search and the places beside it stay places`() {
@@ -56,6 +58,7 @@ class SuggestParserTest {
         assertTrue(r.places.all { it.featureId != null })
         assertEquals("pizza near Sacramento, CA", r.queries.first())
         assertEquals(3, r.queries.size)
+        assertFalse("pizza" in r.chains.map { it.lowercase() })
     }
 
     @Test fun `an address row with no feature id is still a place`() {

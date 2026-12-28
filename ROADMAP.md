@@ -858,6 +858,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - A far branch of a chain from your recents lists below a near one while typing (SPEC 5.6, dial
   `suggestPastFarKm`): unit tests and a phone in Davis. Not yet seen away from home: type a chain
   you last opened in another town.
+- A far stadium or arena named for the chain being typed lists below the chain's near branches (SPEC
+  5.6, dial `suggestNamesake`): unit tests, `SearchSpotCheckTest` and a phone in Davis. The car's
+  search and a phone outside the US are not checked.
 - Closing a place opened from a list of results returns to the results' view (#1003,
   `ResultCamera`): in portrait, beside the landscape side panel, and with a D-pad.
 - "Open now" on by default for a search for a kind of place (#1027, SPEC 5.6).

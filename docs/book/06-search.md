@@ -155,6 +155,13 @@ names its place ("starbucks near davis", an address, or "starbucks davis" whose 
 Davis) Google's order stands. The switches are `suggestNearFirst` for the whole rule and
 `suggestNearest` for the order by distance.
 
+A stadium or an arena can carry a chain's name. "bank of america" typed in Sacramento led with Bank
+of America Stadium in North Carolina, and "chase" in Davis with the arena in San Francisco, over the
+bank 0.1 km away. Google marks a chain with a row of its own ("Bank of America", "See locations"), so
+while the typed text is the start of a marked name, the near rows that carry that name go ahead
+of the far ones (`suggestNamesake`). A landmark that is no chain has no such row: "golden gate" and
+"stanford" keep Google's order. Type on, "bank of america st", and the stadium is first again.
+
 A suggestion with a location is a place row. One without is a query row ("Starbucks", "cvs
 pharmacy hours"), and tapping it runs that text as a search. So is a row Google marks as a
 search or a chain (column 3, `kind` 2 or 3) that has no feature id: "Olive Garden" near a town
