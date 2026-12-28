@@ -18,10 +18,14 @@ import java.io.File
  * Keyed by the stop's coordinate rounded to ~10 m (the tap offline carries the same cached stop
  * point the online tap did), newest 48 kept. The caller shows the board with the time it was
  * fetched so nobody reads yesterday's 8:05 as today's; a live fetch always replaces it.
+ *
+ * The saved ferry timetables ([app.vela.ui.map.FerryTimetables]) are boards too and live in a
+ * [file] of their own, so the boards of stops tapped later never push one out.
  */
-class TransitBoardCache(private val context: Context) {
+class TransitBoardCache(private val file: File, private val maxEntries: Int = MAX_ENTRIES) {
+    constructor(context: Context) : this(File(context.filesDir, "transit_boards_cache.json"))
+
     private val lock = Any()
-    private val file = File(context.filesDir, "transit_boards_cache.json")
     private var entries: MutableMap<String, Entry>? = null
 
     class Entry(val lat: Double, val lng: Double, val at: Long, val board: StopDepartures)
@@ -33,7 +37,7 @@ class TransitBoardCache(private val context: Context) {
         synchronized(lock) {
             val map = load()
             map[key(lat, lng)] = Entry(lat, lng, System.currentTimeMillis(), board)
-            while (map.size > MAX_ENTRIES) {
+            while (map.size > maxEntries) {
                 val oldest = map.entries.minByOrNull { it.value.at } ?: break
                 map.remove(oldest.key)
             }
@@ -47,6 +51,12 @@ class TransitBoardCache(private val context: Context) {
         map[key(lat, lng)] ?: map.values
             .filter { distanceM(it.lat, it.lng, lat, lng) <= NEAR_M }
             .maxByOrNull { it.at }
+    }
+
+    /** Drops the board at (or within ~40 m of) the point. */
+    fun remove(lat: Double, lng: Double) = synchronized(lock) {
+        val map = load()
+        if (map.entries.removeAll { distanceM(it.value.lat, it.value.lng, lat, lng) <= NEAR_M }) save(map)
     }
 
     private fun load(): MutableMap<String, Entry> {

@@ -828,6 +828,42 @@ object Transitous {
     }
 
     /**
+     * Every ferry departure at [stop] from [fromSec] until [untilSec], as one board to keep (SPEC 8, Ferry
+     * timetables): the ferry sailings only, [TIMETABLE_PAGE] a request and at most [TIMETABLE_REQUESTS]
+     * requests over the stop's ids. When a request fails, what came before it; null when that is nothing, or when
+     * nothing sails. Times are the scheduled ones: a live delay means nothing tomorrow.
+     */
+    fun ferryTimetable(http: OkHttpClient, stop: MapStop, fromSec: Long, untilSec: Long): StopDepartures? =
+        ferryTimetable(stop, fromSec, untilSec) { id, at ->
+            val url = "${base()}/api/v1/stoptimes?stopId=${URLEncoder.encode(id, "UTF-8")}&n=$TIMETABLE_PAGE&mode=FERRY&time=" + java.time.Instant.ofEpochSecond(at)
+            get(http, url)?.let { body -> runCatching { json.decodeFromString<StopTimesResp>(body).stopTimes }.getOrNull() }
+        }
+
+    /** [ferryTimetable] with its requests passed in. */
+    internal fun ferryTimetable(stop: MapStop, fromSec: Long, untilSec: Long, page: (id: String, fromSec: Long) -> List<StopTime>?): StopDepartures? {
+        fun at(t: StopTime) = (t.place.scheduledDeparture ?: t.place.departure)?.let { parseIso(it) }
+        val all = ArrayList<StopTime>()
+        var left = TIMETABLE_REQUESTS
+        ids@ for (id in boardIds(stop)) {
+            var from = fromSec
+            while (left > 0) {
+                left--
+                val got = (page(id, from) ?: break@ids).filter { modeOf(it.mode) == TransitMode.FERRY }
+                all += got.filter { t -> at(t)?.let { it in fromSec until untilSec } == true }
+                // A page starts with the sailings of the minute the last one ended in; buildBoard keeps each once.
+                val last = got.mapNotNull(::at).maxOrNull() ?: break
+                if (last >= untilSec || last <= from) break
+                from = last
+            }
+        }
+        if (all.isEmpty()) return null
+        return buildBoard(all.map { it.copy(realTime = false, place = it.place.copy(departure = it.place.scheduledDeparture ?: it.place.departure)) }, stop.name)
+    }
+
+    private const val TIMETABLE_PAGE = 200
+    private const val TIMETABLE_REQUESTS = 6
+
+    /**
      * The stop or station a place at ([lat], [lng]) stands for, as the map draws it: the stops
      * within ~200 m grouped by [stopIcons], and the group of the nearest station stop when
      * [station] (a basemap station, a listing that is not a bus stop), else of the nearest other

@@ -163,6 +163,14 @@ The icons hide during a drive and a route preview. Settings has a "Transit stops
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
 stop or the business beside it, whichever is nearer on screen.
 
+### Ferry timetables for offline
+
+Ferries often leave where there is no signal, and a missed one can mean hours. So a terminal's page has "Save
+timetable for offline" under its departures. It keeps every sailing of the next 3 days from Transitous. With
+no connection the page then shows what is left of them, and says when they were saved. Only the scheduled
+times are kept, since a live delay says nothing about tomorrow. [SPEC 8, Ferry
+timetables](../../SPEC.md#ferry-timetables) has the limits.
+
 ### Bike-share stations
 
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers

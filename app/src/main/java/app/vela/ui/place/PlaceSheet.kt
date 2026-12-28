@@ -1220,6 +1220,7 @@ fun PlaceSheet(
                 },
             ) {
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
+            app.vela.ui.map.FerryTimetableRow(place, stopDepartures, dim)
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
             // Gas stations: the fuel price, bold, first in the body like Google's gas prices card
