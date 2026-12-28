@@ -1,0 +1,13 @@
+{
+  "id": "639738d3-9574-4f60-ab5b-4c392901320b",
+  "name": "Europa-Park",
+  "location": {
+    "latitude": 48.26705156,
+    "longitude": 7.72201019
+  },
+  "parentId": "85e3b542-af91-4f8a-8d28-445868a7c8fd",
+  "timezone": "Europe/Berlin",
+  "entityType": "PARK",
+  "destinationId": "85e3b542-af91-4f8a-8d28-445868a7c8fd",
+  "externalId": "park_493"
+}

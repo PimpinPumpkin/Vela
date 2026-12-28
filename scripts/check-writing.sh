@@ -37,11 +37,12 @@ fi
 ADDED_EN="$(git diff "$RANGE" -U0 -- '*.md' '*.kt' '*.xml' '*.sh' '*.yml' ':(exclude)scripts/check-writing.sh' ':(exclude)app/src/main/res/values-*/*' 2>/dev/null | grep '^+' | grep -v '^+++' || true)"
 ADDED="$ADDED_EN
 $(git diff "$RANGE" -U0 -- 'app/src/main/res/values-en-rGB/*' 2>/dev/null | grep '^+' | grep -v '^+++' || true)"
-# The keyword lists that must carry BOTH spellings, the en-GB strings file and the Open Government
-# Licence's own name are the exceptions CLAUDE.md names; they are data, not prose.
-if grep -inE "$BRITISH" <<<"$ADDED_EN" | grep -viE "values-en-rGB|centre\"|centre'|fitness_centre|arts_centre|neighbourhood|cancelled\(\)|isCancelled|open.government.licence" >/dev/null 2>&1; then
+# The keyword lists that must carry BOTH spellings, the en-GB strings file and the names of the
+# Open Government Licence and Singapore's Open Data Licence are the exceptions CLAUDE.md names; they
+# are data, not prose.
+if grep -inE "$BRITISH" <<<"$ADDED_EN" | grep -viE "values-en-rGB|centre\"|centre'|fitness_centre|arts_centre|neighbourhood|cancelled\(\)|isCancelled|open.(government|data).licence" >/dev/null 2>&1; then
   echo "FAIL: this change adds a British spelling:" >&2
-  grep -inE "$BRITISH" <<<"$ADDED_EN" | grep -viE "values-en-rGB|centre\"|centre'|fitness_centre|arts_centre|neighbourhood|cancelled\(\)|isCancelled|open.government.licence" | head -5 >&2
+  grep -inE "$BRITISH" <<<"$ADDED_EN" | grep -viE "values-en-rGB|centre\"|centre'|fitness_centre|arts_centre|neighbourhood|cancelled\(\)|isCancelled|open.(government|data).licence" | head -5 >&2
   FAIL=1
 fi
 if grep -n "—" <<<"$ADDED" >/dev/null 2>&1; then
