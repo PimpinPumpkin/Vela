@@ -136,6 +136,7 @@ fun GoogleStyleDirectionsPanel(
     val ink = SheetPalette.ink(dark)
     val dim = SheetPalette.dim(dark)
     val collapsed = remember { mutableStateOf(true) } // Google opens at the summary, not the list
+    var tripOptions by remember { mutableStateOf(false) }
     val firstFocus = app.vela.ui.rememberDpadAutoFocus() // D-pad: the panel opens on the Drive tab
     // Start asks first on a drive with tolls while "Warn before a route with tolls" is on (#909).
     val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTollsThisTrip, onStartNav)
@@ -273,9 +274,10 @@ fun GoogleStyleDirectionsPanel(
                 }
                 // Landscape: smaller circles, or they stand taller than the tab row and cross the divider.
                 RoundAction(Sym.Tune, stringResource(R.string.exp_chooser_options), dark, small = compact) {
-                    collapsed.value = false
-                    scope.launch { bodyScroll.animateScrollTo(0) }
+                    if (currentMode == TravelMode.DRIVE) tripOptions = true
+                    else { collapsed.value = false; scope.launch { bodyScroll.animateScrollTo(0) } }
                 }
+                if (tripOptions) TripOptionsPage(avoidTolls, avoidHighways, avoidFerries, onAvoidTolls, onAvoidHighways, onAvoidFerries) { tripOptions = false }
                 Spacer(Modifier.width(8.dp))
                 RoundAction(Sym.Share, stringResource(R.string.place_share), dark, small = compact, onClick = onShare)
                 Spacer(Modifier.width(8.dp))
