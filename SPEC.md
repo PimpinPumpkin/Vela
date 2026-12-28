@@ -415,7 +415,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `placeId` | `[1][78]` | |
 | `photos` | `[1][72][0]` | FIFE URL at `[i][6][0]`, resized with `=w500-h350`. Landmark extras at `[1][204][0][i][1][2][0][0]` (compiled) |
 | `featuredReview` | `[1][142][1][0][1][0][0]` | |
-| `about` | `[1][100][1]` | title `[s][1]`, items `[s][2][j][1]`. The wheelchair filter reads attribute id `has_wheelchair_accessible_entrance` at `[s][2][j][0]` |
+| `about` | `[1][100][1]` | title `[s][1]`, items `[s][2][j][1]`. The wheelchair filter reads attribute id `has_wheelchair_accessible_entrance` at `[s][2][j][0]`. `[s][2][j][2][0]` 0 = not offered: such an item goes to `AboutSection.missing`, drawn with a cross after what is offered (`AboutItems`), and does not count for the filter |
 | `updates` | `[1][122][1]` | business posts: text `[1][0][0][0]`, posted epoch `[2][0]`, link `[4][1]`, link label `[4][2]`, photo `[5][0][0]` |
 | `editorialSummary` | `[1][32][1][1]` | |
 | `ownerDescription` | `[1][154][0][0]` | |
