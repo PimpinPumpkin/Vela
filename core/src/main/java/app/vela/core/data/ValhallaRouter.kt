@@ -521,6 +521,43 @@ object ValhallaRouter {
         putJsonObject("costing_options") { putJsonObject(costing) { put("ignore_oneways", true) } }
     }
 
+    /**
+     * The road pieces under [shape] with their surface, for the chooser's unpaved-road note
+     * (`RouteExtras.surfaceOf`). One request, no retry; null on any failure.
+     */
+    fun surfaceEdges(http: OkHttpClient, shape: List<LatLng>, timeoutMs: Long = 4_000): List<app.vela.core.nav.RouteExtras.SurfaceEdge>? {
+        if (shape.size < 2) return null
+        val body = buildJsonObject {
+            putJsonArray("shape") { shape.forEach { p -> add(buildJsonObject { put("lat", p.lat); put("lon", p.lng) }) } }
+            put("costing", "auto")
+            put("shape_match", "map_snap")
+            putJsonObject("filters") {
+                putJsonArray("attributes") { listOf("edge.length", "edge.surface", "edge.unpaved").forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+                put("action", "include")
+            }
+        }.toString()
+        val req = Request.Builder()
+            .url(at("trace_attributes"))
+            .header("User-Agent", VelaConfig.VELA_UA)
+            .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        val client = http.newBuilder().callTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        val text = runCatching { client.newCall(req).execute().use { resp -> if (resp.isSuccessful) resp.body?.string() else null } }.getOrNull() ?: return null
+        return parseSurfaceEdges(text)
+    }
+
+    /** Public for the parser test. */
+    fun parseSurfaceEdges(text: String): List<app.vela.core.nav.RouteExtras.SurfaceEdge>? = runCatching {
+        json.parseToJsonElement(text).jsonObject["edges"]?.jsonArray?.map { el ->
+            val e = el.jsonObject
+            app.vela.core.nav.RouteExtras.SurfaceEdge(
+                lengthM = (e["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000.0,
+                surface = e["surface"]?.jsonPrimitive?.contentOrNull,
+                unpaved = e["unpaved"]?.jsonPrimitive?.booleanOrNull == true,
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
     /** The edges `trace_attributes` matched [shape] to, or null. [Edge.soft] marks the pieces
      *  inside a junction (internal edges, turn channels), which carry whichever street's name
      *  the mapper gave them. */
