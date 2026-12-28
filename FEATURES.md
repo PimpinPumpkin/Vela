@@ -22,11 +22,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
-- Pinch and turn in one gesture. A small turn goes back to north when you let go.
-- A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
-  Both keep zooming after a quick flick, and a touch stops them.
-- A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
-  "Smooth zoom" off goes back to the older gestures.
+- Two fingers zoom or turn the map, whichever they do more of, so a pinch does not turn it by accident. A turn can go on into a zoom.
+- While the map follows you, a pinch and a turn go about your location, and the map goes on following at the new zoom and direction.
+- Tap, then touch again and drag to zoom with one finger: down zooms in. It and a pinch keep zooming
+  after a quick flick, and a touch stops them.
+- A flick on the map throws it on and slows like a list. "Smooth zoom" off goes back to the older gestures.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
