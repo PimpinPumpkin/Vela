@@ -75,6 +75,7 @@ object Transitous {
         val headsign: String? = null,
         val routeShortName: String? = null,
         val routeLongName: String? = null,
+        val tripShortName: String? = null,
         val routeColor: String? = null,
         val routeTextColor: String? = null,
         val agencyName: String? = null,   // picks a line's color when the feed has none (LineColors)
@@ -1330,6 +1331,32 @@ object Transitous {
      *  apart stay two. */
     private const val COLOCATED_M = 3.0
 
+    /**
+     * The name a line goes by on a board or a trip. Where a route has no short name the service puts
+     * the run's own name there, and in Britain's rail feed that is an operator code and six digits
+     * on no sign ("XR402000" for an Elizabeth line train): the route's long name is said instead,
+     * and the line's trains to one place are one row. A train number people use ("ICE 699",
+     * "REX 7634") stays.
+     */
+    internal fun lineName(short: String?, trip: String?, long: String?): String? =
+        if (short != null && short == trip && !long.isNullOrBlank() && GB_RUN.matches(short)) long.trim() else short
+    private val GB_RUN = Regex("[A-Z]{2}[0-9]{6}")
+
+    /** What a stop is called under its name: the category of its place page. English, as Google's
+     *  categories are read ([modes] as the service names them). */
+    fun stopCategory(modes: List<String>): String {
+        val train = modes.any { kindOf(it) == Kind.TRAIN }
+        val subway = modes.any { it == "SUBWAY" || it == "METRO" }
+        return when {
+            train && subway -> "Transit station"
+            train -> "Train station"
+            subway -> "Subway station"
+            modes.any { it == "TRAM" } -> "Tram stop"
+            modes.isNotEmpty() && modes.all { it == "FERRY" } -> "Ferry terminal"
+            else -> "Bus stop"
+        }
+    }
+
     /** Pure grouping of raw stop times into the board model (unit-tested; no network). */
     internal fun buildBoard(
         times: List<StopTime>,
@@ -1341,7 +1368,7 @@ object Transitous {
         val groups = LinkedHashMap<Key, MutableList<StopTime>>()
         val running = times.filter { t -> !(t.place.cancelled || t.cancelled || t.tripCancelled) }
         for (t in if (twins) withoutTwins(running) else running) {
-            groups.getOrPut(Key(t.routeShortName, t.headsign)) { mutableListOf() }.add(t)
+            groups.getOrPut(Key(lineName(t.routeShortName, t.tripShortName, t.routeLongName), t.headsign)) { mutableListOf() }.add(t)
         }
         if (groups.isEmpty()) return null
         val lines = groups.map { (k, ts) ->
@@ -1397,6 +1424,8 @@ object Transitous {
         val headsign: String? = null,
         val routeShortName: String? = null,
         val displayName: String? = null,
+        val routeLongName: String? = null,
+        val tripShortName: String? = null,
         val routeColor: String? = null,
         val routeTextColor: String? = null,
         val agencyName: String? = null,
@@ -1467,7 +1496,7 @@ object Transitous {
         return TransitStep(
             mode = modeOf(leg.mode),
             line = TransitLine(
-                name = leg.routeShortName ?: leg.displayName ?: "",
+                name = lineName(leg.routeShortName ?: leg.displayName, leg.tripShortName, leg.routeLongName) ?: "",
                 mode = modeOf(leg.mode),
                 colorHex = fill,
                 textColorHex = text,
@@ -1784,7 +1813,10 @@ object Transitous {
                 listOf(leg.optString("routeShortName", ""), leg.optString("displayName", ""), leg.optString("routeLongName", "")),
             )
             val line = TransitLine(
-                name = leg.optString("routeShortName", "").ifBlank { leg.optString("displayName", "") }.ifBlank { leg.optString("routeLongName", "") },
+                name = lineName(
+                    leg.optString("routeShortName", "").ifBlank { leg.optString("displayName", "") },
+                    leg.optString("tripShortName", ""), leg.optString("routeLongName", ""),
+                )!!.ifBlank { leg.optString("routeLongName", "") },
                 mode = modeOf(mode),
                 colorHex = fill,
                 textColorHex = text,

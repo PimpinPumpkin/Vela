@@ -10033,6 +10033,15 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   beside it, and the station's board shows those buses. A stop with no metro or train mode shows
   its own calls only (`Transitous.ownTimes`: the call's stop or parent id is one of the icon's),
   so the bus pair's board is not the Victoria line's.
+- Where a route has no short name the service gives the run's own name in its place. In Britain's
+  rail feed that is an operator code and six digits ("XR402000" for an Elizabeth line train, the
+  same in `routeShortName` and `tripShortName`), which is on no sign and made each train a row of
+  its own. Such a name (`[A-Z]{2}[0-9]{6}`) gives way to `routeLongName` on boards and trips
+  (`Transitous.lineName`). Other train numbers ("ICE 699", "REX 7634") are what riders look for and
+  stay.
+- A tapped stop's page is headed by what calls there (`Transitous.stopCategory`): "Transit station"
+  for trains and a subway, else "Train station", "Subway station", "Tram stop", "Ferry terminal" or
+  "Bus stop".
 - A run that two feeds list is one row (`Transitous.withoutTwins`; dial `departureTwins`, on by
   default, 0 lists each feed's copy). A station whose icon holds several feeds' stops gets each
   train once per feed that carries it: Prague's main station listed "S9 (Os 9129)" and "S9", both

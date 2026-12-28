@@ -363,6 +363,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A station served by several transit feeds, or listed one platform per direction, is one icon
   whose board has every line, and a train two feeds both list shows once. A bus or tram stop in
   the street beside it keeps its own icon and its own departures.
+- British trains are listed by line (Elizabeth line, ScotRail), one row per destination.
 - Lines show in their agency's colors. London's Underground, DLR, tram and cable car lines take
   TfL's colors, which their open feed leaves out.
 - A line painted white, or black on a dark map, has a gray rim along its route.

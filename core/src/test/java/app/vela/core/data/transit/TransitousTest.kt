@@ -43,6 +43,39 @@ class TransitousTest {
         assertEquals(TransitMode.BUS, downtown.mode)
     }
 
+    @Test
+    fun `a British train is under its line's name, not its run's code`() {
+        fun train(run: String, iso: String, long: String = "Elizabeth line") = Transitous.StopTime(
+            place = Transitous.StPlace(departure = iso, scheduledDeparture = iso, tz = "UTC"),
+            mode = "SUBURBAN", headsign = "Abbey Wood", routeShortName = run, tripShortName = run, routeLongName = long,
+        )
+        val board = Transitous.buildBoard(
+            listOf(train("XR402000", "2026-01-01T10:02:00Z"), train("XR405500", "2026-01-01T10:07:00Z")), stationName = null,
+        )!!
+        assertEquals("Elizabeth line", board.lines.single().label)
+        assertEquals(2, board.lines.single().upcoming.size)
+    }
+
+    @Test
+    fun `a train number on the signs stays, and so does a line's own short name`() {
+        assertEquals("ICE 699", Transitous.lineName("ICE 699", "ICE 699", "Berlin - München"))
+        assertEquals("858", Transitous.lineName("858", "858", "Long Beach Branch"))
+        assertEquals("LNER", Transitous.lineName("LNER", "GR652000", "London North Eastern Railway"))
+        assertEquals("XC120000", Transitous.lineName("XC120000", "XC120000", ""))
+        assertNull(Transitous.lineName(null, "XC120000", "CrossCountry"))
+    }
+
+    @Test
+    fun `a stop is called what it is`() {
+        assertEquals("Transit station", Transitous.stopCategory(listOf("BUS", "SUBWAY", "REGIONAL_RAIL")))
+        assertEquals("Train station", Transitous.stopCategory(listOf("LONG_DISTANCE", "BUS")))
+        assertEquals("Subway station", Transitous.stopCategory(listOf("SUBWAY")))
+        assertEquals("Tram stop", Transitous.stopCategory(listOf("TRAM", "BUS")))
+        assertEquals("Ferry terminal", Transitous.stopCategory(listOf("FERRY")))
+        assertEquals("Bus stop", Transitous.stopCategory(listOf("BUS")))
+        assertEquals("Bus stop", Transitous.stopCategory(emptyList()))
+    }
+
     // #946: a bus waiting to start its run reports its position, and the feed predicts it as on
     // its way. Twelve minutes early is that; one minute early is a bus running early.
     @Test

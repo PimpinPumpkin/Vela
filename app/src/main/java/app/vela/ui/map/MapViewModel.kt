@@ -12182,7 +12182,7 @@ class MapViewModel @Inject constructor(
             id = "gtfs:${stop.stopId}",
             name = stop.name,
             location = app.vela.core.model.LatLng(stop.lat, stop.lon),
-            category = "Bus stop",
+            category = app.vela.core.data.transit.Transitous.stopCategory(stop.modes),
         )
         reviewsJob?.cancel()
         _state.update {
