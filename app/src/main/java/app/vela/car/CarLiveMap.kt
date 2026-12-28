@@ -57,7 +57,8 @@ import org.maplibre.android.geometry.LatLng as MLLatLng
  * display and builds a new presentation, which Android dismisses when its display's metrics
  * change. A destroyed surface pauses the map and detaches the display; [release] ends it all.
  * The renderer falls back to snapshots on an exception, on no frame within [FIRST_FRAME_MS] of
- * the style loading, or on a render error ([CarMapRenderer.liveFailed]).
+ * the style loading, on a render error ([CarMapRenderer.liveFailed]), or on a map that stops
+ * drawing while it should be moving ([CarStallWatch]).
  */
 internal class CarLiveMap(private val carContext: CarContext, private val r: CarMapRenderer) {
 
@@ -68,6 +69,9 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         const val STYLE_WAIT_MS = 20_000L
         /** Frames with nothing moving before the frame loop stops. */
         const val IDLE_FRAMES = 3
+        /** The stall watch's second, and how late its tick may come and still count. */
+        private const val STALL_TICK_MS = 1_000L
+        private const val STALL_LATE_MS = 1_500L
         /** The map's frame cap while the phone is hot (the phone's [app.vela.ui.map.HeatCap]). */
         const val HOT_FPS = 30
         private const val TAG = "VelaCar"
@@ -126,6 +130,15 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
     private var glideAt = 0L
     private var scene: CarMapRenderer.LiveScene? = null
     private var overlayDirty = true
+    // The stall watch: totals of the loop's steps and camera moves, their values and the map's frames
+    // at the last tick, and whether the loop went idle or the map was covered since.
+    private val stall = CarStallWatch()
+    private var steps = 0
+    private var camMoves = 0
+    private var idled = false
+    private var stallTicking = false
+    private var stallAt = 0L
+    private var stallMarks = IntArray(3)
     // The arrow's pose on the screen when the overlay last drew.
     private var drawnPose: FloatArray? = null
 
@@ -191,6 +204,8 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         if (released) return
         released = true
         main.removeCallbacks(watchdog)
+        main.removeCallbacks(stallTick)
+        stallTicking = false
         main.removeCallbacks(retryProbe)
         choreographer.removeFrameCallback(frame)
         looping = false
@@ -245,6 +260,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         looping = true
         idleFrames = 0
         choreographer.postFrameCallback(frame)
+        if (!stallTicking) armStall()
     }
 
     /** The camera glides from where it is to where the next frames put it ([CarLiveMath.GLIDE_MS]). */
@@ -445,6 +461,33 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         main.post { if (!released) r.liveFailed(reason) }
     }
 
+    /** Once a second while the frame loop runs, on the main thread's clock: the display's own is
+     *  the one that may have stopped. */
+    private val stallTick = Runnable {
+        stallTicking = false
+        val limit = CarStallWatch.limit(app.vela.ui.AppTune.value("carStallS", CarStallWatch.STALL_S))
+        if (released || !running || !looping || limit == null) { stall.reset(); return@Runnable }
+        val now = SystemClock.elapsedRealtime()
+        // A late tick is the main thread or the whole phone asleep, and a covered map draws nothing.
+        if (now - stallAt > STALL_LATE_MS || covered || framesSeen == 0 || target == null) stall.reset()
+        else {
+            val s = steps - stallMarks[0]; val m = camMoves - stallMarks[1]; val f = framesSeen - stallMarks[2]
+            if (stall.second(looped = !idled, steps = s, moves = m, frames = f) >= limit) {
+                r.liveStalled("stalled $limit s: $s steps, $m camera moves, $f frames in the last")
+                return@Runnable
+            }
+        }
+        armStall()
+    }
+
+    private fun armStall() {
+        stallTicking = true
+        stallAt = SystemClock.elapsedRealtime()
+        stallMarks[0] = steps; stallMarks[1] = camMoves; stallMarks[2] = framesSeen
+        idled = false
+        main.postDelayed(stallTick, STALL_TICK_MS)
+    }
+
     // ---- The map and its style ----
 
     private fun onMap(m: MapLibreMap) {
@@ -546,6 +589,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             choreographer.postFrameCallback(frame)
         } else {
             lastStepNs = 0L // the next wake starts with one frame's step
+            idled = true
         }
     }
 
@@ -561,6 +605,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             if (t >= 1.0) glideFrom = null else cam = CarCam.blend(g, cam, CarLiveMath.glide(t))
         }
         loopSteps++
+        steps++
         if (!cam.near(shown)) {
             m.moveCamera(CameraUpdateFactory.newCameraPosition(cam.toPosition()))
             shown = cam
@@ -568,6 +613,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             // Bubbles and pins move with the map; with neither, only the arrow's pose counts.
             if (r.liveOverlayFollowsCamera()) overlayDirty = true
             loopMoves++
+            camMoves++
         }
         if (fpsLog && now - loopSince >= 1_000L) {
             if (loopSince != 0L) Log.d(TAG, "live map loop: $loopSteps steps, $loopMoves camera moves, z=${"%.2f".format(java.util.Locale.US, cam.zoom)} tilt=${cam.tilt.toInt()} brg=${cam.bearing.toInt()}")

@@ -401,4 +401,33 @@ class CarLiveMathTest {
         assertEquals(745f, CarLiveMath.clearOfCredit(400f, 710f, 500f, 745f, credit, 8f), 0f)
         assertEquals(720f, CarLiveMath.clearOfCredit(300f, 690f, 400f, 720f, credit, 8f), 0f)
     }
+
+    @Test fun `a live map that stops drawing under a moving camera is stalled after its seconds`() {
+        val w = CarStallWatch()
+        // The camera moved 60 times a second and the display took one frame of it.
+        assertEquals(listOf(1, 2, 3, 4), (1..4).map { w.second(looped = true, steps = 60, moves = 60, frames = 1) })
+        // One good second starts the count again.
+        assertEquals(0, w.second(looped = true, steps = 60, moves = 60, frames = 30))
+        // The loop's own callback comes once a second.
+        assertEquals(1, w.second(looped = true, steps = 1, moves = 1, frames = 1))
+        assertEquals(2, w.second(looped = true, steps = 0, moves = 0, frames = 0))
+    }
+
+    @Test fun `a slow, a resting and a still map are not stalled`() {
+        val w = CarStallWatch()
+        // A 4a in always-on display, and an emulator's software GL.
+        assertEquals(0, w.second(looped = true, steps = 60, moves = 60, frames = 29))
+        assertEquals(0, w.second(looped = true, steps = 59, moves = 59, frames = 6))
+        // Stopped at a light: the loop goes idle.
+        assertEquals(0, w.second(looped = false, steps = 3, moves = 0, frames = 0))
+        // Panned away: the arrow moves over a map that does not.
+        assertEquals(0, w.second(looped = true, steps = 60, moves = 0, frames = 0))
+    }
+
+    @Test fun `the stall dial`() {
+        assertEquals(4, CarStallWatch.limit(CarStallWatch.STALL_S))
+        assertEquals(null, CarStallWatch.limit(0.0))
+        assertEquals(2, CarStallWatch.limit(1.0))
+        assertEquals(30, CarStallWatch.limit(99.0))
+    }
 }

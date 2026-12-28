@@ -12334,6 +12334,18 @@ The map:
   shader compile. Snapshots start `LIVE_HANDOVER_MS` (300 ms) after the display is released,
   because a lock fails while the display still holds the buffer queue. The dial set to 0 does the
   same at the next surface, and set back to 1 the next surface goes live again.
+- The live map's frames wait on the phone's own display timing, so the phone's screen sets their
+  ceiling. On a simulated drive out of Davis through the Desktop Head Unit, a Pixel 4a drew 28 to 60
+  frames a second with its screen off and 27 to 30 with always-on display, with the frame loop at 60
+  steps a second in both. A panel that refreshes once a second in always-on display can leave the car a
+  still picture while the turn card goes on counting (issue #1191). `CarStallWatch` counts a second as stalled
+  when the frame loop never went idle and ran fewer than `STALL_FPS` (3) steps, or when the camera
+  moved `STALL_MOVES` (12) times or more and the map drew fewer than 3 frames. After `carStallS` (4)
+  stalled seconds in a row snapshots take over. They do not go through a display of Vela's own. The
+  next surface tries the live map once more, and the second stall (`STALLS_MAX`) keeps snapshots for the
+  session. The watch ticks on the main thread's clock, stops with the frame loop, and does not
+  count a covered map, a map with no frame yet or a tick over `STALL_LATE_MS` (1.5 s) late. The trip gets
+  the note `car: live map stalled`, with the phone's screen on, off or always-on.
 - `VelaCar` at debug level logs, once a second while the live map renders, `live map N fps` with
   the frames, the worst gap between them, MapLibre's own figure (`setOnFpsChangedListener`) and the
   cap, and `live map loop` with the frame loop's steps and camera moves. At each swap of the line's
@@ -13037,6 +13049,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carQueryIntents` | 1 | switch | remote+adb | `SearchCarScreen.kt` | car search reads "navigate to X", "take me home" and filler words as the phone's search does (9.5, 10.6); 0 searches the text as said |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
+| `carStallS` | 4 (`CarStallWatch.STALL_S`) | 0, or 2 to 30 | remote+adb | `CarLiveMap.kt` | seconds in a row the live car map may draw next to nothing while it should move before snapshots take over (10.6, The map); 0 never |
 | `carVoiceHandoff` | 1 | switch | remote+adb | `CarVoiceHandoff.kt` | the spoken lines and chimes go to a car app that takes them (Gearslip's map voice service) for the car's directions channel, and that app's own spoken turns stay quiet (10.6, Voice through the car app); 0 leaves the car app to speak the turns |
 | `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |
 | `cookieLog` | 0 | switch | adb-only | `CronetTransport.kt` | logs (`VelaCookies`) each Google request's Cookie header by count and bytes, each cookie's name and value length, the reply's status and the cookies it set; never a value (3.6, Sessions) |

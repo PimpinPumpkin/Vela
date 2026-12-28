@@ -429,3 +429,40 @@ internal class CarPieceSlots {
         const val PENDING_MIN_PX = 4.0
     }
 }
+
+/**
+ * Whether the live car map has stopped reaching the car's screen while it should be moving (SPEC
+ * 10.6). Its frames wait on the phone's display timing, which slows in always-on display: a Pixel 4a
+ * halves the map to 30 frames a second, and a panel that refreshes once a second there leaves the car
+ * a still picture under turn cards that go on counting. Fed once a second.
+ */
+internal class CarStallWatch {
+    private var bad = 0
+
+    /**
+     * One second of the frame loop. [looped]: it never went idle. [steps] it ran, [moves] of the camera
+     * it made and [frames] the map drew. Returns how many stalled seconds in a row this makes: the
+     * loop's own callback did not come, or the camera moved and next to nothing was drawn. An arrow
+     * moving over a still map draws no map frames and is no stall.
+     */
+    fun second(looped: Boolean, steps: Int, moves: Int, frames: Int): Int {
+        val starved = looped && steps < STALL_FPS
+        val undrawn = moves >= STALL_MOVES && frames < STALL_FPS
+        bad = if (starved || undrawn) bad + 1 else 0
+        return bad
+    }
+
+    fun reset() { bad = 0 }
+
+    companion object {
+        /** Fewer frames than this in a second is a still picture. A software GL emulator draws 6. */
+        const val STALL_FPS = 3
+        /** Camera moves in a second that should have drawn. */
+        const val STALL_MOVES = 12
+        /** Stalled seconds in a row before snapshots take over. Dial `carStallS`, 0 never. */
+        const val STALL_S = 4.0
+
+        /** The dial's value as seconds, 2 to 30, or null for never. */
+        fun limit(dial: Double): Int? = if (dial <= 0.0) null else dial.coerceIn(2.0, 30.0).toInt()
+    }
+}

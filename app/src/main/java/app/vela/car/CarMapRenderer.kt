@@ -84,6 +84,8 @@ class CarMapRenderer(
     // The live map failed once this session (an exception, no frame, a GL error): snapshots for
     // the rest of it.
     private var liveBroken = false
+    // Mid-drive stalls of the live map this session ([liveStalled]).
+    private var stalls = 0
     private var surfaceDpi = 0
 
     private var surface: android.view.Surface? = null
@@ -326,6 +328,8 @@ class CarMapRenderer(
         val RAIL_DOT = Color.parseColor("#37474F")
         val HUMP_DOT = Color.parseColor("#E8923D")
         val CAMERA_DOT = Color.parseColor("#FB8C00")
+        /** Stalls of the live map in a session before it is given up. */
+        const val STALLS_MAX = 2
         /** A released live map's display lets the buffer queue go this long before snapshots lock it. */
         const val LIVE_HANDOVER_MS = 300L
         /** The live map's cover while its style loads: the light palette's land by day, navy by night. */
@@ -940,6 +944,29 @@ class CarMapRenderer(
         liveBroken = true
         val s = surface ?: run { live?.release(); live = null; startTicker(); return }
         leaveLive(reason, SurfaceContainer(s, width, height, surfaceDpi.takeIf { it > 0 } ?: carContext.resources.displayMetrics.densityDpi))
+    }
+
+    /**
+     * The live map stopped drawing in the middle of a drive ([CarStallWatch]). Snapshots, which lock
+     * the car's surface themselves, draw from here; the next surface tries the live map once more, and
+     * a second stall keeps snapshots for the session.
+     */
+    internal fun liveStalled(reason: String) {
+        if (live == null) return
+        val again = ++stalls >= STALLS_MAX
+        // The phone's screen is what tells an always-on display's stall from another one.
+        val screen = when (runCatching {
+            carContext.getSystemService(android.hardware.display.DisplayManager::class.java)
+                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state
+        }.getOrNull()) {
+            android.view.Display.STATE_ON -> "on"
+            android.view.Display.STATE_OFF -> "off"
+            android.view.Display.STATE_DOZE, android.view.Display.STATE_DOZE_SUSPEND -> "always-on"
+            else -> "unknown"
+        }
+        app.vela.diag.TripNote.add("car: live map stalled, drawing snapshots (phone screen $screen)")
+        liveFailed(reason)
+        liveBroken = again
     }
 
     /** Releases the live map and starts snapshots on [container] once the display's connection

@@ -258,6 +258,14 @@ If the live map cannot draw, the rest of the session uses snapshots: when buildi
 it has drawn no frame six seconds after it started (longer while the style still loads), or when
 MapLibre reports a render error. `VelaCar` at debug level logs its frame rate once a second.
 
+A live map can also stop partway through a drive. Its frames wait on the phone's display timing, and
+always-on display slows that: a Pixel 4a drew 27 to 30 frames a second there against 28 to 60 with the
+screen off. A panel that refreshes once a second would leave the car a still picture under a turn card
+that goes on counting. So once a second `CarStallWatch` compares what the frame loop asked for with
+what the map drew. After four seconds of next to nothing (`carStallS`) snapshots take over, since they
+lock the car's surface themselves and need no display of Vela's own. The next surface tries the live map
+once more, and a second stall ends it for the session.
+
 On a Pixel 4a through the Desktop Head Unit, on a demo drive from Davis toward Sacramento with
 the phone's screen off, the live map drew a median 56 frames a second against 12.6 for snapshots,
 and the app used about half the CPU (85% of one core against 184%). The phone's own map drawing at

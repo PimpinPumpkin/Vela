@@ -966,6 +966,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Car screens
 
+- The live car map's stall watch (#1191, SPEC 10.6, dial `carStallS`): a faked stall on a Pixel 4a
+  through the Desktop Head Unit went to snapshots, back to the live map at the next surface, and to
+  snapshots for good on the second. The real stall is reported from a Pixel 8 Pro in always-on
+  display and has not been seen here: a trip shared from such a phone has the note `car: live map
+  stalled`.
 - The car map follows a map look picked on the phone while connected, moves onto the look's
   patched style once it is written, also after a start with no internet (the phone now runs the
   skipped refresh when the network comes back), and offline draws the bundled Liberty light or dark
