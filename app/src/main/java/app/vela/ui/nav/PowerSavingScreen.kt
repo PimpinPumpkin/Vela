@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -220,11 +221,13 @@ internal fun PowerSavingButton(state: MapUiState) {
 @Composable
 internal fun PowerSavingIdleSwitch(state: MapUiState) {
     val idle = PowerSaving.idleMs.longValue
-    if (!PowerSaving.on.value || idle <= 0 || PowerSaving.active.value || !state.navigating || state.navPaused ||
+    val inPip = app.vela.ui.PipMode.active.value
+    val foreground by app.vela.ui.AppVisibility.foreground.collectAsState()
+    if (!PowerSaving.on.value || idle <= 0 || PowerSaving.active.value || inPip || !foreground || !state.navigating || state.navPaused ||
         state.travelMode != app.vela.core.model.TravelMode.DRIVE || state.results.isNotEmpty() || state.showSteps || state.editingStops
     ) return
     val context = LocalContext.current
-    LaunchedEffect(idle) {
+    LaunchedEffect(idle, inPip, foreground) {
         while (true) {
             val wait = PowerSaving.idleRemaining(android.os.SystemClock.uptimeMillis()) ?: return@LaunchedEffect
             if (wait > 0) { kotlinx.coroutines.delay(wait); continue }
@@ -239,12 +242,11 @@ internal fun PowerSavingIdleSwitch(state: MapUiState) {
 @Composable
 internal fun BoxScope.PowerSavingScreen(state: MapUiState) {
     val activity = LocalContext.current.activity()
-    // White status bar icons on black, dim ones in a black navigation bar; the theme's own come back on the way out.
+    val currentDark = androidx.compose.runtime.rememberUpdatedState(app.vela.ui.theme.isAppInDarkTheme())
+    // White status bar icons on black, dim ones in a black navigation bar; the current theme's own come back on the way out.
     DisposableEffect(activity) {
         val window = activity?.window
         val bars = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
-        val lightStatus = bars?.isAppearanceLightStatusBars
-        val lightNav = bars?.isAppearanceLightNavigationBars
         @Suppress("DEPRECATION")
         val barColor = window?.navigationBarColor
         // The system's own wash behind the buttons is near white under dark icons: off, and the bar black.
@@ -255,8 +257,9 @@ internal fun BoxScope.PowerSavingScreen(state: MapUiState) {
         bars?.isAppearanceLightStatusBars = false
         bars?.isAppearanceLightNavigationBars = true
         onDispose {
-            lightStatus?.let { bars.isAppearanceLightStatusBars = it }
-            lightNav?.let { bars.isAppearanceLightNavigationBars = it }
+            val lightBars = !currentDark.value
+            bars?.isAppearanceLightStatusBars = lightBars
+            bars?.isAppearanceLightNavigationBars = lightBars
             @Suppress("DEPRECATION")
             barColor?.let { window?.navigationBarColor = it }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) wash?.let { window?.isNavigationBarContrastEnforced = it }

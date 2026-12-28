@@ -94,10 +94,10 @@ class MainActivity : ComponentActivity() {
                 if (!show) app.vela.ui.LockScreenNav.driveStopped()
             }
         }
-        // The power saving screen: armed while a drive runs with the option on (ui/PowerSaving).
+        // The power saving screen: armed while an active drive runs with the option on (ui/PowerSaving).
         lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(
-                vm.state.map { it.navigating && it.travelMode == app.vela.core.model.TravelMode.DRIVE }.distinctUntilChanged(),
+                vm.state.map { it.navigating && !it.navPaused && it.travelMode == app.vela.core.model.TravelMode.DRIVE }.distinctUntilChanged(),
                 androidx.compose.runtime.snapshotFlow { app.vela.ui.PowerSaving.on.value to app.vela.ui.PowerSaving.powerKey.value },
             ) { driving, _ -> driving }.collect { driving -> app.vela.ui.PowerSaving.arm(this@MainActivity, driving) }
         }

@@ -53,6 +53,7 @@ object PowerSaving {
     /** A drive is running: the power button is armed only then. */
     @Volatile private var armed = false
     private var driving = false
+    private var host: java.lang.ref.WeakReference<Activity>? = null
     private var screenOff: BroadcastReceiver? = null
     private var unlocked: BroadcastReceiver? = null
     private var openedAt = -10_000L
@@ -114,26 +115,34 @@ object PowerSaving {
 
     /** The battery button and the idle switch. */
     fun enterUnlocked(activity: Activity) {
-        if (!on.value || active.value) return
+        if (!on.value || active.value || PipMode.active.value) return
+        host = java.lang.ref.WeakReference(activity)
         enter(activity)
     }
 
     /** Called with every nav state change: arms the power button for a driving navigation. */
     fun arm(activity: Activity, drivingNav: Boolean) {
+        host = java.lang.ref.WeakReference(activity)
+        val started = drivingNav && !driving
         driving = drivingNav
+        if (started) noteTouch()
         val want = drivingNav && on.value && powerKey.value
         if (want == armed) {
             if (!drivingNav && active.value) exit(activity)
             return
         }
         armed = want
-        if (want) noteTouch()
         val app = activity.applicationContext
         if (want) {
             if (screenOff == null) {
                 screenOff = object : BroadcastReceiver() {
                     override fun onReceive(c: Context, i: Intent) {
-                        if (armed && !active.value) enter(activity)
+                        val act = host?.get()?.takeIf { !it.isDestroyed } ?: return
+                        if (active.value) {
+                            watchUnlock(act)
+                        } else if (armed && AppVisibility.foreground.value && !PipMode.active.value) {
+                            enter(act)
+                        }
                     }
                 }
                 androidx.core.content.ContextCompat.registerReceiver(
@@ -149,10 +158,15 @@ object PowerSaving {
 
     /** MainActivity.onWindowFocusChanged: focus lost while the phone goes to sleep = the power button. */
     fun onFocusChanged(activity: Activity, hasFocus: Boolean) {
-        if (hasFocus || !armed || active.value) return
+        if (hasFocus || PipMode.active.value) return
         val pm = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         // Still awake: a dialog or the notification shade took focus, not the power button.
         if (pm.isInteractive) return
+        if (active.value) {
+            watchUnlock(activity)
+            return
+        }
+        if (!armed) return
         enter(activity)
     }
 
@@ -227,7 +241,8 @@ object PowerSaving {
         if (!shouldWatchUnlock(km?.isKeyguardLocked == true)) return
         unlocked = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
-                if (active.value) exit(activity)
+                val act = host?.get()?.takeIf { !it.isDestroyed } ?: return
+                if (active.value) exit(act)
             }
         }
         // Exported: the system UI sends this one, and a receiver that is not exported does not hear it. Only the system may send it.
