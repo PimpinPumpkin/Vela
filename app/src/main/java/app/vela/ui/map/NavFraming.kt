@@ -531,6 +531,9 @@ internal object NavChromeEdges {
     /** The turn card's bottom edge, its "Then" tab and lanes included. */
     @JvmField var bannerBottomPx = 0
 
+    /** The same edge as state, for what hangs under the card ([DriveIncidentCard]). */
+    val bannerBottom = androidx.compose.runtime.mutableIntStateOf(0)
+
     @JvmField var speedTopPx = 0
     @JvmField var speedRightPx = 0
 
