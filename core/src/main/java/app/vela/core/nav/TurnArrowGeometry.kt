@@ -122,6 +122,8 @@ object TurnArrowGeometry {
         fromStep: Int,
         line: List<LatLng> = route.polyline,
         untilM: Double = Double.POSITIVE_INFINITY,
+        beforeM: Double = BEFORE_M,
+        afterM: Double = AFTER_M,
     ): List<Arrow> {
         val poly = line
         if (poly.size < 2) return emptyList()
@@ -147,10 +149,10 @@ object TurnArrowGeometry {
                 if (off > MATCH_M) continue
                 a
             }
-            val s0 = maxOf(0.0, at - BEFORE_M)
+            val s0 = maxOf(0.0, at - beforeM)
             val corner = cornerIndex(poly, cum, at)
             val cornerM = if (corner >= 0) cum[corner] else at
-            val s1 = minOf(total, cornerM + AFTER_M)
+            val s1 = minOf(total, cornerM + afterM)
             if (s1 - s0 < MIN_LENGTH_M) continue
             val raw = if (corner >= 0 && cornerM > s0 && cornerM < s1)
                 simplify(stretch(poly, cum, s0, cornerM)) + simplify(stretch(poly, cum, cornerM, s1)).drop(1)

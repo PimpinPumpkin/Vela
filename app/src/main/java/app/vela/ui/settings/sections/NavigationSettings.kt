@@ -86,6 +86,8 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             )
         }
 
+        PowerSavingRows(context)
+
         // Which route chooser Directions opens. The Google-style picker graduated from an
         // experiment to the default on 2026-09-18; the classic panel stays one toggle away.
         GroupDivider()
@@ -648,4 +650,51 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** The drive's power saving screen and its ways in, and the map's frame rate, which works without it. */
+@Composable
+private fun PowerSavingRows(context: android.content.Context) {
+    val saving = app.vela.ui.PowerSaving
+    GroupDivider()
+    ToggleRow(
+        label = stringResource(R.string.settings_power_saving),
+        checked = saving.on.value,
+        onCheckedChange = { saving.set(context, it) },
+        hint = stringResource(R.string.settings_power_saving_hint),
+    )
+    if (saving.on.value) {
+        ToggleRow(
+            label = stringResource(R.string.settings_power_saving_button),
+            checked = saving.showButton.value,
+            onCheckedChange = { saving.setShowButton(context, it) },
+            hint = stringResource(R.string.settings_power_saving_button_hint),
+        )
+        ToggleRow(
+            label = stringResource(R.string.settings_power_saving_key),
+            checked = saving.powerKey.value,
+            onCheckedChange = { saving.setPowerKey(context, it) },
+            hint = stringResource(R.string.settings_power_saving_key_hint),
+        )
+        ChoiceRows(
+            R.string.settings_power_saving_idle, R.string.settings_power_saving_idle_hint, saving.idleMs.longValue,
+            listOf(
+                0L to R.string.settings_power_saving_idle_off, 15_000L to R.string.settings_power_saving_idle_15s,
+                30_000L to R.string.settings_power_saving_idle_30s, 60_000L to R.string.settings_power_saving_idle_1m,
+                120_000L to R.string.settings_power_saving_idle_2m,
+            ),
+        ) { saving.setIdleMs(context, it) }
+    }
+    GroupDivider()
+    ChoiceRows(
+        R.string.settings_map_frame_rate, R.string.settings_map_frame_rate_hint, saving.frameRate.intValue,
+        listOf(0 to R.string.settings_map_frame_rate_off, 1 to R.string.settings_map_frame_rate_nav, 2 to R.string.settings_map_frame_rate_all),
+    ) { saving.setFrameRate(context, it) }
+}
+
+@Composable
+private fun <T> ChoiceRows(title: Int, hint: Int, chosen: T, options: List<Pair<T, Int>>, onChoose: (T) -> Unit) {
+    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
+    options.forEach { (value, label) -> SelectableRow(label = stringResource(label), selected = chosen == value, onClick = { onChoose(value) }) }
+    Hint(stringResource(hint))
 }

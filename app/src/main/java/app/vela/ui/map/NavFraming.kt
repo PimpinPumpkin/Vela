@@ -26,6 +26,25 @@ internal object NavFraming {
     /** Camera top padding as a fraction of the map height at default size: the arrow sits 72.5 percent down. */
     const val DEFAULT_PAD = 0.45
 
+    /** Google Maps 26.44 looks down more steeply at a turn: from [TURN_NEAR_M] before it until the car is through, the tilt
+     *  goes from 55 to [TURN_TILT] and the map comes [TURN_ZOOM_IN] levels closer. Filmed at 18, 30 and 40 km/h it starts
+     *  at the same distance; turns closer together than that keep it. A freeway exit taken at speed stays tilted. */
+    const val TURN_NEAR_M = 125.0
+    const val TURN_TILT = 32.0
+    const val TURN_ZOOM_IN = 0.4
+    const val TURN_MAX_MPS = 16.7
+
+    /** Whether the drive looks down at the turn [distM] ahead: a [turn] of the car's own (not a ramp, fork, keep or merge),
+     *  near, and not at speed. */
+    fun nearTurn(turn: Boolean, distM: Double, speedMps: Double): Boolean = turn && distM <= TURN_NEAR_M && speedMps <= TURN_MAX_MPS
+
+    /** The step is counted done some meters before the corner: the look stays until the car is this far past it. */
+    const val TURN_PAST_M = 8.0
+
+    /** Whether the car at [progressM] along the route is still going through the turn at [turnAtM] (NaN with none). */
+    fun throughTurn(progressM: Double, turnAtM: Double, speedMps: Double): Boolean =
+        speedMps <= TURN_MAX_MPS && progressM > turnAtM - TURN_NEAR_M && progressM < turnAtM + TURN_PAST_M
+
     /** The arrow never rises above this fraction of the map, whatever sits under it. */
     const val MIN_PUCK_FRAC = 0.55
 
@@ -499,12 +518,30 @@ internal object NavTurnTarget {
     private var route: app.vela.core.model.Route? = null
     private var step = -1
 
+    /** Whether that point is a turn the car makes, the kind the camera looks down at ([NavFraming.nearTurn]). */
+    @JvmField var turn = false
+
+    /** Where along the route that turn is, and the one of the step before (NaN with none, or on a new route). */
+    private var turnAtM = Double.NaN
+    @JvmField var leftAtM = Double.NaN
+
     fun update(route: app.vela.core.model.Route?, stepIndex: Int) {
         if (route === this.route && stepIndex == step) return
+        leftAtM = if (route === this.route) turnAtM else Double.NaN
         this.route = route
         step = stepIndex
         point = pointFor(route, stepIndex)
+        val at = route?.maneuvers?.indexOfFirst { it.location === point } ?: -1
+        turn = point != null && at >= 0 && route!!.maneuvers[at].type in TURNS
+        turnAtM = if (turn) route!!.maneuvers.take(at).sumOf { it.distanceMeters } else Double.NaN
     }
+
+    private val TURNS = setOf(
+        app.vela.core.model.ManeuverType.TURN_LEFT, app.vela.core.model.ManeuverType.TURN_RIGHT,
+        app.vela.core.model.ManeuverType.SLIGHT_LEFT, app.vela.core.model.ManeuverType.SLIGHT_RIGHT,
+        app.vela.core.model.ManeuverType.SHARP_LEFT, app.vela.core.model.ManeuverType.SHARP_RIGHT,
+        app.vela.core.model.ManeuverType.UTURN,
+    )
 
     /** The point a drive on [route] at [stepIndex] frames, null with none; the car reads it too. */
     fun pointFor(route: app.vela.core.model.Route?, stepIndex: Int): app.vela.core.model.LatLng? = route?.let { r ->

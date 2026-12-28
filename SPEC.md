@@ -237,7 +237,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
-  `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
+  `PipTurnCard`, `PowerSaving`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RouteBarPref`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
@@ -1162,6 +1162,8 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > FreeFused | `FreeFused.on`, `fused_position`, true | guidance steers by `PositionFilter`'s position; off, by the fix as it came, and the dot takes the low-pass while navigating (4.6, Fixes). The `freeFusedOff` dial turns it off for every install |
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
+| Navigation > Power saving mode | `PowerSaving.on`, `low_power_nav`, false | the drive's black screen with only the turn, the road and the time (10.2, Power saving screen). Under it: Battery button (`showButton`, `low_power_show_button`, true), Power button opens it (`powerKey`, `low_power_power_key`, true) and Switch by itself (`idleMs`, `low_power_idle_ms`, 0) |
+| Navigation > Lower map frame rate | `PowerSaving.frameRate`, `low_power_frame_rate`, 0 | 0 off, 1 while navigating, 2 always: the map draws at most 15 frames a second (`HeatCap.wanted`) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
@@ -11060,6 +11062,56 @@ reuses it.
   signal" and where the route is, with no turn, lanes or "then". A touch, any key
   but volume (`MainActivity.dispatchKeyEvent`) or a power-button wake brings back the whole drive.
   Android 14 logs "Allowing device wake-up without android.permission.TURN_SCREEN_ON" and wakes.
+- Power saving screen (`PowerSaving`, Settings > Navigation "Power saving mode", off by default): a
+  drive by car on black. `PowerSavingScreen` (`ui/nav`) takes the place of the whole chrome
+  (`noChrome` in `MapScreen`) and has no buttons: a tap, OK or Back leaves it
+  (`PowerSaving.requestExit`), after `requestDismissKeyguard` on a locked phone. An unlock
+  (`ACTION_USER_PRESENT`, watched only when the keyguard was locked on entry) and the drive's end
+  leave it too.
+  - Ways in: the battery button in the drive's button column (`PowerSavingButton`); by itself
+    `idleMs` after the last touch or key (off, 15 s, 30 s, 1 min, 2 min; not while paused, with the
+    step list, the stop editor or results open); and the power button (`powerKey`, on). The power
+    button is seen as the window losing focus with the screen no longer interactive
+    (`onFocusChanged`), and by `ACTION_SCREEN_OFF` where that does not come. The screen is lit again
+    by `setTurnScreenOn` with a restart of the activity, and by a wake lock of `LIGHT_MS` (3 s) when
+    the phone is already asleep. Within 2 s of that the power button is left alone, and with the
+    screen showing it turns the phone off as always.
+    With "Keep screen on" off, the phone's own screen timeout looks the same as the power button and
+    brings the screen up too.
+  - The map: `powerSaving` is in the style key, so the mode loads a style of its own.
+    `PowerSavingMap.apply` runs last over it: a black background, each road's fill in #303030 at its
+    width on the ground (a street 11.5 m, one half of a divided road narrower; the drive's map draws
+    those halves on `-1w` layers of their own, which stay), and every layer that `keeps` does not name hidden. It also takes out a `vela-far-ground` layer where the style has one,
+    the mark by which colors by zoom know a map to repaint for a drive. `PowerSavingMapEffect`
+    hides them again every 2 s, since other effects can show one. The route is #DBDBDB, 14 dp wide at
+    every zoom with 1.7 dp of #525252 edge each side, no traffic colors, #707070 behind the car whatever "Road behind you"
+    says; the turn arrow is as wide as the route with its edge, the white in it as wide as the route's fill. The turn arrow reaches
+    about 16 m before the corner and 20 m after it (the drive's own: 30 and 30) and begins with a straight cut. At a turn of the car's own, from 125 m before it until it is through, and under 60 km/h, this screen looks down (32 degrees instead of 55) and comes 0.4 levels closer, as Google Maps does (`NavFraming.nearTurn`, `throughTurn`; shared with the drive camera of PR #1533). While it looks down the car and its disc are 0.905 of their size. A turn bubble that would leave the part of the map between the card and the car takes another of its four tail corners, the other side first, and stays there while it fits. The turn's bubble
+    (`PowerSavingBubble`) is a picture drawn to Google's measures: gray with a white edge, the name alone and short, a tail from
+    its lower corner whose tip is on the drawn line, always beside the turn and the same size wherever it stands on the tilted
+    view; lower with a thinner edge at a light or a stop sign. A name too long for the room ends in an ellipsis. The car is a light arrow on a dark disc 83 dp across (times the arrow size setting)
+    whatever icon is chosen, and in portrait it sits 78% down the screen (`PowerSavingMap.PAD`), with no zoom pull-back for the
+    chrome. `vela-ms-*` stays, or the posted limit cannot be read.
+    Satellite, terrain, traffic and transit are off in it.
+  - For the panel, as Google's screen does it, both taken back with the screen (`PanelCare`): the window asks for 30 Hz
+    (`preferredRefreshRate`, Android 10 and up; a screen without that rate takes the nearest it has), and a chosen display
+    mode is set aside meanwhile, asked again every second; against burn-in the window's content moves a pixel a minute
+    from the middle and turns round 5 pixels out across the short side, the same share along the long one (11 on a
+    720 x 1,604 screen), with black behind it.
+  - The drive's loop runs every `TICK_MS` (60 ms) plus the frame, and once a second
+    (`STOPPED_TICK_MS`) while the car stands. The map draws at most `PowerSaving.FPS` (15) times a
+    second (`HeatCap.wanted`).
+  - The card: the glyph, the distance and the road, with exit tab and shields as on the turn card
+    (`TurnCard.signs`); the lanes under it (`TurnCard.lanesShown`); "Then" with the next glyph when
+    `isCompoundNext`. From `STAY_ON_M` (4,650 m) before the next real step it reads "Stay on" with the
+    road, over the distance to the exit or road it ends at; `StayOn.target` counts through forks that
+    keep the road. Off the route it says what the turn card says (`CardSteps.offLine`).
+  - The bottom: "Power saving mode is on" for 5 s, the time left, the distance and the arrival, and
+    the speed over its unit with the posted limit as the region's sign beside it (the number red over
+    the limit). Until the car has moved the speed reads 0 and no limit stands beside it.
+  - Leaving the app from it opens no picture-in-picture window.
+  - "Lower map frame rate" (`PowerSaving.frameRate`: off, while navigating, always) caps the normal
+    map at the same 15 a second.
 - `MapScreen` takes no new call or parameter. It is at the JVM method-size limit ("Method too
   large" in the debug compile) and at ART's verifier limit, which fails on the phone. New
   floating pieces go in `MapFloaters` (the replay controls, the Street View preview, driving
