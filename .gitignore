@@ -48,3 +48,6 @@ core/libs/*.jar
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Built by scripts/build-map-cores.sh, never committed.
+app/src/main/jniLibs/*/libvelacores.so
