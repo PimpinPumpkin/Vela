@@ -38,6 +38,9 @@ data class Place(
     val actionUrl: String? = null,    // the link that button opens
     val openNow: Boolean? = null,
     val statusText: String? = null, // Google's own status, e.g. "Open · Closes 9 PM"
+    /** Google's warning that a holiday might affect today's hours. Never saved: it is one day's. */
+    @kotlinx.serialization.Transient
+    val holidayNote: String? = null,
     val permanentlyClosed: Boolean = false, // dead POI — still searchable, hidden from the map
     val temporarilyClosed: Boolean = false, // owner-set temporary closure — STAYS on the map, but the UI
                                             // banners it and suppresses the (now-misleading) weekly hours,

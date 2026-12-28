@@ -1289,7 +1289,10 @@ fun PlaceSheet(
             } == true
             if (place.hours.isNotEmpty()) {
                 if (place.address != null) InfoDivider(dim)
-                HoursSection(place.hours, ink, dim, departments = if (showDepartments) place.departments else emptyList())
+                HoursSection(
+                    place.hours, ink, dim, departments = if (showDepartments) place.departments else emptyList(),
+                    status = place.statusText?.takeIf { !place.permanentlyClosed && !place.temporarilyClosed }, openNow = place.openNow,
+                )
             } else if (showDepartments) {
                 DepartmentsSection(place.departments, ink, dim)
             } else if (place.category != null && !place.permanentlyClosed && !place.temporarilyClosed && !isTransitStop && !resolving) {
@@ -5045,6 +5048,8 @@ private fun HoursSection(
     ink: Color,
     dim: Color,
     departments: List<app.vela.core.model.Department> = emptyList(),
+    status: String? = null,
+    openNow: Boolean? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val days = remember(hours) {
@@ -5069,31 +5074,39 @@ private fun HoursSection(
                 tint = dim,
             )
             Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.place_hours),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = ink,
-                maxLines = 1,
-            )
+            // A place with more hour sets than the week (a kitchen, delivery, a drive-through, departments) says so.
+            Column {
+                Text(
+                    stringResource(R.string.place_hours),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = ink,
+                    maxLines = 1,
+                )
+                if (departments.isNotEmpty()) Text(stringResource(R.string.place_see_more_hours), style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1)
+            }
             Spacer(Modifier.weight(1f))
             if (!expanded) {
-                days.firstOrNull()?.let {
-                    // Just the hours in the collapsed summary — strip any " · Holiday" suffix (it's
-                    // already shown in the amber callout above) so it can't squeeze the "Hours" label.
-                    Text(
-                        it[1].substringBefore("·").trim(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = dim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 190.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
+                // The live status ("Closed · Opens 11 AM"), today's hours when Google sent none. A holiday's
+                // name is left to the line in the header and to its own day below.
+                val parts = status?.split(Regex("\\s*[·⋅]\\s*"), limit = 2)
+                Text(
+                    buildAnnotatedString {
+                        if (parts != null) {
+                            withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = app.vela.ui.themedStatusColor(status, openNow))) { append(parts[0]) }
+                            if (parts.size > 1) append(" · ${parts[1]}")
+                        } else append(days.firstOrNull()?.get(1)?.let { HolidayHoursRow.of(it).times }.orEmpty())
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 230.dp),
+                )
+                Spacer(Modifier.width(6.dp))
             }
             Icon(
-                if (expanded) Sym.ExpandLess else Sym.ExpandMore,
+                if (expanded) Sym.ExpandLess else if (departments.isNotEmpty()) Sym.ChevronRight else Sym.ExpandMore,
                 contentDescription = if (expanded) stringResource(R.string.place_collapse_hours) else stringResource(R.string.place_expand_hours),
                 tint = dim,
             )
@@ -5101,21 +5114,27 @@ private fun HoursSection(
         AnimatedVisibility(expanded) {
             Column {
                 Column(Modifier.padding(start = 26.dp, top = 2.dp, bottom = 2.dp)) {
+                    val rows = remember(days) { HolidayHoursRow.week(days.map { it[1] }) }
                     days.forEachIndexed { i, dt ->
+                        val row = rows[i]
+                        val color = if (i == 0) ink else dim
+                        val weight = if (i == 0) FontWeight.Bold else FontWeight.Normal
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Text(
-                                dt[0],
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (i == 0) ink else dim,
-                                fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
-                            )
-                            Text(
-                                dt[1],
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (i == 0) ink else dim,
-                                fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(dt[0], style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = weight)
+                                row.holiday?.let { Text("($it)", style = MaterialTheme.typography.bodyMedium, color = color) }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(HolidayHoursRow.withMinutes(row.times), style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = weight)
+                                if (row.holiday != null) {
+                                    val dark = isAppInDarkTheme()
+                                    Text(
+                                        stringResource(if (row.confirmed) R.string.place_holiday_hours else R.string.place_hours_might_differ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (row.confirmed) (if (dark) Color(0xFF81C995) else Color(0xFF137333)) else if (dark) Color(0xFFF8C67D) else Color(0xFFB06000),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

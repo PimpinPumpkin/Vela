@@ -524,6 +524,16 @@ collapsing a label that repeats itself across a separator to one;
 `OpeningHours` strips the label before it parses the times. Google's live status string stays
 primary, because only it reflects an owner's one-off closure.
 
+A place with other hour sets (Kitchen, Delivery, Drive-through, a store's departments) says "See more
+hours" under "Hours" on the closed card, with an arrow to the right; opening the card lists every set
+with its own status.
+
+The row of the hours card says the live status ("Closed · Opens 11 AM"), and today's hours when Google
+sent none. In the open card a holiday sits under its day's name ("(Christmas Eve)") and not in the times.
+Under the times it says "Holiday hours" when they differ from every regular day or read Closed, else
+"Hours might differ": a holiday beside the regular times is only Google's warning (`HolidayHoursRow`).
+Every clock time in the week shows its minutes, so the column lines up.
+
 ### 3.4 Directions response
 
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
@@ -7069,6 +7079,10 @@ when the feature ids match. Two requests at most.
   (`holdMarkerFit`), so closing never frames the whole cluster again.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
+- Over the first result of a search: with no connection, "Offline · Showing limited results"; else,
+  on a holiday, Google's own sentence that it might affect the hours (`holidayDay`, only for a day
+  whose hours are not confirmed; a list without hours shows the one met earlier that day,
+  `HolidayNote`). Read from the reply already asked for.
 - Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three
   photos from the search reply, and buttons that act without opening the place (Directions,
   Call, Website, Share, Menu). Share sends the name, the address and the link, one to a line
