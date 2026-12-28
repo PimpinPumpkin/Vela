@@ -113,10 +113,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.calculateTargetValue
-import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
@@ -130,6 +127,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.offset
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.navigationBars
@@ -173,7 +171,12 @@ import app.vela.ui.Traffic
 import app.vela.ui.place.DirectionsPanel
 import app.vela.ui.place.PlaceSheet
 import app.vela.ui.place.atWidth
+import app.vela.ui.motion.VelaMotion
+import app.vela.ui.place.dimAbove
+import app.vela.ui.place.ride
+import app.vela.ui.place.sheetDim
 import app.vela.ui.place.sheetDragGestures
+import app.vela.ui.place.sheetSettleTarget
 import app.vela.ui.search.SearchBar
 import java.util.Locale
 // D-pad-only operation (docs/dpad.md) — kept as one import block so upstream merges stay clean.
@@ -1655,6 +1658,7 @@ fun MapScreen(
             contentKey = { it.overlay },
             animateContent = { it.overlay.slide },
             animateChange = { from, to -> BottomOverlay.animateChange(from.overlay, to.overlay) },
+            transform = { from, to, slidOff -> listPlaceTransform(from.overlay, to.overlay, slidOff) },
             onBack = if (state.areaPicking || state.pickOnMap != null || state.transitNav != null ||
                 searchOpen || app.vela.ui.place.RoutePanelState.minimized.value || (altsOpen && state.directionsOpen && !state.showSteps && !state.editingStops) ||
                 (mapEngaged && bottomFrame.overlay == BottomOverlay.RESULTS && state.resultsCollapsed)) null else when (bottomFrame.overlay) {
@@ -2793,8 +2797,8 @@ private fun SearchResults(
     var priceMax by remember { mutableStateOf(0) }
     val screenH = LocalConfiguration.current.screenHeightDp
     // The list height is a hand-driven Animatable, the place sheet's physics: drags move it 1:1
-    // with the finger, releases ride the throw's own decay to the nearest size (0 = the minimized
-    // bar, peek, expanded), and the detent just stops the coast. Minimizing animates the list to
+    // with the finger, releases ride to the size sheetSettleTarget picks (0 = the minimized bar,
+    // peek, expanded). Minimizing animates the list to
     // ZERO first and only then flips the collapsed state, so the bar swap happens invisibly.
     val peekL = screenH * 0.42f
     // Landscape (side-panel layout): expanded caps below the search bar - the full-width bar
@@ -2802,17 +2806,16 @@ private fun SearchResults(
     val resultsLandscape = LocalConfiguration.current.screenWidthDp > screenH
     val expL = if (resultsLandscape) minOf(screenH * 0.82f, maxOf(screenH - 104f, screenH * 0.55f)) else screenH * 0.82f
     val listH = remember { Animatable(if (collapsed) 0f else if (expanded) expL else peekL) }
-    val resultsSettleSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
-    // Dropping to the bar GLIDES on a soft spring — at the settle stiffness the pan-triggered
-    // drop read as an abrupt blink (user 2026-07-10). Growing keeps the quicker settle so taps
-    // feel responsive.
-    val resultsGlideSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 140f) }
-    val resultsDecay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
+    // Dropping to the bar GLIDES on a soft spring: at the sheets' own pace the pan-triggered drop
+    // read as an abrupt blink (user 2026-07-10).
+    val listDragFrom = remember { floatArrayOf(Float.NaN) } // the height this drag began at, NaN between drags
     // expL/peekL in the keys via screenH: rotation kept the other orientation's height (same
     // stale-geometry trap the place sheet had - user 2026-07-23), so re-snap on a geometry change.
     LaunchedEffect(collapsed, expanded, screenH) {
         val target = if (collapsed) 0f else if (expanded) expL else peekL
-        if (listH.targetValue != target) listH.animateTo(target, if (target == 0f) resultsGlideSpec else resultsSettleSpec)
+        if (listH.targetValue != target) {
+            if (target == 0f) listH.animateTo(0f, VelaMotion.MAP_DROP) else listH.ride(target, VelaMotion.STEP_MS)
+        }
     }
     // Map grabbed: glide the OPEN list down to zero and only then flip collapsed — the same
     // order the drag path uses. Flipping first unmounts the list mid-drop (the visible "pop").
@@ -2822,7 +2825,7 @@ private fun SearchResults(
     LaunchedEffect(minimizeTick) {
         if (minimizeTick == seenTick || collapsed) return@LaunchedEffect
         seenTick = minimizeTick
-        listH.animateTo(0f, resultsGlideSpec)
+        listH.animateTo(0f, VelaMotion.MAP_DROP)
         onMinimize()
     }
     val listState = rememberLazyListState()
@@ -2834,26 +2837,14 @@ private fun SearchResults(
     val density = LocalDensity.current
     val sheetScope = rememberCoroutineScope()
     fun dragListBy(dyPx: Float) {
+        if (listDragFrom[0].isNaN()) listDragFrom[0] = listH.value
         val dyDp = with(density) { dyPx.toDp().value }
         sheetScope.launch { listH.snapTo((listH.value - dyDp).coerceIn(0f, expL)) }
     }
     fun settleList(velocityPxPerSec: Float) {
         val vDp = with(density) { velocityPxPerSec.toDp().value }
-        val naturalEnd = resultsDecay.calculateTargetValue(listH.value, -vDp)
-        // Flick = commit at least one detent in the flick's direction (the place sheet's
-        // grammar; the pure projection made short flicks feel dead - user 2026-07-11).
-        val detents = listOf(0f, peekL, expL)
-        val target = when {
-            vDp < -app.vela.ui.place.FLING_COMMIT_DPS -> {
-                val up = detents.filter { it > listH.value + 1f }
-                maxOf(up.minOrNull() ?: expL, up.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: expL)
-            }
-            vDp > app.vela.ui.place.FLING_COMMIT_DPS -> {
-                val down = detents.filter { it < listH.value - 1f }
-                minOf(down.maxOrNull() ?: 0f, down.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: 0f)
-            }
-            else -> detents.minByOrNull { kotlin.math.abs(it - naturalEnd) } ?: peekL
-        }
+        val target = sheetSettleTarget(listOf(0f, peekL, expL), listDragFrom[0], listH.value, vDp, VelaMotion.LIST_COMMIT)
+        listDragFrom[0] = Float.NaN
         sheetScope.launch {
             // States first for peek/expanded so everything keyed on them stays honest; the
             // MINIMIZED flip waits until the list has ridden down to zero (see above).
@@ -2861,18 +2852,7 @@ private fun SearchResults(
                 if (isCollapsed.value) expand.value()
                 setExpanded.value(target == expL)
             }
-            val towardTarget = (naturalEnd - listH.value) * (target - listH.value) > 0f
-            if (towardTarget && kotlin.math.abs(naturalEnd - listH.value) >= kotlin.math.abs(target - listH.value)) {
-                try {
-                    listH.updateBounds(lowerBound = minOf(listH.value, target), upperBound = maxOf(listH.value, target))
-                    listH.animateDecay(-vDp, resultsDecay)
-                } finally {
-                    listH.updateBounds(lowerBound = null, upperBound = null)
-                }
-                if (kotlin.math.abs(listH.value - target) > 0.5f) listH.animateTo(target, resultsSettleSpec)
-            } else {
-                listH.animateTo(target, resultsSettleSpec, initialVelocity = -vDp)
-            }
+            listH.ride(target)
             if (target == 0f && !isCollapsed.value) minimize.value()
         }
     }
@@ -2949,16 +2929,27 @@ private fun SearchResults(
     }
     // Same fixed sheet gray as the place sheet, not the wallpaper-tinted Material card.
     val dark = isAppInDarkTheme()
+    val pxPerDp = LocalDensity.current.density
+    val gone = app.vela.ui.LocalSheetUnder.current
     Box(modifier) {
     Card(
         // statusBarsPadding caps the sheet's growth below the status bar, so the handle pill
         // never slides under the clock / camera cutout when expanded (user 2026-07-09).
-        Modifier.statusBarsPadding().padding(top = 8.dp).coversMap().fillMaxWidth(),
+        Modifier.statusBarsPadding().padding(top = 8.dp).coversMap()
+            .dimAbove { if (resultsLandscape) 0f else sheetDim(listH.value, peekL, expL) }
+            .fillMaxWidth()
+            // The card's own height: what a place picked from the list starts from (SheetHandoff). Nothing for the side panel.
+            .onSizeChanged { app.vela.ui.place.SheetHandoff.listShown(if (resultsLandscape) 0 else it.height, expanded && !collapsed, pxPerDp) },
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark), contentColor = SheetPalette.ink(dark)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
-        Column(Modifier.navigationBarsPadding()) {
+        // Behind a place that rose over the full list, the rows pale into the card's own color.
+        Column(
+            Modifier.navigationBarsPadding().graphicsLayer {
+                if (app.vela.ui.place.SheetHandoff.listFull) alpha = 1f - VelaMotion.STACK_COVER * gone()
+            },
+        ) {
             // Handle, the place sheet's exact grammar for a bottom sheet: TAP steps one
             // detent UP (minimized→peek, peek↔expanded). Drag UP grows a detent, drag
             // DOWN shrinks one (expanded→peek→minimized). No hide button; the minimized
@@ -3566,6 +3557,7 @@ private fun ResultsSheet(
                 onPick = {
                     focusManager.clearFocus()
                     onMenuAsk(null)
+                    app.vela.ui.place.SheetHandoff.arm()
                     vm.selectPlace(it)
                 },
                 onMinimize = vm::collapseResults,
@@ -3595,6 +3587,7 @@ private fun ResultsSheet(
                 onActionMenu = { p ->
                     focusManager.clearFocus()
                     onMenuAsk(p.id)
+                    app.vela.ui.place.SheetHandoff.arm()
                     vm.selectPlace(p)
                 },
                 modifier = modifier,

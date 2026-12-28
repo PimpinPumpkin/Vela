@@ -60,8 +60,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import app.vela.ui.map.coversMap
-import app.vela.ui.place.FLING_COMMIT_DPS
+import app.vela.ui.motion.VelaMotion
+import app.vela.ui.place.ride
 import app.vela.ui.place.sheetDragGestures
+import app.vela.ui.place.sheetSettleTarget
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -148,7 +150,7 @@ fun StepsSheet(
     val ink = SheetPalette.ink(dark)
     val dim = SheetPalette.dim(dark)
     // Swipe-down to dismiss (user 2026-07-15): the card rides the finger (down only) and a
-    // release commits close on a flick or past a third of the sheet, else springs back - the
+    // release closes it or lets it ride back by the one rule for every sheet (SheetPhysics) - the
     // shared sheetDragGestures grammar, so it feels like every other sheet. The header/edges
     // drag via the card's own detector; the step LIST joins in through a nested-scroll
     // connection (dismissConn) so a downward drag on the body with the list AT ITS TOP pulls
@@ -172,11 +174,11 @@ fun StepsSheet(
     val navForm = header != null
     LaunchedEffect(Unit) {
         if (!navForm) {
-            enter.animateTo(0f, animationSpec = tween(if (motion) 260 else 0))
+            enter.animateTo(0f, animationSpec = tween(if (motion) VelaMotion.BAR_MS else 0, easing = VelaMotion.STANDARD_IN))
         } else {
             val natural = snapshotFlow { listNaturalPx }.first { it > 0 }
             enterPx.snapTo((natural - enterFromPx).coerceAtLeast(0f))
-            enterPx.animateTo(0f, animationSpec = tween(if (motion) 240 else 0))
+            enterPx.animateTo(0f, animationSpec = tween(if (motion) VelaMotion.BAR_MS else 0, easing = VelaMotion.STANDARD_IN))
         }
     }
     val density = LocalDensity.current
@@ -189,7 +191,7 @@ fun StepsSheet(
             closing = true
             scope.launch {
                 val target = if (navForm) listNaturalPx.toFloat() else sheetHeightPx.toFloat()
-                drag.animateTo(target, animationSpec = tween(if (motion) 220 else 0))
+                drag.animateTo(target, animationSpec = tween(if (motion) VelaMotion.BAR_MS else 0, easing = VelaMotion.STANDARD_OUT))
                 latestClose()
             }
         }
@@ -197,11 +199,11 @@ fun StepsSheet(
     androidx.activity.compose.BackHandler(enabled = app.vela.ui.LocalSheetActive.current, onBack = dismiss)
     LaunchedEffect(closeTick) { if (closeTick > 0) dismiss() }
     val settleDrag: (Float) -> Unit = { velocityPxS ->
-        val flick = with(density) { FLING_COMMIT_DPS.dp.toPx() }
-        val span = if (navForm) listNaturalPx else sheetHeightPx
-        val committed = velocityPxS > flick ||
-            (drag.value > span / 3f && velocityPxS > -flick)
-        if (committed) dismiss() else scope.launch { drag.animateTo(0f) }
+        // Two stops, open and closed; the sheet's height is what is left of its span.
+        val span = with(density) { (if (navForm) listNaturalPx else sheetHeightPx).toDp().value }
+        val at = span - with(density) { drag.value.toDp().value }
+        val vDp = with(density) { velocityPxS.toDp().value }
+        if (span > 0f && sheetSettleTarget(listOf(0f, span), span, at, vDp) == 0f) dismiss() else scope.launch { drag.ride(0f) }
     }
     // Nav form lands on the step the driver is heading to (the banner's step): the steps already
     // passed sit above it, grayed, one scroll up. The preview (no currentStep) starts at the top.
