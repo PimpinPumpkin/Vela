@@ -698,7 +698,6 @@
     <string name="settings_places_source_open">داده‌های Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">هر دو</string>
-    <string name="settings_places_source_open_hint">نمادها از داده‌های خود Vela می‌آیند. جابه‌جایی نقشه هیچ درخواستی به Google نمی‌فرستد و این قابلیت به‌صورت آفلاین نیز کار می‌کند.</string>
     <string name="settings_places_source_google_hint">نمادها از Google دریافت می‌شوند. با هر بار جابه‌جایی نقشه، موقعیت آن برای Google فرستاده می‌شود و نمایش آفلاین انجام نمی‌شود.</string>
     <string name="settings_places_source_both_hint">نمادهای Vela به‌علاوهٔ مکان‌های بیشتری که Google پس از توقف جابه‌جایی نقشه ارائه می‌کند.</string>
     <string name="settings_places_source_note">صرف‌نظر از انتخاب شما، جست‌وجو یا لمس یک مکان همچنان برای دریافت ساعت کاری، نظرها و عکس‌ها از Google درخواست می‌فرستد.</string>
@@ -707,7 +706,6 @@
     <string name="settings_places_lookup">جست‌وجوی مکان لمس‌شده در Google</string>
     <string name="settings_places_lookup_hint">با لمس یک مکان، ساعت کاری، نظرها و عکس‌های آن از Google دریافت می‌شود و Vela نتیجه را به خاطر می‌سپارد تا لمس بعدی فوری باشد. در حالت خاموش، فقط اطلاعات موجود در داده‌های Vela (نام، نوع، نشانی، تلفن و وب‌سایت) نمایش داده می‌شود و اطلاعات مربوط به لمس مکان به Google ارسال نمی‌شود. جست‌وجو و مسیریابی همچنان از Google استفاده می‌کنند.</string>
     <string name="settings_places_source_more_title">منبع داده‌های مکان Vela</string>
-    <string name="settings_places_source_more_body">داده‌های مکان Vela از سه منبع تأمین می‌شوند: Overture Maps، مجموعه‌دادهٔ باز کسب‌وکارها که Meta، Microsoft و دیگران نگهداری می‌کنند؛ AllThePlaces، که مکان فروشگاه‌های زنجیره‌ای را از سامانه‌های مکان‌یاب خود فروشگاه‌ها گردآوری می‌کند؛ و OpenStreetMap، که برای اصلاح موقعیت واقعی هر فروشگاه به کار می‌رود. Vela این منابع را در کاشی‌های نقشه ترکیب می‌کند و از مخزن GitHub خود ارائه می‌دهد؛ بنابراین اطلاعات محدوده‌ای که جست‌وجو می‌کنید به Meta یا Google ارسال نمی‌شود.\n\nداده‌ها هنگام مرور نقشه به‌تدریج بارگیری و همراه با منطقه برای استفادهٔ آفلاین ذخیره می‌شوند. اگر Vela هنوز برای محدوده‌ای داده نداشته باشد، نقشه از Google استفاده می‌کند.\n\nصرف‌نظر از گزینهٔ انتخابی، جست‌وجو، جزئیات مکان، ساعت کاری، نظرها و عکس‌ها همچنان از Google دریافت می‌شوند.</string>
     <string name="settings_show_civic">پارک‌ها، مدرسه‌ها و مکان‌های عمومی</string>
     <string name="settings_show_civic_hint">دستهٔ مکان‌های غیرتجاری. با خاموش‌کردن آن فقط کسب‌وکارها نمایش داده می‌شوند.</string>
     <string name="settings_show_transit_stops">ایستگاه‌های حمل‌ونقل عمومی</string>
@@ -1001,7 +999,6 @@
     <string name="welcome_google_intro">می‌توانید این مورد را بعداً در تنظیمات تغییر دهید یا فقط بخش‌هایی از آن را خاموش کنید.</string>
     <string name="welcome_google_on_title">استفاده از گوگل</string>
     <string name="welcome_google_on_gives">نظرات، عکس‌ها، ترافیک زنده و Street View.</string>
-    <string name="welcome_google_on_sends">جستجوها و مسیرها بدون حساب کاربری به گوگل ارسال می‌شوند.</string>
     <string name="welcome_google_off_title">بدون گوگل</string>
     <string name="welcome_google_off_gives">فقط داده‌های باز. بدون نظرات، عکس‌ها یا ترافیک زنده.</string>
     <string name="welcome_google_off_sends">هیچ اطلاعاتی به گوگل ارسال نمی‌شود.</string>

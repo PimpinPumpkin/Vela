@@ -833,7 +833,6 @@
     <string name="settings_places_source_open">Vela-gegevens</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Allebei</string>
-    <string name="settings_places_source_open_hint">De symbolen komen uit Vela\'s eigen gegevens. Kaartverschuivingen vragen nooit iets aan Google en werkt offline.</string>
     <string name="settings_places_source_google_hint">De symbolen komen van Google. Elke kaartverschuiving stuurt je positie naar Google en er wordt niets offline getekend.</string>
     <string name="settings_places_source_both_hint">Vela\'s symbolen, plus de extra\'s van Google nadat je bent gestopt met schuiven.</string>
     <string name="settings_places_source_more">Meer info</string>
@@ -841,7 +840,6 @@
     <string name="settings_places_lookup">Aangetikte plaatsen opzoeken bij Google</string>
     <string name="settings_places_lookup_hint">Op een plaats tikken haalt de openingstijden, recensies en foto\'s bij Google op, en Vela onthoudt de koppeling zodat de volgende tik direct is. Uit = een aangetikte plaats toont alleen wat Vela\'s eigen gegevens hebben (naam, type, adres, telefoon, website) en er bereikt niets over die tik Google. Zoeken en routes gebruiken nog steeds Google.</string>
     <string name="settings_places_source_more_title">Waar Vela\'s plaatsgegevens vandaan komen</string>
-    <string name="settings_places_source_more_body">Vela\'s plaatsgegevens zijn Overture Maps, een open dataset van bedrijven die wordt onderhouden door Meta, Microsoft en anderen. Vela levert die vanuit zijn eigen GitHub-repository, dus er gaat niets over waar jij kijkt naar Meta of Google.\n\nDe gegevens komen binnen terwijl je de kaart bekijkt en worden met een regio gedownload voor offline gebruik. Waar Vela nog geen gegevens voor een gebied heeft, valt de kaart terug op Google.\n\nZoeken, plaatsdetails, openingstijden, recensies en foto\'s komen altijd van Google, welke optie je ook kiest.</string>
     <string name="settings_show_civic">Parken, scholen en openbare plaatsen</string>
     <string name="settings_show_civic_hint">De niet-zakelijke laag van plaatssymbolen. Uit toont alleen bedrijven.</string>
     <string name="settings_show_transit_stops">OV-haltes</string>
@@ -1379,7 +1377,6 @@
     <string name="welcome_cameras_avoid">Eromheen rijden</string>
     <string name="welcome_google_intro">U kunt dit later in de instellingen wijzigen, of slechts delen ervan uitschakelen.</string>
     <string name="welcome_google_on_gives">Beoordelingen, foto’s, live verkeer en Street View.</string>
-    <string name="welcome_google_on_sends">Zoekopdrachten en routes gaan naar Google, zonder account.</string>
     <string name="welcome_google_off_gives">Alleen open data. Geen beoordelingen, foto\'s of actuele verkeersinformatie.</string>
     <string name="welcome_google_off_sends">Er wordt niets naar google verstuurd.</string>
     <string name="settings_voice_mode_on">Aan</string>
