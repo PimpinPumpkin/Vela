@@ -206,8 +206,9 @@ object NavEngine {
         // …plus every whole leg after the target (durationSeconds = travel AFTER maneuver k).
         var rest = 0.0
         for (k in stepIndex until maneuvers.lastIndex) rest += maneuvers[k].durationSeconds
-        val ratio = (route.durationInTrafficSeconds ?: base) / base
-        return (approach + rest) * ratio
+        // The whole trip's time times the part of the steps' time still ahead: steps that add up to more or less than the
+        // trip (another router's) must not move the first minute off the one the sheet showed.
+        return (route.durationInTrafficSeconds ?: base) * (approach + rest) / stepDurSum
     }
 
     /** A leg boundary ([Route.legTimes]) counts as [atM] within this, or 1.5% of the line. */
@@ -307,7 +308,7 @@ object NavEngine {
             val len = b - a
             t += if (a >= atM || len <= 0.0) maneuvers[k].durationSeconds else maneuvers[k].durationSeconds * (b - atM) / len
         }
-        return t * ((route.durationInTrafficSeconds ?: base) / base)
+        return t * ((route.durationInTrafficSeconds ?: base) / maneuvers.sumOf { it.durationSeconds }) // as [remainingDuration] scales
     }
 
     /**
