@@ -173,6 +173,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         Traffic.init(this)
         TransitLayer.init(this)
         app.vela.ui.BikeShareLayer.init(this) // bike-share stations, off by default (SPEC 8)
+        app.vela.ui.TrafficCamerasLayer.init(this) // public traffic cameras, off by default (SPEC 4.9c)
+        app.vela.ui.camera.PinnedCameras.init(this) // the pinned ones collect their pictures while the layer is on
         app.vela.ui.BikeShareTrips.init(this) // bike-share trips in transit directions, off by default (SPEC 8)
         app.vela.ui.SatelliteLayer.init(this) // persisted satellite-imagery toggle
         app.vela.ui.LayersButton.init(this) // persisted show/hide of the map layers button
