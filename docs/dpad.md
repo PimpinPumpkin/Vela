@@ -125,7 +125,7 @@ the crosshair" (with the map keys in Settings > Navigation, on by default) turns
 select still taps the same point. During a drive it shows, and select works, only once the camera
 has left the car; a pan key detaches it. The point is the middle of the
 part of the map no panel covers (`MapCover`). A sheet or panel that covers the map reports its
-bounds with `Modifier.coversMap()` on its outermost element, and the search page reports the whole
+bounds with `Modifier.coversMap()` on its outermost element, and the search page in portrait reports the whole
 map with `CoversWholeMap()`. With nothing of the map visible the crosshair hides and select does
 nothing. New map chrome that covers the map reports, or the crosshair draws over it. While it shows it is
 the one crosshair: the D-pad target draws none of its own, and its "OK: move the map" pill sits
