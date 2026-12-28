@@ -6633,6 +6633,9 @@ private fun ensureLayers(style: Style, painted: Boolean) {
     // network - subclass path/bridleway - and skips footway/steps/pedestrian. Dedicated bike
     // paths (subclass cycleway) get their OWN teal layer below (Google's bike-route accent).
     if (twins && style.getLayer("vela-trails") == null && style.getLayer("road_minor") != null) {
+        // Walking and bus streets with the service roads ([serviceStreetsFilter]). Once a style: a filter lays the whole source out again.
+        for (id in listOf("road_service_track", "bridge_service_track").flatMap { listOf(it, it + "_casing") })
+            (style.getLayer(id) as? LineLayer)?.setFilter(serviceStreetsFilter(bridge = id.startsWith("bridge_")))
         val pathWidth = Expression.interpolate(
             Expression.exponential(1.4f), Expression.zoom(),
             Expression.stop(14f, 0.7f), Expression.stop(16f, 1.6f), Expression.stop(19f, 4f),

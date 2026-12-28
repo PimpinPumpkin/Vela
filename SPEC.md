@@ -8304,6 +8304,12 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 
 Trails and bike paths are 0.7 dp wide at z14, 1.6 at z16 and 4 at z19, below `road_minor`.
 
+**Walking and bus streets.** The tiles class a pedestrian street (`highway=pedestrian`) as `path` /
+`pedestrian` and a bus street as `busway` or `bus_guideway`, which no street layer of Liberty draws,
+and its dashed path layer is hidden with every sidewalk, so these streets were missing. The filter of
+`road_service_track`, `bridge_service_track` and their casings takes them in (`serviceStreetsFilter`):
+they are drawn as service roads. Streets under construction and tunnels are left as they were.
+
 Hidden Liberty layers: `landcover_wetland` and `road_area_pattern` (patterned, replaced by the
 twins), `road_path_pedestrian`, `bridge_path_pedestrian`, `bridge_path_pedestrian_casing`,
 `tunnel_path_pedestrian`, `park_outline`, and the six `*_rail_hatching` layers.
