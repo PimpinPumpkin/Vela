@@ -120,6 +120,15 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
             onCheckedChange = { app.vela.ui.Buildings3d.set(context, it) },
             hint = stringResource(R.string.settings_buildings_3d_hint),
         )
+        if (app.vela.ui.Buildings3d.on.value) {
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_buildings_3d_drive),
+                checked = app.vela.ui.BuildingsDrive3d.on.value,
+                onCheckedChange = { app.vela.ui.BuildingsDrive3d.set(context, it) },
+                hint = stringResource(R.string.settings_buildings_3d_drive_hint),
+            )
+        }
         GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_building_overlay),

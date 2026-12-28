@@ -2954,8 +2954,10 @@ fun VelaMapView(
     // tile, which a gate on visibility pays twice per tilt. It is hidden outright only with the
     // setting off and in a drive, where the car-mode strip above re-lays out the basemap in the
     // same frame anyway. A walk or a ride keeps it at opacity 0.
-    val b3dKeep = app.vela.ui.Buildings3d.on.value && !satelliteOn && !driveNavNow
-    val buildings3d = b3dKeep && !driveLive && tilted3d.value
+    // A drive keeps them with "3D buildings while driving", tilted or not: Google draws the blocks there too.
+    val driveBuildings = navMode && navDriveMode && app.vela.ui.BuildingsDrive3d.on.value
+    val b3dKeep = app.vela.ui.Buildings3d.on.value && !satelliteOn && (!driveNavNow || driveBuildings)
+    val buildings3d = b3dKeep && (driveBuildings || (!driveLive && tilted3d.value))
     LaunchedEffect(buildings3d, b3dKeep, styleRef) {
         runCatching {
             val style = styleRef ?: return@runCatching

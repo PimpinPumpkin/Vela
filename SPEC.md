@@ -8181,7 +8181,8 @@ a wall. At MapLibre's default 0.5 roofs draw about 40 percent brighter than the 
 roof stays within 1 to 3 percent of the palette color and a wall facing away from the light draws
 up to 25 percent darker.
 
-Extrusions show only with the 3D buildings setting on, satellite off, navigation off and the
+With "3D buildings while driving" (`BuildingsDrive3d`, `buildings_3d_drive`, off) a drive shows them too, tilted or
+not. Otherwise extrusions show only with the 3D buildings setting on, satellite off, navigation off and the
 camera tilted: on at `B3D_TILT_ON` (20 degrees), off below `B3D_TILT_OFF` (12). Seen straight
 down, perspective leans tall buildings over the streets beside them. The change is an opacity
 transition of `B3D_FADE_MS` (350 ms).

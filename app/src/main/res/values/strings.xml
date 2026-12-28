@@ -167,6 +167,8 @@
 
     <string name="settings_read_all_reviews">“Read all reviews” button</string>
     <string name="settings_read_all_reviews_hint">Adds a “Read all reviews” button that opens Google\'s full reviews page inside the app, with every review. Off = Vela\'s own review list only.</string>
+    <string name="settings_buildings_3d_drive">3D buildings while driving</string>
+    <string name="settings_buildings_3d_drive_hint">Keeps the raised buildings during a drive. Uses more battery.</string>
     <string name="settings_buildings_3d">3D buildings</string>
     <string name="settings_buildings_3d_hint">Raised buildings at close zoom when the map is tilted. Turning this off can make panning smoother on older phones.</string>
     <string name="settings_building_overlay">Fill missing buildings</string>
