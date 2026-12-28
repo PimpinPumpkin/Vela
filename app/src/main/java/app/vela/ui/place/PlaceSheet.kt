@@ -1367,6 +1367,11 @@ fun PlaceSheet(
                 }
             }
 
+            // Food hygiene / health inspection row (FoodInspectionUi.kt); nothing for non-food places or without a match.
+            FoodInspectionRow(place, dark, ink, dim)
+            // Safety row: one of three labels whenever the place has data (SafetyUi.kt); nothing without data.
+            SafetyPlaceRow(place, dark, ink, dim)
+
             // Popular times sit BELOW the action buttons (Google's order). Lazily
             // filled by the WebView detail fetch, so it pops in a beat after open.
             place.popularTimes?.let {
@@ -2054,6 +2059,12 @@ fun DirectionsPanel(
             }
               }
                 if (routes.isNotEmpty()) {
+                    SafetyRouteWarning(
+                        (activeRoute ?: routes.firstOrNull())?.polyline?.lastOrNull(),
+                        destinationName,
+                        dark,
+                        Modifier.padding(top = 8.dp, end = 12.dp),
+                    )
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = startClick, modifier = Modifier.weight(1f)) {

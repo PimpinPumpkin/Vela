@@ -1,0 +1,106 @@
+{
+ "establishments": [
+  {
+   "AddressLine1": "1 WHITEHALL",
+   "AddressLine2": "",
+   "AddressLine3": "LONDON",
+   "AddressLine4": "",
+   "BusinessName": "Curiosity",
+   "BusinessType": "Retailers - other",
+   "BusinessTypeID": 4613,
+   "ChangesByServerID": 0,
+   "Distance": 0.029931385602455295,
+   "FHRSID": 1986189,
+   "LocalAuthorityBusinessID": "001Nz00000xSQQfIAO",
+   "LocalAuthorityCode": "533",
+   "LocalAuthorityEmailAddress": "foodsafety@westminster.gov.uk",
+   "LocalAuthorityName": "Westminster",
+   "LocalAuthorityWebSite": "http://www.westminster.gov.uk/",
+   "NewRatingPending": false,
+   "Phone": "",
+   "PostCode": "SW1A 2DD",
+   "RatingDate": "2026-09-07T00:00:00",
+   "RatingKey": "fhrs_4_en-gb",
+   "RatingValue": "4",
+   "RightToReply": "",
+   "SchemeType": "FHRS",
+   "geocode": {
+    "longitude": "-0.1271887",
+    "latitude": "51.5071934"
+   },
+   "scores": {
+    "Hygiene": 0,
+    "Structural": 5,
+    "ConfidenceInManagement": 10
+   }
+  },
+  {
+   "AddressLine1": "SERCK HOUSE 60-61 TRAFALGAR SQUARE",
+   "AddressLine2": "",
+   "AddressLine3": "LONDON",
+   "AddressLine4": "",
+   "BusinessName": "Caffe Nero",
+   "BusinessType": "Restaurant/Cafe/Canteen",
+   "BusinessTypeID": 1,
+   "ChangesByServerID": 0,
+   "Distance": 0.031639621800997386,
+   "FHRSID": 411203,
+   "LocalAuthorityBusinessID": "00264/0060/1/002",
+   "LocalAuthorityCode": "533",
+   "LocalAuthorityEmailAddress": "foodsafety@westminster.gov.uk",
+   "LocalAuthorityName": "Westminster",
+   "LocalAuthorityWebSite": "http://www.westminster.gov.uk/",
+   "NewRatingPending": false,
+   "Phone": "",
+   "PostCode": "WC2N 5DS",
+   "RatingDate": "2026-05-14T00:00:00",
+   "RatingKey": "fhrs_5_en-gb",
+   "RatingValue": "5",
+   "RightToReply": "",
+   "SchemeType": "FHRS",
+   "geocode": {
+    "longitude": "-0.1284841",
+    "latitude": "51.507232"
+   },
+   "scores": {
+    "Hygiene": 0,
+    "Structural": 5,
+    "ConfidenceInManagement": 0
+   }
+  },
+  {
+   "AddressLine1": "49 CHARING CROSS",
+   "AddressLine2": "",
+   "AddressLine3": "LONDON",
+   "AddressLine4": "",
+   "BusinessName": "BaxterStorey - NatWest Drummonds",
+   "BusinessType": "Other catering premises",
+   "BusinessTypeID": 7841,
+   "ChangesByServerID": 0,
+   "Distance": 0.03483978934761682,
+   "FHRSID": 1942044,
+   "LocalAuthorityBusinessID": "RZG26L-E044TX-DND2B8",
+   "LocalAuthorityCode": "533",
+   "LocalAuthorityEmailAddress": "foodsafety@westminster.gov.uk",
+   "LocalAuthorityName": "Westminster",
+   "LocalAuthorityWebSite": "http://www.westminster.gov.uk/",
+   "NewRatingPending": false,
+   "Phone": "",
+   "PostCode": "SW1A 2DX",
+   "RatingDate": "2026-06-08T00:00:00",
+   "RatingKey": "fhrs_5_en-gb",
+   "RatingValue": "5",
+   "RightToReply": "",
+   "SchemeType": "FHRS",
+   "geocode": {
+    "longitude": "-0.1277629",
+    "latitude": "51.5068968"
+   },
+   "scores": {
+    "Hygiene": 0,
+    "Structural": 0,
+    "ConfidenceInManagement": 5
+   }
+  }
+ ]
+}

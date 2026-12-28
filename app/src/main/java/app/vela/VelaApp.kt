@@ -254,6 +254,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.core.data.RoutingPrefs.googleTraffic = !app.vela.ui.RouteTrafficOnTap.on.value
         app.vela.ui.HideAdult.init(this)
         app.vela.ui.HideExternalLinks.init(this)
+        app.vela.ui.place.FoodInspectionNotes.init(this)
+        app.vela.ui.place.SafetyNotes.init(this)
         app.vela.ui.GoogleFree.init(this) // "Use Vela without Google": mirrors into the :core NoGoogle flag
         app.vela.ui.Buildings3d.init(this)
         app.vela.ui.RouteTrail.init(this)
