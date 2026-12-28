@@ -2274,7 +2274,21 @@ class MapViewModel @Inject constructor(
                 status = appContext.getString(R.string.mapvm_shortcut_set, kind.label, sp.name),
             )
         }
+        exactShortcutPoint(kind, sp)
         return true
+    }
+
+    /** A suggestion gives an address only a rough point, 100 to 200 m off for a house number. An address just picked as
+     *  Home or Work is searched for once, and the shortcut moves to the house ([ShortcutPoint]). */
+    private fun exactShortcutPoint(kind: ShortcutKind, sp: SavedPlace) {
+        if (googleOff() || offlineNow() || !SavedPlace.isStreetLine(sp.name.trim())) return
+        viewModelScope.launch {
+            val hits = runCatching { dataSource.search(sp.name, sp.location).places }.getOrNull() ?: return@launch
+            val hit = ShortcutPoint.exact(hits, sp) ?: return@launch
+            val cur = shortcutStore.get(kind)?.takeIf { it.id == sp.id } ?: return@launch
+            shortcutStore.set(kind, cur.copy(lat = hit.location.lat, lng = hit.location.lng, address = cur.address ?: hit.address))
+            _state.update { it.copy(home = shortcutStore.get(ShortcutKind.HOME), work = shortcutStore.get(ShortcutKind.WORK)) }
+        }
     }
 
     /** Open the place pinned to [kind] (like tapping a saved place). */
