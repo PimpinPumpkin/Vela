@@ -108,7 +108,7 @@ object DriveAlerts {
             speedCameras = SpeedCams.on.value && SpeedCamWarn.on.value,
             plateCameras = FlockNavAlert.any,
         )
-        val limit = if (!fromCar) phoneLimitKmh else if (mode != AheadAlerts.Mode.OFF && wants.speeding) carLimit(here) else null
+        val limit = if (!fromCar) phoneLimitKmh else if (mode != AheadAlerts.Mode.OFF && wants.speeding) carLimit(here, speedMps, bearingDeg) else null
         val route = ns.route?.polyline?.takeIf { mode == AheadAlerts.Mode.ROUTED && it.size >= 2 }?.let { poly ->
             if (poly !== cumFor) { cumFor = poly; cum = RouteProjection.cumulative(poly) }
             AheadAlerts.OnRoute(poly, cum, ns.nav.traveledM)
@@ -184,7 +184,8 @@ object DriveAlerts {
     }
 
     /** The car's posted limit, the one its sign shows ([app.vela.car.CarRoadLimit]). */
-    private fun carLimit(here: LatLng): Double? = app.vela.car.CarRoadLimit.at(here)
+    private fun carLimit(here: LatLng, speedMps: Double?, bearingDeg: Double?): Double? =
+        app.vela.car.CarRoadLimit.at(here, bearingDeg, speedMps ?: 0.0)
 
     private const val TAG = "VelaAhead"
 }
