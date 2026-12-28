@@ -433,6 +433,7 @@ object RouteGeometry {
         // Steps at a node where no other road the car may take meets the route: a rename there is
         // the road's own bend ([bentRenames]).
         val curveOnly = HashSet<LatLng>()
+        val straightNodes = HashMap<LatLng, Double>() // [straightBends]
         val raw = (r["legs"]?.jsonArray ?: return null).flatMap { leg ->
             val steps: List<JsonObject> =
                 leg.jsonObject["steps"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
@@ -448,6 +449,7 @@ object RouteGeometry {
                     ?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
                     ?.also { m ->
                         if (junctionRoads(s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject)?.isEmpty() == true) curveOnly += m.location
+                        straightNode(s)?.let { straightNodes[m.location] = it }
                     }
             }
         }
@@ -473,7 +475,7 @@ object RouteGeometry {
                 maneuvers += foldVia(prev, m)
             }
         }
-        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers, curveOnly)))))))))
+        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(straightBends(poly, foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers, curveOnly)))))), straightNodes))))
         maneuvers.clear(); maneuvers.addAll(consolidated)
         if (maneuvers.size < 2) return null
         return Route(
@@ -816,6 +818,60 @@ object RouteGeometry {
                 instructionNoRoad = osrmPhrase("turn", mod, null, null, null, null),
             )
         }
+    }
+
+    /**
+     * A turn OSRM calls straight, where the line turns [straightBendDeg] degrees or more at the
+     * step ([cornerAt]), is a turn to that side: "Turn slight left onto" a street, not "Continue
+     * onto" it. OSRM reads the angle at the node itself and calls up to 40 degrees straight at some
+     * junctions, and 10 at a corner whose bend starts a few meters on. Slight under [TURN_DEG],
+     * sharp from [SHARP_TURN_DEG]. [nodes] is how far OSRM's own bearings turn at each such step,
+     * by its place: a step with none is left alone, and so is one where they turn to the other
+     * side. Run after [foldTurnLanes], which takes a straight second half of a split turn.
+     */
+    internal fun straightBends(poly: List<LatLng>, list: List<Maneuver>, nodes: Map<LatLng, Double>): List<Maneuver> {
+        if (poly.size < 2 || nodes.isEmpty() || !straightBend()) return list
+        val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+        val least = straightBendDeg()
+        var along = 0.0
+        return list.map { m ->
+            val here = along
+            along += m.distanceMeters
+            val node = if (m.type == ManeuverType.STRAIGHT) nodes[m.location] else null
+            val bend = (if (node != null) cornerAt(poly, cum, here) else null) ?: return@map m
+            if (kotlin.math.abs(bend) < least || node!! * bend < 0) return@map m
+            val side = if (bend > 0) "right" else "left"
+            val mod = when {
+                kotlin.math.abs(bend) >= SHARP_TURN_DEG -> "sharp $side"
+                kotlin.math.abs(bend) >= TURN_DEG -> side
+                else -> "slight $side"
+            }
+            m.copy(
+                type = osrmType("turn", mod),
+                instruction = osrmPhrase("turn", mod, m.road, null, null, null),
+                instructionNoRoad = osrmPhrase("turn", mod, null, null, null, null),
+            )
+        }
+    }
+
+    /** From this many degrees a turn is said without "slight" ([straightBends], `LineNamer.classify`). */
+    const val TURN_DEG = 55.0
+    /** Google words a corner where the line turns 27 degrees or more as a turn, and one of 19 or
+     *  less as "Continue onto", or gives it no step. */
+    const val STRAIGHT_BEND_DEG = 25.0
+
+    private fun isFerry(s: JsonObject): Boolean = s["mode"]?.jsonPrimitive?.contentOrNull == "ferry" ||
+        s["intersections"]?.jsonArray?.any { i -> i.jsonObject["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "ferry" } == true } == true
+
+    /** How far OSRM's own bearings turn at step [s] when it is a "turn" or "end of road" it calls
+     *  straight, else null. */
+    private fun straightNode(s: JsonObject): Double? {
+        val man = s["maneuver"]?.jsonObject ?: return null
+        val type = man["type"]?.jsonPrimitive?.contentOrNull
+        if ((type != "turn" && type != "end of road") || man["modifier"]?.jsonPrimitive?.contentOrNull != "straight" || isFerry(s)) return null
+        val before = man["bearing_before"]?.jsonPrimitive?.doubleOrNull ?: return 0.0
+        val after = man["bearing_after"]?.jsonPrimitive?.doubleOrNull ?: return 0.0
+        return bearingDelta(before, after)
     }
 
     /** The most the line turns within [RENAME_TURN_REACH_M] of [at] meters along it, signed
@@ -1699,8 +1755,7 @@ object RouteGeometry {
         // A ferry leg: the foot profile marks it with mode "ferry", the bicycle profile with the
         // intersection class "ferry" (its mode there is "pushing bike"). It is said as such, not as
         // a turn onto the ferry's name.
-        val ferry = s["mode"]?.jsonPrimitive?.contentOrNull == "ferry" ||
-            s["intersections"]?.jsonArray?.any { i -> i.jsonObject["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "ferry" } == true } == true
+        val ferry = isFerry(s)
         val motorway = s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject?.get("classes")?.jsonArray
             ?.any { it.jsonPrimitive.contentOrNull == "motorway" } == true
         val prevType = prev?.get("maneuver")?.jsonObject?.get("type")?.jsonPrimitive?.contentOrNull
@@ -1915,6 +1970,14 @@ object RouteGeometry {
         if (inAt !in bearings.indices || outAt !in bearings.indices) return null
         return bearings.indices.filter { k -> k != inAt && k != outAt }.map { bearings[it] }
     }
+
+    /** Dial `straightBend` (on): a turn OSRM calls straight takes the side the line turns to
+     *  ([straightBends]). */
+    internal fun straightBend(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("straightBend", 1.0) >= 0.5
+
+    /** Dial `straightBendDeg` ([STRAIGHT_BEND_DEG], 15 to 55): the least the line turns at such a step. */
+    internal fun straightBendDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("straightBendDeg", STRAIGHT_BEND_DEG).coerceIn(15.0, 55.0)
 
     /** Dial `renameCurveOnly` (on): a rename where no other road meets the route stays a rename,
      *  however the road bends there ([bentRenames], `ValhallaRouter.carRenameBend`). */

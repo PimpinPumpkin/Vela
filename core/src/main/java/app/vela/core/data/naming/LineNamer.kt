@@ -602,7 +602,7 @@ object LineNamer {
         return when {
             abs(a) >= 165.0 -> ManeuverType.UTURN to "uturn"
             abs(a) >= app.vela.core.data.RouteGeometry.SHARP_TURN_DEG -> (if (r) ManeuverType.SHARP_RIGHT else ManeuverType.SHARP_LEFT) to "sharp $side"
-            abs(a) >= 55.0 -> (if (r) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT) to side
+            abs(a) >= app.vela.core.data.RouteGeometry.TURN_DEG -> (if (r) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT) to side
             else -> (if (r) ManeuverType.SLIGHT_RIGHT else ManeuverType.SLIGHT_LEFT) to "slight $side"
         }
     }

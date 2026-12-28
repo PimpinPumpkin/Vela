@@ -441,6 +441,12 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Steps and names
 
+- A corner the open router calls straight is a turn to the side the line bends, "Turn slight left
+  onto" and not "Continue onto" (SPEC 4.2, dials `straightBend`, `straightBendDeg`): unit tests, the
+  naming study on the stored Google lines (one step changes, a right turn in San Francisco that was
+  "Continue onto") and a trip in Porta Westfalica on a phone, its step list and turn card. Not yet
+  heard on a drive: listen for the turn where a street ends at another at a shallow angle, and for a
+  slight turn said on a street that only curves.
 - Past an on-ramp, the pill names the freeway and Google's keep on it says "Keep right to stay on
   I 80" (SPEC 4.2, dial `seamRoad`): unit tests. Not yet heard on a drive: join a freeway where
   Google says to keep to one side further on, and look for the road's name on the card.

@@ -2055,6 +2055,17 @@ no steps.
   onto Park Presidio Bypass Drive in San Francisco, where Google says "Stay on CA-1 N" and has
   no step). Any other "turn straight" stays a spoken STRAIGHT, and a ferry stays a ferry.
   `SameRouteStraightTest`.
+- `RouteGeometry.straightBends`: any other "turn straight" or "end of road" straight takes the
+  side the line turns to when it turns `STRAIGHT_BEND_DEG` (25) degrees or more within 10 m of the
+  step (`cornerAt`, the reach `bentRenames` uses). It runs after `foldTurnLanes`, which joins a
+  turn split in two only while its second half is straight. Slight under `TURN_DEG` (55, the same as
+  `LineNamer.classify`), plain from there and sharp from `SHARP_TURN_DEG`. OSRM reads the angle at
+  the node, calls 39 degrees straight where a street ends at another, and 22 where the line turns
+  72. It stays straight where OSRM's own bearings turn to the other side. Of 2,093 OSRM steps on
+  144 random trips (Davis, Sacramento, San Francisco, Dover, DC, Minden, Berlin, Paris, London),
+  43 were turns called straight, 15 corners of them bending 27 degrees or more. Google said a turn at
+  the 11 of those where its directions went the same way, and "Continue onto" or nothing at the four
+  such corners bending 19 or less. Dials `straightBend`, `straightBendDeg`. `StraightBendTest`.
 - `RouteGeometry.joinReclass`: a "turn" that is slight or straight, right after a ramp or a fork,
   onto the route number the ramp's sign named (whole words: "I 5" is not "I 580") or onto a
   numbered road OSRM classes as motorway, is a "merge". OSRM labels some freeway connectors'
@@ -13306,6 +13317,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestFromYou` | 1 | switch | remote+adb | `MapAskDials.kt` | suggestions look around the user within 50 km of the view (`SuggestFrom`, 5.6); 0 looks around the view |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `suggestNamesake` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a far place named for the typed chain (a stadium, an arena) lists below the chain's near branches (5.6, Suggestions and addresses); 0 keeps Google's order |
+| `straightBend` | 1 | switch | remote+adb | `RouteGeometry.kt` | a turn the open router calls straight takes the side the line turns to there (4.2); 0 says "Continue onto" |
+| `straightBendDeg` | 25 (`RouteGeometry.STRAIGHT_BEND_DEG`) | 15 to 55 | remote+adb | `RouteGeometry.kt` | degrees the line must turn at such a step to be said as a turn (4.2) |
 | `suggestNearest` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's near autocomplete rows go by distance (5.6, Suggestions and addresses); 0 keeps Google's order among them |
 | `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
 | `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |

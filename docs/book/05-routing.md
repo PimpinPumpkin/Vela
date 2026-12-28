@@ -233,6 +233,12 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
   does, the road only bends and takes a new name, and it stays a rename: Google writes "X turns
   slightly left and becomes Y" and says no turn. A nameless slip lane followed by "straight onto"
   a street is one turn onto that street, as Google says it.
+- OSRM also calls some real corners a "turn straight": 39 degrees where a street ends at another,
+  or a corner whose bend starts a few meters past the node. Where its line turns 25 degrees or more
+  within 10 m of such a step, Vela says "Turn slight left" (a plain turn from 55 degrees), not
+  "Continue onto". Google words those corners as turns, and the ones under 20 degrees as "Continue
+  onto". It is read after the split turns below are joined, since a slip lane's second half is
+  "straight" too.
 - OSRM counts a street as one name when only a compass word at its start or end changes ("West
   Covell Boulevard" to "East Covell Boulevard"), and where that street bends at a junction it
   can say "continue slight left". When the line turns less than 45 degrees there, no road the
