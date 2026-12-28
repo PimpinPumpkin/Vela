@@ -1766,4 +1766,9 @@
     <string name="trip_shortcut_themed">Khớp biểu tượng theo chủ đề</string>
     <string name="settings_theme_amoled_for_dark">Đen AMOLED cho giao diện tối</string>
     <string name="settings_theme_amoled_for_dark_hint">Khi ứng dụng hoặc bản đồ tự chuyển sang tối, theo hệ thống, lúc hoàng hôn hoặc khi lái xe ban đêm, nó dùng màu đen thật thay vì xám đậm.</string>
+    <string name="place_at_this_place">Tại địa điểm này</string>
+    <string name="nav_gps_precise">Bật vị trí chính xác</string>
+    <string name="nav_gps_off">Bật định vị</string>
+    <string name="settings_voice_bluetooth">Phát giọng nói qua Bluetooth</string>
+    <string name="settings_voice_bluetooth_hint">Tắt, chỉ đường phát từ điện thoại khi ô tô hoặc tai nghe được kết nối qua Bluetooth. Cuộc gọi và Android Auto không bị ảnh hưởng.</string>
 </resources>

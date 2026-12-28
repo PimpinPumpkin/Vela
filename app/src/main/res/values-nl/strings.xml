@@ -1803,4 +1803,6 @@
     <string name="place_at_this_place">Op deze plek</string>
     <string name="settings_voice_bluetooth">Stem afspelen via Bluetooth</string>
     <string name="settings_voice_bluetooth_hint">Uit, de aanwijzingen wordt afgespeeld vanaf de telefoon terwijl een auto of headset is aangesloten via Bluetooth. Oproepen en Android Auto worden niet beïnvloed.</string>
+    <string name="nav_gps_precise">Exacte locatie inschakelen</string>
+    <string name="nav_gps_off">Locatie inschakelen</string>
 </resources>

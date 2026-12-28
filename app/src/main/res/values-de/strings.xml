@@ -1658,4 +1658,15 @@
     <string name="settings_location_test_hint">Zeichnet jede Positionsbestimmung, jeden Schritt und die Position des Punktes für den von Ihnen gewählten Zeitraum auf und stoppt dann. Jeder Test wird als neuer Eintrag in der untenstehenden Liste gespeichert und kann geteilt werden.</string>
     <string name="settings_region_updates_metered_wifi">WLAN mit Datenvolumen einbeziehen</string>
     <string name="settings_region_updates_metered_wifi_hint">Außerdem gibt es eine Aktualisierung bezüglich WLAN-Verbindungen, die als „mit Datenvolumen begrenzt“ gekennzeichnet sind, wie beispielsweise der Hotspot eines Smartphones.</string>
+    <string name="mapvm_google_refused">Google beantwortet derzeit keine Suchanfragen. Versuchen Sie es in einer Minute erneut.</string>
+    <string name="mapvm_google_refused_open">Google liefert derzeit keine Suchergebnisse. Diese Ergebnisse stammen aus öffentlich zugänglichen Kartendaten.</string>
+    <string name="mapvm_google_refused_none">Google liefert derzeit keine Suchergebnisse, und in den offenen Kartendaten gibt es nichts zu „%1$s“.</string>
+    <string name="navservice_car_title">Mit Ihrem Auto verbunden</string>
+    <string name="navservice_car_all_time">Erlaube den Zugriff auf den Standort jederzeit, damit die Kartenfunktion im Auto auch dann funktioniert, wenn das Smartphone gesperrt ist.</string>
+    <string name="navservice_car_all_time_action">Zulassen</string>
+    <string name="car_all_time_title">Standort immer zulassen?</string>
+    <string name="car_all_time_body">Wenn Ihr Auto eine Verbindung herstellt, während das Smartphone gesperrt ist, erlaubt Android Vela nur dann den Zugriff auf Ihren Standort, wenn dies jederzeit gestattet ist. Wählen Sie auf dem nächsten Bildschirm „Immer zulassen“ aus.</string>
+    <string name="car_all_time_continue">Weiter</string>
+    <string name="car_all_time_denied">Ohne diese Funktion kann die Autokarte Ihren Standort nicht ermitteln, wenn das Auto eine Verbindung herstellt, während das Smartphone gesperrt ist.</string>
+    <string name="car_home_unset">Legen Sie zunächst auf Ihrem Smartphone „Startseite“ fest</string>
 </resources>
