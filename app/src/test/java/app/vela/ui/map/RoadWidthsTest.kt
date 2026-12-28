@@ -64,4 +64,48 @@ class RoadWidthsTest {
             assertEquals(RoadWidths.expInterp(RoadWidths.BASE.getValue(cls).first, z), RoadWidths.fill(cls, z, 0.0), 1e-9)
         }
     }
+
+    /** Up close the pavement and its 2 m of sidewalk a side cover the map's own road line. */
+    @Test fun `the road line under the pavement does not show beside it`() {
+        val narrowest = mapOf( // two-way, one-way
+            "minor" to listOf(mapOf("highway" to "unclassified"), mapOf("highway" to "unclassified", "oneway" to "yes")),
+            "secondary_tertiary" to listOf(mapOf("highway" to "tertiary"), mapOf("highway" to "tertiary", "oneway" to "yes")),
+            "trunk_primary" to listOf(mapOf("highway" to "primary", "lanes" to "2"), mapOf("highway" to "primary", "lanes" to "2", "oneway" to "yes")),
+        )
+        for ((cls, ways) in narrowest) for ((i, tags) in ways.withIndex()) {
+            val map = (if (i == 1) RoadWidths.ONEWAY_WIDTH_M[cls] else null) ?: m(cls)
+            assertTrue("$cls $tags", RoadWidths.underPavement(cls, i == 1, map, 17.0) <= app.vela.core.roadsurface.PavementWidths.widthM(tags) + 4.0)
+            assertEquals("the map's own width where there is no pavement yet", map, RoadWidths.underPavement(cls, i == 1, map, 16.5), 1e-9)
+        }
+        assertEquals(m("motorway"), RoadWidths.underPavement("motorway", false, m("motorway"), 18.0), 0.0)
+    }
+
+    /** Seen flat, a drive's streets are wider than the browse map's, in the same order; freeways, ramps and service roads are the same. */
+    @Test fun `a drive's streets are wider and keep their order`() {
+        for (oneway in listOf(false, true)) {
+            for (cls in RoadWidths.BASE.keys) {
+                val browse = RoadWidths.meters(cls, oneway, drive = false); val drive = RoadWidths.meters(cls, oneway, drive = true)
+                if (cls in RoadWidths.DRIVE_WIDTH_M) assertTrue("$cls $oneway", drive in browse * 1.05..browse * 1.55) else assertEquals(cls, browse, drive, 0.0)
+            }
+            assertTrue(RoadWidths.meters("secondary_tertiary", oneway, true) < RoadWidths.meters("trunk_primary", oneway, true))
+        }
+        assertEquals(RoadWidths.WIDTH_M.getValue("minor"), RoadWidths.meters("minor", true, false), 0.0) // a one-way local street is a whole street
+    }
+
+    /** Outside the US, flat-drive street widths scale by country while browse widths, freeways, ramps and service roads stay unchanged. */
+    @Test fun `flat-drive widths scale by country`() {
+        assertEquals(1.0, RoadWidths.driveCountryScale(null), 0.0)
+        assertEquals(1.0, RoadWidths.driveCountryScale("XX"), 0.0)
+        assertEquals(1.0, RoadWidths.driveCountryScale("US"), 0.0)
+        for (cc in listOf("AU", "CA", "DE", "FR", "GB", "NL")) assertEquals(cc, 0.67, RoadWidths.driveCountryScale(cc), 0.0)
+        for (cc in listOf("IT", "ES", "JP")) assertEquals(cc, 0.47, RoadWidths.driveCountryScale(cc), 0.0)
+        for (cc in listOf("US", "DE", "JP")) {
+            val k = RoadWidths.driveCountryScale(cc)
+            assertEquals(20.0 * k, RoadWidths.meters("secondary_tertiary", false, drive = true, country = cc), 1e-9)
+            assertEquals(RoadWidths.meters("secondary_tertiary", false, drive = false), RoadWidths.meters("secondary_tertiary", false, drive = false, country = cc), 0.0)
+            assertEquals(RoadWidths.meters("motorway", false, drive = false), RoadWidths.meters("motorway", false, drive = true, country = cc), 0.0)
+            assertTrue(RoadWidths.meters("minor", false, true, cc) < RoadWidths.meters("secondary_tertiary", false, true, cc))
+            assertTrue(RoadWidths.meters("secondary_tertiary", false, true, cc) < RoadWidths.meters("trunk_primary", false, true, cc))
+        }
+    }
 }
