@@ -43,7 +43,11 @@ address, phone, website or hours copies it.
 
 The photo strip at the top of the sheet asks Google for each photo at its tile's size, about
 540 px wide on a phone, where the gallery reply's own size is 1024. A full-screen photo loads at
-1280. The image loader gives each photo 45 s, and a photo that still fails, on a slow or dropped
+1280. Addresses, dropped pins, and transit stops that have no gallery photos show a large
+rectilinear Street View still (`StreetViewTiles.still`, gated by `StopStill`, offline, "Use Vela
+without Google", "Load photos", "Load photos only when I tap", and low-data mode) above the action
+pills for addresses and pins, or under the departure board for transit stops; tapping it opens
+Street View. The image loader gives each photo 45 s, and a photo that still fails, on a slow or dropped
 link, is asked for again twice, about 4 and 12 seconds later
 ([SPEC 3.7](../../SPEC.md#37-hidden-webview-scrapes)).
 

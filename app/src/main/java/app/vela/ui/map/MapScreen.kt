@@ -2034,6 +2034,8 @@ fun MapScreen(
                 onToggleSave = vm::toggleSave,
                 onDirections = vm::routeToSelected,
                 onStartNavigation = { vm.startNavToSelected() },
+                streetViewStill = state.streetViewStill?.takeIf { it.first == state.selected?.id }?.second,
+                streetViewStillComing = state.streetViewStill?.let { it.first == state.selected?.id && it.second == null } == true,
                 onStreetView = { vm.openStreetView(state.selected!!) },
                 onOpenPlace = vm::selectPlace,
                 onOpenSimilar = vm::openSimilar,

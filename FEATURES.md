@@ -90,6 +90,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   UK station's last report is.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
   above the place card shows the view, or a 360° button to open it when there is no picture.
+  Addresses, dropped pins, and transit stops with no gallery photos also show a large rectilinear
+  Street View still on the place sheet (under departures on a stop page) that opens Street View
+  on tap.
 - "Show reviews" and "Load photos" turn those off. "Load reviews only when I tap" and "Load photos
   only when I tap" defer them.
 - "Wait for popular times" and "Load all photos and reviews" trade more Google requests for fuller

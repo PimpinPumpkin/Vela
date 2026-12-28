@@ -75,7 +75,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Transit directions | Google's transit page; Transitous' planner (`/api/v1/plan`) when Google is off, answers nothing, or answers with walking only | Yes, unless Google is off | No |
 | Bike-share stations | Transitous (`/api/v1/rentals`, the operators' GBFS feeds), behind a layer that is off by default (section 8) | No | No |
 | Bike-share trips | Transitous' planner (`/api/v1/plan` with `RENTAL`), behind the Bike tab's "Bike share" chip, off by default (section 8) | No | No |
-| Street View | Google keyless pano metadata and tiles, rendered in-app | Yes | Viewed panoramas |
+| Street View | Google keyless pano metadata and tiles, rendered in-app (sphere viewer, thumbnail preview, and rectilinear still via `StreetViewTiles.still` on address, dropped pin, and transit stop sheets without photos when `StopStill.wanted` is true) | Yes | Viewed panoramas |
 | Reverse geocoding (pins, house-number and building taps) | The phone's earlier answers, then Google's dropped-pin lookup, the downloaded address packs, and Nominatim (3.1) | Yes, unless Google is off or the phone already has the answer | Earlier answers and the address packs; with neither the pin reads "Dropped pin" |
 
 ---

@@ -328,6 +328,8 @@ data class MapUiState(
     val streetView: app.vela.core.model.StreetViewPano? = null,
     val streetViewBitmap: android.graphics.Bitmap? = null,
     val streetViewLoading: Boolean = false,
+    /** Rectilinear Street View still shown on address, pin, and transit stop sheets (`placeId to bitmap`; no bitmap = on its way, the sheet keeps its room). */
+    val streetViewStill: Pair<String, android.graphics.Bitmap?>? = null,
     // The date currently DISPLAYED (may differ from the base pano's when time-traveling), and
     // whether that's a historical capture (hides the walk arrows - you look around history, you
     // don't walk it).
@@ -689,6 +691,16 @@ class MapViewModel @Inject constructor(
             _state.map { it.activeRoute?.roadNamesLatin.orEmpty() }
                 .distinctUntilChanged { a, b -> a === b }
                 .collect { onRouteRoadLatin(it) }
+        }
+        // Large Street View still for addresses, dropped pins, and transit stops with no gallery photos.
+        viewModelScope.launch {
+            _state.map { s ->
+                s.selected?.takeIf { p ->
+                    val resolvingNonAddress = s.tapResolvingFor == p.id && !p.id.startsWith("pin:") && !p.id.startsWith("addr:")
+                    !resolvingNonAddress &&
+                        app.vela.ui.place.StopStill.wanted(p.category, p.photoUrls.isNotEmpty(), p.id, s.navigating)
+                }?.let { p -> p.id to Triple(p.svPanoId, p.svYawDeg, p.location) }
+            }.distinctUntilChanged().collect { loadStreetViewStill(it) }
         }
         // The drive's opening line is synthesized while its route preview is up (settled for
         // 1.5 s), so Start plays it instead of synthesizing during the fly-in: two voice threads
@@ -4734,6 +4746,54 @@ class MapViewModel @Inject constructor(
 
     private var streetViewJob: kotlinx.coroutines.Job? = null
 
+    @Volatile private var svStillJob: kotlinx.coroutines.Job? = null
+
+    private fun loadStreetViewStill(want: Pair<String, Triple<String?, Double?, LatLng>>?) {
+        svStillJob?.cancel()
+        if (_state.value.streetViewStill != null && _state.value.streetViewStill?.first != want?.first) {
+            _state.update { it.copy(streetViewStill = null) }
+        }
+        if (want == null || googleOff() || !app.vela.ui.LoadPhotos.on.value || app.vela.ui.PhotosOnTap.on.value || app.vela.core.data.LowDataMode.enabled) {
+            if (_state.value.streetViewStill?.second == null) _state.update { it.copy(streetViewStill = null) }
+            return
+        }
+        if (_state.value.streetViewStill?.let { it.first == want.first && it.second != null } == true) return
+        _state.update { it.copy(streetViewStill = want.first to null) }
+        fun none() = _state.update { if (it.streetViewStill?.let { s -> s.first == want.first && s.second == null } == true) it.copy(streetViewStill = null) else it }
+        svStillJob = viewModelScope.launch {
+            val (panoId, yaw, at) = want.second
+            val street = _state.value.selected?.takeIf { it.id == want.first }?.let(::svStreet)
+            val pano = try {
+                withContext(Dispatchers.IO) {
+                    panoId?.let { dataSource.streetViewByPano(it) }
+                        ?: dataSource.streetView(at, preferStreet = street)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: run { none(); return@launch }
+            val facing = app.vela.ui.place.StopStill.facingDeg(
+                panoAt = LatLng(pano.lat, pano.lng),
+                panoHeadingDeg = pano.headingDeg,
+                target = at,
+                hintPanoId = panoId,
+                resolvedPanoId = pano.panoId,
+                hintYawDeg = yaw,
+            )
+            val bmp = try {
+                withContext(Dispatchers.Default) {
+                    app.vela.streetview.StreetViewTiles.still(dataSource, pano, facing)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: run { none(); return@launch }
+            _state.update { s -> if (s.selected?.id == want.first) s.copy(streetViewStill = want.first to bmp) else s }
+        }
+    }
+
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
      *  viewer. Two-stage state so the viewer can show a spinner while tiles load. */
@@ -5821,6 +5881,7 @@ class MapViewModel @Inject constructor(
         _state.update {
             it.copy(
                 selected = null, placesHere = emptyList(), reviews = emptyList(), reviewsLoading = false, reviewsFound = 0, loadingDetails = false,
+                streetViewStill = null,
                 routes = emptyList(), activeRoute = null, directionsOpen = false, flockOnRoute = emptyList(),
                 transit = emptyList(), transitLoading = false,
                 showSteps = false, previewStepIndex = null,
