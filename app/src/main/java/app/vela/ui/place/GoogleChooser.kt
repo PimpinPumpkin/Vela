@@ -1,13 +1,11 @@
 package app.vela.ui.place
 
 import app.vela.ui.icons.Sym
+import app.vela.ui.motion.VelaMotion
 import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.calculateTargetValue
-import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -148,38 +146,34 @@ fun GoogleStyleDirectionsPanel(
     var downPull by remember { mutableStateOf(0f) }
     val bodyMax = (LocalConfiguration.current.screenHeightDp * 0.58f).let { cap -> bodyMaxDp?.let { minOf(cap, it) } ?: cap }
     val bodyH = remember { Animatable(0f) }
-    val settleSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
-    val decay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
+    val dragFrom = remember { floatArrayOf(Float.NaN) } // the height this drag began at, NaN between drags
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val bodyScroll = rememberScrollState()
     LaunchedEffect(collapsed.value) {
         onCollapsedChange(collapsed.value)
         val target = if (collapsed.value) 0f else bodyMax
-        if (bodyH.targetValue != target) bodyH.animateTo(target, settleSpec)
+        if (bodyH.targetValue != target) bodyH.ride(target, VelaMotion.STEP_MS)
     }
     fun dragBy(dyPx: Float) {
         val dyDp = with(density) { dyPx.toDp().value }
         if (minimized.value) { downPull += dyDp; return }
+        if (dragFrom[0].isNaN()) dragFrom[0] = bodyH.value
         if (bodyH.value <= 0f && dyDp > 0f) downPull += dyDp else if (dyDp < 0f) downPull = 0f
         scope.launch { bodyH.snapTo((bodyH.value - dyDp).coerceIn(0f, bodyMax)) }
     }
     fun settle(velocityPxPerSec: Float) {
         val vDp = with(density) { velocityPxPerSec.toDp().value }
         val pulled = downPull; downPull = 0f
+        val from = dragFrom[0]; dragFrom[0] = Float.NaN
         if (minimized.value) {
-            if (vDp < -FLING_COMMIT_DPS || pulled < -40f) minimized.value = false
+            if (vDp < -VelaMotion.THROW_DPS || pulled < -40f) minimized.value = false
             return
         }
-        if (bodyH.value <= 0f && (vDp > FLING_COMMIT_DPS || pulled > 40f)) { minimized.value = true; return }
-        val naturalEnd = decay.calculateTargetValue(bodyH.value, -vDp)
-        val target = when {
-            vDp < -FLING_COMMIT_DPS -> bodyMax
-            vDp > FLING_COMMIT_DPS -> 0f
-            else -> if (kotlin.math.abs(naturalEnd) < kotlin.math.abs(bodyMax - naturalEnd)) 0f else bodyMax
-        }
+        if (bodyH.value <= 0f && (vDp > VelaMotion.THROW_DPS || pulled > 40f)) { minimized.value = true; return }
+        val target = sheetSettleTarget(listOf(0f, bodyMax), from, bodyH.value, vDp)
         scope.launch {
-            bodyH.animateTo(target, settleSpec, initialVelocity = -vDp)
+            bodyH.ride(target)
             collapsed.value = target == 0f
         }
     }
@@ -202,7 +196,7 @@ fun GoogleStyleDirectionsPanel(
         if (minimizeTick == seenTick) return@LaunchedEffect
         seenTick = minimizeTick
         if (collapsed.value) { minimized.value = true; return@LaunchedEffect }
-        bodyH.animateTo(0f, settleSpec)
+        bodyH.animateTo(0f, VelaMotion.MAP_DROP)
         collapsed.value = true
     }
 

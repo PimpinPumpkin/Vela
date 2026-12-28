@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.graphicsLayer
+import app.vela.ui.motion.VelaMotion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
@@ -62,10 +63,10 @@ internal fun <T> SheetTransition(
             val to = held[this.targetState]
             val animate = enabled && from != null && to != null && animateChange(from.content, to.content)
             val enter = if (animate && to?.let { animateContent(it.content) } == true) {
-                slideInVertically(tween(250)) { it }
+                slideInVertically(tween(VelaMotion.STEP_MS, easing = VelaMotion.QUINTIC)) { it }
             } else EnterTransition.None
             val exit = if (animate && from?.let { !it.gesture.committed && animateContent(it.content) } == true) {
-                slideOutVertically(tween(200)) { it }
+                slideOutVertically(tween(VelaMotion.SHEET_FALL_MS, easing = VelaMotion.SHEET_FALL_EASING)) { it }
             } else ExitTransition.None
             (enter togetherWith exit).using(sizeTransform = null)
         },
@@ -100,7 +101,7 @@ internal fun <T> SheetTransition(
             progress = events.map { it.progress },
             update = { if (enabled) gesture.fraction.snapTo(it) },
             commit = {
-                if (enabled) gesture.fraction.animateTo(1f, tween(160))
+                if (enabled) gesture.fraction.animateTo(1f, tween(VelaMotion.STEP_MS, easing = VelaMotion.QUINTIC))
                 // An external navigation event may have replaced the sheet during the gesture.
                 val close = latestBack
                 if (latestKey == key && close != null) {
@@ -111,7 +112,7 @@ internal fun <T> SheetTransition(
                 }
             },
             cancel = {
-                gesture.resetJob = scope.launch { gesture.fraction.animateTo(0f, tween(180)) }
+                gesture.resetJob = scope.launch { gesture.fraction.animateTo(0f, tween(VelaMotion.STEP_MS, easing = VelaMotion.QUINTIC)) }
             },
         )
     }
