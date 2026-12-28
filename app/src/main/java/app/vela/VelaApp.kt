@@ -196,6 +196,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.BridgeAlert.init(this) // bridge openings on the route in the Netherlands, on by default
         app.vela.ui.TollOption.init(this) // a no-toll route beside the others when the fastest may have tolls, on by default
         app.vela.ui.TollTransponder.init(this) // a toll shown on a route leaves out the no-transponder fee, off by default
+        app.vela.ui.EngineType.init(this) // which engine the chooser's fuel estimate is for, gas by default
         app.vela.ui.TollWarning.init(this) // Start asks before a drive with tolls (issue #909), off by default
         app.vela.ui.GooglePinLookup.init(this) // a dropped pin's address from Google, on by default
         app.vela.ui.BikeSafe.init(this) // bike routes prefer lanes and quiet streets (issue #401), on by default
