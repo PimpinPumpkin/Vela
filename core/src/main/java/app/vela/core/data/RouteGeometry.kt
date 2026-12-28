@@ -483,7 +483,7 @@ object RouteGeometry {
             distanceMeters = dist,
             durationSeconds = dur,
             durationInTrafficSeconds = null, // filled by the Google traffic overlay
-            summary = maneuvers.filter { it.road != null }.maxByOrNull { it.distanceMeters }?.road,
+            summary = app.vela.core.nav.ViaRoads.of(maneuvers),
             diverges = r["legs"]?.jsonArray?.flatMap { leg ->
                 leg.jsonObject["steps"]?.jsonArray?.flatMap { divergesOf(it.jsonObject) }.orEmpty()
             }.orEmpty(),

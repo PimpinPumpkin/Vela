@@ -5101,6 +5101,8 @@ class MapViewModel @Inject constructor(
             val sel = st.selected
             if (sel?.id != p.id) st else st.copy(
                 selected = sel.copy(
+                    // The full name over a row's short one. A saved place keeps the name it was saved under.
+                    name = app.vela.core.model.PlaceNaming.fuller(sel.name, d.name)?.takeIf { _ -> st.saved.none { s -> s.id == sel.id } } ?: sel.name,
                     popularTimes = sel.popularTimes ?: d.popularTimes,
                     editorialSummary = sel.editorialSummary ?: d.editorialSummary,
                     ownerDescription = sel.ownerDescription ?: d.ownerDescription,

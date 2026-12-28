@@ -58,6 +58,7 @@ object PopularTimesParser {
 
         val details = PlaceDetails(
             popularTimes = popularTimes,
+            name = matched?.name,
             editorialSummary = place?.editorialSummary,
             ownerDescription = place?.ownerDescription,
             // Backfill the fields a summary node drops (review count, full hours, address, …) —
