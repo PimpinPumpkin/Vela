@@ -5282,8 +5282,9 @@ for far tiles (4.7b, Tile level of detail) and the heat cap.
 - **Moved or zoomed by hand** (a pan, the step list, a pinch) a drive's map reads like Google
   Maps' (`HandNames.kt`, counted on Google Maps 26.44 in Davis and San Francisco). Parks show
   among the places. From MapLibre zoom 14 in, the name bubbles stay; farther out they go and
-  neighborhood names and road shields show. Street names are short ("E 8th St"), 11 dp in the
-  app's face, each street once or twice, the second across the route, never on the route, none
+  road shields show. Neighborhood and quarter names show below zoom 15, and the basemap's park
+  names (`poi` class park) from 14, where its tiles carry them. Dial `driveHandNames` 0 keeps
+  the quiet map. Street names are short ("E 8th St"), 11 dp in the app's face, each street once or twice, the second across the route, never on the route, none
   over another, over a place's name or under the drive's buttons: from zoom 14.5 in only trunk,
   primary and secondary streets (9 names at most), from 13.5 to 14.5 every named street, those by
   the route first (18), farther out the main ones (13).
@@ -12792,6 +12793,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `driveCameraMaxS` | 600 | 0 to 3600 | remote+adb | `DriveOptions.kt` | the most seconds a Drive options camera replan's pick may add over the fastest answer (4.4, Drive options) |
 | `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
 | `driveCameraShare` | 0.25 | 0 to 1 | remote+adb | `DriveOptions.kt` | the most a Drive options camera replan's pick may add, as a share of the fastest answer's time; the lesser of this and `driveCameraMaxS` counts |
+| `driveHandNames` | 1 | switch | remote+adb | `VelaMapView.kt` | a drive's map moved by hand writes some street, neighborhood and park names (4.9, `HandNames.kt`); 0 keeps the drive's quiet map |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
 | `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
 | `exitEarlyM` | 3200 (`EXIT_EARLY_M`) | 1600 to 5000 | remote+adb | `VoiceDials.kt` | meters before the exit the two-mile line is said |

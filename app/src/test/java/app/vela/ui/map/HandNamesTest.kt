@@ -57,4 +57,30 @@ class HandNamesTest {
         val near = NamedStreet("9th St", 4, listOf(listOf(250f to 900f, 330f to 900f)))
         assertEquals("9th St", placeNames(listOf(far, near), route, 8f, 300f, 712f, 1300f, 1, 1.75f, nearFirst = true).single().name)
     }
+
+    @Test fun `screen projector round-trips a tilted rotated view`() {
+        // Simulated trapezoidal perspective (tilted ground plane over Davis).
+        val ground = arrayOf(
+            38.555 to -121.755,
+            38.556 to -121.730,
+            38.540 to -121.752,
+            38.541 to -121.733,
+        )
+        val screen = arrayOf(
+            144f to 320f,
+            576f to 320f,
+            144f to 1280f,
+            576f to 1280f,
+        )
+        val proj = ScreenProjector.fit(ground, screen)!!
+        for (i in ground.indices) {
+            val (sx, sy) = proj.toScreen(ground[i].first, ground[i].second)!!
+            assertEquals(screen[i].first, sx, 0.05f)
+            assertEquals(screen[i].second, sy, 0.05f)
+        }
+        val (lat, lng) = proj.toLatLng(360f, 800f)!!
+        val (rx, ry) = proj.toScreen(lat, lng)!!
+        assertEquals(360f, rx, 0.05f)
+        assertEquals(800f, ry, 0.05f)
+    }
 }

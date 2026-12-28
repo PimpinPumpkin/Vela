@@ -2060,7 +2060,8 @@ fun VelaMapView(
         // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
         runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
     }
-    val movedByHand = driveLive && navDriveMode && (!navFollowing || navPinched.value)
+    // Dial driveHandNames 0 keeps the drive's quiet map when it is moved.
+    val movedByHand = driveLive && navDriveMode && (!navFollowing || navPinched.value) && app.vela.ui.AppTune.on("driveHandNames", true)
     LaunchedEffect(movedByHand, styleRef) {
         driveByHand = movedByHand
         styleRef?.let { runCatching { applyOpenPlacesHidden(it) } }

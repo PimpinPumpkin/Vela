@@ -13,6 +13,7 @@ import app.vela.R
 import app.vela.core.util.RoadNameShort
 import app.vela.ui.AppVisibility
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -30,15 +31,20 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.Point
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.sin
 
 internal const val HAND_NAMES_LAYER = "vela-hand-names"
 private const val SRC = "vela-hand-names-src"
+internal const val HAND_PARKS_LAYER = "vela-hand-parks"
 
 /** Which streets a drive's map moved by hand names at a zoom, and how many, as counted on Google
  *  Maps 26.44: only the largest close in, a few of every kind around zoom 14 (the streets by the
@@ -46,10 +52,19 @@ private const val SRC = "vela-hand-names-src"
 internal data class NameBand(val classes: List<String>, val max: Int, val nearFirst: Boolean = false)
 
 private val MAIN = listOf("trunk", "primary", "secondary")
+private val ALL = MAIN + "tertiary" + "minor"
+
+// One stop a class: a list as a label is read as nothing, and the map's own code then fails.
+private val FILTER_MAIN: Expression by lazy {
+    Expression.match(Expression.get("class"), Expression.literal(false), *MAIN.map { Expression.stop(it, true) }.toTypedArray())
+}
+private val FILTER_ALL: Expression by lazy {
+    Expression.match(Expression.get("class"), Expression.literal(false), *ALL.map { Expression.stop(it, true) }.toTypedArray())
+}
 
 internal fun nameBand(zoom: Double): NameBand = when {
     zoom >= 14.5 -> NameBand(MAIN, 9)
-    zoom >= 13.5 -> NameBand(MAIN + "tertiary" + "minor", 18, nearFirst = true)
+    zoom >= 13.5 -> NameBand(ALL, 18, nearFirst = true)
     else -> NameBand(MAIN, 13)
 }
 
@@ -146,12 +161,149 @@ internal fun handLayers(style: Style, on: Boolean, zoom: Double, bubbles: List<S
         style.getLayer(id)?.setProperties(PropertyFactory.visibility(if (shown) Property.VISIBLE else Property.NONE))
     }
     bubbles.forEach { show(it, !far) }
-    listOf("label_other", "label_village", "highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us", "highway_ref")
-        .forEach { show(it, far) }
-    style.getLayer(HAND_NAMES_LAYER)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
+    // Neighborhoods and quarters show while there is room for them; a quarter is only in the closest
+    // tiles, which a view farther out than 14 does not load.
+    listOf("label_other", "label_village").forEach { show(it, on && zoom < 15.0) }
+    listOf("highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us", "highway_ref").forEach { show(it, far) }
+    show(HAND_NAMES_LAYER, on)
+    show(HAND_PARKS_LAYER, on)
 }
 
-/** The names, placed again when the camera has moved on and its zoom holds still; never per frame. */
+/** Park names from the basemap, which a drive draws nowhere else: its parks are points of class
+ *  park, in the zoom 14 tiles only. */
+private fun ensureParks(st: Style, source: String?, dark: Boolean) {
+    if (source == null || st.getLayer(HAND_PARKS_LAYER) != null) return
+    st.place(
+        SymbolLayer(HAND_PARKS_LAYER, source).apply { sourceLayer = "poi"; minZoom = 14f }
+            .withFilter(Expression.eq(Expression.get("class"), Expression.literal("park")))
+            .withProperties(
+                PropertyFactory.textField(Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                PropertyFactory.textSize(11.5f),
+                PropertyFactory.textMaxWidth(7f),
+                PropertyFactory.textColor(if (dark) "#82b891" else "#188038"),
+                PropertyFactory.textHaloColor(if (dark) "#1a1d23" else "#ffffff"),
+                PropertyFactory.textHaloWidth(1f),
+                PropertyFactory.textPadding(24f),
+                PropertyFactory.symbolSortKey(Expression.get("rank")),
+            ),
+        if (st.getLayer("highway-name-major") != null) MapLayerOrder.Slot.Above("highway-name-major") else MapLayerOrder.Slot.Top,
+    )
+}
+
+/** Projective screen transform fit from 4 ground points so feature projection runs off the main thread. */
+internal class ScreenProjector private constructor(
+    private val u0: Double,
+    private val v0: Double,
+    private val scale: Double,
+    private val h: DoubleArray,
+    private val inv: DoubleArray,
+) {
+    fun toScreen(lat: Double, lng: Double): Pair<Float, Float>? {
+        val a = wrapDx(mercX(lng) - u0) / scale
+        val b = (mercY(lat) - v0) / scale
+        val den = h[6] * a + h[7] * b + 1.0
+        if (den <= 1e-6) return null
+        return ((h[0] * a + h[1] * b + h[2]) / den).toFloat() to ((h[3] * a + h[4] * b + h[5]) / den).toFloat()
+    }
+
+    fun toLatLng(x: Float, y: Float): Pair<Double, Double>? {
+        val dx = x.toDouble()
+        val dy = y.toDouble()
+        val den = inv[6] * dx + inv[7] * dy + inv[8]
+        if (abs(den) <= 1e-12) return null
+        val a = (inv[0] * dx + inv[1] * dy + inv[2]) / den
+        val b = (inv[3] * dx + inv[4] * dy + inv[5]) / den
+        val u = ((u0 + a * scale) % 1.0 + 1.0) % 1.0
+        val v = (v0 + b * scale).coerceIn(1e-6, 1.0 - 1e-6)
+        val lng = u * 360.0 - 180.0
+        val lat = Math.toDegrees(2.0 * atan(exp((0.5 - v) * 2.0 * PI)) - PI / 2.0)
+        return lat to lng
+    }
+
+    companion object {
+        private fun mercX(lng: Double) = (lng + 180.0) / 360.0
+        private fun mercY(lat: Double): Double {
+            val s = sin(Math.toRadians(lat.coerceIn(-85.0511, 85.0511)))
+            return 0.5 - ln((1.0 + s) / (1.0 - s)) / (4.0 * PI)
+        }
+        private fun wrapDx(du: Double) = when {
+            du > 0.5 -> du - 1.0
+            du < -0.5 -> du + 1.0
+            else -> du
+        }
+
+        internal fun fit(
+            ground: Array<Pair<Double, Double>>,
+            screen: Array<Pair<Float, Float>>,
+        ): ScreenProjector? {
+            if (ground.size != 4 || screen.size != 4) return null
+            val u0 = mercX(ground[0].second)
+            val v0 = mercY(ground[0].first)
+            val du = DoubleArray(4) { wrapDx(mercX(ground[it].second) - u0) }
+            val dv = DoubleArray(4) { mercY(ground[it].first) - v0 }
+            val scale = maxOf(
+                abs(du[1]), abs(du[2]), abs(du[3]),
+                abs(dv[1]), abs(dv[2]), abs(dv[3]),
+            )
+            if (scale <= 1e-12) return null
+            val mat = Array(8) { DoubleArray(9) }
+            for (i in 0 until 4) {
+                val a = du[i] / scale
+                val b = dv[i] / scale
+                val x = screen[i].first.toDouble()
+                val y = screen[i].second.toDouble()
+                val r0 = mat[2 * i]
+                r0[0] = a; r0[1] = b; r0[2] = 1.0; r0[6] = -x * a; r0[7] = -x * b; r0[8] = x
+                val r1 = mat[2 * i + 1]
+                r1[3] = a; r1[4] = b; r1[5] = 1.0; r1[6] = -y * a; r1[7] = -y * b; r1[8] = y
+            }
+            for (col in 0 until 8) {
+                var piv = col
+                for (r in col + 1 until 8) if (abs(mat[r][col]) > abs(mat[piv][col])) piv = r
+                if (abs(mat[piv][col]) < 1e-12) return null
+                if (piv != col) { val t = mat[col]; mat[col] = mat[piv]; mat[piv] = t }
+                val div = mat[col][col]
+                for (c in col until 9) mat[col][c] /= div
+                for (r in 0 until 8) if (r != col) {
+                    val f = mat[r][col]
+                    if (f != 0.0) for (c in col until 9) mat[r][c] -= f * mat[col][c]
+                }
+            }
+            val h = DoubleArray(8) { mat[it][8] }
+            // Inverse of 3x3 matrix [h0 h1 h2; h3 h4 h5; h6 h7 1].
+            val c00 = h[4] - h[5] * h[7]
+            val c01 = h[2] * h[7] - h[1]
+            val c02 = h[1] * h[5] - h[2] * h[4]
+            val c10 = h[5] * h[6] - h[3]
+            val c11 = h[0] - h[2] * h[6]
+            val c12 = h[2] * h[3] - h[0] * h[5]
+            val c20 = h[3] * h[7] - h[4] * h[6]
+            val c21 = h[1] * h[6] - h[0] * h[7]
+            val c22 = h[0] * h[4] - h[1] * h[3]
+            val det = h[0] * c00 + h[1] * c10 + h[2] * c20
+            if (abs(det) < 1e-12) return null
+            val inv = doubleArrayOf(c00 / det, c01 / det, c02 / det, c10 / det, c11 / det, c12 / det, c20 / det, c21 / det, c22 / det)
+            return ScreenProjector(u0, v0, scale, h, inv)
+        }
+
+        fun fromMap(m: MapLibreMap, w: Float, h: Float): ScreenProjector? {
+            val pts = arrayOf(
+                0.2f * w to 0.2f * h,
+                0.8f * w to 0.2f * h,
+                0.2f * w to 0.8f * h,
+                0.8f * w to 0.8f * h,
+            )
+            val ground = Array(4) {
+                val ll = m.projection.fromScreenLocation(android.graphics.PointF(pts[it].first, pts[it].second))
+                ll.latitude to ll.longitude
+            }
+            return fit(ground, pts)
+        }
+    }
+}
+
+/** The names, placed again only once the camera rests after moving on; never while panning or pinching. */
 @Composable
 @androidx.annotation.DoNotInline
 internal fun HandNamesEffect(
@@ -169,29 +321,65 @@ internal fun HandNamesEffect(
             return@LaunchedEffect
         }
         val d = context.resources.displayMetrics.density
-        val font = runCatching { ResourcesCompat.getFont(context, R.font.google_sans_flex) }.getOrNull()
-        var lastZoom = Double.NaN
-        var doneZoom = Double.NaN
-        var doneAt: LatLng? = null
-        var doneMs = 0L
-        var doneBearing = 0.0
-        while (true) {
-            AppVisibility.foreground.first { it }
-            val cam = m.cameraPosition
-            val at = cam.target
-            val still = abs(cam.zoom - lastZoom) < 0.05 && android.os.SystemClock.uptimeMillis() - doneMs > 1_000
-            lastZoom = cam.zoom
-            val moved = doneAt == null || at == null || abs(cam.zoom - doneZoom) > 0.2 || abs((cam.bearing - doneBearing + 540.0) % 360.0 - 180.0) > 10.0 ||
-                m.projection.toScreenLocation(doneAt!!).let { hypot(it.x - m.width / 2f, it.y - m.height / 2f) } > 120f * d
-            if (still && moved && m.width > 0f) runCatching {
-                handLayers(st, true, cam.zoom, bubbles)
-                draw(m, st, source, route, dark, nameBand(cam.zoom), d, font)
-                doneZoom = cam.zoom
-                doneAt = at
-                doneBearing = cam.bearing
-                doneMs = android.os.SystemClock.uptimeMillis()
+        val font = withContext(Dispatchers.IO) {
+            runCatching { ResourcesCompat.getFont(context, R.font.google_sans_flex) }.getOrNull()
+        }
+        val idle = Channel<Unit>(Channel.CONFLATED)
+        var moving = false
+        val onStart = MapLibreMap.OnCameraMoveStartedListener { moving = true }
+        val onIdle = MapLibreMap.OnCameraIdleListener {
+            moving = false
+            idle.trySend(Unit)
+        }
+        m.addOnCameraMoveStartedListener(onStart)
+        m.addOnCameraIdleListener(onIdle)
+        try {
+            val addedImages = HashSet<String>()
+            var appliedBand = -1 // bit 0 = far (< 14), bit 1 = neigh (< 15)
+            var doneZoom = Double.NaN
+            var doneAt: LatLng? = null
+            var doneMs = 0L
+            var doneBearing = 0.0
+            idle.trySend(Unit)
+            for (ignored in idle) {
+                AppVisibility.foreground.first { it }
+                val before = m.cameraPosition
+                delay(400)
+                if (moving) continue
+                val after = m.cameraPosition
+                if (abs(after.zoom - before.zoom) > 0.02 || after.target != before.target ||
+                    abs((after.bearing - before.bearing + 540.0) % 360.0 - 180.0) > 0.5
+                ) continue
+                val wait = 1_000L - (android.os.SystemClock.uptimeMillis() - doneMs)
+                if (doneAt != null && wait > 0L) {
+                    delay(wait)
+                    if (moving) continue
+                }
+                val cam = m.cameraPosition
+                val at = cam.target
+                val moved = doneAt == null || at == null || abs(cam.zoom - doneZoom) > 0.2 ||
+                    abs((cam.bearing - doneBearing + 540.0) % 360.0 - 180.0) > 10.0 ||
+                    m.projection.toScreenLocation(doneAt).let { hypot(it.x - m.width / 2f, it.y - m.height / 2f) } > 120f * d
+                if (!moved || m.width <= 0f || !st.isFullyLoaded) continue
+                runCatching {
+                    ensureParks(st, source, dark)
+                    val bandKey = (if (cam.zoom < 14.0) 1 else 0) or (if (cam.zoom < 15.0) 2 else 0)
+                    if (bandKey != appliedBand) {
+                        handLayers(st, true, cam.zoom, bubbles)
+                        appliedBand = bandKey
+                    }
+                    if (draw(m, st, source, route, dark, nameBand(cam.zoom), d, font, addedImages) { moving }) {
+                        doneZoom = cam.zoom
+                        doneAt = at
+                        doneBearing = cam.bearing
+                        doneMs = android.os.SystemClock.uptimeMillis()
+                    }
+                }
             }
-            delay(400)
+        } finally {
+            m.removeOnCameraMoveStartedListener(onStart)
+            m.removeOnCameraIdleListener(onIdle)
+            idle.close()
         }
     }
 }
@@ -223,57 +411,83 @@ private fun nameImage(name: String, dark: Boolean, d: Float, font: Typeface?): B
     }
 }
 
-private suspend fun draw(m: MapLibreMap, st: Style, source: String?, route: List<app.vela.core.model.LatLng>, dark: Boolean, band: NameBand, d: Float, font: Typeface?) {
-    val src = source?.let { st.getSourceAs<VectorSource>(it) } ?: return
-    val seen = m.projection.visibleRegion.latLngBounds
-    val feats = src.querySourceFeatures(
-        arrayOf("transportation_name"),
-        // One stop a class: a list as a label is read as nothing, and the map's own code then fails.
-        Expression.match(Expression.get("class"), Expression.literal(false), *band.classes.map { Expression.stop(it, true) }.toTypedArray()),
-    )
-    fun inView(lat: Double, lng: Double) =
-        lat <= seen.latitudeNorth && lat >= seen.latitudeSouth && lng <= seen.longitudeEast && lng >= seen.longitudeWest
-    fun px(lat: Double, lng: Double) = m.projection.toScreenLocation(LatLng(lat, lng)).let { it.x to it.y }
-    val lines = HashMap<String, ArrayList<List<Pair<Float, Float>>>>()
-    val ranks = HashMap<String, Int>()
-    for (f in feats) {
-        val name = (if (f.hasProperty("name:latin")) f.getStringProperty("name:latin") else f.getStringProperty("name")) ?: continue
-        val parts = when (val g = f.geometry()) {
-            is LineString -> listOf(g.coordinates())
-            is MultiLineString -> g.coordinates()
-            else -> continue
-        }
-        for (part in parts) {
-            if (part.none { inView(it.latitude(), it.longitude()) }) continue
-            val short = RoadNameShort.shorten(name)
-            lines.getOrPut(short) { ArrayList() }.add(part.map { px(it.latitude(), it.longitude()) })
-            val rank = band.classes.indexOf(f.getStringProperty("class"))
-            ranks[short] = minOf(ranks[short] ?: rank, rank)
-        }
-    }
-    // The route near the view, a point every few pixels at most.
-    val onScreen = ArrayList<Pair<Float, Float>>()
-    for ((i, p) in route.withIndex()) {
-        val near = inView(p.lat, p.lng) || i > 0 && inView(route[i - 1].lat, route[i - 1].lng) || i + 1 < route.size && inView(route[i + 1].lat, route[i + 1].lng)
-        if (near) onScreen += px(p.lat, p.lng)
-    }
+private suspend fun draw(
+    m: MapLibreMap, st: Style, source: String?, route: List<app.vela.core.model.LatLng>,
+    dark: Boolean, band: NameBand, d: Float, font: Typeface?,
+    addedImages: MutableSet<String>, isMoving: () -> Boolean,
+): Boolean {
+    val t0 = android.os.SystemClock.uptimeMillis()
+    val src = source?.let { st.getSourceAs<VectorSource>(it) } ?: return false
     val w = m.width.toFloat()
     val h = m.height.toFloat()
-    val streets = lines.map { NamedStreet(it.key, ranks[it.key] ?: 0, it.value) }
-    val spots = withContext(Dispatchers.Default) {
+    val seen = m.projection.visibleRegion.latLngBounds
+    val proj = ScreenProjector.fromMap(m, w, h) ?: return false
+    val feats = src.querySourceFeatures(
+        arrayOf("transportation_name"),
+        if (band.nearFirst) FILTER_ALL else FILTER_MAIN,
+    )
+    val queried = android.os.SystemClock.uptimeMillis() - t0
+    val known = addedImages.toSet()
+    val built = withContext(Dispatchers.Default) {
+        fun inView(lat: Double, lng: Double) =
+            lat <= seen.latitudeNorth && lat >= seen.latitudeSouth && lng <= seen.longitudeEast && lng >= seen.longitudeWest
+        val lines = HashMap<String, ArrayList<List<Pair<Float, Float>>>>()
+        val ranks = HashMap<String, Int>()
+        for (f in feats) {
+            val name = (if (f.hasProperty("name:latin")) f.getStringProperty("name:latin") else f.getStringProperty("name")) ?: continue
+            val parts = when (val g = f.geometry()) {
+                is LineString -> listOf(g.coordinates())
+                is MultiLineString -> g.coordinates()
+                else -> continue
+            }
+            val cls = f.getStringProperty("class")
+            val rank = band.classes.indexOf(cls).let { if (it < 0) band.classes.size else it }
+            for (part in parts) {
+                if (part.none { inView(it.latitude(), it.longitude()) }) continue
+                val pts = part.mapNotNull { proj.toScreen(it.latitude(), it.longitude()) }
+                if (pts.size < 2) continue
+                val short = RoadNameShort.shorten(name)
+                lines.getOrPut(short) { ArrayList() }.add(pts)
+                ranks[short] = minOf(ranks[short] ?: rank, rank)
+            }
+        }
+        val onScreen = ArrayList<Pair<Float, Float>>()
+        for ((i, p) in route.withIndex()) {
+            val near = inView(p.lat, p.lng) || i > 0 && inView(route[i - 1].lat, route[i - 1].lng) ||
+                i + 1 < route.size && inView(route[i + 1].lat, route[i + 1].lng)
+            if (near) proj.toScreen(p.lat, p.lng)?.let { onScreen += it }
+        }
+        val streets = lines.map { NamedStreet(it.key, ranks[it.key] ?: 0, it.value) }
         // The button column lower right and Re-center lower left, over the bar.
         val buttons = listOf(
             floatArrayOf(w - 40f * d, h - 300f * d, 40f * d, 140f * d),
             floatArrayOf(90f * d, h - 190f * d, 90f * d, 45f * d),
         )
-        placeNames(streets, onScreen, 8f * d, 170f * d, w - 8f * d, h - 170f * d, band.max, d, band.nearFirst, buttons)
+        val spots = placeNames(streets, onScreen, 8f * d, 170f * d, w - 8f * d, h - 170f * d, band.max, d, band.nearFirst, buttons)
+        val newBitmaps = HashMap<String, Bitmap>()
+        for (name in spots.map { it.name }.toSet()) {
+            val id = imageId(name, dark)
+            if (id !in known) newBitmaps[id] = nameImage(name, dark, d, font)
+        }
+        val features = spots.mapNotNull { s ->
+            val (lat, lng) = proj.toLatLng(s.x, s.y) ?: return@mapNotNull null
+            Feature.fromGeometry(Point.fromLngLat(lng, lat)).apply {
+                addStringProperty("img", imageId(s.name, dark))
+                addNumberProperty("angle", s.angle)
+            }
+        }
+        Triple(spots.size, newBitmaps, FeatureCollection.fromFeatures(features))
     }
-    // The style can be replaced while the names are being placed.
-    if (!st.isFullyLoaded) return
-    Log.d("VelaHandNames", "z=%.1f names=%d".format(m.cameraPosition.zoom, spots.size))
-    for (name in spots.map { it.name }.toSet()) {
-        val id = imageId(name, dark)
-        if (st.getImage(id) == null) st.addImage(id, nameImage(name, dark, d, font))
+    // The style can be replaced or a new gesture can start while the names are being placed.
+    if (!st.isFullyLoaded || isMoving()) {
+        built.second.values.forEach { it.recycle() }
+        return false
+    }
+    val (count, newBitmaps, fc) = built
+    Log.d("VelaHandNames", "z=%.1f names=%d features=%d query=%dms".format(m.cameraPosition.zoom, count, feats.size, queried))
+    if (newBitmaps.isNotEmpty()) {
+        st.addImages(newBitmaps)
+        addedImages.addAll(newBitmaps.keys)
     }
     if (st.getSource(SRC) == null) st.addSource(GeoJsonSource(SRC))
     if (st.getLayer(HAND_NAMES_LAYER) == null) {
@@ -290,15 +504,6 @@ private suspend fun draw(m: MapLibreMap, st: Style, source: String?, route: List
             if (st.getLayer("highway-name-major") != null) MapLayerOrder.Slot.Above("highway-name-major") else MapLayerOrder.Slot.Top,
         )
     }
-    st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(
-        FeatureCollection.fromFeatures(
-            spots.map { s ->
-                val at = m.projection.fromScreenLocation(android.graphics.PointF(s.x, s.y))
-                Feature.fromGeometry(Point.fromLngLat(at.longitude, at.latitude)).apply {
-                    addStringProperty("img", imageId(s.name, dark))
-                    addNumberProperty("angle", s.angle)
-                }
-            },
-        ),
-    )
+    st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(fc)
+    return true
 }
