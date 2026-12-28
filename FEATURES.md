@@ -55,7 +55,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   voice button, a locate button and the search bar, for a mounted phone or tablet, and the
   speeding, speed camera and plate camera alerts running on the road ahead. From the map's layers
   panel, or "Where the map opens" so Vela starts in it.
-- Names in the app language where the data has them, or romanized. "Names on the map" can show
+- Cities are written by importance, with neighborhoods, counties, states and villages from the zoom they fit
+  at, streets named from town zoom, and upright, evenly spaced letters in a tilted view.
+- Names in the app language where the data has them, or romanized, with the local script on a second line for
+  cities, towns and neighborhoods. "Names on the map" can show
   the local script instead where there is no English name, local names only, or local and
   English together.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.

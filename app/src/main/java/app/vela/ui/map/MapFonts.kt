@@ -81,6 +81,7 @@ object MapFonts {
     }
 
     fun init(context: Context) {
+        app.vela.offline.GlyphFallback.attach(context) // the letters in the app, and into an installed offline pack
         for (look in MapStyle.entries) {
             val f = cacheFile(context, look)
             if (f.isFile && f.length() > 0) patched[look.key] = "file://${f.absolutePath}"
