@@ -42,6 +42,27 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.HideExternalLinks.set(context, it) },
             hint = stringResource(R.string.settings_hide_external_links_hint),
         )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_guide_michelin),
+            checked = app.vela.ui.place.GuideAwards.michelin.value,
+            onCheckedChange = { app.vela.ui.place.GuideAwards.setMichelin(context, it) },
+            hint = stringResource(R.string.settings_guide_michelin_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_guide_gault_millau),
+            checked = app.vela.ui.place.GuideAwards.gaultMillau.value,
+            onCheckedChange = { app.vela.ui.place.GuideAwards.setGaultMillau(context, it) },
+            hint = stringResource(R.string.settings_guide_gault_millau_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_guide_la_liste),
+            checked = app.vela.ui.place.GuideAwards.laListe.value,
+            onCheckedChange = { app.vela.ui.place.GuideAwards.setLaListe(context, it) },
+            hint = stringResource(R.string.settings_guide_la_liste_hint),
+        )
         }
         Spacer(Modifier.height(24.dp))
     }
