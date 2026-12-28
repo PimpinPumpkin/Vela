@@ -1489,6 +1489,9 @@ fun NavBarTop(
     }
 }
 
+/** Nearer than this the drive ended at the door. */
+private const val WALK_ON_M = 40.0
+
 /** Arrival/trip summary shown when nav reaches the destination: a "you've
  *  arrived" card with the trip's total time and distance, and a Done button to
  *  return to the map. */
@@ -1561,6 +1564,18 @@ fun ArrivalSummary(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                }
+            }
+            // Parked down the street: the rest of the way on foot.
+            val door = androidx.compose.runtime.remember { app.vela.ui.ParkingActions.toTheDoorM?.invoke()?.takeIf { it > WALK_ON_M && app.vela.ui.ParkingActions.arrivedByCar?.invoke() == true } }
+            if (door != null) {
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { app.vela.ui.ParkingActions.walkOn?.invoke() },
+                    modifier = Modifier.fillMaxWidth().dpadHighlight(androidx.compose.material3.ButtonDefaults.outlinedShape),
+                ) {
+                    Icon(Sym.DirectionsWalk, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                    Text(stringResource(R.string.nav_walk_on, formatDistance(door)))
                 }
             }
             // Where the drive ended is where the car is: one tap saves it, the same as the map's

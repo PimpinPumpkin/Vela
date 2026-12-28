@@ -31,6 +31,12 @@ class ParkingStore @Inject constructor(
         return Current(lat, lng, prefs.getLong(KEY_AT, 0L))
     }
 
+    /** [current] while the car still stands there. The spot itself stays saved, on the map and in the history. */
+    fun carSpot(): Current? = current()?.takeUnless { prefs.getBoolean(KEY_LEFT, false) }
+
+    /** The car has left the saved spot; the next one saved or put back counts again. */
+    fun markLeft() = prefs.edit().putBoolean(KEY_LEFT, true).apply()
+
     fun history(): List<ParkedSpot> =
         runCatching { json.decodeFromString<List<ParkedSpot>>(prefs.getString(KEY_HISTORY, "[]") ?: "[]") }
             .getOrDefault(emptyList())
@@ -45,13 +51,14 @@ class ParkingStore @Inject constructor(
             .putString(KEY_LNG, spot.lng.toString())
             .putLong(KEY_AT, spot.savedAtMillis)
             .putString(KEY_HISTORY, json.encodeToString(history))
+            .remove(KEY_LEFT)
             .apply()
         return history
     }
 
     /** Clears only the CURRENT spot; history stays (the safety net). */
     fun clearCurrent() {
-        prefs.edit().remove(KEY_LAT).remove(KEY_LNG).remove(KEY_AT).apply()
+        prefs.edit().remove(KEY_LAT).remove(KEY_LNG).remove(KEY_AT).remove(KEY_LEFT).apply()
     }
 
     /** Makes a history entry current again (no change to the history list). */
@@ -60,6 +67,7 @@ class ParkingStore @Inject constructor(
             .putString(KEY_LAT, spot.lat.toString())
             .putString(KEY_LNG, spot.lng.toString())
             .putLong(KEY_AT, spot.savedAtMillis)
+            .remove(KEY_LEFT)
             .apply()
     }
 
@@ -77,6 +85,7 @@ class ParkingStore @Inject constructor(
         const val KEY_LAT = "parking_lat"
         const val KEY_LNG = "parking_lng"
         const val KEY_AT = "parking_at"
+        const val KEY_LEFT = "parking_left"
         const val KEY_HISTORY = "parking_history"
         const val HISTORY_MAX = 20
     }

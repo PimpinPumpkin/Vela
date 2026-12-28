@@ -243,6 +243,10 @@ object ParkingActions {
     @Volatile var saveAt: ((app.vela.core.model.LatLng) -> Unit)? = null
     /** Was the trip that just ended a drive? Walking to a place parks nothing. */
     @Volatile var arrivedByCar: (() -> Boolean)? = null
+    /** Guides the rest of the way on foot after a drive. */
+    @Volatile var walkOn: (() -> Unit)? = null
+    /** From here to the place the drive went to, m; null when either is unknown. */
+    @Volatile var toTheDoorM: (() -> Double?)? = null
     /** When the current spot was saved, in epoch milliseconds. 0 with none. */
     @Volatile var parkedAt: (() -> Long)? = null
 }
