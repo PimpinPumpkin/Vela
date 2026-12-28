@@ -206,7 +206,7 @@ object PoiIcons {
         style.addImage(key, bmp)
     }
 
-    /** Register a NUMBERED STOP pin ("vela-stopnum-<n>"): brand-teal circle, white ring and
+    /** Register a LETTERED STOP pin ("vela-stopnum-<n>"): brand-teal circle, white ring and
      *  number, a short tail so the tip marks the spot - the trip's intermediate stops drawn in
      *  visit order (theme-independent; the teal is VelaTeal, bitmaps can't read the theme). */
     /** The DESTINATION pin: the same teardrop as a numbered stop, wearing a flag instead of a
@@ -225,6 +225,9 @@ object PoiIcons {
     /** Sentinel [n] for [ensureStopNumberIcon]: the start of a GPX track being ridden (TrackRide),
      *  the same teardrop and flag glyph as the destination, in green. */
     const val START_PIN = -3
+
+    /** What the pin of the trip's [n]th stop reads: the letter its row carries in the planner and the drive's editor. */
+    internal fun stopPinMark(n: Int): String = app.vela.ui.place.stopLetter(n)
 
     fun ensureStopNumberIcon(style: Style, n: Int, context: Context? = null): String {
         val key = when (n) {
@@ -297,7 +300,7 @@ object PoiIcons {
             canvas.drawText(String(Character.toChars(0xe153)), cx, bodyCy - (gfm.ascent + gfm.descent) / 2f, glyph)
         } else {
             val fm = text.fontMetrics
-            canvas.drawText("$n", cx, bodyCy - (fm.ascent + fm.descent) / 2f, text)
+            canvas.drawText(stopPinMark(n), cx, bodyCy - (fm.ascent + fm.descent) / 2f, text)
         }
         style.addImage(key, bmp)
         return key
