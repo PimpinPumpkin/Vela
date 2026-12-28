@@ -328,6 +328,10 @@ The Storage row "Saved areas & map cache" counts MapLibre's database, the buildi
 the basemap archives, the glyph pack and the road features. "Offline places" counts the place
 packs and the places archives.
 
+The browsing cache holds a twentieth of the phone's free space, between 50 and 256 MB; what was
+not looked at for longest goes first. MapLibre's own size is 50 MB, and streets, satellite
+pictures and overlays share it: a day of browsing pushed the streets around home out.
+
 MapLibre keeps saved areas and the browsing cache in one SQLite file, and deleting rows does
 not shrink it. Every saved-area delete and every Clear map cache ends by packing the database
 (`OfflineMaps.packDatabase`).

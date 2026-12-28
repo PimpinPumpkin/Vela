@@ -58,7 +58,27 @@ object LocalBasemapTiles : Interceptor {
                     .build(),
             )
         }.onFailure { installed = false; android.util.Log.w("VelaLocalTiles", "could not install the tile hook: ${it.message}") }
+        growCache()
     }
+
+    /** What MapLibre keeps of the tiles it fetched, on a phone with [freeBytes] free: its own 50 MB holds the streets, satellite pictures and
+     *  archive ranges together, so a day of browsing pushed the streets round home out and the next start fetched them again. */
+    internal fun cacheBytes(freeBytes: Long): Long = (freeBytes / 20).coerceIn(CACHE_MIN_BYTES, CACHE_MAX_BYTES)
+
+    /** MapLibre forgets the size with the process, so it is set at each start. */
+    private fun growCache() = runCatching {
+        val context = org.maplibre.android.MapLibre.getApplicationContext()
+        org.maplibre.android.offline.OfflineManager.getInstance(context).setMaximumAmbientCacheSize(
+            cacheBytes(context.filesDir.usableSpace),
+            object : org.maplibre.android.offline.OfflineManager.FileSourceCallback {
+                override fun onSuccess() = Unit
+                override fun onError(message: String) { android.util.Log.w("VelaLocalTiles", "map cache size: $message") }
+            },
+        )
+    }.onFailure { android.util.Log.w("VelaLocalTiles", "map cache size: ${it.message}") }
+
+    private const val CACHE_MIN_BYTES = 50L * 1024 * 1024
+    private const val CACHE_MAX_BYTES = 256L * 1024 * 1024
 
     @Volatile private var archives: List<Archive> = emptyList()
     private val coveredCache = object : LinkedHashMap<String, String?>(512, 0.75f, true) {
