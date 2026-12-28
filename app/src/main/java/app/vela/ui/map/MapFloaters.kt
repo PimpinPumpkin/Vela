@@ -74,7 +74,7 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     val place = state.selected ?: return
     if (place.id.startsWith("shape:")) return // a drawn line or area has no one place to stand
     if (state.navigating || state.directionsOpen || state.transitNav != null || state.streetView != null || state.streetViewLoading) return
-    if (app.vela.ui.GoogleFree.on.value || state.offline) return
+    if (app.vela.ui.GoogleFree.on.value || state.offline || state.lowData) return
     val pano = place.svPanoId?.takeIf { app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value }
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp

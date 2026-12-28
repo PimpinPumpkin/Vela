@@ -503,6 +503,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_diag_redact to SettingsSection.DIAGNOSTICS,
     R.string.settings_name_trips to SettingsSection.DIAGNOSTICS,
     R.string.settings_texture_render to SettingsSection.PERFORMANCE,
+    R.string.settings_use_less_data to SettingsSection.PERFORMANCE,
     R.string.settings_speech_preload to SettingsSection.PERFORMANCE,
     R.string.settings_full_place_load to SettingsSection.PERFORMANCE,
     R.string.settings_performance to SettingsSection.PERFORMANCE,
