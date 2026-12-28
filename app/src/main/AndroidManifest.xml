@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- The timeline (off by default): start it again after a restart, and ask not to be put to sleep. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -281,6 +284,21 @@
             android:name=".service.NavigationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- The timeline's recorder (SPEC 5.12), off until the user turns the timeline on, and the receiver
+             that starts it again after a restart of the phone or an update of the app. -->
+        <service
+            android:name=".service.TimelineService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <receiver
+            android:name=".service.TimelineBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Transit guidance with the phone in a pocket (issue #880): the leg in hand in the shade,
              a heads-up at the stop before yours, and the fixes that advance the legs. -->

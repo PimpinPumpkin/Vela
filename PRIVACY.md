@@ -216,6 +216,15 @@ tunnel). Vela sends your position to no one for this.
 **Google's install verifier.** Vela checks whether the phone has Google's developer verifier,
 to decide whether to show the "Keep Vela updating" notice. The answer stays on the phone.
 
+**The timeline (off by default).** With Settings > Privacy > "Timeline" on, Vela saves where the phone goes in files of its
+own on the phone. It never leaves the phone: no server gets it, it is not in the device backup, and nothing in Vela sends
+it. A notification shows for as long as it is on. Vela asks for location only while the phone moves. "Delete the whole
+timeline" removes every saved day, and turning the timeline off keeps what was saved until you do.
+
+**What you did with a place.** Vela keeps on the phone when you opened a place, got directions to it, called, shared or saved
+it, the last 300 of these, for "Your visits and history" on its page. It never leaves the phone and is in no backup. The
+page's "Delete" removes one place's, and Settings > Privacy > "Clear history" all of it.
+
 **Saving where you park (off by default).** With Settings > Map > "Save where I park" on, the
 phone works out where the car was left from the location fixes Vela already gets during a drive
 and keeps the spot on the phone, like the P button does. Nothing is sent anywhere. Its option
