@@ -200,6 +200,13 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         )
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_drive_street_names),
+            checked = app.vela.ui.map.DriveStreetNames.on.value,
+            onCheckedChange = { app.vela.ui.map.DriveStreetNames.set(context, it) },
+            hint = stringResource(R.string.settings_drive_street_names_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_route_trail),
             checked = app.vela.ui.RouteTrail.on.value,
             onCheckedChange = { app.vela.ui.RouteTrail.set(context, it) },

@@ -258,6 +258,11 @@ the turn and exit callouts stay. On a tilted view every symbol is placed again o
 view turns or zooms, and on a Pixel 4a spinning and zooming during a drive ran 40 fps with them
 and 46 without. The dial `navBubblesDetached` keeps them.
 
+With "Street names along the streets in a drive" on (Settings > Navigation), the white callouts
+are gone and the streets you cross carry their name along the street, on both sides of the route,
+as the map draws them outside a drive. Streets that do not meet the route, freeways and the road
+you are on have none.
+
 The street the next turn enters gets a blue callout with its tail on the corner. The bubble reaches
 away from the turn, right of the corner for a left and left of it for a right, so it never sits on
 the turn arrow.
