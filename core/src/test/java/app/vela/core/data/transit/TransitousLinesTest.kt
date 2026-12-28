@@ -35,6 +35,21 @@ class TransitousLinesTest {
         assertEquals(2, lines[0].points.size)
     }
 
+    @Test fun aLondonLineWithoutAColorTakesTheTablesOne() {
+        fun colors(mode: String, name: String, from: LatLng, color: String = "") = Transitous.parseLines(
+            stretch(mode, "TIMETABLE", from, LatLng(from.lat + 0.003, from.lng)).replace("\"shortName\":\"1\",\"color\":\"d82233\"", "$name,\"color\":\"$color\""),
+        ).single().colors
+        val london = LatLng(51.5300, -0.1230)
+        assertEquals(listOf("#dc241f"), colors("SUBWAY", "\"shortName\":\"Central\"", london))
+        assertEquals(listOf("#00afad"), colors("REGIONAL_RAIL", "\"shortName\":\"DLR\"", london))
+        assertEquals(listOf("#5fb526"), colors("TRAM", "\"shortName\":\"Tram\"", london))
+        assertEquals(listOf("#0077ad"), colors("REGIONAL_RAIL", "\"shortName\":\"Mildmay\"", london))
+        assertEquals(listOf("#60399e"), colors("REGIONAL_RAIL", "\"shortName\":\"\",\"longName\":\"Elizabeth line\"", london))
+        assertEquals("the source's own color wins", listOf("#123456"), colors("SUBWAY", "\"shortName\":\"Central\"", london, "123456"))
+        assertEquals("another city's Central line", emptyList<String>(), colors("SUBWAY", "\"shortName\":\"Central\"", stationA))
+        assertEquals("another train in London", emptyList<String>(), colors("REGIONAL_RAIL", "\"shortName\":\"Southern\"", london))
+    }
+
     @Test fun aChangedReplyIsNoLines() {
         assertTrue(Transitous.parseLines("{\"error\":\"moved\"}").isEmpty())
         assertTrue(Transitous.parseLines("not json").isEmpty())

@@ -19,6 +19,18 @@ object TransitLayer {
     val on = mutableStateOf(false)
     val metro = mutableStateOf(true)
     val trains = mutableStateOf(true)
+    /** The line source has said all it has for the view, or cannot be asked: only then may the plain highlight stand in for a kind without lines. */
+    val settled = mutableStateOf(false)
+    private var settledIn: DoubleArray? = null
+
+    /** The source has answered for [box] (south, west, north, east); null: it is not asked at all. */
+    fun settle(box: DoubleArray?) { settledIn = box; settled.value = true }
+
+    /** A step of the camera: the answer for one place says nothing about the next one (a town without a metro let the highlight stand over London). */
+    fun moved(lat: Double, lng: Double) {
+        val b = settledIn ?: return
+        if (lat !in b[0]..b[2] || lng !in b[1]..b[3]) { settledIn = null; settled.value = false }
+    }
     val stopBus = mutableStateOf(true)
     val stopMetro = mutableStateOf(true)
     val stopTrain = mutableStateOf(true)
