@@ -1,0 +1,121 @@
+[
+ {
+  "kind": "on",
+  "name": "장군시오야끼 부산1호점",
+  "native": null,
+  "addr": "53 Jungang-daero 1367beon-gil, Dongnae-gu, Busan, South Korea",
+  "listed": "장군시오야끼(부산1호점)"
+ },
+ {
+  "kind": "on",
+  "name": "국밥생각 강남역점",
+  "native": null,
+  "addr": "South Korea, Seoul, Gangnam District, Teheran-ro 4-gil, 13 101호",
+  "listed": "국밥생각"
+ },
+ {
+  "kind": "on",
+  "name": "Yomenya Goemon",
+  "native": "요멘야 고에몬 강남점",
+  "addr": "South Korea, Seoul, Seocho District, Seocho-daero 77-gil, 7 1층",
+  "listed": "고에몬"
+ },
+ {
+  "kind": "on",
+  "name": "Sam Sam Sam",
+  "native": "쌤쌤쌤 롯데월드몰점",
+  "addr": "South Korea, Seoul, Songpa District, Olympic-ro, 300 쌤쌤쌤 5층",
+  "listed": "쌤쌤쌤 롯데월드몰점"
+ },
+ {
+  "kind": "on",
+  "name": "Marugame Udon",
+  "native": "마루가메우동 잠실롯데월드몰점",
+  "addr": "300 Olympic-ro, Songpa District, 5F, Seoul, South Korea",
+  "listed": "마루가메우동 잠실롯데월드몰점"
+ },
+ {
+  "kind": "on",
+  "name": "THE PAIRING",
+  "native": "더페어링",
+  "addr": "300 Olympic-ro, Songpa District, Seoul, South Korea",
+  "listed": "더 페어링"
+ },
+ {
+  "kind": "on",
+  "name": "The Place",
+  "native": "더플레이스 영등포타임스퀘어점",
+  "addr": "15 Yeongjung-ro, Yeongdeungpo District, Seoul, South Korea",
+  "listed": "더플레이스영등포타임스퀘어점"
+ },
+ {
+  "kind": "on",
+  "name": "Nampo Seolleongtang",
+  "native": "남포설렁탕",
+  "addr": "5 Gudeok-ro 34beon-gil, Jung-gu, Busan, South Korea",
+  "listed": "남포설렁탕"
+ },
+ {
+  "kind": "off",
+  "name": "Downtowner Gangnam",
+  "native": "다운타우너 강남",
+  "addr": "16 Teheran-ro 1-gil, Gangnam District, Seoul, South Korea",
+  "listed": null
+ },
+ {
+  "kind": "off",
+  "name": "Sushi Kaze",
+  "native": "스시카제 성수",
+  "addr": "South Korea, Seoul, Seongdong-gu, Yeonmujang 7ga-gil, 2 3층",
+  "listed": null
+ },
+ {
+  "kind": "off",
+  "name": "Burg Burg Itaewon",
+  "native": "벅벅 이태원점",
+  "addr": "South Korea, Seoul, Yongsan District, Itaewon-ro 20-gil, 24 1층",
+  "listed": null
+ },
+ {
+  "kind": "off",
+  "name": "Daeseongjib",
+  "native": "대성집",
+  "addr": "South Korea, Seoul, Seongdong-gu, Achasan-ro, 135 대성집 1층",
+  "listed": null
+ },
+ {
+  "kind": "off",
+  "name": "Jinwoorin Haejang",
+  "native": "진우린해장 해운대본점",
+  "addr": "South Korea, Busan, Haeundae-gu, Jungdong 1-ro, 44 1층",
+  "listed": null
+ },
+ {
+  "kind": "on",
+  "name": "Gatten Sushi",
+  "native": "갓덴스시 롯데월드몰점",
+  "addr": "300 Olympic-ro, Songpa District, Seoul, South Korea",
+  "listed": "갓텐스시 롯데월드몰"
+ },
+ {
+  "kind": "near",
+  "name": "강문 타임스퀘어점",
+  "native": null,
+  "addr": "South Korea, Seoul, Yeongdeungpo District, Yeongjung-ro, 15 B1층 B148호",
+  "listed": null
+ },
+ {
+  "kind": "on",
+  "name": "Bills Jamsil",
+  "native": "빌즈 잠실 (bills Jamsil)",
+  "addr": "300 Olympic-ro, Songpa District, Seoul, South Korea",
+  "listed": "빌즈(bills)"
+ },
+ {
+  "kind": "near",
+  "name": "VETERAN KALGUKSU",
+  "native": "베테랑칼국수 롯데잠실점",
+  "addr": "240 Olympic-ro, Songpa District, Seoul, South Korea",
+  "listed": null
+ }
+]
