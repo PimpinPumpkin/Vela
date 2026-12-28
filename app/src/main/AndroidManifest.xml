@@ -209,6 +209,7 @@
                 <data android:scheme="http" />
                 <data android:host="maps.google.com" />
                 <data android:host="maps.app.goo.gl" />
+                <data android:host="plus.codes" />
             </intent-filter>
         </activity>
 

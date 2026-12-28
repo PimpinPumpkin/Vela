@@ -132,6 +132,8 @@ class MapLayerOrderTest {
             place(L("vela-osm-stations", "symbol", "poi"), MapLayerOrder.osmStations(stack))
             top("vela-me-accuracy", "fill")
             top("vela-me-accuracy-edge", "line")
+            top("vela-me-accuracy-ring", "circle")
+            top("vela-me-glow", "circle")
             top("vela-me-arrow", "symbol")
             top("vela-me", "circle")
             top("vela-preview", "circle")
