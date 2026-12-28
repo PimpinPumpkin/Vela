@@ -2932,7 +2932,7 @@ private fun SearchResults(
         }
         .let { list -> if (minRating > 0.0) list.filter { (it.rating ?: 0.0) >= minRating } else list }
         .let { list -> if (priceMax > 0) list.filter { (it.priceLevel ?: Int.MAX_VALUE) <= priceMax } else list }
-        .let { list -> if (accessibleOnly) list.filter { it.wheelchairAccessible } else list }
+        .let { list -> if (accessibleOnly && app.vela.ui.ShowAccessibility.on.value) list.filter { it.wheelchairAccessible } else list }
         .let { list ->
             when (sortMode) {
                 1 -> list.sortedByDescending { it.rating ?: -1.0 }
@@ -3198,17 +3198,19 @@ private fun SearchResults(
                         }
                     }
                     // Wheelchair accessible — the one attribute filter the keyless response supports.
-                    ElevatedFilterChip(
-                        selected = accessibleOnly,
-                        onClick = { accessibleOnly = !accessibleOnly },
-                        label = { Text(stringResource(R.string.mapscreen_filter_accessible)) },
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        colors = chipColors,
-                        border = null,
-                        leadingIcon = if (accessibleOnly) {
-                            { Icon(Sym.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                    )
+                    if (app.vela.ui.ShowAccessibility.on.value) {
+                        ElevatedFilterChip(
+                            selected = accessibleOnly,
+                            onClick = { accessibleOnly = !accessibleOnly },
+                            label = { Text(stringResource(R.string.mapscreen_filter_accessible)) },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            colors = chipColors,
+                            border = null,
+                            leadingIcon = if (accessibleOnly) {
+                                { Icon(Sym.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                        )
+                    }
                     } // not a custom map
                 }
                 Divider()
@@ -3452,7 +3454,10 @@ private fun ResultPlaceCard(
         }
                     // Google-style service checks ("✓ Dine-in · ✓ Takeout · ✓ Delivery")
                     // under the hours, from the About fetch.
-                    val checks = remember(place.id, place.about) { app.vela.ui.place.attributeHighlights(place.about).take(3) }
+                    val wheelchair = app.vela.ui.ShowAccessibility.on.value
+                    val checks = remember(place.id, place.about, wheelchair) {
+                        app.vela.ui.place.attributeHighlights(if (wheelchair) place.about else app.vela.ui.ShowAccessibility.without(place.about)).take(3)
+                    }
                     if (checks.isNotEmpty()) {
                         // One line, cut with an ellipsis: three long ones ran off the card.
                         Text(

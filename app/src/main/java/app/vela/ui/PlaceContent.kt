@@ -2,6 +2,35 @@ package app.vela.ui
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
+import app.vela.core.model.AboutSection
+
+/**
+ * Whether wheelchair access shows: the results' "Accessible" filter, the checks on a result card and the lines on a place page.
+ * On unless switched off (Settings > Places).
+ */
+object ShowAccessibility {
+    val on = mutableStateOf(true)
+
+    fun init(context: Context) {
+        on.value = context.getSharedPreferences("vela_settings", Context.MODE_PRIVATE).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        context.getSharedPreferences("vela_settings", Context.MODE_PRIVATE).edit().putBoolean(KEY, value).apply()
+    }
+
+    private val WORDS = listOf("wheelchair", "accessib", "rollstuhl", "barrierefrei", "fauteuil roulant", "silla de ruedas", "sedia a rotelle", "cadeira de rodas", "rolstoel", "rullstol")
+
+    private fun mentions(text: String): Boolean = text.lowercase().let { t -> WORDS.any { it in t } }
+
+    /** [about] without the lines about wheelchair access, emptied groups dropped. Other lines of an Accessibility
+     *  group (a hearing loop) stay. */
+    fun without(about: List<AboutSection>): List<AboutSection> = about.map { s -> s.copy(items = s.items.filterNot(::mentions)) }
+        .filter { it.items.isNotEmpty() }
+
+    private const val KEY = "show_accessibility"
+}
 
 /**
  * Whether place pages show reviews at all. OFF means the sheet renders no review
