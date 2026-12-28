@@ -391,6 +391,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Download an area" frames part of the map and saves its map, places, addresses and routing.
 - "Entire states & countries" is a catalog of whole regions to download. Large countries come
   in parts, and so do California (two) and Texas (four).
+- A region's Download asks first and says how much storage it takes.
 - With no signal the map draws, places open, and search finds names, categories and typed addresses,
   also with the town added or the last word half typed.
   A name is found with or without its accents: "cafe" finds "Café".
