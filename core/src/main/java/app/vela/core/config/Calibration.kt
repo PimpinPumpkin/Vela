@@ -206,6 +206,8 @@ data class Calibration(
     val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
     val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
     val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
+    // What GasBuddy is asked for the stations around a point (SPEC 5.8); its host is compiled in.
+    val gasBuddyQuery: String = app.vela.core.fuel.GasBuddyClient.DEFAULT_QUERY,
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:

@@ -1059,6 +1059,7 @@ class MapViewModel @Inject constructor(
         app.vela.data.StreamedSpeedLimit.useClient(http)
         nav.bind()
         ukFuel.bind()
+        app.vela.ui.place.GasBuddyFuel.bind(viewModelScope, _state)
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
         // Turning the transit lines on (or off) acts at once, not at the next pan.

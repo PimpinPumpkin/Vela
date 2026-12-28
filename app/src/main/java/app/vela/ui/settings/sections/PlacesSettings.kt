@@ -30,6 +30,13 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
         ReviewAndPhotoRows()
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_fuel_gasbuddy),
+            checked = app.vela.ui.place.GasBuddyFuel.on.value,
+            onCheckedChange = { app.vela.ui.place.GasBuddyFuel.set(context, it) },
+            hint = stringResource(R.string.settings_fuel_gasbuddy_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_hide_adult),
             checked = app.vela.ui.HideAdult.on.value,
             onCheckedChange = { app.vela.ui.HideAdult.set(context, it) },

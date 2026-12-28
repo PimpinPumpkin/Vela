@@ -85,7 +85,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
-  Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
+  Google's and GasBuddy's for every grade in the US, Canada and Mexico, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
   UK station's last report is.
 - Street View in the app: look around, walk between panoramas, view older captures. A window
