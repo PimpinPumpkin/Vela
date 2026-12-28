@@ -61,7 +61,8 @@ The names the chapters use for Vela's main parts, and where each is explained.
 - The map itself: label sizes, day and night styles, 3D buildings, frame rate, the layers panel
   (its tiles are in [SPEC 10.2, Browse map](../../SPEC.md#browse-map)), drawings and the ruler
   ([SPEC 5.6, Drawing](../../SPEC.md#drawing)). How a hidden map stops drawing is in
-  [chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing).
+  [chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing). A map tile the engine never finishes is found
+  and drawn again (`StuckTiles`, SPEC 6.5).
 - The route chooser: the two pickers, alternates, the camera and toll badges.
 - Voices and listening: Vela voices, speech engines, voice commands.
 - Keypad phones and the D-pad. For now, see [docs/dpad.md](../dpad.md).
