@@ -96,6 +96,18 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pages.
 - "Hide adult categories" drops bars, clubs and casinos. "Hide website & external links" removes
   outside links.
+- Safety notes: place sheets and route cards show a police-recorded crime summary (Low, Moderate or
+  High crime, or a relative comparison when a district differs from its country's baseline) backed
+  by worldwide official open datasets (England/Wales/NI street-level, Scotland councils, 31-country
+  Eurostat regions + 11 European national municipal tables, 36 North American city neighborhood
+  tables, US FBI agency/county/state tables, Canada CMA/police/province tables, Australia, New
+  Zealand, Japan/Tokyo blocks, Taiwan, South Korea, Singapore, Malaysia, India, Brazil/Rio/Sao Paulo
+  precincts, Mexico, Colombia, Peru, Chile, Argentina/Buenos Aires barrios, Costa Rica, Uruguay,
+  Africa subnational tables, and UNODC world fallback). Tapping the row opens the full category
+  breakdown, busiest hours, parking note, recent incidents, and source attribution. Settings >
+  Places > "Safety notes" turns it off. The opt-in **Safety** map layer in Layers shades crime
+  levels by zoom (country, city/municipality, US local agency, or street-level heat/cells) with
+  category filter chips (`All`, `Violence`, `Theft`, `Car break-ins`) and tap-to-inspect.
 
 ## Search
 

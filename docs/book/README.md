@@ -28,6 +28,7 @@ Every chapter has the same four parts:
 | 11 | [The drive's chrome](11-drive-chrome.md) | The turn banner, street callouts, the road-ahead bar, the arrow and the camera, driving mode |
 | 12 | [Releases](12-releases.md) | Channels, version codes, release notes, the in-app updater, F-Droid |
 | 13 | [Settings and page motion](13-settings.md) | The Settings pages, the settings backup, light and dark, language, Back, page transitions, keypad focus |
+| 15 | [Safety notes](15-safety.md) | Worldwide police-recorded crime sources, scoring, place/route warnings, and the Safety map layer |
 
 ## The engines
 
