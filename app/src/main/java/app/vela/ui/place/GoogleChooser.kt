@@ -552,6 +552,12 @@ fun GoogleStyleDirectionsPanel(
             }
             // Sticky action bar.
             if (route != null) {
+                SafetyRouteWarning(
+                    route.polyline.lastOrNull(),
+                    destName.orEmpty(),
+                    dark,
+                    Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = if (compact) 6.dp else 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
