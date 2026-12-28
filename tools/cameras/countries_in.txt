@@ -1,0 +1,6 @@
+# The countries whose cameras are in the list (ISO 3166-1), and where a border post or an island view of theirs stands. build.py and check_list.py
+# keep a camera only when its row names one of them and it stands in no other. A new country goes in here first.
+AD AE AI AL AR AT AU AW AX AZ BA BB BE BG BL BM BR BW BY CA CD CH CL CN CO CR CW CY CZ DE
+DK DO EC EE EG ES FI FR GB GE GL GR GT HK HR HU ID IE IM IN IQ IR IS IT JM JP KE KG KR KZ
+LI LT LU LV MA ME MK MT MV MX MY NA NL NO NP NZ PA PE PH PL PR PT RO RS RU SA SE SG SI SK
+SM SX TC TH TR TW TZ UA US UZ VG VI VN XK ZA ZM ZW
