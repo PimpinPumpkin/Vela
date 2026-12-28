@@ -11,8 +11,8 @@ import java.time.LocalDateTime
  * OSM maxspeed is messy: a bare number is km/h ("50"), an explicit unit may follow ("30 mph", "50 km/h"),
  * and a lot of non-numeric forms exist. We deliberately return **null** (unknown) rather than guess for:
  *  - `none` (a derestricted autobahn) - a real number is not known, and a fake one is worse than a blank;
- *  - implicit country codes (`DE:urban`, `GB:nsl_single`, `RO:motorway`) - resolving those needs a
- *    per-country default table we don't ship;
+ *  - a country's own code (`DE:urban`, `GB:nsl_single`) - [fromTags] asks [MaxspeedZones] for those
+ *    that stand for one number;
  *  - `signals` / `variable` / `unknown` and anything else without a leading number.
  * Same spirit as the offline path blanking on the ambiguous 150 km/h cap.
  *
@@ -40,7 +40,10 @@ object OsmMaxspeed {
      *  directional one (we don't yet know travel direction on the overlay, so forward wins as the common
      *  carriageway sense). Returns km/h or null. */
     fun fromTags(maxspeed: String?, forward: String? = null, backward: String? = null): Double? =
-        parseKmh(maxspeed) ?: parseKmh(forward) ?: parseKmh(backward)
+        posted(maxspeed) ?: posted(forward) ?: posted(backward)
+
+    /** The number in [raw], or the one its country's code stands for. */
+    private fun posted(raw: String?): Double? = parseKmh(raw) ?: MaxspeedZones.kmh(raw)
 
     /** [fromTags] with a `maxspeed:conditional` applied at local time [at]: the conditional value
      *  when one of its time rules holds, else the plain limit. A road with only a conditional limit
