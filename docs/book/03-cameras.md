@@ -30,6 +30,10 @@ On Android Auto each warning is also a toast. While the layer is on, the car map
 route's plate cameras during a drive and the ones in view with no route
 ([chapter 10](10-android-auto.md)).
 
+The camera badges, like the traffic lights and stop signs, are on the phone before the map under them is. After a change of
+theme and at the end of a flight from far out they wait until the map has drawn something there (`SignsLast`, six seconds at
+most).
+
 ## Where the data comes from
 
 Plate cameras are OpenStreetMap nodes tagged `surveillance:type=ALPR`, most of them surveyed by
