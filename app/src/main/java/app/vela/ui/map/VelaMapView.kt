@@ -1729,14 +1729,15 @@ fun VelaMapView(
                     routePolyline, routeCum, LatLng(at.second, at.first), 400.0,
                 )
                 out[name] = Feature.fromGeometry(Point.fromLngLat(at.first, at.second)).apply {
-                    addStringProperty("name", name)
+                    // Written as on the cards ("4th St"); [name] stays the key.
+                    addStringProperty("name", app.vela.core.util.RoadNameShort.shorten(name))
                     addStringProperty("tier", tier)
                     // Where this callout sits along the route, so the layer can drop it
                     // the moment the puck is past it (user 2026-09-17: bubbles hung
                     // behind the car and ran into the bottom bar).
                     atM?.let { addNumberProperty(NAV_XLABEL_AT_PROP, it) }
-                    runCatching { f.getStringProperty("name:en") }.getOrNull()?.let { addStringProperty("name:en", it) }
-                    runCatching { f.getStringProperty("name:latin") }.getOrNull()?.let { addStringProperty("name:latin", it) }
+                    runCatching { f.getStringProperty("name:en") }.getOrNull()?.let { addStringProperty("name:en", app.vela.core.util.RoadNameShort.shorten(it)) }
+                    runCatching { f.getStringProperty("name:latin") }.getOrNull()?.let { addStringProperty("name:latin", app.vela.core.util.RoadNameShort.shorten(it)) }
                 }
                 if (out.size >= 60) break
             }
@@ -2295,7 +2296,7 @@ fun VelaMapView(
                 if (c == null || side == null) FeatureCollection.fromFeatures(emptyList())
                 else FeatureCollection.fromFeature(
                     Feature.fromGeometry(Point.fromLngLat(c.at.lng, c.at.lat)).apply {
-                        addStringProperty("name", c.label)
+                        addStringProperty("name", app.vela.core.util.RoadNameShort.shorten(c.label))
                         addStringProperty("side", side)
                         card?.let { addStringProperty(NAV_TURN_CARD_PROP, it) }
                     },
@@ -2333,7 +2334,7 @@ fun VelaMapView(
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
         val bubbleW = if (cardW > 0f) cardW else run {
             val p = android.graphics.Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = NAV_TURN_TEXT_DP * d }
-            minOf(p.measureText(c.label), NAV_TURN_MAX_EM * NAV_TURN_TEXT_DP * d) + NAV_TURN_BUBBLE_PAD_DP * d
+            minOf(p.measureText(app.vela.core.util.RoadNameShort.shorten(c.label)), NAV_TURN_MAX_EM * NAV_TURN_TEXT_DP * d) + NAV_TURN_BUBBLE_PAD_DP * d
         }
         var shown = c.side
         while (true) {

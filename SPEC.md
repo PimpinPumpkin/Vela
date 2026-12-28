@@ -5853,6 +5853,8 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
 #### Street callouts
 
 Cross-street labels are points Vela places, not line-center labels on the basemap layer.
+They and the turn's plain bubble write the name short, as the cards do ("4th St", "E Covell
+Blvd"; `RoadNameShort.shorten`).
 
 - The pass runs once per 400 m of progress or when the upcoming turn targets change, never on a
   short timer. A quantum is marked done only once something was placed.
