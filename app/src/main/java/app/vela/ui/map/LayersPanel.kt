@@ -104,9 +104,9 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
             // Beside a navigation bar on the side (landscape on Android 8 head units and older
             // phones), the button sat half under it; the other map buttons already keep clear.
             .navigationBarsPadding()
-            // 23 dp from the end puts this 42 dp button's center on the line the other map
+            // 19 dp from the end puts this 42 dp button's center on the line the other map
             // buttons share (#778).
-            .padding(end = 23.dp)
+            .padding(end = 19.dp)
             // Under the chips, or under the bar while they are hidden (TopButtons). Read in
             // layout, so the move costs no recomposition.
             .offset { IntOffset(0, TopButtons.topPx(this, statusBars.getTop(this))) },
