@@ -27,6 +27,8 @@ data class Place(
     /** When the station last reported [fuelPrice], unix seconds. Set for UK prices only
      *  (Fuel Finder, SPEC 5.8); Google's US prices carry no time. */
     val fuelPriceAt: Long? = null,
+    /** Who the price is from when it has to be named with it (Portugal's DGEG); null else. */
+    val fuelSource: String? = null,
     /** Google's language-independent place type from the search reply ("SearchResult.TYPE_GAS_STATION"),
      *  null for places from other sources. */
     val placeType: String? = null,
