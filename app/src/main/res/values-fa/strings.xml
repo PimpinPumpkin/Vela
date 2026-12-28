@@ -698,7 +698,6 @@
     <string name="settings_places_source_open">داده‌های Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">هر دو</string>
-    <string name="settings_places_source_open_hint">نمادها از داده‌های خود Vela می‌آیند. جابه‌جایی نقشه هیچ درخواستی به Google نمی‌فرستد و این قابلیت به‌صورت آفلاین نیز کار می‌کند.</string>
     <string name="settings_places_source_google_hint">نمادها از Google دریافت می‌شوند. با هر بار جابه‌جایی نقشه، موقعیت آن برای Google فرستاده می‌شود و نمایش آفلاین انجام نمی‌شود.</string>
     <string name="settings_places_source_both_hint">نمادهای Vela به‌علاوهٔ مکان‌های بیشتری که Google پس از توقف جابه‌جایی نقشه ارائه می‌کند.</string>
     <string name="settings_places_source_note">صرف‌نظر از انتخاب شما، جست‌وجو یا لمس یک مکان همچنان برای دریافت ساعت کاری، نظرها و عکس‌ها از Google درخواست می‌فرستد.</string>
@@ -1001,7 +1000,6 @@
     <string name="welcome_google_intro">می‌توانید این مورد را بعداً در تنظیمات تغییر دهید یا فقط بخش‌هایی از آن را خاموش کنید.</string>
     <string name="welcome_google_on_title">استفاده از گوگل</string>
     <string name="welcome_google_on_gives">نظرات، عکس‌ها، ترافیک زنده و Street View.</string>
-    <string name="welcome_google_on_sends">جستجوها و مسیرها بدون حساب کاربری به گوگل ارسال می‌شوند.</string>
     <string name="welcome_google_off_title">بدون گوگل</string>
     <string name="welcome_google_off_gives">فقط داده‌های باز. بدون نظرات، عکس‌ها یا ترافیک زنده.</string>
     <string name="welcome_google_off_sends">هیچ اطلاعاتی به گوگل ارسال نمی‌شود.</string>

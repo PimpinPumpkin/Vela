@@ -7,6 +7,7 @@ import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PaintPropertyValue
 import org.maplibre.android.style.layers.PropertyValue
+import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import java.lang.ref.WeakReference
 
@@ -19,8 +20,8 @@ import java.lang.ref.WeakReference
  * has (`CarMapRenderer.applyTheme`).
  *
  * Kept per layer type, whatever the palette functions name: text color, halo color and halo width
- * on symbols, color, opacity and outline on fills, color on lines and the background, color and
- * opacity on extrusions. A palette that starts writing another property for one theme only adds
+ * on symbols, color, opacity and outline on fills, color, opacity and width on lines, color on the
+ * background, color and opacity on extrusions, the tint of the style's far picture. A palette that starts writing another property for one theme only adds
  * it here. The filters of the layers [PoiIcons.applyToLiberty] narrows go back too, or each new
  * palette would wrap them once more.
  */
@@ -70,7 +71,8 @@ class PaletteBaseline private constructor(owner: Any, private val saved: List<Sa
         private fun paintOf(l: org.maplibre.android.style.layers.Layer): List<PropertyValue<*>> = when (l) {
             is SymbolLayer -> listOf(l.textColor, l.textHaloColor, l.textHaloWidth)
             is FillLayer -> listOf(l.fillColor, l.fillOpacity, l.fillOutlineColor)
-            is LineLayer -> listOf(l.lineColor)
+            is LineLayer -> listOf(l.lineColor, l.lineOpacity, l.lineWidth)
+            is RasterLayer -> listOf(l.rasterHueRotate, l.rasterSaturation, l.rasterContrast, l.rasterBrightnessMin, l.rasterBrightnessMax, l.rasterOpacity)
             is BackgroundLayer -> listOf(l.backgroundColor)
             is FillExtrusionLayer -> listOf(l.fillExtrusionColor, l.fillExtrusionOpacity)
             else -> emptyList()

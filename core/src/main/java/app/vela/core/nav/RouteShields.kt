@@ -5,9 +5,8 @@ import app.vela.core.model.Route
 
 /**
  * Route number shields on the route line during a drive, the way Google marks the road being
- * driven: one soon after joining a numbered road, then one every few kilometers. The basemap's own
- * shields are off in a drive (every numbered road in view carried them, the other carriageway's
- * too), which left the driven road with no number on the map at all.
+ * driven: one soon after joining a numbered road, then one every few kilometers. The basemap leaves
+ * these roads' numbers to them, since it puts one on the other carriageway too.
  *
  * Places come from the steps: a step's leg carries the number of the road it entered and the
  * places that number changes with no turn ([app.vela.core.model.Maneuver.renames]). Step lengths
@@ -25,7 +24,8 @@ object RouteShields {
     /** The longest text a shield image holds. */
     const val MAX_TEXT = 6
 
-    data class Shield(val at: LatLng, val type: ShieldType, val text: String)
+    /** [text] is the number for the sign, [ref] the step's own ("ON 401"). [county]: a US county road, which has its own small sign. */
+    data class Shield(val at: LatLng, val type: ShieldType, val text: String, val county: Boolean = false, val ref: String = text)
 
     private data class Stretch(val fromM: Double, var toM: Double, val ref: String)
 
@@ -66,12 +66,13 @@ object RouteShields {
             // A business or alternate route has no shield of its own here, and is not the main line.
             if (parsed.qualifier != null) continue
             // A county road reads by its own number ("E6" for CR E6), as the basemap's shield does.
-            val text = if (parsed.type == ShieldType.GENERIC) s.ref.filter { it.isLetterOrDigit() }.let { c -> if (c.length > 2 && c.startsWith("CR", ignoreCase = true)) c.drop(2) else c }
-                else parsed.number
+            val compact = s.ref.filter { it.isLetterOrDigit() }
+            val county = parsed.type == ShieldType.GENERIC && compact.length > 2 && compact.startsWith("CR", ignoreCase = true)
+            val text = if (county) compact.drop(2) else if (parsed.type == ShieldType.GENERIC) compact else parsed.number
             if (text.isEmpty() || text.length > MAX_TEXT) continue
             var d = s.fromM + FIRST_AFTER_M
             while (d <= s.toM - END_CLEAR_M) {
-                out += Shield(RouteProjection.pointAt(line, cum, d), parsed.type, text)
+                out += Shield(RouteProjection.pointAt(line, cum, d), parsed.type, text, county, s.ref)
                 d += EVERY_M
             }
         }
