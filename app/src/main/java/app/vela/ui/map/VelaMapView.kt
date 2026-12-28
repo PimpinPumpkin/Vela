@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.vela.core.data.DrivingConvention
 import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
 import app.vela.offline.OfflineMaps
@@ -66,7 +68,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import org.maplibre.android.geometry.LatLng as MLLatLng
 import org.maplibre.android.geometry.LatLngBounds as MLLatLngBounds
@@ -3555,7 +3559,7 @@ fun VelaMapView(
         PaintRoute(routePolyline.size, { m -> pointAtMeters(routePolyline, routeCum, m).first }, { navPuck.progressM.takeIf { navPuck.engaged && routePolyline.size >= 2 } }),
         myLocation, mapLifecycle,
     )
-    DriveWidthsEffect(styleRef, drive = driveLive && navDriveMode, view3d = drive3d)
+    DriveWidthsEffect(styleRef, drive = driveLive && navDriveMode, view3d = drive3d, loc = myLocation)
 
     // Nav puck motion model (Google-style): a per-frame ticker glides the displayed
     // position forward along the route. Two pieces, both copied from how Google's puck
@@ -9920,15 +9924,15 @@ private fun syncOnewayTwins(style: StyleLayers) {
  *
  * The 3D drive view draws them [wider] times that, past the usual limits by [capScale].
  */
-internal fun widenStreets(style: StyleLayers, wider: Double = 1.0, capScale: Double = 1.0, paved: Boolean = false, drive: Boolean = false) {
+internal fun widenStreets(style: StyleLayers, wider: Double = 1.0, capScale: Double = 1.0, paved: Boolean = false, drive: Boolean = false, country: String? = null) {
     val scale = roadWidthScale() * wider
     val edges = roadEdgesOn() && !app.vela.ui.MapColors.classic()
     val oneway = Expression.neq(Expression.coalesce(Expression.get("oneway"), Expression.literal(0)), Expression.literal(0))
     runCatching {
         // [paved]: the roads on the ground lie under the pavement, the bridges and tunnels do not.
         for (under in if (paved) listOf(false, true) else listOf(null)) for (cls in RoadWidths.BASE.keys) {
-            val twoWayM = RoadWidths.meters(cls, oneway = false, drive) * scale
-            val oneWayM = RoadWidths.meters(cls, oneway = true, drive) * scale
+            val twoWayM = RoadWidths.meters(cls, oneway = false, drive, country) * scale
+            val oneWayM = RoadWidths.meters(cls, oneway = true, drive, country) * scale
             val zs = (10..40).map { it / 2.0 } // z5 .. z20 every half level
             fun at(z: Double, realM: Double) = if (under == true) RoadWidths.underPavement(cls, realM != twoWayM, realM, z) else realM
             fun fillAt(z: Double, realM: Double) = RoadWidths.fill(cls, z, at(z, realM), capScale)
@@ -10001,12 +10005,18 @@ private fun DriveGroundEffect(styleRef: Style?, dark: Boolean, amoled: Boolean, 
 /** A drive's wider streets on the loaded style, and the browse map's back after it. The 3D view has widths of its own ([DriveLook3d]) and puts
  *  the browse map's back when it ends, and so does the pavement when a drive begins, so this comes after both. */
 @Composable
-private fun DriveWidthsEffect(styleRef: Style?, drive: Boolean, view3d: Boolean) {
-    LaunchedEffect(drive, view3d, styleRef) {
+private fun DriveWidthsEffect(styleRef: Style?, drive: Boolean, view3d: Boolean, loc: LatLng?) {
+    // Resolve the country off the main thread (~5.5 km cell so GPS fixes do not re-run the lookup).
+    val cell = if (drive && loc != null) (Math.round(loc.lat * 20) shl 16) or (Math.round(loc.lng * 20) and 0xFFFF) else 0L
+    val country by produceState<String?>(null, drive, cell) {
+        value = if (drive && loc != null) withContext(Dispatchers.Default) { DrivingConvention.countryAt(loc.lat, loc.lng) } else null
+    }
+    LaunchedEffect(drive, view3d, styleRef, country) {
+        if (drive && loc != null && country == null) return@LaunchedEffect
         // A switch of the map's look ends a style at once, before this effect restarts with the new one, and any call on the old one throws.
         val style = styleRef?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         // Only a style painted as the Vela look has these widths.
-        if (!view3d && style.getLayer(MapGround.FAR_LAYER) != null) runCatching { widenStreets(StyleHost(style), drive = drive) }
+        if (!view3d && style.getLayer(MapGround.FAR_LAYER) != null) runCatching { widenStreets(StyleHost(style), drive = drive, country = country) }
     }
 }
 
@@ -10063,7 +10073,7 @@ private fun applyWaterLabels(style: StyleLayers, dark: Boolean) {
     if (!dark) l.setProperties(PropertyFactory.textHaloColor("#ffffff"))
 }
 
-internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = false, drive: Boolean = false) {
+internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = false, drive: Boolean = false, country: String? = null) {
     val basemapSource = basemapSrc(style) ?: return
     // Two compiled color sets, picked in Settings -> Appearance (MapColors): "modern" is the
     // Google-app pixel-sampled palette, "classic" the archived pre-sample look (SPEC 6.2md).
@@ -10078,7 +10088,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
         else -> applyLight(style) // Contrast by day draws as Modern
     }
     applyWaterLabels(style, dark || amoled)
-    widenStreets(style, drive = drive)
+    widenStreets(style, drive = drive, country = country)
     paintGround(style, dark, amoled, drive)
     // Country and city names in the reader's language (issue #598). Here rather than in the four
     // palette functions: the text does not change with the colors, and a language change recreates

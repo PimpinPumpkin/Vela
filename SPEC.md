@@ -8418,11 +8418,15 @@ z14.2. The sizes and which road has which line were measured on the street paint
     surface line is hidden. Where the streets are not on the phone yet the map is as without it. It is made
     again when the map has moved 60 percent of the margin or half a zoom, and waits for the basemap with the paint. It goes with the Street paint setting;
     a drive and the other OpenFreeMap looks do not have it. logcat `VelaPavement`.
-- **The drive's wider streets.** A drive seen flat draws its streets wider than the browse map
-  (`RoadWidths.DRIVE_WIDTH_M`): local streets 13.5 m, secondary and tertiary roads 20 m or 12 one-way,
-  primary and trunk roads 22 or 15; freeways, ramps and service roads stay. Google's drives do the same, measured beside
-  Vela's at the same scale. Starting or ending a drive changes the widths on the loaded style. The
-  crosswalks are cut to these edges (`PaintedRoads.build`, `wide`), the lanes keep the width they have.
+- **The drive's wider streets.** A drive seen flat draws its streets at drive widths
+  (`RoadWidths.DRIVE_WIDTH_M`): in the US (and when the country is unknown), local streets 13.5 m,
+  secondary and tertiary roads 20 m or 12 one-way, primary and trunk roads 22 or 15; freeways, ramps
+  and service roads stay. Outside the US those widths scale by country (`RoadWidths.driveCountryScale`,
+  from 363 streets measured on Google's z17 tiles across 9 countries): 0.47 in IT, ES and JP, and
+  0.67 in AU, CA, DE, FR, GB and other countries. Starting or ending a drive (or crossing a border)
+  changes the widths on the loaded style. The crosswalks are cut to these edges
+  (`PaintedRoads.build`, `wide` and `country`), and lanes keep the browse width when the street is
+  wider or narrow to fit inside a narrower street.
 - **The 3D drive view** (4.7c) draws its roads 1.4 times the browse map's widths, so there the lines lie 1.4
   times as far from the middle of the road and the crosswalks are as much longer and deeper. Arrows and the
   bars' own width stay (`PaintedRoadsLayer.applyDrive`, `scale`). Its lane close-up reads the browse map's

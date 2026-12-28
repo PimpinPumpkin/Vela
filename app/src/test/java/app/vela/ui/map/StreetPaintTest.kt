@@ -27,8 +27,10 @@ class StreetPaintTest {
             "secondary" to "secondary_tertiary", "tertiary" to "secondary_tertiary", "residential" to "minor", "unclassified" to "minor", "service" to "service_track",
         )
         for ((highway, c) in cls) for (oneway in listOf(false, true)) {
-            for (drive in listOf(false, true)) assertEquals("$highway oneway=$oneway drive=$drive", RoadWidths.meters(c, oneway, drive),
-                PaintedRoads.basemapWidth40M(mapOf("highway" to highway), oneway, wide = drive), 1e-9)
+            for (drive in listOf(false, true)) for (country in listOf(null, "US", "DE", "JP")) {
+                assertEquals("$highway oneway=$oneway drive=$drive country=$country", RoadWidths.meters(c, oneway, drive, country),
+                    PaintedRoads.basemapWidth40M(mapOf("highway" to highway), oneway, wide = drive, country = country), 1e-9)
+            }
         }
     }
 

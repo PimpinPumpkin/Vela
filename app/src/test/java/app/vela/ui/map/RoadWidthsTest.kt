@@ -91,4 +91,21 @@ class RoadWidthsTest {
         }
         assertEquals(RoadWidths.WIDTH_M.getValue("minor"), RoadWidths.meters("minor", true, false), 0.0) // a one-way local street is a whole street
     }
+
+    /** Outside the US, flat-drive street widths scale by country while browse widths, freeways, ramps and service roads stay unchanged. */
+    @Test fun `flat-drive widths scale by country`() {
+        assertEquals(1.0, RoadWidths.driveCountryScale(null), 0.0)
+        assertEquals(1.0, RoadWidths.driveCountryScale("XX"), 0.0)
+        assertEquals(1.0, RoadWidths.driveCountryScale("US"), 0.0)
+        for (cc in listOf("AU", "CA", "DE", "FR", "GB", "NL")) assertEquals(cc, 0.67, RoadWidths.driveCountryScale(cc), 0.0)
+        for (cc in listOf("IT", "ES", "JP")) assertEquals(cc, 0.47, RoadWidths.driveCountryScale(cc), 0.0)
+        for (cc in listOf("US", "DE", "JP")) {
+            val k = RoadWidths.driveCountryScale(cc)
+            assertEquals(20.0 * k, RoadWidths.meters("secondary_tertiary", false, drive = true, country = cc), 1e-9)
+            assertEquals(RoadWidths.meters("secondary_tertiary", false, drive = false), RoadWidths.meters("secondary_tertiary", false, drive = false, country = cc), 0.0)
+            assertEquals(RoadWidths.meters("motorway", false, drive = false), RoadWidths.meters("motorway", false, drive = true, country = cc), 0.0)
+            assertTrue(RoadWidths.meters("minor", false, true, cc) < RoadWidths.meters("secondary_tertiary", false, true, cc))
+            assertTrue(RoadWidths.meters("secondary_tertiary", false, true, cc) < RoadWidths.meters("trunk_primary", false, true, cc))
+        }
+    }
 }

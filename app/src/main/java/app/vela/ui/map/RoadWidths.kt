@@ -64,15 +64,23 @@ internal object RoadWidths {
         return meters + (minOf(to, meters) - meters) * ((z - 16.5) / 0.5).coerceIn(0.0, 1.0)
     }
 
-    /** Streets in a drive seen flat, two-way and one-way, meters: wider than on the browse map, as Google draws its drives (measured side by
-     *  side at the same scale). Freeways, their ramps and service roads keep [WIDTH_M]. */
+    /** Streets in a drive seen flat, two-way and one-way, meters: wider than on the browse map in the US, as Google draws its drives
+     *  (measured side by side at the same scale). Scaled by [driveCountryScale] outside the US. Freeways, their ramps and service roads keep [WIDTH_M]. */
     val DRIVE_WIDTH_M: Map<String, Pair<Double, Double>> = mapOf(
         "minor" to (13.5 to 13.5), "secondary_tertiary" to (20.0 to 12.0), "trunk_primary" to (22.0 to 15.0),
     )
 
-    /** Real width of class [cls], meters; [drive]: in a drive seen flat. */
-    fun meters(cls: String, oneway: Boolean, drive: Boolean): Double {
-        if (drive) DRIVE_WIDTH_M[cls]?.let { return if (oneway) it.second else it.first }
+    /** Scale on [DRIVE_WIDTH_M] by ISO 3166 alpha-2 country code, from 363 streets measured on Google's z17 tiles across 9 countries:
+     *  US is the baseline (1.0), IT/ES/JP are 0.47, and AU/CA/DE/FR/GB and other countries are 0.67. Null or unknown keeps 1.0. */
+    fun driveCountryScale(country: String?): Double = when (country?.uppercase()) {
+        null, "", "XX", "US" -> 1.0
+        "IT", "ES", "JP" -> 0.47
+        else -> 0.67
+    }
+
+    /** Real width of class [cls], meters; [drive]: in a drive seen flat, scaled by [country]. */
+    fun meters(cls: String, oneway: Boolean, drive: Boolean, country: String? = null): Double {
+        if (drive) DRIVE_WIDTH_M[cls]?.let { return (if (oneway) it.second else it.first) * driveCountryScale(country) }
         return ONEWAY_WIDTH_M[cls]?.takeIf { oneway } ?: WIDTH_M.getValue(cls)
     }
 

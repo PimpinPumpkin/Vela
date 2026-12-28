@@ -412,23 +412,31 @@ object PaintedRoads {
     /** A band slides along its road at most this far to clear a neighbor; past that the one with fewer bars is shortened. */
     private const val SLIDE_MAX_M = 2.0
 
+    /** Scale on flat-drive street widths by ISO 3166 alpha-2 country code, matching `RoadWidths.driveCountryScale` (`StreetPaintTest` holds them together). */
+    fun driveCountryScale(country: String?): Double = when (country?.uppercase()) {
+        null, "", DrivingConvention.UNKNOWN, "US" -> 1.0
+        "IT", "ES", "JP" -> 0.47
+        else -> 0.67
+    }
+
     /** The width a road is drawn at on the map, in the app's meters at 40 degrees latitude ([mapWidthM] turns them into meters on the ground). The
-     *  same tables as the app's `RoadWidths`, which `StreetPaintTest` holds together. [wide]: in a drive seen flat, whose streets are wider. */
-    fun basemapWidth40M(t: Map<String, String>, oneway: Boolean, wide: Boolean = false): Double {
+     *  same tables as the app's `RoadWidths`, which `StreetPaintTest` holds together. [wide]: in a drive seen flat, scaled by [country]. */
+    fun basemapWidth40M(t: Map<String, String>, oneway: Boolean, wide: Boolean = false, country: String? = null): Double {
         val hw = t["highway"].orEmpty()
+        val k = if (wide) driveCountryScale(country) else 1.0
         return when {
             hw == "motorway" -> if (oneway) 12.0 else 22.0
             hw.endsWith("_link") -> if (oneway) 6.0 else 8.0
-            hw == "trunk" || hw == "primary" -> if (wide) (if (oneway) 15.0 else 22.0) else if (oneway) 10.0 else 20.0
-            hw == "secondary" || hw == "tertiary" -> if (wide) (if (oneway) 12.0 else 20.0) else if (oneway) 9.0 else 16.0
+            hw == "trunk" || hw == "primary" -> if (wide) (if (oneway) 15.0 else 22.0) * k else if (oneway) 10.0 else 20.0
+            hw == "secondary" || hw == "tertiary" -> if (wide) (if (oneway) 12.0 else 20.0) * k else if (oneway) 9.0 else 16.0
             hw in SIDE_ROADS -> 3.5
-            else -> if (wide) 13.5 else 11.5
+            else -> if (wide) 13.5 * k else 11.5
         }
     }
 
     /** [basemapWidth40M] of [w] on the ground: the map sizes a road for 40 degrees and draws it so at every latitude. */
-    private fun mapWidthM(w: Way, l: Layout?, wide: Boolean = false): Double =
-        basemapWidth40M(w.tags, l?.oneway ?: false, wide) * Math.cos(Math.toRadians(w.points[0].lat)) / Math.cos(Math.toRadians(40.0))
+    private fun mapWidthM(w: Way, l: Layout?, wide: Boolean = false, country: String? = null): Double =
+        basemapWidth40M(w.tags, l?.oneway ?: false, wide, country) * Math.cos(Math.toRadians(w.points[0].lat)) / Math.cos(Math.toRadians(40.0))
 
     /** A motorway, or a ramp on a bridge: the crossing belongs to the street under it. A ramp on the ground (a ramp end, a slip lane) is crossed like any street. */
     private fun neverCrossed(t: Map<String, String>): Boolean {
@@ -1080,7 +1088,7 @@ object PaintedRoads {
         val crossingWidthOf: (Way) -> Double = { w ->
             if (mainlineArrows) {
                 // The width the map draws the road at, less a little, so bars never hang over its edge.
-                (mapWidthM(w, layouts[w], wide) - 0.4).coerceAtLeast(3.0)
+                (mapWidthM(w, layouts[w], wide, country) - 0.4).coerceAtLeast(3.0)
             } else if (pavement) PavementWidths.widthM(w.tags) else {
                 val l = layouts[w]
                 if (l == null) SERVICE_M else { // a side road
@@ -1130,12 +1138,13 @@ object PaintedRoads {
             val bare = !mainlineArrows && PaintedRoadRules.isUnmarked(t)
             val bikes = if (bare) 0 else (if (l.bikeRight) 1 else 0) + (if (l.bikeLeft) 1 else 0)
             // On the map the road is there already, as wide or wider: only one that is wider than the map's gets a surface.
-            fun hidden(width: Double) = mapRoads && width <= mapWidthM(w0, l)
+            fun hidden(width: Double) = mapRoads && width <= mapWidthM(w0, l, wide, country)
             if (!ruled && (l.painted || bikes > 0) && !hidden(l.width + bikes * 2 * BIKE_OUT_M + 0.6)) { out += Mark(Kind.SURFACE, w0.points, widthM = l.width + bikes * 2 * BIKE_OUT_M + 0.6); surfaceDrawn = true }
             var ruledDrawn = false
             // Drive mode fits lane offsets cleanly inside the basemap road width (40°-lat dp meters, matching widenStreets).
+            // Lanes keep their browse width when the drive road is wider, and narrow to fit when a country draws it narrower.
             val driveTotalLanes = (l.fwd + l.bwd + l.both).coerceAtLeast(1)
-            val driveW40 = basemapWidth40M(t, l.oneway)
+            val driveW40 = if (wide) minOf(basemapWidth40M(t, l.oneway), basemapWidth40M(t, l.oneway, wide = true, country = country)) else basemapWidth40M(t, l.oneway)
             val driveLaneW = if (mainlineArrows) minOf(LANE_M, (driveW40 - 1.4) / driveTotalLanes).coerceAtLeast(1.75) else LANE_M
             val driveSpan = driveTotalLanes * driveLaneW
             val driveLeft = -driveSpan / 2.0
@@ -1227,7 +1236,7 @@ object PaintedRoads {
         }
         if (!mainlineArrows) intersectionFills(out, roads, jn)
         out += crossMarks
-        medians(out, layouts, roads, sideRoads, jn, allBands, !mainlineArrows, mapRoads, pavement)
+        medians(out, layouts, roads, sideRoads, jn, allBands, !mainlineArrows, mapRoads, pavement, wide, country)
         return out
     }
 
@@ -1373,12 +1382,12 @@ object PaintedRoads {
 
     /** The width a road is drawn at: its SURFACE mark's (browse rules width + 0.6 m drawn line, else lane width + 0.6 m), or the map's own where that is wider,
      *  so a median fills exactly the gap between the two drawn carriageways. */
-    private fun drawnSurfaceWidth(w: Way, l: Layout, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean): Double {
+    private fun drawnSurfaceWidth(w: Way, l: Layout, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean, wide: Boolean, country: String?): Double {
         if (pavement && ruledBrowse && paintLayer(w.tags) == 0) return PavementWidths.widthM(w.tags)
         val bikes = (if (l.bikeRight) 1 else 0) + (if (l.bikeLeft) 1 else 0)
         val base = if (ruledBrowse && PaintedRoadRules.appliesTo(w.tags["highway"])) PaintedRoadRules.width(w.tags, l.oneway) else l.width
         val own = base + bikes * 2 * BIKE_OUT_M + 0.6
-        return if (mapRoads) maxOf(own, mapWidthM(w, l)) else own
+        return if (mapRoads) maxOf(own, mapWidthM(w, l, wide, country)) else own
     }
 
     /**
@@ -1481,7 +1490,7 @@ object PaintedRoads {
     /** Medians: a one-way half of a divided road paired with the opposite-direction half of the same
      *  name 8 to 40 m away; the strip between their ACTUAL drawn surfaces is filled. Each pair is drawn once,
      *  stopping well clear of intersections, crosswalks, and any third road/turn-bay passing between them. */
-    private fun medians(out: MutableList<Mark>, layouts: Map<Way, Layout>, streets: List<Way>, sideRoads: List<Way>, jn: Set<Long>, bands: List<Band>, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean) {
+    private fun medians(out: MutableList<Mark>, layouts: Map<Way, Layout>, streets: List<Way>, sideRoads: List<Way>, jn: Set<Long>, bands: List<Band>, ruledBrowse: Boolean, mapRoads: Boolean, pavement: Boolean, wide: Boolean, country: String?) {
         // A driveway or an alley between two halves counts too: no strip is laid over it.
         val roads = streets + sideRoads
         val halves = streets.filter { w -> layouts[w]?.oneway == true && w.tags["name"] != null }
@@ -1511,8 +1520,8 @@ object PaintedRoads {
             val seenJn = HashSet<Long>()
             for (w in roads) for (p in w.points) { val k = key(p); if (k in jn && seenJn.add(k)) jnPts += p }
         }
-        val surfaceW = DoubleArray(roads.size) { i -> layouts[roads[i]]?.let { drawnSurfaceWidth(roads[i], it, ruledBrowse, mapRoads, pavement) } ?: SERVICE_M }
-        val halfW = DoubleArray(halves.size) { drawnSurfaceWidth(halves[it], layouts.getValue(halves[it]), ruledBrowse, mapRoads, pavement) }
+        val surfaceW = DoubleArray(roads.size) { i -> layouts[roads[i]]?.let { drawnSurfaceWidth(roads[i], it, ruledBrowse, mapRoads, pavement, wide, country) } ?: SERVICE_M }
+        val halfW = DoubleArray(halves.size) { drawnSurfaceWidth(halves[it], layouts.getValue(halves[it]), ruledBrowse, mapRoads, pavement, wide, country) }
         for ((ai, a) in halves.withIndex()) {
             val la = layouts.getValue(a)
             val name = a.tags["name"]

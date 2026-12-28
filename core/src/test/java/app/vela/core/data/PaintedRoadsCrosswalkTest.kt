@@ -70,6 +70,14 @@ class PaintedRoadsCrosswalkTest {
         fun offsets(wide: Boolean) = marks(wide).filter { it.kind == Kind.LANE }.map { it.offsetM }.toSet()
         assertEquals(offsets(false), offsets(true))
         assertTrue(offsets(true).isNotEmpty())
+        // Outside the US, flat-drive crosswalks follow the country-scaled street width and lanes fit inside it.
+        for ((cc, k) in listOf("DE" to 0.67, "JP" to 0.47)) {
+            val m = PaintedRoads.build(listOf(lanes, walk), emptyList(), mainlineArrows = true, country = cc, mapRoads = true, wide = true)
+            val cw = m.single { it.kind == Kind.CROSSWALK }.let { it.points.first().distanceTo(it.points.last()) }
+            assertEquals(cc, 20.0 * k * onGround - 0.4, cw, 0.3)
+            val maxOff = m.filter { it.kind == Kind.LANE }.maxOf { kotlin.math.abs(it.offsetM) }
+            assertTrue("$cc lane offset $maxOff inside ${20.0 * k / 2}", maxOff < 20.0 * k / 2)
+        }
     }
 
     @Test fun `a partial end bar is kept down to 0_2 m and dropped below`() {
