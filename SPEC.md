@@ -13317,8 +13317,11 @@ Regressing one of these blocks a release.
   device, a 32-bit process (the limit is address space, whatever the RAM), a heap class up to
   128 MB, total RAM up to 2048 MB, or both of those unreadable.
 - `ConstrainedNetwork` reads `NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED` and `TRANSPORT_SATELLITE`
-  by name through reflection. A platform without them reports false. On a constrained link the
-  photo walk is skipped and the ambient fan-out takes the lean path.
+  by name through reflection. A platform without them reports false. A missing capability counts
+  only on Android 16 (API 36) and up, and only where a default `NetworkRequest` asks for it: a newer
+  network module can bring the name to an older Android whose networks never carry it, which made an
+  Android 14 phone on Wi-Fi count as constrained. A satellite transport counts wherever it is known.
+  On a constrained link the photo walk is skipped and the ambient fan-out takes the lean path.
 
 ---
 
