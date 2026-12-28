@@ -652,6 +652,11 @@
     <string name="street_view_fullscreen">Toggle full screen</string>
     <string name="place_reviews_title">Reviews</string>
     <string name="place_from_the_owner">From the owner</string>
+    <string name="place_floor">Floor %1$s</string> <!-- format -->
+    <!-- The chip under the search bar while a place is open. -->
+    <string name="place_see_similar">See similar places</string>
+    <string name="place_see_nearby_coffee">See nearby coffee shops</string>
+    <string name="place_see_nearby_hotels">See nearby hotels</string>
     <string name="place_share_place">Share place</string>
     <string name="place_share">Share</string>
     <string name="place_open_web">Open on the web</string>
@@ -672,6 +677,7 @@
     <string name="place_share_address">Address</string>
     <string name="place_popular_times">Popular times</string>
     <string name="place_busyness_right_now">%1$s right now</string> <!-- format -->
+    <string name="place_see_more_hours">See more hours</string>
     <string name="place_hours">Hours</string>
     <string name="place_departments">Departments</string>
     <string name="place_collapse_hours">Collapse hours</string>

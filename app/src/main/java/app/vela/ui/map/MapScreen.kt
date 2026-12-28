@@ -1467,6 +1467,8 @@ fun MapScreen(
                             { listsSheetOpen = true }
                         } else null,
                     )
+                    // Under the bar, so it shows exactly when the bar does; part of this lambda, not of MapScreen's own body.
+                    SimilarPlacesChip(state, vm, searchOpen)
                     }
                     if (landscapeOneLine) {
                         // Landscape browse chrome is ONE line, Google-style (user 2026-07-15):
