@@ -1143,6 +1143,9 @@ the page fills it after load, and a small stub sits beside it.
   after `PopularTimesHint.MISSES_OFF` (3) details answers in a row came back with no chart; a
   chart turns it back on (`popular_times_misses`, issue #904). This keeps a sheet from holding
   an empty block through a 10 to 20 second fetch that brings no chart.
+- A day whose busyness is all zero and whose weekly hours row has no digit in it shows that row's
+  own words ("Closed") in the chart's space (`closedDayText`). The row is found by the day's name in
+  the app's language. Any other flat day keeps its chart.
 - Reviews tab: a full-width button to the all-reviews page, then the loaded list, sorted
   (relevance, highest, lowest) and filtered locally.
 - Photos tab: a grid filtered by Google's photo categories. With none yet, a food place offers

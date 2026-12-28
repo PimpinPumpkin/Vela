@@ -222,6 +222,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -1372,7 +1373,7 @@ fun PlaceSheet(
             // filled by the WebView detail fetch, so it pops in a beat after open.
             place.popularTimes?.let {
                 Spacer(Modifier.height(10.dp)) // clear air between the rows above and the chart
-                PopularTimesSection(it, ink, dim)
+                PopularTimesSection(it, place.hours, ink, dim)
             }
             // While the (slow, ~10–20 s) detail fetch is in flight and popular times
             // haven't landed yet, show a subtle indicator so it reads as "loading", not
@@ -4819,7 +4820,7 @@ private fun SharePill(place: Place) {
 /** Google-style "popular times": day chips + an hourly busyness bar chart, today's
  *  current hour highlighted. */
 @Composable
-private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, ink: Color, dim: Color) {
+private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, hours: List<String>, ink: Color, dim: Color) {
     val accent = MaterialTheme.colorScheme.primary
     val today = remember { java.time.LocalDate.now().dayOfWeek.value } // 1=Mon..7=Sun
     val currentHour = remember { java.time.LocalTime.now().hour }
@@ -4834,7 +4835,8 @@ private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, ink: Color
     }
     val day = pt.days.firstOrNull { it.dayOfWeek == selectedDow } ?: return
     val isToday = selectedDow == today
-    val nowOcc = if (isToday) day.hours.firstOrNull { it.hour == currentHour }?.occupancy else null
+    val closed = remember(day, hours) { closedDayText(day, hours, java.util.Locale.getDefault()) }
+    val nowOcc = if (isToday && closed == null) day.hours.firstOrNull { it.hour == currentHour }?.occupancy else null
 
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(stringResource(R.string.place_popular_times), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
@@ -4858,7 +4860,13 @@ private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, ink: Color
         if (nowOcc != null) {
             Text(stringResource(R.string.place_busyness_right_now, busynessLabel(nowOcc)), style = MaterialTheme.typography.bodySmall, color = dim)
         }
-        Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
+        // A shut day keeps the chart's height and the hour row's, so going through the days moves
+        // nothing under them.
+        if (closed != null) {
+            Box(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                Text(closed, style = MaterialTheme.typography.bodyMedium, color = dim)
+            }
+        } else Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
             val hrs = day.hours
             if (hrs.isEmpty()) return@Canvas
             val bw = size.width / hrs.size
@@ -4874,7 +4882,10 @@ private fun PopularTimesSection(pt: app.vela.core.model.PopularTimes, ink: Color
         }
         val hrs = day.hours
         if (hrs.size >= 3) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                Modifier.fillMaxWidth().then(if (closed != null) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 listOf(hrs.first(), hrs[hrs.size / 2], hrs.last()).forEach {
                     Text(hourLabel(it.hour), style = MaterialTheme.typography.labelSmall, color = dim)
                 }
