@@ -56,6 +56,8 @@ data class Maneuver(
     // The compass letter ("N") Google's own step signs [ref] with here ("Turn right onto CA-1 N"),
     // which the map data does not carry (HybridRoute.headRefs). Null when no Google step says.
     val refHeading: String? = null,
+    // DEPART only: the next cross street, when Google's first step heads for one ("Head toward 4th St"): the first card says it (FirstCard).
+    val departToward: String? = null,
 ) {
     /** [ref] as the turn card's shield reads it: with [refHeading] after it ("CA 1 N"). */
     val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }

@@ -40,12 +40,33 @@ drive), [SPEC 6.4](../../SPEC.md#64-the-building-overlay-gate) (the building che
 
 `ManeuverBanner` (`ui/nav/NavOverlays.kt`) shows the maneuver's glyph, its distance and the
 instruction, and pulls up to three shields out of the step: the exit tab, the maneuver's route
-number and route numbers in the text. Lane arrows appear within `max(800 m, speed x 30 s)` of
-the turn, so a highway exit shows its lanes about a kilometer out. The "Then" tab needs the same
-distance, and also a next step within 500 m of this one, as Google's compound turns do. Neither
+number and route numbers in the text. Lane arrows appear 30 seconds before
+the turn and 450 m before one in town, so a highway exit shows its lanes about a kilometer out, also
+in slow traffic, where the posted limit counts. The "Then" tab needs a next turn within 300 m of this
+one, shows the arrival from 700 m, and gives way to the lanes. Neither
 shows off the route, and a swiped-ahead step has no "Then". Off route the headline reads
 "Rerouting". In landscape the banner and the bar are a column on the left, or on the right in a
 right-to-left language.
+
+The card moves under the finger (`CardSwipe`). Drag it sideways and let go: the map sets off for the
+next step at once while the new card slides in beside the old one, and you can swipe again before
+it has landed. A tap on the green card shows the coming turn on the map, with its lanes however far
+off it is, and a second tap goes back to the car.
+
+Before you have moved, the card says which way to set off instead of a turn that may be a kilometer
+away ([`FirstCard`](../../core/src/main/java/app/vela/core/nav/FirstCard.kt)): "toward 4th St", the next cross street, when Google's directions
+start with one, else the road you start on, or the first turn's road when that turn is near. The
+first turn is the "Then" under it. It goes after 26 meters. The last step names the place you are
+going to over its street.
+
+"Junction picture" (Settings > Navigation, off by default) draws the junction under the card in the last
+200 to 300 meters: your lanes with their arrows, and a yellow arrow from the lanes to take into the
+road to take. It is made from the step (its lanes, its turn, a roundabout's shape), so it answers
+"which lane, which way" and does not show the real place's other roads. A tap hides it for that turn.
+Turns with no lane data have none.
+
+The microphone on the card is voice search. It answers "what is my ETA", and anything else is looked
+for along the road ahead, to add as a stop.
 
 The card leads with where you are going and is laid out the way Google's is, at Google's text
 sizes: green by day and teal at night, and a swiped-ahead step on Google's gray with no "Then"
@@ -82,12 +103,11 @@ which English and Romanian have. Other languages, the first and last steps, and 
 rule fits keep the distance row and the sentence. The first step shows Google's straight arrow
 with a dashed tail.
 
-On a short screen (under 500 dp tall, as in landscape) the card is compact: a smaller arrow, the
+On a small screen (under 500 dp both ways) the card is compact: a smaller arrow, the
 large line in a smaller type, and lane arrows 24 dp tall against 37 dp on the full card.
 
-The "Then" tab names the next step in its short form (`NavStrings.cue`), as Android Auto does:
-"Ramp toward I 80 E" for "Take the ramp on the right toward I 80 East: Sacramento". The arrow
-beside it shows the side. A roundabout's own exit step repeats the roundabout, so the tab after a
+The "Then" tab is the word and the next step's arrow; the step list and the voice say the rest, and a
+screen reader hears the step's short form from the arrow. Android Auto writes it out. A roundabout's own exit step repeats the roundabout, so the tab after a
 roundabout names the step past it, and swiping ahead or back skips it; the glance screen and the
 car do the same (`CardSteps`).
 
