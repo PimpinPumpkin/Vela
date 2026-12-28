@@ -8651,7 +8651,7 @@ class MapViewModel @Inject constructor(
     /** Transit itineraries: Google's page first (traffic-aware and history-aware times), Transitous'
      *  own planner when Google is off, answered nothing, or answered with walking only. One shape
      *  either way. */
-    private suspend fun transitTrips(origin: LatLng, dest: LatLng, timeModeIn: Int = 0, timeEpochSecIn: Long? = null, prefer: Set<Int> = emptySet(), routePref: Int = 0): List<app.vela.core.model.TransitItinerary> {
+    private suspend fun transitTrips(origin: LatLng, dest: LatLng, timeModeIn: Int = 0, timeEpochSecIn: Long? = null, prefer: Set<Int> = emptySet(), routePref: Int = 0, beside: kotlinx.coroutines.Deferred<List<app.vela.core.model.TransitItinerary>>? = null): List<app.vela.core.model.TransitItinerary> {
         // The screenshot clock dial turns "leave now" into "depart at" the pinned time.
         val demo = app.vela.ui.DemoClock.epochSec()
         val timeMode = if (timeModeIn == 0 && demo != null) 1 else timeModeIn
@@ -8659,9 +8659,7 @@ class MapViewModel @Inject constructor(
         val google = if (googleOff()) emptyList() else runCatching { webDirections.transit(origin, dest, timeMode, timeEpochSec, prefer, routePref) }.getOrDefault(emptyList())
         val walkOnly = app.vela.core.data.transit.TransitOrder.walkOnly(google)
         if (google.isNotEmpty() && !walkOnly) return google
-        val planned = withContext(Dispatchers.IO) {
-            runCatching { app.vela.core.data.transit.Transitous.plan(http, origin, dest, timeMode, timeEpochSec, prefer) }.getOrDefault(emptyList())
-        }
+        val planned = beside?.await() ?: planTrips(origin, dest, timeMode, timeEpochSec, prefer)
         if (walkOnly) {
             val out = app.vela.core.data.transit.TransitOrder.ridesBeforeWalk(google, planned, routePref)
             android.util.Log.i("VelaTransit", "google walk only: planner rides ${out.size - google.size}")
@@ -8671,12 +8669,19 @@ class MapViewModel @Inject constructor(
         return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
     }
 
+    private suspend fun planTrips(origin: LatLng, dest: LatLng, timeMode: Int, timeEpochSec: Long?, prefer: Set<Int>): List<app.vela.core.model.TransitItinerary> = withContext(Dispatchers.IO) {
+        runCatching { app.vela.core.data.transit.Transitous.plan(http, origin, dest, timeMode, timeEpochSec, prefer) }.getOrDefault(emptyList())
+    }
+
     private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, etaKey: String? = null) {
         _state.update { it.copy(routes = emptyList(), activeRoute = null, transit = emptyList(), transitLoading = true, transitPreview = null, status = null) }
         val prefer = _state.value.transitPrefer
         val routePref = _state.value.transitRoutePref
         viewModelScope.launch {
-            val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref)
+            // The open planner beside Google's page, for the trips Google's list does not have. Not under Use less data.
+            val demo = app.vela.ui.DemoClock.epochSec().takeIf { timeMode == 0 }
+            val beside = if (googleOff() || app.vela.core.data.LowDataMode.enabled) null else async { planTrips(origin, dest, if (demo != null) 1 else timeMode, demo ?: timeEpochSec, prefer) }
+            val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref, beside)
             _state.update {
                 if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
                 // No trips is said in the sheet's transit list. No banner: it stayed over the search
@@ -8688,6 +8693,10 @@ class MapViewModel @Inject constructor(
                 val s = _state.value
                 prefetchModeEtas(etaKey, origin, dest, s.directionsWaypoints.map { it.location }, s.avoidTolls, s.avoidHighways, s.avoidFerries, timeMode, timeEpochSec, except = TravelMode.TRANSIT)
             }
+            // Google's list is up; the planner's further trips go under it, unless the list has been asked again since.
+            val planned = beside?.await() ?: return@launch
+            val more = app.vela.core.data.transit.TransitMerge.further(trips, app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref))
+            if (trips.isNotEmpty() && more.isNotEmpty()) _state.update { if (it.transit === trips) it.copy(transit = trips + more) else it }
         }
     }
 

@@ -363,6 +363,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   TfL's colors, which their open feed leaves out.
 - Offline, a stop shows the last board you saw there.
 - With Google off, or where Google's answer is only a walk, trips come from the open Transitous planner.
+  Otherwise the planner's further trips stand under Google's, as "More trips from Transitous".
 - A "Bike share" chip on the Bike tab adds trips on docked bike-share bikes leaving now, alone or
   with transit, from the open Transitous planner, with the free bikes at the pickup and the free
   docks at the return. The guide names both stations, and the bike leg expands to turn-by-turn cycling steps.

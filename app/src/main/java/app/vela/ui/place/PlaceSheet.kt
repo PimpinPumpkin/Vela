@@ -2430,6 +2430,9 @@ internal fun trafficEtaColor(r: Route): Color? = when (r.trafficGrade) {
     app.vela.core.model.TrafficGrade.LIGHT -> androidx.compose.ui.graphics.Color(0xFF6ED58B)
 }
 
+/** The most trips the board lists. */
+private const val TRANSIT_ROWS = 9
+
 /** The transit results board — Google's first transit view: a list of departure
  *  options, each a time window + total duration + the colored line pills you
  *  ride. Fed by the keyless WebView fetch ([app.vela.web.WebDirectionsFetcher]). */
@@ -2466,7 +2469,8 @@ private fun TransitBoard(
             // A new set of results drops the expansions kept for the old one (issue #812).
             LaunchedEffect(trips) { app.vela.ui.TransitExpanded.prune(trips.map { app.vela.ui.TransitExpanded.keyOf(it) }) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                trips.take(6).forEach { TransitRow(it, nowSec, ink, dim, dark, onWalkDirections, onStartTransit, onPreview) }
+                trips.take(TRANSIT_ROWS).forEach { TransitRow(it, nowSec, ink, dim, dark, onWalkDirections, onStartTransit, onPreview) }
+                if (trips.take(TRANSIT_ROWS).any { it.fromPlanner }) Text(stringResource(R.string.place_transit_more_from), style = MaterialTheme.typography.labelMedium, color = dim)
             }
         }
     }

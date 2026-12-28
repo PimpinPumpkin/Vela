@@ -419,6 +419,13 @@ carry: for a trip from a village on the edge of Niš, Google answers a 50 minute
 answers three suburban lines at 20 minutes each. After a walk-only answer the planner's trips that ride
 something are listed first and Google's walk last; with none, Google's walk stands alone.
 
+A tap on the Transit tab also asks the planner at the same moment as Google's page (not under Use
+less data). Google's list shows when it arrives, and the planner's trips that it does not have are
+added under it (`TransitMerge.further`): a ride whose first vehicle has the same line and a timetable
+time within 3 minutes is the same trip, as is one of the same kind leaving the same stop in the same
+minute under another name. A trip that arrives after Google's earliest and is half as long again as
+Google's shortest, or six hours longer, is left out. "More trips from Transitous" stands below.
+
 Google serves transit itineraries only to a real browser engine. A plain HTTP request in transit
 mode gets a driving route back, measured from OkHttp and curl. `WebDirectionsFetcher` loads the
 desktop directions page logged out and reads the payload from the page's embedded state, taking
