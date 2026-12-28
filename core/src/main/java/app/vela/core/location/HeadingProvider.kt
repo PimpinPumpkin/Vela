@@ -43,8 +43,16 @@ class HeadingProvider @Inject constructor(
         val remapped = FloatArray(9)
         val orientation = FloatArray(3)
         var smoothed = Float.NaN
+        var sent = Float.NaN
+        var lastNs = 0L
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
+                // Many phones run this sensor at 50 Hz or more; a sample every 45 ms is worked. One without a usable
+                // time (none, or out of order) counts as one 50 Hz step.
+                val dtNs = e.timestamp - lastNs
+                if (lastNs != 0L && dtNs in 0 until MIN_STEP_NS) return
+                val dt = if (lastNs == 0L || dtNs <= 0L) NOMINAL_STEP_S else (dtNs / 1e9f).coerceAtMost(0.5f)
+                lastNs = e.timestamp
                 SensorManager.getRotationMatrixFromVector(rot, e.values)
                 // Remap so the azimuth is relative to the SCREEN's "up", whatever way the device
                 // is rotated (portrait/landscape), then read the azimuth out of the orientation.
@@ -63,14 +71,40 @@ class HeadingProvider @Inject constructor(
                     az
                 } else {
                     val d = ((az - smoothed + 540f) % 360f) - 180f
-                    (smoothed + d * 0.12f + 360f) % 360f
+                    (smoothed + d * smoothK(dt) + 360f) % 360f
                 }
-                trySend(smoothed)
+                // Only a real change goes on, so a phone lying still costs the main thread nothing.
+                if (sent.isNaN() || kotlin.math.abs(((smoothed - sent + 540f) % 360f) - 180f) >= REPORT_DEG) {
+                    if (trySend(smoothed).isSuccess) sent = smoothed
+                }
             }
 
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        awaitClose { sm.unregisterListener(listener) }
+        // On a thread of its own, and held by the sensor hub for up to 100 ms, so the phone wakes for it 10 times a
+        // second at most. A sensor without a buffer ignores that and delivers as before.
+        val thread = android.os.HandlerThread("vela-heading").apply { start() }
+        val ok = runCatching {
+            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI, BATCH_LATENCY_US, android.os.Handler(thread.looper))
+        }.getOrDefault(false)
+        if (!ok) { thread.quitSafely(); close(); return@callbackFlow }
+        awaitClose {
+            sm.unregisterListener(listener)
+            thread.quitSafely()
+        }
+    }
+
+    internal companion object {
+        /** Samples closer than this, in sensor time, are skipped. */
+        const val MIN_STEP_NS = 45_000_000L
+        const val BATCH_LATENCY_US = 100_000
+        const val NOMINAL_STEP_S = 0.02f
+        const val REPORT_DEG = 0.5f
+
+        /** The low-pass's time constant: 0.12 of the way at each step of 20 ms. */
+        const val SMOOTH_TAU_S = 0.1565f
+
+        /** The share of the way to a new sample after [dt] seconds, the same turn whatever the sensor's rate. */
+        fun smoothK(dt: Float): Float = 1f - kotlin.math.exp(-dt / SMOOTH_TAU_S)
     }
 }
