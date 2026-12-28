@@ -147,7 +147,7 @@ object MapLayerOrder {
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
-        Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", CAR_ROUTE.first())),
+        Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", "vela-stop-preview", "vela-stop-preview-edge", CAR_ROUTE.first())),
         Group("route outlines", 72, ROUTE_PIECES.map { it + "-ol" }.toSet()),
         Group(
             "tracks and transit preview", 74,
@@ -175,7 +175,7 @@ object MapLayerOrder {
         Group("transit line labels", 155, setOf("vela-transit-labels")),
         Group("ambient places", 160, setOf(AMBIENT)),
         Group("open places", 165, prefixes = listOf("vela-places-")),
-        Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
+        Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-stop-preview-a", "vela-gpx-start")),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
