@@ -95,6 +95,13 @@ object SavedRoutes {
     fun sameWay(a: List<LatLng>, b: List<LatLng>): Boolean =
         a.size >= 2 && b.size >= 2 && densify(a).all { distToLine(it.first, b) <= OFF_M }
 
+    /** How much of [a] lies within [OFF_M] of [b], 0 to 1. */
+    fun shareOn(a: List<LatLng>, b: List<LatLng>): Double {
+        if (a.size < 2 || b.size < 2) return 0.0
+        val points = densify(a)
+        return points.count { distToLine(it.first, b) <= OFF_M }.toDouble() / points.size
+    }
+
     /** The line resampled every [STEP_M], each point with its distance along the line. */
     private fun densify(line: List<LatLng>): List<Pair<LatLng, Double>> {
         val out = mutableListOf(line[0] to 0.0)

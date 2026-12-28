@@ -63,6 +63,30 @@ class TollCompareTest {
     }
 
     @Test
+    fun anAnswerWithoutTrafficOnTheSameRoadIsNoOtherWay() {
+        // 11 km up one road; the answer leaves it for a block near the end.
+        val road = line(-121.0)
+        val drawn = listOf(LatLng(38.0, -121.0), LatLng(38.098, -121.0), LatLng(38.0985, -120.999), LatLng(38.0995, -120.999), LatLng(38.1, -121.0))
+        val google = route(-121.0, 9_000.0, traffic = 11_000.0)
+        val answer = route(-121.0, 8_640.0).copy(polyline = drawn)
+        assertNull(TollCompare.plan(listOf(google), answer, SavedRoutes::sameWay))
+        assertEquals(1.0, SavedRoutes.shareOn(road, road), 0.0)
+        // With a live time of its own it is weighed as before.
+        assertEquals(0, TollCompare.plan(listOf(google), answer.copy(durationInTrafficSeconds = 10_500.0), SavedRoutes::sameWay)!!.tolledIdx)
+    }
+
+    @Test
+    fun aTimeWithoutTrafficIsPutOnTheTripsTraffic() {
+        val routes = listOf(route(-121.0, 9_000.0, traffic = 10_800.0))
+        val avoiding = route(-121.5, 9_500.0)
+        val out = TollCompare.apply(routes, TollCompare.plan(routes, avoiding, sameWay)!!, avoiding)
+        assertEquals(11_400.0, out.last().durationInTrafficSeconds!!, 0.1)
+        // No live time anywhere: nothing to put it on.
+        val plain = listOf(route(-121.0, 9_000.0))
+        assertNull(TollCompare.apply(plain, TollCompare.plan(plain, avoiding, sameWay)!!, avoiding).last().durationInTrafficSeconds)
+    }
+
+    @Test
     fun noRoutesOrNoLineSaysNothing() {
         assertNull(TollCompare.plan(emptyList(), route(-121.5, 900.0), sameWay))
         assertNull(TollCompare.plan(listOf(route(-121.0, 600.0)), route(-121.5, 900.0).copy(polyline = emptyList()), sameWay))

@@ -14,6 +14,9 @@ import app.vela.core.model.TollNote
  * - The avoiding route is the same way as the fastest: the fastest has no toll. Nothing is shown.
  * - It differs: the fastest probably has a toll ([TollNote.MAY_HAVE_TOLLS]) and the avoiding route
  *   has none ([TollNote.NO_TOLLS]). It joins the list if it is not already one of the routes.
+ * - It came without a live time, beside routes that have one: it is no other way when it runs along
+ *   a route on offer but for a few spots ([SAME_SHARE]), and as a row of its own its time is put on
+ *   the trip's traffic, or the row without traffic would read as the fastest.
  *
  * The rows already carry each route's time and distance, so the comparison needs no figures of its
  * own. Pure, so the cases are unit-tested.
@@ -29,10 +32,16 @@ object TollCompare {
      * there is nothing to say: no routes, an avoiding route that could not honor the avoid, or a
      * fastest route that already avoids tolls.
      */
-    fun plan(routes: List<Route>, avoiding: Route, sameWay: (List<LatLng>, List<LatLng>) -> Boolean): Plan? {
+    fun plan(
+        routes: List<Route>, avoiding: Route, sameWay: (List<LatLng>, List<LatLng>) -> Boolean,
+        share: (List<LatLng>, List<LatLng>) -> Double = SavedRoutes::shareOn,
+    ): Plan? {
         if (routes.isEmpty() || avoiding.avoidNotHonored || avoiding.polyline.size < 2) return null
         if (avoiding.tolls == TollNote.MAY_HAVE_TOLLS) return null
-        fun same(a: Route) = sameWay(a.polyline, avoiding.polyline) && sameWay(avoiding.polyline, a.polyline)
+        // The open router's line of a road it shares with Google can leave it at a ramp or a carriageway drawn apart.
+        fun nearly(a: Route) = a.hasLiveTraffic && !avoiding.hasLiveTraffic &&
+            minOf(share(a.polyline, avoiding.polyline), share(avoiding.polyline, a.polyline)) >= SAME_SHARE
+        fun same(a: Route) = (sameWay(a.polyline, avoiding.polyline) && sameWay(avoiding.polyline, a.polyline)) || nearly(a)
         val fastest = routes.indices.minByOrNull { routes[it].let { r -> r.durationInTrafficSeconds ?: r.durationSeconds } } ?: return null
         if (same(routes[fastest])) return null
         return Plan(fastest, routes.indices.firstOrNull { same(routes[it]) })
@@ -48,6 +57,16 @@ object TollCompare {
                 else -> r
             }
         }
-        return if (plan.avoidingIdx == null) tagged + avoiding.copy(tolls = TollNote.NO_TOLLS) else tagged
+        return if (plan.avoidingIdx == null) tagged + onTheTripsClock(avoiding, routes[plan.tolledIdx]).copy(tolls = TollNote.NO_TOLLS) else tagged
     }
+
+    /** [route] with a time in traffic by [other]'s delay, when only [other] has a live time. */
+    internal fun onTheTripsClock(route: Route, other: Route): Route {
+        val live = other.durationInTrafficSeconds ?: return route
+        if (route.hasLiveTraffic || other.durationSeconds <= 0.0) return route
+        return route.copy(durationInTrafficSeconds = route.durationSeconds * (live / other.durationSeconds).coerceAtLeast(1.0))
+    }
+
+    /** Two lines are one way when this much of each runs along the other. */
+    const val SAME_SHARE = 0.97
 }
