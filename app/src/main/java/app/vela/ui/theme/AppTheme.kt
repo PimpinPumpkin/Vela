@@ -194,6 +194,8 @@ private const val MAP_CARD_LIFT = 0.10f
  *  map's own mode, then whatever the app is. */
 @Composable
 fun isMapDark(): Boolean {
+    // The topographic map is a light picture whatever the theme, so the map's own chrome over it is the light one.
+    if (app.vela.ui.TopoLayer.shown()) return false
     // A look Vela does not paint is as dark as it comes: Vela's layers over it follow the look.
     val look = app.vela.ui.MapLook.style.value
     if (!look.painted) return look.darkLook

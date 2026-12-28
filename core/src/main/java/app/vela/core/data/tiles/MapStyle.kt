@@ -44,3 +44,16 @@ object GoogleRasterTiles {
     fun tiles(layers: String = "m"): List<String> =
         (0..3).map { "https://mt$it.google.com/vt/lyrs=$layers&x={x}&y={y}&z={z}" }
 }
+
+/**
+ * OpenTopoMap's hiking map (contours, hill shading, trails), worldwide and keyless, about 50 KB a tile. Its three hosts share
+ * the load, as its tile policy asks. 256 px tiles drawn at 256 dp, so the contours keep their width; past zoom 17 the last
+ * tile is enlarged.
+ */
+object TopoMapTiles {
+    const val TILE_SIZE = 256
+    const val MIN_ZOOM = 1f
+    const val MAX_ZOOM = 17f
+
+    fun tiles(): List<String> = listOf("a", "b", "c").map { "https://$it.tile.opentopomap.org/{z}/{x}/{y}.png" }
+}

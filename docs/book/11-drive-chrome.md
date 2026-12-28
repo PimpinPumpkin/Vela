@@ -144,7 +144,7 @@ such as "Avoiding: Tolls · Satellite". Open, it holds:
   avoid toll roads but does not say whether that lasts past the trip, so the trip is the default.
 - With Cameras on, the replan leads with the answer that passes the fewest mapped cameras, if it
   adds at most a quarter of the fastest answer's time and 10 minutes: the route picker's rule.
-- The layers panel's map tiles: the five looks and Satellite, one chosen, and Traffic. Transit,
+- The layers panel's map tiles: the five looks, Satellite and Topographic, one chosen, and Traffic. Transit,
   bike share, terrain, place icons, Driving mode and Measure are left out.
 - Guidance volume: Softer, Normal and Louder, the setting Settings > Voice has. Its Loudest shows
   as Louder. The sample line waits for a direction being spoken.
