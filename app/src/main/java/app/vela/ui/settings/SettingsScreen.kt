@@ -30,6 +30,7 @@ import app.vela.ui.settings.sections.PlacesSettingsScreen
 import app.vela.ui.settings.sections.QuickChipsSettingsScreen
 import app.vela.ui.settings.sections.SavedPlacesSettingsScreen
 import app.vela.ui.settings.sections.SearchSettingsScreen
+import app.vela.ui.settings.sections.TimelineScreen
 import app.vela.ui.settings.sections.VoiceSettingsScreen
 
 // A page preview must not steal keypad focus from the page the user is leaving.
@@ -118,7 +119,9 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
                         SettingsSection.QUICK_CHIPS -> QuickChipsSettingsScreen(onBack = { navController.popBackStack() })
                         SettingsSection.OFFLINE -> OfflineSettingsScreen(vm, onBack = toHub, onCloseSettings = close, onOpenVoice = { open(SettingsSection.VOICE, null) })
                         SettingsSection.SAVED_PLACES -> SavedPlacesSettingsScreen(vm, onBack = toHub, onCloseSettings = close)
-                        SettingsSection.PRIVACY -> PrivacySettingsScreen(vm, onBack = toHub)
+                        SettingsSection.PRIVACY -> PrivacySettingsScreen(vm, onBack = toHub, onOpenTimeline = { navController.navigate(SettingsSection.TIMELINE.route) { launchSingleTop = true } })
+                        // A page under Privacy, as Quick search buttons is under Search.
+                        SettingsSection.TIMELINE -> TimelineScreen(state, onShowPlace = { close(); vm.onMapLongPress(it) }, onBack = { navController.popBackStack() })
                         SettingsSection.PERFORMANCE -> PerformanceSettingsScreen(onBack = toHub)
                         SettingsSection.DIAGNOSTICS -> DiagnosticsSettingsScreen(vm, onBack = toHub, onCloseSettings = close)
                         SettingsSection.BACKUP -> BackupSettingsScreen(onBack = toHub)

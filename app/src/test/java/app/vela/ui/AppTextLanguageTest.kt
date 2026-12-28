@@ -29,7 +29,7 @@ class AppTextLanguageTest {
     fun everyServiceReadsTheAppResources() {
         val service = Regex("""class \w+\s*(?:\([^)]*\))?\s*:\s*Service\(\)""")
         val services = kotlin(root).filter { service.containsMatchIn(it.readText()) }.map { it.name }.sorted().toList()
-        assertEquals(listOf("DownloadService.kt", "NavigationService.kt", "TransitGuideService.kt"), services)
+        assertEquals(listOf("DownloadService.kt", "NavigationService.kt", "TimelineService.kt", "TransitGuideService.kt"), services)
         for (f in kotlin(root).filter { it.name in services }) {
             assertTrue(
                 "${f.name}: a Service's own context is in the phone's language; override getResources with AppLocale.appResources",
