@@ -62,6 +62,8 @@ object Transitous {
         // The other stops and stations folded into this icon, each by its parent station's id or
         // its own (never on the wire - filled by stopIcons). Their boards merge into this one.
         val siblingIds: List<String> = emptyList(),
+        // The physical bus stops one icon stands for, each at its own place (empty for one place or a station). Never on the wire.
+        val curbs: List<MapStop> = emptyList(),
     )
 
     @Serializable
@@ -729,7 +731,11 @@ object Transitous {
         val ids = boardIds(stop)
         val all = timesFor(http, ids, timeEpochSec)
         val times = (if (isStation(stop)) all else ownTimes(all, ids)).ifEmpty { return null }
-        return buildBoard(times, stationName = stop.name)
+        val board = buildBoard(times, stationName = stop.name) ?: return null
+        if (isStation(stop) || stop.siblingIds.isEmpty()) return board
+        // Both sides of the street on one board, the tapped stop's own lines first.
+        val own = buildBoard(times.filter { it.place.stopId == stop.stopId }, stationName = null)?.lines.orEmpty().mapTo(HashSet()) { it.label to it.headsign }
+        return board.copy(lines = board.lines.sortedBy { if ((it.label to it.headsign) in own) 0 else 1 })
     }
 
     /**
@@ -1152,7 +1158,82 @@ object Transitous {
     internal fun namesLine(name: String): Boolean =
         TRAILING_PAREN.find(name.trim())?.let { m -> m.groupValues[1].lowercase().split(WORD_SPLIT).any { it == "line" || it == "lines" } } ?: false
 
-    /** One icon for a group: at the members' mean position, with every mode of every member. Its
+    /** The real stop nearest the middle of [group]: where one icon stands for several. A stop is never drawn at an average of
+     *  places: the middle of four curbs is the middle of the crossing. */
+    fun oneOf(group: List<MapStop>): MapStop {
+        val lat = group.sumOf { it.lat } / group.size; val lon = group.sumOf { it.lon } / group.size
+        return group.minBy { Math.round(distM(it.lat, it.lon, lat, lon) * 10) } // to a decimeter: of two equally near, the first
+    }
+
+    /** The physical bus stops behind one icon, each at its own place; feeds' copies within [COLOCATED_M] are one. Empty for one place,
+     *  or when anything but a bus stops there. */
+    internal fun curbsOf(group: List<MapStop>): List<MapStop> {
+        if (group.any { s -> s.modes.any { kindOf(it) != Kind.BUS } }) return emptyList()
+        val places = mutableListOf<MutableList<MapStop>>()
+        for (st in group) places.firstOrNull { distM(it[0].lat, it[0].lon, st.lat, st.lon) < COLOCATED_M }?.add(st) ?: places.add(mutableListOf(st))
+        if (places.size < 2) return emptyList()
+        return places.map { p -> p[0].copy(siblingIds = (p.drop(1).map { it.parentId ?: it.stopId } + p.flatMap { it.siblingIds }).distinct()) }
+    }
+
+    /** The [n]th physical stop behind an icon, as a tap on it means it: its own ids first, then the others' (one board, both
+     *  directions, the tapped side first). */
+    fun curbOf(stop: MapStop, n: Int): MapStop {
+        val curb = stop.curbs.getOrNull(n) ?: return stop
+        val others = stop.curbs.filterIndexed { i, _ -> i != n }.flatMap { listOf(it.parentId ?: it.stopId) + it.siblingIds }
+        return curb.copy(name = stop.name, siblingIds = (curb.siblingIds + others).distinct())
+    }
+
+    /** [stop] without the physical stop of the open place [placeId] (its pin stands there), null when that was all of it. */
+    fun without(stop: MapStop, placeId: String?): MapStop? {
+        if (stop.curbs.isEmpty()) return stop.takeIf { "gtfs:${it.stopId}" != placeId }
+        val left = stop.curbs.filter { "gtfs:${it.stopId}" != placeId }
+        if (left.size == stop.curbs.size) return stop
+        val one = left.firstOrNull { it.stopId == stop.stopId } ?: left.firstOrNull() ?: return null
+        return stop.copy(stopId = one.stopId, lat = one.lat, lon = one.lon, curbs = left)
+    }
+
+    private const val ON_GOOGLE_M = 35.0
+    private const val SAME_CORNER_M = 25.0
+    private const val TWIN_M = 80.0
+
+    /** [at]: where each of the feeds' bus stops is drawn, null for one that would stand on top of a stop Google marks. [only]: Google's stops the feeds have none for. */
+    class Placed(val at: List<app.vela.core.model.LatLng?>, val only: List<app.vela.core.gtiles.GStop>)
+
+    /** The bus stops of both sources as one set: the feeds' on Google's marks, Google's own added, no icon on top of another. */
+    fun placeStops(feed: List<app.vela.core.model.LatLng>, google: List<app.vela.core.gtiles.GStop>): Placed {
+        val moved = onGoogle(feed, google.map { it.at })
+        val at = moved.mapIndexed { i, p ->
+            val onMark = p !== feed[i]
+            if (!onMark && google.any { distM(p.lat, p.lng, it.at.lat, it.at.lng) <= SAME_CORNER_M }) null else p
+        }
+        return Placed(at, google.filter { g -> moved.none { it === g.at } })
+    }
+
+    /** Each of the feeds' stops at the place Google's tiles give it: the nearest of [google] within reach, one to one, the closest pairs first; the feed's own
+     *  place where the tiles have none. */
+    fun onGoogle(stops: List<app.vela.core.model.LatLng>, google: List<app.vela.core.model.LatLng>): List<app.vela.core.model.LatLng> {
+        if (google.isEmpty()) return stops
+        val pairs = ArrayList<Triple<Int, Int, Double>>()
+        for ((i, s) in stops.withIndex()) for ((j, g) in google.withIndex()) {
+            val d = distM(s.lat, s.lng, g.lat, g.lng)
+            if (d <= ON_GOOGLE_M) pairs += Triple(i, j, d)
+        }
+        val out = stops.toMutableList()
+        val moved = HashSet<Int>(); val taken = HashSet<Int>()
+        for ((i, j, _) in pairs.sortedBy { it.third }) if (i !in moved && j !in taken) { out[i] = google[j]; moved += i; taken += j }
+        return out
+    }
+
+    /** The feeds' stop that is Google's [stop]: the nearest of the same name within reach, with its board. */
+    fun sameNamed(stop: MapStop, among: List<MapStop>): MapStop? {
+        val key = stopKey(stop.name)
+        return among.flatMap { st -> if (st.curbs.isEmpty()) listOf(st) else st.curbs.indices.map { curbOf(st, it) } }
+            .filter { stopKey(it.name) == key && distM(it.lat, it.lon, stop.lat, stop.lon) <= TWIN_M }
+            .minByOrNull { distM(it.lat, it.lon, stop.lat, stop.lon) }
+    }
+
+    /** One icon for a group: at its real stop nearest their middle ([oneOf]), with every mode of every member; bus stops keep
+     *  their own places too ([MapStop.curbs]). Its
      *  board ids are the members' parent or own ids, the most used first, so a station with many
      *  platforms leads; the rest are [MapStop.siblingIds]. A station shows the name most of its
      *  station stops carry, the shortest on a tie ("Stratford (London)" over "Stratford
@@ -1162,7 +1243,7 @@ object Transitous {
      *  30th St Station". An all-caps name reads in title case ([displayName]). A group that stands
      *  for an OSM station complex takes the complex's name and point. */
     internal fun iconOf(group: List<MapStop>, complex: OsmStations.Complex? = null): MapStop {
-        if (complex != null) return iconOf(group).copy(name = complex.name, lat = complex.lat, lon = complex.lon)
+        if (complex != null) return iconOf(group).copy(name = complex.name, lat = complex.lat, lon = complex.lon, curbs = emptyList())
         if (group.size == 1) {
             val only = group[0]
             val shown = if (isStation(only)) stationLabel(only.name) else only.name
@@ -1184,8 +1265,9 @@ object Transitous {
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length }).map { it.key }
         return head.copy(
             name = displayName(names),
-            lat = group.sumOf { it.lat } / group.size,
-            lon = group.sumOf { it.lon } / group.size,
+            lat = oneOf(group).lat,
+            lon = oneOf(group).lon,
+            curbs = curbsOf(group),
             siblingIds = (ids.drop(1) + group.flatMap { it.siblingIds }).distinct().filter { it != ids[0] },
             modes = group.flatMap { it.modes }.distinct(),
         )

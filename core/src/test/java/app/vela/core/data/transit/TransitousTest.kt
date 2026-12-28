@@ -250,7 +250,7 @@ class TransitousTest {
             Transitous.MapStop(name = name, stopId = id, parentId = parent, lat = lat, lon = lng)
         val merged = Transitous.stopIcons(
             listOf(
-                // a directional pair ~25 m apart, same name -> one icon at the midpoint
+                // a directional pair ~25 m apart, same name -> one icon, at one of the two, never between them
                 stop("a1", "Main St & 1st Ave", 37.0000, -122.0000),
                 stop("a2", "Main St & 1st Ave", 37.0002, -122.0001),
                 // same name across town -> stays its own stop
@@ -263,9 +263,32 @@ class TransitousTest {
         assertEquals(4, merged.size)
         val pair = merged.first { it.stopId == "a1" }
         assertEquals(listOf("a2"), pair.siblingIds)
-        assertEquals(37.0001, pair.lat, 1e-9)
+        assertEquals(37.0000, pair.lat, 1e-9)
+        assertEquals(listOf("a1", "a2"), pair.curbs.map { it.stopId })
         assertTrue(merged.any { it.stopId == "b1" && it.siblingIds.isEmpty() })
         assertTrue(merged.any { it.stopId == "c1" } && merged.any { it.stopId == "c2" })
+    }
+
+    @Test fun `four stops round a junction keep their curbs`() {
+        fun stop(id: String, lat: Double, lng: Double) =
+            Transitous.MapStop(name = "Covell Blvd & F St", stopId = id, lat = lat, lon = lng, modes = listOf("BUS"))
+        val one = Transitous.stopIcons(
+            listOf(stop("n", 38.5604, -121.7400), stop("s", 38.5600, -121.7401), stop("e", 38.5602, -121.7398), stop("w", 38.5602, -121.7403)),
+        ).single()
+        assertEquals(4, one.curbs.size)
+        assertTrue(one.curbs.any { it.lat == one.lat && it.lon == one.lon }) // at a real stop, not in the crossing
+        val tapped = Transitous.curbOf(one, 2)
+        assertEquals(one.curbs[2].stopId, tapped.stopId)
+        assertEquals(4, Transitous.boardIds(tapped).size)
+        assertEquals(tapped.stopId, Transitous.boardIds(tapped).first())
+        assertEquals(3, Transitous.without(one, "gtfs:e")!!.curbs.size)
+    }
+
+    @Test fun `a station is not parted into curbs`() {
+        fun stop(id: String, lat: Double) =
+            Transitous.MapStop(name = "Davis", stopId = id, lat = lat, lon = -121.7376, modes = listOf("REGIONAL_RAIL"))
+        val one = Transitous.stopIcons(listOf(stop("p1", 38.5437), stop("p2", 38.5439))).single()
+        assertTrue(one.curbs.isEmpty())
     }
 
     // One corner published by several feeds (the MTA's per-borough bus feeds at the same point, NY
@@ -1120,5 +1143,30 @@ class TransitousTest {
         assertEquals(2, icons.size)
         assertTrue(Transitous.intercityOnly(ms("us-Amtrak_LAX", null, 0.0, 0.0, "LONG_DISTANCE,BUS", "Los Angeles")))
         assertTrue(!Transitous.intercityOnly(ms("gb-national-rail_9100KNGX2", null, 0.0, 0.0, "LONG_DISTANCE,REGIONAL_RAIL,SUBURBAN", "London Kings Cross")))
+    }
+
+    private fun at(lat: Double, lng: Double) = app.vela.core.model.LatLng(lat, lng)
+
+    @Test fun `stops stand where Google marks them, one to one, else where the feed says`() {
+        val feed = listOf(at(38.57500, -121.48000), at(38.57503, -121.48000), at(38.58000, -121.48000))
+        val google = listOf(at(38.57520, -121.48010), at(38.57490, -121.47990))
+        val placed = Transitous.onGoogle(feed, google)
+        assertEquals(setOf(google[0], google[1]), placed.take(2).toSet())
+        assertEquals(feed[2], placed[2])
+    }
+
+    @Test fun `a stop only Google has is drawn, a second one on its corner is not`() {
+        val google = listOf(app.vela.core.gtiles.GStop(at(38.57500, -121.48000), "J St", "0x1:0x1"), app.vela.core.gtiles.GStop(at(38.57600, -121.48000), "K St", "0x1:0x2"))
+        val both = Transitous.placeStops(listOf(at(38.57501, -121.48000), at(38.57506, -121.48000)), google)
+        assertEquals(listOf(google[0].at, null), both.at)
+        assertEquals(listOf("0x1:0x2"), both.only.map { it.id })
+    }
+
+    @Test fun `a tap on Google's stop finds the feed's stop of that name nearby`() {
+        val tile = Transitous.MapStop(name = "5th St & D St", stopId = "gt:0x1:0x1", lat = 38.5450, lon = -121.7400, modes = listOf("BUS"))
+        val near = Transitous.MapStop(name = "5th St & D St", stopId = "a_1", lat = 38.5453, lon = -121.7400, modes = listOf("BUS"))
+        val far = near.copy(stopId = "a_2", lat = 38.5470)
+        assertEquals("a_1", Transitous.sameNamed(tile, listOf(far, near))?.stopId)
+        assertNull(Transitous.sameNamed(tile, listOf(far, near.copy(name = "6th St & D St"))))
     }
 }
