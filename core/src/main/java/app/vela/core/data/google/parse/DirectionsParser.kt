@@ -124,8 +124,16 @@ object DirectionsParser {
             stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
             googleLegSides = runCatching { legSides(route, P) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
+            notes = runCatching { notes(summary.atPath(P, "advisories", 9)) }.getOrDefault(emptyList()),
         )
     }
+
+    /** The words of the notes in [advisories], without the toll note ([tolled]): each is an entry with
+     *  its text second. */
+    internal fun notes(advisories: JsonElement?): List<String> =
+        advisories.arr().orEmpty().filter { !tolled(it) }
+            .mapNotNull { e -> e.at(1).str()?.trim()?.takeIf { it.length in 3..200 && !it.startsWith("http") && !it.startsWith("//") } }
+            .distinct()
 
     /**
      * Google's own word that a route has tolls: a note in the summary ("This route has tolls.",

@@ -88,7 +88,14 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                 navController.navigate(app.vela.ui.settings.SettingsSection.NAVIGATION.route)
             }
         }
-        onDispose { app.vela.ui.nav.DriveActions.openNavigationSettings = null }
+        app.vela.ui.nav.DriveActions.openNavigationRow = { label ->
+            app.vela.ui.nav.DriveActions.openNavigationSettings?.invoke()
+            app.vela.ui.LockScreenNav.unlockThen(rootContext) { navController.currentBackStackEntry?.savedStateHandle?.set("highlight", label) }
+        }
+        onDispose {
+            app.vela.ui.nav.DriveActions.openNavigationSettings = null
+            app.vela.ui.nav.DriveActions.openNavigationRow = null
+        }
     }
     // Location permission launcher for onboarding. The map no longer fires the raw system dialog on
     // its own (see MapScreen); this owns the first ask. A grant starts location immediately (coarse-
