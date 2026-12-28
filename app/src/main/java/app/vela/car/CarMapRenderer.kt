@@ -678,6 +678,8 @@ class CarMapRenderer(
     internal fun coverColor(): Int = if (isNight()) COVER_NIGHT else COVER_DAY
 
     fun start() {
+        // The country outlines behind the road number signs are parsed on their first use, which would else be a draw.
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { app.vela.core.data.DrivingConvention.countryAt(0.0, 0.0) } }
         collectJob?.cancel()
         collectJob = scope.launch {
             CarLocationAccess.granted.first { it } // asked for on the landing screen if missing
@@ -1808,27 +1810,29 @@ class CarMapRenderer(
         }
     }
 
-    // The drive's road numbers along its line (RouteShields), once per route, and their images
-    // at the overlay scale.
-    private var shieldsFor: Pair<Route, List<app.vela.core.nav.RouteShields.Shield>>? = null
-    private var shieldImages: Pair<Float, Map<String, android.graphics.Bitmap>>? = null
+    // The drive's road numbers along its line (RouteShields), once per route, each with the badge of
+    // the country it stands in, and their images at the overlay scale.
+    private var signsFor: Pair<Route, List<Pair<LatLng, app.vela.ui.map.RoadBadges.Badge>>>? = null
+    private var signImages: Pair<Float, HashMap<app.vela.ui.map.RoadBadges.Badge, android.graphics.Bitmap>>? = null
 
-    /** The road number shields along [route], as the phone puts them on its route line. */
-    internal fun routeShields(route: Route): List<app.vela.core.nav.RouteShields.Shield> =
-        shieldsFor?.takeIf { it.first === route || CarLine.sameGeometry(it.first, route) }?.second
-            ?: (route to runCatching { app.vela.core.nav.RouteShields.points(route) }.getOrDefault(emptyList())).also { shieldsFor = it }.second
+    /** The road number signs along [route], as the phone puts them on its route line. */
+    internal fun routeSigns(route: Route): List<Pair<LatLng, app.vela.ui.map.RoadBadges.Badge>> =
+        signsFor?.takeIf { it.first === route || CarLine.sameGeometry(it.first, route) }?.second
+            ?: (route to runCatching {
+                app.vela.ui.map.RoadShields.countries(app.vela.core.nav.RouteShields.points(route))
+                    .mapNotNull { (sh, iso) -> app.vela.ui.map.RoadShields.badge(sh, iso)?.let { sh.at to it } }
+            }.getOrDefault(emptyList())).also { signsFor = it }.second
 
     /** The density the shield images are drawn at: the overlay scale ([CarScale]) as a density, 1 at 160 dpi. */
     internal fun shieldDensity(): Float = scale() / CarScale.UNIT
 
-    /** The phone's shield images ([app.vela.ui.map.RoadShields]) at [shieldDensity], by name. */
-    internal fun shieldImages(): Map<String, android.graphics.Bitmap> {
+    /** The phone's drawing of a sign ([app.vela.ui.map.RoadShields]) at [shieldDensity], in the sign's day colors in both themes. */
+    internal fun signImage(badge: app.vela.ui.map.RoadBadges.Badge): android.graphics.Bitmap {
         val d = shieldDensity()
-        shieldImages?.takeIf { it.first == d }?.let { return it.second }
-        return app.vela.ui.map.RoadShields.images(d).also { shieldImages = d to it }
+        val held = signImages?.takeIf { it.first == d }?.second ?: HashMap<app.vela.ui.map.RoadBadges.Badge, android.graphics.Bitmap>().also { signImages = d to it }
+        return held.getOrPut(badge) { app.vela.ui.map.RoadShields.signImage(badge, app.vela.ui.map.RoadBadges.Look.DAY, d) }
     }
 
-    private val shieldText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
     private val shieldBoxes = ArrayList<RectF>()
     private val shieldBlit = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -1836,26 +1840,19 @@ class CarMapRenderer(
      *  [SHIELD_MIN_ZOOM], inside the visible area, and none over another. */
     private fun drawRouteShields(canvas: Canvas, proj: CarProjector, route: Route) {
         if (zoom < SHIELD_MIN_ZOOM) return
-        val list = routeShields(route)
+        val list = routeSigns(route)
         if (list.isEmpty()) return
-        val images = shieldImages()
-        shieldText.textSize = app.vela.ui.map.RoadShields.TEXT_DP * shieldDensity()
         val area = RectF(framingArea())
         val box = viewBox
         shieldBoxes.clear()
-        for (sh in list) {
-            if (box != null && !box.contains(sh.at)) continue
-            val pt = project(proj, sh.at) ?: continue
-            val bmp = images[app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text)] ?: continue
+        for ((at, badge) in list) {
+            if (box != null && !box.contains(at)) continue
+            val pt = project(proj, at) ?: continue
+            val bmp = signImage(badge)
             val r = RectF(pt.x - bmp.width / 2f, pt.y - bmp.height / 2f, pt.x + bmp.width / 2f, pt.y + bmp.height / 2f)
             if (!area.contains(r) || shieldBoxes.any { RectF.intersects(it, r) }) continue
             shieldBoxes += r
             canvas.drawBitmap(bmp, r.left, r.top, shieldBlit)
-            val light = app.vela.ui.map.RoadShields.lightText(sh.type)
-            shieldText.color = if (light) Color.WHITE else ROAD_TEXT_DAY
-            val drop = if (light) app.vela.ui.map.RoadShields.INTERSTATE_TEXT_DROP * shieldText.textSize else 0f
-            val fm = shieldText.fontMetrics
-            canvas.drawText(sh.text, pt.x, pt.y - (fm.ascent + fm.descent) / 2f + drop, shieldText)
         }
     }
 
