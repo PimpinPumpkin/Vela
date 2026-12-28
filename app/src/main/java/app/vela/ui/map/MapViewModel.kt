@@ -683,6 +683,10 @@ class MapViewModel @Inject constructor(
     private var routeLatin: Map<String, String> = emptyMap()
 
     init {
+        // The 3D drive view pulls back for a far turn only on a fast road (OpenRoad).
+        viewModelScope.launch {
+            _state.map { it.speedLimitKmh ?: it.speedLimitOverlayKmh }.distinctUntilChanged().collect { Drive3dState.limitKmh = it }
+        }
         // The route on screen brings its Latin names, in the preview as on the drive, so the step
         // list, the card and the prepared opener show and say them from the start.
         viewModelScope.launch {
