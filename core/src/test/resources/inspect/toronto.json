@@ -1,0 +1,48 @@
+{
+ "result": {
+  "records": [
+   {
+    "_id": 114,
+    "unique_id": "666b85d49c55927bea068a6ded0d65df",
+    "estId": "001Vo000013QkFoIAK",
+    "oldEstId": "9006503",
+    "estName": "100 Level - STAND 117 - PIZZA PIZZA / HOT STOVE CARVE",
+    "address": "40 Bay St None M5J 2X2",
+    "inspectionStatus": "Pass",
+    "phone": "4168155727",
+    "inspectionDate": "2025-03-12",
+    "observation": "One or more minor infractions were observed under the Food Premises Regulation during an inspection.",
+    "typeDesc": "FOOD PREMISE NOT MAINTAINED TO KEEP FOOD-HANDLING ROOM FREE FROM EQUIPMENT NOT REGULARLY USED - SEC. 7(1)(F)   ",
+    "deficiencyDesc": "5C. Proper maintenance / washing of rooms (including washrooms)",
+    "severity": "M - Minor",
+    "OutcomeDate": null,
+    "OutcomeDesc": "None",
+    "amountFined": null,
+    "latitude": "43.64407",
+    "longitude": "-79.37843",
+    "rank": 0.0706241
+   },
+   {
+    "_id": 115,
+    "unique_id": "6cd0e0edec2b869edac53d7a9af2c8df",
+    "estId": "001Vo000013QkFoIAK",
+    "oldEstId": "9006503",
+    "estName": "100 Level - STAND 117 - PIZZA PIZZA / HOT STOVE CARVE",
+    "address": "40 Bay St None M5J 2X2",
+    "inspectionStatus": "Pass",
+    "phone": "4168155727",
+    "inspectionDate": "2023-11-15",
+    "observation": "One or more minor infractions were observed under the Food Premises Regulation during an inspection.",
+    "typeDesc": "FAIL TO ENSURE EQUIPMENT SURFACE SANITIZED AS NECESSARY - SEC. 22",
+    "deficiencyDesc": "5C. Proper maintenance / washing of rooms (including washrooms)",
+    "severity": "M - Minor",
+    "OutcomeDate": null,
+    "OutcomeDesc": "None",
+    "amountFined": null,
+    "latitude": "43.64407",
+    "longitude": "-79.37843",
+    "rank": 0.0706241
+   }
+  ]
+ }
+}

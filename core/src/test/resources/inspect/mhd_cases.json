@@ -1,0 +1,1490 @@
+[
+ {
+  "id": "us-co-cdphe",
+  "fixture": "mhd_cdphe_0.json",
+  "name": "Bangers Bar And Pizza Place",
+  "address": "315 Highway 491, Dove Creek, CO 81324-5141",
+  "date": "2026-11-10",
+  "score": 69,
+  "word": "Re-Inspection Required"
+ },
+ {
+  "id": "us-co-cdphe",
+  "fixture": "mhd_cdphe_1.json",
+  "name": "Beau Jo's Pizza Parlor",
+  "address": "1517 Miner St, Idaho Springs, CO 80452-5096",
+  "date": "2026-07-09",
+  "score": 45,
+  "word": "Pass"
+ },
+ {
+  "id": "us-co-cdphe",
+  "fixture": "mhd_cdphe_2.json",
+  "name": "Black Hawk Pizza",
+  "address": "5312 Highway 119 Unit C, Black Hawk, CO 80422",
+  "date": "2026-10-29",
+  "score": 10,
+  "word": "Pass"
+ },
+ {
+  "id": "us-co-cdphe",
+  "fixture": "mhd_cdphe_3.json",
+  "name": "Blue Sage Pizza",
+  "address": "690 Marketplace Plz, Steamboat Springs, CO 80487-1804",
+  "date": "2026-06-02",
+  "score": 20,
+  "word": "Pass"
+ },
+ {
+  "id": "us-tx-dallas",
+  "fixture": "mhd_dallas_0.json",
+  "name": "A&A PIZZA",
+  "address": "900 S Corinth Street Rd, Dallas, TX 75203-3702",
+  "date": "2026-07-28",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-tx-dallas",
+  "fixture": "mhd_dallas_1.json",
+  "name": "ALFREDO'S PIZZA & PASTA",
+  "address": "4043 Trinity Mills Rd Ste 108, Dallas, TX 75287-6757",
+  "date": "2026-08-05",
+  "score": 84,
+  "word": null
+ },
+ {
+  "id": "us-tx-dallas",
+  "fixture": "mhd_dallas_2.json",
+  "name": "BIG O PIZZA & PASTA",
+  "address": "13531 Montfort Dr Ste 117, Dallas, TX 75240-5100",
+  "date": "2026-06-11",
+  "score": 96,
+  "word": null
+ },
+ {
+  "id": "us-co-elpaso",
+  "fixture": "mhd_elpaso_0.json",
+  "name": "Borriello Brothers NY Pizza",
+  "address": "215 E Platte Ave, Colorado Springs, CO 80903",
+  "date": "2026-11-19",
+  "score": 15,
+  "word": "Pass"
+ },
+ {
+  "id": "us-co-elpaso",
+  "fixture": "mhd_elpaso_1.json",
+  "name": "Carousel Cafe",
+  "address": "5050 Pikes Peak Hwy, Cascade-Chipita Park, CO 80809",
+  "date": "2026-09-03",
+  "score": 5,
+  "word": "Pass"
+ },
+ {
+  "id": "us-co-elpaso",
+  "fixture": "mhd_elpaso_2.json",
+  "name": "Applebee's Neighborhood Grill and Bar 121044",
+  "address": "6428 S US Hwy 85 87, Fountain, CO 80817",
+  "date": "2026-06-11",
+  "score": 10,
+  "word": "Pass"
+ },
+ {
+  "id": "us-co-elpaso",
+  "fixture": "mhd_elpaso_3.json",
+  "name": "Dawg House Tacos Mobile",
+  "address": "13250 N Ellicott Hwy, Calhan, CO 80808-9134",
+  "date": "2026-11-18",
+  "score": 0,
+  "word": "Pass"
+ },
+ {
+  "id": "us-or-multnomah",
+  "fixture": "mhd_multnomah_0.json",
+  "name": "Doughboys Pizzatopia",
+  "address": "915 N Anchor Way, Portland, OR 97217",
+  "date": "2026-11-16",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-multnomah",
+  "fixture": "mhd_multnomah_1.json",
+  "name": "Abbys Legendary Pizza",
+  "address": "21255 SE Stark St, Gresham, OR 97030",
+  "date": "2026-09-21",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-multnomah",
+  "fixture": "mhd_multnomah_2.json",
+  "name": "B&b Pizza Co",
+  "address": "2503 SW Cherry Park Rd, Troutdale, OR 97060",
+  "date": "2026-06-04",
+  "score": 80,
+  "word": null
+ },
+ {
+  "id": "us-or-multnomah",
+  "fixture": "mhd_multnomah_3.json",
+  "name": "Bellagios Pizza - Wood Village",
+  "address": "22741 NE Park Lane, Wood Village, OR 97060",
+  "date": "2026-10-07",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-tx-tarrant",
+  "fixture": "mhd_tarrant_0.json",
+  "name": "ACQUARIO PIZZA PASTA BAR",
+  "address": "967 KELLER PKWY, KELLER, TX 76248",
+  "term": "967 keller",
+  "date": "2026-11-10",
+  "score": 98,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-tarrant",
+  "fixture": "mhd_tarrant_1.json",
+  "name": "AMORES PASTA & PIZZA",
+  "address": "1605 W NORTHWEST HWY, GRAPEVINE, TX 76051",
+  "term": "AMORES PASTA & PIZZA",
+  "date": "2026-10-06",
+  "score": 87,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-tarrant",
+  "fixture": "mhd_tarrant_2.json",
+  "name": "AVIANOS PIZZA PASTA AND SUBS",
+  "address": "601 N CHERRY LANE, WHITE SETTLEMENT, TX 76108",
+  "term": "AVIANOS PIZZA PASTA AND SUBS",
+  "date": "2026-10-28",
+  "score": 90,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-tarrant",
+  "fixture": "mhd_tarrant_3.json",
+  "name": "BOSSES PIZZA OVEN PIZZA",
+  "address": "6059 LAKE WORTH BLVD, LAKE WORTH, TX 76135",
+  "term": "BOSSES PIZZA OVEN PIZZA",
+  "date": "2026-08-03",
+  "score": 91,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-plano",
+  "fixture": "mhd_plano_0.json",
+  "name": "Andrew's American Pizza Kitchen",
+  "address": "1401 Preston Rd, Plano, TX 75093-5111",
+  "term": "Andrew's American Pizza Kitchen",
+  "date": "2026-09-29",
+  "score": 94,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-plano",
+  "fixture": "mhd_plano_1.json",
+  "name": "I GOT MEAT 20 FEET (TEMP)",
+  "address": "6838 S Prospect St, Tacoma, WA 98409",
+  "term": "6838 prospect",
+  "date": "2026-11-12",
+  "score": 98,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-plano",
+  "fixture": "mhd_plano_2.json",
+  "name": "JAZZY'S TACOS LLC (TEMP)",
+  "address": "1433 High Meadow Dr, Garland, TX 75040",
+  "term": "1433 high",
+  "date": "2026-10-24",
+  "score": 97,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-clackamas",
+  "fixture": "mhd_clackamas_0.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "19011 Beavercreek Rd, Oregon City, OR 97045",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-07-06",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-clackamas",
+  "fixture": "mhd_clackamas_1.json",
+  "name": "Bear Creek Pizza & Pub",
+  "address": "111 E Main St, Molalla, OR 97038",
+  "term": "Bear Creek Pizza & Pub",
+  "date": "2026-11-09",
+  "score": 97,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-clackamas",
+  "fixture": "mhd_clackamas_2.json",
+  "name": "Bellagio's Pizza Pub",
+  "address": "1399 McVey Ave, Lake Oswego, OR 97034",
+  "term": "1399 mcvey",
+  "date": "2026-11-05",
+  "score": 95,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-clackamas",
+  "fixture": "mhd_clackamas_3.json",
+  "name": "Bellagios Pizza",
+  "address": "1880 Willamette Falls Dr #100, West Linn, OR 97068",
+  "term": "Bellagios Pizza",
+  "date": "2026-07-30",
+  "score": 97,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-washington",
+  "fixture": "mhd_washington_0.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "6495 SE Tualatin Valley Hwy suite C , Hillsboro, OR 97123",
+  "term": "6495 tualatin",
+  "date": "2026-06-03",
+  "score": 90,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-washington",
+  "fixture": "mhd_washington_1.json",
+  "name": "Bellagios Pizza",
+  "address": "10115 SW Nimbus Ave Ste 850, Tigard, OR 97223-4330",
+  "term": "Bellagios Pizza",
+  "date": "2026-08-31",
+  "score": 92,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-washington",
+  "fixture": "mhd_washington_2.json",
+  "name": "Bellagios Pizza",
+  "address": "8835 SW Tualatin Sherwood Rd, Tualatin, OR 97062-8590",
+  "term": "Bellagios Pizza",
+  "date": "2026-07-30",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-washington",
+  "fixture": "mhd_washington_3.json",
+  "name": "Bellagios Pizza",
+  "address": "16265 NW Cornell Rd Ste 101, Beaverton, OR 97006-4909",
+  "term": "Bellagios Pizza",
+  "date": "2026-07-23",
+  "score": 97,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-lane",
+  "fixture": "mhd_lane_0.json",
+  "name": "A Little Pizza Oregon LLC",
+  "address": "232 W 5th Ave, Eugene, OR 97401",
+  "term": "232 w",
+  "date": "2026-09-03",
+  "score": 92,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-lane",
+  "fixture": "mhd_lane_1.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "2053 Olympic St, Springfield, OR 97477",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-10-12",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-lane",
+  "fixture": "mhd_lane_2.json",
+  "name": "Abby's Pizza Inn",
+  "address": "1425 Ivy St, Junction City, OR 97448",
+  "term": "Abby's Pizza Inn",
+  "date": "2026-10-09",
+  "score": 95,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-lane",
+  "fixture": "mhd_lane_3.json",
+  "name": "Abby's Pizza Inn",
+  "address": "1374 Hwy 101, Florence, OR 97439",
+  "term": "Abby's Pizza Inn",
+  "date": "2026-10-06",
+  "score": 95,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-marion",
+  "fixture": "mhd_marion_0.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "3451 River Rd, Keizer, OR 97303",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-07-27",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-marion",
+  "fixture": "mhd_marion_1.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "1215 N Pacific Highway, Woodburn, OR 97071",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-06-01",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-marion",
+  "fixture": "mhd_marion_2.json",
+  "name": "Domino's Pizza",
+  "address": "703 Mcclaine St, Silverton, OR 97381",
+  "term": "Domino's Pizza",
+  "date": "2026-07-22",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-marion",
+  "fixture": "mhd_marion_3.json",
+  "name": "Domino's Pizza",
+  "address": "1760 Market St Ne, Salem, OR 97301",
+  "term": "Domino's Pizza",
+  "date": "2026-08-25",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-deschutes",
+  "fixture": "mhd_deschutes_0.json",
+  "name": "Abby's Legendary Pizza (Bend)",
+  "address": "1115 NE 3rd St, Bend, OR 97701",
+  "term": "Abby's Legendary Pizza (Bend)",
+  "date": "2026-06-25",
+  "score": 95,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-deschutes",
+  "fixture": "mhd_deschutes_1.json",
+  "name": "Abby's Legendary Pizza (Redmond)",
+  "address": "1938 S Hwy 97, Redmond, OR 97756",
+  "term": "Abby's Legendary Pizza (Redmond)",
+  "date": "2026-08-27",
+  "score": 97,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-deschutes",
+  "fixture": "mhd_deschutes_2.json",
+  "name": "Blondies Pizza",
+  "address": "57195 Beaver Dr, Sunriver, OR 97707",
+  "term": "Blondies Pizza",
+  "date": "2026-10-26",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-deschutes",
+  "fixture": "mhd_deschutes_3.json",
+  "name": "Boone Dog Pizza (mob)",
+  "address": "171 E Main Street, Sisters, OR 97759",
+  "term": "171 main",
+  "date": "2026-11-12",
+  "score": 95,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-jackson",
+  "fixture": "mhd_jackson_0.json",
+  "name": "LIttle Pizza Heaven",
+  "address": "183 E Ashland Ln, Ashland, OR 97520",
+  "term": "183 ashland",
+  "date": "2026-10-09",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-jackson",
+  "fixture": "mhd_jackson_1.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "2550 Crater Lake Hwy, Medford, OR 97504",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-08-11",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-jackson",
+  "fixture": "mhd_jackson_2.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "11200 Hwy. 62, Eagle Point, OR 97524",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-09-01",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-jackson",
+  "fixture": "mhd_jackson_3.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "825 E Pine St, Central Point, OR 97502",
+  "term": "Abby's Legendary Pizza",
+  "date": "2026-10-06",
+  "score": 100,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-mo-stlouis",
+  "fixture": "mhd_stlouis_1.json",
+  "name": "Blackthorn Pizza LLC",
+  "address": "3733 Wyoming 35, St Louis, MO 63118",
+  "term": "Blackthorn Pizza LLC",
+  "date": "2026-08-20",
+  "score": 97,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-mo-stlouis",
+  "fixture": "mhd_stlouis_2.json",
+  "name": "Bella's Coffee Cafe",
+  "address": "1021 Washington Ave, St. Louis, MO 63101",
+  "term": "1021 washington",
+  "date": "2026-06-24",
+  "score": 100,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-mo-stlouis",
+  "fixture": "mhd_stlouis_3.json",
+  "name": "Seoul Taco LLC",
+  "address": "6665 Delmar Blvd, UNIVERSITY CITY, MO 63130",
+  "term": "Seoul Taco LLC",
+  "date": "2026-10-29",
+  "score": 100,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-dph",
+  "fixture": "mhd_dph_0.json",
+  "name": "DAWSON COUNTY PIZZA COMPANY LLC",
+  "address": "29 Main street, Dawsonville, GA 30534",
+  "term": "29 main",
+  "date": "2026-11-05",
+  "score": 100,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-dph",
+  "fixture": "mhd_dph_1.json",
+  "name": "DOMINO'S",
+  "address": "206 N Main St, LaFayette, GA 30728",
+  "term": "206 main",
+  "date": "2026-11-03",
+  "score": 100,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-dph",
+  "fixture": "mhd_dph_2.json",
+  "name": "LITTLE CAESARS PIZZA",
+  "address": "6977 Nashville St, Ringgold, GA 30736",
+  "term": "6977 nashville",
+  "date": "2026-11-03",
+  "score": 100,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-dph",
+  "fixture": "mhd_dph_3.json",
+  "name": "PIZZA HUT #42395",
+  "address": "267 Hwy 53, Calhoun, GA 30701",
+  "term": "267 hwy",
+  "date": "2026-11-03",
+  "score": 100,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-gwinnett",
+  "fixture": "mhd_gwinnett_0.json",
+  "name": "99K CHICKEN AND PIZZA",
+  "address": "3255 Lawrenceville-Suwanee Rd, Suwanee, GA 30024",
+  "term": "3255 lawrenceville",
+  "date": "2026-11-23",
+  "score": 93,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-gwinnett",
+  "fixture": "mhd_gwinnett_1.json",
+  "name": "CAPRESE NEW YORK PIZZA AND PASTA",
+  "address": "2130 Hamilton Creek Pkwy, Dacula, GA 30019",
+  "term": "2130 hamilton",
+  "date": "2026-10-27",
+  "score": 92,
+  "word": "A",
+  "n": 1
+ },
+ {
+  "id": "us-ga-gwinnett",
+  "fixture": "mhd_gwinnett_2.json",
+  "name": "CHICAGO PIZZA/THE PATIO",
+  "address": "3888 Stone Mountain Hwy, Snellville, GA 30078",
+  "term": "3888 stone",
+  "date": "2026-06-22",
+  "score": 84,
+  "word": "B",
+  "n": 1
+ },
+ {
+  "id": "us-ga-gwinnett",
+  "fixture": "mhd_gwinnett_3.json",
+  "name": "CONNECTICUT PIZZA AND PASTA",
+  "address": "1215 Scenic Hwy S, Lawrenceville, GA 30045",
+  "term": "1215 scenic",
+  "date": "2026-11-19",
+  "score": 81,
+  "word": "B",
+  "n": 1
+ },
+ {
+  "id": "us-wa-clark",
+  "fixture": "mhd_clark_0.json",
+  "name": "Backpacker Pizza",
+  "address": "421 NE Cedar ST , CAMAS, WA 98607",
+  "term": "Backpacker Pizza",
+  "date": "2026-09-03",
+  "score": 0,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-wa-clark",
+  "fixture": "mhd_clark_1.json",
+  "name": "Blind Onion Pizza & Pub",
+  "address": "2100 SE 164th AV STE A 107 , VANCOUVER, WA 98683",
+  "term": "Blind Onion Pizza & Pub",
+  "date": "2026-07-21",
+  "score": 0,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-wa-clark",
+  "fixture": "mhd_clark_2.json",
+  "name": "Detroit Pizza",
+  "address": "308 E Main ST , BATTLE GROUND, WA 98604",
+  "term": "Detroit Pizza",
+  "date": "2026-11-10",
+  "score": 8,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-wa-clark",
+  "fixture": "mhd_clark_3.json",
+  "name": "Alderbrook Cafe",
+  "address": "24414 NE Westerholm RD , BRUSH PRAIRIE, WA 98606",
+  "term": "Alderbrook Cafe",
+  "date": "2026-09-26",
+  "score": 15,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-ca-orange",
+  "fixture": "mhd_orange_0.json",
+  "name": "Ameci Pasta and Pizza",
+  "address": "14775 Jeffrey Rd Ste D, Irvine, CA 92618-0402",
+  "term": "14775 jeffrey",
+  "date": "2026-11-03",
+  "score": 0,
+  "word": "PASS",
+  "n": 1
+ },
+ {
+  "id": "us-ca-orange",
+  "fixture": "mhd_orange_1.json",
+  "name": "AMECI PIZZA & PASTA",
+  "address": "25431 Trabuco Rd, Lake Forest, CA 92630-2787",
+  "term": "25431 trabuco",
+  "date": "2026-10-20",
+  "score": 0,
+  "word": "PASS",
+  "n": 1
+ },
+ {
+  "id": "us-ca-orange",
+  "fixture": "mhd_orange_2.json",
+  "name": "AMECI PIZZA KITCHEN ^",
+  "address": "648 E 1st St, Tustin, CA 92780-3418",
+  "term": "648 e",
+  "date": "2026-10-13",
+  "score": 0,
+  "word": "PASS",
+  "n": 1
+ },
+ {
+  "id": "us-ca-orange",
+  "fixture": "mhd_orange_3.json",
+  "name": "ANGELINAS FAMOUS PIZZA",
+  "address": "3638 Katella Ave, Los Alamitos, CA 90720-3107",
+  "term": "3638 katella",
+  "date": "2026-06-16",
+  "score": 0,
+  "word": "PASS",
+  "n": 1
+ },
+ {
+  "id": "us-co-larimer",
+  "fixture": "mhd_larimer_0.json",
+  "name": "ANTONIOS REAL NY PIZZA",
+  "address": "1560 Big Thompson Ave, Estes Park, CO 80517-8918",
+  "term": "1560 big",
+  "date": "2026-06-05",
+  "score": 30,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-larimer",
+  "fixture": "mhd_larimer_1.json",
+  "name": "Antonios Real NY Pizza Express",
+  "address": "116 Peridot Ave, Loveland, CO 80537",
+  "term": "116 peridot",
+  "date": "2026-06-18",
+  "score": 17,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-larimer",
+  "fixture": "mhd_larimer_2.json",
+  "name": "BERTHOUD PIZZA CO",
+  "address": "527 N 4th St, Berthoud, CO 80513-1235",
+  "term": "527 n",
+  "date": "2026-11-02",
+  "score": 14,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-larimer",
+  "fixture": "mhd_larimer_3.json",
+  "name": "Blackjack Pizza & Salads",
+  "address": "4206 S College Ave, Ste 107, Fort Collins, CO 80525",
+  "term": "4206 college",
+  "date": "2026-09-08",
+  "score": 0,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-weld",
+  "fixture": "mhd_weld_0.json",
+  "name": "ABO'S PIZZA",
+  "address": "720 AUSTIN AVE, ERIE, CO 80516-2422",
+  "term": "720 austin",
+  "date": "2026-07-30",
+  "score": 20,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-weld",
+  "fixture": "mhd_weld_1.json",
+  "name": "BEN'S BRICK OVEN PIZZA",
+  "address": "101 E BISON HWY, HUDSON, CO 80642-5028",
+  "term": "BEN'S BRICK OVEN PIZZA",
+  "date": "2026-07-21",
+  "score": 10,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-weld",
+  "fixture": "mhd_weld_2.json",
+  "name": "BLACKJACK PIZZA",
+  "address": "3810 W 10TH ST, GREELEY, CO 80634-1547",
+  "term": "3810 w",
+  "date": "2026-08-31",
+  "score": 10,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-weld",
+  "fixture": "mhd_weld_3.json",
+  "name": "BLACKJACK PIZZA & SALADS",
+  "address": "8350 COLORADO BLVD, FIRESTONE, CO 80504-6802",
+  "term": "8350 colorado",
+  "date": "2026-10-30",
+  "score": 25,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-mesa",
+  "fixture": "mhd_mesa_0.json",
+  "name": "Boston's The Gourmet Pizza",
+  "address": "2404 Patterson Rd, Grand Junction, CO 81505-1215",
+  "term": "Boston's The Gourmet Pizza",
+  "date": "2026-07-22",
+  "score": 24,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-mesa",
+  "fixture": "mhd_mesa_1.json",
+  "name": "Cattlemen's Cafe & Catering",
+  "address": "423 Highway 6 and 50, Fruita, CO 81521",
+  "term": "Cattlemen's Cafe & Catering",
+  "date": "2026-08-18",
+  "score": 7,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-mesa",
+  "fixture": "mhd_mesa_2.json",
+  "name": "Collbran Cafe",
+  "address": "108 Main St, Collbran, CO 81624-5021",
+  "term": "Collbran Cafe",
+  "date": "2026-10-02",
+  "score": 47,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-mesa",
+  "fixture": "mhd_mesa_3.json",
+  "name": "Kiva Cafe",
+  "address": "43200 Highway 141, Gateway, CO 81522-5025",
+  "term": "Kiva Cafe",
+  "date": "2026-06-10",
+  "score": 5,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-pueblo",
+  "fixture": "mhd_pueblo_0.json",
+  "name": "(Mobile) Rooster's Pizza Wagon",
+  "address": "9213 S Pine Dr, Beulah Valley, CO 81023",
+  "term": "9213 pine",
+  "date": "2026-09-18",
+  "score": 0,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-pueblo",
+  "fixture": "mhd_pueblo_1.json",
+  "name": "Angelo's Pizza Parlor And A-More'",
+  "address": "105 E Riverwalk, Pueblo, CO 81003",
+  "term": "Angelo's Pizza Parlor And A-More'",
+  "date": "2026-11-10",
+  "score": 40,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-pueblo",
+  "fixture": "mhd_pueblo_2.json",
+  "name": "Little Caesar's Pizza, Pw",
+  "address": "74 Mcculloch 110, Pueblo West, CO 81007",
+  "term": "Little Caesar's Pizza, Pw",
+  "date": "2026-08-27",
+  "score": 30,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-co-pueblo",
+  "fixture": "mhd_pueblo_3.json",
+  "name": "High Octane Bar and Grill",
+  "address": "8900 I-25 South Freeway S, Colorado City, CO 81019",
+  "term": "High Octane Bar and Grill",
+  "date": "2026-06-29",
+  "score": 30,
+  "word": "Pass",
+  "n": 1
+ },
+ {
+  "id": "us-tx-amarillo",
+  "fixture": "mhd_amarillo_0.json",
+  "name": "Big Jims Pizza Co",
+  "address": "3801 OLSEN BLVD, AMARILLO, TX 79109",
+  "term": "3801 olsen",
+  "date": "2026-09-04",
+  "score": 90,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-amarillo",
+  "fixture": "mhd_amarillo_1.json",
+  "name": "Dominos",
+  "address": "301 N 23RD ST, CANYON, TX 79015",
+  "term": "301 n",
+  "date": "2026-08-28",
+  "score": 97,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-tx-amarillo",
+  "fixture": "mhd_amarillo_2.json",
+  "name": "Girasol Cafe and Bakery",
+  "address": "3201 s Coulter St, Amarillo, TX 79106",
+  "term": "3201 s",
+  "date": "2026-07-09",
+  "score": 98,
+  "word": null,
+  "n": 1
+ },
+ {
+  "id": "us-or-linn",
+  "fixture": "mhd_us-or-linn_all.json",
+  "name": "Abbys Legendary Pizza",
+  "address": "3033 Santiam Hwy, Albany, OR 97322",
+  "date": "2026-08-10",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-linn",
+  "fixture": "mhd_us-or-linn_all.json",
+  "name": "All Star Pizza",
+  "address": "2425 Main St, Sweet Home, OR 97386",
+  "date": "2026-08-31",
+  "score": 97,
+  "word": null
+ },
+ {
+  "id": "us-or-linn",
+  "fixture": "mhd_us-or-linn_all.json",
+  "name": "Cam's Woodfired Pizza, LLC",
+  "address": "Mobile, Albany, OR 97321",
+  "date": "2026-10-02",
+  "score": 92,
+  "word": null
+ },
+ {
+  "id": "us-or-douglas",
+  "fixture": "mhd_us-or-douglas_all.json",
+  "name": "Abby's Legendary Pizza-Diamond Lake",
+  "address": "2585 Diamond Lake Blvd, Roseburg, OR 97470",
+  "date": "2026-10-07",
+  "score": 97,
+  "word": null
+ },
+ {
+  "id": "us-or-douglas",
+  "fixture": "mhd_us-or-douglas_all.json",
+  "name": "Abby's Legendary Pizza-Dough Kitchen",
+  "address": "2722 NE Stephens St, Roseburg, OR 97470",
+  "date": "2026-10-14",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-douglas",
+  "fixture": "mhd_us-or-douglas_all.json",
+  "name": "Abby's Legendary Pizza-Sutherlin",
+  "address": "1011 W Central, Sutherlin, OR 97479",
+  "date": "2026-10-15",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-klamath",
+  "fixture": "mhd_us-or-klamath_all.json",
+  "name": "Abby's Pizza Inn",
+  "address": "2226 Shallock, Klamath Falls, OR 97601",
+  "date": "2026-09-09",
+  "score": 92,
+  "word": null
+ },
+ {
+  "id": "us-or-klamath",
+  "fixture": "mhd_us-or-klamath_all.json",
+  "name": "Abby's Pizza Inn",
+  "address": "1919 Austin St, Klamath Falls, OR 97603",
+  "date": "2026-09-04",
+  "score": 97,
+  "word": null
+ },
+ {
+  "id": "us-or-klamath",
+  "fixture": "mhd_us-or-klamath_all.json",
+  "name": "Bigoni's Pizza Barn Llc",
+  "address": "2311 Broadway, Malin, OR 97632",
+  "date": "2026-09-24",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-josephine",
+  "fixture": "mhd_us-or-josephine_all.json",
+  "name": "Abby's Pizza",
+  "address": "1560 Williams Hwy, Grants Pass, OR 97527",
+  "date": "2026-10-08",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-josephine",
+  "fixture": "mhd_us-or-josephine_all.json",
+  "name": "Abby's Pizza Inn",
+  "address": "205 Beacon Dr, Grants Pass, OR 97526",
+  "date": "2026-11-04",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-josephine",
+  "fixture": "mhd_us-or-josephine_all.json",
+  "name": "Creekside Pizza Cafe",
+  "address": "7841 Redwood Hwy, Wilderville, OR 97543",
+  "date": "2026-07-24",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-lincoln",
+  "fixture": "mhd_us-or-lincoln_all.json",
+  "name": "Abby's Pizza Inn",
+  "address": "932 N Coast Hwy, Newport, OR 97365",
+  "date": "2026-10-21",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-lincoln",
+  "fixture": "mhd_us-or-lincoln_all.json",
+  "name": "Cobblestone Pizza Co LLC",
+  "address": "130 NW 19th #B, Newport, OR 97365",
+  "date": "2026-07-22",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-lincoln",
+  "fixture": "mhd_us-or-lincoln_all.json",
+  "name": "Cobblestone Pizza Co.",
+  "address": "300 S Main Street, Toledo, OR 97391",
+  "date": "2026-08-18",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-umatilla",
+  "fixture": "mhd_us-or-umatilla_all.json",
+  "name": "Abby's Pizza",
+  "address": "828 Southgate, Pendleton, OR 97801",
+  "date": "2026-06-04",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-umatilla",
+  "fixture": "mhd_us-or-umatilla_all.json",
+  "name": "Big River Pizza & Grill",
+  "address": "200 Beech Street, Arlington, OR 97812",
+  "date": "2026-10-21",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-umatilla",
+  "fixture": "mhd_us-or-umatilla_all.json",
+  "name": "Domino's Pizza",
+  "address": "1211 SW Emigrant, Pendleton, OR 97801",
+  "date": "2026-05-11",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-yamhill",
+  "fixture": "mhd_us-or-yamhill_all.json",
+  "name": "Abby's Pizza Inn Of Newberg",
+  "address": "1913 Portland Rd, Newberg, OR 97132",
+  "date": "2026-08-13",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-yamhill",
+  "fixture": "mhd_us-or-yamhill_all.json",
+  "name": "Dominos Pizza",
+  "address": "635 NE Hwy 99w Sp.b, McMinnville, OR 97128",
+  "date": "2026-09-15",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-yamhill",
+  "fixture": "mhd_us-or-yamhill_all.json",
+  "name": "Dominos Pizza, Newberg",
+  "address": "717 E First St, Newberg, OR 97132",
+  "date": "2026-07-22",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-polk",
+  "fixture": "mhd_us-or-polk_all.json",
+  "name": "Abby's Legendary Pizza",
+  "address": "174 W Ellendale, Dallas, OR 97338",
+  "date": "2026-07-13",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-polk",
+  "fixture": "mhd_us-or-polk_all.json",
+  "name": "Cam's Woodfired Pizza",
+  "address": "154 S Main St, Independence, OR 97351",
+  "date": "2026-09-02",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-polk",
+  "fixture": "mhd_us-or-polk_all.json",
+  "name": "Domino's Pizza - Dallas",
+  "address": "772 Main St, Dallas, OR 97338",
+  "date": "2026-08-06",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-columbia",
+  "fixture": "mhd_us-or-columbia_all.json",
+  "name": "Domino's Pizza",
+  "address": "2012 Columbia Blvd, St Helens, OR 97051",
+  "date": "2026-08-28",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-columbia",
+  "fixture": "mhd_us-or-columbia_all.json",
+  "name": "Domino's Pizza - Scappoose",
+  "address": "33444 Havlik Drive, Scappoose, OR 97056",
+  "date": "2026-07-15",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-columbia",
+  "fixture": "mhd_us-or-columbia_all.json",
+  "name": "Fultano's Family Pizza Parlor",
+  "address": "51511 SE 2nd St, Scappoose, OR 97056",
+  "date": "2026-10-10",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-coos",
+  "fixture": "mhd_us-or-coos_all.json",
+  "name": "Abby's Legendary Pizza (101 seats)",
+  "address": "997 S 1st St, Coos Bay, OR 97420",
+  "date": "2026-07-14",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-coos",
+  "fixture": "mhd_us-or-coos_all.json",
+  "name": "Daves Pizza (100 seats)",
+  "address": "740 Koos Bay Blvd, Coos Bay, OR 97420",
+  "date": "2026-06-30",
+  "score": 89,
+  "word": null
+ },
+ {
+  "id": "us-or-coos",
+  "fixture": "mhd_us-or-coos_all.json",
+  "name": "Denny's Pizza (100 seats)",
+  "address": "98 E 1st, Coquille, OR 97423",
+  "date": "2026-07-10",
+  "score": 84,
+  "word": null
+ },
+ {
+  "id": "us-or-clatsop",
+  "fixture": "mhd_us-or-clatsop_all.json",
+  "name": "A&B Pizza",
+  "address": "280 S Roosevelt, Seaside, OR 97138",
+  "date": "2026-07-29",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-clatsop",
+  "fixture": "mhd_us-or-clatsop_all.json",
+  "name": "Fultano's Pizza, Astoria",
+  "address": "620 Olney, Astoria, OR 97103",
+  "date": "2026-06-12",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-clatsop",
+  "fixture": "mhd_us-or-clatsop_all.json",
+  "name": "Fultano's Pizza, Cannon Beach",
+  "address": "200 N Hemlock #3, Cannon Beach, OR 97110",
+  "date": "2026-11-17",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-tillamook",
+  "fixture": "mhd_us-or-tillamook_all.json",
+  "name": "Crab Rock Pizza",
+  "address": "604 Biak Ave, Garibaldi, OR 97118",
+  "date": "2026-11-05",
+  "score": 97,
+  "word": null
+ },
+ {
+  "id": "us-or-tillamook",
+  "fixture": "mhd_us-or-tillamook_all.json",
+  "name": "Doryland Pizza",
+  "address": "33315 Cape Kiwanda Dr, Cloverdale, OR 97135",
+  "date": "2026-10-22",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-tillamook",
+  "fixture": "mhd_us-or-tillamook_all.json",
+  "name": "Fornax Pizza",
+  "address": "1004 Garibaldi Ave, Garibaldi, OR 97118",
+  "date": "2026-11-06",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-union",
+  "fixture": "mhd_us-or-union_all.json",
+  "name": "Domino's Pizza 7250",
+  "address": "2212 Island Ave, La Grande, OR 97850",
+  "date": "2026-08-14",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-union",
+  "fixture": "mhd_us-or-union_all.json",
+  "name": "Final Cut Pizza and Pub",
+  "address": "2104 Island Ave, La Grande, OR 97850",
+  "date": "2026-07-22",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-union",
+  "fixture": "mhd_us-or-union_all.json",
+  "name": "Pizza Hut #37993",
+  "address": "11621 Island Ave, La Grande, OR 97850",
+  "date": "2026-10-14",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-jefferson",
+  "fixture": "mhd_us-or-jefferson_all.json",
+  "name": "Abbys Pizza",
+  "address": "1235 SW Highway 97, Madras, OR 97741",
+  "date": "2026-07-14",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-jefferson",
+  "fixture": "mhd_us-or-jefferson_all.json",
+  "name": "Canyon Pizza Co.",
+  "address": "13959 SW Commercial Loop, Crooked River Ranch, OR 97760",
+  "date": "2026-11-12",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-jefferson",
+  "fixture": "mhd_us-or-jefferson_all.json",
+  "name": "Harmodius Pizza, DBA - Domino's",
+  "address": "1495 US 97 Highway, Madras, OR 97741",
+  "date": "2026-06-02",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-or-northcentral",
+  "fixture": "mhd_us-or-northcentral_all.json",
+  "name": "Domino's Pizza",
+  "address": "804 E 2nd St, The Dalles, OR 97058",
+  "date": "2026-08-18",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-northcentral",
+  "fixture": "mhd_us-or-northcentral_all.json",
+  "name": "MOD Pizza",
+  "address": "509 Mt Hood Street, The Dalles, OR 97058",
+  "date": "2026-09-16",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-northcentral",
+  "fixture": "mhd_us-or-northcentral_all.json",
+  "name": "Sahara Pizza",
+  "address": "918 W 6th St, The Dalles, OR 97058",
+  "date": "2026-08-03",
+  "score": 90,
+  "word": null
+ },
+ {
+  "id": "us-or-benton",
+  "fixture": "mhd_us-or-benton_all.json",
+  "name": "American Dream Pizza/2nd St",
+  "address": "214 SW Second St, Corvallis, OR 97333",
+  "date": "2026-06-03",
+  "score": 95,
+  "word": null
+ },
+ {
+  "id": "us-or-benton",
+  "fixture": "mhd_us-or-benton_all.json",
+  "name": "American Dream Pizza/Monroe",
+  "address": "2525 NW Monroe, Corvallis, OR 97330",
+  "date": "2026-05-15",
+  "score": 90,
+  "word": null
+ },
+ {
+  "id": "us-or-benton",
+  "fixture": "mhd_us-or-benton_all.json",
+  "name": "Birdie's Pizza",
+  "address": "128 N 13th St, Philomath, OR 97370",
+  "date": "2026-09-18",
+  "score": 94,
+  "word": null
+ },
+ {
+  "id": "us-tx-fortbend",
+  "fixture": "mhd_us-tx-fortbend_all.json",
+  "name": "Armani Pizza and Pasta",
+  "address": "6868 S Mason Rd, Katy, TX 77450-5694",
+  "date": "2026-07-30",
+  "score": 89,
+  "word": null
+ },
+ {
+  "id": "us-tx-fortbend",
+  "fixture": "mhd_us-tx-fortbend_all.json",
+  "name": "Center Court Pizza & Brew - Cinco Ranch",
+  "address": "9550 Spring Green Blvd Ste 400, Katy, TX 77494-3759",
+  "date": "2026-10-20",
+  "score": 88,
+  "word": null
+ },
+ {
+  "id": "us-tx-fortbend",
+  "fixture": "mhd_us-tx-fortbend_all.json",
+  "name": "Crust Pizza Co.",
+  "address": "29615 Jordan Crossing Blvd, Katy, TX 77494",
+  "date": "2026-10-16",
+  "score": 94,
+  "word": null
+ },
+ {
+  "id": "us-nc-union",
+  "fixture": "mhd_us-nc-union_all.json",
+  "name": "BISONTE PIZZA",
+  "address": "1381 Chesnut Ln, Matthews, NC 28104",
+  "date": "2026-10-06",
+  "score": 93,
+  "word": null
+ },
+ {
+  "id": "us-nc-union",
+  "fixture": "mhd_us-nc-union_all.json",
+  "name": "BROOKLYN PIZZA PARLOR",
+  "address": "6400 Weddington Monroe Rd, Wesley Chapel, NC 28104-7948",
+  "date": "2026-10-20",
+  "score": 91,
+  "word": null
+ },
+ {
+  "id": "us-nc-union",
+  "fixture": "mhd_us-nc-union_all.json",
+  "name": "DAVES PIZZA & SUBS",
+  "address": "6330 B. West Highway 74, Marshville, NC 28103",
+  "date": "2026-09-01",
+  "score": 98,
+  "word": null
+ },
+ {
+  "id": "us-nj-somerset",
+  "fixture": "mhd_us-nj-somerset_all.json",
+  "name": "ATLIXCO PIZZA PALACE",
+  "address": "920 Hamilton St, Franklin Township, NJ 08873",
+  "date": "2026-08-14",
+  "score": 91,
+  "word": null
+ },
+ {
+  "id": "us-nj-somerset",
+  "fixture": "mhd_us-nj-somerset_all.json",
+  "name": "BEDMINSTER PIZZA",
+  "address": "2480 Lamington Rd, Bedminster, NJ 07921-2611",
+  "date": "2026-10-27",
+  "score": 88,
+  "word": null
+ },
+ {
+  "id": "us-nj-somerset",
+  "fixture": "mhd_us-nj-somerset_all.json",
+  "name": "BELLA PIZZA II",
+  "address": "1075 Easton Ave, Franklin Township, NJ 08873",
+  "date": "2026-08-19",
+  "score": 94,
+  "word": null
+ },
+ {
+  "id": "us-nd-firstdistrict",
+  "fixture": "mhd_us-nd-firstdistrict_all.json",
+  "name": "DENNYS PIZZA INN",
+  "address": "307 11TH ST E, BOTTINEAU, ND 58318",
+  "date": "2026-10-16",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-nd-firstdistrict",
+  "fixture": "mhd_us-nd-firstdistrict_all.json",
+  "name": "M & K'S PIZZA HUB",
+  "address": "709 N BROADWAY AVE, KENMARE, ND 58746",
+  "date": "2026-11-10",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-nd-firstdistrict",
+  "fixture": "mhd_us-nd-firstdistrict_all.json",
+  "name": "PROVEST INC DBA PLANET PIZZA",
+  "address": "220 S BROADWAYY  , MINOT, ND 58701",
+  "date": "2026-09-22",
+  "score": 96,
+  "word": null
+ },
+ {
+  "id": "us-az-santacruz",
+  "fixture": "mhd_us-az-santacruz_all.json",
+  "name": "DOMINO'S PIZZA",
+  "address": "100 W. WHITE PARK DR., NOGALES, AZ 85621",
+  "date": "2026-11-30",
+  "score": 93,
+  "word": null
+ },
+ {
+  "id": "us-az-santacruz",
+  "fixture": "mhd_us-az-santacruz_all.json",
+  "name": "LITTLE CAESARS PIZZA",
+  "address": "491 W. MARIPOSA, Nogales, AZ 85621",
+  "date": "2026-08-13",
+  "score": 89.5,
+  "word": null
+ },
+ {
+  "id": "us-az-santacruz",
+  "fixture": "mhd_us-az-santacruz_all.json",
+  "name": "LITTLE CAESARS PIZZA",
+  "address": "1110 W. FRONTAGE RD., RIO RICO, AZ 85648",
+  "date": "2026-11-17",
+  "score": 96,
+  "word": null
+ },
+ {
+  "id": "us-ut-central",
+  "fixture": "mhd_us-ut-central_all.json",
+  "name": "Baker's Pizza & Tasty Treats",
+  "address": "12825 N 4250 E, Chester, UT 84623",
+  "date": "2026-06-08",
+  "score": 100,
+  "word": null
+ },
+ {
+  "id": "us-ut-central",
+  "fixture": "mhd_us-ut-central_all.json",
+  "name": "Bull Mountain Market/Piccadilly Pizza",
+  "address": "30 E 100 N, Hanksville, UT 84734",
+  "date": "2026-08-12",
+  "score": 94,
+  "word": null
+ },
+ {
+  "id": "us-ut-central",
+  "fixture": "mhd_us-ut-central_all.json",
+  "name": "Crouch Empire LLC dba Roy's Pizza",
+  "address": "81 S Main St, Ephraim, UT 84627-1383",
+  "date": "2026-05-14",
+  "score": 92,
+  "word": null
+ }
+]

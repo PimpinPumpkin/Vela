@@ -32,6 +32,8 @@ data class Place(
     val placeType: String? = null,
     /** The place's country as Google gives it in the search reply ("GB", "FR"), null elsewhere. */
     val countryCode: String? = null,
+    /** The place's name in its own script when [name] is in another ("金牛火锅"), from the search reply; null when they are the same. */
+    val nativeName: String? = null,
     val phone: String? = null,
     val website: String? = null,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
@@ -164,6 +166,8 @@ data class PlaceDetails(
     val address: String? = null,
     val phone: String? = null,
     val website: String? = null,
+    /** [Place.nativeName]. */
+    val nativeName: String? = null,
     val statusText: String? = null,
     val openNow: Boolean? = null,
     val priceText: String? = null,
