@@ -219,6 +219,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
             // The catalog regions' real boundaries (issue #599): until this lands, region picks
             // fall back to their boxes, which is what they always were.
             app.vela.offline.RegionPolys.ensureLoaded(this@VelaApp)
+            // The rest can wait for the first streets of the map: parsed beside them it takes the cores they need.
+            app.vela.ui.map.StreetsFirst.await()
             app.vela.data.FlockCameras.ensureLoaded(this@VelaApp)
             app.vela.data.FlockCameras.refresh(this@VelaApp, app.vela.core.config.VelaLinks.flockManifest())
             // Toll prices (SPEC 7): the bundled file, then a newer one from the tolls release.

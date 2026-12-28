@@ -167,6 +167,11 @@ If anything answers during that wait, the link is back and both wait for the net
 Google off still uses the network for everything that is not Google: streamed tiles, the
 open routers and geocoder, Transitous boards. Offline uses nothing.
 
+### The map's own cache at a start
+
+The tiles the map keeps are read before anything else is written to them: other requests wait for the first streets, and "is this
+tile still good?" for a dated tile is answered on the phone ([SPEC 13](../../SPEC.md#13-performance-model)).
+
 ### The map with no signal
 
 Online, the style always streams. `LocalBasemapTiles`, an interceptor in MapLibre's HTTP

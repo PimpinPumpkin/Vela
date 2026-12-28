@@ -129,6 +129,7 @@ object RoadFeatures {
             }
             if (!ok && !f.exists()) return@withLock false
         }
+        app.vela.ui.map.StreetsFirst.await()
         val tp = System.nanoTime()
         val parsed = withContext(Dispatchers.IO) { runCatching { f.inputStream().use(::parse) }.getOrNull() } ?: return@withLock false
         android.util.Log.i("VelaControls", "road-features ${region.id}: parsed ${parsed.lat.size} in ${(System.nanoTime() - tp) / 1_000_000} ms")

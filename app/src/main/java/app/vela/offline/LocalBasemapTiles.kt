@@ -49,6 +49,8 @@ object LocalBasemapTiles : Interceptor {
             org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(
                 okhttp3.OkHttpClient.Builder()
                     .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
+                    .addInterceptor(StoreGate) // the streets of a start before everything else the map asks the network for
+                    .addInterceptor(KeptIsGood) // "still good?" for an address that never changes, answered here
                     .addInterceptor(this)
                     .addInterceptor(StreamedPmtiles) // a streamed archive's tiles, read by Vela, not by MapLibre's PMTiles path
                     // After the local hooks: a tile answered from a file or an archive is not proof of a network.

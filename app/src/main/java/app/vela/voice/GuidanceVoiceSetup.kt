@@ -16,15 +16,22 @@ import app.vela.core.voice.VoiceGuide
  * Call on the main thread.
  */
 object GuidanceVoiceSetup {
-    /** Restores the voice onto [voice] and returns the engine it speaks with (null: the system's
-     *  default text-to-speech). */
-    fun ensure(context: Context, voice: VoiceGuide, piperSynth: PiperSynth): String? {
+    /** The engine [ensure] would start: null is the system's default text-to-speech. */
+    fun savedEngine(context: Context): String? {
         val ctx = context.applicationContext
         // A pre-browser flat Piper install (filesDir/piper/*.onnx) moves into the per-voice folders
         // the voice browser expects: rename only, and a no-op once done.
         VelaPiper.migrateFlatLayoutIfNeeded(ctx)
         val prefs = ctx.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-        val engine = engineFrom(prefs.getString("voice_engine", null), VelaPiper.isReady(ctx))
+        return engineFrom(prefs.getString("voice_engine", null), VelaPiper.isReady(ctx))
+    }
+
+    /** Restores the voice onto [voice] and returns the engine it speaks with (null: the system's
+     *  default text-to-speech). */
+    fun ensure(context: Context, voice: VoiceGuide, piperSynth: PiperSynth): String? {
+        val ctx = context.applicationContext
+        val engine = savedEngine(ctx)
+        val prefs = ctx.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
         if (engine == VelaPiper.ENGINE_ID) voice.neural = piperSynth
         // A voice that cannot speak the guidance language says so; the phone's map replaces this
         // with its card, and with no map it goes to the log.
