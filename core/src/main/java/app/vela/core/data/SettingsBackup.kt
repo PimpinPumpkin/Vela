@@ -51,6 +51,7 @@ object SettingsBackup {
     const val MAX_FONT_BYTES = 12 * 1024 * 1024
 
     private val SKIP = setOf(
+        "parking_timer", // a running timer and its note: this phone, today
         // timestamps and the update checker
         "first_ms", "last_update_check_ms", "texture_render_auto_ms", "region_autopatch_at",
         "region_autowhole_owed", "region_autowhole_tries",

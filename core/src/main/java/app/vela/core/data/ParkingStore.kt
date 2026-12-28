@@ -73,11 +73,21 @@ class ParkingStore @Inject constructor(
         prefs.edit().remove(KEY_HISTORY).apply()
     }
 
+    /** The timer on the current spot, if one was started and not ended. */
+    fun timer(): app.vela.core.model.ParkingTimer? =
+        prefs.getString(KEY_TIMER, null)?.let { runCatching { json.decodeFromString<app.vela.core.model.ParkingTimer>(it) }.getOrNull() }
+
+    /** Null ends it. */
+    fun saveTimer(timer: app.vela.core.model.ParkingTimer?) {
+        prefs.edit().putString(KEY_TIMER, timer?.let { json.encodeToString(it) }).apply()
+    }
+
     private companion object {
         const val KEY_LAT = "parking_lat"
         const val KEY_LNG = "parking_lng"
         const val KEY_AT = "parking_at"
         const val KEY_HISTORY = "parking_history"
+        const val KEY_TIMER = "parking_timer"
         const val HISTORY_MAX = 20
     }
 }

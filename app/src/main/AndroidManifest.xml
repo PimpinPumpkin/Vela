@@ -30,6 +30,10 @@
 
     <!-- Haptic turn cues during navigation (normal permission, auto-granted). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The parking timer's alarm: on the minute while the user allows it, a few minutes late
+         otherwise, and set again after the phone restarts (ParkingAlarm). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Settings > Navigation "Wake the screen before each turn" (LockScreenNav). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Voice search, tier-1 ONLY: recording the mic for the on-device Whisper model. Requested
@@ -338,6 +342,14 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+        <!-- The parking timer's end, and the phone's start (silent unless a timer runs). -->
+        <receiver
+            android:name=".parking.ParkingAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
         <!-- Developer commands over adb (SPEC 14.2). DUMP is held by the adb shell; an installed

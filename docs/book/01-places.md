@@ -95,6 +95,12 @@ within 25 m of where it stopped. When Vela was away for more than two minutes an
 over 25 m from the stop, it forgets both the drive and the stop, because what the car did in
 the gap is unknown. Fixes from the simulated location never count.
 
+A saved spot can carry a parking timer: pick a time, and the time left stands beside the P button.
+When it is up, Vela posts a notification, with the app closed too. Android 14 and later let an app
+set an alarm to the minute only once you allow it, so until then it can come some minutes late, and
+the timer says so. The note under it takes the level, zone and stall, and everything stays on the
+phone.
+
 "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which works with
 Vela closed. It asks for Nearby devices, to tell a car from headphones, and for location all the
 time. A drop while Vela's last fix, under 5 s old, shows the car moving saves nothing. After an
