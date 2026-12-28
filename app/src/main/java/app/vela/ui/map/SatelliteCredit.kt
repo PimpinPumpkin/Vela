@@ -30,6 +30,7 @@ internal fun BoxScope.SatelliteCredit(state: MapUiState, metersPerPixel: State<D
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .align(Alignment.BottomCenter)
+            .liftAbovePeekCard()
             .navigationBarsPadding()
             // Centered in the map STRIP while the landscape panel owns the left.
             .padding(start = start)

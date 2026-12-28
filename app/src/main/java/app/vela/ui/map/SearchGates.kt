@@ -64,17 +64,18 @@ internal data class SearchGates(
             val drivingChrome = driving && bottomFree && s.selected == null && s.results.isEmpty() && s.pickOnMap == null &&
                 !s.replaying && !s.arrived && s.pendingImport == null
             drivingChromeLive.value = drivingChrome
+            val warning = hazardSheetOpen(s) // a weather warning's page has the bottom half
             return SearchGates(
                 searchOpen = searchOpen,
                 pickingResults = pickingResults,
                 resultsShown = resultsOwn && !s.resultsCollapsed && !streetViewUp,
                 resultsMinimized = resultsOwn && s.resultsCollapsed,
                 mapTargetHidden = s.pickOnMap == null && (
-                    searchOpen || s.selected != null || s.directionsOpen || s.showSteps || s.arrived ||
+                    searchOpen || warning || s.selected != null || s.directionsOpen || s.showSteps || s.arrived ||
                         (s.results.isNotEmpty() && !s.resultsCollapsed && s.selected == null)
                     ),
-                fabChromeOk = bottomFree && !drivingChrome,
-                bareMap = s.selected == null && !searchOpen,
+                fabChromeOk = bottomFree && !drivingChrome && !warning,
+                bareMap = s.selected == null && !searchOpen && !warning,
                 drivingChrome = drivingChrome,
             )
         }

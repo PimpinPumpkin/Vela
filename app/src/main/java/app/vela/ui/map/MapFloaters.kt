@@ -49,7 +49,8 @@ import app.vela.ui.nav.DrivingChrome
 /** Small things that float over the map and decide for themselves when to show. One call from
  *  MapScreen, which has no room for more (see the size notes there). */
 @Composable
-internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: SheetEdge) {
+internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: SheetEdge, searchOpen: Boolean, onRecenter: () -> Unit) {
+    WeatherHazardHost(state, searchOpen, onRecenter)
     // Driving mode's bar and buttons (issue #727); it draws only while the gates let it.
     DrivingChrome(state, vm)
     if (state.replaying && !state.demoDriving) ReplayControls(state, vm)

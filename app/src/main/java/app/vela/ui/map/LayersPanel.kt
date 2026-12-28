@@ -73,6 +73,7 @@ import app.vela.ui.Topography
 import app.vela.ui.Traffic
 import app.vela.ui.TransitLayer
 import app.vela.ui.VelaMenu
+import app.vela.ui.WeatherHazards
 import app.vela.ui.dpadClickable
 import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
@@ -96,7 +97,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     var open by remember { mutableStateOf(false) }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
-    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value || WeatherHazards.on.value
     val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
@@ -294,6 +295,9 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 },
                 Tile(stringResource(R.string.map_layers_terrain), Topography.on.value, { Topography.set(ctx, !Topography.on.value) }) {
                     GlyphDisc(Sym.Terrain, it)
+                },
+                Tile(stringResource(R.string.map_layers_weather_warnings), WeatherHazards.on.value, { WeatherHazards.set(ctx, !WeatherHazards.on.value) }) {
+                    GlyphDisc(Sym.Warning, it)
                 },
                 Tile(stringResource(R.string.settings_buildings_3d), Buildings3d.on.value, { Buildings3d.set(ctx, !Buildings3d.on.value) }) {
                     GlyphDisc(Sym.Apartment, it)
