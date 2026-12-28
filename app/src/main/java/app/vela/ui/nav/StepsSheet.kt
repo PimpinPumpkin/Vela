@@ -385,6 +385,7 @@ fun StepsSheet(
                             // The list drops with the pick, or it covers the map the step is
                             // shown on. The preview outlives the close (MapViewModel.closeSteps).
                             onClick = { onStep(i); dismiss() },
+                            facing = remember(maneuvers, i) { stepFacing(maneuvers, i) },
                             modifier = if (i == firstAhead) Modifier.focusRequester(stepsAutoFocus) else Modifier,
                         )
                     }
@@ -431,6 +432,7 @@ fun NavStepsPreview(
                 destName = destName,
                 destAddress = destAddress,
                 onClick = null,
+                facing = remember(maneuvers, i) { stepFacing(maneuvers, i) },
             )
         }
     }
@@ -601,6 +603,7 @@ fun StepRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     passed: Boolean = false,
+    facing: Double? = null, // the way the step goes, for its picture on a walk or ride (StepPicture); null = none
 ) {
     val dark = isAppInDarkTheme() || LocalStepsOnDark.current
     val dim = SheetPalette.dim(dark)
@@ -687,6 +690,7 @@ fun StepRow(
                                 modifier = Modifier.padding(start = 8.dp, end = 8.dp),
                             )
                         }
+                        StepPicture(m, facing)
                     }
                     HorizontalDivider()
     }

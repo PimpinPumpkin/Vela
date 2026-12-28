@@ -50,7 +50,7 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (directions) | planning a driving route, a walking route once, and a cycling route when the bike-lanes setting is off or its routers have no answer | your IP, and the coordinates of the start, the end and any stops. When the end is a place found on Google, its name, address and Google id too. The start is your position when you route from "Your location". Google's answer is the route you drive. A drive is asked twice, the second time with tolls avoided, to show a no-toll route beside a toll one; Settings > Navigation > "No-toll route option" turns the second off |
 | **google.com** (directions, during a drive) | when you leave the route, and every 2 minutes or so for traffic (every 45 seconds or so, a few times, while stuck in traffic the route did not show; every 20 seconds or so, up to six times, while the route lacks Google's line, its live traffic or some street names, as after a reroute or a start with no signal). The remote settings can move these between every minute and every 10 minutes, between every 20 seconds and every 2 minutes while stuck, and between every 10 seconds and every 2 minutes for a route that lacks them, never outside that | your IP, your current position and the destination (with its name, address and Google id when it is a Google place). Settings > Navigation > "Live traffic re-checks while navigating" turns the periodic one off |
 | **google.com** (hidden pages) | the features only a browser engine gets, listed under "The hidden pages" | your IP, the page's address (the place, or a transit trip's endpoints), the Google session cookie, and whatever Google's own page script collects |
-| **google.com / googleapis.com** (Street View) | opening Street View, walking between panoramas, going back in time; with photos loading by themselves, the Street View picture above a Google listing's place card | your IP, the place's coordinate or a panorama id, then image tile coordinates. For the picture above the card, the panorama Google's reply named, or, when it named none, the listing's coordinate to find the nearest one |
+| **google.com / googleapis.com** (Street View) | opening Street View, walking between panoramas, going back in time; with photos loading by themselves, the picture on each step of a walk or ride whose list you open (the step's point), and the Street View picture above a Google listing's place card | your IP, the place's coordinate or a panorama id, then image tile coordinates. For the picture above the card, the panorama Google's reply named, or, when it named none, the listing's coordinate to find the nearest one |
 | **google.com/maps/vt** (traffic layer) | "Live traffic overlay" on (Settings > Map, off by default) | your IP, the tile coordinates in view |
 | **mt1.google.com** (satellite close-ups) | satellite view, zoomed in past the deepest level Esri has for the view (often 17 to 19 outside towns), unless Google is off | your IP, tile coordinates |
 | **maps.app.goo.gl**, **goo.gl**, **g.co** | opening a shared short Google Maps link | your IP and that link. No cookies |
@@ -212,6 +212,10 @@ drive runs. The phone's network location, which on many phones finds you from ne
 cell towers by asking a server run by the phone's maker or location service, is asked only
 until the GPS has a good fix and again when the GPS has had none for 5 seconds (indoors, in a
 tunnel). Vela sends your position to no one for this.
+
+**Pictures on the steps of a walk or ride.** The point of each step on the screen goes to Google, which
+answers with the Street View picture there. Settings that turn off photos, or "Use Vela without
+Google", or Low data mode stop it.
 
 **Google's install verifier.** Vela checks whether the phone has Google's developer verifier,
 to decide whether to show the "Keep Vela updating" notice. The answer stays on the phone.

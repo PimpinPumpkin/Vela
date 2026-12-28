@@ -535,6 +535,7 @@ fun GoogleStyleDirectionsPanel(
                                             m = m, active = false, highlighted = false,
                                             romanize = { s -> if (s.isEmpty() || latin.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, latin) },
                                             destName = destName, destAddress = destAddress,
+                                            facing = remember(route, i) { app.vela.ui.nav.stepFacing(route.maneuvers, i) },
                                             // The list drops to the summary, or it covers the map
                                             // the step is shown on. Keys go back to the Drive tab.
                                             onClick = {
