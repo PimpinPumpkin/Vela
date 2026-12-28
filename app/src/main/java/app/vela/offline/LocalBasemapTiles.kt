@@ -50,6 +50,7 @@ object LocalBasemapTiles : Interceptor {
                 okhttp3.OkHttpClient.Builder()
                     .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
                     .addInterceptor(this)
+                    .addInterceptor(OneFetch()) // a tile asked for twice at once is downloaded once
                     .addInterceptor(StreamedPmtiles) // a streamed archive's tiles, read by Vela, not by MapLibre's PMTiles path
                     // After the local hooks: a tile answered from a file or an archive is not proof of a network.
                     .addInterceptor(app.vela.core.net.NetHealth.interceptor)
