@@ -4728,7 +4728,17 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   acceleration, so these runs give the speed model nothing between fixes; in a car the
   accelerometer does (Position and speed). The same runs stopped the arrow 4 to 6 m past the car
   at the light, before the stop settle (Position and speed).
-- Zoom runs from 18.5 at a standstill to 15.8 at 30 m/s, on a speed eased over 0.6 s, less the
+- **Drive zoom** (`SpeedCamera.kt`, Settings > Navigation "Speed-sensitive camera", on): as Google Maps 26.44 draws
+  it, a street holds zoom 17.3 at every speed (standing it sits 0.35 further out, 16.95, gone by 3 m/s,
+  `driveStoppedZoomOut`) and a freeway stands at 16.0 in slow traffic, easing to 15.5 at 100 km/h (`driveBaseZoom`).
+  A road posted 90 km/h or more is a freeway; with no posted limit known, only a speed of 22 to 27 m/s and up
+  (`freewayShare`). Measured from films of Google's app at 30, 60 and 100 km/h on a city street, a two-lane road at
+  the edge of town and I-80. There is no further zoom-out by speed. Hard acceleration or braking leans the camera a
+  little, never past 15. Off for a hand zoom and north-up.
+- **Close at interchanges** (`InterchangeCloseup.kt`, "Zoom in at interchanges", on): from 300 m (town
+  speed) to 700 m (freeway) before a ramp, fork, keep or merge until 100 m past it, the camera moves in
+  by a level, at least to 17.8, and tips 3 degrees more; a hand zoom cancels it for that maneuver.
+- With the speed-sensitive camera off, or on foot and by bike, zoom runs from 18.5 at a standstill to 15.8 at 30 m/s, on a speed eased over 0.6 s, less the
   framing's pull-back (below). A pinch sets an override that a pan or Re-center clears. With
   "Zoom to the next turn" on (Settings > Navigation, off by default) the zoom is the lesser of
   that and the zoom that frames the next maneuver (Framing, below).
@@ -5877,7 +5887,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   above 18.5. The level changes only after the zoom has stayed `MARGIN` (0.15) past the
   midpoint to another level for `SETTLE_MS` (1.5 s). It then takes the level nearest the zoom,
   so braking to a stop goes from 1 to 0.5 in one move.
-- The drive zoom rides with speed across these levels (18.5 at a stop, 17.3 at 13 m/s, 4.7), and
+- The drive zoom rides with speed across these levels with the speed-sensitive camera off (18.5 at a stop, 17.3 at 13 m/s, 4.7), and
   every new scale places every bubble again, which MapLibre fades in as new symbols. A scale
   that followed the zoom, placed again on each 0.08 of change, did that 19 to 27 times on a
   four-minute town trace (`XLabelScaleTest`: the speed drifting between 4 and 12 m/s with swings

@@ -279,6 +279,7 @@ internal class NavController(
                 // The next maneuver's point for the drive camera's zoom to the next turn (SPEC 4.7,
                 // Framing). Change-gated on the route and the step inside.
                 NavTurnTarget.update(if (ns.navigating) nsRoute else null, ns.nav.stepIndex)
+                SpeedCam.postedLimitKmh = _state.value.let { it.speedLimitKmh ?: it.speedLimitOverlayKmh }
                 // The arrows on the route at the turns ahead (issue #804), same gating, and up to
                 // the next stop.
                 app.vela.ui.TurnArrows.update(if (ns.navigating) nsRoute else null, ns)

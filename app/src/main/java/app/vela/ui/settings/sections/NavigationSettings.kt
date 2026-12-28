@@ -149,6 +149,19 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         // maneuver sits under the turn card (NavFraming, SPEC 4.7).
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_nav_speed_camera),
+            checked = app.vela.ui.map.SpeedCameraPref.on.value,
+            onCheckedChange = { app.vela.ui.map.SpeedCameraPref.set(context, it) },
+            hint = stringResource(R.string.settings_nav_speed_camera_hint),
+        )
+        ToggleRow(
+            label = stringResource(R.string.settings_nav_interchange),
+            checked = app.vela.ui.map.InterchangeCloseupPref.on.value,
+            onCheckedChange = { app.vela.ui.map.InterchangeCloseupPref.set(context, it) },
+            hint = stringResource(R.string.settings_nav_interchange_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_zoom_to_turn),
             checked = app.vela.ui.ZoomToTurn.on.value,
             onCheckedChange = { app.vela.ui.ZoomToTurn.set(context, it) },
