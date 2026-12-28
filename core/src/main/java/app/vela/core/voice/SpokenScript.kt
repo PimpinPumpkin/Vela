@@ -55,8 +55,9 @@ object SpokenScript {
     /** Romanize the runs of [text] that the [voiceLang] voice can't pronounce. No-op (returns [text]
      *  unchanged) when every run is in the voice's own script or Latin, or if ICU is unavailable. */
     fun forVoice(text: String, voiceLang: String?): String {
-        val tl = latinizer ?: return text
-        return forVoice(text, voiceLang) { run ->
+        val greekDone = romanizeGreek(text, voiceLang)
+        val tl = latinizer ?: return greekDone
+        return forVoice(greekDone, voiceLang) { run ->
             synchronized(tl) { runCatching { tl.transliterate(run) }.getOrDefault(run) }
         }
     }
@@ -244,10 +245,14 @@ object SpokenScript {
         }
     }
 
+    private fun scriptOf(lang: String?): Character.UnicodeScript {
+        val code = lang?.lowercase()?.substringBefore('-')?.substringBefore('_')
+        return VOICE_SCRIPT[code] ?: Character.UnicodeScript.LATIN
+    }
+
     /** ELOT 743 Greek-to-Latin transliteration for readers whose UI language does not use Greek. */
     private fun romanizeGreek(text: String, lang: String?): String {
-        val code = lang?.lowercase()?.substringBefore('-')?.substringBefore('_')
-        if (VOICE_SCRIPT[code] == Character.UnicodeScript.GREEK) return text
+        if (scriptOf(lang) == Character.UnicodeScript.GREEK) return text
         if (text.none { isGreekLetter(it) }) return text
         val out = StringBuilder(text.length + 8)
         var i = 0
@@ -267,18 +272,24 @@ object SpokenScript {
     private fun isGreekLetter(c: Char): Boolean =
         Character.isLetter(c) && Character.UnicodeScript.of(c.code) == Character.UnicodeScript.GREEK
 
-    private fun stripGreekAccent(c: Char): Char = when (c.lowercaseChar()) {
-        'ά' -> 'α'; 'έ' -> 'ε'; 'ή' -> 'η'; 'ί', 'ϊ', 'ΐ' -> 'ι'
-        'ό' -> 'ο'; 'ύ', 'ϋ', 'ΰ' -> 'υ'; 'ώ' -> 'ω'; 'ς' -> 'σ'
-        else -> c.lowercaseChar()
+    /** Base lowercase monotonic Greek letter for any monotonic or polytonic Greek char, and whether it carries dialytika. */
+    private fun normGreek(c: Char): Pair<Char, Boolean> {
+        val nfd = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD)
+        var base = c.lowercaseChar()
+        var dial = false
+        for (ch in nfd) {
+            if (ch == '\u0308') dial = true
+            else if (Character.isLetter(ch)) base = ch.lowercaseChar()
+        }
+        if (base == 'ς') base = 'σ'
+        return base to dial
     }
-
-    private fun hasDialytika(c: Char): Boolean = c.lowercaseChar() in charArrayOf('ϊ', 'ΐ', 'ϋ', 'ΰ')
 
     private val GREEK_UNVOICED = setOf('θ', 'κ', 'ξ', 'π', 'σ', 'τ', 'φ', 'χ', 'ψ')
 
     private fun greekWordToLatin(word: String): String {
         val allUpper = word.length > 1 && word.all { it.isUpperCase() }
+        val normed = Array(word.length) { normGreek(word[it]) }
         val out = StringBuilder(word.length + 4)
         var i = 0
         val n = word.length
@@ -290,10 +301,10 @@ object SpokenScript {
         while (i < n) {
             val c0 = word[i]
             val upper = c0.isUpperCase()
-            val a = stripGreekAccent(c0)
-            val b = if (i + 1 < n) stripGreekAccent(word[i + 1]) else '\u0000'
-            val bDial = i + 1 < n && hasDialytika(word[i + 1])
-            val next = if (i + 2 < n) stripGreekAccent(word[i + 2]) else '\u0000'
+            val a = normed[i].first
+            val b = if (i + 1 < n) normed[i + 1].first else '\u0000'
+            val bDial = i + 1 < n && normed[i + 1].second
+            val next = if (i + 2 < n) normed[i + 2].first else '\u0000'
             val unvoicedAfter = i + 2 >= n || next in GREEK_UNVOICED
             val pair: String? = if (b == '\u0000' || bDial) null else when {
                 a == 'α' && b == 'ι' -> "ai"
@@ -305,8 +316,8 @@ object SpokenScript {
                 a == 'ε' && b == 'υ' -> if (unvoicedAfter) "ef" else "ev"
                 a == 'η' && b == 'υ' -> if (unvoicedAfter) "if" else "iv"
                 a == 'μ' && b == 'π' -> if (i == 0 || i + 2 == n) "b" else "mp"
-                a == 'ν' && b == 'τ' -> if (i == 0) "d" else "nt"
-                a == 'γ' && b == 'κ' -> if (i == 0) "g" else "gk"
+                a == 'ν' && b == 'τ' -> "nt"
+                a == 'γ' && b == 'κ' -> "gk"
                 a == 'γ' && b == 'γ' -> "ng"
                 a == 'γ' && b == 'ξ' -> "nx"
                 a == 'γ' && b == 'χ' -> "nch"

@@ -100,6 +100,10 @@ class SpokenScriptTest {
         assertEquals("Leoforos Kifisias", SpokenScript.forDisplay("Λεωφόρος Κηφισίας", "en", emptyMap()))
         assertEquals("Evangelismos", SpokenScript.forDisplay("Ευαγγελισμός", "en", emptyMap()))
         assertEquals("Boumpoulinas", SpokenScript.forDisplay("Μπουμπουλίνας", "en", emptyMap()))
+        // ELOT 743 writes initial ντ/γκ as nt/gk, and handles polytonic Greek letters cleanly.
+        assertEquals("Ntounant", SpokenScript.forDisplay("Ντουνάντ", "en", emptyMap()))
+        assertEquals("Gkyzi", SpokenScript.forDisplay("Γκύζη", "en", emptyMap()))
+        assertEquals("Agiou Nikolaou", SpokenScript.forDisplay("Ἁγίου Νικολάου", "en", emptyMap()))
         // A dictionary entry still wins over ELOT 743.
         assertEquals("Leof. Vasilisis Amalias", SpokenScript.forDisplay("Βασιλίσσης Αμαλίας", "en", mapOf("Βασιλίσσης Αμαλίας" to "Leof. Vasilisis Amalias")))
         // A Greek UI keeps Greek.
