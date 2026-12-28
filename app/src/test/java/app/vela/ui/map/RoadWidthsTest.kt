@@ -64,4 +64,19 @@ class RoadWidthsTest {
             assertEquals(RoadWidths.expInterp(RoadWidths.BASE.getValue(cls).first, z), RoadWidths.fill(cls, z, 0.0), 1e-9)
         }
     }
+
+    /** Up close the pavement and its 2 m of sidewalk a side cover the map's own road line. */
+    @Test fun `the road line under the pavement does not show beside it`() {
+        val narrowest = mapOf( // two-way, one-way
+            "minor" to listOf(mapOf("highway" to "unclassified"), mapOf("highway" to "unclassified", "oneway" to "yes")),
+            "secondary_tertiary" to listOf(mapOf("highway" to "tertiary"), mapOf("highway" to "tertiary", "oneway" to "yes")),
+            "trunk_primary" to listOf(mapOf("highway" to "primary", "lanes" to "2"), mapOf("highway" to "primary", "lanes" to "2", "oneway" to "yes")),
+        )
+        for ((cls, ways) in narrowest) for ((i, tags) in ways.withIndex()) {
+            val map = (if (i == 1) RoadWidths.ONEWAY_WIDTH_M[cls] else null) ?: m(cls)
+            assertTrue("$cls $tags", RoadWidths.underPavement(cls, i == 1, map, 17.0) <= app.vela.core.roadsurface.PavementWidths.widthM(tags) + 4.0)
+            assertEquals("the map's own width where there is no pavement yet", map, RoadWidths.underPavement(cls, i == 1, map, 16.5), 1e-9)
+        }
+        assertEquals(m("motorway"), RoadWidths.underPavement("motorway", false, m("motorway"), 18.0), 0.0)
+    }
 }

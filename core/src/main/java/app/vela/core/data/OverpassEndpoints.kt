@@ -1,9 +1,20 @@
 package app.vela.core.data
 
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.ResponseBody
+import java.io.File
+import java.io.IOException
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Shared endpoint list + failover runner for every keyless **Overpass** (OpenStreetMap query API) fetch in
@@ -19,6 +30,8 @@ import java.net.URLEncoder
  * The remote settings can replace the mirrors (`overpassMirrors`) and switch Overpass off
  * (`overpassOff`). When every mirror refuses (HTTP 429 or 5xx), no request is made for
  * `overpassCooldownSec` (SPEC 11, Community services).
+ *
+ * The street paint asks through [first], which does not wait for a silent server.
  */
 object OverpassEndpoints {
     /** Overpass mirrors are community infrastructure and their policies want a contactable client,
@@ -87,5 +100,115 @@ object OverpassEndpoints {
             if (ms > 0) quietUntil = clock() + ms
         }
         return null
+    }
+
+    // ---- the street paint's way to ask --------------------------------------------------------
+
+    private const val FAILED_MS = 90_000L
+    private const val MAX_HOLD_MS = 10 * 60_000L
+    /** Mirrors that failed lately: asked last until then. */
+    private val failedUntil = ConcurrentHashMap<String, Long>()
+    /** Until when a mirror asked to be left alone (Retry-After). */
+    private val holdUntil = ConcurrentHashMap<String, Long>()
+    @Volatile private var lastGood: String? = null
+    @Volatile private var note: File? = null
+
+    /** The last mirror that answered is written to [file], so the first request after an app start does not begin with a dead one. */
+    fun rememberIn(file: File) {
+        if (note != null) return
+        note = file
+        if (lastGood == null) lastGood = runCatching { file.readText().trim() }.getOrNull()
+    }
+
+    /** The mirrors for the next [first]: the last that answered, then the others in their order, the ones that failed lately at the end,
+     *  without those that asked for a pause. */
+    internal fun askable(nowMs: Long = System.currentTimeMillis()): List<String> {
+        val all = OpenServiceDials.overpassMirrors()
+        return all.sortedBy { ep -> if ((failedUntil[ep] ?: 0L) > nowMs) 2 else if (ep == lastGood) 0 else 1 }.filter { (holdUntil[it] ?: 0L) <= nowMs }
+    }
+
+    /** The pause a refusal asks for (`Retry-After` in seconds) is kept, up to [MAX_HOLD_MS]; a 429 that names none means 10 s. */
+    private fun noteRefusal(ep: String, code: Int, retryAfter: String?) {
+        markFailed(ep)
+        val s = retryAfter?.trim()?.toLongOrNull() ?: if (code == 429) 10L else return
+        holdUntil[ep] = System.currentTimeMillis() + s.coerceIn(0L, MAX_HOLD_MS / 1000) * 1000
+    }
+
+    internal fun markFailed(ep: String) {
+        failedUntil[ep] = System.currentTimeMillis() + FAILED_MS
+        if (lastGood == ep) lastGood = null
+    }
+
+    private fun markGood(ep: String) {
+        failedUntil.remove(ep)
+        if (lastGood == ep) return
+        lastGood = ep
+        note?.let { runCatching { it.writeText(ep) } }
+    }
+
+    /** For tests. */
+    internal fun clearHealth() { failedUntil.clear(); holdUntil.clear(); lastGood = null }
+
+    /**
+     * The first good answer to [query] and the mirror that gave it. The next mirror is asked at once when one fails, and also when none
+     * has begun to answer for [silentMs]; the ones still open are then canceled, and only a real failure counts against a mirror.
+     * `overpassOff` and the cooldown of [run] hold here too, and every mirror refusing starts that cooldown. [http] must have a call timeout.
+     */
+    internal fun <T : Any> first(http: OkHttpClient, query: String, silentMs: Long, skip: String? = null, onBody: (ResponseBody) -> T): Pair<String, T>? {
+        if (OpenServiceDials.overpassOff() || clock() < quietUntil) return null
+        val left = askable().filter { it != skip }.iterator()
+        val answers = LinkedBlockingQueue<Pair<String, T?>>()
+        val calls = ArrayList<Call>()
+        val answering = AtomicInteger()
+        val refused = AtomicInteger()
+        val over = AtomicBoolean()
+        fun ask(ep: String) {
+            val call = http.newCall(
+                Request.Builder().url(ep).post(FormBody.Builder().add("data", query).build()).header("User-Agent", USER_AGENT).build(),
+            )
+            calls += call
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!over.get()) markFailed(ep)
+                    answers.add(ep to null)
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    answering.incrementAndGet()
+                    var got: T? = null
+                    try {
+                        response.use { r ->
+                            val body = r.body?.takeIf { r.isSuccessful && "html" !in r.header("Content-Type").orEmpty() }
+                            if (body != null) got = onBody(body)
+                            else { if (r.code == 429 || r.code >= 500) refused.incrementAndGet(); noteRefusal(ep, r.code, r.header("Retry-After")) }
+                        }
+                    } catch (e: Exception) {
+                        if (!over.get()) markFailed(ep)
+                    }
+                    answering.decrementAndGet()
+                    answers.add(ep to got)
+                }
+            })
+        }
+        var pending = 0
+        var next = true
+        try {
+            while (true) {
+                if (next && left.hasNext()) { ask(left.next()); pending++ }
+                if (pending == 0) {
+                    if (skip == null && calls.isNotEmpty() && refused.get() == OpenServiceDials.overpassMirrors().size) quietUntil = clock() + OpenServiceDials.overpassCooldownMs()
+                    return null
+                }
+                val a = answers.poll(silentMs, TimeUnit.MILLISECONDS)
+                next = a != null || answering.get() == 0
+                if (a == null) continue
+                pending--
+                val got = a.second ?: continue
+                markGood(a.first)
+                return a.first to got
+            }
+        } finally {
+            over.set(true)
+            calls.forEach { it.cancel() }
+        }
     }
 }
