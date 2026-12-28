@@ -40,6 +40,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   you zoom in; with Google off, Esri's last level is enlarged instead.
 - "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
+- "Traffic cameras" in Layers shows about 89,000 public cameras in 99 countries and territories, 22,300 with
+  moving pictures: road cameras, rivers, coasts and mountains, and live views of cities, airports and railways. Tap one for its picture, its live video or its
+  latest clip, which says when it was loaded. The pins are spread evenly over the map from region zoom.
+- Pin a camera and Vela collects its pictures while it is open, and plays them as a time-lapse. Pin several and see
+  them all at once on one screen.
+- "Browse cameras" lists them by country, region and city, by kind and by distance, with a search.
 - "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap
   one for its free docks. The counts come from Transitous and refresh every minute.
 - Traffic lights, stop signs, railway crossings and speed humps show at close zoom.
