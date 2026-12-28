@@ -114,7 +114,8 @@ internal class ModeAhead(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    emptyList()
+                    asks.remove(a)
+                    return@async emptyList()
                 }
                 if (got.isNotEmpty()) { asks.remove(a); landed(trip, mode, got) }
                 got
@@ -124,6 +125,12 @@ internal class ModeAhead(
         while (asks.size > MAX_ASKS) asks.removeAt(0).full.cancel()
         a.full.start()
         return a.full
+    }
+
+    fun cancelOthers(keep: TripKey) {
+        val stale = asks.filter { it.trip.options != keep.options }
+        asks.removeAll(stale.toSet())
+        stale.forEach { it.full.cancel() }
     }
 
     fun cancelAll() {
