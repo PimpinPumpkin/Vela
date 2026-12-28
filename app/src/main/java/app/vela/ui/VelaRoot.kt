@@ -90,6 +90,16 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         }
         onDispose { app.vela.ui.nav.DriveActions.openNavigationSettings = null }
     }
+    // The timeline opened from the You page reaches its setting under Settings > Privacy.
+    androidx.compose.runtime.DisposableEffect(navController) {
+        app.vela.ui.timeline.TimelineSettingsLink.open = {
+            app.vela.ui.LockScreenNav.unlockThen(rootContext) {
+                navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
+                navController.navigate(app.vela.ui.settings.SettingsSection.PRIVACY.route)
+            }
+        }
+        onDispose { app.vela.ui.timeline.TimelineSettingsLink.open = null }
+    }
     // Location permission launcher for onboarding. The map no longer fires the raw system dialog on
     // its own (see MapScreen); this owns the first ask. A grant starts location immediately (coarse-
     // only works too, via the NETWORK provider); a denial just moves on and leaves search/browse

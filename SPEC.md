@@ -7561,12 +7561,15 @@ the shared 12 s timeout cuts it off.
   the category, which would make the sheet a business listing.
 - Not carried: the base map style and videos.
 
-#### The lists sheet
+#### The You page
 
-- `ListsSheet` is a dialog on `surfaceContainerHigh`, so it stands off the dark background. Its
-  title row holds Draw and New as icons; while lists are selected (a long press on a row, or OK
-  held on it) it holds the count, a trash that asks `lists_delete_count` before deleting, and a
-  close.
+- The Your lists button opens the You page (`ListsSheet`): a whole page drawn in the map's own
+  tree (`SheetPalette` background, `CoversWholeMap`, the keyboard goes away), not a dialog window.
+  Its title row holds Back and "You". From the top: a Timeline row (On or Off) that opens the
+  timeline's page over it, Saved with Draw and New list and the lists, Saved places, Labeled (Home
+  and Work, when set), Recent activity (5.12) and Your routes. While lists are selected (a long
+  press on a row, or OK held on it) the title row holds the count, a trash that asks
+  `lists_delete_count` before deleting, and a close. Back closes the page; D-pad focus stays in it.
 - Each list row is a `SwipeActionRow` (`ui/map/SwipeRow.kt`, material3 `SwipeToDismissBox`):
   end to start deletes (a list with places asks first, an empty one goes at once), start to end
   opens the editor. The row ticks (`tickHaptic`: `CONFIRM` on API 30 and up, `CLOCK_TICK` below)
@@ -7681,7 +7684,7 @@ the shared 12 s timeout cuts it off.
 - Recents are timestamped under new preference keys. The legacy keys are read once and left in
   place for a downgraded build.
 - Several places at once: a long press on a card of an open list, or on a Saved places row in
-  "Your lists", starts a selection (the select button is the key path). The sheet's title
+  the You page, starts a selection (the select button is the key path). The section's header
   becomes `BulkBar` (`ui/map/ListBulk.kt`): the count, All, Move to list (any other list, or a
   new one named on the spot) and Remove behind a confirm. The stores write once per action
   (`PlaceListStore.removePlaces`, `movePlaces`, `addPlaces`, `SavedPlaceStore.removeAll`); a
@@ -7983,6 +7986,39 @@ prices under the Open Government Licence v3.0.
 - A place is filled once. A newer file reaches the next search or tap.
 
 ---
+
+### 5.12 Timeline on the phone
+
+- "Timeline" (Settings > Privacy, `Timeline`, key `timeline_on`, off until the user turns it on) saves where the phone
+  goes, in one CSV file a day in `files/timeline` (`TimelineStore`: time, position, accuracy, and a mark on the points that
+  prove a stay). Nothing is sent anywhere: `scripts/check-timeline-offline.sh` fails when `core/timeline` imports a network
+  layer. The files are not in the device backup (`backup_rules.xml` is an include list). "Delete the whole timeline"
+  removes every day.
+- `TimelineService` is a foreground service with a quiet notification whose Stop turns the timeline off. It asks for
+  location only while the phone moves (`RecorderPolicy`): every 10 s in a vehicle or on a bike, 20 s on foot, batched to
+  one wake a minute, and a fix worse than 100 m is not kept. 90 seconds still, by the phone's stationary sensor, or 3
+  minutes with no movement in the fixes, makes a stay: one marked point, and no location until the significant-motion
+  sensor fires. The end of the stay is a second marked point, with a pair at each midnight between. Both sensors are the
+  phone's own. A phone without the motion sensor asks the network and passive feeds every 5 minutes at a stay.
+  Still for five minutes with no fix from any source, it stops asking too, writes nothing and waits for the next move.
+- `TimelineSegmenter` turns a day's points into visits (within 100 m for 5 minutes or more) and moves between them, each
+  with its distance and a guessed mode. `TimelineGpx` writes a day as GPX.
+- The setting asks for one thing at a time: precise location, "Allow all the time" (only to start again after a restart of
+  the phone, `TimelineBootReceiver`), and the battery exemption. Under it a line says when it last recorded and last found
+  the phone still, from `TimelineHealth`, a log without coordinates.
+- The page (`ui/timeline/TimelinePage`, "Open your timeline" in the setting, route `settings/timeline`, and the Timeline row of the You page) has five tabs. Day
+  shows the map of a day with its visits and moves in a list, the stay in progress among them; Trips the stretches of
+  days away from home; Insights a month's distance and time for each way of moving with the months before it, and the
+  time by kind of place; Places and Cities every visited place, by kind and by town.
+- `TimelineDb` (`timeline.db`) keeps each day's visits and moves with the user's own changes beside what was found, so a
+  new sync never undoes one. A visit is named by `TimelineMatch` from places already on the phone: saved places and lists,
+  then places opened lately, then the downloaded places within 80 m. Nothing is looked up online; an unnamed visit has a
+  button that opens its spot on the map as a long press does.
+- A visit can be renamed, matched to another place, moved in time or removed, and a move's mode corrected. A day, a range of
+  days or everything can be deleted, and "Auto-delete" drops days older than 3, 18 or 36 months, at most once a day
+  (`TimelineAutoDelete`). Deleting removes the recorded points too.
+- A day exports as GPX or GeoJSON. `TimelineBackup` writes the whole timeline to a file the user picks, locked with a
+  passphrase if one is given (AES-256-GCM), and restores it, keeping days that are already there.
 
 ## 6. Map rendering
 
@@ -9680,6 +9716,13 @@ shown at Google's offset, and at the zone's rules only when the tuple has no off
 (`TransitParser.clock`): a phone without time zone updates keeps a zone's old rules, and a region
 that changed its daylight time showed every time an hour off. Transitous gives a time in UTC and
 the stop's zone name, so its boards follow the phone's rules for that zone.
+
+#### Recent activity
+
+`PlaceActivityStore` (prefs `vela_place_activity`) keeps what was done with places, newest first: looked
+at (where recent places are remembered), directions, called, shared, saved. The same place and kind
+within 30 minutes is one line; 300 are kept. The You page shows 60 under their days
+(`RecentActivity.kt`), a tap opens the place, the cross removes the line, "Clear history" empties it.
 
 #### Lines on the map
 

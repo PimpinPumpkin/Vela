@@ -299,7 +299,8 @@ adb:
 | `VelaDialog` | The dismiss button. Arrows reach confirm | Back |
 | `VelaMenu` | The first item | Back |
 | Layers panel (`LayersPanel`) | The first map type tile. Arrows move across the tile rows and down to the switch row, OK picks or toggles and keeps the panel open; OK on the Driving mode row closes it | Back |
-| Time and date picker (`PickerDialog`), Your lists (`ListsSheet`), voice capture (`VoiceCaptureDialog`) | Their OK, New list and Done buttons | Back |
+| Time and date picker (`PickerDialog`), voice capture (`VoiceCaptureDialog`) | Their OK and Done buttons | Back |
+| The You page (`ListsSheet`) | The Back button. Focus stays on the page | Back |
 | List editor (`ListEditorDialog`) | The name field. Down reaches Show on map (OK toggles it), the icons, the colors and the buttons | Back |
 | Place icon (`PlaceIconDialog`), parking history (`ParkingHistorySheet`) | Cancel, and the newest spot | Back |
 

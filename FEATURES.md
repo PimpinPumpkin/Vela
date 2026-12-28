@@ -455,7 +455,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Saved places, lists and sharing
 
 - Save any place with the Save pill, which also sets Home and Work; Share sits beside it.
-- In the lists sheet, swipe a list toward the start to delete it or toward the end to edit it,
+- The Your lists button opens the You page: your timeline, the saved lists, saved places, Home and
+  Work, recent activity and saved routes.
+- On it, swipe a list toward the start to delete it or toward the end to edit it,
   drag its handle to reorder, and long press to select several. A swipe ticks, turns color and
   grows its icon once letting go will act. A recent search row
   swipes away the same way, and Clear recents is a button beside the heading.
@@ -515,7 +517,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   also stops the account bar's background calls.
 - "Requests to Google" counts what the phone sent today and this week, by purpose.
 - "Live traffic re-checks while navigating" off stops position updates to Google during a drive.
-- "Clear history" wipes recent searches, recent places, parking history and recorded trips.
+- Recent activity on the You page: the places you looked at, got directions to, called, shared or saved, by day.
+- "Clear history" wipes recent searches, recent places, recent activity, parking history and recorded trips.
 - Location is optional for browsing and search. Navigation asks for precise location.
 - "Google Maps links" shows whether Android hands such links to Vela, and says that a link Google
   Maps or the Google app holds needs that app's "Open supported links" off first.
@@ -670,12 +673,19 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   cannot turn it ("Turn the arrow with the gyroscope", on by default; off follows the road
   ahead). At a sharp corner it waits until the car turns.
 
+## Timeline
+
+- "Timeline" (Settings > Privacy, off until you turn it on) saves where you go on the phone only, as visits and the ways
+  between them. It asks for location only while the phone moves, and one button deletes all of it.
+- Its page shows a day on a map with its visits and trips, the trips away from home, a month's distances and times, and
+  every place and city you have been to. Visits can be renamed, matched to a place, moved or removed, and old days can go
+  by themselves. Days export as GPX or GeoJSON, and a backup file can be locked with a passphrase.
+
 ## Not in Vela
 
 These need a Google sign-in or a Vela server, and Vela has neither.
 
 - Contributing reviews, photos or map edits.
 - Live location sharing and shared arrival times.
-- A timeline of where you have been.
 - Live busyness. Popular times shows the typical week.
 - Syncing saved places between devices through an account.
