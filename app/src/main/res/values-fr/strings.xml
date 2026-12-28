@@ -753,7 +753,6 @@
     <string name="settings_places_source_open">Données Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Les deux</string>
-    <string name="settings_places_source_open_hint">Les icônes viennent des données de Vela. Déplacer la carte n\'interroge jamais Google, et cela fonctionne hors ligne.</string>
     <string name="settings_places_source_google_hint">Les icônes viennent de Google. Chaque déplacement envoie votre position sur la carte à Google, et rien ne s\'affiche hors ligne.</string>
     <string name="settings_places_source_both_hint">Les icônes de Vela, plus ce que Google a en supplément dès que vous arrêtez de déplacer la carte.</string>
     <string name="settings_places_source_more">En savoir plus</string>
@@ -1460,7 +1459,6 @@
     <string name="welcome_cameras_warn">M\'avertir lorsque j\'en approche</string>
     <string name="welcome_google_title">Utiliser Google ?</string>
     <string name="welcome_google_intro">Vous pouvez apporter des changements plus tard dans les Paramètres, ou n\'en désactiver qu\'une partie.</string>
-    <string name="welcome_google_on_sends">Les recherches et itinéraires passent par Google, sans compte.</string>
     <string name="welcome_google_off_gives">Données ouvertes uniquement. Aucun avis, photos ou circulation en temps réel.</string>
     <string name="settings_voice_mode_on">Activé</string>
     <string name="welcome_trips_intro">Conservé sur l\'appareil pour que vous puissiez rejouer un trajet ou le joindre à un rapport de bug. Rien ne quitte l\'appareil à moins que vous ne le partagiez.</string>
