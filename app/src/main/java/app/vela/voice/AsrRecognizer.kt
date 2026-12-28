@@ -65,17 +65,6 @@ class AsrRecognizer @Inject constructor(
     }
     @Volatile private var reapTask: java.util.concurrent.ScheduledFuture<*>? = null
 
-    init {
-        // Measured on the fork's test phone: the loaded Whisper tiny int8 model costs ~267 MB PSS
-        // (~101 MB of weights plus ~146 MB of onnxruntime arena), resident for the whole process
-        // with no way to reclaim it. It is by far the largest single reclaimable allocation in the
-        // app, so it releases on any severe trim and reloads (~1 s) on the next listen (ported
-        // from vela-dpad, 2026-07-23).
-        app.vela.ui.MemoryPressure.register { level ->
-            if (app.vela.ui.MemoryPressure.isSevere(level)) release()
-        }
-    }
-
     /**
      * Drop the model after a quiet period, on EVERY device, not just low-RAM ones. Warming at
      * startup buys an instant first mic tap (user ask, 2026-07-10) but the app was then holding
@@ -134,6 +123,18 @@ class AsrRecognizer @Inject constructor(
         val am = audioManager ?: return
         focusRequest?.let { req -> runCatching { am.abandonAudioFocusRequest(req) } }
         focusRequest = null
+    }
+
+    // Below every property: the callback may come on any thread (InitOrderTest).
+    init {
+        // Measured on the fork's test phone: the loaded Whisper tiny int8 model costs ~267 MB PSS
+        // (~101 MB of weights plus ~146 MB of onnxruntime arena), resident for the whole process
+        // with no way to reclaim it. It is by far the largest single reclaimable allocation in the
+        // app, so it releases on any severe trim and reloads (~1 s) on the next listen (ported
+        // from vela-dpad, 2026-07-23).
+        app.vela.ui.MemoryPressure.register { level ->
+            if (app.vela.ui.MemoryPressure.isSevere(level)) release()
+        }
     }
 
     private companion object {

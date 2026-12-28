@@ -245,9 +245,11 @@ The main classes by package. Parentheses name a class inside the preceding file.
 - `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
   pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
-  through `NavController.Host`. Nav code never reaches into the view model. Anything an
-  init-time collector touches is declared above `init`: `viewModelScope` is `Main.immediate`,
-  so a collector's first pass runs inline, before properties declared below `init` exist.
+  through `NavController.Host`. Nav code never reaches into the view model. An `init` that
+  starts work or calls functions of its class stands below every property the class makes, in any
+  class (`InitOrderTest`); `MapViewModel` has one, at its end. `viewModelScope` is
+  `Main.immediate`, so a collector's first pass runs inline, before properties declared below
+  `init` exist.
 
 ### 2.4 Data flow, search example
 
