@@ -9,8 +9,9 @@ show, when the data is rebuilt, how a route is put together.
 Not by default. Settings > Places > "Place icons on the map" has three choices:
 
 - **Vela data** (the default): the businesses on the map come from open data baked into
-  Vela's own map files, plus the shops mapped in OpenStreetMap. Panning around asks Google
-  nothing, and in a downloaded region it works with no connection.
+  Vela's own map files, plus the shops mapped in OpenStreetMap. No place is asked from Google
+  as you pan (the ground under the roads is, see "Detailed map from Google" in Settings > Map),
+  and in a downloaded region it works with no connection.
 - **Google**: the map's businesses come from Google, fetched once each time you stop panning.
 - **Both**: Vela's data draws the map and one Google request tops it up with whatever it
   lacks. Where the two describe the same shop, Google's pin wins, because its coordinate is

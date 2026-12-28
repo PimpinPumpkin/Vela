@@ -105,6 +105,10 @@ Tiles alone give a map with no routing or search. The card offers one of two add
 Where no place pack covers the area, the whole-region choice fetches places and addresses
 from OpenStreetMap live, padded by `GEOCODE_PAD_DEG` (0.09 degrees, about 10 km each way).
 
+The street paint of the area (crosswalks, lane lines, arrows) is saved beside its tiles, for 250 km2 at
+most: the streets come from OpenStreetMap in squares of about 500 m, which the phone keeps in any case
+for the places you look at up close, 80 MB of them.
+
 ### Grid cells
 
 Cells are square tiles of one global grid, 0.5 degrees unless the region needs larger ones to
