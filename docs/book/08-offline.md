@@ -210,7 +210,8 @@ map's source:
 
 Labels need the glyph pack on the phone, because a labeled tile never completes while a
 remote font host fails to answer, so the streamed map held offline takes its fonts from the pack
-too. The sprite is copied out of the APK for the same reason. The pack has a version, and a
+too. The sprite is copied out of the APK for the same reason, and the letters of most names, which are in
+the app, are written into the pack (`GlyphFallback.overlayPack`). The pack has a version, and a
 phone holding an older one replaces it once on an unmetered network
 ([SPEC 7.5](../../SPEC.md#75-offline-basemap-rules)).
 
