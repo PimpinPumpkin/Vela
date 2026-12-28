@@ -106,6 +106,9 @@ Onboarding.openDonate(context)
         SettingsGroup(title = stringResource(R.string.settings_map_data)) {
         androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp)) {
         Hint(stringResource(R.string.settings_map_data_hint))
+        // The 3D buses and trains (SPEC 8, Moving vehicles): their license asks for the author, the license and what was changed.
+        Spacer(Modifier.height(4.dp))
+        Hint(stringResource(R.string.settings_vehicle_models_credit))
         Spacer(Modifier.height(4.dp))
         FilledTonalButton(
             modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape),

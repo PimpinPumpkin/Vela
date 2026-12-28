@@ -163,6 +163,27 @@ The icons hide during a drive and a route preview. Settings has a "Transit stops
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
 stop or the business beside it, whichever is nearer on screen.
 
+### Vehicles on the move
+
+Hundreds of agencies publish where their vehicles are, in one format and without a key, and a public catalog
+lists them. With "Transit vehicles" on, Vela asks the feeds of the agencies in view directly, every 15 seconds.
+Elsewhere Transitous knows when each run reaches its next stop, and a bus due in two minutes at a stop 1 km on
+is drawn where that puts it, as a ring when only the timetable is known.
+
+Such a feed is thinner than it sounds: a position every 30 seconds or so, 5 to 20 m off, and a trip number
+instead of a line. So the phone reads the agency's schedule once a week for the line's name, color and path,
+drives the vehicle along that path between two fixes, and lets a correction melt away instead of jumping. A
+vehicle with no path is put on the nearest street or track. [SPEC 8, Moving
+vehicles](../../SPEC.md#moving-vehicles) has the numbers.
+
+Up close they are 3D models. The map's engine cannot draw a model, so Vela lays a clear sheet of its own over the
+map and draws the vehicles there, working out the map's camera from where four points of the ground land on the
+screen. The hard part is not the drawing but the resting: a bus moves less than a pixel in most frames, so a frame is
+drawn only when something would look different.
+
+The palette button on a vehicle's card is there for fun: the city goes dark except for the line's own corridor, the route turns to
+neon, and a pillar with a countdown stands on each next stop. Following then means riding behind the vehicle.
+
 ### Bike-share stations
 
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers

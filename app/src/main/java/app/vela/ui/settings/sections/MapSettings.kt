@@ -54,6 +54,30 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
         }
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_moving_transit),
+            checked = app.vela.ui.MovingTransitLayer.on.value,
+            onCheckedChange = { app.vela.ui.MovingTransitLayer.set(context, it) },
+            hint = stringResource(R.string.settings_moving_transit_hint),
+        )
+        if (app.vela.ui.MovingTransitLayer.on.value) {
+            GroupDivider()
+            app.vela.ui.VehicleStyle.ensureLoaded(context)
+            ToggleRow(
+                label = stringResource(R.string.settings_vehicle_style),
+                checked = app.vela.ui.VehicleStyle.vehicles.value,
+                onCheckedChange = { app.vela.ui.VehicleStyle.set(context, it) },
+                hint = stringResource(R.string.settings_vehicle_style_hint),
+            )
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_vehicle_focus_cyber),
+                checked = app.vela.ui.FocusStylePref.cyber.value,
+                onCheckedChange = { app.vela.ui.FocusStylePref.set(context, it) },
+                hint = stringResource(R.string.settings_vehicle_focus_cyber_hint),
+            )
+        }
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_bike_share_layer),
             checked = app.vela.ui.BikeShareLayer.on.value,
             onCheckedChange = { app.vela.ui.BikeShareLayer.set(context, it) },

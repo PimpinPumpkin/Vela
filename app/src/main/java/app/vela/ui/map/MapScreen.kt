@@ -602,7 +602,7 @@ fun MapScreen(
     // The results sheet minimized to its short bottom bar — the chrome shows again then, but
     // lifted above the bar so the FAB / scale bar / Search this area never sit on top of it.
     val resultsMinimized = gates.resultsMinimized
-    val chromeLift = if (resultsMinimized) 76.dp else 0.dp
+    val chromeLift = VehicleCardInset.chromeLift(resultsMinimized)
     val metersPerPixelState = remember { mutableStateOf(0.0) }
     // Building-overlay debug badge: the last state VelaMapView's idle gate reported
     // ("none" / "hidden" / "drawing"). Only surfaced when the developer toggle is on.

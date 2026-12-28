@@ -68,6 +68,7 @@ import app.vela.ui.Buildings3d
 import app.vela.ui.GoogleFree
 import app.vela.ui.MapLook
 import app.vela.ui.MapPoiPrefs
+import app.vela.ui.MovingTransitLayer
 import app.vela.ui.SatelliteLayer
 import app.vela.ui.Topography
 import app.vela.ui.Traffic
@@ -96,7 +97,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     var open by remember { mutableStateOf(false) }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
-    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || MovingTransitLayer.on.value || Topography.on.value
     val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
@@ -288,6 +289,9 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 trafficTile(),
                 Tile(stringResource(R.string.map_layers_transit), TransitLayer.on.value, { TransitLayer.set(ctx, !TransitLayer.on.value) }) {
                     GlyphDisc(Sym.Train, it)
+                },
+                Tile(stringResource(R.string.map_layers_moving_transit), MovingTransitLayer.on.value, { MovingTransitLayer.set(ctx, !MovingTransitLayer.on.value) }) {
+                    GlyphDisc(Sym.DirectionsBus, it)
                 },
                 Tile(stringResource(R.string.map_layers_bike_share), BikeShareLayer.on.value, { BikeShareLayer.set(ctx, !BikeShareLayer.on.value) }) {
                     GlyphDisc(Sym.DirectionsBike, it)
