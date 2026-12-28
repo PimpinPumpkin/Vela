@@ -15,6 +15,13 @@ object RecheckDials {
     /** The normal re-check interval, before its +/-25% spread. Dial `recheckSec`, 60 to 600. */
     fun recheckMs(c: Calibration = CalibrationStore.latest): Long = (c.dial("recheckSec", NavSession.RECHECK_INTERVAL_MS / 1000.0).coerceIn(60.0, 600.0) * 1000).toLong()
 
+    /** The interval while the drive keeps other routes on the map, never over [recheckMs]. Dial
+     *  `altRecheckSec`, 60 to 600: 600 leaves the normal cadence. */
+    fun altRecheckMs(c: Calibration = CalibrationStore.latest): Long = minOf((c.dial("altRecheckSec", NavSession.ALT_RECHECK_INTERVAL_MS / 1000.0).coerceIn(60.0, 600.0) * 1000).toLong(), recheckMs(c))
+
+    /** A re-check right after a turn, for the other routes. Dial `altTurnRecheck`, a switch, on. */
+    fun altTurnRecheck(c: Calibration = CalibrationStore.latest): Boolean = c.dial("altTurnRecheck", 1.0) >= 0.5
+
     /** The interval while the car crawls. Dial `crawlRecheckSec`, 20 to 120, never over [recheckMs]. */
     fun crawlRecheckMs(c: Calibration = CalibrationStore.latest): Long = minOf((c.dial("crawlRecheckSec", NavSession.CRAWL_RECHECK_INTERVAL_MS / 1000.0).coerceIn(20.0, 120.0) * 1000).toLong(), recheckMs(c))
 

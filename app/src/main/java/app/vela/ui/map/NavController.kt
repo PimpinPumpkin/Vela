@@ -286,6 +286,11 @@ internal class NavController(
                 val toStop = ns.nextStop
                 app.vela.ui.nav.NavLegFigures.leg.value =
                     if (ns.navigating && toStop != null) app.vela.ui.nav.NavLegFigures.Leg(toStop, ns.nav.remainingDistance, ns.nav.remainingDuration) else null
+                val others = ns.alternates.takeIf { ns.navigating && !ns.arrived }.orEmpty()
+                if (DriveAlternates.shown.value.let { (it?.others ?: emptyList()) != others || it != null && it.driven !== nsRoute?.polyline }) {
+                    DriveAlternates.shown.value = if (others.isEmpty() || nsRoute == null) null
+                    else DriveAlternates.Shown(nsRoute.polyline, others, _state.value.travelMode == TravelMode.WALK)
+                }
                 // Speak an approach warning for a camera coming up (issue #229). Cheap per tick:
                 // a scan of a short list; the projection was done once when the route landed.
                 if (ns.navigating) { maybeWarnCamera(ns); maybeWarnFlock(ns); maybeWarnSpeeding(); maybeWarnBridge(ns); maybeWarnLimitDrop(ns) }
@@ -416,6 +421,11 @@ internal class NavController(
         // while start was slow): ignore Start while a start is already in flight or nav is running.
         if (navStartJob?.isActive == true || _state.value.navigating) return
         host.cancelChooserPrefetch()
+        // Started on the route the picker marked with the leaf: the bar shows it while the drive is on it.
+        val marked = _state.value.let { s ->
+            app.vela.ui.place.fuelPick(s.routes, s.travelMode, app.vela.ui.place.RouteExtrasShown.byRoute.value, app.vela.ui.EngineType.engine.value)
+                ?.let { s.routes.getOrNull(it.index) } === route
+        }
         // The pre-nav search's results are stale junk once driving - and the nav bottom slot
         // yields to a NON-EMPTY results list (the in-nav along-route flow), so leftovers from
         // planning made the chooser's Start bar render over a live drive (device 2026-07-14).
@@ -429,6 +439,7 @@ internal class NavController(
             // Google-style courtesy: warn once, card + voice, when this drive lands within an hour
             // of the host.destination's closing time (or after it).
             maybeWarnClosingSoon(named)
+            app.vela.ui.nav.DriveExtras.markedKey.value = if (marked) routeCorridorKey(named.polyline, named.distanceMeters) else null
             // START IMMEDIATELY. The traffic lights for the "pass the light, then turn" cue are
             // looked up after the drive has begun (lightCues, from the route observer): waiting
             // for them here once kept Start dead for up to 20 s.
@@ -538,7 +549,7 @@ internal class NavController(
                 // stops (2026-09-14): a demo used to start the session without them, so per-stop
                 // cues and the mid-drive stops editor (#402) had nothing to work with.
                 val demoStops = navStopsFor(route, _state.value.directionsWaypoints)
-                navSession.start(route, dest, label, engine, demoStops, _state.value.travelMode)
+                navSession.start(route, dest, label, engine, demoStops, _state.value.travelMode, offered = _state.value.routes)
                 replayOwnsNav = true
                 // Demo mode presents as REAL nav, so the ongoing turn notification is part of
                 // what's being demoed (and how it gets verified without a drive).
@@ -723,7 +734,7 @@ internal class NavController(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,
             addressAt = s.selected?.takeIf { it.location == dest }?.addressAt,
-            originAccuracyM = host.routeOriginAccuracyM,
+            originAccuracyM = host.routeOriginAccuracyM, offered = s.routes,
         )
         if (!navSession.state.value.navigating) phoneStartPending = false // nothing started for the observer to take
         navSession.plannedWayName = route.savedName // a saved route: leaving it is said once (NavSession.reroute)
@@ -1264,6 +1275,8 @@ internal class NavController(
 
     /** User dismissed the resume prompt - forget it. */
     fun dismissResume() = clearPersistedNav()
+
+    init { DriveAlternates.take = { navSession.acceptAlternate(it) } }
 
     fun acceptFasterRoute(byTimer: Boolean = false) =
         navSession.acceptFasterRoute(if (byTimer) app.vela.core.nav.NavSession.FasterBy.COUNTDOWN else app.vela.core.nav.NavSession.FasterBy.TAP)
@@ -1877,11 +1890,13 @@ internal class NavController(
         // accepted faster route changes the length.
         val f = poly.first()
         val key = routeCorridorKey(poly, route.distanceMeters)
+        app.vela.ui.nav.DriveExtras.lineKey.value = key
         if (key == navControlsKey) {
             app.vela.car.CarBridge.rebindRoutePolyline(app.vela.car.CarBridge.controls, poly)
             return
         }
         app.vela.car.CarBridge.controls.value = null to emptyList()
+        app.vela.ui.nav.DriveExtras.lights.value = null
         navControlsJob?.cancel()
         navControlsJob = scope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
@@ -1904,6 +1919,7 @@ internal class NavController(
                     return@launch
                 }
             }
+            var lights: app.vela.ui.nav.DriveExtras.Lights? = null
             val merged = withContext(Dispatchers.Default) {
                 // A STOP SIGN counts when its node is ON the route and its road runs the way you
                 // are going (RouteProjection.stopIsOnRoute, on the raw nodes, before clustering).
@@ -1912,6 +1928,9 @@ internal class NavController(
                 // the parallel street a block over (right direction, wrong place); the direction
                 // test alone kept the second kind (user drive 2026-10-01).
                 val onRoute = controlsOnRoute(route, res)
+                lights = app.vela.ui.nav.DriveExtras.Lights(
+                    app.vela.core.nav.RouteExtras.lightsAlong(poly, onRoute), app.vela.core.nav.RouteProjection.cumulative(poly).last(),
+                )
                 onRoute.groupBy { it.kind }.flatMap { (kind, group) ->
                     app.vela.core.data.MapDeclutter.cluster(group, MapViewModel.CONTROLS_CLUSTER_M) { it.loc }
                         .map { c -> app.vela.core.data.TrafficControl(c.centroid, kind) }
@@ -1932,6 +1951,7 @@ internal class NavController(
             }
             android.util.Log.i("VelaControls", "route corridor fetched=${res.size} merged=${merged.size} kept=${kept.size}")
             navControlsKey = key
+            if (_state.value.travelMode == TravelMode.DRIVE) app.vela.ui.nav.DriveExtras.lights.value = lights
             app.vela.diag.TripNote.add("signs: route set, ${kept.size} on the route of ${res.size} near it")
             host.controlsBox = null // the box cache is superseded; the post-nav viewport refresh repaints fresh
             host.cancelViewportControls() // and kill a box fetch still inside its settle, or it lands on top of this
@@ -1945,6 +1965,7 @@ internal class NavController(
         if (navControlsKey == null && navControlsJob == null) return
         navControlsJob?.cancel(); navControlsJob = null
         navControlsKey = null
+        app.vela.ui.nav.DriveExtras.clear()
         host.controlsBox = null
     }
 

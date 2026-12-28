@@ -27,6 +27,17 @@ class RecheckDialsTest {
         assertEquals(15.0, RecheckDials.crawlMinPaceMps(c), 0.0)
     }
 
+    @Test fun withOtherRoutesOnTheMapTheReChecksComeEachMinute() {
+        val c = Calibration.DEFAULT
+        assertEquals(NavSession.ALT_RECHECK_INTERVAL_MS, RecheckDials.altRecheckMs(c))
+        assertEquals(true, RecheckDials.altTurnRecheck(c))
+        assertEquals(90_000L, RecheckDials.altRecheckMs(with("altRecheckSec" to 90.0)))
+        assertEquals(false, RecheckDials.altTurnRecheck(with("altTurnRecheck" to 0.0)))
+        // Never slower than the normal cadence, never faster than a minute.
+        assertEquals(NavSession.RECHECK_INTERVAL_MS, RecheckDials.altRecheckMs(with("altRecheckSec" to 1e9)))
+        assertEquals(60_000L, RecheckDials.altRecheckMs(with("altRecheckSec" to 1.0)))
+    }
+
     @Test fun aBadPushIsClampedSoReChecksNeitherStopNorFlood() {
         val low = with("recheckSec" to 1.0, "crawlRecheckSec" to 0.0, "crawlTries" to -3.0, "crawlFraction" to 5.0, "crawlMinPaceMps" to 0.0)
         assertEquals(60_000L, RecheckDials.recheckMs(low))
