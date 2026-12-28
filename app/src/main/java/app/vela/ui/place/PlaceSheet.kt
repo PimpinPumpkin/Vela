@@ -1152,6 +1152,7 @@ fun PlaceSheet(
             // body and then jumping when the listing lands (user 2026-09-22).
             if (bodySkeleton) SheetSkeleton(dim, listOf(260.dp, 220.dp, 240.dp, 180.dp), gap = 18.dp, top = 18.dp)
             else Column(bodyReveal) {
+            ParkingNearbyRow(place, dark)
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
             // places, so the unconditional position is safe.
@@ -1222,12 +1223,16 @@ fun PlaceSheet(
             StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
+            RideWaitsCard(place, ink, dim, dark)
             // Gas stations: the fuel price, bold, first in the body like Google's gas prices card
             // ("$5.34/Regular" from Google, "172.9p/E10 · 199.9p/B7" in the UK). Below the action
             // pills, so a price that lands after the sheet opened moves nothing above them. A UK
             // price says how old its station's report is (SPEC 5.8); Google's carry no time.
             place.fuelPrice?.let { fp ->
-                val age = place.fuelPriceAt?.let { at ->
+                val source = place.fuelSource
+                val context = LocalContext.current
+                // A price with a named source has the time of its report in full.
+                val age = if (source != null) place.fuelPriceAt?.let { stringResource(R.string.place_fuel_source_at, source, app.vela.ui.formatDateTime(context, it * 1000, withYear = false)) } else place.fuelPriceAt?.let { at ->
                     val days = app.vela.core.data.FuelGb.daysAgo(at, System.currentTimeMillis() / 1000, java.time.ZoneId.systemDefault())
                     when (days) {
                         0 -> stringResource(R.string.place_fuel_updated_today)

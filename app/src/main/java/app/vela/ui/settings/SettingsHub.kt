@@ -391,6 +391,12 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_read_all_reviews to SettingsSection.PLACES,
     R.string.settings_load_photos to SettingsSection.PLACES,
     R.string.settings_hide_adult to SettingsSection.PLACES,
+    R.string.settings_feed_theme_parks to SettingsSection.PLACES,
+    R.string.settings_feed_queue_times to SettingsSection.PLACES,
+    R.string.settings_feed_mobidata to SettingsSection.PLACES,
+    R.string.settings_feed_hong_kong to SettingsSection.PLACES,
+    R.string.settings_feed_singapore to SettingsSection.PLACES,
+    R.string.settings_feed_dgeg to SettingsSection.PLACES,
     R.string.settings_hide_external_links to SettingsSection.PLACES,
     // Navigation
     R.string.settings_keep_screen_on to SettingsSection.NAVIGATION,
