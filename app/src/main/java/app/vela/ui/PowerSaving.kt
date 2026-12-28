@@ -217,9 +217,14 @@ object PowerSaving {
         unlocked = null
     }
 
+    /** Whether [Intent.ACTION_USER_PRESENT] is watched on entry: only when the keyguard is locked, or waking a phone with no screen lock fires it straight away and leaves the screen. */
+    internal fun shouldWatchUnlock(keyguardLocked: Boolean): Boolean = keyguardLocked
+
     /** The phone was unlocked some other way (fingerprint, face): normal navigation again. */
     private fun watchUnlock(activity: Activity) {
         if (unlocked != null) return
+        val km = activity.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (!shouldWatchUnlock(km?.isKeyguardLocked == true)) return
         unlocked = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (active.value) exit(activity)

@@ -10988,7 +10988,8 @@ reuses it.
   drive by car on black. `PowerSavingScreen` (`ui/nav`) takes the place of the whole chrome
   (`noChrome` in `MapScreen`) and has no buttons: a tap, OK or Back leaves it
   (`PowerSaving.requestExit`), after `requestDismissKeyguard` on a locked phone. An unlock
-  (`ACTION_USER_PRESENT`) and the drive's end leave it too.
+  (`ACTION_USER_PRESENT`, watched only when the keyguard was locked on entry) and the drive's end
+  leave it too.
   - Ways in: the battery button in the drive's button column (`PowerSavingButton`); by itself
     `idleMs` after the last touch or key (off, 15 s, 30 s, 1 min, 2 min; not while paused, with the
     step list, the stop editor or results open); and the power button (`powerKey`, on). The power

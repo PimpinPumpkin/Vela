@@ -40,4 +40,9 @@ class PowerSavingScreenTest {
         assertFalse(beforeMoving(moved = false, speedMps = 1.2f))
         assertFalse(beforeMoving(moved = true, speedMps = 0f)) // a red light keeps it
     }
+
+    @Test fun unlockBroadcastIsWatchedOnlyWhenLockedOnEntry() {
+        assertTrue(app.vela.ui.PowerSaving.shouldWatchUnlock(keyguardLocked = true))
+        assertFalse(app.vela.ui.PowerSaving.shouldWatchUnlock(keyguardLocked = false))
+    }
 }
