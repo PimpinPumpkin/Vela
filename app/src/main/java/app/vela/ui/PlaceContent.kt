@@ -256,6 +256,8 @@ object ShapeActions {
  *  asked again for open places: a holder, since MapScreen cannot take another callback. */
 object SearchActions {
     @Volatile var openNow: ((on: Boolean) -> Unit)? = null
+    /** "More hotels" under a hotel's similar hotels: a search for hotels around the open one. */
+    @Volatile var moreHotels: (() -> Unit)? = null
 }
 
 /** Settings > Search "Open now on by default" (#1027), default off. On, a search for a kind of

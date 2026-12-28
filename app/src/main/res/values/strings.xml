@@ -672,6 +672,26 @@
     <string name="place_share_address">Address</string>
     <string name="place_popular_times">Popular times</string>
     <string name="place_busyness_right_now">%1$s right now</string> <!-- format -->
+    <string name="place_find_table">Find a table</string>
+    <string name="place_customer_parking">Customer parking</string>
+    <string name="place_parking_free">Free</string>
+    <string name="place_parking_paid">Paid</string>
+    <string name="place_speak">Listen to the name or address</string>
+    <string name="place_speak_no_voice">This phone has no voice for that language</string>
+    <string name="hotel_similar">Similar hotels nearby</string>
+    <string name="hotel_more_hotels">More hotels</string>
+    <!-- The last row of a place page, and the title of the note it opens. -->
+    <string name="place_data_sources">About data sources</string>
+    <string name="place_data_sources_body">Place details, photos and reviews come from Google Search.</string>
+    <string name="place_data_sources_body_free">Google is switched off, so place details come from open map data.</string>
+    <string name="place_data_sources_map">The map is drawn from OpenStreetMap data.</string>
+    <string name="place_data_sources_link">Google describes its own sources in its help article, How Google sources and uses information in local listings.</string>
+    <string name="place_data_sources_help">Open Google help</string>
+    <string name="hotel_amenity_pool">Pool</string>
+    <string name="hotel_amenity_breakfast">Breakfast</string>
+    <string name="hotel_amenity_wifi">Wi-Fi</string>
+    <string name="hotel_amenity_ac">Air conditioning</string>
+    <string name="place_see_more_hours">See more hours</string>
     <string name="place_hours">Hours</string>
     <string name="place_departments">Departments</string>
     <string name="place_collapse_hours">Collapse hours</string>
