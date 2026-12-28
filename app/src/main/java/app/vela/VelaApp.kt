@@ -189,6 +189,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.SpeedDisplay.init(this) // speed + limit badge on/off, phone and car (issue #625)
         app.vela.ui.Topography.init(this)
         app.vela.ui.Flock.init(this) // load the persisted surveillance-camera toggle (else it read false every launch)
+        app.vela.ui.IndoorPlans.init(this) // floor plans of malls and stations, on by default
         app.vela.ui.SpeedCams.init(this) // same init-or-it-reads-false trap as Flock
         app.vela.ui.SpeedCamWarn.init(this) // spoken camera warning (issue #229), off by default
         app.vela.ui.SpeedingAlert.init(this) // spoken over-the-limit alert (issue #404), off by default
