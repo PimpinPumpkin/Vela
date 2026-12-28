@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        app.vela.ui.map.TouchGate.onTouch(ev.actionMasked)
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             val s = vm.state.value
             app.vela.ui.LockScreenNav.userActive(this, s.navigating && !s.navPaused)
