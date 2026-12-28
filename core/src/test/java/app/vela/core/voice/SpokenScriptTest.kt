@@ -87,9 +87,23 @@ class SpokenScriptTest {
     }
 
     @Test fun `display uses the real name but keeps local script when the dict has none`() {
-        // No ICU on display: an unmapped name stays in Hebrew (a skeleton on a sign reads broken).
+        // No ICU on display: an unmapped Hebrew or Cyrillic name keeps its local script.
         assertEquals("Turn onto Rehov Herzl", SpokenScript.forDisplay("Turn onto רחוב הרצל", "en", dict))
         assertEquals("Turn onto דיזנגוף", SpokenScript.forDisplay("Turn onto דיזנגוף", "en", dict))
+        assertEquals("Turn onto ул. Хан Крум", SpokenScript.forDisplay("Turn onto ул. Хан Крум", "en", emptyMap()))
+    }
+
+    @Test fun `display transliterates greek street names to latin for non-greek readers`() {
+        assertEquals("Turn right onto Chatzichristou", SpokenScript.forDisplay("Turn right onto Χατζηχρήστου", "en", emptyMap()))
+        assertEquals("Vasilissis Amalias", SpokenScript.forDisplay("Βασιλίσσης Αμαλίας", "en", emptyMap()))
+        assertEquals("Othonos", SpokenScript.forDisplay("Όθωνος", "en", emptyMap()))
+        assertEquals("Leoforos Kifisias", SpokenScript.forDisplay("Λεωφόρος Κηφισίας", "en", emptyMap()))
+        assertEquals("Evangelismos", SpokenScript.forDisplay("Ευαγγελισμός", "en", emptyMap()))
+        assertEquals("Boumpoulinas", SpokenScript.forDisplay("Μπουμπουλίνας", "en", emptyMap()))
+        // A dictionary entry still wins over ELOT 743.
+        assertEquals("Leof. Vasilisis Amalias", SpokenScript.forDisplay("Βασιλίσσης Αμαλίας", "en", mapOf("Βασιλίσσης Αμαλίας" to "Leof. Vasilisis Amalias")))
+        // A Greek UI keeps Greek.
+        assertEquals("Στρίψτε δεξιά στην Χατζηχρήστου", SpokenScript.forDisplay("Στρίψτε δεξιά στην Χατζηχρήστου", "el", emptyMap()))
     }
 
     @Test fun `a hebrew UI keeps hebrew even when the dict has a latin name`() {

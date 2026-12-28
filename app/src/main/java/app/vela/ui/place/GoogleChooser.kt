@@ -533,7 +533,7 @@ fun GoogleStyleDirectionsPanel(
                                         legStarts.firstOrNull { it.first == i }?.let { (_, name) -> StopDividerRow(name) }
                                         StepRow(
                                             m = m, active = false, highlighted = false,
-                                            romanize = { s -> if (s.isEmpty() || latin.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, latin) },
+                                            romanize = { s -> if (s.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, latin) },
                                             destName = destName, destAddress = destAddress,
                                             // The list drops to the summary, or it covers the map
                                             // the step is shown on. Keys go back to the Drive tab.

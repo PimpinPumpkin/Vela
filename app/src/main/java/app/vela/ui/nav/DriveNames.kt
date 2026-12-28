@@ -26,7 +26,7 @@ internal object DriveNames {
 
     /** [s], a road's name or a step's words, as a reader of [lang] sees it. */
     fun text(s: String, dict: Map<String, String>, lang: String? = appLang()): String =
-        if (dict.isEmpty() || s.isEmpty()) s else SpokenScript.forDisplay(s, lang, dict)
+        if (s.isEmpty()) s else SpokenScript.forDisplay(s, lang, dict)
 
     private fun appLang(): String = app.vela.ui.AppLocale.effective().language
 }

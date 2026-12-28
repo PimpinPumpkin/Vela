@@ -74,24 +74,25 @@ object SpokenScript {
         forVoice(applyDict(text, voiceLang, dict), voiceLang, romanize)
 
     /** DISPLAY romanization for the banner/steps: swap known local names for their real Latin form
-     *  from [dict], but NEVER fall back to ICU - a vowel-less skeleton on a street sign reads as
-     *  broken (why display romanization was reverted before), so a name with no real romanization
-     *  keeps its local script, which is what the actual sign shows. */
-    fun forDisplay(text: String, uiLang: String?, dict: Map<String, String>): String =
-        applyDict(text, uiLang, dict)
+     *  from [dict], and transliterate remaining Greek runs (ELOT 743) for readers who do not read
+     *  Greek, matching Google Maps. Other scripts keep their local form when unmapped (no ICU
+     *  fallback, so vowel-less skeletons never appear on a sign). */
+    fun forDisplay(text: String, uiLang: String?, dict: Map<String, String>): String {
+        val swapped = applyDict(text, uiLang, dict)
+        return romanizeGreek(swapped, uiLang)
+    }
 
     /** [m] as a reader of [uiLang] sees it ([forDisplay] on its words): the instruction, the road,
      *  the instruction without the road and each name change's road. For a surface that builds its
      *  text from the step itself (the car's card, the picture-in-picture cards). The same
      *  instance when nothing changes. */
     fun forDisplay(m: app.vela.core.model.Maneuver, uiLang: String?, dict: Map<String, String>): app.vela.core.model.Maneuver {
-        if (dict.isEmpty()) return m
-        val instruction = applyDict(m.instruction, uiLang, dict)
-        val road = m.road?.let { applyDict(it, uiLang, dict) }
-        val noRoad = m.instructionNoRoad?.let { applyDict(it, uiLang, dict) }
+        val instruction = forDisplay(m.instruction, uiLang, dict)
+        val road = m.road?.let { forDisplay(it, uiLang, dict) }
+        val noRoad = m.instructionNoRoad?.let { forDisplay(it, uiLang, dict) }
         var renamed = false
         val renames = m.renames.map { x ->
-            val r = x.road?.let { applyDict(it, uiLang, dict) }
+            val r = x.road?.let { forDisplay(it, uiLang, dict) }
             if (r == x.road) x else { renamed = true; x.copy(road = r) }
         }
         if (instruction == m.instruction && road == m.road && noRoad == m.instructionNoRoad && !renamed) return m
@@ -241,5 +242,92 @@ object SpokenScript {
             -> false
             else -> true
         }
+    }
+
+    /** ELOT 743 Greek-to-Latin transliteration for readers whose UI language does not use Greek. */
+    private fun romanizeGreek(text: String, lang: String?): String {
+        val code = lang?.lowercase()?.substringBefore('-')?.substringBefore('_')
+        if (VOICE_SCRIPT[code] == Character.UnicodeScript.GREEK) return text
+        if (text.none { isGreekLetter(it) }) return text
+        val out = StringBuilder(text.length + 8)
+        var i = 0
+        val n = text.length
+        while (i < n) {
+            if (!isGreekLetter(text[i])) {
+                out.append(text[i++])
+                continue
+            }
+            val start = i
+            while (i < n && isGreekLetter(text[i])) i++
+            out.append(greekWordToLatin(text.substring(start, i)))
+        }
+        return out.toString()
+    }
+
+    private fun isGreekLetter(c: Char): Boolean =
+        Character.isLetter(c) && Character.UnicodeScript.of(c.code) == Character.UnicodeScript.GREEK
+
+    private fun stripGreekAccent(c: Char): Char = when (c.lowercaseChar()) {
+        'ά' -> 'α'; 'έ' -> 'ε'; 'ή' -> 'η'; 'ί', 'ϊ', 'ΐ' -> 'ι'
+        'ό' -> 'ο'; 'ύ', 'ϋ', 'ΰ' -> 'υ'; 'ώ' -> 'ω'; 'ς' -> 'σ'
+        else -> c.lowercaseChar()
+    }
+
+    private fun hasDialytika(c: Char): Boolean = c.lowercaseChar() in charArrayOf('ϊ', 'ΐ', 'ϋ', 'ΰ')
+
+    private val GREEK_UNVOICED = setOf('θ', 'κ', 'ξ', 'π', 'σ', 'τ', 'φ', 'χ', 'ψ')
+
+    private fun greekWordToLatin(word: String): String {
+        val allUpper = word.length > 1 && word.all { it.isUpperCase() }
+        val out = StringBuilder(word.length + 4)
+        var i = 0
+        val n = word.length
+        fun emit(s: String, upper: Boolean) {
+            if (allUpper) out.append(s.uppercase())
+            else if (upper && s.isNotEmpty()) out.append(s[0].uppercaseChar()).append(s.substring(1))
+            else out.append(s)
+        }
+        while (i < n) {
+            val c0 = word[i]
+            val upper = c0.isUpperCase()
+            val a = stripGreekAccent(c0)
+            val b = if (i + 1 < n) stripGreekAccent(word[i + 1]) else '\u0000'
+            val bDial = i + 1 < n && hasDialytika(word[i + 1])
+            val next = if (i + 2 < n) stripGreekAccent(word[i + 2]) else '\u0000'
+            val unvoicedAfter = i + 2 >= n || next in GREEK_UNVOICED
+            val pair: String? = if (b == '\u0000' || bDial) null else when {
+                a == 'α' && b == 'ι' -> "ai"
+                a == 'ε' && b == 'ι' -> "ei"
+                a == 'ο' && b == 'ι' -> "oi"
+                a == 'ο' && b == 'υ' -> "ou"
+                a == 'υ' && b == 'ι' -> "yi"
+                a == 'α' && b == 'υ' -> if (unvoicedAfter) "af" else "av"
+                a == 'ε' && b == 'υ' -> if (unvoicedAfter) "ef" else "ev"
+                a == 'η' && b == 'υ' -> if (unvoicedAfter) "if" else "iv"
+                a == 'μ' && b == 'π' -> if (i == 0 || i + 2 == n) "b" else "mp"
+                a == 'ν' && b == 'τ' -> if (i == 0) "d" else "nt"
+                a == 'γ' && b == 'κ' -> if (i == 0) "g" else "gk"
+                a == 'γ' && b == 'γ' -> "ng"
+                a == 'γ' && b == 'ξ' -> "nx"
+                a == 'γ' && b == 'χ' -> "nch"
+                else -> null
+            }
+            if (pair != null) {
+                emit(pair, upper)
+                i += 2
+                continue
+            }
+            val single = when (a) {
+                'α' -> "a"; 'β' -> "v"; 'γ' -> "g"; 'δ' -> "d"; 'ε' -> "e"
+                'ζ' -> "z"; 'η' -> "i"; 'θ' -> "th"; 'ι' -> "i"; 'κ' -> "k"
+                'λ' -> "l"; 'μ' -> "m"; 'ν' -> "n"; 'ξ' -> "x"; 'ο' -> "o"
+                'π' -> "p"; 'ρ' -> "r"; 'σ' -> "s"; 'τ' -> "t"; 'υ' -> "y"
+                'φ' -> "f"; 'χ' -> "ch"; 'ψ' -> "ps"; 'ω' -> "o"
+                else -> c0.toString()
+            }
+            emit(single, upper)
+            i++
+        }
+        return out.toString()
     }
 }
