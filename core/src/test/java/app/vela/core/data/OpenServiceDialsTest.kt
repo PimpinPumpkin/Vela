@@ -143,4 +143,18 @@ class OpenServiceDialsTest {
         assertEquals(d.BIKE_SHARE_GROUPS_MS, d.bikeShareGroupsMs(Calibration.DEFAULT))
         assertEquals(d.NOMINATIM_GAP_MS, d.nominatimGapMs(Calibration.DEFAULT))
     }
+
+    @Test fun anOpenDataAddressMovesByItsLongestStartOrStops() {
+        val c = Calibration.DEFAULT.copy(openDataUrls = mapOf(
+            "https://a.example.org" to "https://b.example.org/m",
+            "https://a.example.org/v1" to "https://c.example.org",
+            "https://gone.example.org" to "",
+        ))
+        assertEquals("https://b.example.org/m/x?q=1", d.openDataUrl("https://a.example.org/x?q=1", c))
+        assertEquals("https://c.example.org/x", d.openDataUrl("https://a.example.org/v1/x", c))
+        assertEquals("https://b.example.org/m/v10", d.openDataUrl("https://a.example.org/v10", c))
+        assertEquals("https://a.example.organic/x", d.openDataUrl("https://a.example.organic/x", c))
+        assertEquals(null, d.openDataUrl("https://gone.example.org/x", c))
+        assertEquals("https://a.example.org/x", d.openDataUrl("https://a.example.org/x", Calibration.DEFAULT))
+    }
 }
