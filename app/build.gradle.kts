@@ -308,6 +308,7 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.androidx.car.app) // Android Auto (projection): templates + car surface
     implementation(libs.androidx.car.app.projected) // projected host connector (phone → car)
+    implementation(libs.play.services.location) // timeline recorder: activity transitions, geofence, fused location (the phone's motion sensors where it is absent)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

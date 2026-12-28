@@ -25,7 +25,7 @@ import app.vela.ui.dpadHighlight // D-pad-only operation (docs/dpad.md)
 /** Privacy sub-screen: the how-Vela-handles-data explainer, the privacy policy link and Clear
  *  history. The places source moved to Places and live rechecks to Navigation (2026-09-17). */
 @Composable
-internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () -> Unit) {
+internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () -> Unit, onOpenTimeline: () -> Unit) {
     val context = LocalContext.current
     SettingsScaffold(stringResource(R.string.settings_privacy), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
@@ -124,6 +124,8 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
         ) { Text(stringResource(R.string.settings_privacy_button)) }
         }
         }
+        TimelineSettings(onOpenTimeline)
+        Spacer(Modifier.height(8.dp))
         // Clear history (issue #425): one row for what used to be spread over three screens
         // (Clear recents on the search page, Clear all under Parking history, trips one at a
         // time under Diagnostics). Confirmed, since it cannot be undone.
