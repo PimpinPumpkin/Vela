@@ -784,16 +784,21 @@ fun PlaceSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(shown, key = { it }) { i ->
-                        PlacePhoto(
-                            url = place.photoUrls[i].atWidth(stripPx),
-                            contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            modifier = Modifier
-                                .size(width = 152.dp, height = 110.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(dim.copy(alpha = 0.2f))
-                                .dpadHighlight(RoundedCornerShape(12.dp))
-                                .clickable { galleryStart = i },
-                        )
+                        Box {
+                            PlacePhoto(
+                                url = place.photoUrls[i].atWidth(stripPx),
+                                contentDescription = stringResource(R.string.place_photo_number, i + 1),
+                                modifier = Modifier
+                                    .size(width = 152.dp, height = 110.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(dim.copy(alpha = 0.2f))
+                                    .dpadHighlight(RoundedCornerShape(12.dp))
+                                    .clickable { galleryStart = i },
+                            )
+                            if (i == 1) HotelPicks.now(place.id, place.hotelRates)?.takeIf { place.hotelRates?.rates?.isNotEmpty() == true }?.let {
+                                HotelPhotoBadge(it, Modifier.align(Alignment.TopStart).padding(8.dp))
+                            }
+                        }
                     }
                     // First batch only (a place tap stops the gallery walk at a handful): the rest is
                     // one tap away, and costs Google contact only when someone wants it.
@@ -945,8 +950,9 @@ fun PlaceSheet(
                         it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
                     ).toString()
                 } else null,
-                place.priceText,
-                place.category,
+                // A hotel says its class ("5-star hotel"); its price is in the prices block.
+                place.priceText.takeIf { place.hotelRates?.starLine == null },
+                place.hotelRates?.starLine ?: place.category,
             )
             if (rest.isNotEmpty()) {
                 Text(
@@ -960,6 +966,7 @@ fun PlaceSheet(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
+            place.hotelRates?.tagline?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(top = 2.dp)) }
             // Dropped-pin coordinates — when a tapped/held point did NOT snap to a street address (an
             // arbitrary spot, a bare road, or a failed reverse-geocode), surface the lat/lng PROMINENTLY
             // right under the name, Google-style, alongside the road name we already carry in the address
@@ -1402,6 +1409,19 @@ fun PlaceSheet(
             }
             }
             }
+            }
+            // A hotel's lowest price and "View prices" at the bottom once its buttons have scrolled away.
+            HotelPicks.now(place.id, place.hotelRates)?.takeIf { place.hotelRates?.rates?.isNotEmpty() == true }?.let { hotel ->
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = extrasComposed && !minimizedState.value && !reviewsEngaged.value && placeTab != "Prices" && tabRowY < bodyY,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    Column(Modifier.fillMaxWidth().background(if (dark) SheetDark else SheetLight)) {
+                        HotelStickyBar(hotel, ink, dim) { placeTab = "Prices" }
+                    }
+                }
             }
             // Pinned copy of the tab row once the in-flow one scrolls under the top edge.
             androidx.compose.animation.AnimatedVisibility(
@@ -2288,7 +2308,7 @@ internal fun DepartTimeChooser(
  *  AlertDialog can't be pre-focused), sheet colors, and the VelaDialog button grammar
  *  (filled confirm pill that auto-focuses, plain dismiss). */
 @Composable
-private fun PickerDialog(onConfirm: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun PickerDialog(onConfirm: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val dark = isAppInDarkTheme()
     // Own the width (issue #432): the platform dialog keeps side margins that on a 360 dp phone
     // leave less than the Material date picker's fixed 360 dp, and the last weekday column was
@@ -4116,8 +4136,10 @@ private fun PlaceTabs(
     }
     // Overview opens first; reviews load only once their tab is opened. Keyed by name, so a tab
     // that arrives late never swaps the open one.
+    val hotel = HotelPicks.now(place.id, place.hotelRates)
     val tabs = buildList {
         add("Overview")
+        if (!resolving && place.hotelRates != null) add("Prices")
         if (!resolving && hasReviews) add("Reviews")
         // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
         // row never re-spaces itself when the photos land.
@@ -4139,7 +4161,11 @@ private fun PlaceTabs(
         }
         Column(Modifier.padding(top = 10.dp)) {
             when (tabs[selected]) {
+                "Prices" -> hotel?.let { HotelPricesSection(place.id, place.featureId, it, ink, dim, app.vela.ui.LoadPhotos.on.value) }
                 "Overview" -> {
+                    if (place.hotelRates?.rates?.isNotEmpty() == true) hotel?.let {
+                        HotelPricesSection(place.id, place.featureId, it, ink, dim, app.vela.ui.LoadPhotos.on.value, overview = true, onOpenTab = { onSelect("Prices") })
+                    }
                     overview()
                     if ("Reviews" in tabs && place.rating != null) {
                         // Its Show reviews is the tap the reviews wait for (ReviewsOnTap), so the
@@ -5163,6 +5189,7 @@ private fun PlaceTabRow(
                 "Photos" -> stringResource(R.string.place_tab_photos)
                 "Updates" -> stringResource(R.string.place_updates)
                 "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
+                "Prices" -> stringResource(R.string.place_tab_prices)
                 else -> key
             }
             Tab(selected = i == selected, onClick = { onSelect(key) }, text = { Text(label, maxLines = 1, softWrap = false) })
