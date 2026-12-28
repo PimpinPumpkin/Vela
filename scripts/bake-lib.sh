@@ -85,7 +85,10 @@ bake_obf_hh() {
   local tools="$1" obf="$2" heap="$3" hh cp threads bike=""
   hh="$(dirname "$obf")/hh"; rm -rf "$hh"; mkdir -p "$hh"
   cp="$tools/mapcreator/OsmAndMapCreator.jar:$tools/mapcreator/lib/*"
-  threads="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+  # Shortcut workers each allocate a frontier. Bound their combined heap on CI.
+  local cpus
+  cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+  threads="${VELA_OBF_HH_THREADS:-$(( cpus < 4 ? cpus : 4 ))}"
   ln -s "$obf" "$hh/region.obf"
   ( cd "$hh" \
     && java -Xmx"$heap" -XX:+UseParallelGC -cp "$cp" net.osmand.MainUtilities hh-routing-prepare region.obf --routing_profile=car \
@@ -107,6 +110,23 @@ bake_obf_hh() {
     || { rm -rf "$hh"; return 1; }
   mv "$hh/combined.obf" "$obf"
   rm -rf "$hh"
+}
+
+# Whether the published routing file of a region has HH: prints true or false. The live and the
+# staging manifest name the same file, so either one saying true counts. A manifest that does not
+# exist (a fork's first bake) counts as false; one that cannot be read returns non-zero.
+#   bake_obf_published_hh <id> <release-download-url>
+bake_obf_published_hh() {
+  local id="$1" base="$2" name body code hh=false
+  body="$(mktemp)"
+  for name in obf-manifest.json obf-manifest-staging.json; do
+    code="$(curl -sSL --retry 5 -m 60 -o "$body" -w '%{http_code}' "$base/$name")" || { rm -f "$body"; return 1; }
+    [ "$code" = 404 ] && continue
+    [ "$code" = 200 ] && jq -e '.regions | type == "array"' "$body" >/dev/null || { rm -f "$body"; return 1; }
+    if jq -e --arg id "$id" 'any(.regions[]; .id == $id and .hh == true)' "$body" >/dev/null; then hh=true; fi
+  done
+  rm -f "$body"
+  echo "$hh"
 }
 
 # The place-pack filter: POIs, addresses and named roads.

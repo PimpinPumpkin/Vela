@@ -26,6 +26,10 @@ source "$ROOT/scripts/bake-lib.sh"
 
 # The pinned bake tool (OsmAndMapCreator) lives on the obf-tools release - forks fall back upstream.
 bake_mapcreator "$WORK"
+# HH preparation aborts on a long road it cannot look up; the patch skips that road.
+if [[ "${VELA_OBF_HH:-1}" == "1" ]]; then
+  python3 "$ROOT/scripts/patch-mapcreator-hh.py" "$WORK/mapcreator"
+fi
 
 bash "$ROOT/scripts/fetch-pbf.sh" "$PBF_URL" "$WORK/region.osm.pbf"
 
@@ -119,7 +123,8 @@ OBF="$(ls "$WORK"/*.obf | head -1)"  # generateObf names the output from the pbf
 mv "$OBF" "$WORK/$ID.obf"
 
 # Highway hierarchy for car and bicycle (bake_obf_hh in bake-lib.sh says why). A region too big
-# for it still ships, without HH, and routes as it always did; VELA_OBF_HH=0 skips the step.
+# for it still ships, without HH, and routes as it always did, unless the published file has HH
+# (bake_obf_published_hh below); VELA_OBF_HH=0 skips the step.
 HH=false
 if [[ "${VELA_OBF_HH:-1}" == "1" ]]; then
   BEFORE_MB=$(bake_mib "$WORK/$ID.obf")
@@ -130,14 +135,26 @@ if [[ "${VELA_OBF_HH:-1}" == "1" ]]; then
   if [ $HRC -eq 0 ]; then
     HH=true
     echo "→ highway hierarchy added: ${BEFORE_MB} MB -> $(bake_mib "$WORK/$ID.obf") MB"
+    SKIPPED=$(grep -c "Skipping missing HH long road" "$WORK/hh.log" || true)
+    [ "$SKIPPED" -eq 0 ] || echo "::warning::$ID: highway hierarchy skipped $SKIPPED long road lookup(s)"
   else
-    echo "::warning::$ID: highway hierarchy step failed (exit $HRC), shipping without it"; tail -20 "$WORK/hh.log"
+    echo "::warning::$ID: highway hierarchy step failed (exit $HRC)"; tail -20 "$WORK/hh.log"
   fi
 fi
 
 SIZE=$(bake_mib "$WORK/$ID.obf")
 # OBF_OUT=<path>: keep the file there and stop (a local test of the bake, nothing published).
 if [ -n "${OBF_OUT:-}" ]; then cp "$WORK/$ID.obf" "$OBF_OUT"; echo "→ kept $OBF_OUT (${SIZE} MB, hh=$HH), not published"; exit 0; fi
+# A failed HH step never replaces a published file that has HH: long trips would stop working. The
+# old file and its manifest row stay, and the job ends green because a retry would fail the same way.
+if [[ "${VELA_OBF_HH:-1}" == "1" && "$HH" != true ]]; then
+  PUBLISHED_HH="$(bake_obf_published_hh "$ID" "https://github.com/$REPO/releases/download/$TAG")" \
+    || { echo "::error::$ID: could not read the published manifest, not replacing the file"; exit 1; }
+  if [ "$PUBLISHED_HH" = true ]; then
+    echo "::warning::$ID: no highway hierarchy in this bake, keeping the published file that has it (its map data stays old)"
+    exit 0
+  fi
+fi
 ASSET_URL="https://github.com/$REPO/releases/download/$TAG/$ID.obf"
 echo "→ $ID: ${SIZE} MB obf (download == installed), bbox $BBOX"
 
