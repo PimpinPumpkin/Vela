@@ -99,6 +99,7 @@ import androidx.compose.ui.draw.drawWithContent
 import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.boundsInWindow
@@ -2767,6 +2768,7 @@ private fun SearchResults(
     moreAvailable: Boolean = false, // a "More results" row at the end of the list (next pages of the same search)
     loadingMore: Boolean = false,
     moreBranches: Boolean = false, // the row reads "Show other locations" (a name search that landed on one place)
+    loadLater: Boolean = false, // a name search's later pages: asked once, when the list nears its end
     mapLayers: MapLayers? = null, // an open custom map's layers, to show and hide (issue #669)
     bulk: ListBulk? = null, // an open list: its places can be selected, then removed or moved
     openNowStart: Boolean = false, // the "Open now on by default" setting asked this search with Open now (#1027)
@@ -2826,6 +2828,15 @@ private fun SearchResults(
         onMinimize()
     }
     val listState = rememberLazyListState()
+    val onMoreNow = rememberUpdatedState(onMore)
+    LaunchedEffect(loadLater && moreAvailable, results.size) {
+        if (!loadLater || !moreAvailable) return@LaunchedEffect
+        snapshotFlow {
+            val li = listState.layoutInfo
+            app.vela.core.search.SearchPaging.nearEnd(li.visibleItemsInfo.lastOrNull()?.index ?: -1, li.totalItemsCount, li.visibleItemsInfo.size)
+        }.first { it }
+        onMoreNow.value()
+    }
     val minimize = rememberUpdatedState(onMinimize)
     val expand = rememberUpdatedState(onExpand)
     val isCollapsed = rememberUpdatedState(collapsed)
@@ -3252,7 +3263,7 @@ private fun SearchResults(
                     )
                 }
                 // Next pages of the same search, on demand (the first fetch is three pages).
-                if (moreAvailable) item {
+                if (moreAvailable && (!loadLater || loadingMore)) item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                         if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         else TextButton(
@@ -3577,6 +3588,7 @@ private fun ResultsSheet(
                 moreAvailable = state.resultsMoreQuery != null && state.resultsMoreQuery == state.query && state.openListId == null && state.pendingImport == null,
                 loadingMore = state.resultsLoadingMore,
                 moreBranches = state.resultsBranches,
+                loadLater = state.resultsLaterPages > 0,
                 mapLayers = mapLayersOf(state, vm),
                 bulk = listBulkOf(state, vm),
                 openNowStart = state.openNowAuto != null && state.openNowAuto == state.query.trim() && state.openListId == null && state.pendingImport == null,
