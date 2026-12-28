@@ -175,7 +175,12 @@ object MapLayerOrder {
         Group("transit line labels", 155, setOf("vela-transit-labels")),
         Group("ambient places", 160, setOf(AMBIENT)),
         Group("open places", 165, prefixes = listOf("vela-places-")),
-        Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
+        Group(
+            "search results", 170,
+            setOf(MARKERS, "$MARKERS-rating", "$MARKERS-fuel", "vela-stopnums", "vela-gpx-start") +
+                listOf("page", "name").flatMap { kind -> listOf("pin", "rating", "fuel").map { "$MARKERS-$kind-$it" } } +
+                listOf("cam", "flock", "flocks", "me").map { "$MARKERS-claim-$it" },
+        ),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
