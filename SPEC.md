@@ -4830,7 +4830,13 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
 `ui/map/NavFraming` places the arrow and sets the zoom's pull-back from the map the drive's chrome
 leaves visible. At the default display and font size the frame is unchanged.
 
-- The arrow sits at a top padding of `DEFAULT_PAD` (0.45 of the map height, 72.5 percent down).
+- The arrow stands 77.7 percent down, as Google Maps holds its car (`SEAT_PAD`, `seatPad`), or as much higher as
+  keeps its name pill clear of the bar. MapLibre is given at most
+  0.34 of top padding, because more holds the pitch under 55 degrees, and the camera aims ahead of the car for the rest
+  (`leadMeters`). The look-ahead the zoom is taken from is still measured from a top padding of `DEFAULT_PAD` (0.45).
+- At a turn (left, right, slight, sharp or U-turn; not a ramp, fork, keep or merge) the camera looks down as Google Maps does:
+  within 125 m of it and under 60 km/h the tilt is 32 degrees instead of 55 and the zoom 0.4 closer, eased over about
+  1.5 s (`nearTurn`), and back once the car is 8 m past the corner (`throughTurn`; the step is counted done before it). A tilt or zoom set by hand, and north-up, win.
   It rises until what hangs under its point clears the bottom chrome by `MARGIN_DP` (8 dp), and
   never above `MIN_PUCK_FRAC` (55 percent). Under the point: `ARROW_BELOW_PX` (62 px, the arrow's
   glyph), plus the road-name pill when it is pinned under the arrow.
