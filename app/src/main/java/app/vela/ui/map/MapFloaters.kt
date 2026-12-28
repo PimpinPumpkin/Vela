@@ -55,6 +55,13 @@ internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: Sh
     if (state.replaying && !state.demoDriving) ReplayControls(state, vm)
     // Only beside its sheet: with the search page up the place stays selected and the sheet is gone.
     if (sheet.shown.value) StreetViewThumb(state, vm, sheet.top)
+    // The edge pin points at the open place while it is off the visible map ([EdgePinOverlay]). Not at a town or a
+    // country, whose middle leaves the view with any pan.
+    val pinned = state.selected?.takeIf { p ->
+        sheet.shown.value && !state.navigating && !state.directionsOpen && state.transitNav == null && state.streetView == null &&
+            !p.id.startsWith("shape:") && (p.category != null || p.id.startsWith("pin:")) && !app.vela.core.search.OpenFarName.isArea(p.osmKind)
+    }?.location
+    androidx.compose.runtime.SideEffect { OpenPlaceEdge.sheet.value = sheet; OpenPlaceEdge.place.value = pinned }
     MapKeysCrosshair(state)
 }
 
