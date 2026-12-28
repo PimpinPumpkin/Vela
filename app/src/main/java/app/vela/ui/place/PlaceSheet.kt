@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -1016,10 +1018,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -1219,7 +1226,7 @@ fun PlaceSheet(
             }
                 },
             ) {
-            StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
+            StopDepartureBoard(place, stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
             // Gas stations: the fuel price, bold, first in the body like Google's gas prices card
@@ -2547,20 +2554,6 @@ fun TransitNavSheet(
     }
 }
 
-/** "Departing" / "in 7 min" from a departure epoch, or null when there's nothing useful to
- *  show - no epoch, already gone (>1 min past), or too far out (>90 min, where the printed
- *  departure time carries it). Mirrors Google's leading countdown on the transit board. */
-/** Short localized weekday ("Mon") when the departure falls on a DIFFERENT local calendar day than
- *  now - a night board's after-midnight tail ("11:48 PM" then "5:48 AM") otherwise reads as if the
- *  morning runs were still today (user 2026-07-13, matching Google's day marking). Null = today.
- *  SimpleDateFormat("EEE") localizes the weekday for free - no strings.xml entries needed. */
-private fun departureDayLabel(depEpochSec: Long?, nowSec: Long): String? {
-    val dep = depEpochSec ?: return null
-    val dayKey = java.text.SimpleDateFormat("yyyyDDD", java.util.Locale.US)
-    if (dayKey.format(java.util.Date(dep * 1000)) == dayKey.format(java.util.Date(nowSec * 1000))) return null
-    return java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(dep * 1000))
-}
-
 @Composable
 private fun departsInLabel(depEpochSec: Long?, nowSec: Long): String? {
     val dep = depEpochSec ?: return null
@@ -2863,173 +2856,6 @@ private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: B
     }
 }
 
-/** A transit stop's live departure board - Google's "See departure board" for the station,
- *  keyless from the place page. Each line/direction shows its next departures with a countdown
- *  on the soonest (green + a Live dot when Google has a real-time fix) and the running frequency. */
-@Composable
-private fun StopDepartureBoard(
-    d: app.vela.core.model.StopDepartures?,
-    loading: Boolean,
-    ink: Color,
-    dim: Color,
-    dark: Boolean,
-    onTapRoute: (app.vela.core.model.StopDepartureLine) -> Unit = {},
-    cachedAt: Long? = null,
-) {
-    if (d == null && !loading) return
-    Spacer(Modifier.height(14.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Sym.DirectionsTransit, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.place_departures), style = MaterialTheme.typography.titleSmall, color = ink)
-    }
-    // The offline copy says WHEN it was seen: the routes and colors are still right, the times
-    // are whatever they were then.
-    if (d != null && cachedAt != null) {
-        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(cachedAt).toString()
-        Text(
-            stringResource(R.string.place_transit_cached, ago),
-            style = MaterialTheme.typography.bodySmall,
-            color = dim,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-    if (d == null) {
-        Row(
-            Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.place_finding_transit), style = MaterialTheme.typography.bodyMedium, color = dim)
-        }
-        return
-    }
-    val nowSec by produceState(initialValue = app.vela.ui.DemoClock.nowSec()) {
-        while (true) { delay(30_000L); value = app.vela.ui.DemoClock.nowSec() }
-    }
-    // Google-style clean list: plain tappable rows separated by hairline dividers (no per-row
-    // chevron - the row itself opens the route, and its Material ripple is the affordance).
-    Column(Modifier.padding(top = 6.dp)) {
-        val lines = d.lines.take(24)
-        lines.forEachIndexed { i, line ->
-            DepartureLineRow(line, nowSec, ink, dim, onTapRoute)
-            if (i < lines.lastIndex) {
-                HorizontalDivider(
-                    color = SheetPalette.row(dark),
-                    thickness = 0.5.dp,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DepartureLineRow(
-    line: app.vela.core.model.StopDepartureLine,
-    nowSec: Long,
-    ink: Color,
-    dim: Color,
-    onTapRoute: (app.vela.core.model.StopDepartureLine) -> Unit = {},
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .dpadHighlight(RoundedCornerShape(10.dp))
-            .clickable { onTapRoute(line) }
-            .padding(vertical = 10.dp, horizontal = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (line.label != null) {
-                LinePill(TransitLine(name = line.label!!, mode = line.mode, colorHex = line.colorHex, textColorHex = line.textColorHex))
-            } else {
-                Icon(modeIcon(line.mode), contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-            }
-            line.headsign?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
-            } ?: Spacer(Modifier.weight(1f))
-            line.headwayText?.let {
-                Text(stringResource(R.string.place_every, it), style = MaterialTheme.typography.labelMedium, color = dim)
-            }
-            // Explicit "Stops ›" action: the bare row ripple wasn't discoverable enough as "tap to see
-            // where this route goes" (user 2026-07-13, overruling the earlier chevron removal).
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.place_transit_view_stops),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Icon(
-                    Sym.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        if (line.upcoming.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val next = line.upcoming.first()
-                val live = next.realtime
-                val countdown = departsInLabel(next.epochSec, nowSec)
-                Text(
-                    next.clockText.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (live) SheetPalette.TrafficGreen else ink,
-                )
-                countdown?.let {
-                    Text(
-                        "· $it",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (live) SheetPalette.TrafficGreen else dim,
-                    )
-                }
-                departureDayLabel(next.epochSec, nowSec)?.let {
-                    Text("· $it", style = MaterialTheme.typography.bodyMedium, color = dim)
-                }
-                if (live) Box(Modifier.size(6.dp).clip(CircleShape).background(SheetPalette.TrafficGreen))
-            }
-            // The rest of the upcoming departures as a VERTICAL LIST — one per line, each with its own
-            // countdown/day marker. Capped at a handful with an "N more" expander: an agency can embed 25+
-            // times, and the full wall scrolled the route pill + headsign clean out of view, which read as
-            // "the bus number is missing" (user 2026-07-13). Expanding shows everything.
-            val rest = line.upcoming.drop(1)
-            if (rest.isNotEmpty()) {
-                var showAll by remember(line.label, line.headsign) { mutableStateOf(false) }
-                val shown = if (showAll) rest else rest.take(5)
-                Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    shown.forEach { dep ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(dep.clockText.orEmpty(), style = MaterialTheme.typography.bodySmall, color = dim)
-                            departsInLabel(dep.epochSec, nowSec)?.let {
-                                Text("· $it", style = MaterialTheme.typography.bodySmall, color = dim)
-                            }
-                            departureDayLabel(dep.epochSec, nowSec)?.let {
-                                Text("· $it", style = MaterialTheme.typography.bodySmall, color = dim)
-                            }
-                        }
-                    }
-                    if (!showAll && rest.size > 5) {
-                        Text(
-                            stringResource(R.string.place_transit_more_times, rest.size - 5),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .dpadHighlight(RoundedCornerShape(6.dp))
-                                .clickable { showAll = true }
-                                .padding(vertical = 4.dp, horizontal = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 /**
  * The tap-through stop timeline for one route off the departure board. Reuses the proven
  * transit-itinerary parser: [MapViewModel.openRouteDetail] runs a keyless directions query
@@ -3233,7 +3059,7 @@ private fun RouteStopRow(
     }
 }
 
-private fun modeIcon(mode: TransitMode) = when (mode) {
+internal fun modeIcon(mode: TransitMode) = when (mode) {
     TransitMode.BUS -> Sym.DirectionsBus
     TransitMode.SUBWAY -> Sym.DirectionsSubway
     TransitMode.TRAIN -> Sym.Train
@@ -3530,7 +3356,7 @@ private fun transitModeIcon(mode: TransitMode) = when (mode) {
 }
 
 /** Parse a CSS hex color ("#rrggbb" / "#rgb"); null if absent/malformed. */
-private fun parseHexColor(hex: String?): Color? {
+internal fun parseHexColor(hex: String?): Color? {
     val h = hex?.trim()?.removePrefix("#") ?: return null
     return runCatching {
         when (h.length) {
