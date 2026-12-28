@@ -307,7 +307,7 @@ and in a 6.5 km cell (`xrank`). The first matching line sets the zoom:
 | a landmark with `lrank <= 4` | z14 |
 | a landmark with `lrank <= 10` | z15 |
 | `crank = 1` and prominence >= 6 | z13 |
-| `crank <= 2`, or prominence >= 5 with `crank <= 6` | z14 |
+| `crank <= 2`, or prominence >= 5 with `crank <= 6`, or `crank <= 16` in a quiet 1.6 km cell (600 places or fewer) | z14 |
 | `rank <= 3`, or prominence >= 4.5 with `rank <= 8` | z15 |
 | `rank <= 12`, or prominence >= 3.5 with `rank <= 24` | z16 |
 | everything else | z17 |
