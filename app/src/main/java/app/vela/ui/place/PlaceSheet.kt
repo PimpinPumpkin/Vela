@@ -1863,6 +1863,11 @@ fun DirectionsPanel(
             // ONE depart/arrive time chooser, right under the mode chips — it applies to ALL modes
             // (drive/transit/walk/bike), so it lives above the mode-specific results, not inside them.
             Spacer(Modifier.height(12.dp))
+            // A weather warning the route crosses; a tap opens its page.
+            if (currentMode != TravelMode.TRANSIT) app.vela.ui.map.rememberRouteAlertTitle(activeRoute ?: routes.firstOrNull())?.let {
+                app.vela.ui.map.RouteAlertCard(it, dark)
+                Spacer(Modifier.height(12.dp))
+            }
             DepartTimeChooser(
                 activeRoute ?: routes.firstOrNull(), dim,
                 isTransit = currentMode == TravelMode.TRANSIT,
