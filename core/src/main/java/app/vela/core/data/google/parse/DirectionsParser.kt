@@ -97,6 +97,11 @@ object DirectionsParser {
         val steps = collectSteps(route)
         val maneuvers = (if (app.vela.core.data.google.DirectionsDials.googleStepPoints()) placeAtPoints(steps, polyline) else null)
             ?: placeManeuvers(steps.map { it.first }, polyline).ifEmpty { bareSteps(polyline, distance, typicalDur) }
+        val ferryNotice = runCatching { noted(summary.atPath(P, "advisories", 9), "ferry") }.getOrDefault(false)
+        // A route that starts on the boat has no ferry step: its first is "Head west on Seattle - Bainbridge Ferry".
+        val withBoat = if (ferryNotice && maneuvers.none { it.ferry }) maneuvers.mapIndexed { i, m ->
+            if (i == 0 && m.type == ManeuverType.DEPART && m.instruction.trimEnd().endsWith(" Ferry", ignoreCase = true)) m.copy(ferry = true) else m
+        } else maneuvers
         // The legs of a trip asked through stops, each timed on its own. Kept only when they tile
         // the trip's distance; a direct trip's single leg says nothing the summary does not.
         val legTimes = route.atPath(P, "legs", 1).arr()?.mapNotNull { leg ->
@@ -109,7 +114,7 @@ object DirectionsParser {
         return Route(
             source = app.vela.core.model.RouteSource.GOOGLE_NAMED,
             polyline = polyline.ifEmpty { listOfNotNull(start, end) },
-            legs = listOf(RouteLeg(distance, typicalDur, trafficDur, maneuvers)),
+            legs = listOf(RouteLeg(distance, typicalDur, trafficDur, withBoat)),
             legTimes = legTimes,
             distanceMeters = distance,
             durationSeconds = typicalDur,
@@ -123,6 +128,8 @@ object DirectionsParser {
             stepHeads = runCatching { stepHeads(route) }.getOrDefault(emptyList()),
             stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
             googleLegSides = runCatching { legSides(route, P) }.getOrDefault(emptyList()),
+            ferrySpans = ferrySpansOf(withBoat),
+            ferryNotice = ferryNotice,
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
         )
     }
@@ -133,13 +140,26 @@ object DirectionsParser {
      * read, not the text, so any language works. A route with no notes has null there, so a
      * moved field reads as no tolls; the live health probe asks a toll trip to catch that.
      */
-    internal fun tolled(advisories: JsonElement?): Boolean {
+    internal fun tolled(advisories: JsonElement?): Boolean = noted(advisories, "toll")
+
+    /** Where each ferry step sits along the route: the steps' lengths tile the line. */
+    internal fun ferrySpansOf(maneuvers: List<Maneuver>): List<app.vela.core.model.FerrySpan> {
+        var at = 0.0
+        return maneuvers.mapNotNull { m ->
+            val from = at
+            at += m.distanceMeters
+            if (m.ferry) app.vela.core.model.FerrySpan(from, m.distanceMeters, m) else null
+        }
+    }
+
+    /** Whether a note's icon is the one for [what] ("toll2.svg", "ferry3.svg"). */
+    private fun noted(advisories: JsonElement?, what: String): Boolean {
         fun strings(n: JsonElement?): Sequence<String> = when (n) {
             is JsonArray -> n.asSequence().flatMap { strings(it) }
             is JsonPrimitive -> if (n.isString) sequenceOf(n.content) else emptySequence()
             else -> emptySequence()
         }
-        return strings(advisories).any { "/advisory/" in it && "toll" in it.substringAfterLast('/').lowercase() }
+        return strings(advisories).any { "/advisory/" in it && what in it.substringAfterLast('/').lowercase() }
     }
 
     /** Per-segment live traffic: `route[3][5][0]` is a list of `[level, startMeters,
@@ -208,6 +228,8 @@ object DirectionsParser {
      */
     private fun collectSteps(route: JsonElement): List<Pair<Maneuver, LatLng?>> {
         val raw = ArrayList<Triple<String, LatLng?, Boolean?>>()
+        // A ferry's markup leaves out where it lands; the step's parts say "to Bainbridge Island".
+        val ferryWords = HashMap<String, String>()
         fun markup(n: JsonElement, at: LatLng?, rampLeft: Boolean?) {
             when (n) {
                 is JsonArray -> n.forEach { markup(it, at, rampLeft) }
@@ -222,9 +244,10 @@ object DirectionsParser {
                     n.isNotEmpty() && isStep(n[0]) -> {
                         val st = n[0] as JsonArray
                         markup(st, point(st), rampSide(n))
+                        ferryText(st)?.let { (markup, words) -> ferryWords[markup] = words }
                         n.drop(1).forEach(::walk)
                     }
-                    isStep(n) -> markup(n, point(n), null)
+                    isStep(n) -> { markup(n, point(n), null); ferryText(n)?.let { (markup, words) -> ferryWords[markup] = words } }
                     else -> n.forEach(::walk)
                 }
                 is JsonPrimitive -> markup(n, null, null)
@@ -232,7 +255,14 @@ object DirectionsParser {
             }
         }
         walk(route)
-        return raw.map { (s, at, rampLeft) -> parseStep(s, rampLeft) to at }
+        return raw.map { (s, at, rampLeft) -> parseStep(s, rampLeft).let { m -> ferryWords[s]?.let { m.copy(instruction = it) } ?: m } to at }
+    }
+
+    /** A ferry step's markup and its whole instruction from its `[14]` parts, or null for any other step. */
+    private fun ferryText(step: JsonArray): Pair<String, String>? {
+        val markup = step.at(1).str()?.takeIf { MANEUVER_ATTR.find(it)?.groupValues?.get(1).equals("FERRY", ignoreCase = true) } ?: return null
+        val words = braced(step).replace("{", "").replace("}", "").replace(WS, " ").trim()
+        return if (words.isEmpty()) null else markup to words
     }
 
     /** A Google step's point may sit this far from the line and still place the step there. */
@@ -339,7 +369,7 @@ object DirectionsParser {
         val laneHint = lane?.groupValues?.get(1)?.trim()
         val instruction = (lane?.let { text.removeRange(it.range) } ?: text)
             .trim().replaceFirstChar { it.uppercase() }
-        return Maneuver(type, instruction.ifEmpty { "Continue" }, LatLng(0.0, 0.0), meters, 0.0, laneHint = laneHint)
+        return Maneuver(type, instruction.ifEmpty { "Continue" }, LatLng(0.0, 0.0), meters, 0.0, laneHint = laneHint, ferry = token.equals("FERRY", ignoreCase = true))
     }
 
     /** Map Google's keyless maneuver [token] (+ the child `<turn>` [side]/[severity]) to a
@@ -370,7 +400,7 @@ object DirectionsParser {
                 else -> lr(ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.STRAIGHT)
             }
             "UTURN", "UTURN_LEFT", "UTURN_RIGHT" -> ManeuverType.UTURN
-            "STRAIGHT", "CONTINUE", "NAME_CHANGE" -> ManeuverType.STRAIGHT
+            "STRAIGHT", "CONTINUE", "NAME_CHANGE", "FERRY" -> ManeuverType.STRAIGHT
             "MERGE", "MERGE_LEFT", "MERGE_RIGHT" -> ManeuverType.MERGE
             "FORK", "FORK_LEFT", "FORK_RIGHT" -> lr(ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.STRAIGHT)
             "ON_RAMP", "OFF_RAMP", "RAMP",

@@ -56,6 +56,8 @@ data class Maneuver(
     // The compass letter ("N") Google's own step signs [ref] with here ("Turn right onto CA-1 N"),
     // which the map data does not carry (HybridRoute.headRefs). Null when no Google step says.
     val refHeading: String? = null,
+    /** The step is a ferry crossing: it runs from the boarding to the landing. */
+    val ferry: Boolean = false,
 ) {
     /** [ref] as the turn card's shield reads it: with [refHeading] after it ("CA 1 N"). */
     val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }
@@ -291,6 +293,10 @@ private val PLAIN_TURNS = setOf(
     ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT, ManeuverType.UTURN,
 )
 
+/** One ferry crossing of a route: [step] sits [startMeters] along the line and the crossing is [lengthMeters] long. */
+@kotlinx.serialization.Serializable
+data class FerrySpan(val startMeters: Double, val lengthMeters: Double, @kotlinx.serialization.Contextual val step: Maneuver)
+
 /** [Route.tolls]: the fastest route differs from the one Google gives with tolls avoided, so it
  *  probably uses a toll road ([MAY_HAVE_TOLLS]); the avoiding route has none ([NO_TOLLS]). */
 enum class TollNote { MAY_HAVE_TOLLS, NO_TOLLS }
@@ -346,6 +352,10 @@ data class Route(
     /** What the chooser can say about tolls on this route, from asking Google for the same trip with
      *  tolls avoided ([app.vela.core.nav.TollCompare]). Null when it says nothing. */
     val tolls: TollNote? = null,
+    /** Where the route crosses water by ferry, as Google's own steps place it ([app.vela.core.data.FerrySteps]). */
+    val ferrySpans: List<FerrySpan> = emptyList(),
+    /** The reply's note that the route has a ferry, also for one that starts on the boat, which has no ferry step. */
+    val ferryNotice: Boolean = false,
     // See [RouteSource]. Stamped by every constructor; UNKNOWN only for old trip files.
     val source: RouteSource = RouteSource.UNKNOWN,
     /** Local road name -> its Latin alias for the roads this route drives, from data the router had
@@ -420,6 +430,9 @@ data class Route(
      *  (`GoogleKeepFill`). */
     val passLanes: List<PassLanes> = emptyList(),
 ) {
+    /** The route takes a ferry, whichever source its steps came from. */
+    val includesFerry: Boolean get() = ferryNotice || ferrySpans.isNotEmpty() || legs.any { l -> l.maneuvers.any { it.ferry } }
+
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 
     /** The congestion stretches the car at [traveledM] along the line has not yet passed, the one

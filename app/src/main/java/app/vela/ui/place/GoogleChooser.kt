@@ -340,6 +340,15 @@ fun GoogleStyleDirectionsPanel(
                             style = MaterialTheme.typography.bodyMedium,
                             color = dim,
                         )
+                        if (route.includesFerry) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Sym.DirectionsBoat, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(14.dp))
+                                Text(stringResource(R.string.route_ferry_notice), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                        }
                         val idx = routes.indexOf(route).coerceAtLeast(0)
                         val cams = flockOnRoute.getOrElse(idx) { 0 }
                         if (cams > 0) {
@@ -447,6 +456,7 @@ fun GoogleStyleDirectionsPanel(
                                             formatDistance(r.distanceMeters),
                                             r.summary?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.exp_chooser_via, it) },
                                             routeTollText(r) ?: r.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) },
+                                            if (r.includesFerry) stringResource(R.string.route_has_ferry) else null,
                                             if (cams > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_on_route, cams, cams) else null,
                                             if (i == fewestCamIdx) stringResource(R.string.exp_chooser_fewest_cams) else null,
                                         ).joinToString(" · "),

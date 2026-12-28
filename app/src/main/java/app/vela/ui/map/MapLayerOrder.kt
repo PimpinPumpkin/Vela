@@ -153,7 +153,7 @@ object MapLayerOrder {
             "tracks and transit preview", 74,
             setOf("vela-gpx-track-casing", "vela-gpx-track", "vela-transit-prev-walk", "vela-transit-prev-ride", "vela-transit-prev-stops"),
         ),
-        Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash", "vela-route-dash-past") + CAR_ROUTE.drop(1)),
+        Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-ferry-leg", "vela-route-dash", "vela-route-dash-past") + CAR_ROUTE.drop(1)),
         Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
         Group("route shields", 80, setOf(NAV_SHIELDS, CAR_SHIELDS)),
         Group("traffic controls", 82, setOf(CONTROLS)),
