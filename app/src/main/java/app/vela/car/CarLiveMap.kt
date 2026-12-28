@@ -23,12 +23,14 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.nav.TurnArrowGeometry
 import app.vela.ui.map.place
+import app.vela.ui.map.Style
+import app.vela.ui.map.StyleBuilder
+import app.vela.ui.map.loadStyle
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.Layer
@@ -479,8 +481,8 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             r.forgetStyle()
             covered = true
             overlay?.invalidate()
-            val b = if (plan.json != null) Style.Builder().fromJson(plan.json) else Style.Builder().fromUri(plan.uri)
-            m.setStyle(b) { st -> onStyle(st) }
+            val b = if (plan.json != null) StyleBuilder().fromJson(plan.json) else StyleBuilder().fromUri(plan.uri)
+            m.loadStyle(b) { st -> onStyle(st) }
         }
     }
 

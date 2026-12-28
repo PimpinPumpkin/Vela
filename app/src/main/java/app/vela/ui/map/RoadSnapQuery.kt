@@ -3,7 +3,6 @@ package app.vela.ui.map
 import android.graphics.RectF
 import app.vela.core.location.RoadSnap
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.LineString

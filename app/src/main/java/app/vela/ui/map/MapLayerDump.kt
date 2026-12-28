@@ -33,7 +33,7 @@ internal object MapLayerDump {
                 val m = ref.get() ?: return
                 val label = app.vela.ui.AppTune.text("layerDump")
                 if (label != null && label != last) {
-                    val style = runCatching { m.style }.getOrNull()
+                    val style = runCatching { m.styleNow }.getOrNull()
                     if (style != null && style.isFullyLoaded) {
                         last = label
                         runCatching { log(label, style.layers) }
