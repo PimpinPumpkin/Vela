@@ -249,6 +249,8 @@ the file that reads it. The ones on the Google path:
 | Dial | Compiled default | Effect |
 | --- | --- | --- |
 | `useCronet` | 1 | 0 sends Google requests over OkHttp |
+| `mobileIdentity` | 1 | plain requests say they are Chrome for Android; 0 the calibrated desktop browser |
+| `sessionBootstrap` | 1 | loads Google's start page once for a session without an `NID` cookie |
 | `agedSession` | 1 | 0 sends per-place requests on the app's own session |
 | `sessionHeal400`, `sessionHealGapMin` | 1, 10 | a session request answered HTTP 400 starts a new session and is asked once more, at most once per this many minutes (1 to 1440) |
 | `searchRefusals`, `searchRefusalHoldS` | 1, 60 | a search Google refuses is not asked again, and Google's search is left alone this many seconds (0 to 600) |
@@ -374,42 +376,48 @@ the app over Cronet, with the WebView's own cookies so the page keeps its sessio
 - A failed proxy request returns null and the WebView loads it itself.
 - It costs about 0.2 s on a review page's load (2.15 s against 1.92 s on a Pixel 9).
 
-Google's pages also report on themselves. Every hidden page and the All reviews page answer ad,
-analytics and logging requests with an empty body (`web/BlockedHosts`): `play.google.com/log`,
-`gen_204` and `log204` pings, `csi.gstatic.com` and the ad hosts. Nothing Vela reads depends on
-them. Settings > Privacy > "Block Google's page telemetry" (off by default) also answers the
-account bar's `ogads-pa` calls with an empty 200, with the proxy on or off.
+Google's pages also report on themselves. Every hidden page and the All reviews page answer ad and
+tracker hosts with an empty body (`web/BlockedHosts`). Google's own pings (`play.google.com/log`,
+`gen_204`, `log204`, `csi.gstatic.com`, the account bar's `ogads-pa` calls) go out as from any
+browser, because a page that cannot send them logs errors. Nothing Vela reads depends on them, and
+Settings > Privacy > "Block Google's page telemetry" (off by default) answers them with an empty 200
+on the phone, with the proxy on or off.
 
 Logcat `VelaWebProxy` prints each path once as `carries:`, `answers locally:` or
 `passes through:` (sent by the WebView itself, with the header).
 
 ### Google sessions and the limited view
 
-One phone holds two Google sessions. The app's own cookie jar is in memory and starts over at
-every launch; search, autocomplete and directions use it. The WebView's cookies are on disk and
-last. The per-place requests (details, photo pages, the review feed) carry the `AgedSession`
-tag, and `CronetTransport` sends a tagged request with the WebView's cookies, with no page load
-and no `X-Requested-With`. Without Cronet the request uses the app's session.
+One phone is one Google session. Its cookies are in the WebView's store on disk, and plain requests,
+the proxy and the hidden pages all read and write them (`SessionCookieJar`, `web/SessionCookies`).
+Without a working WebView they stay in memory for that run. Plain requests say they are Chrome for
+Android at the WebView's version, so the browser, the network stack and the phone agree; the hidden
+pages stay a desktop browser, because what reads them expects the desktop page.
+
+A session of plain requests alone never gets the `NID` cookie, which Google's page script sets on a
+browser's first visit. So a session without one loads the start page once in a hidden view
+(`web/SessionBootstrap`), 10 seconds after its first request.
 
 Google gives some anonymous sessions a limited view: about five reviews and no further pages,
 10 photos per page where 50 were asked for, and no popular times on busy places. A new session
-starts out limited, which is why the per-place requests use the saved one.
+starts out limited, which is why Vela keeps the one it has.
 
 A saved cookie carries no name or account, but everything an install asks Google while it lasts
-can be linked together. So the saved session is thrown away on a schedule
-(`web/SessionRotation`, Settings > Privacy > Google session):
+can be linked together. Settings > Privacy > Google session throws it away on a schedule
+(`web/SessionRotation`):
 
 | Setting | A new session | Cost |
 | --- | --- | --- |
-| Every week (default) | when the last one is 7 days old | up to a week of linkable history |
+| Keep one session (default) | only by the button | everything asked while the app is installed can be linked |
+| Every week | when the last one is 7 days old | up to a week of linkable history |
 | Every day | when the last one is 24 hours old | up to a day |
 | Every time Vela opens | at every process start | the limited view is the normal state, and Android restarting the app in the background can mean several new sessions a day |
 
 The check runs once per process start, before the Cronet engine opens. A rotation clears the
 WebView's cookies and site storage, Cronet's disk cache, and the WebView's HTTP cache when the
 next Google WebView is built. "Start a new session now" clears the same things except Cronet's
-cache, which is only safe to delete before the engine opens it, and also empties the app's
-in-memory jar, so the next Google request opens the start page first. No other site is loaded in
+cache, which is only safe to delete before the engine opens it, and also empties the shared
+jar, so the next Google request opens the start page first. No other site is loaded in
 a WebView, so nothing else is lost.
 
 In the limited view a place sheet gets thinner, which reads as a broken app, so

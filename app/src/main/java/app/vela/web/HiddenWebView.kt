@@ -165,8 +165,8 @@ abstract class HiddenWebView(
                 // Ads and third-party telemetry the page embeds get an empty answer here as in the
                 // reviews panel (issue #751: a tracker blocker counted googlesyndication every
                 // minute); the scrape never reads them.
-                if (request != null && BlockedHosts.blocked(request)) return BlockedHosts.empty()
-                if (request != null && skipResource(request)) return BlockedHosts.empty()
+                if (request != null && BlockedHosts.blocked(request)) return BlockedHosts.empty(request)
+                if (request != null && skipResource(request)) return BlockedHosts.empty(request)
                 return WebProxy.intercept(request)
             }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {

@@ -72,16 +72,14 @@ object BrowserHeaders {
         // Downlink / RTT go only where google.com's Accept-CH asked for them, never to an image CDN.
         networkHints: Boolean = referer != null,
     ): Request.Builder {
-        header("User-Agent", ua)
+        val id = identityFor(ua, secChUa)
+        header("User-Agent", id.ua)
         header("Accept", accept)
         header("Accept-Language", acceptLanguage)
-        // Client hints. `?0` and `"Windows"` track the DEFAULT desktop UA; if the calibrated UA is
-        // ever switched to a mobile string these must move with it (see CLAUDE.md — a mobile UA
-        // also changes the response shape Google serves, so that swap is a recalibration, not a
-        // header edit).
-        header("Sec-CH-UA", secChUa)
-        header("Sec-CH-UA-Mobile", "?0")
-        header("Sec-CH-UA-Platform", "\"Windows\"")
+        // Client hints, always of the same browser as the UA string.
+        header("Sec-CH-UA", id.secChUa)
+        header("Sec-CH-UA-Mobile", if (id.mobile) "?1" else "?0")
+        header("Sec-CH-UA-Platform", "\"${id.platform}\"")
         header("Sec-Fetch-Dest", fetchDest)
         header("Sec-Fetch-Mode", fetchMode)
         header("Sec-Fetch-Site", fetchSite)
@@ -96,6 +94,29 @@ object BrowserHeaders {
         }
         return this
     }
+
+    /** The browser a plain request says it is: the UA string and the client hints that go with it. */
+    data class Identity(val ua: String, val secChUa: String, val mobile: Boolean, val platform: String)
+
+    /**
+     * The browser every plain Google request says it is, set once at start by the app: Chrome for
+     * Android at the version of the phone's own WebView ([androidChrome]), so the request, the Chrome
+     * network stack under it and the phone's own network describe one device. Null is the calibrated
+     * desktop one the caller passes, which `tuning.mobileIdentity` 0 goes back to. The hidden pages
+     * stay desktop, because what reads them is written for the desktop page.
+     */
+    @Volatile var native: Identity? = null
+
+    fun identityFor(ua: String, secChUa: String): Identity = native ?: Identity(ua, secChUa, mobile = false, platform = "Windows")
+
+    /** Chrome for Android [major] as it sends itself: Android 10 and model "K" are the fixed values
+     *  every one of them sends, whatever the phone. */
+    fun androidChrome(major: Int): Identity = Identity(
+        ua = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Mobile Safari/537.36",
+        secChUa = secChUaFor(major),
+        mobile = true,
+        platform = "Android",
+    )
 
     /**
      * The `Accept-Language` every Google request carries. The app sets it from the same locale list

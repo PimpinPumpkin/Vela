@@ -95,7 +95,9 @@ coordinates, the map area, a browser's User-Agent, the consent cookies (`SOCS` /
 seeded so the EU consent wall does not block you; they carry no identity) and Google's own
 logged-out session cookie. Before the first of them in each session (each time Vela starts, and
 after a new session starts), it opens the Google Maps start page once, as a browser would, to be
-handed that cookie. Vela sends these requests over Cronet, Chrome's network stack.
+handed that cookie. A session that has never loaded one of Google's pages also loads the start page
+once in a hidden page, about 10 seconds later, for the cookie its script sets. Vela sends these
+requests over Cronet, Chrome's network stack, and as Chrome for Android.
 
 What Google does not get from Vela:
 
@@ -106,23 +108,20 @@ What Google does not get from Vela:
   off. Vela sends those pages' requests over its own network stack instead, which leaves the
   header off. A request Vela cannot carry that way still has it.
 - **A device id.** What Google keeps is its own session cookie, the same thing any logged-out
-  browser gets. There are two:
-  - Searches, autocomplete and directions carry a cookie that exists only in memory and starts
-    over every time Vela starts.
-  - Opening a place and the hidden pages carry the WebView's cookie, which is kept on disk like
-    a browser's. While a session lasts, Google can link the places opened under it into one
-    history with no name attached. **Settings > Privacy > Google session** starts a new one
-    every week by default, every day, or every time Vela opens, and has a button to start one
-    now.
+  browser gets. There is one, kept on the phone's storage like a browser's, and every request to
+  Google carries it: searches, autocomplete, directions, opened places and the hidden pages. While
+  it lasts, Google can link what is asked under it into one history with no name attached. It lasts
+  until you start a new one: **Settings > Privacy > Google session** does that every week, every day
+  or every time Vela opens if you pick so, and has a button to do it now.
   - When Google answers a search, directions or place request with HTTP 400, Vela starts a new
-    session for both cookies, as the button does, at most once every 10 minutes.
+    session, as the button does, at most once every 10 minutes.
 
 **The limited view.** Google gives some signed-out sessions, new ones especially, a trimmed
 answer: fewer photos per page, popular times missing, and a "More reviews" button that loads
 nothing. It is decided per session, not per IP address. Vela notices and says so in one line on
 the place sheet and under Settings > Privacy > Google session. It usually lifts by itself.
-Starting a new session rarely helps, because new sessions start out limited, which is why the
-default is a week.
+Starting a new session rarely helps, because new sessions start out limited, which is why Vela
+keeps one by default.
 
 **Compared with the Google Maps app:** there you are normally signed in, so Google ties every
 search, route and stop to your account. With Vela it is closer to `google.com/maps` in a
@@ -133,7 +132,7 @@ too, run Vela over a VPN or Tor.
 | What Google gets | Google Maps app | Google Maps web | Vela |
 | --- | --- | --- | --- |
 | Tied to your Google account | Yes, always signed in | Yes unless incognito | Never. There is no login |
-| A persistent device identifier | Yes (device and ad IDs via Play Services) | Browser cookies | No account, no app key. A logged-out session cookie that Vela replaces weekly by default, and an IP like any website visitor |
+| A persistent device identifier | Yes (device and ad IDs via Play Services) | Browser cookies | No account, no app key. A logged-out session cookie that you can replace weekly, daily or at every start, and an IP like any website visitor |
 | Your precise GPS position | Continuously while open, plus Location History if enabled | While the tab is open | Never while browsing. Searches send the map area and can ask about a small area around you. A route from your location sends that point. During a drive, reroutes and the optional traffic re-check send your current position |
 | Every pan and zoom of the map | Yes, their servers render the map | Yes | No, with "Place icons on the map" on Vela data (the default), where Vela has place data. On Both, one places request with the map area after you stop panning |
 | Your searches | Yes, saved to your account history | Yes | The text reaches Google anonymously, as you type and when you search |
@@ -172,10 +171,10 @@ that way are kept on the phone for 7 days (1 day for a place with none) and dele
 "Clear map cache".
 
 This is the one place Google's own JavaScript runs on your phone. It runs with no login, but
-like any browser visit to Google it can set cookies or fingerprint the browser. The page's
-logging pings and ad and analytics requests are answered on the phone and never reach Google.
-The account bar's background calls go out by default; **Settings > Privacy > "Block Google's
-page telemetry"** answers those on the phone too. Nothing Vela shows depends on any of them. If you never open a Google place, transit
+like any browser visit to Google it can set cookies or fingerprint the browser. Ad and tracker
+requests are answered on the phone and never leave it. The page's own pings to Google (what loaded,
+how long it took, the account bar) go out by default, as from any browser; **Settings > Privacy >
+"Block Google's page telemetry"** answers those on the phone too. Nothing Vela shows depends on any of them. If you never open a Google place, transit
 directions, or a board outside Transitous's coverage, no hidden page loads.
 
 **You can see the numbers.** Settings > Privacy > "Requests to Google" counts every request
