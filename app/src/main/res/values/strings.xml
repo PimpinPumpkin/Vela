@@ -255,6 +255,8 @@
     <string name="settings_link_action_directions">Open directions</string>
     <string name="settings_link_action_start">Start navigation</string>
     <string name="settings_link_action_hint">What happens when another app hands Vela a location. Start navigation suits delivery apps that send one stop after another.</string>
+    <string name="settings_nav_buttons_left">Drive buttons on the left</string>
+    <string name="settings_nav_buttons_left_hint">The map buttons of a drive and the compass stand on the left, for a phone mounted to the driver\'s right. Upright phone only.</string>
     <string name="settings_confirm_end_nav">Ask before ending navigation</string>
     <string name="settings_confirm_end_nav_hint">Back during a drive always asks first. With this on, the red X asks too</string>
     <string name="nav_end_confirm_title">End navigation?</string>
@@ -1343,7 +1345,7 @@
     <string name="settings_map_buttons">Map buttons</string>
     <string name="settings_map_buttons_round">Round</string>
     <string name="settings_map_buttons_square">Square</string>
-    <string name="settings_map_buttons_hint">The locate and parking buttons on the map: round, or with square corners like the Material You apps around them.</string>
+    <string name="settings_map_buttons_hint">The buttons on the map and in a drive: round, or with square corners like the Material You apps around them.</string>
     <string name="settings_map_colors_modern">Modern</string>
     <string name="settings_map_colors_classic">Classic</string>
     <string name="settings_map_colors_contrast">Contrast</string>

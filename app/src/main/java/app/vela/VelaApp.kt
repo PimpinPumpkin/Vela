@@ -235,6 +235,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.AppFont.init(this) // user-supplied UI font (issue #252)
         app.vela.ui.MapColors.init(this)
         app.vela.ui.MapButtonShape.init(this) // round or square map buttons (issue #797)
+        app.vela.ui.NavButtonsSide.init(this)
         app.vela.ui.TurnArrows.init(this) // arrows on the route at the turns ahead (issue #804)
         app.vela.ui.RouteBarPref.init(this) // road-ahead bar on/off, phone and car each
         app.vela.ui.TurnInstructionText.init(this)
