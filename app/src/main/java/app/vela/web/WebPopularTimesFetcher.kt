@@ -64,7 +64,7 @@ class WebPopularTimesFetcher @Inject constructor(
         val searchOn = searchOn()
         if (searchOn && !PageResourceRules.popularPageWanted(place)) return null
         val query = specificQuery(place)
-        val fromSearch = if (searchOn) fetchSearchPage(place, query) else null
+        val fromSearch = if (searchOn && !place.featureId.isNullOrBlank()) fetchSearchPage(place, query) else null
         if (popularOnly) return fromSearch
         val d = fetchQuery(place, query)?.let { m ->
             if (m.popularTimes == null && fromSearch != null) m.copy(popularTimes = fromSearch.popularTimes) else m
