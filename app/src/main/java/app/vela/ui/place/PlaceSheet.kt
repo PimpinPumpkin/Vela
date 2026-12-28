@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -1016,10 +1018,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -2112,16 +2119,28 @@ internal object DepartPick {
      *  pricing a route's toll at the time the trip leaves ([routeTollText]). */
     val timed = androidx.compose.runtime.mutableStateOf<Pair<Int, Long>?>(null)
 
+    /** The trip's start and end, set as it is planned: the picked clock is the start's ([app.vela.core.util.DepartTimeZone]). */
+    val ends = androidx.compose.runtime.mutableStateOf<Pair<app.vela.core.model.LatLng, app.vela.core.model.LatLng>?>(null)
+
+    fun zone(): app.vela.core.util.PlaceZone? = ends.value.let { app.vela.core.util.DepartTimeZone.of(it?.first, it?.second) }
+
+    /** The wall clock where the trip starts, now; the phone's when that is not known. */
+    fun now(zone: app.vela.core.util.PlaceZone? = zone()): java.time.LocalDateTime =
+        zone?.localDateTime(System.currentTimeMillis()) ?: java.time.LocalDateTime.now()
+
+    fun epochSec(date: java.time.LocalDate, time: java.time.LocalTime, zone: app.vela.core.util.PlaceZone? = zone()): Long =
+        zone?.epochSec(date.atTime(time)) ?: date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
+
     fun keep(forKey: Any?, mode: Int, date: java.time.LocalDate, time: java.time.LocalTime) {
         key = forKey
         pick = if (mode == 0) null else Pick(mode, date, time)
         droppedOne = false
-        timed.value = if (mode == 1 || mode == 2) mode to date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toEpochSecond() else null
+        timed.value = if (mode == 1 || mode == 2) mode to epochSec(date, time) else null
     }
 
     /** The pick for [forKey], or null. A pick for another destination, or one whose time has
      *  passed, is dropped, and [dropped] then reports it once. */
-    fun restore(forKey: Any?, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Pick? {
+    fun restore(forKey: Any?, now: java.time.LocalDateTime = now()): Pick? {
         val p = pick ?: return null
         if (key == forKey && (p.mode == 3 || !p.date.atTime(p.time).isBefore(now))) return p
         pick = null
@@ -2158,31 +2177,33 @@ internal fun DepartTimeChooser(
     val pickKey = route?.summary
     val kept = remember(pickKey) { DepartPick.restore(pickKey) }
     var mode by remember(pickKey) { mutableStateOf(kept?.mode ?: 0) }
-    var date by remember(pickKey) { mutableStateOf(kept?.date ?: java.time.LocalDate.now()) }
+    // Every "now" and every picked time below is on the clock where the trip starts.
+    val zone = DepartPick.zone()
+    fun nowThere() = DepartPick.now(zone)
+    var date by remember(pickKey) { mutableStateOf(kept?.date ?: nowThere().toLocalDate()) }
     // Default to the next 5-minute mark: a to-the-second "now" made every chip tap a brand-new
     // epoch, and the old flow refetched for each one.
     var time by remember(pickKey) {
-        val n = java.time.LocalTime.now().withSecond(0).withNano(0)
+        val n = nowThere().toLocalTime().withSecond(0).withNano(0)
         mutableStateOf(kept?.time ?: n.plusMinutes(((5 - n.minute % 5) % 5).toLong()))
     }
     // A pick that was dropped (another destination, or its time has passed) is "Leave now" again,
     // for whoever fetches by it too.
     LaunchedEffect(pickKey) { if (kept == null && DepartPick.dropped()) onTimeSelected(0, null) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var picking by remember { mutableIntStateOf(0) } // the tab the dialog opens on, 0 = closed
     val nowDur = route?.let { it.durationInTrafficSeconds ?: it.durationSeconds } ?: 0.0
     val range = route?.typicalRangeSeconds
     val fmt = app.vela.ui.clockTimeFormatter()
     val dateFmt = java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d")
 
-    fun epoch(): Long = date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
+    fun epoch(): Long = DepartPick.epochSec(date, time, zone)
     fun emit() {
         if (mode == 1 || mode == 2) {
             // No scheduling in the past (user 2026-07-11): a confirmed pick behind the clock
             // silently becomes the next 5-minute mark from now, today - same clamp Google does.
-            if (date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toInstant().isBefore(java.time.Instant.now())) {
-                date = java.time.LocalDate.now()
-                val n = java.time.LocalTime.now().withSecond(0).withNano(0)
+            if (epoch() < System.currentTimeMillis() / 1000L) {
+                date = nowThere().toLocalDate()
+                val n = nowThere().toLocalTime().withSecond(0).withNano(0)
                 time = n.plusMinutes(((5 - n.minute % 5) % 5).toLong())
                 // Say so: the pill now shows a different time than the one just picked, and an
                 // unexplained rewrite of explicit input reads as a bug (user 2026-07-11).
@@ -2200,20 +2221,20 @@ internal fun DepartTimeChooser(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Stadium pills, matching every other Vela chip (CLAUDE.md chip style). Switching
-            // into Depart at / Arrive by opens the time picker DIRECTLY (Google's flow) and
-            // nothing is emitted until a picker confirms — the old flow fired a fetch on the
+            // into Depart at / Arrive by opens the dialog DIRECTLY (Google's flow) and
+            // nothing is emitted until it is set; the old flow fired a fetch on the
             // bare chip tap with an unpicked "now" (user 2026-07-11).
             val pill = androidx.compose.foundation.shape.CircleShape
             FilterChip(selected = mode == 0, onClick = { mode = 0; emit() }, label = { Text(stringResource(R.string.place_leave_now)) }, shape = pill)
-            FilterChip(selected = mode == 1, onClick = { mode = 1; showTimePicker = true }, label = { Text(stringResource(R.string.place_depart_at)) }, shape = pill)
-            FilterChip(selected = mode == 2, onClick = { mode = 2; showTimePicker = true }, label = { Text(stringResource(R.string.place_arrive_by)) }, shape = pill)
+            FilterChip(selected = mode == 1, onClick = { picking = 1 }, label = { Text(stringResource(R.string.place_depart_at)) }, shape = pill)
+            FilterChip(selected = mode == 2, onClick = { picking = 2 }, label = { Text(stringResource(R.string.place_arrive_by)) }, shape = pill)
             if (isTransit) FilterChip(selected = mode == 3, onClick = { mode = 3; emit() }, label = { Text(stringResource(R.string.place_last_available)) }, shape = pill)
         }
         // Time + date fields for depart/arrive (Google-style: a time field AND a date field).
         if (mode == 1 || mode == 2) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { showTimePicker = true }) { Text(time.format(fmt)) }
-                FilledTonalButton(onClick = { showDatePicker = true }) { Text(date.format(dateFmt)) }
+                FilledTonalButton(onClick = { picking = mode }) { Text(time.format(fmt)) }
+                FilledTonalButton(onClick = { picking = mode }) { Text(date.format(dateFmt)) }
             }
         }
 
@@ -2245,46 +2266,48 @@ internal fun DepartTimeChooser(
             }
         }
     }
-    // Material 3 pickers in a Vela shell — the old android.app Holo dialogs looked nothing
-    // like the app (part of the "kinda janky", user 2026-07-11). Confirm is the ONLY emit.
-    if (showTimePicker) {
+    if (picking != 0) DepartTimeDialog(
+        // Opened from "Leave now" the wheels stand at the clock, on the tab that was tapped.
+        mode = if (picking == 1 && mode != 1) 0 else picking,
+        date = if (mode == 1 || mode == 2) date else nowThere().toLocalDate(),
+        time = if (mode == 1 || mode == 2) time else nowThere().toLocalTime(),
+        isTransit = isTransit,
         // The app's own clock setting (Settings > Appearance > Clock), not a fixed 12-hour dial
         // (issues #357 and #762).
-        val tp = androidx.compose.material3.rememberTimePickerState(initialHour = time.hour, initialMinute = time.minute, is24Hour = app.vela.ui.Clock24.on.value)
-        PickerDialog(
-            onConfirm = { time = java.time.LocalTime.of(tp.hour, tp.minute); showTimePicker = false; emit() },
-            onDismiss = { showTimePicker = false },
-        ) { androidx.compose.material3.TimePicker(state = tp) }
-    }
-    if (showDatePicker) {
-        // NB selectedDateMillis is UTC midnight of the picked day — decode with UTC, not the
-        // system zone, or western-hemisphere picks land one day early.
-        // The week starts on the device region's first day, not the app language's (issue #934).
-        val dp = remember {
-            androidx.compose.material3.DatePickerState(
-                locale = app.vela.ui.AppLocale.calendarLocale(),
-                initialSelectedDateMillis = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
-                selectableDates = object : androidx.compose.material3.SelectableDates {
-                    // Days before today are grayed out (the confirm clamp still backstops a stale
-                    // dialog left open across midnight).
-                    override fun isSelectableDate(utcTimeMillis: Long) =
-                        utcTimeMillis >= java.time.LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                    override fun isSelectableYear(year: Int) = year >= java.time.LocalDate.now().year
-                },
-            )
-        }
-        PickerDialog(
-            onConfirm = {
-                dp.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate() }
-                showDatePicker = false
-                emit()
-            },
-            onDismiss = { showDatePicker = false },
-        ) { androidx.compose.material3.DatePicker(state = dp, showModeToggle = false) }
-    }
+        use24 = app.vela.ui.Clock24.on.value,
+        onSet = { m, d, t -> picking = 0; mode = m; date = d; time = t; emit() },
+        onDismiss = { picking = 0 },
+        now = ::nowThere,
+    ) { day, onPick, onClose -> DayPicker(day, nowThere().toLocalDate(), onPick, onClose) }
 }
 
-/** A Vela shell for the M3 time/date pickers: a raw Dialog (the D-pad house rule — an
+/** The calendar behind the day in [DepartTimeDialog]. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun DayPicker(day: java.time.LocalDate, today: java.time.LocalDate, onPick: (java.time.LocalDate) -> Unit, onClose: () -> Unit) {
+    // NB selectedDateMillis is UTC midnight of the picked day: decode with UTC, not the
+    // system zone, or western-hemisphere picks land one day early.
+    // The week starts on the device region's first day, not the app language's (issue #934).
+    val dp = remember {
+        androidx.compose.material3.DatePickerState(
+            locale = app.vela.ui.AppLocale.calendarLocale(),
+            initialSelectedDateMillis = day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : androidx.compose.material3.SelectableDates {
+                // Days before today are grayed out (the confirm clamp still backstops a stale
+                // dialog left open across midnight).
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    utcTimeMillis >= today.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                override fun isSelectableYear(year: Int) = year >= today.year
+            },
+        )
+    }
+    PickerDialog(
+        onConfirm = { onPick(dp.selectedDateMillis?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate() } ?: day) },
+        onDismiss = onClose,
+    ) { androidx.compose.material3.DatePicker(state = dp, showModeToggle = false) }
+}
+
+/** A Vela shell for the M3 date picker: a raw Dialog (the D-pad house rule: an
  *  AlertDialog can't be pre-focused), sheet colors, and the VelaDialog button grammar
  *  (filled confirm pill that auto-focuses, plain dismiss). */
 @Composable

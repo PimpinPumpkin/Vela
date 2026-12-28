@@ -69,8 +69,10 @@ class WebDirectionsFetcher @Inject constructor(
         // wall-clock time as if it were UTC. Sending the true epoch shifted every schedule by the
         // zone offset (issue #433: BST users saw buses an hour early, a UTC+3 user three hours),
         // and the western US only looked right because 7 hours of shift is a different day's
-        // worth of departures nobody noticed. The phone's zone stands in for the origin's.
-        val localSec = timeEpochSec?.let { it + java.util.TimeZone.getDefault().getOffset(it * 1000L) / 1000L }
+        // worth of departures nobody noticed. The clock is the origin's, the one the pick was read
+        // in ([app.vela.core.util.DepartTimeZone]), else the phone's.
+        val zone = app.vela.core.util.DepartTimeZone.of(origin, destination)
+        val localSec = timeEpochSec?.let { it + (zone?.offsetSec(it) ?: (java.util.TimeZone.getDefault().getOffset(it * 1000L) / 1000)) }
         // The `!2m` options group holds the preferred vehicle kinds (`!5e{k}`, issue #431) and
         // the time block; the `!4m` wrappers count descendants, so they grow with the entries.
         // Field order matters in a pb block: route preference `!4e` before the vehicles `!5e`.

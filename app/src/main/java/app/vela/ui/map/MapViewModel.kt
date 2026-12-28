@@ -8016,6 +8016,7 @@ class MapViewModel @Inject constructor(
         routeJob?.cancel()
         cancelRouteAlternatives()
         cameraRoutePlan.resetDetourBudget()
+        app.vela.ui.place.DepartPick.ends.value = origin to dest
         searchBikeShare(origin, dest, mode, s.directionsTimeMode, hasStops = stops.isNotEmpty())
         if (mode == TravelMode.TRANSIT) { routeTransit(origin, dest, s.directionsTimeMode, s.directionsTimeEpochSec, etaKey); return }
         // Guard: this reply is only applied if directions is still open for the SAME mode (the user hasn't

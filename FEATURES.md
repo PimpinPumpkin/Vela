@@ -84,6 +84,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
+- Open and closed are judged on the place's own clock, so hours read right for a place in another
+  time zone.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
@@ -172,7 +174,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   during a drive goes last; open the sheet to move it.
 - "Back to start" in the "Stops" sheet makes a round trip: through your stops and back to where
   you planned it.
-- Avoid tolls, highways, ferries or cameras. Set Leave now, Depart at or Arrive by.
+- Avoid tolls, highways, ferries or cameras. Set Leave now, Depart at or Arrive by, with the time
+  and the day in one dialog.
 - When the fastest drive may use a toll road, the chooser also lists the same trip without tolls,
   each with its time and distance. "No-toll route option" turns it off.
 - A route on Ontario's Highway 407 ETR shows a toll range for a car, from the kilometers driven and the
@@ -236,7 +239,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   gets them during the drive, usually within 20 seconds.
 - "How much the voice says": Everything, Brief (each turn once, no street name), or Highway exits
   only (quiet in town; speaks for exits, forks and turns taken at speed).
-- A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
+- A bottom bar with time left, distance and arrival time, read in the destination's own time zone
+  with its name when that differs from the phone's ("12:44 AM PST"). Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
 - Drive options at the top of the step list, one row that opens on a tap and names what is set:
@@ -347,6 +351,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Trips with departure and arrival times, lines in agency colors, walks, a countdown and live
   delays.
+- A picked time is the start's own time, also when the phone is in another time zone.
 - Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
   or less walking.
 - Expand a trip for each leg's stops, times, alerts and fare, drawn on the map along its real track.
