@@ -30,4 +30,9 @@ class NominatimGate(
         }
         return lookup()
     }
+
+    companion object {
+        /** Every Nominatim lookup of the process waits its turn here (Nominatim's usage policy). */
+        val SHARED = NominatimGate()
+    }
 }

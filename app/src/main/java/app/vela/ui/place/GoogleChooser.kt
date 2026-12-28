@@ -352,6 +352,9 @@ fun GoogleStyleDirectionsPanel(
                             val n = fastestCams - cams
                             Text(androidx.compose.ui.res.pluralStringResource(R.plurals.dir_cameras_avoided, n, n), style = MaterialTheme.typography.bodyMedium, color = SheetPalette.TrafficGreen)
                         }
+                        // LANDSCAPE: the destination's area row scrolls with these lines. Pinned over the action bar it
+                        // left them a few lines of height, and the bar's side cut the last one in half.
+                        if (compact) SafetyRouteWarning(route.polyline.lastOrNull(), destName.orEmpty(), dark, Modifier.padding(top = 6.dp))
                         // The alternates affordance sits with the ETA, not down in the button row: it is
                         // about THIS number ("29 min ... and what else?"). Always there, so its absence
                         // never has to be interpreted; with one route it says so and does nothing.
@@ -552,6 +555,12 @@ fun GoogleStyleDirectionsPanel(
             }
             // Sticky action bar.
             if (route != null) {
+                if (!compact) SafetyRouteWarning(
+                    route.polyline.lastOrNull(),
+                    destName.orEmpty(),
+                    dark,
+                    Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = if (compact) 6.dp else 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

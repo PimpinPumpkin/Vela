@@ -1,0 +1,1 @@
+{"objectIdFieldName":"rid","globalIdFieldName":"","geometryType":"esriGeometryPolygon","spatialReference":{"wkid":102100,"latestWkid":3857},"fields":[{"name":"lganame","alias":"lganame","type":"esriFieldTypeString","length":60}],"features":[{"attributes":{"lganame":"SYDNEY"}}]}
