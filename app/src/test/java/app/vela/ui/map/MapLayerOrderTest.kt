@@ -81,7 +81,9 @@ class MapLayerOrderTest {
             if (!sat) sinkWater()
             place(L(MapLayerOrder.EXIT_SHIELD, "symbol"), MapLayerOrder.exitShields(stack))
             if (sat) satellite()
-            if (traffic) place(L(MapLayerOrder.TRAFFIC, "raster"), MapLayerOrder.traffic(stack))
+            if (traffic) MapLayerOrder.TRAFFIC_LINES.forEachIndexed { i, id ->
+                place(L(id, "line"), if (i == 0) MapLayerOrder.traffic(stack) else MapLayerOrder.Slot.Above(MapLayerOrder.TRAFFIC_LINES[i - 1]))
+            }
             if (transit) place(L("vela-transit", "line"), MapLayerOrder.transit(stack))
             return this
         }
@@ -435,6 +437,8 @@ class MapLayerOrderTest {
         // The route's second copies, the turn arrow shafts, the drawn lines.
         "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        // The traffic lines, one loop over their ids.
+        "TrafficVectorLayer.kt: LineLayer(id" to MapLayerOrder.TRAFFIC_LINES,
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),
         "CarLiveMap.kt: SymbolLayer(id" to listOf("vela-car-arrow-head-edge", "vela-car-arrow-head", "vela-car-stops", "vela-car-lights"),
