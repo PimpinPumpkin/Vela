@@ -177,7 +177,15 @@ internal class AlertHttp(private val http: OkHttpClient) : GtfsZipTables.Source 
     private fun open(url: String, range: String? = null) = http.newCall(
         // Past the Google transport, which reads a whole body into memory: these are read as they come.
         Request.Builder().url(url).header("User-Agent", VelaConfig.VELA_UA).tag(PlainStream::class.java, PlainStream)
-            .apply { if (range != null) header("Range", range) }.build(),
+            .apply {
+                if (range != null) {
+                    header("Range", range)
+                    // Ask for raw bytes: a server that compresses a range reply sends the tail of the gzip stream, which cannot be unpacked.
+                    header("Accept-Encoding", "identity")
+                    // And its own connection each time: download.gtfs.de answers 403 after a few range requests on one connection.
+                    header("Connection", "close")
+                }
+            }.build(),
     ).execute()
 
     override fun version(url: String): String? = http.newCall(

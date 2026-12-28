@@ -232,4 +232,30 @@ class StopAlertsTest {
         assertEquals(listOf(2, 2), listOf(plain.routes.size, plain.stops.size))
         assertNull(GtfsIndex.atMost(ByteArrayInputStream(ByteArray(2_000)), 1_000))
     }
+
+    @Test fun rangeRequestAsksForRawBytesOnItsOwnConnection() {
+        var seenRange: String? = null
+        var seenEncoding: String? = null
+        var seenConnection: String? = null
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            seenRange = req.header("Range")
+            seenEncoding = req.header("Accept-Encoding")
+            seenConnection = req.header("Connection")
+            okhttp3.Response.Builder()
+                .request(req)
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(206)
+                .message("Partial Content")
+                .header("Content-Range", "bytes 0-3/4")
+                .body(okhttp3.ResponseBody.create(null, byteArrayOf(1, 2, 3, 4)))
+                .build()
+        }.build()
+        val (total, body) = AlertHttp(client).range("https://example.org/alerts.pb", "-4", 16)
+        assertEquals("bytes=-4", seenRange)
+        assertEquals("identity", seenEncoding)
+        assertEquals("close", seenConnection)
+        assertEquals(4L, total)
+        assertEquals(4, body.size)
+    }
 }
