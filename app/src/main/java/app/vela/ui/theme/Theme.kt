@@ -127,7 +127,8 @@ fun VelaTheme(
         else -> LightColors
     }
     val family = app.vela.ui.AppFont.family.value
-    val typography = androidx.compose.runtime.remember(family) { velaTypography(family) }
+    val smaller = SmallerText.on.value
+    val typography = androidx.compose.runtime.remember(family, smaller) { velaTypography(family, smaller) }
     MaterialTheme(colorScheme = colorScheme, typography = typography, content = content)
 }
 
