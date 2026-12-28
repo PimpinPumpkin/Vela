@@ -1057,6 +1057,7 @@ class MapViewModel @Inject constructor(
 
         // The streamed speed limit is read through the shared client, counted with the map's own requests.
         app.vela.data.StreamedSpeedLimit.useClient(http)
+        app.vela.ui.place.DriveTime.bind(http) { _state.value.myLocation }
         nav.bind()
         ukFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
