@@ -5668,12 +5668,13 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 
 #### Colors
 
-- The line is free-flow blue except where a traffic span colors it, as Google draws it and as the
-  car map does. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors the time
-  left in the bar, never the line, so a trip with no slow stretch reported is never amber end to
-  end.
-- A piece takes its base color from the route, not from whether the piece has a span
-  (`routeGradient(routeHasSpans =)`), so a paused drive's one color reaches every piece.
+- The phone's line is, where no traffic span colors it, violet `#4710FB` by day and cyan `#01E8FF`
+  at night, in a drive and on the directions preview alike (`routeTrafficColor`), Google's colors.
+  The car map's stays blue. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors
+  the time left in the bar, never the line, so a trip with no slow stretch reported is never amber
+  end to end.
+- A piece without a traffic span takes the route's base color (`routeGradient`), so a paused drive's one
+  color reaches every piece.
 - A paused drive draws the ahead line in `ROUTE_PAUSED_COLOR` (`#9C8AD6`), no spans, one color
   end to end. A slate gray vanishes into the dark map's road fill.
 - The route preview draws each traffic stretch as its own line (`ROUTE_TRAFFIC_LAYER`, one
@@ -5894,7 +5895,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   stop sign or camera is skipped (`crossLabelPoint(avoid=)`), and the cross-street layers sit
   below the camera badges, the controls' collision claim and the POI layer, so they yield.
 - The street the next turn enters (turn, slight, sharp and roundabout-exit maneuvers that name
-  a road or ref) gets a blue callout on `NAV_TURN_LAYER` (`#1A66D9`) with its tail on the corner
+  a road or ref) gets a callout on `NAV_TURN_LAYER` with its tail on the corner: deep blue `#0420D2` with a white
+  name on a light map, light cyan `#70DCFF` with a dark name `#013747` on a dark one (`turnBubbleFill`)
   (`turnCalloutFor`). For a left the bubble reaches right of its tail, for a right it reaches
   left (`TurnCallout.side`, a bubble image with its tail at one end), so it stands over the
   cross street the car does not take: centered on the corner it covered the turn arrow's head.
@@ -5925,38 +5927,30 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   map. A roundabout's exit shows only a marked one.
 - The `lightInBubble` dial at 0 turns the sign off: the bubble is the plain one, the map keeps the
   sign, and the bubble moves off it as off any other furniture.
-- That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`): a white callout holds
-  the sign in a square tile at the tail's end, over the corner it marks, and the blue pill with the
-  name beside it. A bubble reaching right has its tail and tile on the left, one reaching left on
-  the right (`turnTileLeft`), whatever the language. Measured on Google's night drive frames (1080
-  px wide, density 2.625), against its 86 px pill: the sign 14 px from the frame's edge and 8 px
-  from the pill, and 7 px of frame around the pill. Vela keeps its own pill (`TURN_CARD_PILL_DP`,
-  19 dp, the plain bubble's blue body, 50 px at density 2.625) and takes those ratios: 3 dp from
-  the frame's edge, 2 dp from the pill, 2 dp of frame. The sign is the map's own artwork
+- That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`), measured on its drive on a moto g (720 px
+  wide, 1.75 px a dp): a box 37 dp high with 15 dp corners, whose lower corner on the turn's side grows into a slanted
+  tail (out 5.5 dp and down 4.9 dp to the tip), the blue panel with the name (its bottom corner beside the sign square) inset 2 dp, 12.2 dp from the box's edge,
+  and past it a 36 dp tile with the sign, over the corner it marks. A bubble reaching right has its tail and tile on
+  the left, one reaching left on the right (`turnTileLeft`), whatever the language. The sign is the map's own artwork
   (`drawTrafficLight`, `drawStopSign`) with Google's rings, which the map's icons do not have:
   Google's light has a white ring about 5 px wide around its 57 px housing (0.09 of it) inside a
   near-black line about 1.75 px wide (0.03), and its stop sign a white ring about 5 px wide around
   its 55 px red field (0.09) inside a dark red line about 2.5 px wide (0.04). Vela's light housing
-  and stop field are 16 dp (`TURN_CARD_GLYPH_DP`, 0.84 of the pill; `turnCardGlyphDp` tries another
-  size over adb) with rings in those proportions on top, so the whole sign is about 20 dp, and the
-  tile is as wide as the outlined stop sign, a light standing in its middle. The pill and name are
-  the plain bubble's: `#1A66D9`, white bold 13.5 dp, at most 12 em a line, 8 dp corners. The whole
-  callout, name, sign, gaps and tail, is then drawn `TURN_CARD_SCALE` (1.3) times those sizes
-  (dial `turnCardScale`), so the light's housing is about 21 dp, Google's 57 px at density 2.625.
-  At 1 the sign was too small to read at a glance. The shadow's room and the tail tip's place do
-  not scale, so the layer's offsets still put the tip on the corner. The frame
-  is white on a light map and `#E8F0FE` on a dark one, with Google's faint dark rim: a shadow of
+  and stop field are 18 dp (`TURN_CARD_GLYPH_DP`, the size of Google's; `turnCardGlyphDp` tries another
+  size over adb) with rings in those proportions on top, so the whole sign is about 22 dp. The name is in the system's
+  medium face, 17.3 dp, its street word short as Google writes it ("5th St"), at most 12 em a line. Every size is given at `TURN_CARD_SCALE` (1.3, dial `turnCardScale`). The
+  shadow's room does not scale, so the layer's offsets still put the tip on the corner. The frame
+  is white on a light map and `#E6F8FD` on a dark one, with Google's faint dark rim: a shadow of
   black at 50%, blurred 3 dp and 1.5 dp down (`TURN_CARD_SHADOW_DP`). Beside Google's frame the map
   is about 12% darker at the top and sides and 37% darker under it, fading out over about 13 px
   below and 4 px elsewhere. The name stays the street the turn enters: Google's turn bubbles name
   it with no "at", and its one "at" bubble on that drive named a U-turn's cross street.
 - The whole bubble is one image drawn for the turn and for each side it reaches
   (`vela-nav-turn-card-<side>`) and shown on `NAV_TURN_CARD_LAYER`, above the plain bubble's
-  layer, which leaves that feature out. Its tail's tip is `NAV_TURN_TAIL_DP` (9 dp) in from the
-  tile's end, inside `TURN_CARD_SHADOW_ROOM_DP` (7 dp) of clear room the image keeps for the shadow,
-  and the layer offsets it by both, so the tip lands on the corner. The room check takes the
-  callout's width without that room. Android lays
-  out the name in the system's bold face (the plain bubble's is the map's Noto Sans Bold), with
+  layer, which leaves that feature out. Its tail's tip is the image's lower corner on that side, inside
+  `TURN_CARD_SHADOW_ROOM_DP` (7 dp) of clear room the image keeps for the shadow, and the layer offsets it by that room,
+  so the tip lands on the corner. The room check takes the callout's width without that room. Android lays
+  out the name in the system's medium face (the plain bubble's is the map's Noto Sans Bold), with
   balanced line breaks in the app language's direction, so a right-to-left or Persian name reads
   as it does elsewhere in the app. A bubble over its tail puts the tile where the app language
   starts reading.
@@ -8054,7 +8048,7 @@ replaced. It is one minified line: edit it with a script that re-dumps with
 ### 6.2 Palettes
 
 `applyMapTheme(style, dark, amoled)` runs one palette function, then the passes every palette
-shares (`widenStreets`, the road edges, label colors, the hide list, borders).
+shares (`widenStreets`, `MapGround`, label colors, the hide list, borders).
 
 | Map state | Function |
 | --- | --- |
@@ -8118,30 +8112,30 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 
 | Element | Modern light | Modern dark | AMOLED | Classic light | Classic dark | Contrast dark |
 | --- | --- | --- | --- | --- | --- | --- |
-| Land (`background`) | `#f8f7f7` | `#162640` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
-| Water (`water`, `waterway_river`) | `#90daee` | `#000d2a` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
-| Park (`park`) | `#d3f8e1` | `#0d3847` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
-| Grass (`landcover_grass`) | `#d3f8e1` | `#0d3847` at 0.9 | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
-| Wood (`landcover_wood`) | `#d3f8e1` | `#0d3847` at 0.95 | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
-| Wetland (`vela-wetland`) | `#d3f8e1` | `#0d3847` at 0.9 | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
-| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#0d4956` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
-| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#2a3546` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
-| Commercial and retail (`vela-commercial`) | `#fdf9ef` | `#1c2638` | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
-| Campuses (`landuse_school`) | `#f0eded` | other landuse | other landuse | land | other landuse | other landuse |
-| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#2a3546` at 0.5 | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
-| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#1c3b69` | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
-| Building outline | `#d6d9e6` | `#2e3d6d` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
-| Overlay footprints (`vela-ovl-*`), fill / outline | `#e2e3e9` / `#c4c9d1` | `#1c3b69` / `#2e3d6d` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
-| Minor, secondary, tertiary and link roads | `#aab9c9` | `#3d5a77` | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
-| Trunk and primary | `#aab9c9` | `#476789` | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
-| Motorway and its links | `#8aa4c0` | `#476789` | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
-| Service and track | `#9bacbc` | `#2a4056` | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
-| Casings | land, then road edges | land, then road edges | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
+| Land (`background`) | `#f8f7f7` | `#1c2a40` | `#000000` | `#f2f1ee` | `#2b2f36` | `#293a4c` |
+| Water (`water`, `waterway_river`) | `#90daee` | `#00102e` | `#04080C` | `#90daee` | `#2f4a63` | `#1d2a3a` |
+| Park (`park`) | `#c3f1d5` | `#144a57` | `#050E0A` | `#cfeccd` | `#2c4a34` | `#22413f` |
+| Grass (`landcover_grass`) | `#c3f1d5`, open country `#d3f8e1` | `#144a57`, open country by zoom | `#050E0A` | `#d3f8e2` | `#2c4a34` at 0.9 | `#22413f` at 0.9 |
+| Wood (`landcover_wood`) | `#d3f8e1` | `#133949` | `#050E0A` | `#c9f2da` | `#274330` at 0.95 | `#22413f` at 0.95 |
+| Wetland (`vela-wetland`) | `#d3f8e1` | `#133949` | `#000000` | `#cdeff0` | `#26403c` at 0.9 | `#22413f` at 0.9 |
+| Pitches (`vela-pitch`, `landuse_pitch`, `landuse_track`) | `#a9eac2` | `#155361` | `#050E0A` | `#d3f8e2` | `#2c4a34` | `#255250` |
+| Plaza and parking (`vela-plaza`) | `#dbe0e8` | `#1f2e47` | `#0A0C0F` | `#ededed` | `#31363f` | `#3a4d62` |
+| Commercial and retail (`vela-commercial`) | `#f8f0de` to z16, then land | `#23314f` to z16, then land | `#000000` | land | `#31363f` at 0.5 | `#2f4256` |
+| Campuses (`landuse_school`) | `#f0eded` | `#21344d` | other landuse | land | other landuse | other landuse |
+| Other landuse (remaining `landuse*`, `landcover*` fills) | land | `#21344d`, housing land, sand `#2f364a`, cemeteries `#155361` | `#000000` | land | `#31363f` at 0.5 | `#34465a` at 0.5 |
+| Buildings (`building`, `building-3d`) | `#e8e9ed` | `#213d69`, from `#202c4c` at z16 | `#0A0C0F` | `#dde1e7` | `#383d45` | `#445976` |
+| Building outline | `#d6d9e6` | `#1d273a` | `#14171A` | `#c4c9d1` | `#464c56` | `#5a7094` |
+| Overlay footprints (`vela-ovl-*`), fill / outline | as `building` | as `building` | dark value of the picked palette | `#dde1e7` / `#c4c9d1` | `#383d45` / `#464c56` | `#445976` / `#5a7094` |
+| Minor, secondary, tertiary and link roads | by zoom, below | by zoom, below | `#1A1D22` | `#ffffff` | `#565b64` | `#7e7a60` |
+| Trunk and primary | by zoom, below | by zoom, below | `#22262C` | `#ffffff` | `#6a707b` | `#a39d7c` |
+| Motorway and its links | by zoom, below | by zoom, below | `#22262C` | `#f9d27a` | `#9c7f4f` | `#9db1cb` |
+| Service and track | by zoom, below | by zoom, below | `#111418` | `#ffffff` | `#565b64` | `#5e5f55` |
+| Casings | edges, below | edges, below | `#000000` | motorway `#f0b85a`, trunk and primary `#dadde2`, secondary and tertiary `#e4e6ea`, others land | land | land |
 | Trails (`vela-trails`) | `#7fcdb0` | `#167055` | `#1A3A28` | `#7fcdb0` | `#167055` | `#4a9a70` |
 | Bike paths (`vela-bikeroutes`) | `#007b8b` | `#1f8f9c` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
 | Airport area (`aeroway_fill`) | Liberty's | `#1c2638` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
 | Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2a4056` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
-| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
+| Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1c2a40` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
 | Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
 - A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
@@ -8162,15 +8156,36 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
   `#B4B8BC` by day and `#6F7887` at night. County and city limits are not drawn. Never put the
   boundary layer ids back in the hide list.
 
-**Road edges** (`applyRoadEdges`, Modern light and dark only). Google's navigation map draws them.
-By day each casing is a darker shade of its own fill, at night every casing is near-black. This
-also splits the two halves of a divided road.
+**Modern by zoom** (`MapGround`, after the palette function; also Contrast by day). A color is a
+ramp over MapLibre zooms, linear between two stops. A wide view keeps streets close to the land and
+main roads clear of it; the closer the map, the more every street stands out.
 
-| Casings | Fill | Day | Night |
-| --- | --- | --- | --- |
-| Minor, secondary, tertiary, trunk, primary, link | `#aab9c9` | `#94a1af` | `#07090e` |
-| Motorway and its links | `#8aa4c0` | `#5e75a0` | `#07090e` |
-| Service and track | `#9bacbc` | `#8593a2` | `#07090e` |
+| Roads | Light | Dark |
+| --- | --- | --- |
+| Motorways | z8 `#96a7c8`, z10 `#abbcd6`, z12 `#9bb0cb`, z14 `#8ba5c1` | z4 `#46566f`, z7 `#6383a4`, z10 `#47688a` |
+| Trunk roads and numbered highways (`RoadKind.highway`) | as motorways to z15.75, then as streets | z7 `#4c6681`, z10 `#47688a` |
+| Other primary roads | z8 `#96a7c8`, z12 `#d8e0e7`, then as streets | z7 `#4c6681`, z10 `#3e5a77` |
+| Secondary and tertiary | z10 `#a9b8c7`, z12 `#d3dbe3`, z13 `#d8e0e7`, then as streets | z10 `#2d3b4e`, z12 `#2a3c4f`, z13 `#3e5a77`; numbered ones `#3e5a77` |
+| Streets | z12 `#e1e6ea`, z14 `#d8e0e7`, z16 `#cbd9e6`, z17 `#bbc9d8`, z18 `#aab9c9` | z12 `#202d43`, z13 `#313f50`, z14 `#3e5a77` |
+| Service roads | z13 `#e6eaee`, z15 `#cfd9e3`, z16 `#dbe0e8`; alleys and plain back lanes as streets from z16 | z13 `#2d3c51`, z14 `#3a5470`, z15 `#3e5a77` |
+
+- Edges (casings) are a hairline in the browse map: `#bdc8cf` (highways `#5b7da5`) by day, `#06080c`
+  (`#131b27`) by night. Motorways have one from z8 to z12, numbered and secondary roads from about
+  z12, streets from z13.5, service roads none. Before that a casing is clear. Dial `roadEdge` 0
+  draws casings in the land color.
+- Rails: `#e3e4e6` by day, a blue-gray (`#394a67` to `#3a4766`) by night, 1 to 1.75 dp, with cross ties
+  from z14. A tunnel more than one level down draws none.
+- Tunnel roads: `#dce0e7` with a `#768ab3` edge by day, `#435a70` with `#223142` by night. No
+  palette named them before, so they were cream and white on the dark map.
+- Ground Vela adds (`MapGround.addLayers`): `vela-farmland` (fields, `#d3f8e1`; by night `#1c4854` at
+  z7 to `#133949` at z10), `vela-farmland-gap` (a band round each field that closes the unmapped
+  ground between two, to z14), `vela-town` (land color over that band) and `vela-campus`
+  (`#f0eded`, `#21344d`). Heritage districts, which the tiles file under `park`, are not green.
+- Far out by night (`vela-far-ground`, under z9) the style's Natural Earth picture is laid thinly over a
+  blue base, darkened and turned, so forests are teal and deserts purple-gray. As the style has it,
+  it was a light gray relief over navy land. Classic, Contrast and AMOLED nights draw none.
+
+A drive, a walk and a ride wear the same ground, road and building colors as browsing.
 
 Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
 (`RoadWidths.edgeFloor`).
@@ -8299,6 +8314,9 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 | `vela-plaza` | `transportation` polygons | any |
 | `vela-pitch` | `landuse`, class pitch, playground, track or stadium | 13 |
 | `vela-commercial` | `landuse`, class commercial or retail | 12 |
+| `vela-farmland` | `landcover`, class farmland | 7 |
+| `vela-campus` | `landuse`, class university or college | 7 |
+| `vela-farmland-gap`, `vela-town` | a band round the farmland; the built-up `landuse` classes | 8 to 14 |
 | `vela-trails` | `transportation` lines, class path, subclass path or bridleway | 14 |
 | `vela-bikeroutes` | `transportation` lines, class path, subclass cycleway | 14 |
 
@@ -8525,8 +8543,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   `applyRouteLineWidth`), keyed on the setting and the style alone; layers made later read the
   pick themselves. A line's width is paint. The arrowheads' icon size is layout and changes
   only with the pick.
-- Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0e326a` by day,
-  `#061a45` at night, `ROUTE_OUTLINE_DP` (1.25 dp) a side from z14, down to 0.5 dp at z11. All
+- Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0E0158` by day,
+  `#065A80` at night, `ROUTE_OUTLINE_DP` (1.25 dp) a side from z14, down to 0.5 dp at z11. All
   outlines sit below the lowest piece, so an outline's round cap never crosses a fill. Alternates
   sit below the outlines.
 - `Style.routeSet` copies each piece's visibility and opacity to its outline. The outline's
@@ -11269,6 +11287,11 @@ or last chip scrolls the row all the way to that end.
   whenever its bottom is below the readout's top: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row, `barRoadName`, shortened as the pill is) and `OFF`.
+  In a drive the pill has Google's colors, by the map's theme: deep blue `#1052F6` with white text on a
+  dark map, white with blue text `#0F53FF` on a light one. AMOLED keeps its black. In a drive its name is also Google's
+  size (15.4 sp, set tight) in a lower pill.
+- In a drive the route stripe has Google's widths (`DRIVE_ROUTE_STOPS`): 11 dp at z16, 13.3 dp from z17, a 2.3 dp edge
+  a side, and one 4.5 m lane from about z18. The directions preview and the browse map keep the wider stripe.
 - What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
   renames (`Maneuver.roadAt`). A rename with no name and the same route number as the road in
   effect is a piece the map data has only by its number, and the name stays: the router calls
@@ -13233,7 +13256,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop (6.3, Turn arrows); 0 draws every turn ahead |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
-| `turnCardGlyphDp` | 16 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
+| `turnCardGlyphDp` | 18 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
 | `turnCardScale` | 1.3 (`TURN_CARD_SCALE`) | 0.8 to 1.8 | remote+adb | `VelaMapView.kt` | the size of the turn's street callout with a light or stop sign, name and sign included, against the plain blue bubble (4.9, Street callouts); read when the callout is drawn |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |

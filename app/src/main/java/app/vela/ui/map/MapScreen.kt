@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
@@ -163,6 +164,7 @@ import app.vela.ui.formatDuration
 import app.vela.ui.Units
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.vela.ui.nav.ArrivalSummary
 import app.vela.ui.nav.ManeuverBanner
@@ -1340,7 +1342,7 @@ fun MapScreen(
                             }
                         },
                 ) {
-                    RoadPillText(shownRoad)
+                    RoadPillText(shownRoad, drive = state.travelMode == app.vela.core.model.TravelMode.DRIVE)
                 }
             }
         }
@@ -2574,11 +2576,10 @@ fun MapScreen(
  *  tried first and vanished into the dark map's road fill). */
 private const val ROUTE_PAUSED_COLOR = "#9C8AD6"
 
-/** The route line's base color: free-flow blue, whatever the route's overall delay. Live traffic
- *  paints only the stretches Google reports as slow (`Route.trafficSpans`), so a route with none is
- *  blue end to end, as Google draws it. The overall delay colors the time left, not the line. */
-@Suppress("UNUSED_PARAMETER")
-private fun routeTrafficColor(route: app.vela.core.model.Route?): String = "#1F6FEB"
+/** The route line's base color, as Google's, in a drive and on the directions preview alike: violet by
+ *  day and cyan at night, whatever the route's overall delay. Live traffic paints only the stretches
+ *  Google reports as slow (`Route.trafficSpans`); the overall delay colors the time left, not the line. */
+internal fun routeTrafficColor(dark: Boolean): String = if (dark) "#01E8FF" else "#4710FB"
 
 /** Per-segment live traffic as (startFraction, endFraction, level) along the route,
  *  converting Google's meter offsets to fractions of the route length — drives the
@@ -3784,7 +3785,7 @@ private fun MapSurface(
         routePolyline = state.activeRoute?.let { it.drawPolyline ?: it.polyline }.let { p -> remember(p) { if (p == null) emptyList() else app.vela.core.nav.RouteSmoothing.roundBends(app.vela.core.nav.RouteSmoothing.removeZigzags(app.vela.core.nav.RouteSmoothing.straightenCircles(p))) } },
         // A PAUSED drive draws its line in slate (user 2026-09-21): the map should say the
         // guidance is on hold without reading the bar. Traffic spans keep their colors.
-        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(state.activeRoute),
+        routeColor = if (state.navPaused) ROUTE_PAUSED_COLOR else routeTrafficColor(mapDark),
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
         // Paused: one color end to end, no traffic colors over the lavender.
@@ -6747,13 +6748,31 @@ private val navBarRightPx = androidx.compose.runtime.mutableIntStateOf(0)
 /** The top of the nav button column, in window px: the compass sits on it, as the column's first button. */
 internal val navFabTopPx = androidx.compose.runtime.mutableIntStateOf(0)
 
+/** The drive pill as Google's: this blue under white text on a dark map, white under blue text on a light one. */
+private val ROAD_PILL_BLUE = Color(0xFF1052F6)
+private val ROAD_PILL_INK = Color(0xFF0F53FF)
+/** Google's weight for the drive pill's name on a dark map, between Medium and SemiBold, on the bundled variable face. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val PILL_FLEX_550 = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(
+        app.vela.R.font.google_sans_flex,
+        weight = FontWeight(550),
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(550)),
+    ),
+)
+
 /** The road name in the floating pill: street words shortened as a sign does it (issue #837),
- *  the text shrunk to 80 percent before it is cut with an ellipsis. */
+ *  the text shrunk to 80 percent before it is cut with an ellipsis. In a [drive] the pill has Google's
+ *  colors, by the map's theme; the true-black look keeps its own. */
 @Composable
-private fun RoadPillText(name: String) {
+private fun RoadPillText(name: String, drive: Boolean) {
+    val google = drive && !isAppInAmoled()
+    val night = app.vela.ui.theme.isMapDark()
     val text = remember(name) { app.vela.core.util.RoadNameShort.shorten(name) }
     val scale = remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    val style = MaterialTheme.typography.titleMedium
+    // In a drive Google's smaller, tighter name.
+    val style = if (google) MaterialTheme.typography.labelLarge.copy(fontSize = 15.4.sp, lineHeight = 20.sp, letterSpacing = (-0.025).em)
+        else MaterialTheme.typography.titleMedium
     // Its height (the tallest at this density and font scale) is what the drive camera leaves
     // under the arrow for it.
     val dens = LocalDensity.current
@@ -6762,15 +6781,17 @@ private fun RoadPillText(name: String) {
         text,
         style = style,
         fontSize = style.fontSize * scale.floatValue,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
+        fontWeight = if (!google) FontWeight.SemiBold else if (night) FontWeight(550) else FontWeight.Medium,
+        fontFamily = if (google && night && app.vela.ui.AppFont.builtin.value) PILL_FLEX_550 else null,
+        color = if (!google) MaterialTheme.colorScheme.primary else if (night) Color.White else ROAD_PILL_INK,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { if (it.hasVisualOverflow && scale.floatValue > 0.8f) scale.floatValue = (scale.floatValue * 0.94f).coerceAtLeast(0.8f) },
         modifier = Modifier
             .onSizeChanged { NavChromeEdges.pill(it.height, pillKey); NavChromeEdges.pillWidthPx = it.width }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .then(if (google) Modifier.background(if (night) ROAD_PILL_BLUE else Color.White) else Modifier)
+            .padding(if (google) PaddingValues(start = 9.dp, top = 3.5.dp, end = 9.dp, bottom = 3.5.dp) else PaddingValues(horizontal = 14.dp, vertical = 6.dp)),
     )
 }
 

@@ -86,7 +86,15 @@ private const val ROUTE_LAYER = MapLayerOrder.ROUTE
 // every zoom and read THIN at nav zooms next to Google's fat stripe (user 2026-07-15). Values are
 // Google-eyeballed: browse ~unchanged, street-level noticeably wider. Widened again at street zoom
 // with the roads (2026-10-03): at the old 11-17 px it sat inside a real-width street like a pencil line.
-private fun routeWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f)
+private fun routeWidth(f: Double = routeLineScale()): Expression = realWidthCurve(routeStops(), routeRealM(), ROUTE_CAP_DP, scale = f)
+// In a drive the stripe is Google's: 11 dp at z16 and 13.3 dp from z17 with a 2.3 dp edge, one lane wide only from about z18.
+private val DRIVE_ROUTE_STOPS = floatArrayOf(10f, 5.2f, 13f, 6.4f, 14f, 7f, 15f, 9.2f, 16f, 11f, 17f, 13.3f, 20f, 13.3f)
+private const val DRIVE_ROUTE_REAL_M = 4.5
+private const val DRIVE_OUTLINE_DP = 2.3
+/** A drive is on ([RouteLineWidthSync]): the route, its edge and the turn arrows take the drive's widths. */
+private var driveRoute = false
+private fun routeStops() = if (driveRoute) DRIVE_ROUTE_STOPS else ROUTE_BASE_STOPS
+private fun routeRealM() = if (driveRoute) DRIVE_ROUTE_REAL_M else ROUTE_REAL_M
 private val ROUTE_BASE_STOPS = floatArrayOf(10f, 7f, 14f, 11.2f, 15f, 11.5f, 16f, 11f, 17.5f, 17f, 18.5f, 20.4f)
 // The stripe in meters from street zoom in (2026-10-03, "the blue line is thinner than the road"):
 // at the old pixel curve it was half a real-width arterial at nav zoom. 8.5 m (10 m until the owner
@@ -2119,14 +2127,13 @@ fun VelaMapView(
             classic && darkTheme -> "#383d45" // == applyClassicDark building
             classic -> "#dde1e7"              // == applyClassicLight building
             contrast && darkTheme -> CONTRAST_DARK.building
-            darkTheme -> MODERN_DARK.building
-            else -> "#e2e3e9"                 // == applyLight building
+            else -> MapGround.buildingFill(darkTheme)
         }
         val line = when {
             classic && darkTheme -> "#464c56"
             contrast && darkTheme -> CONTRAST_DARK.buildingLine
-            darkTheme -> MODERN_DARK.buildingLine
-            else -> "#c4c9d1" // classic-light + modern-light share this outline
+            classic -> "#c4c9d1"
+            else -> MapGround.buildingEdge(darkTheme)
         }
         val below = runCatching { MapLayerOrder.buildingOverlay(StyleStack(style)) }.getOrNull() ?: MapLayerOrder.Slot.Top // beneath OSM buildings so they win wherever OSM has them
         prefetchStreamed(buildingOverlays)
@@ -2283,7 +2290,7 @@ fun VelaMapView(
             val glyph = (app.vela.ui.AppTune.local("turnCardGlyphDp") ?: TURN_CARD_GLYPH_DP.toDouble()).coerceIn(10.0, TURN_CARD_GLYPH_MAX_DP.toDouble()).toFloat()
             // The whole callout, name included, at the turnCardScale dial (TURN_CARD_SCALE).
             val scale = app.vela.ui.AppTune.value("turnCardScale", TURN_CARD_SCALE.toDouble()).coerceIn(TURN_CARD_SCALE_MIN.toDouble(), TURN_CARD_SCALE_MAX.toDouble()).toFloat()
-            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph, scale)
+            val bmp = turnCardBitmap(app.vela.core.util.RoadNameShort.shorten(c.label), ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, glyph, scale)
             cardW = bmp.width - 2 * TURN_CARD_SHADOW_ROOM_DP * d
             val id = "$NAV_TURN_CARD_IMG-$side"
             style.addImage(id, bmp)
@@ -2550,7 +2557,7 @@ fun VelaMapView(
                             ),
                         ),
                         PropertyFactory.circleStrokeWidth(1.2f),
-                        PropertyFactory.circleStrokeColor(if (darkTheme) "#162640" else "#f8f7f7"),
+                        PropertyFactory.circleStrokeColor(if (darkTheme) DarkGround.LAND else LightGround.LAND),
                         PropertyFactory.circleOpacity(
                             Expression.step(
                                 Expression.zoom(),
@@ -2855,7 +2862,7 @@ fun VelaMapView(
             runCatching { turnArrowCut.showPending(style) }
         }
     }
-    RouteLineWidthSync(styleRef)
+    RouteLineWidthSync(styleRef, drive = driveLive && navDriveMode)
     LaunchedEffect(shapeDraft, drawDots, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureShapeDraft(style, shapeDraft, drawDots.orEmpty()) }.onFailure { android.util.Log.w("VelaShapes", "draft: ${it.message}") }
@@ -4502,11 +4509,11 @@ fun VelaMapView(
                             else
                                 ((cutHi[ac] - a0) / (a1 - a0) - 1.5 / 256.0).toFloat().coerceIn(0f, 0.999f)
                             style.routeSet(aheadLayerOf(s),
-                                PropertyFactory.lineGradient(routeGradient(pa, gInt, remap(a0, a1), driven, spans.isNotEmpty())),
+                                PropertyFactory.lineGradient(routeGradient(pa, gInt, remap(a0, a1), driven)),
                                 outline = routeOutlineGradient(pa, darkHolder.value),
                             )
                             if (a1 < total - 1.0) style.routeSet(tailLayerOf(s),
-                                PropertyFactory.lineGradient(routeGradient(0f, gInt, remap(a1, total), routeHasSpans = spans.isNotEmpty())),
+                                PropertyFactory.lineGradient(routeGradient(0f, gInt, remap(a1, total))),
                                 outline = routeOutlineGradient(0f, darkHolder.value),
                             )
                         }
@@ -4546,7 +4553,7 @@ fun VelaMapView(
                         val c1 = cutHi[s]
                         val pc = if (c1 - c0 <= 1.0) 0f else ((prog - c0) / (c1 - c0)).toFloat().coerceIn(0.0001f, 0.9999f)
                         style.routeSet(cutLayerOf(s),
-                            PropertyFactory.lineGradient(routeGradient(pc, gInt, remap(c0, c1), driven, spans.isNotEmpty(), soft = NAV_CUT_SOFT)),
+                            PropertyFactory.lineGradient(routeGradient(pc, gInt, remap(c0, c1), driven, soft = NAV_CUT_SOFT)),
                             outline = routeOutlineGradient(pc, darkHolder.value, soft = NAV_CUT_SOFT),
                         )
                     }
@@ -6504,7 +6511,7 @@ fun VelaMapView(
             val classic = app.vela.ui.MapColors.classic()
             val land = when {
                 amoled || satelliteOn -> 0xFF000000
-                darkTheme -> if (classic) 0xFF2B2F36 else if (app.vela.ui.MapColors.contrast()) 0xFF293A4C else 0xFF162640
+                darkTheme -> if (classic) 0xFF2B2F36 else if (app.vela.ui.MapColors.contrast()) 0xFF293A4C else 0xFF1C2A40
                 else -> if (classic) 0xFFF2F1EE else 0xFFF8F7F7
             }
             if (a > 0f) drawRect(androidx.compose.ui.graphics.Color(land), alpha = a)
@@ -6598,6 +6605,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // on every style load (review 2026-07-11).
         if (style.getLayer("road_area_pattern") != null) style.addLayerAbove(plaza, "road_area_pattern")
     }
+    if (twins) runCatching { MapGround.addLayers(style, basemapSrc(style) ?: "openmaptiles") }
     // Sports fields (pitch/playground/track/stadium) get their own accent fill - the Google
     // app tints them a touch lighter than the surrounding park (dark #0d4956 vs #0d3847,
     // sampled on the P9 side-by-side 2026-07-11). Drawn above the vegetation fills.
@@ -7830,8 +7838,8 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
         color = when {
             // The exit callout wears the green of the signs on the road.
             green -> 0xFF14713C.toInt()
-            // The turn callout wears the route's blue.
-            blue -> 0xFF1A66D9.toInt()
+            // The turn callout: Google's deep blue by day, light cyan at night ([turnBubbleFill]).
+            blue -> turnBubbleFill(dark)
             dark -> 0xFF3D4B63.toInt()
             else -> 0xFFFFFFFF.toInt()
         }
@@ -7841,7 +7849,7 @@ private fun navBubbleBitmap(dark: Boolean, d: Float, green: Boolean = false, blu
         strokeWidth = 1.1f * d
         color = when {
             green -> 0xFFE8F5EC.toInt()
-            blue -> 0xFFE8F0FE.toInt()
+            blue -> (if (dark) 0xFFE6F8FD else 0xFFFFFFFF).toInt()
             dark -> 0xFF6B7C96.toInt()
             else -> 0xFFAEB7C2.toInt()
         }
@@ -8515,7 +8523,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                 PropertyFactory.textField(Expression.get("name")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
                 PropertyFactory.textSize(NAV_TURN_TEXT_DP),
-                PropertyFactory.textColor("#FFFFFF"),
+                PropertyFactory.textColor(turnBubbleInk(dark)),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
@@ -8552,8 +8560,8 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
         )
     }
     // The bubble of a turn at a light or a stop sign: one drawn image (turnCardBitmap), its tail's
-    // tip on the corner, NAV_TURN_TAIL_DP in from the end it reaches from, inside the clear room the
-    // image keeps for its shadow (TURN_CARD_SHADOW_ROOM_DP).
+    // tip on the corner: the image's lower corner on that side, inside the clear room it keeps for its
+    // shadow (TURN_CARD_SHADOW_ROOM_DP).
     if (style.getLayer(NAV_TURN_CARD_LAYER) == null) {
         style.addLayer(
             SymbolLayer(NAV_TURN_CARD_LAYER, NAV_TURN_SRC).withProperties(
@@ -8563,15 +8571,14 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                 PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconAnchor(
                     Expression.match(
-                        Expression.get("side"), Expression.literal(Property.ICON_ANCHOR_BOTTOM),
-                        Expression.stop(TurnCallout.RIGHT, Property.ICON_ANCHOR_BOTTOM_LEFT), Expression.stop(TurnCallout.LEFT, Property.ICON_ANCHOR_BOTTOM_RIGHT),
+                        Expression.get("side"), Expression.literal(Property.ICON_ANCHOR_BOTTOM_LEFT),
+                        Expression.stop(TurnCallout.LEFT, Property.ICON_ANCHOR_BOTTOM_RIGHT),
                     ),
                 ),
                 PropertyFactory.iconOffset(
                     Expression.match(
-                        Expression.get("side"), Expression.literal(arrayOf(0f, TURN_CARD_SHADOW_ROOM_DP)),
-                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP), TURN_CARD_SHADOW_ROOM_DP))),
-                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP, TURN_CARD_SHADOW_ROOM_DP))),
+                        Expression.get("side"), Expression.literal(arrayOf(-TURN_CARD_SHADOW_ROOM_DP, TURN_CARD_SHADOW_ROOM_DP)),
+                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(TURN_CARD_SHADOW_ROOM_DP, TURN_CARD_SHADOW_ROOM_DP))),
                     ),
                 ),
                 PropertyFactory.iconAllowOverlap(true),
@@ -8713,13 +8720,13 @@ private const val TURN_ARROW_HEAD_PAD_DP = 1f
 // The head's base sits this far behind the shaft's end, so the white shaft runs into the head.
 private const val TURN_ARROW_HEAD_TUCK_DP = 1f
 
-private fun turnArrowScaled(f: Double) = FloatArray(ROUTE_BASE_STOPS.size) { i -> if (i % 2 == 1) (ROUTE_BASE_STOPS[i] * f).toFloat() else ROUTE_BASE_STOPS[i] }
-private fun turnArrowCasingWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
-private fun turnArrowBodyWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
+private fun turnArrowScaled(f: Double) = routeStops().let { s -> FloatArray(s.size) { i -> if (i % 2 == 1) (s[i] * f).toFloat() else s[i] } }
+private fun turnArrowCasingWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), routeRealM() * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
+private fun turnArrowBodyWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), routeRealM() * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
 /** The head's icon size by zoom: the shaft's dark width over [TURN_ARROW_REF_DP], so the head keeps its proportions. */
 private fun turnArrowHeadSize(f: Double = routeLineScale()): Expression {
     val stops = (28..40).map { it / 2.0 }.map { z ->
-        val c = f * realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
+        val c = f * realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), routeRealM() * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
         Expression.stop(z.toFloat(), (c / TURN_ARROW_REF_DP).toFloat())
     }.toTypedArray()
     return Expression.interpolate(Expression.linear(), Expression.zoom(), *stops)
@@ -8915,14 +8922,15 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
 /**
  * Puts the route line's thickness (Settings > Navigation > Route line thickness, [app.vela.ui.RouteLineWidth])
  * on [style]'s route layers when the pick or the style changes. Layers made later read the pick
- * themselves. Keyed on the setting alone, never on drive progress. A composable of its own, so
- * VelaMapView carries one call for it.
+ * themselves. Keyed on the setting and on a drive being on ([drive]), never on drive progress. A
+ * composable of its own, so VelaMapView carries one call for it.
  */
 @Composable
-private fun RouteLineWidthSync(style: Style?) {
+private fun RouteLineWidthSync(style: Style?, drive: Boolean) {
     val f = app.vela.ui.RouteLineWidth.factor()
-    LaunchedEffect(f, style) {
-        val st = style ?: return@LaunchedEffect
+    LaunchedEffect(f, style, drive) {
+        driveRoute = drive
+        val st = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         runCatching { applyRouteLineWidth(st, f) }.onFailure { android.util.Log.w("VelaMap", "route line width: ${it.message}") }
     }
 }
@@ -10017,31 +10025,19 @@ private fun widenStreets(style: StyleLayers) {
     }
 }
 
-/** Road edges (2026-10-03), as Google's NAVIGATION map draws them (sampled on the 4a in a Davis
- *  interchange by day and a Dubai one by night; Google's browse map has none). By day each road
- *  gets a darker shade of its OWN fill, stronger on freeways and their ramps (local fill #abb5c5 /
- *  edge #969fb0, freeway #7c8ba7 / #54638b in Google's); by night every road gets a near-black
- *  edge. The modern palettes used to draw casings in the land color, so roads had no edge and the
- *  two halves of a divided road ran together. Dial `roadEdge` 0 turns it off. */
-private val EDGE_MOTORWAY = listOf("road_motorway_casing", "road_motorway_link_casing", "bridge_motorway_casing", "bridge_motorway_link_casing")
-private val EDGE_STREET = listOf("road_trunk_primary_casing", "bridge_trunk_primary_casing",
-    "road_secondary_tertiary_casing", "bridge_secondary_tertiary_casing",
-    "road_minor_casing", "road_link_casing", "bridge_street_casing", "bridge_link_casing")
-private val EDGE_SERVICE = listOf("road_service_track_casing", "bridge_service_track_casing")
-
+/** Road edges: each road's outline in a darker shade of its own fill by day and near black by night, so the two halves of a
+ *  divided road do not run together. Colors and zooms are [MapGround]'s. Dial `roadEdge` 0 turns them off. */
 private fun roadEdgesOn() = app.vela.ui.AppTune.value("roadEdge", 1.0) > 0.0
 
-private fun applyRoadEdges(style: StyleLayers, dark: Boolean) {
-    if (!roadEdgesOn()) return
-    fun paint(ids: List<String>, color: String) = ids.forEach { style.getLayer(it)?.setProperties(PropertyFactory.lineColor(color)) }
-    if (dark) {
-        paint(EDGE_MOTORWAY + EDGE_STREET + EDGE_SERVICE, "#07090e")
-    } else {
-        paint(EDGE_MOTORWAY, "#5e75a0")   // fill #8aa4c0
-        paint(EDGE_STREET, "#94a1af")     // fill #aab9c9
-        paint(EDGE_SERVICE, "#8593a2")    // fill #9bacbc
-    }
+/** The Modern look's ground by zoom ([MapGround]), for browsing and a drive alike; the other looks keep their palette's flat colors. */
+private fun paintGround(style: StyleLayers, dark: Boolean, amoled: Boolean) {
+    if (modernGround(dark, amoled)) MapGround.paint(style, dark, edges = roadEdgesOn() && !app.vela.ui.MapColors.contrast())
+    else MapGround.plain(style, dark || amoled)
 }
+
+/** Whether [MapGround]'s colors are the ones in use: Modern, and Contrast by day. */
+private fun modernGround(dark: Boolean, amoled: Boolean): Boolean =
+    !amoled && !app.vela.ui.MapColors.classic() && !(dark && app.vela.ui.MapColors.contrast())
 
 /** The per-theme colors of Vela's own symbol and dot layers, on every look. */
 private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Boolean) {
@@ -10057,7 +10053,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
             PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
         )
         (l as? CircleLayer)?.setProperties(
-            PropertyFactory.circleStrokeColor(if (amoled) "#000000" else if (dark) "#162640" else "#f8f7f7"),
+            PropertyFactory.circleStrokeColor(if (amoled) "#000000" else if (dark) DarkGround.LAND else LightGround.LAND),
         )
     }
     // Canonical GTFS stop names take the TRANSIT category color per theme - blue in light,
@@ -10078,7 +10074,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     )
     // The mini-dot tier wears a land-colored ring so dots read as crisp beads per theme.
     (style.getLayer(AMBIENT_DOT_LAYER) as? CircleLayer)?.setProperties(
-        PropertyFactory.circleStrokeColor(if (dark) "#162640" else "#f8f7f7"),
+        PropertyFactory.circleStrokeColor(if (dark) DarkGround.LAND else LightGround.LAND),
     )
 }
 
@@ -10112,7 +10108,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     }
     applyWaterLabels(style, dark || amoled)
     widenStreets(style)
-    if (!classic && !contrast && !amoled) applyRoadEdges(style, dark)
+    paintGround(style, dark, amoled)
     // Country and city names in the reader's language (issue #598). Here rather than in the four
     // palette functions: the text does not change with the colors, and a language change recreates
     // the activity, which reloads the style and runs this again.
@@ -10120,14 +10116,12 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     PoiIcons.applyToLiberty(style, dark || amoled)
     applyVelaLayerColors(style, dark, amoled)
     // Hide Liberty's dashed clutter that Google doesn't draw: footpaths/sidewalks,
-    // park outlines, and the railroad cross-tie hatching (the solid rail line stays). All
-    // read as weird stray dashes.
+    // park outlines, and the cross ties of a transit tunnel. All read as weird stray dashes.
+    // [MapGround] has the other rails' ties.
     listOf(
         "road_path_pedestrian", "bridge_path_pedestrian", "bridge_path_pedestrian_casing", "tunnel_path_pedestrian",
         "park_outline",
-        "road_major_rail_hatching", "road_transit_rail_hatching",
-        "bridge_major_rail_hatching", "bridge_transit_rail_hatching",
-        "tunnel_major_rail_hatching", "tunnel_transit_rail_hatching",
+        "tunnel_transit_rail_hatching",
     ).forEach { style.getLayer(it)?.setProperties(PropertyFactory.visibility(Property.NONE)) }
     // Path NAMES only for the paths that are drawn (issue #655, 2026-10-04). Liberty names every
     // class=path way, footways and indoor corridors included, while the lines above are hidden and
@@ -10328,27 +10322,7 @@ internal fun applyLight(style: StyleLayers) {
     style.getLayer("landuse_school")?.setProperties(PropertyFactory.fillColor("#f0eded"), PropertyFactory.fillOpacity(1f))
     style.getLayer("vela-trails")?.setProperties(PropertyFactory.lineColor("#7fcdb0")) // sampled
     style.getLayer("vela-bikeroutes")?.setProperties(PropertyFactory.lineColor("#007b8b")) // Google's bike teal (light)
-    // Roads: the app uses ONE blue-gray fill for streets and arterials alike, a deeper
-    // blue for motorways, a darker tier for driveways, and NO visible casings (they
-    // fade into the land, same rule as dark). All sampled.
-    listOf("road_motorway", "road_motorway_link", "bridge_motorway", "bridge_motorway_link").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor("#8aa4c0"))
-    }
-    listOf("road_trunk_primary", "bridge_trunk_primary",
-        "road_secondary_tertiary", "bridge_secondary_tertiary",
-        "road_minor", "road_link", "bridge_street", "bridge_link").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor("#aab9c9"))
-    }
-    listOf("road_service_track", "bridge_service_track").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor("#9bacbc"))
-    }
-    listOf("road_motorway_casing", "road_motorway_link_casing", "bridge_motorway_casing", "bridge_motorway_link_casing",
-        "road_trunk_primary_casing", "bridge_trunk_primary_casing",
-        "road_secondary_tertiary_casing", "bridge_secondary_tertiary_casing",
-        "road_minor_casing", "road_link_casing", "road_service_track_casing",
-        "bridge_street_casing", "bridge_link_casing", "bridge_service_track_casing").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor(land))
-    }
+    // Roads, their edges, land, water, greens, blocks and rails: [MapGround], by zoom.
     // Terrain relief: a soft warm-gray shadow, subtle so hills read as depth, not dirt.
     style.getLayer(HILLSHADE_LAYER)?.setProperties(
         PropertyFactory.hillshadeExaggeration(0.32f),
@@ -10369,15 +10343,14 @@ internal class DarkPalette(
     val hillShadow: String, val hillHighlight: String, val hillExaggeration: Float,
 )
 
-/** Modern dark: every value pixel-sampled from the Google app on a Pixel 9, 2026-07-11 (land
- *  #162640, water #000d2a, vegetation #0d3847, buildings #1c3b69 with a #2e3d6d edge, minor roads
- *  #3d5a77, service roads a darker #2a4056, arterials and motorways #476789). */
+/** Modern dark. [MapGround] paints the ground, roads and buildings over these by zoom; the rest (labels, trails, airports,
+ *  relief) and AMOLED, which starts from here, use them as they are. */
 internal val MODERN_DARK = DarkPalette(
-    land = "#162640", water = "#000d2a", green = "#0d3847", pitch = "#0d4956",
-    minor = "#3d5a77", service = "#2a4056", major = "#476789", motorway = "#476789",
-    building = "#1c3b69", buildingLine = "#2e3d6d",
-    other = "#2a3546", commercial = "#1c2638", plaza = "#2a3546",
-    label = "#c3cad6", halo = "#1a2230", trails = "#167055", bike = "#1f8f9c",
+    land = DarkGround.LAND, water = DarkGround.WATER, green = DarkGround.PARK, pitch = DarkGround.PITCH,
+    minor = DarkGround.STREET, service = DarkGround.STREET, major = DarkGround.HIGHWAY, motorway = DarkGround.HIGHWAY,
+    building = DarkGround.BUILDING, buildingLine = DarkGround.BUILDING_EDGE,
+    other = DarkGround.CAMPUS, commercial = "#1c2638", plaza = DarkGround.PLAZA,
+    label = "#c3cad6", halo = DarkGround.LAND, trails = "#167055", bike = "#1f8f9c",
     hillShadow = "#0a1018", hillHighlight = "#3a4a68", hillExaggeration = 0.45f,
 )
 
@@ -11358,11 +11331,6 @@ private fun routeGradient(
     routeInt: Int,
     spans: List<Triple<Float, Float, Int>>,
     driven: Int = ROUTE_DRIVEN, // TRANSPARENT when the "road behind you" trail is off
-    // Whether the ROUTE carries traffic spans, which a piece of it may not: a piece with no span
-    // of its own is free-flowing road, not a route without traffic data. Judged by the piece
-    // alone, the 400 m under the car drew in the trip's overall traffic color (amber on a trip
-    // running a little slow) wherever no span touched it, beside a blue line ahead.
-    routeHasSpans: Boolean = spans.isNotEmpty(),
     // Half the width, as a fraction of the piece, of a ramp at the cut instead of a hard edge
     // (0: hard). MapLibre bakes a line gradient into 256 texels, so a hard cut can only sit on a
     // texel's edge and moved in texel-long jumps (1.6 m on the 400 m cut piece), which read as a
@@ -11370,13 +11338,12 @@ private fun routeGradient(
     // texel it covers a little every frame, so the edge glides and still looks hard.
     soft: Float = 0f,
 ): Expression {
-    val freeflow = if (!routeHasSpans) routeInt else ROUTE_FREEFLOW
     // Color AT fraction f (half-open: a stop at b colors [b, next)). Driven part is gray
     // STRICTLY BEFORE p (p == 0 preview paints no gray nub), so the cut lands exactly at p.
     fun colorAt(f: Float): Int {
         if (p > 0f && f < p) return driven
         for ((s, e, lvl) in spans) if (f >= s && f < e) return trafficLevelColor(lvl)
-        return freeflow
+        return routeInt
     }
     if (soft > 0f && p > 0f && p < 1f) {
         val lo = (p - soft).coerceAtLeast(0f)
@@ -12699,12 +12666,12 @@ internal fun fitPaddingBeside(
  *  One outline layer sits under the whole route group per piece ([ROUTE_OUTLINE_SUFFIX]), so an
  *  outline never crosses a fill. */
 private const val ROUTE_OUTLINE_SUFFIX = "-ol"
-private const val ROUTE_OUTLINE_LIGHT = "#0e326a"
-private const val ROUTE_OUTLINE_DARK = "#061a45"
+private const val ROUTE_OUTLINE_LIGHT = "#0E0158"
+private const val ROUTE_OUTLINE_DARK = "#065A80"
 /** Each side of the outline, dp. */
 private const val ROUTE_OUTLINE_DP = 1.25
-private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
-    -2.0 * ROUTE_OUTLINE_DP * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
+private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = realWidthCurve(routeStops(), routeRealM(), ROUTE_CAP_DP, scale = f) { z ->
+    -2.0 * (if (driveRoute) DRIVE_OUTLINE_DP else ROUTE_OUTLINE_DP) * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
 }
 /** Transparent before [p] (the driven part), the outline color after it. */
 private fun routeOutlineGradient(p: Float, dark: Boolean, soft: Float = 0f): Expression =

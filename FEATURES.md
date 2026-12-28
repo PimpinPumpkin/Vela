@@ -7,6 +7,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
+  and campuses have their own tint, and railways have cross ties. A drive wears the same colors.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
@@ -273,8 +275,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A prompt that goes away by itself (a faster route, a tapped stop, a heads-up) shows the time
   left as Google Maps does: a shade runs across the button that acts when it runs out, Switch on
   a faster route that will be taken, otherwise Dismiss.
-- The route line is colored by congestion, and the colors ahead follow each traffic re-check
-  during a drive. Near the car a jam stays until two re-checks in a row leave it out and eases a
+- The route line is violet by day and cyan at night, the turn bubble deep blue or light cyan, and in a drive the road name's pill is blue at night, as Google's. The line is colored by congestion where
+  traffic is slow, and the colors ahead follow each traffic re-check during a drive. Near the car a jam stays until two re-checks in a row leave it out and eases a
   level at a time, so the line under you does not flicker. "Road behind you" keeps the driven
   part in gray.
 - The route line curves through a turn the way a car does instead of folding at the corner.

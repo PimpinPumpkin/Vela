@@ -99,10 +99,10 @@ object MapLayerOrder {
 
     /** Bottom to top. */
     val GROUPS: List<Group> = listOf(
-        Group("background", 0, setOf("background", "natural_earth")),
+        Group("background", 0, setOf("background", MapGround.FAR_LAYER, "natural_earth")),
         Group(
             "land", 10,
-            setOf("park", "park_outline", "vela-wetland", "vela-pitch", "vela-commercial"),
+            setOf("park", "park_outline", "vela-wetland", "vela-pitch", "vela-commercial") + MapGround.LAYERS,
             listOf("landuse", "landcover"),
         ),
         Group("water", 10, setOf("water", "water-intermittent"), listOf("waterway")),
