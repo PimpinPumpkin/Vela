@@ -34,6 +34,20 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
         LiveTrafficRow(switchModifier = topRow)
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_incidents_layer),
+            checked = app.vela.ui.RoadIncidentsLayer.on.value,
+            onCheckedChange = { app.vela.ui.RoadIncidentsLayer.set(context, it) },
+            hint = stringResource(R.string.settings_incidents_layer_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_incidents_auto),
+            checked = app.vela.ui.RoadIncidentsLayer.auto.value,
+            onCheckedChange = { app.vela.ui.RoadIncidentsLayer.setAuto(context, it) },
+            hint = stringResource(R.string.settings_incidents_auto_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_transit_layer),
             checked = app.vela.ui.TransitLayer.on.value,
             onCheckedChange = { app.vela.ui.TransitLayer.set(context, it) },

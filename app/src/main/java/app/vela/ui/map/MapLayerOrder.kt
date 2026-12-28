@@ -172,6 +172,7 @@ object MapLayerOrder {
         Group("street callouts", 140, setOf(NAV_LABELS, NAV_LABELS_MINOR)),
         Group("traffic control claim", 145, setOf(CONTROLS_CLAIM)),
         Group("cameras", 150, CAMERA_BADGES + setOf("vela-flock-dir")),
+        Group("road incidents", 152, prefixes = listOf("vela-incidents-")),
         Group("transit line labels", 155, setOf("vela-transit-labels")),
         Group("ambient places", 160, setOf(AMBIENT)),
         Group("open places", 165, prefixes = listOf("vela-places-")),
@@ -351,6 +352,10 @@ object MapLayerOrder {
 
     /** Beside the search results: route stop numbers, a GPX track's start. */
     fun besideResults(stack: LayerStack): Slot = stack.firstOf(MARKERS)?.let { Slot.Above(it) } ?: Slot.Top
+
+    /** Road incident signs: under the transit line names and the places, above the cameras. They leave the map in a drive. */
+    fun roadIncidents(stack: LayerStack): Slot =
+        stack.firstOf("vela-transit-labels", AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
 
     fun bikeShare(stack: LayerStack, below: String?): Slot =
         below?.takeIf { stack.has(it) }?.let { Slot.Below(it) } ?: Slot.Top

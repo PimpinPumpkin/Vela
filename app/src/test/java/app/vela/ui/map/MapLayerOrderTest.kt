@@ -128,6 +128,7 @@ class MapLayerOrderTest {
             below("vela-flock-cluster", "symbol", MapLayerOrder.FLOCK)
             below("vela-flock-dir", "symbol", MapLayerOrder.FLOCK)
             place(L("vela-speedcam", "symbol"), MapLayerOrder.speedCameras(stack))
+            for (t in RoadIncidentMapLayer.Tier.entries) place(L(t.layer, "symbol"), MapLayerOrder.roadIncidents(stack))
             top(MapLayerOrder.TRANSIT_STOPS, "symbol")
             place(L("vela-osm-stations", "symbol", "poi"), MapLayerOrder.osmStations(stack))
             top("vela-me-accuracy", "fill")
@@ -430,6 +431,7 @@ class MapLayerOrderTest {
     private val computedIds: Map<String, List<String>> = mapOf(
         "VelaMapView.kt: id + ROUTE_OUTLINE_SUFFIX" to MapLayerOrder.ROUTE_PIECES.map { "$it-ol" },
         "VelaMapView.kt: id + ONEWAY_TWIN" to listOf("road_motorway-1w", "bridge_motorway_casing-1w", "tunnel_link-1w"),
+        "RoadIncidentMapLayer.kt: t.layer" to RoadIncidentMapLayer.Tier.entries.map { it.layer },
         // ensureNavRoadLabels' layer(): the street callouts.
         "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
         // The route's second copies, the turn arrow shafts, the drawn lines.
