@@ -844,14 +844,12 @@
     <string name="settings_places_source_open">Dane Veli</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Oba</string>
-    <string name="settings_places_source_open_hint">Ikony pochodzą z własnych danych Veli. Przesuwanie mapy nigdy nie odpytuje Google i działa offline.</string>
     <string name="settings_places_source_google_hint">Ikony pochodzą z Google. Każde przesunięcie wysyła do Google twoją pozycję na mapie, a offline nic się nie rysuje.</string>
     <string name="settings_places_source_both_hint">Ikony Veli, a gdy przestaniesz przesuwać mapę także to co dodatkowo ma Google.</string>
     <string name="settings_places_source_more">Dowiedz się więcej</string>
     <string name="settings_places_lookup">Sprawdzaj dotknięte miejsca w Google</string>
     <string name="settings_places_lookup_hint">Dotknięcie danego miejsca powoduje pobranie z Google informacji o godzinach otwarcia, opiniach oraz zdjęciach, a aplikacja Vela zapamiętuje to dopasowanie dzięki czemu kolejne dotknięcie skutkuje natychmiastowym wyświetleniem danych. Wył. = po dotknięciu miejsca widoczne są tylko informacje dostępne w bazie danych Vela (nazwa, typ, adres, numer telefonu, strona internetowa), a żadne dane dotyczące tego działania nie są przesyłane do Google. Wyszukiwanie oraz wyznaczanie tras nadal korzystają z usług Google.</string>
     <string name="settings_places_source_more_title">Skąd pochodzą dane miejsc Veli</string>
-    <string name="settings_places_source_more_body">Dane miejsc Veli to Overture Maps, otwarty zbiór danych o firmach utrzymywany przez Meta, Microsoft i innych. Vela udostępnia go z własnego repozytorium GitHub, więc nic o tym, gdzie patrzysz, nie trafia do Meta ani Google.\n\nWczytują się w trakcie przeglądania i pobierają razem z regionem do użytku offline. Tam, gdzie Vela nie ma jeszcze danych dla obszaru, mapa korzysta z Google.\n\nWyszukiwanie, szczegóły miejsc, godziny, opinie i zdjęcia zawsze pochodzą z Google, niezależnie od wybranej opcji.</string>
     <string name="settings_show_civic">Parki, szkoły i obiekty publiczne</string>
     <string name="settings_show_civic_hint">Warstwa ikon miejsc niebędących firmami. Wył. pokazuje tylko firmy.</string>
     <string name="settings_show_transit_stops">Przystanki komunikacji</string>
@@ -1375,7 +1373,6 @@
     <string name="welcome_google_intro">Możesz to później zmienić w Ustawieniach lub wyłączyć tylko wybrane elementy.</string>
     <string name="welcome_google_on_title">Użyj Google</string>
     <string name="welcome_google_on_gives">Opinie, zdjęcia, informacje o ruchu drogowym w czasie rzeczywistym i Street View.</string>
-    <string name="welcome_google_on_sends">Wyszukiwania i trasy trafiają do Google bez użycia konta.</string>
     <string name="welcome_google_off_title">Bez Google</string>
     <string name="welcome_google_off_gives">Tylko otwarte dane. Brak recenzji, zdjęć czy informacji o ruchu drogowym w czasie rzeczywistym.</string>
     <string name="welcome_google_off_sends">Nic nie jest wysyłane do Google.</string>

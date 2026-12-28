@@ -323,7 +323,6 @@
     <string name="settings_places_source_open">Δεδομένα Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Και τα δύο</string>
-    <string name="settings_places_source_open_hint">Τα εικονίδια προέρχονται από τα δεδομένα του Vela. Η μετακίνηση στον χάρτη δεν επικοινωνεί ποτέ με την Google και λειτουργεί εκτός σύνδεσης.</string>
     <string name="settings_places_source_google_hint">Τα εικονίδια προέρχονται από την Google. Κάθε μετακίνηση στον χάρτη στέλνει τη θέση του χάρτη σας στην Google και τα εικονίδια δεν εμφανίζονται εκτός σύνδεσης.</string>
     <string name="settings_places_source_both_hint">Τα εικονίδια του Vela, μαζί με τυχόν επιπλέον εικονίδια της Google μόλις σταματήσετε να μετακινείτε τον χάρτη.</string>
     <string name="settings_places_source_note">Η αναζήτηση ή το πάτημα σε μια τοποθεσία εξακολουθεί να ζητά από την Google ωράρια, αξιολογήσεις και φωτογραφίες, όποια επιλογή κι αν κάνετε.</string>
@@ -332,7 +331,6 @@
     <string name="settings_places_lookup">Αναζήτηση στην Google για τις τοποθεσίες που επιλέγετε</string>
     <string name="settings_places_lookup_hint">Όταν πατάτε μια τοποθεσία, το Vela ανακτά από την Google το ωράριο, τις αξιολογήσεις και τις φωτογραφίες της και αποθηκεύει την αντιστοίχιση, ώστε την επόμενη φορά να εμφανιστούν αμέσως. Αν είναι απενεργοποιημένη, εμφανίζονται μόνο τα στοιχεία που διαθέτει το Vela (όνομα, τύπος, διεύθυνση, τηλέφωνο και ιστότοπος) και δεν αποστέλλονται στην Google πληροφορίες για το πάτημά σας. Η αναζήτηση και οι οδηγίες εξακολουθούν να χρησιμοποιούν την Google.</string>
     <string name="settings_places_source_more_title">Πηγή δεδομένων τοποθεσιών του Vela</string>
-    <string name="settings_places_source_more_body">Τα δεδομένα τοποθεσιών του Vela προέρχονται από το Overture Maps, ένα ανοιχτό σύνολο δεδομένων επιχειρήσεων που συντηρείται από τη Meta, τη Microsoft και άλλους, καθώς και από το AllThePlaces, το οποίο συλλέγει δεδομένα αλυσίδων από τους δικούς τους εντοπιστές καταστημάτων. Το OpenStreetMap βοηθά να διορθωθεί η ακριβής θέση κάθε καταστήματος. Το Vela ενσωματώνει και τις τρεις πηγές στα πλακίδια χάρτη και τα διαθέτει από το δικό του αποθετήριο στο GitHub, οπότε οι αναζητήσεις σας δεν κοινοποιούνται στη Meta ή στην Google.\n\nΤα δεδομένα φορτώνονται καθώς περιηγείστε και κατεβαίνουν μαζί με μια περιοχή για χρήση εκτός σύνδεσης. Σε περιοχές για τις οποίες το Vela δεν έχει ακόμη δεδομένα, ο χάρτης χρησιμοποιεί εναλλακτικά την Google.\n\nΗ αναζήτηση, τα στοιχεία τοποθεσιών, τα ωράρια, οι αξιολογήσεις και οι φωτογραφίες προέρχονται πάντα από την Google, όποια επιλογή κι αν κάνετε.</string>
     <string name="settings_show_civic">Πάρκα, σχολεία και δημόσιοι χώροι</string>
     <string name="settings_show_civic_hint">Η κατηγορία εικονιδίων για μη εμπορικούς χώρους. Αν είναι απενεργοποιημένη, εμφανίζονται μόνο επιχειρήσεις.</string>
     <string name="settings_show_transit_stops">Στάσεις μέσων μαζικής μεταφοράς</string>
@@ -745,7 +743,6 @@
     <string name="welcome_google_intro">Μπορείτε να το αλλάξετε αργότερα στις Ρυθμίσεις ή να απενεργοποιήσετε μόνο ορισμένες λειτουργίες.</string>
     <string name="welcome_google_on_title">Χρησιμοποιήστε την Google;</string>
     <string name="welcome_google_on_gives">Αξιολογήσεις, φωτογραφίες, ζωντανή κυκλοφορία και Street View.</string>
-    <string name="welcome_google_on_sends">Οι αναζητήσεις και οι διαδρομές αποστέλλονται στην Google, χωρίς λογαριασμό.</string>
     <string name="welcome_google_off_title">Χωρίς Google</string>
     <string name="welcome_google_off_gives">Ανοιχτά δεδομένα μόνο. Όχι σχόλια, φωτογραφίες ή ζωντανή κυκλοφορία.</string>
     <string name="welcome_google_off_sends">Τίποτα δεν αποστέλλεται στην Google.</string>

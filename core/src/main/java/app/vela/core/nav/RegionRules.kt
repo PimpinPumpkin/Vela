@@ -15,6 +15,17 @@ object RegionRules {
      *  signs kilometers. */
     val SPEED_LIMIT_RECTANGLE: Set<String> = setOf("US", "PR", "GU", "VI", "AS", "MP", "UM")
 
+    /** Regions whose traffic keeps left. */
+    val KEEPS_LEFT: Set<String> = setOf(
+        "AG", "AI", "AU", "BB", "BD", "BM", "BN", "BS", "BT", "BW", "CC", "CK", "CX", "CY", "DM", "FJ", "FK", "GB", "GD", "GG", "GY", "HK", "ID", "IE",
+        "IM", "IN", "JE", "JM", "JP", "KE", "KI", "KN", "KY", "LC", "LK", "LS", "MO", "MS", "MT", "MU", "MV", "MW", "MY", "MZ", "NA", "NF", "NP", "NR",
+        "NU", "NZ", "PG", "PK", "PN", "SB", "SC", "SG", "SH", "SR", "SZ", "TC", "TH", "TK", "TL", "TO", "TT", "TV", "TZ", "UG", "VC", "VG", "VI", "WS",
+        "ZA", "ZM", "ZW",
+    )
+
+    /** Whether traffic keeps left where the phone's region is; a roundabout of the route says it better ([LaneSources.fill]). */
+    fun keepsLeft(): Boolean = phone?.uppercase() in KEEPS_LEFT
+
     fun milesByDefault(region: String?): Boolean = region?.uppercase() in MILES
 
     /** The phone's region, mirrored from the app's `Units.region` at launch. */

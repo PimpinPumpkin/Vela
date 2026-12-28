@@ -342,7 +342,6 @@
     <string name="settings_places_source_open">بيانات Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">كلاهما</string>
-    <string name="settings_places_source_open_hint">الأيقونات من بيانات Vela الخاصة. لا يتصل التحريك بـ Google أبداً، ويعمل دون اتصال.</string>
     <string name="settings_places_source_google_hint">الأيقونات من Google. كل تحريك يرسل موضع خريطتك إلى Google، ولا يُرسم شيء دون اتصال.</string>
     <string name="settings_places_source_both_hint">أيقونات Vela، إضافة إلى أي شيء إضافي لدى Google بعد أن تتوقف عن التحريك.</string>
     <string name="settings_places_source_note">يظل البحث أو الضغط على مكان يسأل Google عن الساعات والمراجعات والصور أياً كان اختيارك.</string>
@@ -351,7 +350,6 @@
     <string name="settings_places_lookup">البحث عن الأماكن المضغوطة في Google</string>
     <string name="settings_places_lookup_hint">الضغط على مكان يجلب ساعاته ومراجعاته وصوره من Google، ويتذكّر Vela المطابقة لتكون الضغطة التالية فورية. إيقاف = يعرض المكان المضغوط ما لدى بيانات Vela فقط (الاسم والنوع والعنوان والهاتف والموقع) ولا يصل أي شيء عن الضغطة إلى Google. ما زال البحث والاتجاهات يستخدمان Google.</string>
     <string name="settings_places_source_more_title">مصدر بيانات الأماكن في Vela</string>
-    <string name="settings_places_source_more_body">بيانات الأماكن في Vela هي Overture Maps، وهي مجموعة بيانات مفتوحة للأنشطة التجارية تشارك في صيانتها Meta وMicrosoft وجهات أخرى، إضافة إلى AllThePlaces الذي يجمع السلاسل التجارية من محدّدات مواقع متاجرها، مع تصحيح OpenStreetMap لموضع كل متجر فعلياً. يدمج Vela المصادر الثلاثة في بلاط الخريطة ويقدّمها من مستودعه على GitHub، فلا يصل شيء مما تتصفحه إلى Meta أو Google.\n\nتُبثّ البيانات أثناء التصفح وتُنزَّل مع المنطقة للاستخدام دون اتصال. وحيث لا تتوفر لدى Vela بيانات لمنطقة ما، تعود الخريطة إلى Google.\n\nيأتي البحث وتفاصيل الأماكن والساعات والمراجعات والصور دائماً من Google، أياً كان الخيار الذي تختاره.</string>
     <string name="settings_show_civic">الحدائق والمدارس والأماكن العامة</string>
     <string name="settings_show_civic_hint">الطبقة غير التجارية من أيقونات الأماكن. إيقافه يعرض الأنشطة التجارية فقط.</string>
     <string name="settings_show_transit_stops">محطات النقل العام</string>
@@ -771,7 +769,6 @@
     <string name="welcome_google_intro">يمكنك تغيير هذا لاحقاً من الإعدادات، أو إيقاف أجزاء منه فقط.</string>
     <string name="welcome_google_on_title">استخدام Google</string>
     <string name="welcome_google_on_gives">المراجعات والصور وحركة المرور المباشرة وStreet View.</string>
-    <string name="welcome_google_on_sends">تُرسل عمليات البحث والمسارات إلى Google، دون حساب.</string>
     <string name="welcome_google_off_title">دون Google</string>
     <string name="welcome_google_off_gives">بيانات مفتوحة فقط. دون مراجعات أو صور أو حركة مرور مباشرة.</string>
     <string name="welcome_google_off_sends">لا يُرسل شيء إلى Google.</string>

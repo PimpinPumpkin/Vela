@@ -836,13 +836,11 @@
     <string name="settings_places_source_open">Dati Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Entrambi</string>
-    <string name="settings_places_source_open_hint">Le icone vengono dai dati di Vela. Spostare la mappa non interroga mai Google e funziona anche offline.</string>
     <string name="settings_places_source_google_hint">Le icone vengono da Google. Ogni spostamento invia a Google la posizione della mappa e offline non si disegna nulla.</string>
     <string name="settings_places_source_both_hint">Le icone di Vela, più quello che Google ha in aggiunta quando smetti di spostare la mappa.</string>
     <string name="settings_places_source_more">Scopri di più</string>
     <string name="settings_places_source_more_credit">Mappe Overture</string>
     <string name="settings_places_source_more_title">Da dove arrivano i dati sui luoghi di Vela</string>
-    <string name="settings_places_source_more_body">I dati sui luoghi di Vela sono quelli di Overture Maps, un dataset aperto di attività mantenuto da Meta, Microsoft e altri. Vela li distribuisce dal proprio repository GitHub, quindi nulla di ciò che guardi arriva a Meta o a Google.\n\nArrivano man mano che esplori e si scaricano insieme a una regione per l\'uso offline. Dove Vela non ha ancora dati per una zona, la mappa ripiega su Google.\n\nRicerca, dettagli dei luoghi, orari, recensioni e foto arrivano sempre da Google, qualunque opzione tu scelga.</string>
     <string name="settings_show_civic">Parchi, scuole e luoghi pubblici</string>
     <string name="settings_show_civic_hint">Il livello di icone dei luoghi non commerciali. Disattivato mostra solo le attività.</string>
     <string name="settings_show_transit_stops">Fermate dei mezzi</string>
@@ -1354,7 +1352,6 @@
     <string name="welcome_google_intro">Puoi cambiarlo successivamente nelle impostazioni o disattivarne alcune funzioni.</string>
     <string name="welcome_google_on_title">Usa Google</string>
     <string name="welcome_google_on_gives">Recensioni, foto, traffico live e Street View.</string>
-    <string name="welcome_google_on_sends">Le ricerche e gli itinerari useranno Google, senza un account.</string>
     <string name="welcome_google_off_title">No Google</string>
     <string name="welcome_google_off_gives">Solo dati open. Nessuna recensione, foto o traffico in tempo reale.</string>
     <string name="welcome_google_off_sends">Niente viene inviato a Google.</string>

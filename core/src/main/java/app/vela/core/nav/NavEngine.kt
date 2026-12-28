@@ -2462,6 +2462,8 @@ object NavEngine {
      *  lanes take: Google said none at a fork 4 of 6 lanes took. Exits, other forks, and two
      *  lanes or more at a turn, keep theirs. */
     internal fun spokenLanes(m: Maneuver, drive: Boolean): app.vela.core.model.LaneGuidance? {
+        // Lanes read off Google's street picture or from a count alone are drawn, never said.
+        if (m.laneSource == app.vela.core.model.LaneSource.GOOGLE_PAINT || m.laneSource == app.vela.core.model.LaneSource.OSM_COUNT) return null
         val g = app.vela.core.model.laneGuidance(m.lanes) ?: return null
         if (drive && m.type in FORK_TYPES && g.count * 2 > m.lanes.size) return null
         if (!drive || m.type !in TOWN_TURN_TYPES || g.count != 1) return g
