@@ -45,6 +45,21 @@ class RegionPolysTest {
         assertFalse(covers("china-hong-kong", 22.19, 113.54))
     }
 
+    @Test fun `the side traffic keeps to comes from the country`() {
+        fun left(lat: Double, lng: Double) = RegionPolys.drivesLeft(table.keys) { covers(it, lat, lng) }
+        for ((lat, lng) in listOf(
+            51.47 to -0.45, 53.35 to -6.26, -33.87 to 151.2, -36.85 to 174.76, 35.68 to 139.76, 19.07 to 72.87, -26.1 to 28.05,
+            13.75 to 100.5, 22.32 to 114.17, 1.35 to 103.82, -6.2 to 106.8, 35.17 to 33.36,
+        )) assertEquals("$lat,$lng", true, left(lat, lng))
+        for ((lat, lng) in listOf(
+            38.54 to -121.74, 38.89 to -77.03, 39.7 to -75.6, 43.7 to -79.4, 48.85 to 2.35, 52.52 to 13.4, 19.43 to -99.13,
+            -23.55 to -46.63, 39.9 to 116.4, 25.03 to 121.56, 24.71 to 46.67, 39.77 to -86.16,
+        )) assertEquals("$lat,$lng", false, left(lat, lng))
+        assertNull(left(40.0, -40.0))
+        val unknown = RegionPolys.LEFT.filter { it !in table }
+        assertTrue("not in the catalog: $unknown", unknown.isEmpty())
+    }
+
     @Test fun `hong kong is not in vietnam`() {
         // The report: Vietnam's box reaches the island claims at 114.6 E and swallowed Hong Kong.
         assertFalse(covers("vietnam", 22.32, 114.17))

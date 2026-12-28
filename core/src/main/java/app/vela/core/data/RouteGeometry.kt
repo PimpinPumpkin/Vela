@@ -496,6 +496,39 @@ object RouteGeometry {
     }
 
     /**
+     * [route] with the side said in each exit that leaves on the other side than exits do in that
+     * country ([app.vela.core.nav.DrivingSide]): "Take the exit on the left toward ..." where
+     * traffic keeps right. An exit with no side is taken to be on the usual one, and a driver in
+     * the outer lanes misses it. Google says the side too, or the lanes, which stand in for it
+     * when they are known ([app.vela.core.i18n.NavStrings.useLanesToDo]). An exit Google's reply
+     * puts on the usual side near there is left alone, and so is every exit where the country is
+     * not known.
+     */
+    fun farSideExits(route: Route): Route {
+        if (app.vela.core.config.CalibrationStore.latest.tune("exitSide", 1.0) < 0.5) return route
+        val nav = app.vela.core.i18n.NavStringsRegistry.current()
+        val known = HashMap<Pair<Int, Int>, Boolean?>() // one answer per tenth of a degree
+        var changed = false
+        val legs = route.legs.map { leg ->
+            leg.copy(maneuvers = leg.maneuvers.map { m ->
+                val left = when (m.type) { ManeuverType.RAMP_LEFT -> true; ManeuverType.RAMP_RIGHT -> false; else -> return@map m }
+                val said = nav.exitSide(m.instruction, left)
+                if (said == m.instruction) return@map m
+                val usualLeft = known.getOrPut((m.location.lat * 10).toInt() to (m.location.lng * 10).toInt()) {
+                    app.vela.core.nav.DrivingSide.leftAt?.invoke(m.location)
+                } ?: return@map m
+                if (left == usualLeft || route.exitSigns.any { it.left == usualLeft && it.at.distanceTo(m.location) <= SIDE_SIGN_M }) return@map m
+                changed = true
+                m.copy(instruction = said, instructionNoRoad = m.instructionNoRoad?.let { nav.exitSide(it, left) })
+            })
+        }
+        return if (changed) route.copy(legs = legs) else route
+    }
+
+    /** One of Google's exits this near a step is the same exit. */
+    private const val SIDE_SIGN_M = 60.0
+
+    /**
      * [prev] with a via's dropped step [m] folded in: its length and time, so the steps keep tiling
      * the line, and for a departure, the road it leaves the via on as a name change at the via
      * (with its own name changes after it) where that is not the road [prev] ends on. A stop at a

@@ -528,6 +528,11 @@ class NamingStudyTest {
                 fit.route.maneuvers.forEachIndexed { i, m -> println("LINES    FIT after  ${pa[i].toInt()} ${m.type} | ${m.instruction}") }
             }
             a.findings.forEach { notes += "$tag: AUDIT ${it.atM.toInt()} m ${it.what}" }
+            // The exits that leave on the unusual side (RouteGeometry.farSideExits), on the lines in
+            // the Americas: the app reads the side from its country borders, which :core has not.
+            app.vela.core.nav.DrivingSide.leftAt = { if (it.lng < -30) false else null }
+            fit.route.maneuvers.zip(RouteGeometry.farSideExits(fit.route).maneuvers).forEach { (x, y) -> if (x != y) notes += "$tag: EXIT SIDE lanes=${laneMask(x.lanes)} '${x.instruction}' -> '${y.instruction}'" }
+            app.vela.core.nav.DrivingSide.leftAt = null
             // Names, against the road pieces under the whole line.
             if (len <= 180_000.0) {
                 Thread.sleep(600)

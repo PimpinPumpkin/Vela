@@ -296,7 +296,8 @@ centered over its tail, stepped up to 60 m into the new street until it is 30 m 
 signs and lights there. A ramp, fork or keep whose
 instruction names a numbered exit gets a green one `EXIT_CALLOUT_AHEAD_M = 70` m past the
 maneuver point, on the ramp. `ExitLabel.of` finds the number beside an exit word from a
-per-language table. A bare number is usually a route number and never counts. These two never
+per-language table (before the word in Chinese, Japanese and Hungarian; Persian has none, since it
+words a roundabout's fourth exit the same way). A bare number is usually a route number and never counts. These two never
 yield in a collision. The white ones yield to cameras, lights, stop signs and place icons.
 
 ### The road-ahead bar

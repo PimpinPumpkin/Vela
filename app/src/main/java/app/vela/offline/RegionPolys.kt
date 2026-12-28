@@ -45,6 +45,39 @@ object RegionPolys {
 
     val loaded: Boolean get() = table != null
 
+    /** Whether traffic keeps left at the point: true inside a region of [LEFT], false inside any
+     *  other, null outside every polygon (at sea, a country with none) or where the simplified
+     *  borders of one of each overlap. */
+    fun drivesLeft(lat: Double, lng: Double): Boolean? {
+        val t = table ?: return null
+        return drivesLeft(t.keys) { covers(it, lat, lng) == true }
+    }
+
+    internal fun drivesLeft(ids: Collection<String>, covers: (String) -> Boolean): Boolean? {
+        if (LEFT_IN_CHINA.any(covers)) return true
+        val left = ids.any { isLeft(it) && covers(it) }
+        val right = ids.any { !isLeft(it) && covers(it) }
+        return if (left == right) null else left
+    }
+
+    /** A country's id, or one of its parts ("japan-kanto"). */
+    private fun isLeft(id: String): Boolean = id in LEFT || LEFT_IN_PARTS.any { id.startsWith("$it-") }
+
+    /** Hong Kong and Macau keep left inside China's polygon. */
+    private val LEFT_IN_CHINA = listOf("china-hong-kong", "china-macau")
+    private val LEFT_IN_PARTS = listOf("australia", "great-britain", "india", "indonesia", "japan")
+
+    /** The catalog's regions where traffic keeps left. */
+    internal val LEFT: Set<String> = LEFT_IN_PARTS.toSet() + LEFT_IN_CHINA + setOf(
+        "bahamas", "bangladesh", "bhutan", "botswana", "cook-islands", "cyprus", "east-timor", "fiji", "guernsey-jersey",
+        "guyana", "ireland-and-northern-ireland", "isle-of-man", "jamaica", "kenya", "kiribati", "lesotho", "malawi",
+        "malaysia-singapore-brunei", "maldives", "malta", "mauritius", "mozambique", "namibia", "nauru", "nepal",
+        "new-zealand", "niue", "pakistan", "papua-new-guinea", "pitcairn-islands",
+        "saint-helena-ascension-and-tristan-da-cunha", "samoa", "seychelles", "solomon-islands", "south-africa",
+        "south-africa-and-lesotho", "sri-lanka", "suriname", "swaziland", "tanzania", "thailand", "tokelau", "tonga",
+        "tuvalu", "uganda", "us-virgin-islands", "zambia", "zimbabwe",
+    )
+
     /**
      * The box fallback for a region with no polygon. A box that spans the whole globe in
      * longitude is an extract that crosses the antimeridian (Alaska's Aleutians reach past 180),

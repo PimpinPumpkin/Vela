@@ -12,12 +12,14 @@ package app.vela.core.nav
 object ExitLabel {
     private val WORDS = listOf(
         "exit", "sortie", "ausfahrt", "abfahrt", "salida", "uscita", "saída", "saida", "afrit", "afslag",
-        "выход", "съезд", "виїзд", "з'їзд", "zjazd", "wyjazd", "avfart", "kijárat", "יציאה", "出口", "出口ランプ",
+        "выход", "съезд", "съезде", "виїзд", "з'їзд", "zjazd", "zjazdem", "wyjazd", "avfart", "ieșirea", "kijárat", "יציאה",
+        "ทางออก", "出口", "出口ランプ",
     )
     private val NUM = "([0-9]{1,3}[A-Za-z]?(?:\\s*[-–/]\\s*[0-9]{1,3}[A-Za-z]?)?)"
     private val PATTERNS = WORDS.map { w -> Regex("(?i)" + Regex.escape(w) + "[\\s:\u00a0]*" + NUM) }
-    // Chinese and Japanese put the number BEFORE the word ("12B出口"), with no space.
-    private val SUFFIX = Regex("(?i)" + NUM + "\\s*(出口|出口ランプ)")
+    // Chinese, Japanese and Hungarian put the number BEFORE the word ("12B出口", "12 号出口",
+    // "12 kijáratnál").
+    private val SUFFIX = Regex("(?i)" + NUM + "\\s*(?:[号號]?出口|出口ランプ|kijárat)")
 
     /** The exit number in [instruction], or null when it names no numbered exit. */
     fun of(instruction: String?): String? {

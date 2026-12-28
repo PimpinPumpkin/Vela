@@ -447,6 +447,10 @@ Each says what a check would look at. Take one off the list when it has been see
   "Continue onto") and a trip in Porta Westfalica on a phone, its step list and turn card. Not yet
   heard on a drive: listen for the turn where a street ends at another at a shallow angle, and for a
   slight turn said on a street that only curves.
+- An exit that leaves on the unusual side for its country says so, "Take the exit on the left
+  toward" (SPEC 4.2, dial `exitSide`): unit tests in 20 languages and the naming study on the stored
+  Google lines. Not yet heard on a drive: take a left exit from a freeway and listen for the side,
+  or for the lanes that stand in for it.
 - Past an on-ramp, the pill names the freeway and Google's keep on it says "Keep right to stay on
   I 80" (SPEC 4.2, dial `seamRoad`): unit tests. Not yet heard on a drive: join a freeway where
   Google says to keep to one side further on, and look for the road's name on the card.

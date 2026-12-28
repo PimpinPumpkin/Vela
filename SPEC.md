@@ -171,7 +171,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
                   AlongRouteFilter, DemoTrace
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
-                  AheadAlerts, LimitDrops, ExitLabel
+                  AheadAlerts, LimitDrops, ExitLabel, DrivingSide
   voice/          VoiceGuide, NeuralSynth, SpokenScript, SpeechText
   feedback/       Haptics
   config/         Calibration, CalibrationStore, BundleSignature, JsSandbox, JsTransforms
@@ -2063,9 +2063,23 @@ no steps.
   the node, calls 39 degrees straight where a street ends at another, and 22 where the line turns
   72. It stays straight where OSRM's own bearings turn to the other side. Of 2,093 OSRM steps on
   144 random trips (Davis, Sacramento, San Francisco, Dover, DC, Minden, Berlin, Paris, London),
-  43 were turns called straight, 15 corners of them bending 27 degrees or more. Google said a turn at
-  the 11 of those where its directions went the same way, and "Continue onto" or nothing at the four
-  such corners bending 19 or less. Dials `straightBend`, `straightBendDeg`. `StraightBendTest`.
+  43 were turns called straight, 15 corners of them bending 27 degrees or more. Google's driving
+  directions passed seven of those and said a turn at six ("Continue onto" at one of 32 degrees in
+  Paris). At seven corners bending under 23 degrees they said a turn at three. Dials `straightBend`,
+  `straightBendDeg`. `StraightBendTest`.
+- `RouteGeometry.farSideExits` says the side of an exit that leaves on the other side than exits do
+  in that country: "Take the exit on the left toward ...", "Take exit 5 on the left toward ..."
+  where traffic keeps right, "on the right" where it keeps left. An exit with no side is taken to be
+  on the usual one, and a driver in the outer lanes misses it. It is the last pass on a finished
+  driving route (`GoogleMapsDataSource.onLine`), so it words each language's own line
+  (`NavStrings.exitSide`). When the lanes on that side are known the voice says those instead
+  ("Use the left 2 lanes to take exit 5"), and the turn card's text keeps its short "Exit 5 toward".
+  Which side traffic keeps to is `DrivingSide.leftAt`, which the app answers from its country
+  borders (`RegionPolys.drivesLeft`), because the open router's `driving_side` reads "right" in
+  London, Sydney and Tokyo. Outside every border, or where a border's two sides disagree, nothing is
+  added; nor is it where an exit in Google's reply within 60 m has the usual side. On 106 fixture
+  routes the open router's side was Google's at all 39 exits Google gives one for. 8 of 69 freeway
+  exits on random trips in the US fixture cities leave on the left. Dial `exitSide`. `ExitSideTest`.
 - `RouteGeometry.joinReclass`: a "turn" that is slight or straight, right after a ramp or a fork,
   onto the route number the ramp's sign named (whole words: "I 5" is not "I 580") or onto a
   numbered road OSRM classes as motorway, is a "merge". OSRM labels some freeway connectors'
@@ -9118,7 +9132,8 @@ distance, time and step count.
 polygon (`RegionPolys`, `assets/region_polys.json`) and fall back to the box for an id with no
 polygon. A box wider than `WORLD_SPAN` (350 degrees) and shorter than `WORLD_BAND` (120
 degrees) never covers by itself: it is an extract crossing the antimeridian. Among covering
-regions the smallest box wins.
+regions the smallest box wins. `RegionPolys.LEFT` lists the regions where traffic keeps left
+(`drivesLeft`, 4.2).
 
 The polygon file is baked by `scripts/region-polys.py` from the Geofabrik `.poly` beside each
 extract, simplified to about 5 km, and loaded once at app start. A cut region's polygon is its
@@ -13119,6 +13134,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
 | `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
+| `exitSide` | 1 | switch | remote+adb | `RouteGeometry.kt` | an exit that leaves on the unusual side for its country says the side (4.2); 0 leaves it out |
 | `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line, at 15 m/s or the car's speed when faster, is not said, and the near line is the step's one approach line (4.6, Guidance) |
 | `fasterEnoughS` | 300 (`FASTER_ENOUGH_S`) | 0, or 90 to 3600 | remote+adb | `NavSession.kt` | a faster route that saves this many seconds is offered even when that is under 10% of the time left; 0 for the 10% alone |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |

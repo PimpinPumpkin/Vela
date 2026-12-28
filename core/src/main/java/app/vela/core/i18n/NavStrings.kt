@@ -34,6 +34,24 @@ interface NavStrings {
      */
     fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String
 
+    /** The words that put an exit on its side, after "Take the exit" or "Take exit 5": EN "on the
+     *  left". Empty in a language that says it elsewhere in the line ([exitSide]). */
+    fun exitSideWords(left: Boolean): String = ""
+
+    /** [instruction], an exit as [phrase] words it, with the side it leaves on: "Take exit 5 on the
+     *  left toward Newport". Anything else, or an exit that already says it, comes back as it is. */
+    fun exitSide(instruction: String, left: Boolean): String {
+        val words = exitSideWords(left).ifEmpty { return instruction }
+        // The language's own words round an exit's number, else its words for an exit without one.
+        val (before, after) = phrase("off ramp", null, null, null, "#", null).split('#', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        val number = if (instruction.startsWith(before)) instruction.substring(before.length).substringBefore(' ') else ""
+        val head = listOfNotNull(
+            (before + number + after).takeIf { number.any(Char::isDigit) }, phrase("off ramp", null, null, null, null, null),
+        ).firstOrNull { instruction == it || instruction.startsWith("$it ") } ?: return instruction
+        val rest = instruction.substring(head.length)
+        return if (rest.startsWith(" $words")) instruction else "$head $words$rest"
+    }
+
     /** A ferry leg on a walk or a ride: EN "Take the ferry". Every language overrides it. */
     fun ferry(): String
 
@@ -270,6 +288,8 @@ object EnNavStrings : NavStrings {
     override fun trackFollowing() = "Following the route."
     override val locale: Locale = Locale.US
 
+    override fun exitSideWords(left: Boolean) = if (left) "on the left" else "on the right"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) " onto $road" else ""
         val m = (mod ?: "").trim()
@@ -496,7 +516,7 @@ object EnNavStrings : NavStrings {
         val word = if (text.startsWith(" toward ", at)) "toward" else "onto"
         val sign = text.substring(at + word.length + 2).split(", ").joinToString(", ") { app.vela.core.nav.signRef(it) }
         val short = when {
-            head == "Take the exit" -> "Exit"
+            head == "Take the exit" || head == "Take the exit on the left" || head == "Take the exit on the right" -> "Exit"
             head == "Take the ramp" || head == "Take the ramp on the right" || head == "Take the ramp on the left" -> "Ramp"
             else -> EN_EXIT_HEAD.matchEntire(head)?.let { "Exit " + it.groupValues[1] } ?: head
         }
@@ -507,15 +527,17 @@ object EnNavStrings : NavStrings {
         val sideWord = when (side) { LaneSide.LEFT -> "left"; LaneSide.RIGHT -> "right"; LaneSide.CENTER -> "center" }
         val lanes = if (count > 1) "the $sideWord $count lanes" else "the $sideWord lane"
         // "Use the right 2 lanes to take exit 172 toward Sacramento" — lowercase the maneuver's first
-        // word so it reads as one sentence after the "In <distance>, " frame. A ramp on the side
+        // word so it reads as one sentence after the "In <distance>, " frame. A ramp or an exit on the side
         // the lanes already name loses its side: "use the right lane to take the ramp toward".
         val said = instruction.replaceFirst("the ramp on the $sideWord", "the ramp")
+        val exit = EN_SIDED_EXIT.find(said)?.takeIf { it.groupValues[2] == sideWord }
+        val plain = if (exit != null) exit.groupValues[1] + said.substring(exit.range.last + 1) else said
         // A line that opens with where ("At the roundabout, take the 2nd exit") keeps that in
         // front: "At the roundabout, use the left lane to take the 2nd exit", not "use the left
         // lane to at the roundabout".
-        val where = EN_AT_LEAD.find(said)?.value
-        if (where != null) return "${where}use $lanes to " + said.substring(where.length).replaceFirstChar { it.lowercaseChar() }
-        return "Use $lanes to " + said.replaceFirstChar { it.lowercaseChar() }
+        val where = EN_AT_LEAD.find(plain)?.value
+        if (where != null) return "${where}use $lanes to " + plain.substring(where.length).replaceFirstChar { it.lowercaseChar() }
+        return "Use $lanes to " + plain.replaceFirstChar { it.lowercaseChar() }
     }
 
     /** "1st", "2nd", "3rd", "4th"... (11th-13th are "th"). TTS engines read these as the ordinal words. */
@@ -625,8 +647,11 @@ private val EN_LEAD_WORDS = setOf(
  *  after a "then" that starts it. */
 private val EN_TAKE_EXIT_JUNCTION = Regex("""(^|[,.] )((?:[Tt]hen )?)([^,.]*?)\b([Tt])ake exit (\w+)""")
 
-/** "Take exit 72B", the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
-private val EN_EXIT_HEAD = Regex("""Take exit (\S+)""")
+/** An exit with its side ([NavStrings.exitSide]): the words before the side, and the side. */
+private val EN_SIDED_EXIT = Regex("""^(Take (?:the exit|exit \S+)) on the (left|right)\b""")
+
+/** "Take exit 72B", with or without its side, the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
+private val EN_EXIT_HEAD = Regex("""Take exit (\S+)(?: on the (?:left|right))?""")
 
 /** Route refs as [EnNavStrings.expandForSpeech] rewrites them: "toward I 80" (dial off), "I 80" or "I-80",
  *  "US-50", "CA 113" or "SR 99" (a known state or province code, up to four digits), "CA-99". */
@@ -728,6 +753,8 @@ object FrNavStrings : NavStrings {
         "uturn" -> "demi-tour"
         else -> ""
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "à gauche" else "à droite"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val sur = if (road != null) " sur $road" else ""
@@ -846,6 +873,8 @@ object DeNavStrings : NavStrings {
         "uturn" -> "wenden"
         else -> ""
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "links" else "rechts"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val auf = if (road != null) " auf $road" else ""
@@ -987,6 +1016,8 @@ object EsNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSideWords(left: Boolean) = if (left) "a la izquierda" else "a la derecha"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val por = if (road != null) " por $road" else ""
         val hacia = when {
@@ -1114,6 +1145,8 @@ object ItNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSideWords(left: Boolean) = if (left) "a sinistra" else "a destra"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val su = if (road != null) " su $road" else ""
         val verso = when {
@@ -1233,6 +1266,8 @@ object PtPtNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSideWords(left: Boolean) = if (left) "à esquerda" else "à direita"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val na = if (road != null) " na $road" else ""
         val sentido = when {
@@ -1345,6 +1380,8 @@ object PtBrNavStrings : NavStrings {
         "uturn" -> "meia-volta"
         else -> ""
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "à esquerda" else "à direita"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val na = if (road != null) " na $road" else ""
@@ -1460,6 +1497,8 @@ object NlNavStrings : NavStrings {
         "uturn" -> "keer om"
         else -> ""
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "links" else "rechts"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         // Turning ONTO a road reads "... de <road> op" in Dutch ("Sla linksaf de Hoofdstraat op").
@@ -1602,6 +1641,8 @@ object RuNavStrings : NavStrings {
         "uturn" -> "разворот"
         else -> ""
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "слева" else "справа"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val na = if (road != null) " на $road" else ""
@@ -1796,6 +1837,8 @@ object PlNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSideWords(left: Boolean) = if (left) "po lewej" else "po prawej"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val w = if (road != null) " w $road" else ""
         val ku = when {
@@ -1944,6 +1987,8 @@ object SvNavStrings : NavStrings {
         else -> if (n % 100 in 1..2) "$n:a" else "$n:e"
     }
 
+    override fun exitSideWords(left: Boolean) = if (left) "till vänster" else "till höger"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val pa = if (road != null) " in på $road" else ""
         val mot = when {
@@ -2069,6 +2114,8 @@ object UkNavStrings : NavStrings {
         "right", "slight right", "sharp right" -> "праворуч"
         else -> ""
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "ліворуч" else "праворуч"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val na = if (road != null) " на $road" else ""
@@ -2218,6 +2265,10 @@ object ZhNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSide(instruction: String, left: Boolean): String =
+        if (instruction.startsWith("从左侧") || instruction.startsWith("从右侧") || !instruction.startsWith("从") || !instruction.contains("出口驶出")) instruction
+        else "从" + (if (left) "左侧" else "右侧") + instruction.substring(1)
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) "，进入$road" else ""
         val toward = when {
@@ -2343,6 +2394,10 @@ object ZhTwNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSide(instruction: String, left: Boolean): String =
+        if (instruction.startsWith("從左側") || instruction.startsWith("從右側") || !instruction.startsWith("從") || !instruction.contains("出口駛出")) instruction
+        else "從" + (if (left) "左側" else "右側") + instruction.substring(1)
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) "，進入$road" else ""
         val toward = when {
@@ -2462,6 +2517,10 @@ object JaNavStrings : NavStrings {
         "uturn" -> "Uターン"
         else -> ""
     }
+
+    override fun exitSide(instruction: String, left: Boolean): String =
+        if (!instruction.startsWith("出口") || !instruction.contains("を出ます")) instruction
+        else (if (left) "左側の" else "右側の") + instruction
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) "、$road に入ります" else ""
@@ -2585,6 +2644,8 @@ object HeNavStrings : NavStrings {
         5 -> "החמישית"; 6 -> "השישית"; 7 -> "השביעית"; 8 -> "השמינית"
         else -> "ה-$n"
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "משמאל" else "מימין"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) " אל $road" else ""
@@ -2760,6 +2821,10 @@ object HuNavStrings : NavStrings {
         }
     }
 
+    override fun exitSide(instruction: String, left: Boolean): String =
+        if (instruction.contains("oldali ") || !instruction.contains("kijáratnál")) instruction
+        else instruction.replaceFirst(Regex("^Hajts ki az? "), "Hajts ki a " + (if (left) "bal" else "jobb") + " oldali ")
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) " ${det(huRoad(road, onto = true))}" else ""
         val onRoad = if (road != null) " ${det(huRoad(road, onto = false))}" else ""
@@ -2896,6 +2961,8 @@ object RoNavStrings : NavStrings {
         10 -> "a zecea"
         else -> "a $n-a"
     }
+
+    override fun exitSideWords(left: Boolean) = if (left) "din stânga" else "din dreapta"
 
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) " pe $road" else ""
@@ -3061,6 +3128,8 @@ object ThNavStrings : NavStrings {
         else -> ""
     }
 
+    override fun exitSideWords(left: Boolean) = if (left) "ด้านซ้าย" else "ด้านขวา"
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val onto = if (road != null) "เข้าสู่ $road" else ""
         val ontoSp = if (road != null) " เข้าสู่ $road" else ""
@@ -3195,6 +3264,12 @@ object FaNavStrings : NavStrings {
         else -> "خروجی شماره " + digits(number.toString())
     }
     override fun ferry(): String = "با کشتی عبور کنید"
+    override fun exitSide(instruction: String, left: Boolean): String {
+        val exit = "از خروجی"
+        if (!instruction.startsWith("$exit ") || instruction.startsWith("$exit سمت ")) return instruction
+        return exit + (if (left) " سمت چپ" else " سمت راست") + instruction.substring(exit.length)
+    }
+
     override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
         val direction = side(mod)
         val roadText = road?.takeIf { it.isNotBlank() }?.let { " و وارد مسیر «" + it + "» شوید" }.orEmpty()

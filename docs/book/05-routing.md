@@ -236,9 +236,14 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
 - OSRM also calls some real corners a "turn straight": 39 degrees where a street ends at another,
   or a corner whose bend starts a few meters past the node. Where its line turns 25 degrees or more
   within 10 m of such a step, Vela says "Turn slight left" (a plain turn from 55 degrees), not
-  "Continue onto". Google words those corners as turns, and the ones under 20 degrees as "Continue
-  onto". It is read after the split turns below are joined, since a slip lane's second half is
-  "straight" too.
+  "Continue onto". Google said a turn at six of the seven such corners its own directions passed,
+  and at three of the seven that bend under 23 degrees. It is read after the split turns below are
+  joined, since a slip lane's second half is "straight" too.
+- An exit is taken to be on the usual side: the right where traffic keeps right. One that leaves on
+  the other side says so, "Take the exit on the left toward Express Lanes", unless the lanes for it
+  are known, which say the same ("Use the left lane to take the exit"). Google words both the same
+  way. Which side is usual comes from the country borders the app carries for offline maps, since
+  the open router's own answer is "right" everywhere.
 - OSRM counts a street as one name when only a compass word at its start or end changes ("West
   Covell Boulevard" to "East Covell Boulevard"), and where that street bends at a junction it
   can say "continue slight left". When the line turns less than 45 degrees there, no road the
