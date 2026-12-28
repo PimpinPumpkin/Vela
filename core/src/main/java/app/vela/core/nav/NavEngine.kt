@@ -2726,6 +2726,50 @@ object NavEngine {
     )
     @Volatile private var geomCache: RouteGeom? = null
 
+    /** Works out [route]'s measures ahead of the first fix, off the main thread. */
+    fun prepare(route: Route) { geomFor(route) }
+
+    /**
+     * The drive's place [state] on [from], told in the steps of [to], another list for the same line: progress stays, the coming turn is found again by
+     * where it is, and what was said about it counts as said. A turn already made (the last one passed on [from]) is not announced again.
+     */
+    fun carry(state: NavState, from: Route, to: Route): NavState {
+        if (to.maneuvers.isEmpty()) return state
+        val old = geomFor(from).manAlong
+        val geom = geomFor(to)
+        val at = geom.manAlong
+        val last = to.maneuvers.lastIndex
+        val target = old.getOrNull(state.stepIndex)
+        var k = 0
+        if (state.stepIndex > 0) {
+            val done = from.maneuvers.getOrNull(state.stepIndex - 1)
+            val doneAt = old.getOrNull(state.stepIndex - 1)
+            val made = if (done == null || doneAt == null || done.type == ManeuverType.DEPART) -1 else
+                at.indices.filter { kotlin.math.abs(at[it] - doneAt) <= CARRY_SAME_M && side(to.maneuvers[it].type) == side(done.type) }.minByOrNull { kotlin.math.abs(at[it] - doneAt) } ?: -1
+            k = (made + 1..last).firstOrNull { at[it] >= state.traveledM - CARRY_BEHIND_M && to.maneuvers[it].type != ManeuverType.DEPART } ?: last
+        }
+        val total = geom.cum.lastOrNull() ?: 0.0
+        val left = (total - state.traveledM).coerceAtLeast(0.0)
+        val dtn = if (to.maneuvers[k].type == ManeuverType.ARRIVE) left else (at[k] - state.traveledM).coerceAtLeast(0.0)
+        val same = target != null && kotlin.math.abs(at[k] - target) <= CARRY_SAME_M
+        // What is kept by step number follows the turn to its new number; anything about another step is forgotten.
+        fun moved(i: Int) = if (same && i == state.stepIndex) k else -1
+        return state.copy(
+            stepIndex = k,
+            distanceToNextManeuver = if (state.stepIndex == 0) to.maneuvers[0].distanceMeters else dtn,
+            remainingDistance = left,
+            remainingDuration = if (state.traveledM <= 0.0) to.durationInTrafficSeconds ?: to.durationSeconds
+                else remainingDuration(to, to.maneuvers, k, dtn, left, if (k > 0) at[k] - at[k - 1] else at[k]),
+            spoken = if (same) state.spoken else emptySet(),
+            chainedStep = -1, aheadStep = -1, aheadSpoken = emptySet(), stopFirstM = -1.0,
+            continuedStep = moved(state.continuedStep), farHeldStep = moved(state.farHeldStep),
+            earlySaidStep = moved(state.earlySaidStep), earlyKeptStep = moved(state.earlyKeptStep),
+        )
+    }
+    private fun side(t: ManeuverType) = if (t.name.endsWith("LEFT")) -1 else if (t.name.endsWith("RIGHT")) 1 else 0
+    private const val CARRY_BEHIND_M = 10.0
+    private const val CARRY_SAME_M = 60.0
+
     private fun geomFor(route: Route): RouteGeom {
         geomCache?.let { if (it.route === route) return it }
         val cum = cumulative(route.polyline)

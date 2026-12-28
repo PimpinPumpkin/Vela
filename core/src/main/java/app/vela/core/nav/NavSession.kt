@@ -337,6 +337,34 @@ class NavSession @Inject constructor(
         }
     }
 
+    /**
+     * The finished plan of a drive that began before it ([DriveFirst.laidOver]): other steps on the very line being driven, so no swap, no new fix, no word
+     * spoken twice ([NavEngine.carry]). False when the drive has ended or taken another route. Walks the line: not for the main thread.
+     */
+    fun applyDetails(r: Route): Boolean {
+        val gen = sessionGen
+        NavEngine.prepare(r)
+        synchronized(stopLock) {
+            val cur = planRoute ?: return false
+            if (gen != sessionGen || !_state.value.navigating || cur.polyline !== r.polyline) return false
+            planRoute = r
+        }
+        _state.update {
+            val old = it.route
+            if (gen != sessionGen || old == null || old.polyline !== r.polyline) it else {
+                val nav = NavEngine.carry(it.nav, old, r)
+                val left = nav.remainingDuration * etaScale
+                val text = r.maneuvers.getOrNull(nav.stepIndex)?.instruction.orEmpty()
+                it.copy(
+                    route = r, nav = nav.copy(remainingDuration = left), remainingDistance = nav.remainingDistance, remainingDuration = left,
+                    maneuverText = if (nav.stepIndex == 0) Heading.withCardinal(text, r.polyline) else text,
+                )
+            }
+        }
+        note("details laid over the drive (${r.maneuvers.size} steps, ${r.source.name.lowercase()})")
+        return true
+    }
+
     /** Replace [base], the route being driven, with [next], a copy of it on the same line with
      *  more on it (its lights, fresher traffic), with every reference to [base]; or not at all
      *  when something else replaced [base] first. True when it was swapped. */

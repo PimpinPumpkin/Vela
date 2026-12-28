@@ -413,6 +413,19 @@ slower than the fastest route", the same words in the list and under the picked 
 dropped, and the list stops at `MAX_ROUTES` (4). A "No tolls" route can still join it at the end
 (Avoid tolls, highways and ferries, below).
 
+### The first routes show before the plan is finished
+
+Naming every turn of a long drive takes seconds after Google has answered. So the chooser gets
+Google's routes first, as provisional rows with their line, distance and time in traffic: at once
+from 100 km on, and on a shorter drive only when the finished list is still out after 0.6 s. The
+finished list then replaces them. Where Google's early answer has all its steps, Start does not wait: the drive begins on them at
+once, and lanes, signs and the checked names are laid over the same line a moment later (`DriveFirst`). Otherwise Vela says "Route
+still loading. Navigation starts as soon as it is ready", and the drive begins with the finished route. Drives with
+stops or an avoid, other modes and reroutes wait for the finished answer as before
+(`EarlyRoutes`, SPEC 4.13).
+
+### Naming a picked route
+
 Picking a provisional route names it (`nameRoute`), and so does a drive whose own answer leads
 with one. In a car it is built the way the top route is: its own line, the open router's steps
 where the two share the road, the matcher or the tiles on the stretches where they part, and the

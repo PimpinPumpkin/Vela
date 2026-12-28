@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** How long after Start the finished plan's steps are laid over a drive that began before them: after the start's flight. */
+private const val DETAILS_AFTER_MS = 1_500L
+
 /**
  * The nav side of the map screen, carved out of MapViewModel (issue #417, refactor 3, step 1):
  * starting, stopping, demo drives and trip replays, the nav-state observer that mirrors
@@ -76,6 +79,8 @@ internal class NavController(
         fun clearSelection()
         fun neuralSynthFor(engineId: String?): PiperSynth?
         suspend fun nameIfNeeded(route: Route): Route
+        /** The route plan under way, if one is. */
+        fun planning(): kotlinx.coroutines.Job?
         suspend fun roadFeaturesCoverRoute(poly: List<LatLng>): MapViewModel.RoadCover
         fun sanePosition(here: LatLng, prev: LatLng?, lastSpeed: Float?, dt: Double, outlierStreak: IntArray): LatLng
         fun gateMeasuredSpeed(raw: Float, dt: Double): Float?
@@ -409,6 +414,12 @@ internal class NavController(
 
     private var navStartJob: kotlinx.coroutines.Job? = null
 
+    /** The route a drive began on before its plan was finished (DriveFirst), until [details] has come for it. Main thread. */
+    private var bare: app.vela.core.model.Route? = null
+    private var bareAtMs = 0L
+    private var detailsJob: kotlinx.coroutines.Job? = null
+    val awaitsDetails: Boolean get() = bare != null
+
     fun startNav() {
         host.autoStartOnRoute = false // an explicit Start supersedes any pending auto-start
         val route = _state.value.activeRoute ?: return
@@ -421,11 +432,14 @@ internal class NavController(
         // planning made the chooser's Start bar render over a live drive (device 2026-07-14).
         // A step looked at in the chooser is not carried into the drive, which would open on it.
         _state.update { it.copy(results = emptyList(), query = "", resultsCollapsed = false, previewStepIndex = null) }
+        dropDetails()
+        // Google's own steps stand on its line: the drive begins on them, and names, lanes and signs follow ([details]).
+        val first = app.vela.core.nav.DriveFirst.begin(route)
         navStartJob = scope.launch {
             // If they hit Start before a picked alternate finished naming, name it first (this IS
             // on the critical path - the route isn't drivable until it's named - but it's a fast
             // OSRM snap, not the 25 s Overpass fetch that used to block here).
-            val named = if (route.provisional) host.nameIfNeeded(route).also { _state.update { s -> s.copy(activeRoute = it) } } else route
+            val named = first ?: if (route.provisional) host.nameIfNeeded(route).also { _state.update { s -> s.copy(activeRoute = it) } } else route
             // Google-style courtesy: warn once, card + voice, when this drive lands within an hour
             // of the host.destination's closing time (or after it).
             maybeWarnClosingSoon(named)
@@ -433,6 +447,43 @@ internal class NavController(
             // looked up after the drive has begun (lightCues, from the route observer): waiting
             // for them here once kept Start dead for up to 20 s.
             if (settingsPrefs.getBoolean("demo_drive", false)) startDemoDrive(named) else launchNav(named)
+            if (first != null) awaitDetails(named)
+        }
+    }
+
+    /** The drive runs on [begun]. The plan under way ends in [details]; one that is over, dropped or failed leaves the naming to the drive itself. */
+    private fun awaitDetails(begun: app.vela.core.model.Route) {
+        bare = begun
+        bareAtMs = android.os.SystemClock.elapsedRealtime()
+        detailsJob = scope.launch {
+            host.planning()?.join()
+            if (bare === begun) details(emptyList())
+        }
+    }
+
+    private fun dropDetails() {
+        bare = null
+        detailsJob?.cancel()
+    }
+
+    /**
+     * The finished plan, [full], for a drive that began before it: what fits the driven line is laid over it (DriveFirst.laidOver), after the start's
+     * flight. With none that fits (a picked alternate, no network) the line is named on its own; failing that, Google's steps stand.
+     */
+    fun details(full: List<app.vela.core.model.Route>) {
+        val begun = bare ?: return
+        dropDetails()
+        detailsJob = scope.launch {
+            var got = withContext(Dispatchers.Default) { full.firstNotNullOfOrNull { app.vela.core.nav.DriveFirst.laidOver(begun, it) } }
+            if (got == null) {
+                val named = host.nameIfNeeded(begun.copy(provisional = true))
+                got = withContext(Dispatchers.Default) { app.vela.core.nav.DriveFirst.laidOver(begun, named) }
+            }
+            kotlinx.coroutines.delay((DETAILS_AFTER_MS - (android.os.SystemClock.elapsedRealtime() - bareAtMs)).coerceAtLeast(0L))
+            val r = got ?: return@launch
+            if (withContext(Dispatchers.Default) { navSession.applyDetails(r) }) {
+                withContext(Dispatchers.IO) { tripStore.saveRoute(r, "heal") } // a replay takes the same steps at the same place, silently
+            }
         }
     }
 
@@ -780,6 +831,7 @@ internal class NavController(
     }
 
     private fun endNav() {
+        dropDetails()
         NavigationService.stop(appContext)
         navSession.stop()
         app.vela.core.data.TrackRide.clear() // a GPX track's ride is over (see clearRoute)
