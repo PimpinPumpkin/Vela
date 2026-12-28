@@ -27,24 +27,24 @@ object PlacesArchiveSearch {
 
     data class Feature(val props: Map<String, String>, val location: LatLng)
 
-    fun search(files: List<File>, near: LatLng, query: String, want: Int = 60): List<Place> =
-        files.flatMap { f -> runCatching { PmtilesReader.Archive.file(f).use { search(it, near, query, want, MAX_RINGS) } }.getOrDefault(emptyList()) }
+    fun search(files: List<File>, near: LatLng, query: String, want: Int = 60, maxRings: Int = MAX_RINGS): List<Place> =
+        files.flatMap { f -> runCatching { PmtilesReader.Archive.file(f).use { search(it, near, query, want, maxRings) } }.getOrDefault(emptyList()) }
 
     /**
      * Vela's places matching [query] around [near]: the downloaded archives there, or with none and
      * [stream], the archive the map streams there, read over HTTP range requests through [http] (one
      * index fetch, cached, then a few ranges of neighboring tiles). The phone's search without
-     * Google and the car's open search read it.
+     * Google and the car's open search read it. [rings] reads fewer rings of tiles around [near].
      */
-    suspend fun around(store: PlacesTileStore, http: okhttp3.OkHttpClient, query: String, near: LatLng, stream: Boolean): List<Place> {
+    suspend fun around(store: PlacesTileStore, http: okhttp3.OkHttpClient, query: String, near: LatLng, stream: Boolean, rings: Int? = null): List<Place> {
         val files = store.archivesAt(near)
         if (files.isNotEmpty() || !stream) {
-            return runCatching { search(files, near, query) }.getOrDefault(emptyList())
+            return runCatching { search(files, near, query, maxRings = rings ?: MAX_RINGS) }.getOrDefault(emptyList())
         }
         val url = runCatching { store.sourcesFor(near, app.vela.core.config.VelaLinks.placesManifest()).uris }.getOrDefault(emptyList())
             .firstOrNull()?.removePrefix("pmtiles://")?.takeIf { it.startsWith("https://") } ?: return emptyList()
         return runCatching {
-            PmtilesReader.Archive.http(http, url).use { search(it, near, query, maxRings = MAX_RINGS_STREAMED) }
+            PmtilesReader.Archive.http(http, url).use { search(it, near, query, maxRings = rings ?: MAX_RINGS_STREAMED) }
         }.getOrDefault(emptyList())
     }
 
@@ -60,7 +60,7 @@ object PlacesArchiveSearch {
             .filter { (x, y) -> maxOf(kotlin.math.abs(x - cx), kotlin.math.abs(y - cy)) == r && x in 0 until n && y in 0 until n }
         var r = 0
         while (r <= maxRings) {
-            val rings = if (r == 0) (0..MIN_RINGS).toList() else listOf(r)
+            val rings = if (r == 0) (0..minOf(MIN_RINGS, maxRings)).toList() else listOf(r)
             val tiles = archive.tiles(z, rings.flatMap(::ring))
             for ((c, tile) in tiles) for (f in decode(tile, z, c.first, c.second)) {
                 val p = f.props

@@ -3,6 +3,7 @@ package app.vela.data
 import app.vela.core.data.MapDataSource
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import app.vela.core.source.SearchSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,11 +26,20 @@ object OpenSearchWait {
     /** How long a search waits for the open search, from the dial, 1 to 12 s. */
     fun waitMs(): Long = app.vela.ui.AppTune.value("openSearchWaitMs", WAIT_MS.toDouble()).toLong().coerceIn(1_000L, 12_000L)
 
+    /** A second geocoder (ArcGIS, SPEC 5.17), asked beside Photon: its rows go below Photon's, and it
+     *  is waited for only when Photon has nothing. Set by [OtherSites]; never throws. */
+    @Volatile var backup: (suspend (String, LatLng?) -> List<Place>)? = null
+
     /** The open search's places for [query] near [near], ranked from [rankFrom]; empty when it
-     *  failed or did not answer within [waitMs]. */
-    suspend fun places(source: MapDataSource, query: String, near: LatLng?, rankFrom: LatLng?): List<Place> {
+     *  failed or did not answer within [waitMs]. [withBackup] = [backup] may be asked too. */
+    suspend fun places(source: MapDataSource, query: String, near: LatLng?, rankFrom: LatLng?, withBackup: Boolean = true): List<Place> {
         val ms = waitMs()
-        val asked = scope.async { source.searchOpen(query, near, rankFrom).places }
+        val asked = scope.async {
+            val more = if (withBackup) backup?.let { ask -> async { ask(query, near) } } else null
+            val open = source.searchOpen(query, near, rankFrom).places
+            val extra = if (more == null) emptyList() else if (open.isEmpty() || more.isCompleted) more.await() else { more.cancel(); emptyList() }
+            open + SearchSources.new(extra, open)
+        }
         return try {
             withTimeoutOrNull(ms) { asked.await() }
                 ?: emptyList<Place>().also { android.util.Log.i("VelaSearch", "open search: no answer within $ms ms") }

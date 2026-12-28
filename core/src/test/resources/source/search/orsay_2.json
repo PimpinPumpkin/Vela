@@ -1,0 +1,1 @@
+{"spatialReference":{"wkid":4326,"latestWkid":4326},"candidates":[{"address":"Musee d'Orsay","location":{"x":2.32612,"y":48.85993},"score":100,"attributes":{"Addr_type":"POI","Type":"Museum","PlaceName":"Musee d'Orsay","Place_addr":"Paris, Île-de-France","Phone":"","URL":"","City":"Paris","Country":"FRA"},"extent":{"xmin":2.32112,"ymin":48.85493,"xmax":2.33112,"ymax":48.86493}}]}
