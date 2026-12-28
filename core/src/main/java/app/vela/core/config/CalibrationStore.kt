@@ -282,6 +282,8 @@ class CalibrationStore @Inject constructor(
                 transitExcludeWords = wordList("transitExcludeWords"),
                 transitNotStationWords = wordList("transitNotStationWords"),
                 bikeShareSkip = wordList("bikeShareSkip"),
+                trafficCameraSkip = wordList("trafficCameraSkip"),
+                youtubeClientVersion = (o["youtubeClientVersion"] as? JsonPrimitive)?.content?.takeIf { it.matches(Regex("[0-9.]{3,20}")) },
                 nameFilterFoodWords = wordList("nameFilterFoodWords"),
                 transitLineColors = Calibration.DEFAULT_TRANSIT_LINE_COLORS + remoteLineColors,
                 stopBoardIndices = stopBoardIndices,
