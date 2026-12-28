@@ -144,6 +144,8 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         }
         app.vela.ui.RegionUpdates.lastResult.value?.let { Hint(it) }
         }
+        // Trips kept with "Save trip", a list of their own: their map regions are not saved areas.
+        SavedTripsGroup(vm, state, onCloseSettings)
         // Viewed places kept on the phone for offline opens (details, reviews, photos).
         SettingsGroup(title = stringResource(R.string.settings_offline_cached_places)) {
         ToggleRow(
