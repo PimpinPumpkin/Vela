@@ -244,6 +244,7 @@ private const val ALT_ROUTE_EDGE_LAYER = "vela-alt-route-edge" // a darker outli
 // Transit itinerary preview (issue #233): the expanded chooser row's legs drawn on the map.
 private const val TRANSIT_PREV_SRC = "vela-transit-prev-src"
 private const val TRANSIT_PREV_WALK_LAYER = "vela-transit-prev-walk"
+private const val TRANSIT_PREV_RIDE_CASE_LAYER = "vela-transit-prev-ride-case"
 private const val TRANSIT_PREV_RIDE_LAYER = "vela-transit-prev-ride"
 private const val TRANSIT_PREV_STOPS_LAYER = "vela-transit-prev-stops"
 private const val TRANSIT_PREV_FALLBACK_COLOR = "#4285F4" // rides whose agency sends no line color
@@ -9385,6 +9386,7 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
     if (itin == null) {
         runCatching { style.removeLayer(TRANSIT_PREV_STOPS_LAYER) }
         runCatching { style.removeLayer(TRANSIT_PREV_RIDE_LAYER) }
+        runCatching { style.removeLayer(TRANSIT_PREV_RIDE_CASE_LAYER) }
         runCatching { style.removeLayer(TRANSIT_PREV_WALK_LAYER) }
         runCatching { style.removeSource(TRANSIT_PREV_SRC) }
         return
@@ -9416,15 +9418,18 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
             if (pts.size >= 2) {
                 val color = s.line?.colorHex?.takeIf { it.startsWith("#") }
                     ?: if (s.mode == app.vela.core.model.TransitMode.BIKE_SHARE) TRANSIT_PREV_BIKE_SHARE_COLOR else TRANSIT_PREV_FALLBACK_COLOR
+                // A white line on the light map would pass for a road: it gets a rim (BadgeContrast.mapRim).
+                val rim = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(color)) }.getOrNull()
+                    ?.let { app.vela.ui.place.BadgeContrast.mapRim(it) }
                 // The ride's real path where one is known (issue #677), else straight lines through
                 // the stops. The stop dots below stay on the stops either way.
                 val line = TransitShapes.of(s) ?: pts
                 feats += Feature.fromGeometry(LineString.fromLngLats(line.map { Point.fromLngLat(it.lng, it.lat) }))
-                    .apply { addStringProperty("kind", "ride"); addStringProperty("c", color) }
+                    .apply { addStringProperty("kind", "ride"); addStringProperty("c", color); rim?.let { addStringProperty("rim", it) } }
                 pts.forEachIndexed { i, p ->
                     feats += Feature.fromGeometry(Point.fromLngLat(p.lng, p.lat)).apply {
                         addStringProperty("kind", "stop")
-                        addStringProperty("c", color)
+                        addStringProperty("c", rim ?: color)
                         addNumberProperty("r", if (i == 0 || i == pts.lastIndex) 5f else 2.8f)
                     }
                 }
@@ -9451,6 +9456,21 @@ private fun ensureTransitPreview(style: Style, itin: app.vela.core.model.Transit
         )
     }
     style.addLayerBelow(walk, ROUTE_LAYER)
+    val rideCase = LineLayer(TRANSIT_PREV_RIDE_CASE_LAYER, TRANSIT_PREV_SRC).apply {
+        setFilter(Expression.all(Expression.eq(Expression.get("kind"), Expression.literal("ride")), Expression.has("rim")))
+        setProperties(
+            PropertyFactory.lineColor(Expression.toColor(Expression.get("rim"))),
+            PropertyFactory.lineWidth(
+                Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(10f, 6.5f), Expression.stop(16f, 12f),
+                ),
+            ),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+    }
+    style.addLayerBelow(rideCase, ROUTE_LAYER)
     val ride = LineLayer(TRANSIT_PREV_RIDE_LAYER, TRANSIT_PREV_SRC).apply {
         setFilter(Expression.eq(Expression.get("kind"), Expression.literal("ride")))
         setProperties(

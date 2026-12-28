@@ -365,6 +365,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the street beside it keeps its own icon and its own departures.
 - Lines show in their agency's colors. London's Underground, DLR, tram and cable car lines take
   TfL's colors, which their open feed leaves out.
+- A line painted white, or black on a dark map, has a gray rim along its route.
 - Offline, a stop shows the last board you saw there.
 - With Google off, or where Google's answer is only a walk, trips come from the open Transitous planner.
 - A "Bike share" chip on the Bike tab adds trips on docked bike-share bikes leaving now, alone or

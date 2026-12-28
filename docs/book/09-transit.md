@@ -456,7 +456,8 @@ The address is the calibration field `transitPageUrl`.
   draws them in the colors their ride leg gives.
 - A pill keeps the agency's own color. A color that would melt into the sheet behind it, such
   as a white line on the light sheet or the black Northern line on the dark one, gets a thin
-  gray outline (`BadgeContrast`).
+  gray outline (`BadgeContrast`). On the map such a ride and its stop dots get a gray rim, so a
+  white bus line does not pass for a road, and the icon and the stop list's rail are drawn in gray.
 - The vehicle type comes from icon file names only, because a stop name can contain "bus". Where
   a leg has only an operator icon, as in Japan, its path decides: JR and the lettered lines are
   trains, a `metro` or `subway` operator is a subway.

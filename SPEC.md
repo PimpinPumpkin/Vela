@@ -10322,6 +10322,13 @@ OpenStreetMap's own station objects decide.
   `BadgeContrast.MIN_RATIO` (1.7, WCAG's contrast formula) against the sheet or an inset row of
   the theme (a white or pale yellow line on the light sheet, a navy or black one on the dark
   sheet), it gets a 1 dp outline in the theme's secondary text color at 70% (issue #888).
+- The same fill draws the ride on the map, where white passes for a road. A color under
+  `MIN_RATIO` against white gets a `#5F6368` rim (`BadgeContrast.mapRim`), and one under it against
+  the dark sheet a `#BDC1C6` rim, in both themes: a line layer under the ride's
+  (`vela-transit-prev-ride-case`, 6.5 wide at z10 and 12 at z16 round a line of 4 and 9) and the
+  ring of its stop dots. The ride's mode icon and the stop list's rail have no fill to outline, so
+  a color under `LOST_RATIO` (1.3) against the sheet draws in the secondary text color there
+  (`BadgeContrast.seen`). `BadgeContrastTest`.
 - Mode comes from icon filenames only: mode words in nearby text also occur in place names.
 - A ridden leg in Japan has no generic vehicle icon. Its operator icon's path decides:
   `shinkansen` a train, `metro` or `subway` a subway, `jp2ltr` or `jp-jr` a train, any other a
@@ -13310,6 +13317,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |
 | `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.4, Trips with stops on Google's line); 0 keeps the open router's route through the stops |
 | `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
+| `straightBend` | 1 | switch | remote+adb | `RouteGeometry.kt` | a turn the open router calls straight takes the side the line turns to there (4.2); 0 says "Continue onto" |
+| `straightBendDeg` | 25 (`RouteGeometry.STRAIGHT_BEND_DEG`) | 15 to 55 | remote+adb | `RouteGeometry.kt` | degrees the line must turn at such a step to be said as a turn (4.2) |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestAroundKm` | 6 (`SuggestFrom.AROUND_YOU_M`) | 2 to 100 | remote+adb | `MapAskDials.kt` | km, the height of the window the autocomplete is asked over around the user, on the phone and in the car (5.6, Suggestions and addresses) |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
@@ -13317,8 +13326,6 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestFromYou` | 1 | switch | remote+adb | `MapAskDials.kt` | suggestions look around the user within 50 km of the view (`SuggestFrom`, 5.6); 0 looks around the view |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `suggestNamesake` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a far place named for the typed chain (a stadium, an arena) lists below the chain's near branches (5.6, Suggestions and addresses); 0 keeps Google's order |
-| `straightBend` | 1 | switch | remote+adb | `RouteGeometry.kt` | a turn the open router calls straight takes the side the line turns to there (4.2); 0 says "Continue onto" |
-| `straightBendDeg` | 25 (`RouteGeometry.STRAIGHT_BEND_DEG`) | 15 to 55 | remote+adb | `RouteGeometry.kt` | degrees the line must turn at such a step to be said as a turn (4.2) |
 | `suggestNearest` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's near autocomplete rows go by distance (5.6, Suggestions and addresses); 0 keeps Google's order among them |
 | `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
 | `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |

@@ -2783,7 +2783,8 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
     val line = s.line ?: return // unreachable (walk branch returned) — re-narrows the cross-module type
     // A bike-share leg reads like a ride: its system's pill, the station the bike is taken from
     // and the one it is returned to (SPEC 8, Bike share in directions).
-    val lineColor = parseHexColor(line.colorHex) ?: if (s.mode == TransitMode.BIKE_SHARE) bikeShareTeal() else dim
+    val lineColor = parseHexColor(line.colorHex)?.let { BadgeContrast.seen(it, dim, isAppInDarkTheme()) }
+        ?: if (s.mode == TransitMode.BIKE_SHARE) bikeShareTeal() else dim
     var stopsOpen by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
         Icon(transitModeIcon(s.mode), null, tint = lineColor, modifier = Modifier.padding(top = 2.dp).size(18.dp))
@@ -3067,7 +3068,7 @@ fun RouteDetailSheet(
     val dark = isAppInDarkTheme()
     val ink = if (dark) InkDark else InkLight
     val dim = if (dark) DimDark else DimLight
-    val lineColor = parseHexColor(step?.line?.colorHex) ?: MaterialTheme.colorScheme.primary
+    val lineColor = parseHexColor(step?.line?.colorHex)?.let { BadgeContrast.seen(it, dim, dark) } ?: MaterialTheme.colorScheme.primary
     // The full ordered call list: the stops the run ALREADY passed (grayed above, Google-style),
     // then board, the in-betweens, and alight. Board/alight are often absent from
     // intermediateStops, so stitch them on the ends and de-dupe by name.

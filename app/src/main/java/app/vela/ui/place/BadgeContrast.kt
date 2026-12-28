@@ -24,6 +24,26 @@ object BadgeContrast {
         return (max(la, lb) + 0.05f) / (min(la, lb) + 0.05f)
     }
 
+    /** Under this ratio a color drawn with no fill or outline of its own (the mode icon, the stop
+     *  list's rail) cannot be seen on the sheet: white on light, black or navy on dark. A yellow
+     *  subway line (1.5 on white) keeps its color. */
+    const val LOST_RATIO = 1.3f
+
+    /** The rim of a ride's line and stop dots on the map: gray round a color that would pass for a
+     *  road or the land of the light map (a white bus line), light gray round one near the dark
+     *  map's. Null for the rest. The same in both themes, since the drawing outlives a change. */
+    fun mapRim(line: Color): String? = when {
+        ratio(line, Color.White) < MIN_RATIO -> RIM_FOR_PALE
+        ratio(line, SheetPalette.Dark) < MIN_RATIO -> RIM_FOR_DARK
+        else -> null
+    }
+    const val RIM_FOR_PALE = "#5F6368"
+    const val RIM_FOR_DARK = "#BDC1C6"
+
+    /** [line], or [plain] where [line] cannot be seen on the sheet. */
+    fun seen(line: Color, plain: Color, dark: Boolean): Color =
+        if (ratio(line, if (dark) SheetPalette.Dark else SheetPalette.Light) < LOST_RATIO) plain else line
+
     fun needsOutline(line: Color, dark: Boolean): Boolean {
         val behind = if (dark) listOf(SheetPalette.Dark, SheetPalette.RowDark, SheetPalette.Amoled)
         else listOf(SheetPalette.Light, SheetPalette.RowLight)
