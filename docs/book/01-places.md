@@ -56,6 +56,11 @@ once the file's newest report is two days old, since then the feed has stopped
 ([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
 Google's keyless replies carry only its type.
 
+The page of an airport shows the wait at each security checkpoint. Google has no such figure in its reply, so Vela asks
+the airport's own site where it publishes one, and FlightQueue or Lufthaven for the rest. The badge keeps the two
+apart: LIVE for a reading, ESTIMATE for a guess from past days. The same figure stands under the airport's name on
+the map and beside your arrival time. [SPEC 5.10](../../SPEC.md#510-airport-security-waits) has the rules.
+
 ### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the

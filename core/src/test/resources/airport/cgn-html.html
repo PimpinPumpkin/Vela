@@ -1,0 +1,57 @@
+gtime">
+
+	
+
+<div class="ce-bodytext d-flex flex-row align-items-center justify-content-center gap-3">
+
+
+
+<div>
+
+<img width="30" src="/fileadmin/SVG/uhr.svg" aria-hidden="true" alt="" /></div>
+
+<div>
+
+Wartezeit vor der Sicherheitskontrolle:  
+
+<span style=" hyphens: auto;"><nobr><b><span class="cgn_green_dark"> 0-3 Minuten</span></b></nobr><br>
+
+ </span>
+
+</div>
+
+
+
+</div>
+
+
+
+</div>
+
+<div id="FlightSearchResult"></div>
+
+
+
+<div class="more container">
+
+	<div class="row">
+
+		<div class="col">
+
+			<a data-page="0" id="MORE" class="cgn-button blue"><span
+
+				class="label"></span><span class="addon" aria-hidden="true"></span></a>
+
+		</div>
+
+	</div>
+
+</div>
+
+
+
+<script>
+
+const TEMPLATES={
+
+'flights':"{{#each flights}} {{#if showDD}}\r\n<div class=\"showDD alternate-bg\">\r\n\t\t{{{date}}}\r\n<\/div>\r\n{{\/if}}\r\n\r\n<div id=\"{{id}}\" data-url=\"{{deeplink}}\" class=\"flight alternate-bg\" tabindex=\"0\"\r\n\tdata-mode=\"{{mode}}\" data-datetime=\"{{datetime}}\" role=\"group\" aria-label=\"{
