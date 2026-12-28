@@ -1,5 +1,6 @@
 package app.vela.ui.settings.sections
 
+import app.vela.core.util.rx
 import app.vela.ui.icons.Sym
 
 import androidx.compose.foundation.focusable
@@ -518,7 +519,7 @@ internal fun regionTree(all: List<app.vela.offline.RoutingRegion>, installed: Se
 }
 
 /** A piece's own name under its parent: "Bayern (Germany)" reads "Bayern" in the tree. */
-private fun pieceName(r: app.vela.offline.RoutingRegion): String = r.name.replace(Regex("""\s*\([^()]+\)\s*$"""), "")
+private fun pieceName(r: app.vela.offline.RoutingRegion): String = r.name.replace(rx("""\s*\([^()]+\)\s*$"""), "")
 
 @Composable
 private fun ParentRow(

@@ -38,7 +38,7 @@ object OsmHours {
         val split = s.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
         if (split.isNotEmpty() && split.all { GOOGLE_LINE.containsMatchIn(it) }) return split
         toDayLines(s)?.let { return it }
-        val note = s.replace('"', ' ').replace(Regex("\\s+"), " ").trim()
+        val note = s.replace('"', ' ').replace(rx("\\s+"), " ").trim()
         return listOf(note.replaceFirstChar { it.uppercaseChar() })
     }
 
