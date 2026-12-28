@@ -21,6 +21,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A dropped pin, a tapped house number or a building takes the street Google's own dropped-pin card
   names there. Without Google, the downloaded address packs or OpenStreetMap's Nominatim name it.
   A spot looked up in the last 30 days is named from the phone, offline too.
+- Up close, buildings with a shop, a restaurant or another business in them have their own color.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
 - A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
