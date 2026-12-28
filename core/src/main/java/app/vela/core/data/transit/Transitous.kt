@@ -1434,6 +1434,12 @@ object Transitous {
         return buildTripStep(leg, atLat, atLng, atEpochSec)
     }
 
+    /** The path of one GTFS run, or null (SPEC 8, Lines of a stop). */
+    fun tripPath(http: OkHttpClient, tripId: String): List<LatLng>? {
+        val body = get(http, "${base()}/api/v1/trip?tripId=${URLEncoder.encode(tripId, "UTF-8")}") ?: return null
+        return runCatching { org.json.JSONObject(body).getJSONArray("legs").getJSONObject(0) }.getOrNull()?.let(::legPath)
+    }
+
     /** Pure mapping of a trip leg into the timeline's [TransitStep] (unit-tested; no network).
      *  [atEpochSec] is the tapped departure's time: on a LOOPING trip (one GTFS trip for a whole
      *  day of laps, which some agencies publish) the tapped stop recurs every lap, and the time

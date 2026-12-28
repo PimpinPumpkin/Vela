@@ -163,6 +163,14 @@ The icons hide during a drive and a route preview. Settings has a "Transit stops
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
 stop or the business beside it, whichever is nearer on screen.
 
+### The lines of an opened stop
+
+"Highlight transit lines" draws rail everywhere. "Draw a stop's lines" is the other way round: it draws
+nothing until you open a stop, and then only what calls there, buses too. The board knows the next run of
+each line, and Transitous has the path of a run, so one request a line is enough, up to eight. A path
+is kept for the session, because those requests go to a volunteer service. [SPEC 8, Lines of a
+stop](../../SPEC.md#lines-of-a-stop) has the limits.
+
 ### Bike-share stations
 
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers
