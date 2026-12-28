@@ -142,7 +142,8 @@ class CronetTransport(
         CronetHolder.shape(b, mainFrame = req.header("Sec-Fetch-Mode") == "navigate")
         val aged = agedCookies != null && req.tag(app.vela.core.net.AgedSession::class.java) != null
         val cookies = if (aged) agedCookies!! else appCookies
-        val jar = cookies.loadForRequest(req.url)
+        val bare = req.tag(app.vela.core.net.NoSession::class.java) != null
+        val jar = if (bare) emptyList() else cookies.loadForRequest(req.url)
         if (jar.isNotEmpty() && req.header("Cookie") == null) b.addHeader("Cookie", jar.joinToString("; ") { "${it.name}=${it.value}" })
         req.body?.let { body ->
             val buf = okio.Buffer(); body.writeTo(buf)
@@ -165,7 +166,7 @@ class CronetTransport(
         val headers = okhttp3.Headers.Builder().apply {
             i.allHeadersAsList.forEach { (k, v) -> if (!k.equals("content-encoding", true) && !k.equals("content-length", true)) add(k, v) }
         }.build()
-        okhttp3.Cookie.parseAll(req.url, headers).takeIf { it.isNotEmpty() }?.let { set ->
+        okhttp3.Cookie.parseAll(req.url, headers).takeIf { it.isNotEmpty() && !bare }?.let { set ->
             if (AppTune.localOn("cookieLog")) Log.i("VelaCookies", "  set ${set.size}: " + set.joinToString(" ") { "${it.name}(${it.value.length})" })
             cookies.saveFromResponse(req.url, set)
         }
