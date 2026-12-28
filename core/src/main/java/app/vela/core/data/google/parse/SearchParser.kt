@@ -84,7 +84,7 @@ object SearchParser {
         // bucket and the whole list would re-sort by review count — but callers without a bias point
         // (PopularTimesParser's focused name+address lookup) rely on Google's RESPONSE ORDER, where the
         // FIRST entry is the focused result; re-ranking grafted a busier neighbor's data onto it.
-        val ranked = if (near == null || !rank) withSimilar else withSimilar.sortedWith(NEAREST)
+        val ranked = if (near == null || !rank) withSimilar else app.vela.core.search.RailStations.first(query, withSimilar.sortedWith(NEAREST))
         val stripped = focused && places.size == 1 && root.at(0, 1, 0, 14, 99).arr() == null
         return SearchResult(query, ranked, strippedFocus = stripped, focusedSingle = focused && places.size == 1,
             focus = places.firstOrNull().takeIf { focused && places.size == 1 }, corrected = corrected, unlocated = unlocated)
