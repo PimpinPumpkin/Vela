@@ -98,6 +98,139 @@ object OfflineMaps {
     }
 
     /** The areas the user saved; the map along the route ([saveRouteStrip]) is not one. */
+    /** How a waited-on download ended, with what MapLibre reported at the end. */
+    data class Result(
+        val reason: DoneReason,
+        val tiles: Int,
+        val bytes: Long,
+        /** The tiles alone (no style, sprite or glyphs, which every region of a style shares). */
+        val tileBytes: Long = 0L,
+        val errors: Int,
+        /** No progress for [STALL_MS]: the download was stopped and its region deleted. */
+        val stalled: Boolean = false,
+        val error: String? = null,
+    )
+
+    /** A download with no progress for this long is stopped (offline, or the tile host is down). */
+    const val STALL_MS = 60_000L
+
+    /** A MultiPolygon of the boxes (south, west, north, east): the shape a geometry region
+     *  downloads, so a band of boxes along a route pulls only the tiles the band touches. */
+    fun boxesGeometry(boxes: List<DoubleArray>): org.maplibre.geojson.Geometry =
+        org.maplibre.geojson.MultiPolygon.fromLngLats(
+            boxes.map { b ->
+                listOf(
+                    listOf(
+                        org.maplibre.geojson.Point.fromLngLat(b[1], b[0]),
+                        org.maplibre.geojson.Point.fromLngLat(b[3], b[0]),
+                        org.maplibre.geojson.Point.fromLngLat(b[3], b[2]),
+                        org.maplibre.geojson.Point.fromLngLat(b[1], b[2]),
+                        org.maplibre.geojson.Point.fromLngLat(b[1], b[0]),
+                    ),
+                )
+            },
+        )
+
+    /**
+     * Download the tiles of [geometry] and wait for the end. Unlike [download], a tile error does
+     * not end it (MapLibre retries a failed resource by itself); the end is completion, the tile
+     * cap, or [STALL_MS] without progress, after which the region is stopped and deleted so a
+     * half-saved region never lingers. Main-thread work (MapLibre's offline API) is posted there.
+     */
+    suspend fun awaitDownload(
+        context: Context,
+        styleUrl: String,
+        geometry: org.maplibre.geojson.Geometry,
+        minZoom: Double,
+        maxZoom: Double,
+        name: String,
+        onCreated: (OfflineRegion) -> Unit = {},
+        onProgress: (Int) -> Unit = {},
+    ): Result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        var region: OfflineRegion? = null
+        var lastStatus: OfflineRegionStatus? = null
+        var errors = 0
+        var lastError: String? = null
+        var lastProgressAt = System.currentTimeMillis()
+        var lastCount = -1L
+        val done = kotlinx.coroutines.CompletableDeferred<DoneReason>()
+        val manager = OfflineManager.getInstance(context)
+        manager.setOfflineMapboxTileCountLimit(TILE_LIMIT)
+        val definition = org.maplibre.android.offline.OfflineGeometryRegionDefinition(
+            styleUrl, geometry, minZoom, maxZoom, context.resources.displayMetrics.density,
+        )
+        val metadata = JSONObject().put(KEY_NAME, name).toString().toByteArray()
+        manager.createOfflineRegion(
+            definition, metadata,
+            object : OfflineManager.CreateOfflineRegionCallback {
+                override fun onCreate(r: OfflineRegion) {
+                    region = r
+                    onCreated(r)
+                    r.setObserver(object : OfflineRegion.OfflineRegionObserver {
+                        override fun onStatusChanged(status: OfflineRegionStatus) {
+                            lastStatus = status
+                            if (status.completedResourceCount != lastCount) {
+                                lastCount = status.completedResourceCount
+                                lastProgressAt = System.currentTimeMillis()
+                            }
+                            if (status.isComplete) done.complete(DoneReason.SAVED)
+                            else onProgress((100.0 * status.completedResourceCount / max(1L, status.requiredResourceCount)).toInt())
+                        }
+                        override fun onError(error: OfflineRegionError) {
+                            errors++
+                            lastError = "${error.reason}: ${error.message}"
+                        }
+                        override fun mapboxTileCountLimitExceeded(limit: Long) {
+                            r.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                            done.complete(DoneReason.TOO_LARGE)
+                        }
+                    })
+                    r.setDownloadState(OfflineRegion.STATE_ACTIVE)
+                }
+                override fun onError(error: String) {
+                    lastError = error
+                    done.complete(DoneReason.FAILED)
+                }
+            },
+        )
+        var stalled = false
+        try {
+            while (!done.isCompleted) {
+                kotlinx.coroutines.withTimeoutOrNull(2_000) { done.await() }
+                if (!done.isCompleted && System.currentTimeMillis() - lastProgressAt > STALL_MS) {
+                    stalled = true
+                    done.complete(DoneReason.FAILED)
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            region?.let { r -> r.setDownloadState(OfflineRegion.STATE_INACTIVE); delete(r) {} }
+            throw e
+        }
+        val reason = done.await()
+        val st = lastStatus
+        if (reason != DoneReason.SAVED) region?.let { r -> r.setDownloadState(OfflineRegion.STATE_INACTIVE); delete(r) {} }
+        else region?.setDownloadState(OfflineRegion.STATE_INACTIVE)
+        Result(
+            reason = reason,
+            tiles = (st?.completedTileCount ?: 0L).toInt(),
+            bytes = st?.completedResourceSize ?: 0L,
+            tileBytes = st?.completedTileSize ?: 0L,
+            errors = errors,
+            stalled = stalled,
+            error = lastError,
+        )
+    }
+
+    /** Delete every region whose name starts with [prefix] (a saved trip's corridor and overview). */
+    fun deleteByPrefix(context: Context, prefix: String, onDone: () -> Unit = {}) {
+        list(context) { regions ->
+            val hits = regions.filter { nameOf(it).startsWith(prefix) }
+            var left = hits.size
+            if (left == 0) { onDone(); return@list }
+            hits.forEach { r -> delete(r) { if (--left == 0) packDatabase(context, onDone) } }
+        }
+    }
+
     fun list(context: Context, onResult: (List<OfflineRegion>) -> Unit) =
         all(context) { regions -> onResult(regions.filterNot(::isRouteStrip)) }
 

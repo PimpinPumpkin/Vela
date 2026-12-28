@@ -1,5 +1,7 @@
 package app.vela.core.model
 
+import kotlinx.serialization.Serializable
+
 enum class TravelMode { DRIVE, WALK, BICYCLE, TRANSIT }
 
 enum class ManeuverType {
@@ -10,6 +12,7 @@ enum class ManeuverType {
 }
 
 /** One step of a route. [instruction] is the human text fed to TTS + the banner. */
+@Serializable
 data class Maneuver(
     val type: ManeuverType,
     val instruction: String,
@@ -99,6 +102,7 @@ data class Maneuver(
 /** One of Google's exits: where it leaves the road ([at]), its [number] when it has one ("4A"),
  *  the signs it is posted toward ([dest]) in the open router's form ("I-5 N: Redding"), and
  *  which side it leaves on ([left]; null when Google's icon does not say). */
+@Serializable
 data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val left: Boolean? = null)
 
 /** A road leaving the route's road near straight on, where the route does not take it: the ramp
@@ -107,6 +111,7 @@ data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val 
  *  (`RouteGeometry.divergesOf`); one the router gives no road class for becomes a freeway one when
  *  the matcher's road piece at the junction is a motorway (`RouteGeometry.freewayDiverges`).
  *  `NavEngine`'s lane advice reads the freeway ones only. */
+@Serializable
 data class Diverge(val at: LatLng, val left: Boolean, val freeway: Boolean = true)
 
 /** The lanes at a junction a step of the open router passes straight through (OSRM's
@@ -114,12 +119,14 @@ data class Diverge(val at: LatLng, val left: Boolean, val freeway: Boolean = tru
  *  ([at]) and its [lanes], valid where they go the route's way. Read by
  *  `RouteGeometry.parseOsrmRoute`, for the lanes of a keep of Google's put in there
  *  (`GoogleKeepFill`). */
+@Serializable
 data class PassLanes(val at: LatLng, val lanes: List<Lane>)
 
 /** One of Google's steps: its point ([at]), the street it goes onto ([road], as Google writes it,
  *  "E 8th St"), the side it turns ([left]; null when the step does not say), what its words say it
  *  does ([kind]; null for a plain turn or none), and whether they keep the road it is on
  *  ([stays]: "Keep right to stay on I-80 W"). */
+@Serializable
 data class StepName(val at: LatLng, val road: String?, val left: Boolean?, val kind: StepKind? = null, val stays: Boolean = false)
 
 /** What one of Google's steps does, by its words: "Keep left" ([KEEP]), "Turn slightly right" or
@@ -129,10 +136,12 @@ enum class StepKind { KEEP, SLIGHT, RAMP }
 /** One of Google's departures ("Head west on M1 toward A4"): its point ([at]), the street it
  *  starts on ([on]; null when its words name none, "Head toward Al Urubah Rd") and the one named
  *  after "toward" ([toward]). */
+@Serializable
 data class StepHead(val at: LatLng, val on: String?, val toward: String?)
 
 /** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref].
  *  [refHeading] is the compass letter Google signs [ref] with from there (HybridRoute.headRefs). */
+@Serializable
 data class RoadRename(val atMeters: Double, val road: String?, val ref: String?, val refHeading: String? = null)
 
 /**
@@ -151,6 +160,7 @@ data class RoadRename(val atMeters: Double, val road: String?, val ref: String?,
  * circulating lane, so the sign of the entry step's own turn is the driving side (verified against
  * live OSRM: an entry in Paris turns +84 degrees, entries in Milton Keynes turn -24 to -52).
  */
+@Serializable
 data class RoundaboutGeometry(val exitAngleDeg: Double, val clockwise: Boolean)
 
 /** One approach lane's turn guidance: the arrow directions it permits ([indications], OSRM's set —
@@ -159,6 +169,7 @@ data class RoundaboutGeometry(val exitAngleDeg: Double, val clockwise: Boolean)
  *  router marks the lane valid, but by position it does not lead to the lanes of the fork right
  *  after this maneuver ([app.vela.core.data.RouteGeometry.lanesToNextFork]), so [valid] is false.
  *  The pass reads it to start again from the router's own flags. */
+@Serializable
 data class Lane(val indications: List<String>, val valid: Boolean, val awayFromNext: Boolean = false)
 
 /** Which side of the roadway the lanes to use are on (for spoken/written lane guidance). */
@@ -166,6 +177,7 @@ enum class LaneSide { LEFT, RIGHT, CENTER }
 
 /** A spoken-lane recommendation derived from OSRM's per-lane [Lane.valid] flags — the side the valid
  *  lanes sit on and how many there are ("use the right 2 lanes"). */
+@Serializable
 data class LaneGuidance(val side: LaneSide, val count: Int)
 
 /**
@@ -209,6 +221,7 @@ fun continueHasGenuineFork(lanes: List<Lane>): Boolean {
     }
 }
 
+@Serializable
 data class RouteLeg(
     val distanceMeters: Double,
     val durationSeconds: Double,
@@ -218,6 +231,7 @@ data class RouteLeg(
 
 /** One leg of a trip through stops as the router timed it: its length, its typical time and its
  *  live one (null without traffic). See [Route.legTimes]. */
+@Serializable
 data class LegTime(
     val distanceMeters: Double,
     val typicalSeconds: Double,
@@ -229,6 +243,7 @@ data class LegTime(
  *  are NOT listed (they're the gaps). [startMeters]..[startMeters]+[lengthMeters]
  *  locates it by distance from the route start — divide by the route distance for a
  *  fraction-along-route, which drives the per-segment color of the route line. */
+@Serializable
 data class TrafficSpan(
     val level: Int,
     val startMeters: Double,
@@ -237,6 +252,7 @@ data class TrafficSpan(
 
 /** One stretch of the route with a known posted limit, in km/h, located like [TrafficSpan] by
  *  meters along the route's polyline. Stretches with no known limit are not listed. */
+@Serializable
 data class LimitSpan(
     val startMeters: Double,
     val lengthMeters: Double,
@@ -295,6 +311,7 @@ private val PLAIN_TURNS = setOf(
  *  probably uses a toll road ([MAY_HAVE_TOLLS]); the avoiding route has none ([NO_TOLLS]). */
 enum class TollNote { MAY_HAVE_TOLLS, NO_TOLLS }
 
+@Serializable
 data class Route(
     val polyline: List<LatLng>,
     val legs: List<RouteLeg>,

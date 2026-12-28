@@ -26,7 +26,7 @@ object TransitOrder {
     private fun rides(t: TransitItinerary) = t.lines.isNotEmpty() || t.steps.any { it.mode != TransitMode.WALK }
 
     /** "1 hr 5 min" / "7 min" / "2 h" -> minutes; 0 when unreadable. */
-    internal fun minutesOf(text: String?): Int {
+    fun minutesOf(text: String?): Int {
         if (text == null) return 0
         val h = Regex("""(\d+)\s*h""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val m = Regex("""(\d+)\s*min""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0

@@ -465,7 +465,11 @@ The address is the calibration field `transitPageUrl`.
 
 A walk leg's steps come from the walk router when the leg is opened.
 
-The planner's trips take the same form. They lack a fare, service alerts and walk distances. The
+A tap on a trip opens its own page: every walk, stop and ride on one timeline, the wait between them, the alerts and
+the fare. Where Google's reply has no fare or alert, the same trip at the open planner fills it in, and for a ride
+about to leave the agency's live feed says how full it is.
+
+The planner's trips take the same form. They have a fare only where a feed lists prices, and no walk distances. The
 vehicle chips become its `transitModes`, and `TransitOrder.byPreference` sorts its answers
 because it has no route preference.
 
@@ -565,11 +569,10 @@ still waits for the service: over upper Manhattan on a Pixel 4a, 6.5 s for four 
 
 ### Guidance
 
-`TransitNavSheet` takes the bottom half of the screen, with the trip drawn above it and the
-camera on the current leg. Each leg is spoken as it begins. Next and Back step by hand, at
-the bottom of the sheet on every card. The current leg and the legs after it scroll between the
-header and those two buttons, which keep their full height when a leg's walk steps or stops are
-open. A leg left open closes on Next.
+`TransitGoSheet` takes the bottom half of the screen, with the current leg drawn above it. It shows the
+time left, the arrival clock and whether the next ride is on time, and every leg on one timeline with a mark
+on the current one. Each leg is spoken as it begins. A tap on a leg moves the guide there. On a walk the map
+follows you along blue dots and names the street of the next turn. End leads back to the trip's page.
 
 A leg advances by itself when you reach its end. It must first arm by being more than 90 m from
 that end (`TRANSIT_ARM_M`), then advances within 40 m (`TRANSIT_ARRIVE_M`). Arming keeps a
@@ -605,7 +608,8 @@ again on the way. Its notification names the same two stations, with no "next st
 - Offline boards exist only for stops whose Transitous board you opened online, and their times
   are old. A timetable bake per region is an open roadmap item, estimated at tens of megabytes
   for a mid-size state, with no realtime.
-- Transit directions need a connection. There is no on-phone transit router.
+- Transit directions need a connection, or a trip saved before ("Save trip", [SPEC 5.14](../../SPEC.md#514-saved-trips)). There is
+  no on-phone transit router.
 - The planner's times are the timetable plus current lateness, without Google's traffic history.
 - The plain-request downgrade was measured before Google requests moved to Cronet. Nobody has
   tried the transit request over Cronet with the page's own headers
