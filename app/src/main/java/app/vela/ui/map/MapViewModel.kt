@@ -10289,6 +10289,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.selected != null) clearSelection() // a minimized sheet would hide the mode's chrome
         app.vela.ui.DrivingMode.on.value = true
         app.vela.ui.FollowMe.on.value = true
+        HeadingFollow.leave() // the mode turns the map with the road
         if (_state.value.myLocation != null) recenter()
     }
 
