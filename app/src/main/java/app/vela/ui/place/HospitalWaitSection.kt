@@ -34,6 +34,7 @@ import app.vela.core.hospital.HospitalWait
 import app.vela.core.hospital.formatErWaitMinutes
 import app.vela.core.model.Place
 import app.vela.ui.SheetPalette
+import app.vela.ui.dpadHighlight
 import kotlinx.coroutines.delay
 
 private const val HOSPITAL_REFRESH_MS = 3 * 60_000L
@@ -111,11 +112,13 @@ internal fun HospitalWaitSection(place: Place, dark: Boolean, ink: Color, dim: C
             stringResource(R.string.place_er_wait_source, wait.sourceName),
             style = MaterialTheme.typography.labelSmall,
             color = dim,
-            modifier = Modifier.clickable {
-                runCatching {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wait.sourceUrl)))
-                }
-            },
+            modifier = Modifier
+                .dpadHighlight(RoundedCornerShape(4.dp))
+                .clickable {
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wait.sourceUrl)))
+                    }
+                },
         )
     }
 }
