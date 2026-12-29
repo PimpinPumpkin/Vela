@@ -5562,7 +5562,9 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   page asked, answered, given up and destroyed under `VelaWeb`.
 - The streamed speed limit is read, not mounted (`data/StreamedSpeedLimit`): the tile under the
   car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest tagged line within
-  20 m, twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
+  20 m, twelve tiles kept, an empty tile asked again after 60 s. If a remote archive header
+  fails, wait 2.5 s before retrying that archive. Only a road closer than the
+  best known limit needs its tags parsed. `MapViewModel.onOverlayRoadLimit`
   holds the last resolved streamed limit across brief untagged spans up to 150 m
   (`RoadLimit.STREAMED_FORGET_M`, the car's sign keeps a streamed limit as long) while moving,
   navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
