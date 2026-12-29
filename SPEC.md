@@ -11176,7 +11176,8 @@ or last chip scrolls the row all the way to that end.
   choices out beside it for 6 s, the current one filled), and Overview. The pause control is not
   in the FAB stack.
 - The speedometer hides whenever an in-drive sheet or overlay covers the bottom of the screen
-  (search along route, results list, or stop offer). Search-along-route results detach the follow
+  (search along route, results list, or stop offer), and the compass hides while search-along-route
+  results or a stop offer are open (the north-up overview has no compass in Google Maps). Search-along-route results detach the follow
   camera into a flat north-up overview framing the car and result pins above a compact bottom peek
   with Re-center cleared above the sheet, and picking a result opens `NavStopOffer`.
 - The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and

@@ -5638,7 +5638,8 @@ fun VelaMapView(
         // reached the map as a gesture, which dropped the follow camera, so the restored app
         // came back detached and needed a Re-center every time (user report).
         val pipNow = app.vela.ui.PipMode.active.value
-        map.uiSettings.isCompassEnabled = !pipNow
+        val navSearchOrOffer = navMode && (markers.isNotEmpty() || candidatePin != null)
+        map.uiSettings.isCompassEnabled = !pipNow && !navSearchOrOffer
         map.uiSettings.setAllGesturesEnabled(!pipNow)
         // ("All" turns tilt and rotation back on, and this block runs on every update: the
         // settings come last.)
