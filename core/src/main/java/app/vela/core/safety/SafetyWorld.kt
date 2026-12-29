@@ -56,6 +56,32 @@ object SafetyWorld {
         else -> null
     }
 
+    /** Cleans World Bank administrative suffixes ("Venezuela, RB" -> "Venezuela", "Egypt, Arab Rep." -> "Egypt", etc.). */
+    internal fun cleanCountryName(raw: String): String {
+        val t = raw.trim()
+        return when (t) {
+            "Korea, Rep." -> "South Korea"
+            "Korea, Dem. People's Rep." -> "North Korea"
+            "Congo, Dem. Rep." -> "DR Congo"
+            "Congo, Rep." -> "Republic of the Congo"
+            "Turkiye" -> "Turkey"
+            "Slovak Republic" -> "Slovakia"
+            "Kyrgyz Republic" -> "Kyrgyzstan"
+            "Lao PDR" -> "Laos"
+            "Russian Federation" -> "Russia"
+            "Syrian Arab Republic" -> "Syria"
+            "Micronesia, Fed. Sts." -> "Micronesia"
+            else -> t
+                .removeSuffix(", RB")
+                .removeSuffix(", Arab Rep.")
+                .removeSuffix(", Islamic Rep.")
+                .removeSuffix(", Rep.")
+                .removeSuffix(", The")
+                .removeSuffix(" SAR, China")
+                .trim()
+        }
+    }
+
     fun parse(body: String): Map<String, WorldCountry> {
         val root = try { SAFETY_JSON.parseToJsonElement(body) as? JsonObject } catch (e: Exception) { null } ?: return emptyMap()
         val arr = root["countries"] as? JsonArray ?: return emptyMap()
@@ -63,7 +89,7 @@ object SafetyWorld {
         for (e in arr) {
             val o = e as? JsonObject ?: continue
             val iso = o.s("country_code")?.trim()?.uppercase() ?: continue
-            val name = o.s("country_name") ?: continue
+            val name = cleanCountryName(o.s("country_name") ?: continue)
             val pop = o["population"].dbl()?.toLong() ?: 0L
             val byType = (o["by_type"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
             val hasAssault = byType.any { it.s("crime_type") == "assault" }
