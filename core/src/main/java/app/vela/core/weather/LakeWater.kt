@@ -61,7 +61,7 @@ object LakeChain {
 
     /** Nearest-first priority: models of named lakes, national station feeds, then grids and buoys. */
     val sources: List<LakeWaterSource> = listOf(
-        AlplakesSource, SykeSource, MetNorwaySource, GlerlSource, UsgsSource, NdbcSource,
+        AlplakesSource, SykeSource, MetNorwaySource, GlerlSource, CoopsSource, GeoMetMarineSource, UsgsSource, NdbcSource, CoastWatchErddapSource,
     )
 
     suspend fun resolve(lat: Double, lng: Double, nowMs: Long, fetch: suspend (String) -> String?): LakeOutcome {
@@ -380,7 +380,7 @@ object NdbcSource : LakeWaterSource {
     override val name = "NOAA NDBC buoy"
     private const val WTMP = 18
 
-    override fun covers(lat: Double, lng: Double) = UsgsSource.covers(lat, lng)
+    override fun covers(lat: Double, lng: Double) = true
 
     override fun firstUrl(lat: Double, lng: Double, nowMs: Long) = "https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt"
 
@@ -402,5 +402,120 @@ object NdbcSource : LakeWaterSource {
             if (km < bestKm) { bestKm = km; best = LakeReading(t, name, ms, sLat, sLng, "station ${p[0]}") }
         }
         return LakeStep(best)
+    }
+}
+
+// ---------------------------------------------------------------- NOAA CO-OPS
+
+/** NOAA CO-OPS live coastal & Great Lakes water temperature stations (235 stations, 2-step: station directory then latest reading). */
+object CoopsSource : LakeWaterSource {
+    override val name = "NOAA CO-OPS"
+    private const val STATIONS_URL = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=watertemp"
+
+    override fun covers(lat: Double, lng: Double) = lat in 17.0..72.0 && lng in -180.0..-64.0
+
+    override fun firstUrl(lat: Double, lng: Double, nowMs: Long) = STATIONS_URL
+
+    override fun parse(replies: List<String>, lat: Double, lng: Double, nowMs: Long): LakeStep {
+        if (replies.size == 1) {
+            val root = runCatching { Json.parseToJsonElement(replies[0]) as? JsonObject }.getOrNull() ?: return LakeStep()
+            val stations = root["stations"] as? JsonArray ?: return LakeStep()
+            var bestId: String? = null
+            var bestKm = LakeChain.MAX_KM + 5.0
+            for (el in stations) {
+                val o = el as? JsonObject ?: continue
+                val id = (o["id"] as? JsonPrimitive)?.contentOrNull ?: continue
+                val sLat = (o["lat"] as? JsonPrimitive)?.doubleOrNull ?: continue
+                val sLng = (o["lng"] as? JsonPrimitive)?.doubleOrNull ?: continue
+                val km = LakeChain.distKm(lat, lng, sLat, sLng)
+                if (km < bestKm) { bestKm = km; bestId = id }
+            }
+            val next = bestId?.let {
+                "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=$it&product=water_temperature&units=metric&time_zone=gmt&format=json"
+            }
+            return LakeStep(nextUrl = next)
+        }
+        val root = runCatching { Json.parseToJsonElement(replies.last()) as? JsonObject }.getOrNull() ?: return LakeStep()
+        val meta = root["metadata"] as? JsonObject
+        val sLat = (meta?.get("lat") as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: lat
+        val sLng = (meta?.get("lon") as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: lng
+        val stName = (meta?.get("name") as? JsonPrimitive)?.contentOrNull
+        val row = (root["data"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return LakeStep()
+        val v = (row["v"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: return LakeStep()
+        val tStr = (row["t"] as? JsonPrimitive)?.contentOrNull ?: return LakeStep()
+        val ms = runCatching {
+            val parts = tStr.trim().split(" ", "-", ":")
+            LocalDateTime.of(parts[0].toInt(), parts[1].toInt(), parts[2].toInt(), parts[3].toInt(), parts[4].toInt())
+                .toInstant(ZoneOffset.UTC).toEpochMilli()
+        }.getOrNull() ?: nowMs
+        return LakeStep(LakeReading(v, name, ms, sLat, sLng, stName))
+    }
+}
+
+// ---------------------------------------------------------------- Environment Canada MSC GeoMet
+
+/** Environment Canada MSC GeoMet marine realtime observations (Canadian coasts and Great Lakes). */
+object GeoMetMarineSource : LakeWaterSource {
+    override val name = "Environment Canada Marine"
+
+    override fun covers(lat: Double, lng: Double) = lat in 41.5..75.0 && lng in -142.0..-52.0
+
+    override fun firstUrl(lat: Double, lng: Double, nowMs: Long): String {
+        val d = 0.25
+        return String.format(
+            Locale.US,
+            "https://api.weather.gc.ca/collections/marineweather-realtime/items?f=json&limit=20&bbox=%.3f,%.3f,%.3f,%.3f",
+            lng - d, lat - d, lng + d, lat + d,
+        )
+    }
+
+    override fun parse(replies: List<String>, lat: Double, lng: Double, nowMs: Long): LakeStep {
+        val root = runCatching { Json.parseToJsonElement(replies.last()) as? JsonObject }.getOrNull() ?: return LakeStep()
+        val features = root["features"] as? JsonArray ?: return LakeStep()
+        var best: LakeReading? = null
+        var bestKm = Double.MAX_VALUE
+        for (el in features) {
+            val f = el as? JsonObject ?: continue
+            val props = f["properties"] as? JsonObject ?: continue
+            val temp = ((props["sea_surface_temperature"] ?: props["water_temperature"]) as? JsonPrimitive)?.doubleOrNull ?: continue
+            val coords = ((f["geometry"] as? JsonObject)?.get("coordinates") as? JsonArray) ?: continue
+            val sLng = (coords.getOrNull(0) as? JsonPrimitive)?.doubleOrNull ?: continue
+            val sLat = (coords.getOrNull(1) as? JsonPrimitive)?.doubleOrNull ?: continue
+            val station = (props["station_name"] as? JsonPrimitive)?.contentOrNull
+            val obsStr = (props["observation_datetime"] as? JsonPrimitive)?.contentOrNull
+            val ms = obsStr?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: nowMs
+            val km = LakeChain.distKm(lat, lng, sLat, sLng)
+            if (km < bestKm) { bestKm = km; best = LakeReading(temp, name, ms, sLat, sLng, station) }
+        }
+        return LakeStep(best)
+    }
+}
+
+// ---------------------------------------------------------------- NOAA CoastWatch Global ERDDAP
+
+/** NOAA CoastWatch ACSPO global satellite sea-surface temperature (2 km daily near-real-time ERDDAP grid). */
+object CoastWatchErddapSource : LakeWaterSource {
+    override val name = "NOAA CoastWatch SST"
+
+    override fun covers(lat: Double, lng: Double) = lat in -80.0..80.0 && lng in -180.0..180.0
+
+    override fun firstUrl(lat: Double, lng: Double, nowMs: Long): String = String.format(
+        Locale.US,
+        "https://cwcgom.aoml.noaa.gov/erddap/griddap/noaacwLEOACSPOSSTL3SnrtCDaily.csv?sea_surface_temperature%%5B(last)%%5D%%5B(%.3f):(%.3f)%%5D%%5B(%.3f):(%.3f)%%5D",
+        lat, lat, lng, lng,
+    )
+
+    override fun parse(replies: List<String>, lat: Double, lng: Double, nowMs: Long): LakeStep {
+        val lines = replies.last().lineSequence().drop(2) // header + units
+        for (line in lines) {
+            val p = line.split(",")
+            if (p.size < 4) continue
+            val t = p[3].trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: continue
+            val sLat = p[1].trim().toDoubleOrNull() ?: lat
+            val sLng = p[2].trim().toDoubleOrNull() ?: lng
+            val ms = runCatching { java.time.Instant.parse(p[0].trim()).toEpochMilli() }.getOrNull() ?: nowMs
+            return LakeStep(LakeReading(t, name, ms, sLat, sLng, "satellite SST"))
+        }
+        return LakeStep()
     }
 }
