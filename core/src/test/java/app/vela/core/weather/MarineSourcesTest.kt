@@ -31,7 +31,7 @@ class MarineSourcesTest {
         val step = GeoMetMarineSource.parse(listOf(geoJson), 49.28, -123.12, 1_000L)
         assertNotNull(step.reading)
         assertEquals(8.7, step.reading!!.waterC, 0.01)
-        assertEquals("Point Atkinson", step.reading!!.station)
+        assertEquals("Point Atkinson", step.reading!!.detail)
     }
 
     @Test fun `CoastWatchErddapSource parses global satellite SST csv`() {
