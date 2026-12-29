@@ -76,14 +76,17 @@ object OfflineMaps {
                             }
                         }
                         override fun onError(error: OfflineRegionError) {
+                            region.setDownloadState(OfflineRegion.STATE_INACTIVE)
                             if (done) return
                             done = true
+                            delete(region) {}
                             onDone(DoneReason.FAILED)
                         }
                         override fun mapboxTileCountLimitExceeded(limit: Long) {
                             region.setDownloadState(OfflineRegion.STATE_INACTIVE)
                             if (done) return
                             done = true
+                            delete(region) {}
                             onDone(DoneReason.TOO_LARGE)
                         }
                     })

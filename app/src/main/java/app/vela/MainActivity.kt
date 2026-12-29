@@ -114,10 +114,6 @@ class MainActivity : ComponentActivity() {
         // on the view chosen in Settings > Map.
         vm.openStartView()
         setContent {
-            // Read the theme at the call site (a recomposing scope) and pass it in
-            // — reading it inside VelaTheme's default arg didn't reliably invalidate
-            // VelaTheme, so MaterialTheme never flipped when the user changed it.
-            val dark = isAppInDarkTheme()
             // Keep Compose's layout direction explicit as well as the wrapped Android
             // Configuration. This prevents a pre-existing LTR CompositionLocal from masking
             // an RTL app locale (notably Persian and Hebrew).
@@ -126,20 +122,19 @@ class MainActivity : ComponentActivity() {
                     android.view.View.LAYOUT_DIRECTION_RTL
                 ) androidx.compose.ui.unit.LayoutDirection.Rtl
                 else androidx.compose.ui.unit.LayoutDirection.Ltr
-            // The system status/nav bar ICONS (clock, wifi, battery) must contrast with the
-            // MAP under them, which follows Vela's own theme — not the system's. In light mode
-            // the map is white, so the icons must go DARK; edge-to-edge alone left them light
-            // (white-on-white, unreadable). Flip the appearance whenever the app theme changes.
-            androidx.compose.runtime.LaunchedEffect(dark) {
-                val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-                controller.isAppearanceLightStatusBars = !dark
-                controller.isAppearanceLightNavigationBars = !dark
-            }
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalConfiguration provides
                     (liveConfig.value ?: androidx.compose.ui.platform.LocalConfiguration.current),
                 androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
             ) {
+                // Read the theme inside CompositionLocalProvider so ThemeMode.SYSTEM sees the
+                // updated liveConfig after uiMode configChanges (avoiding light/dark split-brain).
+                val dark = isAppInDarkTheme()
+                androidx.compose.runtime.LaunchedEffect(dark) {
+                    val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = !dark
+                    controller.isAppearanceLightNavigationBars = !dark
+                }
                 VelaTheme(darkTheme = dark) {
                     VelaRoot(vm = vm)
                 }
