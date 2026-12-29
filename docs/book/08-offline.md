@@ -438,7 +438,8 @@ pack's revision is a counter, so the app keeps the pack's bake date beside it
 ([SPEC 7.3](../../SPEC.md#73-freshness)).
 
 The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a process that
-lives for days still sees a new revision. The routing catalog is also written to disk on
+lives for days still sees a new revision. An update check asks the server, which answers "not
+changed" in place of a list the phone already has. The routing catalog is also written to disk on
 every fetch (`RegionCatalog`), so installed regions still list with no signal.
 
 ## Limits

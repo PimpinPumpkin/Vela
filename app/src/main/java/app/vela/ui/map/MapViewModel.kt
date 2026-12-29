@@ -11518,7 +11518,7 @@ class MapViewModel @Inject constructor(
     private fun downloadBasemapForArea(lat: Double, lng: Double) {
         downloadLaunch(appContext.getString(R.string.download_label_map_data)) {
             val pick = app.vela.offline.RegionPick.archive(
-                basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()), lat, lng,
+                basemapStore.manifestOrNull(app.vela.core.config.VelaLinks.basemapManifest()).orEmpty(), lat, lng,
                 basemapStore.installedIds(), skip = setOf(app.vela.offline.BasemapTileStore.WORLD_ID),
             ) ?: return@downloadLaunch
             if (pick.installed) return@downloadLaunch
@@ -11535,7 +11535,7 @@ class MapViewModel @Inject constructor(
      *  businesses draw offline. Best-effort and silent, like the building overlay. */
     private fun downloadPlacesForArea(lat: Double, lng: Double) {
         downloadLaunch(appContext.getString(R.string.download_label_map_data)) {
-            val regions = placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest())
+            val regions = placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()).orEmpty()
             val pick = app.vela.offline.RegionPick.archive(regions, lat, lng, placesStore.installedIds()) ?: return@downloadLaunch
             if (pick.installed) return@downloadLaunch
             placesStore.download(pick.region) { }
@@ -11577,7 +11577,7 @@ class MapViewModel @Inject constructor(
                 center?.let { c ->
                     runCatching {
                         val man = overlayManifestCache
-                            ?: overlayStore.manifest(app.vela.core.config.VelaLinks.overlayManifest()).also { overlayManifestCache = it }
+                            ?: overlayStore.manifest(app.vela.core.config.VelaLinks.overlayManifest(), mayBeOld = true).also { overlayManifestCache = it }
                         val covering = man.filter { it.covers(c.lat, c.lng) }.sortedBy { it.boxArea() }.take(3)
                         if (covering.none { it.id in installed.keys }) {
                             covering.forEach { uris.add("pmtiles://${it.url}") } // stream over HTTP range requests
@@ -11875,7 +11875,7 @@ class MapViewModel @Inject constructor(
             val list = withContext(Dispatchers.IO) {
                 runCatching {
                     val man = addressManifestCache
-                        ?: overlayStore.manifest(app.vela.core.config.VelaLinks.addressManifest()).also { addressManifestCache = it }
+                        ?: overlayStore.manifest(app.vela.core.config.VelaLinks.addressManifest(), mayBeOld = true).also { addressManifestCache = it }
                     man.filter { it.covers(c.lat, c.lng) }
                         .sortedBy { it.boxArea() }
                         .take(3)
@@ -13013,7 +13013,7 @@ class MapViewModel @Inject constructor(
             }
             fun inside(s: Double, w: Double, n: Double, e: Double) = region.covers((s + n) / 2, (w + e) / 2)
             if ("places" in kinds) {
-                placesStore.updatable(placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()))
+                placesStore.updatable(placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()).orEmpty())
                     .filter { inside(it.s, it.w, it.n, it.e) }
                     .forEach { if (!regionCancel.get()) refreshArchive(placesStore, it, step = 1) }
                 if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value && !regionCancel.get()) {
@@ -13022,7 +13022,7 @@ class MapViewModel @Inject constructor(
                 refreshPlacesOverlays()
             }
             if ("map" in kinds) {
-                basemapStore.updatable(basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()))
+                basemapStore.updatable(basemapStore.manifestOrNull(app.vela.core.config.VelaLinks.basemapManifest()).orEmpty())
                     .filter { inside(it.s, it.w, it.n, it.e) }
                     .forEach { if (!regionCancel.get()) refreshArchive(basemapStore, it, step = 2) }
                 if (!regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2)) {

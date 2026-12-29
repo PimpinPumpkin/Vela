@@ -323,7 +323,10 @@ against a fixed URL. A rebake replaces the file there. The reader notices on its
 because the file's length changed, and opens the new file before reading on. Tiles the map
 already cached from the old file stay until the map's tile cache drops them; Settings > Offline
 maps > Clear map cache forces it. The places and basemap stores cache a
-manifest for 60 minutes (`MANIFEST_TTL_MS`), so a long-running app still sees a new bake.
+manifest for 60 minutes (`MANIFEST_TTL_MS`), so a long-running app still sees a new bake. Between
+starts a manifest is kept with the server's ETag (`Manifests`): the map uses the kept copy at once
+and asks behind it whether the file changed, and a download or an update check asks first. A new
+region is therefore on the map one start after the phone first hears of it.
 
 Downloaded data stays as downloaded until it is updated. That includes the map you see online: a
 downloaded basemap archive answers tile requests where it covers them (`LocalBasemapTiles`). Each
